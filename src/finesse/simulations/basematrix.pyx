@@ -245,6 +245,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
 
@@ -269,7 +270,6 @@ cdef class MatrixSystemSolver:
 
             idx_connection = -1
             N_connections = owner._registered_connections
-            SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
@@ -367,6 +367,9 @@ cdef class MatrixSystemSolver:
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
 
+                # keep references for the matrices for each connection
+                self.connections[nio] = getattr(ws_conn, name)
+
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for ifreq in ifreqs:
@@ -457,11 +460,10 @@ cdef class MatrixSystemSolver:
 
                             setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
-                            SMs.append(SM)
                         else:
                             # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                            SM = self._submatrices[tuple(key)]
+                            if SM.from_idx != iodx[0] or SM.to_idx != iodx[1]:
                                 raise Exception(
                                     "Requested submatrix has already been requested,"
                                     "but new one has different indices"

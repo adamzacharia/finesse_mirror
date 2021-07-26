@@ -11,6 +11,7 @@ import textwrap
 from collections import defaultdict
 import numpy as np
 from tabulate import tabulate
+from more_itertools import pairwise
 
 import finesse
 from finesse.solutions import ArraySolution
@@ -22,6 +23,9 @@ from finesse.parameter import GeometricParameter
 from finesse.element import ModelElement
 from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 from finesse.utilities.components import names_to_nodes
+from finesse.components import Cavity
+from scipy.sparse import diags
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -2080,3 +2084,67 @@ class UpdateMaps(Action):
 
     def _do(self, state):
         state.sim.update_maps()
+
+
+class EigenmodesSolution(BaseSolution):
+    """Contains the result of an Eigenmodes action. The start node is defined by the
+    Cavity starting point.
+
+    connections : tuple((Node, Node))
+        Node connections used in the round trip propagator
+
+    roundtrip_matrix : array
+        Combined round trip matrix operator for the cavity
+
+    eigvalues, eigvectors : array, array
+        Eigen values and vectors of the round trip matrix
+    """
+
+    pass
+
+
+class Eigenmodes(Action):
+    """For a given Cavity defined in a model, this action will compute the roundtrip
+    operator and calculate the eigen-values and -vectors of the cavity.
+
+    This can be used to determine what modes combination of modes are resonanting in a
+    cavity and the required tuning to make that mode resonate.
+    """
+
+    def __init__(self, cavity: Cavity, *, name="eigenmode"):
+        super().__init__(None)
+        self.cavity = cavity
+        self.name = name
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        sim = state.sim
+        model = state.model
+        # Get the connections (node) forming this cavity
+        nodes = model.arm.path.nodes_only
+        # need to complete the loop by adding the first element
+        # to the end again
+        nodes.append(nodes[0])
+        connections = tuple(pairwise(nodes))
+        rt_matrix = None
+        for _ in connections:
+            # if we have a 1D array it's just a diagonal matrix
+            # so convert it to a sparse array for easy multiplying
+            # later
+            if sim.carrier.connections[_][0].view.ndim == 1:
+                M = diags(sim.carrier.connections[_][0][:])
+            else:
+                M = sim.carrier.connections[_][0][:]
+            if rt_matrix is None:
+                rt_matrix = M
+            else:
+                rt_matrix = M @ rt_matrix
+
+        sol = EigenmodesSolution(self.name)
+        sol.roundtrip_matrix = rt_matrix
+        sol.connections = connections
+        # Find eigen values and vectors of roundtrip
+        sol.eigvalues, sol.eigvectors = np.linalg.eig(sol.matrix)
+        return sol
