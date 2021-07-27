@@ -45,9 +45,17 @@ cdef class TraceForest:
     ### Searching and attributes ###
 
     cpdef Py_ssize_t size(self)
-    cpdef bint contains_space(self, object space)
-    cpdef bint contains_comp(self, object comp)
 
+    cpdef bint contains(self, object o)
+
+    # Get a list of trees based on a predicate
+    cdef list _get_trees_upred(self, bint (*predicate)(TraceTree))
+    cdef list _get_trees_bpred(self, bint (*predicate)(TraceTree, object), object o)
+
+    cpdef list trees_of_dependency(self, object dependency)
+    cdef list get_internal_cavity_trees(self)
+    cdef list get_external_cavity_trees(self)
+    cdef list get_gauss_trees(self)
 
     cpdef TraceTree find_tree_from_node(self, object node)
     cpdef object find_dependency_from_node(self, object node, bint raise_not_found=?)

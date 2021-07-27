@@ -373,7 +373,7 @@ class Mirror(Surface):
             misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
             carrier_refill = (
                 sim.is_component_in_mismatch_couplings(self)
-                or (misaligned and sim.trace_forest.contains_comp(self))
+                or (misaligned and self in sim.trace_forest)
                 or sim.carrier.any_frequencies_changing
                 or len(is_changing)
             )

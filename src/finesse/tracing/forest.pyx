@@ -15,6 +15,7 @@ from finesse.tracing.tree cimport is_surface_refl
 
 from itertools import chain
 import logging
+import numbers
 
 from finesse.exceptions import TotalReflectionError
 from finesse.utilities import refractive_index
@@ -99,6 +100,20 @@ cdef class TraceForest:
     simulation-time beam traces (on changing beam parameter paths) are performed. More details on
     this, including additional powerful features that this changing forest provides, can be found
     in :ref:`tracing_manual`.
+
+    .. rubric:: Special method support
+
+    This class implements the following special methods: ``__getitem__``, ``__len__``, ``__iter__``,
+    ``__next__`` and ``__contains__``, providing the following behaviour (assuming `forest` is an
+    instance of this class):
+
+      * ``tree = forest[x]`` - either get the :class:`.TraceTree` at index ``x`` (i.e. the x-th tree to be
+        traced when performing a beam trace on the forest), OR if ``x`` is a :class:`.TraceDependency` get
+        a list of all the trees in the forest which are associated with that dependency.
+      * ``N_trees = len(forest)`` - the number of trees in the forest, equivalent to :meth:`.TraceForest.size`.
+      * ``for tree in forest:`` - iteration support over the forest, in order of tracing priority.
+      * ``flag = x in forest`` - check whether some object ``x`` is in the forest. This can be a :class:`.TraceTree`,
+        an :class:`.OpticalNode`, a :class:`.Space` or a :class:`.Connector`. Equivalent to :meth:`.TraceForest.contains`.
     """
     def __init__(self, object model, bint symmetric, list trees=None):
         self.model = model
@@ -106,6 +121,10 @@ cdef class TraceForest:
 
         self.forest = tree_container(trees)
         self.dependencies = []
+        # TODO (sjr) Keeping track of these is a bit annoying and probably not really
+        #            necessary anymore (passing self.forest.node_coverage to exclude
+        #            arg of TraceTree.from_node should be preferred in all cases). Get
+        #            rid of this field at some point.
         self.internal_cavity_nodes = []
 
     def __deepcopy__(self, memo):
@@ -243,7 +262,7 @@ cdef class TraceForest:
             for j in range(i + 1, self.forest.size):
                 tree2 = self.forest[j]
                 for node in tree1_nodes:
-                    if tree2.contains_node(node) or tree2.contains_node(node.opposite):
+                    if tree2._contains_node(node) or tree2._contains_node(node.opposite):
                         overlaps.append((tree1, tree2))
                         break
 
@@ -548,20 +567,44 @@ cdef class TraceForest:
     ### Searching and attributes ###
 
     cpdef Py_ssize_t size(self):
+        """The number of trees in the forest."""
         return self.forest.size
 
-    cpdef bint contains_space(self, object space):
-        """Whether this trace forest contains the specified space.
+    def __getitem__(self, x):
+        from finesse.components.trace_dependency import TraceDependency
+
+        if isinstance(x, numbers.Integral):
+            return self.forest[x]
+        if isinstance(x, TraceDependency):
+            return self.trees_of_dependency(x)
+
+        raise TypeError()
+
+    def __len__(self):
+        return self.forest.size
+
+    def __iter__(self):
+        return iter(self.forest.trees)
+
+    def __next__(self):
+        return next(self.forest.trees)
+
+    def __contains__(self, o):
+        return self.contains(o)
+
+    cpdef bint contains(self, object o):
+        """Whether the forest contains the specified object, determined recursively for
+        each tree within the forest.
 
         Parameters
         ----------
-        space : :class:`.Space`
-            A space instance.
+        o : [:class:`.TraceTree` | :class:`.OpticalNode` | :class:`.Space` | :class:`.Connector`]
+            The object to search for in the forest.
 
         Returns
         -------
         flag : bool
-            True if the forest contains `space`, False otherwise.
+            True if `o` is in the forest, False otherwise.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -570,23 +613,77 @@ cdef class TraceForest:
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
-            if tree.contains_space(space):
+            if tree.contains(o):
                 return True
 
         return False
 
-    cpdef bint contains_comp(self, object comp):
+    cdef list _get_trees_upred(self, bint (*predicate)(TraceTree)):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
+            list trees = []
+
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
-            if tree.contains_comp(comp):
-                return True
+            if predicate(tree):
+                trees.append(tree)
 
-        return False
+        return trees
+
+    cdef list _get_trees_bpred(self, bint (*predicate)(TraceTree, object), object o):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            list trees = []
+
+        for tree_idx in range(self.forest.size):
+            tree = self.forest[tree_idx]
+
+            if predicate(tree, o):
+                trees.append(tree)
+
+        return trees
+
+    cpdef list trees_of_dependency(self, object dependency):
+        """Get a list of all the :class:`.TraceTree` instances with the
+        associated trace `dependency` object.
+
+        Parameters
+        ----------
+        dependency : :class:`.TraceDependency`
+            A trace dependency object.
+
+        Returns
+        -------
+        trees : list
+            A list of all trace trees with dependency equal to above object.
+        """
+        return self._get_trees_bpred(dep_match_pred, dependency)
+
+    cdef list get_internal_cavity_trees(self):
+        return self._get_trees_upred(internal_cav_pred)
+
+    @property
+    def internal_cavity_trees(self):
+        return self.get_internal_cavity_trees()
+
+    cdef list get_external_cavity_trees(self):
+        return self._get_trees_upred(external_cav_pred)
+
+    @property
+    def external_cavity_trees(self):
+        return self.get_external_cavity_trees()
+
+    cdef list get_gauss_trees(self):
+        return self._get_trees_upred(gauss_pred)
+
+    @property
+    def gauss_trees(self):
+        return self.get_gauss_trees()
 
     cpdef TraceTree find_tree_from_node(self, object node):
         """Given an optical node, this finds the :class:`.TraceTree` instance
@@ -1057,3 +1154,18 @@ cdef class TraceForest:
                 tree.propagate(trace, lambda0, self.symmetric)
 
         return trace
+
+
+### Useful low-level predicates for TraceTree filtering ###
+
+cdef bint dep_match_pred(TraceTree tree, object dependency):
+    return tree.dependency is dependency
+
+cdef bint internal_cav_pred(TraceTree tree):
+    return tree.is_source and tree.dep_type == DependencyType.CAVITY
+
+cdef bint external_cav_pred(TraceTree tree):
+    return not tree.is_source and tree.dep_type == DependencyType.CAVITY
+
+cdef bint gauss_pred(TraceTree tree):
+    return tree.is_source and tree.dep_type == DependencyType.GAUSS

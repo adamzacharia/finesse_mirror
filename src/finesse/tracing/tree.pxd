@@ -95,9 +95,11 @@ cdef class TraceTree:
     cdef _get_all_nodes(self, set nodes)
     cpdef set get_all_nodes(self)
 
-    cpdef bint contains_node(self, object node)
-    cpdef bint contains_space(self, object space)
-    cpdef bint contains_comp(self, object comp)
+    cpdef bint contains(self, object o)
+    cdef bint _contains_tree(self, TraceTree tree)
+    cdef bint _contains_node(self, object node)
+    cdef bint _contains_space(self, object space)
+    cdef bint _contains_comp(self, object comp)
     cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?)
 
     ### Retrieving specific nodes, couplings etc. ###
