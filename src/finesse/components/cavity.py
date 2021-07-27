@@ -10,7 +10,7 @@ import numpy as np
 
 from finesse.config import config_instance
 import finesse.components as components
-import finesse.tracing.ctracer as ctracer
+from finesse.tracing.tree import TraceTree
 from finesse.components.node import OpticalNode, Port
 from finesse.cymath.math import sgn
 from finesse.constants import values as constants
@@ -322,7 +322,7 @@ class Cavity(TraceDependency):
         :getter: Returns a :class:`numpy.ndarray` with shape ``(2, 2, 2)`` of the cavity
                  round-trip matrices in the tangential and sagittal planes, respectively. (read-only).
         """
-        ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
+        self.__tree.compute_rt_abcd(self._ABCDx, self._ABCDy)
         Ms = np.zeros((2, 2, 2))
         Ms[0][:] = self._ABCDx[:]
         Ms[1][:] = self._ABCDy[:]
@@ -338,7 +338,7 @@ class Cavity(TraceDependency):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        ctracer.update_single_rt_abcd(self.__tree, self._ABCDx, "x")
+        self.__tree.compute_rt_abcd(abcdx=self._ABCDx)
         return self._ABCDx
 
     @property
@@ -348,7 +348,7 @@ class Cavity(TraceDependency):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        ctracer.update_single_rt_abcd(self.__tree, self._ABCDy, "y")
+        self.__tree.compute_rt_abcd(abcdy=self._ABCDy)
         return self._ABCDy
 
     @property
@@ -947,12 +947,12 @@ class Cavity(TraceDependency):
         self._pole = 0.5 * self._FWHM
 
     def __initialise_ABCD(self):
-        self.__tree = ctracer.TraceTree.from_cavity(self)
+        self.__tree = TraceTree.from_cavity(self)
 
         self._ABCDx = np.eye(2)
         self._ABCDy = np.eye(2)
 
-        ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
+        self.__tree.compute_rt_abcd(self._ABCDx, self._ABCDy)
 
     def _get_workspace(self, sim):
         from finesse.components.modal.cavity import CavityWorkspace
@@ -1101,9 +1101,8 @@ class Cavity(TraceDependency):
         """
         from ..solutions import BeamTraceSolution
 
-        trace = {}
         wavelength = self.__get_lambda0()
-        self.__tree.trace_beam(trace, wavelength, symmetric=True)
+        trace = self.__tree.trace_beam(wavelength, symmetric=True)
 
         return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
 

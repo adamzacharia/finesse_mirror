@@ -130,7 +130,12 @@ def make_extension(relpath, **kwargs):
     ext_name = "finesse." + construct_ext_name(relpath)
     sources = [str(finesse_dir / relpath)]
 
-    return Extension(ext_name, sources, language="c", **ext_args,)
+    return Extension(
+        ext_name,
+        sources,
+        language="c",
+        **ext_args,
+    )
 
 
 def ext_modules():
@@ -203,8 +208,7 @@ def ext_modules():
         ("detectors/compute/power.pyx", {**default_ext_args, **open_mp_args}),
         ("detectors/compute/quantum.pyx", default_ext_args),
         ("detectors/compute/gaussian.pyx", default_ext_args),
-        ("tracing/ctracer.pyx", default_ext_args),
-        ("tracing/cytools.pyx", default_ext_args),
+        ("tracing/*.pyx", default_ext_args),
         ("analysis/runners.pyx", default_ext_args),
         ("solutions/base.pyx", default_ext_args),
         ("solutions/array.pyx", default_ext_args),

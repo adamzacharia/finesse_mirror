@@ -20,7 +20,7 @@ from finesse.cymath.gaussbeam cimport (
     sym_abcd_multiply,
     gouy,
 )
-from finesse.tracing.ctracer cimport TraceTree
+from finesse.tracing.tree cimport TraceTree
 
 from finesse.gaussian import transform_beam_param
 from finesse.utilities import refractive_index # For getting symbolic nr at a node

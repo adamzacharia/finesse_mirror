@@ -6,7 +6,7 @@ These are constructed as an initial step when building the simulation.
 
 import pytest
 from finesse import Model
-import finesse.tracing.ctracer as ctracer
+from finesse.tracing.tree import TraceTree
 from ...util import assert_trace_trees_equal
 
 
@@ -38,22 +38,34 @@ def cavity_model():
 
 
 @pytest.mark.parametrize(
-    "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change",
+    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
 def test_changing_cavity_geometry_forest(cavity_model: Model, change):
     """Check that the changing forest is the whole cavity model when setting a geometric
     parameter of the cavity to tunable."""
     IFO = cavity_model
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
-        IFO.ITM.p1.o, IFO.FP, symmetric=True, pre_node=IFO.ITM.p2.i,
+    external_tree_back = TraceTree.from_node(
+        IFO.ITM.p1.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ITM.p2.i,
     )
-    back_branch_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.i, IFO.FP, symmetric=True, exclude=[IFO.BS1.p3.o,],
+    back_branch_tree = TraceTree.from_node(
+        IFO.BS1.p1.i,
+        IFO.FP,
+        symmetric=True,
+        exclude=[
+            IFO.BS1.p3.o,
+        ],
     )
 
     expect_forest = [
@@ -79,7 +91,8 @@ def test_changing_cavity_geometry_forest(cavity_model: Model, change):
 
 
 @pytest.mark.parametrize(
-    "change", ("ITM.phi", "ETM.phi", "ITM.R", "ETM.T", "ITM.xbeta", "ETM.ybeta"),
+    "change",
+    ("ITM.phi", "ETM.phi", "ITM.R", "ETM.T", "ITM.xbeta", "ETM.ybeta"),
 )
 def test_changing_non_geometric_cavity_parameter_forest(cavity_model: Model, change):
     """Check that the changing forest is empty when only a non-geometric parameter is
@@ -101,8 +114,10 @@ def test_changing_post_cavity_space_length_forest(cavity_model: Model):
     length of space after cavity is set to tunable."""
     IFO = cavity_model
 
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True,
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
     )
 
     expect_forest = [external_tree_out]
@@ -124,11 +139,18 @@ def test_changing_pre_cavity_space_length_forest(cavity_model: Model):
     when length of space before cavity is set to tunable."""
     IFO = cavity_model
 
-    external_tree_back = ctracer.TraceTree.from_node(
-        IFO.ITM.p1.o, IFO.FP, symmetric=True,
+    external_tree_back = TraceTree.from_node(
+        IFO.ITM.p1.o,
+        IFO.FP,
+        symmetric=True,
     )
-    back_branch_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.i, IFO.FP, symmetric=True, exclude=[IFO.BS1.p3.o,],
+    back_branch_tree = TraceTree.from_node(
+        IFO.BS1.p1.i,
+        IFO.FP,
+        symmetric=True,
+        exclude=[
+            IFO.BS1.p3.o,
+        ],
     )
 
     expect_forest = [
@@ -153,8 +175,10 @@ def test_changing_pre_bs_space_length_forest(cavity_model: Model):
     of space before BS is set to tunable."""
     IFO = cavity_model
 
-    external_tree_back = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.o, IFO.FP, symmetric=True,
+    external_tree_back = TraceTree.from_node(
+        IFO.BS1.p1.o,
+        IFO.FP,
+        symmetric=True,
     )
 
     expect_forest = [external_tree_back]
@@ -175,7 +199,8 @@ def test_changing_pre_bs_space_length_forest(cavity_model: Model):
 
 
 @pytest.mark.parametrize(
-    "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change",
+    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
 def test_changing_cavity_geometry_with_laser_gauss_forest(cavity_model: Model, change):
     """Check that the changing forest is the whole cavity model excluding gauss tree
@@ -183,11 +208,14 @@ def test_changing_cavity_geometry_with_laser_gauss_forest(cavity_model: Model, c
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j")
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
+    external_tree_back = TraceTree.from_node(
         IFO.ITM.p1.o,
         IFO.FP,
         symmetric=True,
@@ -229,8 +257,12 @@ def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Mode
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j")
 
-    gauss_tree_forward = ctracer.TraceTree.from_node(
-        IFO.L0.p1.o, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p3.o],
+    gauss_tree_forward = TraceTree.from_node(
+        IFO.L0.p1.o,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p3.o],
     )
 
     expect_forest = [gauss_tree_forward]
@@ -257,7 +289,8 @@ def test_changing_pre_bs_space_length_with_laser_gauss_forest(cavity_model: Mode
 
 
 @pytest.mark.parametrize(
-    "change", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
+    "change",
+    ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
 )
 def test_changing_laser_gauss_forest(cavity_model: Model, change):
     """Check that the changing forest is just the tree from the laser forwards when
@@ -265,8 +298,12 @@ def test_changing_laser_gauss_forest(cavity_model: Model, change):
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j")
 
-    gauss_tree_forward = ctracer.TraceTree.from_node(
-        IFO.L0.p1.o, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p3.o],
+    gauss_tree_forward = TraceTree.from_node(
+        IFO.L0.p1.o,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p3.o],
     )
 
     expect_forest = [gauss_tree_forward]
@@ -299,11 +336,18 @@ def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=-1")
 
-    to_as_port_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p3.i, IFO.FP, symmetric=True, exclude=[IFO.BS1.p1.o],
+    to_as_port_tree = TraceTree.from_node(
+        IFO.BS1.p3.i,
+        IFO.FP,
+        symmetric=True,
+        exclude=[IFO.BS1.p1.o],
     )
-    to_y_port_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p3.o],
+    to_y_port_tree = TraceTree.from_node(
+        IFO.BS1.p1.i,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p3.o],
     )
 
     expect_forest = [to_as_port_tree, to_y_port_tree]
@@ -335,11 +379,19 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
 
-    from_bs_tree_forward = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.ITM.p2.i],
+    from_bs_tree_forward = TraceTree.from_node(
+        IFO.BS1.p1.i,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.ITM.p2.i],
     )
-    branch_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p3.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p1.o],
+    branch_tree = TraceTree.from_node(
+        IFO.BS1.p3.i,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p1.o],
     )
 
     expect_forest = [
@@ -369,7 +421,8 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
 
 
 @pytest.mark.parametrize(
-    "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change",
+    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
 def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
     cavity_model: Model, change
@@ -381,15 +434,26 @@ def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
 
     IFO.sim_trace_config["disable"] = "gL0"
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
-        IFO.ITM.p1.o, IFO.FP, symmetric=True, pre_node=IFO.ITM.p2.i,
+    external_tree_back = TraceTree.from_node(
+        IFO.ITM.p1.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ITM.p2.i,
     )
-    back_branch_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p1.i, IFO.FP, symmetric=True, exclude=[IFO.BS1.p3.o,],
+    back_branch_tree = TraceTree.from_node(
+        IFO.BS1.p1.i,
+        IFO.FP,
+        symmetric=True,
+        exclude=[
+            IFO.BS1.p3.o,
+        ],
     )
 
     expect_forest = [
@@ -423,9 +487,12 @@ def test_changing_itm_roc_with_laser_gauss_forest(cavity_model: Model):
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
 
     expect_forest = [
@@ -454,10 +521,12 @@ def test_changing_itm_roc_with_laser_gauss_forest(cavity_model: Model):
 
 
 @pytest.mark.parametrize(
-    "change_cav", ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
+    "change_cav",
+    ("gL0.w0x", "gL0.w0y", "gL0.zx", "gL0.zy"),
 )
 @pytest.mark.parametrize(
-    "change_gauss", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change_gauss",
+    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
 def test_changing_cavity_geometry_and_laser_gauss_forest(
     cavity_model: Model, change_cav, change_gauss
@@ -467,19 +536,26 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j")
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
-    external_tree_back = ctracer.TraceTree.from_node(
+    external_tree_back = TraceTree.from_node(
         IFO.ITM.p1.o,
         IFO.FP,
         symmetric=True,
         pre_node=IFO.ITM.p2.i,
         exclude=[IFO.BS1.p1.o],
     )
-    gauss_tree_forward = ctracer.TraceTree.from_node(
-        IFO.L0.p1.o, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p3.o],
+    gauss_tree_forward = TraceTree.from_node(
+        IFO.L0.p1.o,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p3.o],
     )
 
     expect_forest = [
@@ -514,7 +590,8 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(
 
 
 @pytest.mark.parametrize(
-    "change", ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    "change",
+    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
 )
 def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
     cavity_model: Model, change
@@ -524,15 +601,26 @@ def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
 
-    internal_cav_tree = ctracer.TraceTree.from_cavity(IFO.FP)
-    external_tree_out = ctracer.TraceTree.from_node(
-        IFO.ETM.p2.o, IFO.FP, symmetric=True, pre_node=IFO.ETM.p1.i,
+    internal_cav_tree = TraceTree.from_cavity(IFO.FP)
+    external_tree_out = TraceTree.from_node(
+        IFO.ETM.p2.o,
+        IFO.FP,
+        symmetric=True,
+        pre_node=IFO.ETM.p1.i,
     )
-    gauss_tree_forward = ctracer.TraceTree.from_node(
-        IFO.L0.p1.o, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.ITM.p2.i],
+    gauss_tree_forward = TraceTree.from_node(
+        IFO.L0.p1.o,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.ITM.p2.i],
     )
-    branch_tree = ctracer.TraceTree.from_node(
-        IFO.BS1.p3.i, IFO.gL0, symmetric=True, is_gauss=True, exclude=[IFO.BS1.p1.o],
+    branch_tree = TraceTree.from_node(
+        IFO.BS1.p3.i,
+        IFO.gL0,
+        symmetric=True,
+        is_source=True,
+        exclude=[IFO.BS1.p1.o],
     )
 
     expect_forest = [

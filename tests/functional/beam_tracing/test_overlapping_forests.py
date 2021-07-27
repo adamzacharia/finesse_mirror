@@ -5,7 +5,7 @@ from itertools import permutations
 import pytest
 from finesse import Model
 import finesse.ligo
-from finesse.tracing.ctracer import TraceTree
+from finesse.tracing.tree import TraceTree
 from ...util import assert_trace_trees_equal
 
 
