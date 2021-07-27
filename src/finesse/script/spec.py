@@ -38,7 +38,6 @@ from .adapter import (
     CommandDump,
 )
 
-
 LOGGER = logging.getLogger(__name__)
 
 
@@ -114,7 +113,10 @@ class GaussDumper(ItemDumper):
             for param in gauss._specified_params:
                 value = gauss_attr_map[param]
                 parameters[param] = ArgumentDump(
-                    param, value=value, default=None, kind=ArgumentType.KEYWORD_ONLY,
+                    param,
+                    value=value,
+                    default=None,
+                    kind=ArgumentType.KEYWORD_ONLY,
                 )
 
             yield ElementDump(
@@ -479,9 +481,7 @@ class KatSpec(BaseSpec):
         _make_element(
             detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
         ),
-        _make_element(
-            detectors.FieldDetector, "field_detector", short_name="fd"
-        ),
+        _make_element(detectors.FieldDetector, "field_detector", short_name="fd"),
         _make_element(detectors.AstigmatismDetector, "astigd"),
         _make_element(
             detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"

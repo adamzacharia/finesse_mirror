@@ -567,7 +567,14 @@ class Sweep(Action):
         pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None
         post_step = Folder("post_step", self.post_step, sol) if self.post_step else None
         run_axes_scan(
-            state, self.axes, params, offsets, self.out_shape, sol, pre_step, post_step,
+            state,
+            self.axes,
+            params,
+            offsets,
+            self.out_shape,
+            sol,
+            pre_step,
+            post_step,
         )
         if self.reset_parameter:
             # Reset all parameters and if we were changing a geometric parameter
@@ -790,7 +797,10 @@ class RunLocks(Action):
 
         dws = tuple(
             next(
-                filter(lambda x: x.oinfo.name == lock.error_signal.name, out_wss,),
+                filter(
+                    lambda x: x.oinfo.name == lock.error_signal.name,
+                    out_wss,
+                ),
                 None,
             )
             for lock in locks
@@ -2096,6 +2106,9 @@ class EigenmodesSolution(BaseSolution):
     roundtrip_matrix : array
         Combined round trip matrix operator for the cavity
 
+    matrices : list[array]
+        A list of operators for each connection
+
     eigvalues, eigvectors : array, array
         Eigen values and vectors of the round trip matrix
     """
@@ -2129,24 +2142,27 @@ class Eigenmodes(Action):
         # need to complete the loop by adding the first element
         # to the end again
         nodes.append(nodes[0])
-        connections = tuple(pairwise(nodes))
-        rt_matrix = None
-        for _ in connections:
+
+        sol = EigenmodesSolution(self.name)
+        sol.connections = tuple(pairwise(nodes))
+        sol.roundtrip_matrix = None
+        sol.matrices = []
+        for _ in sol.connections:
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
             # later
             if sim.carrier.connections[_][0].view.ndim == 1:
                 M = diags(sim.carrier.connections[_][0][:])
             else:
-                M = sim.carrier.connections[_][0][:]
-            if rt_matrix is None:
-                rt_matrix = M
+                M = sim.carrier.connections[_][0].view.copy()
+            # Keep reference to each coupling we come across
+            sol.matrices.append(M)
+            # Compute roundtrip matrix as we go
+            if sol.roundtrip_matrix is None:
+                sol.roundtrip_matrix = M
             else:
-                rt_matrix = M @ rt_matrix
+                sol.roundtrip_matrix = M @ sol.roundtrip_matrix
 
-        sol = EigenmodesSolution(self.name)
-        sol.roundtrip_matrix = rt_matrix
-        sol.connections = connections
         # Find eigen values and vectors of roundtrip
         sol.eigvalues, sol.eigvectors = np.linalg.eig(sol.roundtrip_matrix)
         return sol
