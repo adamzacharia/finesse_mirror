@@ -25,6 +25,27 @@ results.
 
 .. todo:: add preferred citation method
 
+128. `The Gravitational Wave Universe Toolbox: A software package to simulate observation of the Gravitational Wave Universe with different detectors`
+     Shu-Xu Yi, Gijs Nelemans, Christiaan Brinkerink, Zuzanna Kostrzewa-Rutkowska, Sjoerd T. Timmer, Fiorenzo Stoppa, Elena M. Rossi, Simon F. Portegies Zwart
+
+127. `The analysis, experimental characterisation and prototyping of technologies for making quantum noise limited detections of gravitational waves`
+     Joseph Briggs, 2021 PhD Thesis
+
+126. `Controlling and Calibrating Interferometric Gravitational Wave Detectors`,
+     Craig Cahillane, 2021 PhD Thesis
+
+125. `Implications of the quantum noise target for the Einstein Telescope infrastructure design`
+     Jones, Philip and Zhang, Teng and Miao, Haixing and Freise, Andreas, PRD 2020
+
+124. `Higher-order Hermite-Gauss modes as a robust flat beam in interferometric gravitational wave detectors`,
+     Tao, Liu and Green, Anna and Fulda, Paul, PRD, 2020
+
+123. `Increased sensitivity of higher-order laser beams to mode mismatches`,
+     A. W. Jones and A. Freise, Opt. Lett. 45, 5876-5878 (2020)
+
+122. `Polarization-sensitive transfer matrix modeling for displacement measuring interferometry`,
+     Angus Bridges, Andrew Yacoot, Thomas Kissinger, and Ralph P. Tatam Appl. Opt. 59, 7694-7704 (2020)
+
 121. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
      A.A. Ciobanu, D.D. Brown, P.J. Veitch, D.J. Ottaway (2021)
 
