@@ -249,9 +249,9 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
         assert_trace_trees_equal(tree, ttree)
 
 
-def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, caplog):
-    """Test that putting a Gauss object inside a Cavity path logs an error and continues
-    without Gauss."""
+def test_fp_cavity_with_gauss_in_cavity_logs_warning(model, fp_cavity_script, caplog):
+    """Test that putting a Gauss object inside a Cavity path logs a warning and
+    continues without Gauss."""
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -260,7 +260,7 @@ def test_fp_cavity_with_gauss_in_cavity_logs_error(model, fp_cavity_script, capl
     """
     )
 
-    with caplog.at_level(logging.ERROR):
+    with caplog.at_level(logging.WARNING):
         model.beam_trace()
 
         assert "Ignoring this Gauss." in caplog.text

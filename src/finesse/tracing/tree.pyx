@@ -428,10 +428,21 @@ cdef class TraceTree:
 
         return sub_tree
 
-    cpdef bint remove_left(self):
-        if self.left is None:
-            return False
+    cpdef TraceTree remove_left(self):
+        """Removes the left sub-tree and returns it.
 
+        Sets the ``left`` trace tree attribute to None, and nullifies
+        left ABCD memory-views and pointers.
+
+        Returns
+        -------
+        ltree : :class:`.TraceTree`
+            The removed left sub-tree.
+        """
+        if self.left is None:
+            return None
+
+        tree = self.left
         self.left = None
         self.left_abcd_x = None
         self.sym_left_abcd_x = None
@@ -441,12 +452,23 @@ cdef class TraceTree:
         self.c_left_abcd_y = NULL
         self.is_left_surf_refl = False
 
-        return True
+        return tree
 
-    cpdef bint remove_right(self):
+    cpdef TraceTree remove_right(self):
+        """Removes the right sub-tree and returns it.
+
+        Sets the ``right`` trace tree attribute to None, and nullifies
+        right ABCD memory-views and pointers.
+
+        Returns
+        -------
+        rtree : :class:`.TraceTree`
+            The removed right sub-tree.
+        """
         if self.right is None:
-            return False
+            return None
 
+        tree = self.right
         self.right = None
         self.right_abcd_x = None
         self.sym_right_abcd_x = None
@@ -455,7 +477,7 @@ cdef class TraceTree:
         self.sym_right_abcd_y = None
         self.c_right_abcd_y = NULL
 
-        return True
+        return tree
 
     cdef void set_left_abcd_x_memory(self, tuple Ms):
         self.sym_left_abcd_x, self.left_abcd_x = Ms

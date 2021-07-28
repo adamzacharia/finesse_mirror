@@ -64,6 +64,15 @@ cdef class tree_container:
         self.size -= 1
         self.node_coverage.difference_update(tree.get_all_nodes())
 
+    cdef _update_after_sub_remove(self, TraceTree sub_tree):
+        """Method to be called after removing sub-trees from the forest (via
+        remove_left, remove_right on forest trees). Ensures that node_coverage
+        remains consistent with forest state."""
+        if sub_tree is None:
+            return
+
+        self.node_coverage.difference_update(sub_tree.get_all_nodes())
+
     def __getitem__(self, index):
         return self.trees[index]
 
@@ -121,11 +130,6 @@ cdef class TraceForest:
 
         self.forest = tree_container(trees)
         self.dependencies = []
-        # TODO (sjr) Keeping track of these is a bit annoying and probably not really
-        #            necessary anymore (passing self.forest.node_coverage to exclude
-        #            arg of TraceTree.from_node should be preferred in all cases). Get
-        #            rid of this field at some point.
-        self.internal_cavity_nodes = []
 
     def __deepcopy__(self, memo):
         raise RuntimeError("TraceForest instances cannot be copied.")
@@ -141,7 +145,7 @@ cdef class TraceForest:
         trace_order : list
             List of the dependency objects by priority of tracing.
         """
-        from finesse.components import Cavity
+        from finesse.components import Cavity, Gauss
 
         self.clear()
         self.dependencies = trace_order.copy()
@@ -157,13 +161,25 @@ cdef class TraceForest:
         self._handle_overlapping_cavities()
         LOGGER.debug("TraceForest after overlapping cavities handled: %s", self)
 
+        cdef set internal_cav_nodes = self.forest.node_coverage.copy()
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
         for dep in self.dependencies:
             if isinstance(dep, Cavity):
                 self._add_external_cavity_tree(dep)
+            elif isinstance(dep, Gauss):
+                if dep.node in internal_cav_nodes:
+                    LOGGER.warning(
+                        "Gauss object %s is at an internal Cavity node (%s). Ignoring "
+                        "this Gauss. Remove or disable the corresponding Cavity object to "
+                        "propagate this Gauss object instead.",
+                        dep.name,
+                        dep.node.full_name,
+                    )
+                else:
+                    self._add_gauss_tree(dep)
             else:
-                self._add_gauss_tree(dep)
+                raise TypeError(f"Unrecognised trace dependency type: {type(dep)}")
         LOGGER.debug(
             "TraceForest with internal, external Cavity trees and Gauss trees: %s",
             self,
@@ -192,7 +208,6 @@ cdef class TraceForest:
                 self._add_backwards_nonsymm_trees()
             LOGGER.debug("TraceForest after last backwards, asymmetric trees added: %s", self)
 
-
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
             raise RuntimeError(
@@ -203,7 +218,6 @@ cdef class TraceForest:
     cpdef void clear(self):
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
-        self.internal_cavity_nodes.clear()
 
     cdef void trim(self):
         cdef:
@@ -243,7 +257,6 @@ cdef class TraceForest:
             cav = cavities[cav_idx]
 
             self.forest.append(TraceTree.from_cavity(cav))
-            self.internal_cavity_nodes.extend(cav.path.nodes_only)
 
         return 0
 
@@ -319,18 +332,8 @@ cdef class TraceForest:
 
             Py_ssize_t tree_idx
             TraceTree tree, new_tree, found, fp, fpp
-            TraceTree rm_tree
+            TraceTree rm_tree, tmp_tree
             set trees_to_remove = set()
-
-        if gauss_node in self.internal_cavity_nodes:
-            LOGGER.error(
-                "Gauss object %s is at an internal Cavity node (%s). Ignoring "
-                "this Gauss. Remove the corresponding Cavity object to "
-                "propagate this Gauss object instead.",
-                gauss.name,
-                gauss_node.full_name,
-            )
-            return 0
 
         # Find branches in trees already planted that contain the gauss node
         # or its opposite direction
@@ -349,9 +352,11 @@ cdef class TraceForest:
                             trees_to_remove.add(tree)
                         else: # parent has a parent
                             if fp == fpp.left:
-                                fpp.remove_left()
+                                tmp_tree = fpp.remove_left()
+                                self.forest._update_after_sub_remove(tmp_tree)
                             else:
-                                fpp.remove_right()
+                                tmp_tree = fpp.remove_right()
+                                self.forest._update_after_sub_remove(tmp_tree)
 
                             # if the parent of parent has no remaining connections
                             # just remove the whole tree
@@ -359,21 +364,26 @@ cdef class TraceForest:
                                 trees_to_remove.add(tree)
                     else: # parent node is an input (no space between parent -> gauss)
                         if found == fp.left:
-                            fp.remove_left()
+                            tmp_tree = fp.remove_left()
+                            self.forest._update_after_sub_remove(tmp_tree)
                         else:
-                            fp.remove_right()
+                            tmp_tree = fp.remove_right()
+                            self.forest._update_after_sub_remove(tmp_tree)
 
                         if fp.left is None and fp.right is None and fp.parent is None:
                             trees_to_remove.add(tree)
                 else: # found tree has no parent so just remove the whole tree
                     trees_to_remove.add(tree)
 
+        for rm_tree in trees_to_remove:
+            self.forest.remove(rm_tree)
+
         new_tree = TraceTree.from_node(
             gauss_node,
             gauss,
             self.symmetric,
             is_source=True,
-            exclude=self.internal_cavity_nodes,
+            exclude=self.forest.node_coverage,
         )
         self.forest.append(new_tree)
 
@@ -393,7 +403,7 @@ cdef class TraceForest:
                 gauss_node.opposite,
                 gauss,
                 self.symmetric,
-                exclude=self.internal_cavity_nodes
+                exclude=self.forest.node_coverage - set([gauss_node]),
             )
 
             if (
@@ -401,9 +411,6 @@ cdef class TraceForest:
                 (back_new_tree.left is not None or back_new_tree.right is not None)
             ):
                 self.forest.append(back_new_tree)
-
-        for rm_tree in trees_to_remove:
-            self.forest.remove(rm_tree)
 
         return 0
 
@@ -804,7 +811,6 @@ cdef class TraceForest:
             changing_trees.remove(tree)
 
         cdef TraceForest changing_forest = TraceForest(self.model, self.symmetric, changing_trees)
-        changing_forest.internal_cavity_nodes = self.internal_cavity_nodes
 
         return changing_forest
 
@@ -1013,6 +1019,11 @@ cdef class TraceForest:
         if skip_dependencies is None:
             skip_dependencies = []
 
+        # Gather the nodes which are part of any cavity cycle
+        cdef set internal_cav_nodes = set()
+        for tree in self.get_internal_cavity_trees():
+            internal_cav_nodes.update(tree.get_all_nodes())
+
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
@@ -1026,7 +1037,7 @@ cdef class TraceForest:
 
                 # If it's a tree coming directly from an internal cavity tree then
                 # get the reflection couplings only from the second node onwards
-                if tree.node in self.internal_cavity_nodes:
+                if tree.node in internal_cav_nodes:
                     if tree.left is not None:
                         couplings.extend(tree.left.get_mirror_reflection_couplings())
                 else:

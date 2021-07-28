@@ -11,6 +11,8 @@ cdef class tree_container:
     cdef clear(self)
     cdef append(self, TraceTree tree)
     cdef remove(self, TraceTree tree)
+    cdef _update_after_sub_remove(self, TraceTree sub_tree)
+
 
 cdef class TraceForest:
     cdef public:
@@ -23,9 +25,6 @@ cdef class TraceForest:
         list dependencies
 
         object model
-
-    cdef:
-        list internal_cavity_nodes
 
     ### Planting and clearing ###
 

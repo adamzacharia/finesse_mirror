@@ -79,8 +79,8 @@ cdef class TraceTree:
     cpdef TraceTree add_left(self, TraceTree sub_tree)
     cpdef TraceTree add_right(self, TraceTree sub_tree)
 
-    cpdef bint remove_left(self)
-    cpdef bint remove_right(self)
+    cpdef TraceTree remove_left(self)
+    cpdef TraceTree remove_right(self)
 
     # Set memory views and C pointers to return of ABCD method calls
     cdef void set_left_abcd_x_memory(self, tuple Ms)
