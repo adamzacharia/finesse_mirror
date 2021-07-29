@@ -2616,8 +2616,9 @@ class DragLocks(Action):
                     else:
                         sensing_matrix = None
                         optimize_phase = True if not self.never_optimize_phase else False
-                        print("\t" * recursion_num + "Step required more than 10 iterations."
-                              + " Recalculating sensing matrix in next step.")
+                        if self.display_progress:
+                            print("\t" * recursion_num + "Step required more than 10 iterations."
+                                  + " Recalculating sensing matrix in next step.")
                 except:
                     recursion_num += 1
                     if self.display_progress:
@@ -2646,7 +2647,6 @@ class DragLocks(Action):
 
         
     def _requests(self, model, memo, first=True):
-        memo["changing_parameters"].append("PR.Rcx")
         for param in self.parameters:
             p = convert_str_to_parameter(model, param)
             if isinstance(p, Parameter):
@@ -2882,13 +2882,17 @@ class CheckLinearity(Action):
             initial_error = initial_errors[i]
             for j in range(N):
                 initial_param = initial_parameters[j] 
-                lock_gain = -1 / gain_matrix[i, j]
-
+                
                 if self.xlim is not None:
                     dof_list = np.linspace(initial_param - self.xlim[j],
                                            initial_param + self.xlim[j],
                                            self.num_points)
+                elif gain_matrix[i,j] == 0:
+                    dof_list = np.linspace(initial_param - 1,
+                                           initial_param + 1,
+                                           self.num_points)
                 else:
+                    lock_gain = -1 / gain_matrix[i, j]
                     dof_list = np.linspace(initial_param - 0*lock_gain*initial_error,
                                            initial_param + 2*lock_gain*initial_error,
                                            self.num_points)
@@ -2911,8 +2915,6 @@ class CheckLinearity(Action):
                     for j in range(N):
                         axs[i][j].plot(sol.results[i, j, 0, 0:], sol.results[i, j, 1, 0:], zorder=0)
                         axs[i][j].ticklabel_format(axis="y", style="sci", scilimits=(0,0))
-                        axs[i][j].scatter(sol.results[i, j, 0, self.num_points // 2],
-                                          sol.results[i, j, 1, self.num_points // 2], color='r')
                 for ax, name in zip(axs[-1], lock_dof_names):
                     ax.set_xlabel(name, labelpad=10, fontsize=14)
                 for ax, name in zip(axs[:,0], err_sig_names):
@@ -2925,7 +2927,6 @@ class CheckLinearity(Action):
                 plt.ylabel(err_sig_names[0], fontsize=14)
             else:
                 print("No existing locks to display.")
-            
             
             plt.show()
         return sol
