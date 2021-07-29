@@ -23,22 +23,22 @@ def simple_cavity_model():
     return getmodel
 
 
-def test_getter_returns_calculated_gouy_without_user(simple_cavity_model):
+def test_getter_returns_default_gouy_without_user(simple_cavity_model):
     model = simple_cavity_model()
 
-    assert model.spaces.s0.gouy_x is model.spaces.s0._gouy_x
-    assert model.spaces.s0.gouy_y is model.spaces.s0._gouy_y
-    assert model.spaces.cav.gouy_x is model.spaces.cav._gouy_x
-    assert model.spaces.cav.gouy_y is model.spaces.cav._gouy_y
+    assert model.spaces.s0.gouy_x == 0.0
+    assert model.spaces.s0.gouy_y == 0.0
+    assert model.spaces.cav.gouy_x == 0.0
+    assert model.spaces.cav.gouy_y == 0.0
 
 
 def test_getter_returns_user_gouy_with_user(simple_cavity_model):
     model = simple_cavity_model("user_gouy_x=1 user_gouy_y=2")
 
-    assert model.spaces.s0.gouy_x is model.spaces.s0._gouy_x
-    assert model.spaces.s0.gouy_y is model.spaces.s0._gouy_y
-    assert model.spaces.cav.gouy_x is model.spaces.cav.user_gouy_x
-    assert model.spaces.cav.gouy_y is model.spaces.cav.user_gouy_y
+    assert model.spaces.s0.gouy_x == 0.0
+    assert model.spaces.s0.gouy_y == 0.0
+    assert model.spaces.cav.gouy_x == 1.0
+    assert model.spaces.cav.gouy_y == 2.0
 
 
 def test_user_gouy_is_none_without_user(simple_cavity_model):
@@ -63,5 +63,13 @@ def test_gouy_is_being_set_during_run(simple_cavity_model):
     model = simple_cavity_model()
     model.run()
 
-    assert np.isclose(model.spaces.cav.gouy_x.value, 60.0)
-    assert np.isclose(model.spaces.cav.gouy_y.value, 60.0)
+    assert np.isclose(model.spaces.cav.gouy_x, 60.0)
+    assert np.isclose(model.spaces.cav.gouy_y, 60.0)
+
+
+def test_user_gouy_is_being_set_during_run(simple_cavity_model):
+    model = simple_cavity_model("user_gouy_x=1 user_gouy_y=2")
+    model.run()
+
+    assert np.isclose(model.spaces.cav.gouy_x, 1.0)
+    assert np.isclose(model.spaces.cav.gouy_y, 2.0)

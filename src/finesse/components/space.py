@@ -100,33 +100,8 @@ class Space(Connector):
         self._namespace = ".spaces"
         self.L = L
         self.nr = nr
-
-        # ---------------------------------
-        # store the parameter
         self.user_gouy_x = user_gouy_x
         self.user_gouy_y = user_gouy_y
-
-        # copy the parameter value
-        self.user_gouy_x_value = user_gouy_x.value
-        self.user_gouy_y_value = user_gouy_y.value
-
-        # TODO: copied because the getter must return a Parameter
-        # could consider parameter, value1, value2 and getter sets parameter.value = value1|value2 before return
-        # rather than parameter1, parameter2 and getter returns parameter1|parameter2
-        # self._gouy_x = copy.copy(self.user_gouy_x)
-        # self._gouy_y = copy.copy(self.user_gouy_y)
-
-        # ensure defaults are set if not set by user
-        # self._gouy_x.value = (
-        #     self.user_gouy_x.value if self.user_gouy_x.value is not None else 0
-        # )
-        # self._gouy_y.value = (
-        #     self.user_gouy_y.value if self.user_gouy_y.value is not None else 0
-        # )
-        # ---------------------------------
-
-        self.gouy_x.is_tunable = True
-        self.gouy_y.is_tunable = True
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
@@ -153,43 +128,50 @@ class Space(Connector):
 
     @property
     def gouy_x(self):
-        if self.user_gouy_x_value is not None:
-            # update the parameter value
-            self.user_gouy_x.value = self.user_gouy_x_value
+        # return user value if it is set
+        # otherwise try to return calculated value or default
 
-            # user value is not tunable
-            self.user_gouy_x.is_tunable = False
+        if self.user_gouy_x.value is not None:
+            return self.user_gouy_x.value
         else:
-            # if no user value, try to use the calculated gouy phase
-            # otherwise use the default
             try:
-                self.user_gouy_x.value = float(abs(self.portB.i.qx - self.portA.o.qx))
+                return self.gouy(self.portA.o.qx, self.portB.i.qx)
             except RuntimeError:
                 # No simulation, use the default value
-                self.user_gouy_x.value = 0.0
-
-        # return the parameter object
-        return self.user_gouy_x
+                return 0.0
 
     @property
     def gouy_y(self):
-        if self.user_gouy_y_value is not None:
-            # update the parameter value
-            self.user_gouy_y.value = self.user_gouy_y_value
-
-            # user value is not tunable
-            self.user_gouy_y.is_tunable = False
+        # return user value if it is set
+        # otherwise try to return calculated value or default
+        if self.user_gouy_y.value is not None:
+            return self.user_gouy_y.value
         else:
-            # if no user value, try to use the calculated gouy phase
-            # otherwise use the default
             try:
-                self.user_gouy_y.value = float(abs(self.portB.i.qx - self.portA.o.qx))
+                return self.gouy(self.portA.o.qy, self.portB.i.qy)
             except RuntimeError:
                 # No simulation, use the default value
-                self.user_gouy_y.value = 0.0
+                return 0.0
 
-        # return the parameter object
-        return self.user_gouy_y
+    def gouy(self, q1, q2):
+        """Computes the Gouy phase in degrees from beam parameters.
+
+        Parameters
+        ----------
+        q1 : complex, :class:`.BeamParam`
+            Starting beam parameter
+
+        q2 : complex, :class:`.BeamParam`
+            Ending beam parameter
+
+        Returns
+        -------
+        out : float
+            Gouy phase (in degrees)
+        """
+        return np.degrees(
+            abs(np.arctan2(q1.real, q1.imag) - np.arctan2(q2.real, q2.imag))
+        )
 
     @property
     def portA(self):
@@ -254,9 +236,6 @@ class Space(Connector):
         carrier_refill = sim.carrier.any_frequencies_changing and (
             float(self.L.value) > 0 or self.L.is_changing
         )
-        carrier_refill |= sim.is_modal and (
-            self.gouy_x.is_changing or self.gouy_y.is_changing
-        )
         carrier_refill |= len(is_changing)
         carrier_refill |= sim.trace_forest.contains_space(self)
 
@@ -278,9 +257,6 @@ class Space(Connector):
                 # if signal frequency is changing
                 float(self.L.value) > 0
                 or self.L.is_changing
-            )
-            signal_refill |= sim.is_modal and (
-                self.gouy_x.is_changing or self.gouy_y.is_changing
             )
             signal_refill |= sim.trace_forest.contains_space(self)
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
