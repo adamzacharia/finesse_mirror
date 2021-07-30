@@ -14,7 +14,7 @@ def tem_model(model):
 
 
 def test_tem_default(tem_model):
-    assert not tem_model.L0.non_default_power_coeffs
+    assert tem_model.L0.power_coeffs == tem_model.L0.DEFAULT_POWER_COEFFS
 
 
 def test_tem_default_mode_nondefault_factor(tem_model):

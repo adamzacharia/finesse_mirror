@@ -20,7 +20,11 @@ LOGGER = logging.getLogger(__name__)
 
 @borrows_nodes()
 @float_parameter(
-    "L", "Length", validate="_check_L", units="m", is_geometric=True,
+    "L",
+    "Length",
+    validate="_check_L",
+    units="m",
+    is_geometric=True,
 )
 @float_parameter(
     "nr",
@@ -124,7 +128,7 @@ class Space(Connector):
         self.dofs = types.SimpleNamespace()
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
-        self.dofs.h = DOFDefinition(None, self.h.i, 1)
+        self.dofs.h = DOFDefinition(f"{self.name}.dofs.h", None, self.h.i, 1)
 
     @property
     def gouy_x(self):
@@ -237,7 +241,7 @@ class Space(Connector):
             float(self.L.value) > 0 or self.L.is_changing
         )
         carrier_refill |= len(is_changing)
-        carrier_refill |= sim.trace_forest.contains_space(self)
+        carrier_refill |= self in sim.trace_forest
 
         ws = SpaceWorkspace(self, sim)
 
@@ -258,7 +262,7 @@ class Space(Connector):
                 float(self.L.value) > 0
                 or self.L.is_changing
             )
-            signal_refill |= sim.trace_forest.contains_space(self)
+            signal_refill |= self in sim.trace_forest
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
 
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
@@ -297,7 +301,9 @@ class Space(Connector):
         # Matrices same in both propagations and both planes so
         # only need one register call for all couplings here
         self.register_abcd_matrix(
-            M_sym, (self.p1.i, self.p2.o), (self.p2.i, self.p1.o),
+            M_sym,
+            (self.p1.i, self.p2.o),
+            (self.p2.i, self.p1.o),
         )
 
     @property

@@ -9,14 +9,18 @@ from cpython.ref cimport PyObject
 
 cdef class Map:
     cdef readonly:
-        double[::1] x
-        double[::1] y
-        double[:, ::1] displacement # meters
-        double[:, ::1] amplitude # 0 - 1
+        np.ndarray x
+        np.ndarray y
+        np.ndarray X
+        np.ndarray Y
+        np.ndarray displacement # meters
+        np.ndarray amplitude # 0 - 1
 
     cdef:
         bint has_displacement_function
         bint has_amplitude_function
+        bint do_remove_tilts
+        bint do_remove_curvatures
         object displacement_function
         object amplitude_function
 
@@ -29,10 +33,12 @@ cdef struct knm_map_workspace:
     PyObject *model
     NodeBeamParam *q_from
     NodeBeamParam *q_to
-    double* x # x coordinates
+    double k # wavenumber to use for phase conversion
+    double phase_factor # Phase factor to apply to displacements
+    const double* x # x coordinates
     double dx
     int Nx
-    double* y # y coordinates
+    const double* y # y coordinates
     double dy
     int Ny
     complex_t *z # map values [:, ::1] (Ny, Nx)
@@ -65,4 +71,4 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
     ) nogil
 
-cdef update_map_in_workspace(knm_map_workspace *ws, double k, double phase_factor)
+cdef update_map_in_workspace(knm_map_workspace *ws)

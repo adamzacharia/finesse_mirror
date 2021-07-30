@@ -205,9 +205,13 @@ class Beamsplitter(Surface):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
-        self.dofs.yaw = DOFDefinition(self.xbeta, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(self.ybeta, self.mech.pitch, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", self.phi, self.mech.z, 1)
+        self.dofs.yaw = DOFDefinition(
+            f"{self.name}.dofs.yaw", self.xbeta, self.mech.yaw, 1
+        )
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
+        )
 
     def get_adjacent_port(self, p):
         """Get the port adjacent (on the same side of the surface) as `p`."""
@@ -574,7 +578,7 @@ class Beamsplitter(Surface):
         misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
         carrier_refill = (
             sim.is_component_in_mismatch_couplings(self)
-            or (misaligned and sim.trace_forest.contains_comp(self))
+            or (misaligned and self in sim.trace_forest)
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

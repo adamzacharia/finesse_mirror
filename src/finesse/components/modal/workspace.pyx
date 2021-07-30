@@ -110,15 +110,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
             self.oconn_info[i].knm_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # store these objects for access later if needed
-            # These coupling matrices should be defined by the
-            if not hasattr(self, f"K{coupling}"):
-                raise AttributeError(f"{self} does not have an attribute K{coupling} and K{coupling}_loss defined")
             setattr(self, f"K{coupling}", knm)
             # Make the buffer of knm loss data
             scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
-            # BUG: hasattr on a memoryview throws a segfault
-            #if not hasattr(self, f"K{coupling}_loss"):
-            #    raise AttributeError(f"{self} does not have an attribute K{coupling}_loss defined")
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
@@ -224,7 +218,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
         conn.use_bh = True
-        conn.map_phase_factor = map_phase_factor
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
@@ -385,7 +378,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if info.use_map and info.map_ws.map_is_changing:
-                update_map_in_workspace(&info.map_ws, self.sim.model_data.k0, info.map_phase_factor)
+                update_map_in_workspace(&info.map_ws)
 
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):

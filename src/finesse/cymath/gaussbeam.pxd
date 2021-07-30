@@ -111,6 +111,13 @@ cpdef inline double overlap(complex_t qx, complex_t qy) nogil:
     return fabs(4 * cimag(qx) * cimag(qy)) / cnorm(conj(qx) - qy)
 
 
+cdef void c_abcd_multiply(
+    const double* m1,
+    const double* m2,
+    double* out,
+    bint m2_refl_transform=?
+) nogil
+
 cdef void abcd_multiply(
     const double[:, ::1] m1,
     const double[:, ::1] m2,
@@ -124,3 +131,5 @@ cdef void sym_abcd_multiply(
     object[:, ::1] out,
     bint m2_refl_transform=?
 )
+
+cpdef bint is_abcd_changing(object[:, ::1] M)

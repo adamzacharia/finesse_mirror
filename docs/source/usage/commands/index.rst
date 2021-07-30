@@ -20,6 +20,4 @@ specified once per model, others multiple times.
 
         :kat:element:`space`
 
-.. kat:command:: intrix
-
 .. kat:command:: tem

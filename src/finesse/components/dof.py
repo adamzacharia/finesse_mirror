@@ -6,6 +6,7 @@ from finesse.components.workspace import (
 )
 import numpy as np
 from finesse.parameter import float_parameter
+from more_itertools import roundrobin
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -17,11 +18,17 @@ class DOFWorkspace(ConnectorWorkspace):
 
 @float_parameter("DC", "DC state of degree of freedom")
 class DegreeOfFreedom(Connector):
-    def __init__(self, name, node, amplitude=1, *node_amp_pairs, DC=0):
+    def __init__(self, name, *node_amplitude_pairs, DC=0):
         Connector.__init__(self, name)
+        if len(node_amplitude_pairs) == 0:
+            raise RuntimeError("Must specify at least one node to define this DOF")
+
         self._add_to_model_namespace = True
-        self.__nodes = tuple((node, *node_amp_pairs[::2]))
-        self.__amplitudes = tuple((amplitude, *node_amp_pairs[1::2]))
+        self.__drives = tuple(node_amplitude_pairs[::2])
+        if len(node_amplitude_pairs) > 1:
+            self.__amplitudes = tuple(node_amplitude_pairs[1::2])
+        else:
+            self.__amplitudes = tuple((1, *node_amplitude_pairs[1::2]))
         self.DC = DC
 
         if len(self.drives) != len(self.amplitudes):
@@ -33,7 +40,7 @@ class DegreeOfFreedom(Connector):
         for node in self.drives:
             if not isinstance(node, DOFDefinition):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition}"
+                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition.__name__}"
                 )
             if not (
                 node.AC.type == NodeType.ELECTRICAL
@@ -67,6 +74,10 @@ class DegreeOfFreedom(Connector):
                 self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
                 self._register_node_coupling(f"out{i}_AC", self.drives[i].AC, self.AC.o)
 
+    @property
+    def node_amplitude_pairs(self):
+        return tuple(roundrobin(self.drives, self.amplitudes))
+
     def _on_add(self, model):
         for dof in self.drives:
             if model is not dof.AC._model:
@@ -98,7 +109,7 @@ class DegreeOfFreedom(Connector):
     @property
     def drives(self):
         ":getter: Returns The nodes this degree of freedom drives."
-        return tuple(self.__nodes)
+        return tuple(self.__drives)
 
     @property
     def amplitudes(self):

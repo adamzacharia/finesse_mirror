@@ -30,8 +30,7 @@ from ..exceptions import (
     ContextualTypeError,
     ContextualValueError,
 )
-from . import syntax
-from .graph import KatGraph, KatNodeType, KatEdgeType
+from .graph import ROOT_NODE_NAME, KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
     KatReferenceToken,
@@ -58,40 +57,6 @@ def _production(node, graph):
     return unfiller.production(node, graph)
 
 
-def _user_arg_name(argument_node, adapter, graph):
-    """Get the argument name specified or meant by the user corresponding to the `graph`
-    node `argument_node`.
-
-    If `argument_node` corresponds to a keyword argument, the name specified by the
-    user is simply returned. If `argument_node` corresponds to a positional argument,
-    the argument name is retrieved by looking up the setter signature via `adapter`.
-
-    Raises
-    ------
-    TypeError
-        When `argument_node` corresponds to a positional argument that doesn't exist in
-        the setter signature defined in `adapter`.
-    """
-    data = graph.nodes[argument_node]
-
-    if key_token := data.get("key_token"):
-        # This is a keyword argument, so return the specified name.
-        return key_token.raw_value
-
-    # It's probably a positional argument: look up the setter signature to get the name.
-    sig_values = list(adapter.call_signature(exclude_name=True).parameters.values())
-    arg_index = graph.argument_node_order(argument_node)
-
-    try:
-        return sig_values[arg_index].name
-    except IndexError as e:
-        # There are more arguments than the signature allows.
-        raise TypeError(
-            f"argument node '{argument_node}' has no corresponding parameter in the "
-            f"call signature for {adapter}"
-        ) from e
-
-
 def _user_arg_productions_by_name(name, statement_node, adapter, graph):
     """Get arguments with name `name` specified by the user corresponding to the `graph`
     node `statement_node`.
@@ -107,12 +72,12 @@ def _user_arg_productions_by_name(name, statement_node, adapter, graph):
     """
     for node in graph.sorted_dependent_argument_nodes(statement_node):
         try:
-            arg_name = _user_arg_name(node, adapter, graph)
+            argument = graph.argument(node, adapter)
         except TypeError:
             # This is an additional, unsupported positional argument.
             continue
 
-        if arg_name == name:
+        if argument.name == name:
             yield _production(node, graph)
 
 
@@ -130,6 +95,8 @@ class KatCompiler:
         self.build_graph = None
         self._parser = None
         self._parameter_dependencies = None
+        self._build_order = None
+        self._element_script_order = None
 
     @property
     def script(self):
@@ -193,6 +160,7 @@ class KatCompiler:
         self.graph = KatGraph()
         self.build_graph = None
         self._parameter_dependencies = []
+        self._element_script_order = {}
 
         try:
             script = self._parser.parse_file(fobj)
@@ -200,7 +168,8 @@ class KatCompiler:
             # There was a syntax error. Try to improve the error message using the spec.
             self._reraise_parser_error_in_spec_context(e)
 
-        self._fill(script, self.graph.ROOT_NODE_NAME)
+        # Build the parse graph.
+        self._fill(script, ROOT_NODE_NAME)
 
         # At this stage there shouldn't be any dependencies between branches.
         assert self.graph.is_tree()
@@ -209,7 +178,33 @@ class KatCompiler:
             self._resolve()
 
             if build:
-                return self._build(self.graph.ROOT_NODE_NAME, model)
+                model = self._build(ROOT_NODE_NAME, model)
+
+                # Merge the compiled syntax graph into the model.
+                if model.syntax_graph is None:
+                    model.syntax_graph = self.graph
+                else:
+                    LOGGER.debug("merging compiled syntax into existing syntax graph")
+                    model.syntax_graph.merge(self.graph)
+
+                # Sort the model elements back into script order.
+                def script_order_sort(item):
+                    _, obj = item
+
+                    # Ensure the script's elements appear after any existing elements in
+                    # the model, but sort script elements in line order. We rely on
+                    # :meth:`.Model.sort_elements` being stable to retain the order of
+                    # existing elements.
+                    try:
+                        return 1, self._element_script_order[obj]
+                    except KeyError:
+                        # This object wasn't compiled as part of this call; leave it
+                        # in its current position.
+                        return (0,)
+
+                model.sort_elements(key=script_order_sort)
+
+                return model
 
     @property
     def _directive_functions(self):
@@ -224,7 +219,6 @@ class KatCompiler:
         return ChainMap(self._directive_functions, self._expression_functions)
 
     def _fill(self, value, path, **attributes):
-        assert path not in self.graph
         attributes = merge_attributes(
             attributes, self._item_node_attributes(value, path)
         )
@@ -372,7 +366,11 @@ class KatCompiler:
         singular_directives = defaultdict(list)
         analyses = []
 
-        for node, data in self.graph.root_directive_nodes(data=True):
+        root_directive_nodes = self.graph.dependent_argument_nodes(
+            ROOT_NODE_NAME, data=True
+        )
+
+        for directive_node, data in root_directive_nodes:
             node_type = data["type"]
             token = data["token"]
             directive = token.value
@@ -396,20 +394,20 @@ class KatCompiler:
                         )
 
                     adapter = self._element_adapter(directive)
-                    elements[name].append(node)
+                    elements[name].append(directive_node)
                 elif node_type in KatNodeType.FUNCTION:
                     adapter = self._function_adapter(directive)
                     if directive in self.spec.analyses:
                         analyses.append(token)
 
                 if adapter.singular:
-                    singular_directives[directive].append(node)
+                    singular_directives[directive].append(directive_node)
 
                 # Check for duplicate keyword arguments.
                 dupekvs = duplicates(
                     [
                         self.graph.nodes[node]["key_token"]
-                        for node in self.graph.dependent_argument_nodes(node)
+                        for node in self.graph.dependent_argument_nodes(directive_node)
                         if "key_token" in self.graph.nodes[node]
                     ],
                     key=lambda token: token.raw_value,
@@ -467,7 +465,7 @@ class KatCompiler:
             # model prior to parsing.
             try:
                 target_directive_path = self.graph.param_target_element_path(
-                    source_token.value
+                    source_token.value, ROOT_NODE_NAME
                 )
             except ValueError:
                 LOGGER.debug(
@@ -483,7 +481,7 @@ class KatCompiler:
 
         # Create graph with just the root directives (use a copy because it may be
         # modified during compilation).
-        self.build_graph = self.graph.root_directive_graph()
+        self.build_graph = self.graph.directive_graph(ROOT_NODE_NAME)
 
         def node_build_order(source_graph):
             """Compute node topological order, or throw a cycle error."""
@@ -524,12 +522,18 @@ class KatCompiler:
                 raise KatCycleError(self.script, cyclic_parameter_tokens)
 
         # Split the nodes into groups depending on whether they descend from a node with
-        # the "build_last" flag.
+        # the "last" flag.
         first_build_nodes = set(self.build_graph.nodes)
         second_build_nodes = set()
         for node in self.build_graph.nodes():
             adapter = self._directive_adapter(self.graph.nodes[node]["token"].value)
-            if not adapter.build_last or node in second_build_nodes:
+
+            try:
+                last = adapter.factory.last
+            except AttributeError:
+                last = False
+
+            if not last or node in second_build_nodes:
                 # Keep the directive in the first set.
                 continue
 
@@ -542,19 +546,21 @@ class KatCompiler:
             second_build_nodes.add(node)
             second_build_nodes.update(children)
 
-        first_build_subgraph = self.build_graph.subgraph(first_build_nodes)
-        second_build_subgraph = self.build_graph.subgraph(second_build_nodes)
-        final_build_order = node_build_order(first_build_subgraph) + node_build_order(
-            second_build_subgraph
+        first_build_order = node_build_order(
+            self.build_graph.subgraph(first_build_nodes)
         )
+        second_build_order = node_build_order(
+            self.build_graph.subgraph(second_build_nodes)
+        )
+        self._build_order = first_build_order + second_build_order
+        LOGGER.debug(f"Build order: {self._build_order}")
 
-        # Reorder the root edges topologically.
-        for source, target in self.graph.root_argument_edges():
-            index = final_build_order.index(source)
-            LOGGER.debug(f"{source} has build order {index}")
-            self.graph.edges[(source, target)]["order"] = index
+    def _build(self, node, model, kwarg_as_dict=True):
+        """Build the branch at `node` into a model item.
 
-    def _build(self, node, model):
+        `kwarg_as_dict` sets whether keyword arguments should be returned as
+        :class:`.dict` instead of just values.
+        """
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
@@ -570,7 +576,7 @@ class KatCompiler:
             value = model.reduce_get_attr(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            source_directive_path = self.graph.branch_base(node)
+            source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
 
             if self.graph.has_edge(source_directive_path, node):
                 # This is a reference to another parameter in the same element. Throw an
@@ -621,7 +627,7 @@ class KatCompiler:
             args = [name, *args]
 
             try:
-                value = adapter.compile(args, kwargs)
+                value = adapter.factory(*args, **kwargs)
             except Exception as e:
                 raise KatDirectiveBuildError(
                     e,
@@ -663,9 +669,9 @@ class KatCompiler:
                 adapter = self._function_adapter(data["token"].value)
                 args, kwargs = self._built_directive_params(node, model)
 
-                if hasattr(adapter, "compile"):
+                if adapter.factory is not None:
                     try:
-                        value = adapter.compile(args, kwargs)
+                        value = adapter.factory(*args, **kwargs)
                     except Exception as e:
                         raise KatDirectiveBuildError(
                             e,
@@ -684,16 +690,22 @@ class KatCompiler:
                 LOGGER.debug("creating new model")
                 model = Model()
             else:
-                LOGGER.debug(f"building into existing model {model!r}")
+                LOGGER.debug(f"compiling into existing model {repr(model)}")
 
-            for argument_node in self.graph.sorted_dependent_argument_nodes(node):
+            # Use the computed build order, not the argument order.
+            for argument_node in self._build_order:
                 item = self._build(argument_node, model)
-                directive = self.graph.nodes[argument_node]["token"].value
+                directive_token = self.graph.nodes[argument_node]["token"]
+                directive = directive_token.value
                 adapter = self._directive_adapter(directive)
 
-                LOGGER.debug(f"applying {item!r} to {model!r}")
+                if self.graph.nodes[argument_node]["type"] is KatNodeType.ELEMENT:
+                    # Remember the item's original order for when we sort the elements.
+                    self._element_script_order[item] = directive_token.lineno
+
+                LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
                 try:
-                    adapter.apply(model, item)
+                    adapter.setter(model, item)
                 except Exception as e:
                     raise KatDirectiveBuildError(
                         e,
@@ -711,7 +723,9 @@ class KatCompiler:
                 self_references = list(
                     self.graph.filter_dependent_nodes(
                         argument_node,
-                        key=lambda refnode, _: self.graph.branch_base(refnode)
+                        key=lambda refnode, _: self.graph.branch_base(
+                            refnode, ROOT_NODE_NAME
+                        )
                         == argument_node,
                     )
                 )
@@ -728,42 +742,51 @@ class KatCompiler:
                             self_ref_path, argument_node
                         )
 
-                        # Figure out the signature parameter's name and use it to grab
-                        # the corresponding element's parameter.
-                        reference_param_name = _user_arg_name(
-                            self_ref_param_path, adapter, self.graph
-                        )
-                        param = next(
-                            param
-                            for param in item.parameters
-                            if param.name == reference_param_name
+                        # Figure out the signature argument and use it to grab the
+                        # corresponding element's parameter.
+                        reference_argument = self.graph.argument(
+                            self_ref_param_path, adapter
                         )
 
-                        LOGGER.debug(f"resolving self-referencing {param.full_name}")
-                        value = self._build(self_ref_param_path, model)
+                        LOGGER.debug(
+                            f"resolving self-referencing {reference_argument.name}"
+                        )
+                        value = self._build(
+                            self_ref_param_path, model, kwarg_as_dict=False
+                        )
 
-                        # Get rid of keys.
-                        if isinstance(value, dict):
-                            assert len(value) == 1
-                            _, value = value.popitem()
-
-                        LOGGER.debug(f"setting {param.full_name} to {type(value)}")
-
+                        LOGGER.debug(
+                            f"setting {reference_argument.name} to {repr(value)} (type "
+                            f"{type(value)})"
+                        )
                         try:
-                            param.value = value
+                            adapter.setter.update_parameter(
+                                item, reference_argument, value
+                            )
                         except Exception as e:
                             raise KatParameterBuildError(
                                 e, self.script, self_ref_param_path, self.graph
                             ) from e
 
-                    LOGGER.debug(f"finished resolving self-refs for {item!r}")
+                    LOGGER.debug(f"finished resolving self-refs for {repr(item)}")
+
+            # Remove dependency edges from the graph. They are no longer needed now that
+            # we've built everything, and if left they can interfere merging of syntax
+            # graphs in the model.
+            self.graph.remove_edges_from(
+                [
+                    (u, v)
+                    for u, v, edgetype in self.graph.edges(data="type")
+                    if edgetype == KatEdgeType.DEPENDENCY
+                ]
+            )
 
             value = model
         else:
-            raise RuntimeError(f"don't know how to compile parameter '{nodetype}'")
+            raise RuntimeError(f"don't know how to compile parameter {repr(nodetype)}")
 
-        # Detect kwargs.
-        if "key_token" in data:
+        # Create a dictionary for keyword arguments, if requested.
+        if kwarg_as_dict and "key_token" in data:
             value = {data["key_token"].value: value}
 
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
@@ -801,10 +824,7 @@ class KatCompiler:
         return args, kwargs
 
     def _element_adapter(self, element):
-        if element := self.spec.elements.get(element):
-            return element
-
-        raise ValueError(f"could not find element corresponding to '{element}'")
+        return self.spec.elements[element]
 
     def _function_adapter(self, function):
         if command := self.spec.commands.get(function):
@@ -812,16 +832,16 @@ class KatCompiler:
         if analysis := self.spec.analyses.get(function):
             return analysis
 
-        raise ValueError(f"could not find function corresponding to '{function}'")
+        raise KeyError(f"could not find function corresponding to '{function}'")
 
     def _directive_adapter(self, directive):
         try:
             return self._element_adapter(directive)
-        except ValueError:
+        except KeyError:
             try:
                 return self._function_adapter(directive)
-            except ValueError:
-                raise ValueError(
+            except KeyError:
+                raise KeyError(
                     f"could not find directive corresponding to '{directive}'"
                 )
 
@@ -862,13 +882,15 @@ class KatIncorrectFormError(KatSyntaxError):
     know which directives use which type of syntax.
     """
 
-    def __init__(self, directive, script, spec):
-        form = syntax(directive.raw_value, spec=spec, optional_as_positional=True)
+    def __init__(self, user_directive_token, script, spec):
+        user_directive = user_directive_token.raw_value
+        adapter = spec.directives[user_directive]
+        form = adapter.documenter.syntax_correction(user_directive, spec=spec)
 
         super().__init__(
-            f"'{directive.raw_value}' should be written in the form '{form}'",
+            f"{repr(user_directive)} should be written in the form {repr(form)}",
             script,
-            directive,
+            user_directive_token,
         )
 
 
@@ -889,8 +911,9 @@ class KatDirectiveError(KatScriptError):
     ):
         extra = None
         if add_syntax_hint:
-            expected = syntax(directive, spec=spec)
-            extra = [f"Syntax: {expected}"]
+            adapter = spec.directives[directive]
+            form = adapter.documenter.syntax(spec, adapter)
+            extra = [f"Syntax: {form}"]
 
         super().__init__(error, script, error_items, extra=extra)
 
@@ -927,8 +950,6 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(TypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        data = graph.nodes[statement_node]
-
         # Replace the called Finesse Python API function name, if present, with the
         # directive name.
         msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
@@ -949,6 +970,22 @@ class KatDirectiveBuildError(KatDirectiveError):
         elif matches := re.search(
             r"missing (\d+) required positional arguments?:", msg
         ):
+            params = list(adapter.setter.positional_args(keyword_defaults=False))
+            nmissing = int(matches.group(1))
+            imissingstart = len(params) - nmissing
+            assert nmissing > 0
+            assert imissingstart >= 0
+            description = ngettext(
+                nmissing,
+                "{n} required positional argument",
+                "{n} required positional arguments",
+            )
+            missing = option_list(
+                [repr(arg) for arg in params[imissingstart:]], final_sep="and"
+            )
+
+            msg = f"'{directive}' missing {description}: {missing}"
+
             # Add a marker at the end of the arguments.
             item = _production(statement_node, graph)
             error_items = [[item.missing_argument_meta_token()]]
@@ -956,11 +993,10 @@ class KatDirectiveBuildError(KatDirectiveError):
             r"takes (\d+) positional arguments but (\d+) were given", msg
         ):
             # Fix the number of arguments.
-            has_name = "name_token" in data
-            params = adapter.call_signature_positional_args(exclude_name=has_name)
-            nsub = int(matches.group(1)) - len(params)
-            assert nsub > 0
-            nnew = [int(n) - nsub for n in matches.groups()]
+            params = adapter.setter.positional_args()
+            ncorrection = int(matches.group(1)) - len(params)
+            assert ncorrection >= 0
+            nnew = [int(n) - ncorrection for n in matches.groups()]
             nmax = nnew[0]
             arg = ngettext(nnew[0], "argument", "arguments", sub=False)
 
@@ -976,11 +1012,10 @@ class KatDirectiveBuildError(KatDirectiveError):
             r"takes from (\d+) to (\d+) positional arguments but (\d+) were given", msg,
         ):
             # Fix the number of arguments.
-            has_name = "name_token" in data
-            params = adapter.call_signature_positional_args(exclude_name=has_name)
-            nsub = int(matches.group(2)) - len(params)
-            assert nsub > 0
-            nnew = [int(n) - nsub for n in matches.groups()]
+            params = adapter.setter.positional_args()
+            ncorrection = int(matches.group(2)) - len(params)
+            assert ncorrection >= 0
+            nnew = [int(n) - ncorrection for n in matches.groups()]
             nmax = nnew[1]
 
             msg = (

@@ -41,7 +41,7 @@ class Laser(Connector, FrequencyGenerator):
         Phase-offset of the laser from the default, defaults to zero.
     """
 
-    _DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
+    DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
 
     def __init__(self, name, P=1, f=0, phase=0):
         Connector.__init__(self, name)
@@ -87,18 +87,22 @@ class Laser(Connector, FrequencyGenerator):
         self.f = f
         self.P = P
         self.phase = phase
-        self.__power_coeffs = self._DEFAULT_POWER_COEFFS.copy()
+        self.__power_coeffs = self.DEFAULT_POWER_COEFFS.copy()
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.amp = DOFDefinition(self.P, self.amp.i, 1)
-        self.dofs.phs = DOFDefinition(self.phase, self.phs.i, 1)
-        self.dofs.frq = DOFDefinition(self.f, self.frq.i, 1)
-        self.dofs.z = DOFDefinition(None, self.mech.z, 1)
-        self.dofs.x = DOFDefinition(None, self.mech.x, 1)
-        self.dofs.y = DOFDefinition(None, self.mech.y, 1)
-        self.dofs.yaw = DOFDefinition(None, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(None, self.mech.pitch, 1)
+        self.dofs.amp = DOFDefinition(f"{self.name}.dofs.amp", self.P, self.amp.i, 1)
+        self.dofs.phs = DOFDefinition(
+            f"{self.name}.dofs.phs", self.phase, self.phs.i, 1
+        )
+        self.dofs.frq = DOFDefinition(f"{self.name}.dofs.frq", self.f, self.frq.i, 1)
+        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", None, self.mech.z, 1)
+        self.dofs.x = DOFDefinition(f"{self.name}.dofs.x", None, self.mech.x, 1)
+        self.dofs.y = DOFDefinition(f"{self.name}.dofs.y", None, self.mech.y, 1)
+        self.dofs.yaw = DOFDefinition(f"{self.name}.dofs.yaw", None, self.mech.yaw, 1)
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", None, self.mech.pitch, 1
+        )
 
     def _source_frequencies(self):
         return [self.f.ref]
@@ -111,21 +115,6 @@ class Laser(Connector, FrequencyGenerator):
                  the mode indices as keys. Read-only.
         """
         return self.__power_coeffs.copy()
-
-    @property
-    def non_default_power_coeffs(self):
-        """The power factors and phase offsets excluding the default.
-
-        :getter: Returns the non-default mode factors and phase offsets as a
-                 dict with the mode indices as keys. Read-only.
-        """
-        coeffs = self.power_coeffs
-        default_coeffs = self._DEFAULT_POWER_COEFFS
-        if default_coeffs.items() <= coeffs.items():
-            # The current coefficients contain the defaults, so remove them.
-            for key in default_coeffs:
-                coeffs.pop(key)
-        return coeffs
 
     def tem(self, n, m, factor, phase=0.0):
         """Distributes power into the mode HGnm.

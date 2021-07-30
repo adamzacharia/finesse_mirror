@@ -4,7 +4,7 @@
 # requires at least Python 3.9.
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any, Union, List
 from functools import total_ordering
 import re
 import abc
@@ -441,6 +441,29 @@ class KatToken(KatMetaToken):
             raw_value=tok.raw_value,
         )
 
+    def to_new_position(self, start):
+        """Copy token, updating its start (and stop) position.
+
+        Parameters
+        ----------
+        start : :class:`KatCoordinate`
+            The token's new start position.
+
+        Returns
+        -------
+        :class:`.KatToken`
+            New copy of `self`, with updated start position.
+        """
+        length = self.stop_index - self.start_index
+
+        return self.__class__(
+            lineno=start.lineno,
+            start_index=start.index,
+            stop_index=start.index + length,
+            type=self.type,
+            raw_value=self.raw_value,
+        )
+
     def to_meta(self):
         """Convert token to a meta token.
 
@@ -568,7 +591,7 @@ class KatNoneToken(BaseCustomToken):
 class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain arguments."""
 
-    arguments: list[TokenContainer]
+    arguments: List[TokenContainer]
 
     @property
     def tokens(self):
@@ -582,7 +605,7 @@ class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
 class ExtraTokenContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain extra tokens."""
 
-    extra: list[KatToken]
+    extra: List[KatToken]
 
     @property
     def tokens(self):
