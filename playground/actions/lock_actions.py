@@ -44,6 +44,7 @@ kat.parse(
 
     cav cav1 NI.p2.o
     cav cav2 EI.p2.o
+    modes(maxtem=5)
     """
 )
 
@@ -56,13 +57,13 @@ kat.EEz.DC += 0.001
 # at its current state. If particular locks are not specified, the error
 # signals for all of them will be given.
 sol_errs = GetErrorSignals("cav1_lock", "DF_lock").run(kat)
-print(sol_errs.results)
+print("Initial Error Signals:", sol_errs.results, end="\n\n")
 
 # Use OptimiseRFReadoutPhaseDC to determine and set the optimal demodulation
 # phase for particular pairs of DOFs and RF readouts. This is done within
 # RunLocksAdvanced, so it's usually not necessary to run on its own.
 sol_phases = OptimiseRFReadoutPhaseDC("NEz", "rd_pdh1", "EEz", "rd_pdh2").run(kat)
-print(sol_phases.phases)
+print("Optimal Readout Phases:", sol_phases.phases, end="\n\n")
 
 # Use SetLockGains to determine and set the gains for particular locks.
 # It also by default sets the optimal demodulation phase for these locks.
@@ -74,7 +75,7 @@ SetLockGains(optimize_phase=True).run(kat)
 # is also called within RunLocksAdvanced.
 sol_matrix = SensingMatrixDC(["NEz", "EEz", "NIz"],
                              ["rd_pdh1", "rd_pdh2", "rd_DF"]).run(kat)
-print(sol_matrix)
+print("Sensing Matrix:", sol_matrix, end="\n\n", sep="\n")
 
 # Use CheckLinearity to plot the error signals as a function of each DOF
 # independently. When locking, we assume that these plots are either linear
@@ -87,8 +88,10 @@ sol_linear = CheckLinearity(plot_results=True).run(kat)
 # information).
 sol_runlocks = RunLocksAdvanced(display_progress=True, max_iterations=100,
                                 scale_factor=1).run(kat)
+print()
 
 # Use DragLocks to gradually introduce a substantial defect in your
 # model, which you might not be able to lock to immediately.
-sol_draglocks = DragLocks(parameters=["BS.xbeta"], stop_points=[1e-6],
-                          relative=True).run(kat)
+print("Results of dragging locks:")
+sol_draglocks = DragLocks(parameters=["NE.Rcx"], stop_points=[1.8],
+                          relative=True, max_iterations=100).run(kat)
