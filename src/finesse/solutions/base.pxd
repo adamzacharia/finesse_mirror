@@ -5,4 +5,5 @@ cdef class ParameterChangingTreeNode(TreeNode):
     cdef public tuple parameters_changing
 
 cdef class BaseSolution(ParameterChangingTreeNode):
-    pass
+    cdef public:
+        double time # time taken to generate this solution

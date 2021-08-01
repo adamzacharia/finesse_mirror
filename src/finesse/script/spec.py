@@ -626,6 +626,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
         ## Model physics.
         _make_analysis(actions.Eigenmodes, "eigenmodes"),
+        _make_analysis(actions.Operator, "operator"),
         _make_analysis(actions.ABCD, "abcd"),
         _make_analysis(actions.BeamTrace, "beam_trace"),
         _make_analysis(actions.PropagateBeam, "propagate_beam"),

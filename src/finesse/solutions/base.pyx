@@ -29,6 +29,7 @@ cdef class ParameterChangingTreeNode(TreeNode):
 cdef class BaseSolution(ParameterChangingTreeNode):
     def __init__(self, name, parent=None):
         super().__init__(name, parent)
+        self.time = 0
 
     def __str__(self):
         def fn_name(child):

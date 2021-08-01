@@ -8,6 +8,7 @@ import abc
 import re
 import logging
 import textwrap
+import time
 from collections import defaultdict
 import numpy as np
 from tabulate import tabulate
@@ -122,6 +123,7 @@ class AnalysisState(TreeNode):
         self.__sim = None
         self.__previous_solution = None
         self.model_finished_with = True
+        self.time = None
 
     @property
     def model(self):
@@ -136,7 +138,9 @@ class AnalysisState(TreeNode):
         return self.__previous_solution
 
     def apply(self, action):
+        start = time.time_ns()
         sol = action._do(self)
+        sol.time = (time.time_ns() - start) / 1e9
         if sol:
             self.__previous_solution = sol
         return sol
@@ -2165,4 +2169,73 @@ class Eigenmodes(Action):
 
         # Find eigen values and vectors of roundtrip
         sol.eigvalues, sol.eigvectors = np.linalg.eig(sol.roundtrip_matrix)
+        return sol
+
+
+class OperatorSolution(BaseSolution):
+    """Contains solution to the Operator action. The main result is the `operator`
+    attribute which describes the operator taking the field from start to end node.
+
+    connections : [(Node, Node)]
+        A list of node pairs describing the connections
+        traversed to compute this operator
+
+    operator
+        The operator describing the propagation from start
+        to end node.
+    """
+
+    pass
+
+
+class Operator(Action):
+    """This action can be used to extract operators out from a simulation for external
+    use. The operators are defined by a path in the network between two nodes (via some
+    other if more direction is required).
+
+    The `model.path` method can be used to test which nodes are traversed before using
+    this to extract operators if needed.
+    """
+
+    def __init__(self, start_node, end_node, via=None, *, name="operator"):
+        super().__init__(name)
+        self.start_node = start_node
+        self.end_node = end_node
+        self.via = via
+
+    def _requests(self, model, memo, first=True):
+        memo["keep_nodes"].append(self.start_node.full_name)
+        memo["keep_nodes"].append(self.end_node.full_name)
+        if self.via is not None:
+            memo["keep_nodes"].append(self.via.full_name)
+
+    def _do(self, state):
+        sim = state.sim
+        model = state.model
+        nodes = model.path(self.start_node, self.end_node, via_node=self.via).nodes_only
+        sol = OperatorSolution(self.name)
+        sol.connections = tuple(pairwise(nodes))
+        sol.operator = np.eye(sim.model_data.num_HOMs)
+        for _ in sol.connections:
+            # if we have a 1D array it's just a diagonal matrix
+            # so convert it to a sparse array for easy multiplying
+            # later
+            # TODO can have some option to select between different
+            # frequencies or signal/carrier at some point
+            Mview = sim.carrier.connections[_]
+
+            if Mview.dimensions == 2:
+                # We have a frequency scattering matrix
+                M = Mview[0, 0]
+            else:
+                # no frequency coupling
+                M = Mview[0]
+
+            if M.view.ndim == 1:
+                # TODO can probably write something faster
+                # than making a sparse diagonal matrix here
+                sol.operator = diags(M.view) @ sol.operator
+            else:
+                sol.operator = M.view @ sol.operator
+
         return sol
