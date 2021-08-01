@@ -632,6 +632,11 @@ class Model:
         return self.__spatial_type == SpatialType.MODAL
 
     @property
+    def hom_labels(self):
+        """Labels for the HOMs present in this model."""
+        return tuple(f"{n},{m}" for n, m in self.homs)
+
+    @property
     def homs(self):
         """An array of higher-order modes (HOMs) included in the model.
 
