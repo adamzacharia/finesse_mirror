@@ -20,7 +20,11 @@ LOGGER = logging.getLogger(__name__)
 
 @borrows_nodes()
 @float_parameter(
-    "L", "Length", validate="_check_L", units="m", is_geometric=True,
+    "L",
+    "Length",
+    validate="_check_L",
+    units="m",
+    is_geometric=True,
 )
 @float_parameter(
     "nr",
@@ -186,7 +190,7 @@ class Space(Connector):
             self.gouy_x.is_changing or self.gouy_y.is_changing
         )
         carrier_refill |= len(is_changing)
-        carrier_refill |= sim.trace_forest.contains_space(self)
+        carrier_refill |= self in sim.trace_forest
 
         ws = SpaceWorkspace(self, sim)
         ws.set_gouy_function(space_set_gouy)
@@ -205,7 +209,7 @@ class Space(Connector):
             signal_refill |= sim.is_modal and (
                 self.gouy_x.is_changing or self.gouy_y.is_changing
             )
-            signal_refill |= sim.trace_forest.contains_space(self)
+            signal_refill |= self in sim.trace_forest
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
 
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL
@@ -244,7 +248,9 @@ class Space(Connector):
         # Matrices same in both propagations and both planes so
         # only need one register call for all couplings here
         self.register_abcd_matrix(
-            M_sym, (self.p1.i, self.p2.o), (self.p2.i, self.p1.o),
+            M_sym,
+            (self.p1.i, self.p2.o),
+            (self.p2.i, self.p1.o),
         )
 
     @property

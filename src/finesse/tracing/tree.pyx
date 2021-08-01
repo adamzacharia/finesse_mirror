@@ -428,10 +428,21 @@ cdef class TraceTree:
 
         return sub_tree
 
-    cpdef bint remove_left(self):
-        if self.left is None:
-            return False
+    cpdef TraceTree remove_left(self):
+        """Removes the left sub-tree and returns it.
 
+        Sets the ``left`` trace tree attribute to None, and nullifies
+        left ABCD memory-views and pointers.
+
+        Returns
+        -------
+        ltree : :class:`.TraceTree`
+            The removed left sub-tree.
+        """
+        if self.left is None:
+            return None
+
+        tree = self.left
         self.left = None
         self.left_abcd_x = None
         self.sym_left_abcd_x = None
@@ -441,12 +452,23 @@ cdef class TraceTree:
         self.c_left_abcd_y = NULL
         self.is_left_surf_refl = False
 
-        return True
+        return tree
 
-    cpdef bint remove_right(self):
+    cpdef TraceTree remove_right(self):
+        """Removes the right sub-tree and returns it.
+
+        Sets the ``right`` trace tree attribute to None, and nullifies
+        right ABCD memory-views and pointers.
+
+        Returns
+        -------
+        rtree : :class:`.TraceTree`
+            The removed right sub-tree.
+        """
         if self.right is None:
-            return False
+            return None
 
+        tree = self.right
         self.right = None
         self.right_abcd_x = None
         self.sym_right_abcd_x = None
@@ -455,7 +477,7 @@ cdef class TraceTree:
         self.sym_right_abcd_y = None
         self.c_right_abcd_y = NULL
 
-        return True
+        return tree
 
     cdef void set_left_abcd_x_memory(self, tuple Ms):
         self.sym_left_abcd_x, self.left_abcd_x = Ms
@@ -511,10 +533,51 @@ cdef class TraceTree:
         self._get_all_nodes(nodes)
         return nodes
 
-    cpdef bint contains_node(self, object node):
+    cpdef bint contains(self, object o):
+        """Whether the tree contains the specified object, determined recursively.
+
+        Parameters
+        ----------
+        o : [:class:`.TraceTree` | :class:`.OpticalNode` | :class:`.Space` | :class:`.Connector`]
+            The object to search for in the trace tree.
+
+        Returns
+        -------
+        flag : bool
+            True if `o` is in the tree, False otherwise.
+        """
+        from finesse.components import Space, Connector
+        from finesse.components.node import OpticalNode
+
+        if isinstance(o, TraceTree):
+            return self._contains_tree(o)
+
+        if isinstance(o, OpticalNode):
+            return self._contains_node(o)
+
+        if isinstance(o, Space):
+            return self._contains_space(o)
+        if isinstance(o, Connector):
+            return self._contains_comp(o)
+
+    cdef bint _contains_tree(self, TraceTree tree):
+        if self is tree:
+            return True
+
+        cdef bint left_contains = False
+        if self.left is not None:
+            left_contains = self.left._contains_tree(tree)
+
+        cdef bint right_contains = False
+        if self.right is not None:
+            right_contains = self.right._contains_tree(tree)
+
+        return left_contains or right_contains
+
+    cdef bint _contains_node(self, object node):
         return self.find_tree_at_node(node) is not None
 
-    cpdef bint contains_space(self, object space):
+    cdef bint _contains_space(self, object space):
         if not self.node.is_input:
             tspace = self.node.space
             if tspace is space:
@@ -522,17 +585,17 @@ cdef class TraceTree:
 
         cdef bint left_contains_space = False
         if self.left is not None:
-            left_contains_space = self.left.contains_space(space)
+            left_contains_space = self.left._contains_space(space)
 
         cdef bint right_contains_space = False
         if self.right is not None:
-            right_contains_space = self.right.contains_space(space)
+            right_contains_space = self.right._contains_space(space)
 
         return left_contains_space or right_contains_space
 
-    cpdef bint contains_comp(self, object comp):
+    cdef bint _contains_comp(self, object comp):
         for node in comp.optical_nodes:
-            if self.contains_node(node):
+            if self._contains_node(node):
                 return True
 
         return False

@@ -836,7 +836,7 @@ class Model:
 
         ads = []
         for n, m in self.__homs:
-            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            ad = detectors.AmplitudeDetector(f"ad_{n}_{m}_{node_name}", node, f, n, m)
             self.add(ad)
             ads.append(ad)
 

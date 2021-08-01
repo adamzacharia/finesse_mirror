@@ -15,6 +15,7 @@ from finesse.tracing.tree cimport is_surface_refl
 
 from itertools import chain
 import logging
+import numbers
 
 from finesse.exceptions import TotalReflectionError
 from finesse.utilities import refractive_index
@@ -63,6 +64,15 @@ cdef class tree_container:
         self.size -= 1
         self.node_coverage.difference_update(tree.get_all_nodes())
 
+    cdef _update_after_sub_remove(self, TraceTree sub_tree):
+        """Method to be called after removing sub-trees from the forest (via
+        remove_left, remove_right on forest trees). Ensures that node_coverage
+        remains consistent with forest state."""
+        if sub_tree is None:
+            return
+
+        self.node_coverage.difference_update(sub_tree.get_all_nodes())
+
     def __getitem__(self, index):
         return self.trees[index]
 
@@ -99,6 +109,20 @@ cdef class TraceForest:
     simulation-time beam traces (on changing beam parameter paths) are performed. More details on
     this, including additional powerful features that this changing forest provides, can be found
     in :ref:`tracing_manual`.
+
+    .. rubric:: Special method support
+
+    This class implements the following special methods: ``__getitem__``, ``__len__``, ``__iter__``,
+    ``__next__`` and ``__contains__``, providing the following behaviour (assuming `forest` is an
+    instance of this class):
+
+      * ``tree = forest[x]`` - either get the :class:`.TraceTree` at index ``x`` (i.e. the x-th tree to be
+        traced when performing a beam trace on the forest), OR if ``x`` is a :class:`.TraceDependency` get
+        a list of all the trees in the forest which are associated with that dependency.
+      * ``N_trees = len(forest)`` - the number of trees in the forest, equivalent to :meth:`.TraceForest.size`.
+      * ``for tree in forest:`` - iteration support over the forest, in order of tracing priority.
+      * ``flag = x in forest`` - check whether some object ``x`` is in the forest. This can be a :class:`.TraceTree`,
+        an :class:`.OpticalNode`, a :class:`.Space` or a :class:`.Connector`. Equivalent to :meth:`.TraceForest.contains`.
     """
     def __init__(self, object model, bint symmetric, list trees=None):
         self.model = model
@@ -106,7 +130,6 @@ cdef class TraceForest:
 
         self.forest = tree_container(trees)
         self.dependencies = []
-        self.internal_cavity_nodes = []
 
     def __deepcopy__(self, memo):
         raise RuntimeError("TraceForest instances cannot be copied.")
@@ -122,7 +145,7 @@ cdef class TraceForest:
         trace_order : list
             List of the dependency objects by priority of tracing.
         """
-        from finesse.components import Cavity
+        from finesse.components import Cavity, Gauss
 
         self.clear()
         self.dependencies = trace_order.copy()
@@ -138,13 +161,25 @@ cdef class TraceForest:
         self._handle_overlapping_cavities()
         LOGGER.debug("TraceForest after overlapping cavities handled: %s", self)
 
+        cdef set internal_cav_nodes = self.forest.node_coverage.copy()
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
         for dep in self.dependencies:
             if isinstance(dep, Cavity):
                 self._add_external_cavity_tree(dep)
+            elif isinstance(dep, Gauss):
+                if dep.node in internal_cav_nodes:
+                    LOGGER.warning(
+                        "Gauss object %s is at an internal Cavity node (%s). Ignoring "
+                        "this Gauss. Remove or disable the corresponding Cavity object to "
+                        "propagate this Gauss object instead.",
+                        dep.name,
+                        dep.node.full_name,
+                    )
+                else:
+                    self._add_gauss_tree(dep)
             else:
-                self._add_gauss_tree(dep)
+                raise TypeError(f"Unrecognised trace dependency type: {type(dep)}")
         LOGGER.debug(
             "TraceForest with internal, external Cavity trees and Gauss trees: %s",
             self,
@@ -173,7 +208,6 @@ cdef class TraceForest:
                 self._add_backwards_nonsymm_trees()
             LOGGER.debug("TraceForest after last backwards, asymmetric trees added: %s", self)
 
-
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
             raise RuntimeError(
@@ -184,7 +218,6 @@ cdef class TraceForest:
     cpdef void clear(self):
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
-        self.internal_cavity_nodes.clear()
 
     cdef void trim(self):
         cdef:
@@ -224,7 +257,6 @@ cdef class TraceForest:
             cav = cavities[cav_idx]
 
             self.forest.append(TraceTree.from_cavity(cav))
-            self.internal_cavity_nodes.extend(cav.path.nodes_only)
 
         return 0
 
@@ -243,7 +275,7 @@ cdef class TraceForest:
             for j in range(i + 1, self.forest.size):
                 tree2 = self.forest[j]
                 for node in tree1_nodes:
-                    if tree2.contains_node(node) or tree2.contains_node(node.opposite):
+                    if tree2._contains_node(node) or tree2._contains_node(node.opposite):
                         overlaps.append((tree1, tree2))
                         break
 
@@ -300,18 +332,8 @@ cdef class TraceForest:
 
             Py_ssize_t tree_idx
             TraceTree tree, new_tree, found, fp, fpp
-            TraceTree rm_tree
+            TraceTree rm_tree, tmp_tree
             set trees_to_remove = set()
-
-        if gauss_node in self.internal_cavity_nodes:
-            LOGGER.error(
-                "Gauss object %s is at an internal Cavity node (%s). Ignoring "
-                "this Gauss. Remove the corresponding Cavity object to "
-                "propagate this Gauss object instead.",
-                gauss.name,
-                gauss_node.full_name,
-            )
-            return 0
 
         # Find branches in trees already planted that contain the gauss node
         # or its opposite direction
@@ -330,9 +352,11 @@ cdef class TraceForest:
                             trees_to_remove.add(tree)
                         else: # parent has a parent
                             if fp == fpp.left:
-                                fpp.remove_left()
+                                tmp_tree = fpp.remove_left()
+                                self.forest._update_after_sub_remove(tmp_tree)
                             else:
-                                fpp.remove_right()
+                                tmp_tree = fpp.remove_right()
+                                self.forest._update_after_sub_remove(tmp_tree)
 
                             # if the parent of parent has no remaining connections
                             # just remove the whole tree
@@ -340,21 +364,26 @@ cdef class TraceForest:
                                 trees_to_remove.add(tree)
                     else: # parent node is an input (no space between parent -> gauss)
                         if found == fp.left:
-                            fp.remove_left()
+                            tmp_tree = fp.remove_left()
+                            self.forest._update_after_sub_remove(tmp_tree)
                         else:
-                            fp.remove_right()
+                            tmp_tree = fp.remove_right()
+                            self.forest._update_after_sub_remove(tmp_tree)
 
                         if fp.left is None and fp.right is None and fp.parent is None:
                             trees_to_remove.add(tree)
                 else: # found tree has no parent so just remove the whole tree
                     trees_to_remove.add(tree)
 
+        for rm_tree in trees_to_remove:
+            self.forest.remove(rm_tree)
+
         new_tree = TraceTree.from_node(
             gauss_node,
             gauss,
             self.symmetric,
             is_source=True,
-            exclude=self.internal_cavity_nodes,
+            exclude=self.forest.node_coverage,
         )
         self.forest.append(new_tree)
 
@@ -374,7 +403,7 @@ cdef class TraceForest:
                 gauss_node.opposite,
                 gauss,
                 self.symmetric,
-                exclude=self.internal_cavity_nodes
+                exclude=self.forest.node_coverage - set([gauss_node]),
             )
 
             if (
@@ -382,9 +411,6 @@ cdef class TraceForest:
                 (back_new_tree.left is not None or back_new_tree.right is not None)
             ):
                 self.forest.append(back_new_tree)
-
-        for rm_tree in trees_to_remove:
-            self.forest.remove(rm_tree)
 
         return 0
 
@@ -548,20 +574,44 @@ cdef class TraceForest:
     ### Searching and attributes ###
 
     cpdef Py_ssize_t size(self):
+        """The number of trees in the forest."""
         return self.forest.size
 
-    cpdef bint contains_space(self, object space):
-        """Whether this trace forest contains the specified space.
+    def __getitem__(self, x):
+        from finesse.components.trace_dependency import TraceDependency
+
+        if isinstance(x, numbers.Integral):
+            return self.forest[x]
+        if isinstance(x, TraceDependency):
+            return self.trees_of_dependency(x)
+
+        raise TypeError()
+
+    def __len__(self):
+        return self.forest.size
+
+    def __iter__(self):
+        return iter(self.forest.trees)
+
+    def __next__(self):
+        return next(self.forest.trees)
+
+    def __contains__(self, o):
+        return self.contains(o)
+
+    cpdef bint contains(self, object o):
+        """Whether the forest contains the specified object, determined recursively for
+        each tree within the forest.
 
         Parameters
         ----------
-        space : :class:`.Space`
-            A space instance.
+        o : [:class:`.TraceTree` | :class:`.OpticalNode` | :class:`.Space` | :class:`.Connector`]
+            The object to search for in the forest.
 
         Returns
         -------
         flag : bool
-            True if the forest contains `space`, False otherwise.
+            True if `o` is in the forest, False otherwise.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -570,23 +620,77 @@ cdef class TraceForest:
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
-            if tree.contains_space(space):
+            if tree.contains(o):
                 return True
 
         return False
 
-    cpdef bint contains_comp(self, object comp):
+    cdef list _get_trees_upred(self, bint (*predicate)(TraceTree)):
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
 
+            list trees = []
+
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
-            if tree.contains_comp(comp):
-                return True
+            if predicate(tree):
+                trees.append(tree)
 
-        return False
+        return trees
+
+    cdef list _get_trees_bpred(self, bint (*predicate)(TraceTree, object), object o):
+        cdef:
+            Py_ssize_t tree_idx
+            TraceTree tree
+
+            list trees = []
+
+        for tree_idx in range(self.forest.size):
+            tree = self.forest[tree_idx]
+
+            if predicate(tree, o):
+                trees.append(tree)
+
+        return trees
+
+    cpdef list trees_of_dependency(self, object dependency):
+        """Get a list of all the :class:`.TraceTree` instances with the
+        associated trace `dependency` object.
+
+        Parameters
+        ----------
+        dependency : :class:`.TraceDependency`
+            A trace dependency object.
+
+        Returns
+        -------
+        trees : list
+            A list of all trace trees with dependency equal to above object.
+        """
+        return self._get_trees_bpred(dep_match_pred, dependency)
+
+    cdef list get_internal_cavity_trees(self):
+        return self._get_trees_upred(internal_cav_pred)
+
+    @property
+    def internal_cavity_trees(self):
+        return self.get_internal_cavity_trees()
+
+    cdef list get_external_cavity_trees(self):
+        return self._get_trees_upred(external_cav_pred)
+
+    @property
+    def external_cavity_trees(self):
+        return self.get_external_cavity_trees()
+
+    cdef list get_gauss_trees(self):
+        return self._get_trees_upred(gauss_pred)
+
+    @property
+    def gauss_trees(self):
+        return self.get_gauss_trees()
 
     cpdef TraceTree find_tree_from_node(self, object node):
         """Given an optical node, this finds the :class:`.TraceTree` instance
@@ -707,7 +811,6 @@ cdef class TraceForest:
             changing_trees.remove(tree)
 
         cdef TraceForest changing_forest = TraceForest(self.model, self.symmetric, changing_trees)
-        changing_forest.internal_cavity_nodes = self.internal_cavity_nodes
 
         return changing_forest
 
@@ -916,6 +1019,11 @@ cdef class TraceForest:
         if skip_dependencies is None:
             skip_dependencies = []
 
+        # Gather the nodes which are part of any cavity cycle
+        cdef set internal_cav_nodes = set()
+        for tree in self.get_internal_cavity_trees():
+            internal_cav_nodes.update(tree.get_all_nodes())
+
         for tree_idx in range(self.forest.size):
             tree = self.forest[tree_idx]
 
@@ -929,7 +1037,7 @@ cdef class TraceForest:
 
                 # If it's a tree coming directly from an internal cavity tree then
                 # get the reflection couplings only from the second node onwards
-                if tree.node in self.internal_cavity_nodes:
+                if tree.node in internal_cav_nodes:
                     if tree.left is not None:
                         couplings.extend(tree.left.get_mirror_reflection_couplings())
                 else:
@@ -1057,3 +1165,18 @@ cdef class TraceForest:
                 tree.propagate(trace, lambda0, self.symmetric)
 
         return trace
+
+
+### Useful low-level predicates for TraceTree filtering ###
+
+cdef bint dep_match_pred(TraceTree tree, object dependency):
+    return tree.dependency is dependency
+
+cdef bint internal_cav_pred(TraceTree tree):
+    return tree.is_source and tree.dep_type == DependencyType.CAVITY
+
+cdef bint external_cav_pred(TraceTree tree):
+    return not tree.is_source and tree.dep_type == DependencyType.CAVITY
+
+cdef bint gauss_pred(TraceTree tree):
+    return tree.is_source and tree.dep_type == DependencyType.GAUSS
