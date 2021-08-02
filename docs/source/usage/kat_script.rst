@@ -45,8 +45,9 @@ From the :ref:`cli` you can also use:
 A quick example
 ===============
 
-KatScript models are built by specifying components, detectors, commands and other types
-of statement on separate lines:
+KatScript allows you to build optical models by specifying components, detectors, commands
+and other types of statement with separate lines of code. This section outlines how in
+general to use KatScript and its various features.
 
 .. code-block:: katscript
 
@@ -59,7 +60,29 @@ of statement on separate lines:
     pd pd1 m2.p1.i
     modes(even, maxtem=10)
 
-Each line above specifies a component, detector or command. Most of the statements are
+To use KatScript in Python you will first need to `parse` it into a model object using :meth:`.Model.parse`.
+
+.. jupyter-execute::
+
+    from finesse
+
+    model = finesse.Model()
+
+    # Parse the simple model from above
+    model.parse(
+        """
+        # Example of 10 W of laser power incident upon a Fabry-Perot cavity.
+        l l1 P=10
+        s s1 l1.p1 m1.p1
+        m m1 R=0.99 T=0.01
+        s s2 m1.p2 m2.p1
+        m m2 R=0.99 T=0.01
+        pd pd1 m2.p1.i
+        modes(even, maxtem=10)
+        """
+    )
+
+Each line of KatScript above specifies a component, detector or command. Most of the statements are
 formed from a series of space-delimited values; these represent `elements` of the model.
 Elements always have unique names, which must be specified after the element type, which
 is often, but not always, represented by a short one or two character name. The last
