@@ -55,7 +55,7 @@ class FieldDetector(Detector):
     """Outputs an array of the higher order modes amplitudes at a particular node and
     frequency. The mode ordering is given by `Model.homs`.
 
-    Can only be used at optical nodes.
+    This detector can only be used on optical nodes.
 
     Parameters
     ----------
