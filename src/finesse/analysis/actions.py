@@ -139,12 +139,12 @@ class AnalysisState(TreeNode):
     def apply(self, action):
         start = time.time_ns()
         sol = action._do(self)
-
         if sol is not None:
-            try:
-                sol.time = (time.time_ns() - start) / 1e9
-            except AttributeError:
-                pass
+            if not isinstance(sol, BaseSolution):
+                raise TypeError(
+                    f"Action of type {type(action)} should return a BaseSolution derivative, not {sol}"
+                )
+            sol.time = (time.time_ns() - start) / 1e9
             self.__previous_solution = sol
         return sol
 
@@ -353,13 +353,17 @@ class Folder(Action):
         return self.action._requests(model, memo)
 
 
+class ParallelSolution(BaseSolution):
+    pass
+
+
 class Parallel(Action):
     def __init__(self, *actions):
         super().__init__("parallel", True)
         self.actions = actions
 
     def _do(self, state):
-        sols = []
+        sols = ParallelSolution("parallel")
         for action in self.actions:
             # Need to loop through all the actions that we want to run
             # And build new states to feed into them.
@@ -375,9 +379,11 @@ class Parallel(Action):
                     for _ in rq["changing_parameters"]
                 )
                 newstate._build_model(params, rq["keep_nodes"])
-            sols.append(newstate.apply(action))
+            sol = newstate.apply(action)
+            if sol is not None:
+                sols.add(sol)
 
-        return tuple(sols)
+        return sols
 
     def _requests(self, model, memo, first=True):
         # Parallel by it's nature has to deepcopy the model
