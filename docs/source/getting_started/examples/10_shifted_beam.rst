@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example10:
 
-Example 10 - shift and phase change from tilted beamsplitters
--------------------------------------------------------------
+Example 10 - aligning and translating a beam with steering mirrors
+------------------------------------------------------------------
 
 This example works out how a beam can be shifted off-axis in |Finesse| using a
 telescope such as depicted in :numref:`fig_example10_basic`, and verifies the
