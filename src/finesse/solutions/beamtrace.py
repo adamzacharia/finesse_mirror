@@ -144,7 +144,7 @@ class PropagationSolution(BaseSolution):
             name = x
             model = self.__get_model()
             if model is None:
-                raise RuntimeError("Empty propagationSolution - no path traversed!")
+                raise RuntimeError("Empty PropagationSolution - no path traversed!")
 
             x = model.elements.get(name)
             if x is None:
@@ -161,6 +161,19 @@ class PropagationSolution(BaseSolution):
             )
 
         return x
+
+    def __get_node(self, x: str):
+        if len(x.split(".")) != 3:
+            raise ValueError(f"Unexpected node name format: {x}")
+
+        model = self.__get_model()
+        if model is None:
+            raise RuntimeError("Empty PropagationSolution - no path traversed!")
+
+        if not model.network.has_node(x):
+            raise ValueError(f"No node of name {x} exists in the model.")
+
+        return model.network.nodes[x]["weakref"]()
 
     @property
     def symbolic(self):
@@ -390,45 +403,35 @@ class PropagationSolution(BaseSolution):
 
         return M
 
-    def q(self, at, which=None):
-        """Beam parameter at a given location of the path.
+    def q(self, at) -> BeamParam:
+        """Beam parameter at a given node of the path.
 
         Parameters
         ----------
-        at : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+        at : :class:`.OpticalNode` or str
             The location in the path at which to get the beam parameter. This can
-            be an optical node, a port, a connector or the name of a connector.
-
-        which : str, optional; default: None
-            The direction of the beam parameter to retrieve. Only used if `at`
-            is a connector or name of a connector. Valid options are "in" for
-            the input node of the connector, or "out" for the output node of
-            the connector.
+            be an optical node or the name of the optical node.
 
         Returns
         -------
         q : :class:`.BeamParam`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the beam parameter corresponding
-            to this node is returned.
-
-        qs : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective beam parameters is returned.
+            The beam parameter corresponding to the specified node.
 
         Raises
         ------
         ke : KeyError
-            If `at` is a node or port which does not exist within the solution.
+            If `at` is a node which does not exist within the solution.
 
         ve : ValueError
-            If `which` is an invalid argument (see parameters above). Or if `at` corresponds
-            to a non-existent connector (or a connector not in the traced path).
+            If `at` is a string corresponding to a node which doesn't
+            exist in the associated model.
 
         te : TypeError
-            If `at` is not an :class:`.OpticalNode`, :class:`.Port`, :class:`.Connector`
-            or string.
+            If `at` is not an :class:`.OpticalNode` or a string.
         """
+        if isinstance(at, str):
+            at = self.__get_node(at)
+
         if isinstance(at, OpticalNode):
             if at not in self.node_info:
                 if at.opposite in self.node_info:
@@ -443,64 +446,12 @@ class PropagationSolution(BaseSolution):
                     )
             else:
                 q = self.node_info[at]["q"]
-
-        elif isinstance(at, Port):
-            ientry = self.node_info.get(at.i, {})
-            oentry = self.node_info.get(at.o, {})
-
-            if not ientry and not oentry:
-                raise KeyError(f"No port of name {at.full_name} in the solution.")
-
-            in_q = ientry.get("q", None)
-            out_q = oentry.get("q", None)
-
-            if in_q is None:
-                in_q = out_q.reverse()
-            elif out_q is None:
-                out_q = in_q.reverse()
-
-            q = {at.i: in_q, at.o: out_q}
-
-        elif isinstance(at, Connector) or isinstance(at, str):
-            at = self.__get_component(at)
-
-            if which is None:
-                q = self.comp_info[at]
-
-            elif isinstance(which, str):
-                if which.casefold() == "in":
-                    nodes = self.comp_info[at].keys()
-                    in_node = list(filter(lambda n: n.is_input, nodes))
-                    if not in_node:
-                        raise ValueError(
-                            f"No input node entry of component {at.name} exists"
-                        )
-                    q = self.comp_info[at][in_node[0]]
-                elif which.casefold() == "out":
-                    nodes = self.comp_info[at].keys()
-                    in_node = list(filter(lambda n: not n.is_input, nodes))
-                    if not in_node:
-                        raise ValueError(
-                            f"No output node entry of component {at.name} exists"
-                        )
-                    q = self.comp_info[at][in_node[0]]
-                else:
-                    raise ValueError(
-                        "Invalid string value for argument which. Expected 'in' or "
-                        f"'out' but got {which}"
-                    )
-
-            else:
-                raise ValueError(
-                    f"Invalid value and type for argument which. Expected 'in' or "
-                    f"'out' but got {which}"
-                )
         else:
             raise TypeError(f"Invalid type for at: {at}")
 
         return q
 
-    def beamsize(self, at, which=None):
+    def beamsize(self, at):
         """Beam radius at a given location of the path.
 
         Parameters
@@ -510,30 +461,19 @@ class PropagationSolution(BaseSolution):
         Returns
         -------
         w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the beam size corresponding
-            to this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective beam sizes is returned.
+            Beam size corresponding to the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(at, which=which)
-        # Both nodes present, so return dict of beamsizes for each
-        if isinstance(q_, dict):
-            return {node: q.w for node, q in q_.items()}
+        return self.q(at).w
 
-        return q_.w
-
-    def w(self, at, which=None):
+    def w(self, at):
         """Identical to :meth:`PropagationSolution.beamsize`."""
-        return self.beamsize(at, which=which)
+        return self.beamsize(at)
 
-    def waistsize(self, at, which=None):
+    def waistsize(self, at):
         """Waist radius as measured from a given location of the path.
 
         Parameters
@@ -543,30 +483,19 @@ class PropagationSolution(BaseSolution):
         Returns
         -------
         w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the waist size using the beam
-            parameter basis at this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective waist sizes (using the node beam parameter bases) is returned.
+            Waist size using the beam parameter basis at the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(at, which=which)
-        # Both nodes present, so return dict of beamsizes for each
-        if isinstance(q_, dict):
-            return {node: q.w0 for node, q in q_.items()}
+        return self.q(at).w0
 
-        return q_.w0
-
-    def w0(self, at, which=None):
+    def w0(self, at):
         """Identical to :meth:`PropagationSolution.waistsize`."""
-        return self.waistsize(at, which=which)
+        return self.waistsize(at)
 
-    def waistpos(self, from_point, which=None):
+    def waistpos(self, from_point):
         """Waist position as measured at `from_point`.
 
         Parameters
@@ -576,27 +505,17 @@ class PropagationSolution(BaseSolution):
         Returns
         -------
         w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the distance to the waist
-            from this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective distances to the waist is returned.
+            Distance to the waist from the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(from_point, which=which)
-        if isinstance(q_, dict):
-            return {node: q.z for node, q in q_.items()}
+        return self.q(from_point).z
 
-        return q_.z
-
-    def z0(self, from_point, which=None):
+    def z0(self, from_point):
         """Identical to :meth:`PropagationSolution.waistpos`."""
-        return self.waistpos(from_point, which=which)
+        return self.waistpos(from_point)
 
     def __getitem__(self, key):
         if isinstance(key, OpticalNode):
@@ -638,7 +557,8 @@ class PropagationSolution(BaseSolution):
         """
         if not self.symbolic and subs is not None:
             LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
+                subs,
             )
 
         deltas = {}
@@ -802,7 +722,8 @@ class PropagationSolution(BaseSolution):
 
         if not self.symbolic and subs is not None:
             LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
+                subs,
             )
 
         table = []
@@ -1338,7 +1259,8 @@ class PropagationSolution(BaseSolution):
 
         if not self.symbolic and subs is not None:
             LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
+                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
+                subs,
             )
 
         N = len(args)
@@ -1745,7 +1667,12 @@ class PropagationSolution(BaseSolution):
             for p, v in anim_params.items()
         )
         anim_text = axs[-1].text(
-            0.15, 0.9, "", ha="center", va="center", transform=axs[-1].transAxes,
+            0.15,
+            0.9,
+            "",
+            ha="center",
+            va="center",
+            transform=axs[-1].transAxes,
         )
 
         axs[-1].set_xlabel("Distance [m]")
@@ -1794,7 +1721,9 @@ class PropagationSolution(BaseSolution):
         def animate(frame_index):
             if w_ax_index != -1:
                 for coll, xdata, ydata_w in zip(
-                    collections, node_xdata.values(), node_ydata["beamsize"].values(),
+                    collections,
+                    node_xdata.values(),
+                    node_ydata["beamsize"].values(),
                 ):
                     dummy_coll = dummy_ax.fill_between(
                         xdata[frame_index],
@@ -1812,7 +1741,9 @@ class PropagationSolution(BaseSolution):
                     continue
 
                 for line, xdata, ydata in zip(
-                    lines[arg], node_xdata.values(), node_ydata[arg].values(),
+                    lines[arg],
+                    node_xdata.values(),
+                    node_ydata[arg].values(),
                 ):
                     line.set_xdata(xdata[frame_index])
                     line.set_ydata(ydata[frame_index])
@@ -1925,23 +1856,23 @@ class AstigmaticPropagationSolution(BaseSolution):
         """A dict of nodes to the qx, qy overlaps at these nodes."""
         return {node: self.overlap(node) for node in self.nodes}
 
-    def qx(self, at, which=None):
+    def qx(self, at):
         """Tangential beam parameter at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters and return object
         descriptions.
         """
-        return self.ps_x.q(at, which)
+        return self.ps_x.q(at)
 
-    def qy(self, at, which=None):
+    def qy(self, at):
         """Sagittal beam parameter at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters and return object
         descriptions.
         """
-        return self.ps_y.q(at, which)
+        return self.ps_y.q(at)
 
-    def overlap(self, at, which=None):
+    def overlap(self, at):
         """Overlap between tangential and sagittal beam parameters at a given location
         of the path.
 
@@ -1950,24 +1881,9 @@ class AstigmaticPropagationSolution(BaseSolution):
         Returns
         -------
         O : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the plane overlap corresponding to
-            this node is returned.
-
-        Os : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective plane overlaps is returned.
+            Overlap between the beam parameters in each plane, at the specified node.
         """
-        qxs = self.qx(at, which)
-        qys = self.qy(at, which)
-
-        if isinstance(at, OpticalNode) or (isinstance(at, Connector) and which):
-            return BeamParam.overlap(qxs, qys)
-
-        return {
-            node: BeamParam.overlap(qx, qy)
-            for node, qx, qy in zip(qxs.keys(), qxs.values(), qys.values())
-        }
+        return BeamParam.overlap(self.qx(at), self.qy(at))
 
     def plot(
         self,
