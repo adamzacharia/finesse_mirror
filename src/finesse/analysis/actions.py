@@ -123,7 +123,6 @@ class AnalysisState(TreeNode):
         self.__sim = None
         self.__previous_solution = None
         self.model_finished_with = True
-        self.time = None
 
     @property
     def model(self):
@@ -142,7 +141,10 @@ class AnalysisState(TreeNode):
         sol = action._do(self)
 
         if sol is not None:
-            sol.time = (time.time_ns() - start) / 1e9
+            try:
+                sol.time = (time.time_ns() - start) / 1e9
+            except AttributeError:
+                pass
             self.__previous_solution = sol
         return sol
 
