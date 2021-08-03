@@ -64,7 +64,7 @@ To use KatScript in Python you will first need to `parse` it into a model object
 
 .. jupyter-execute::
 
-    from finesse
+    import finesse
 
     model = finesse.Model()
 

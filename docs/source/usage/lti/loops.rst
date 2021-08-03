@@ -23,7 +23,7 @@ specified using the ``lock`` command. These locks specify the error signals that
 be used in locking, the unique DOF associated with each error signal, and the gain
 relating each error signal/DOF pair. To describe how ``RunLocksAdvanced`` works, let us
 denote the set of values of the error signals as the vector :math:`\vec{E}`, the set
-of values of the DOFs as the vector :math:`\vec{F}`, and the set of gains as :math:`\vec{G}`. 
+of values of the DOFs as the vector :math:`\vec{F}`, and the set of gains as :math:`\vec{G}`.
 
 In the first method that a user may call when running ``RunLocksAdvanced``, henceforth
 named the 'paired method,' each DOF responds only to the error signal with which it
@@ -67,13 +67,13 @@ we can write the sensing matrix as shown below:
         \end{bmatrix}
         .
     \end{gather}
-    
+
 In this way, the sensing matrix can be thought as a constant Jacobian matrix. Based on this
 intuition, the second method that ``RunLocksAdvanced`` may use applies Newton's method for
 multidimensional root-finding. This method is used by default, or explicitly with the
 option ``method="newton"``. At each iteration step, the DOFs are changed all together
 according to the following equation:
-    
+
 :math:`\vec{F}_{j+1} = \vec{F}_{j} - \textbf{G}^{-1} \vec{E}_{j}.`
 
 Theoretically, this method should achieve lock for much faster and for a wider range of
@@ -95,7 +95,7 @@ signals.
     import finesse
     from finesse.analysis.actions import RunLocksAdvanced
     finesse.configure(plotting=True)
-    
+
     kat = finesse.Model()
     kat.parse(
         """
@@ -255,7 +255,7 @@ it will not be achieved within 10,000.
                 iter_list[1, ind_D, ind_C] = None
             else:
                 iter_list[1, ind_D, ind_C] = sol_newton.iters
-            
+
 We then display the number of iterations required for each deviation. A white pixel
 indicates that the locking exceeded the maximum number of iterations.
 
@@ -275,7 +275,7 @@ indicates that the locking exceeded the maximum number of iterations.
     fig.subplots_adjust(right=0.8, wspace=0.75)
     cbar_ax = fig.add_axes([0.1, 0.1, 0.7, 0.4])
     cbar_ax.axis('off')
-    cbar = fig.colorbar(im1,ax=cbar_ax, location="bottom", orientation="horizontal",
+    cbar = fig.colorbar(im1,ax=cbar_ax, location="bottom",
                  label=r"log$_{10}$(Number of Iterations)")
 
 We observe that Newton's method converges for a much larger fraction of this parameter space
