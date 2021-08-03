@@ -140,8 +140,9 @@ class AnalysisState(TreeNode):
     def apply(self, action):
         start = time.time_ns()
         sol = action._do(self)
-        sol.time = (time.time_ns() - start) / 1e9
-        if sol:
+
+        if sol is not None:
+            sol.time = (time.time_ns() - start) / 1e9
             self.__previous_solution = sol
         return sol
 
