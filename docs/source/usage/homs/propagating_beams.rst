@@ -17,7 +17,7 @@ The primary function recommended for most beam propagation analyses is
 The 'propagate_beam' function
 `````````````````````````````
 
-As noted in the API documentation linked above, the :func:`~finesse.tracing.tools.propagate_beam` 
+As noted in the API documentation linked above, the :func:`~finesse.tracing.tools.propagate_beam`
 function can take any optical path
 of a defined model and propagate an arbitrary beam from the start node to the end node
 of the path.
@@ -207,33 +207,11 @@ parameters are the reverse of the forward node (i.e. :math:`-q^*`):
 
     print(ps.q(IFO.BS.p2.o))
 
-Beam parameters can also be accessed by passing components or component names. By
-default, this will result in the following for a component in the traced path:
+One can also use the string representation of an optical node:
 
 .. jupyter-execute::
 
-    zm1_qs = ps.q(IFO.ZM1)
-    print("Beam parameters at ZM1")
-    for k, v in zm1_qs.items():
-        print(f"q at {k} = {v.q}")
-
-Here we access the beam parameter(s) at the ZM1 optic. As there are two ports through
-which the beam propagates in this case, the return value of this method is a dict of the
-two optical nodes encountered and their associated beam parameters.
-
-When specifying components as the location argument, one can also use the ``which``
-keyword-argument to decide which beam parameter at the component to return. This
-argument, if given, can either be "in" or "out". We define "in" to mean the first node
-encountered in the propagation and "out" as the second. Taking the example of the ZM1
-optic again, if we use ``which="in"`` then we will get the beam parameter corresponding
-to ``IFO.ZM1.p2.i`` (as we propagated from ITM to SRM):
-
-.. jupyter-execute::
-
-    print(ps.q("ZM1", which="in"))
-
-Notice also that we used "ZM1" here rather than the component itself, as strings of the
-component name are allowed too.
+    print(ps.q("BS.p2.i"))
 
 .. note::
 
@@ -354,8 +332,8 @@ As an example, we can obtain a symbolic expression for the beam size on ZM1 with
 
 .. jupyter-execute::
 
-    # Symbolic expr or w at input (relative to starting node of trace) to ZM1
-    w_zm1_sym = ps_sym.w(IFO.ZM1, which="in")
+    # Symbolic expr of w at ZM1
+    w_zm1_sym = ps_sym.w(IFO.ZM1.p2.i)
 
     # Evaluate this with current parameter values
     print(f"w_ZM1 = {w_zm1_sym.eval() / 1e-3} mm")
