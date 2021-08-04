@@ -53,6 +53,7 @@ PYFUNCTION_MAP = {
     "cos": np.cos,
     "arccos": np.arccos,
     "tan": np.tan,
+    "arctan": np.arctan,
     "arctan2": np.arctan2,
     "sqrt": np.sqrt,
     "radians": np.radians,
@@ -81,6 +82,7 @@ FUNCTIONS = {
     "cos": lambda x: Operation("cos", np.cos, x),
     "arccos": lambda x: Operation("arccos", np.arccos, x),
     "tan": lambda x: Operation("tan", np.tan, x),
+    "arctan": lambda y, x: Operation("arctan", np.arctan, x),
     "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
@@ -146,17 +148,30 @@ def finesse2sympy(expr, iter_num=0):
             op = sympy.rad
         elif expr.op == np.exp:
             op = sympy.exp
+        elif expr.op == np.cos:
+            op = sympy.cos
+        elif expr.op == np.sin:
+            op = sympy.sin
+        elif expr.op == np.tan:
+            op = sympy.tan
         elif expr.op == np.sqrt:
             op = sympy.sqrt
         elif expr.op == operator.abs:
             op = sympy.Abs
         elif expr.op == operator.neg:
             op = lambda x: sympy.Mul(-1, x)
+        elif expr.op == np.imag:
+            op = sympy.im
+        elif expr.op == np.real:
+            op = sympy.re
         else:
-            raise NotImplementedError(f"undefined Operation {expr.op} in {expr}")
+            try:
+                op = getattr(sympy, expr.op.__name__)
+            except AttributeError:
+                raise NotImplementedError(f"undefined Operation {expr.op} in {expr}. {finesse2sympy} needs to be updated.")
         return op(*sympy_args)
     else:
-        raise NotImplementedError(f'{expr} undefined')
+        raise NotImplementedError(f'{expr} undefined. {finesse2sympy} needs to be updated.')
 
 def sympy2finesse(expr, symbol_dict={}, iter_num=0):
     import sympy
@@ -276,19 +291,27 @@ class Symbol(abc.ABC):
     __pos__ = FUNCTIONS["pos"]
     conjugate = FUNCTIONS["conj"]
     conj = FUNCTIONS["conj"]
-    real = FUNCTIONS["real"]
-    imag = FUNCTIONS["imag"]
     exp = FUNCTIONS["exp"]
     sin = FUNCTIONS["sin"]
     arcsin = FUNCTIONS["arcsin"]
     cos = FUNCTIONS["cos"]
     arccos = FUNCTIONS["arccos"]
     tan = FUNCTIONS["tan"]
+    arctan = FUNCTIONS["arctan"]
+    arctan2 = FUNCTIONS["arctan2"]
     sqrt = FUNCTIONS["sqrt"]
     radians = FUNCTIONS["radians"]
     degrees = FUNCTIONS["degrees"]
     deg2rad = FUNCTIONS["deg2rad"]
     rad2deg = FUNCTIONS["rad2deg"]
+
+    @property
+    def real(self):
+        return FUNCTIONS["real"](self)
+
+    @property
+    def imag(self):
+        return FUNCTIONS["imag"](self)
 
     def __float__(self):
         v = self.eval()
@@ -356,6 +379,9 @@ class Symbol(abc.ABC):
         return list(p[list(map(lambda x: x.is_changing, p))])
 
     def to_sympy(self):
+        """Converts a Finesse symbolic expression into a Sympy expression.
+        Warning: for large functions this can be quite slow.
+        """
         return finesse2sympy(self)
 
     def sympy_simplify(self):
@@ -510,10 +536,21 @@ class Variable(Symbol):
     def name(self):
         return self.__name
 
-    def eval(self, subs=None, **kwargs):
+    def eval(self, subs=None, keep=None, **kwargs):
+        """Blah
+        """
+        if keep:
+            if self.name == keep:
+                return self
+            elif is_iterable(keep):
+                if self.name in keep or self in keep:
+                    return self
         if subs:
+            if self.name in subs:
+                return subs[self.name]
             if self in subs:
                 return subs[self]
+
 
         return self
 
@@ -569,8 +606,11 @@ class Operation(Symbol):
     def eval(self, **kwargs):
         """Evaluates the operation.
 
-        Parameter substitutions can be given via an optional
-        ``subs`` dict (mapping parameters to substituted values).
+        Parameters
+        ----------
+        subs : dict, optional
+            Parameter substitutions can be given via an optional
+            ``subs`` dict (mapping parameters to substituted values).
 
         Returns
         -------
@@ -580,7 +620,13 @@ class Operation(Symbol):
             if any parameter substitution was a :class:`numpy.ndarray`, then a corresponding array
             of results.
         """
-        return self.op(*(_.eval(**kwargs) for _ in self.args))
+        try:
+            args = tuple(_.eval(**kwargs) for _ in self.args)
+            return self.op(*args)
+        except TypeError as ex:
+            print("OPERATION:", self.op)
+            print("ARGS:", self.args)
+            raise ex
 
     @property
     def contains_unresolved_symbol(self):

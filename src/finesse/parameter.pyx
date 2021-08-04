@@ -12,7 +12,7 @@ from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
 from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
-
+from finesse.utilities import is_iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -110,13 +110,22 @@ class ParameterRef(Symbol):
 
         return result
 
-    def eval(self, keep_changing_symbols=False, subs=None, **kwargs):
+    def eval(self, keep_changing_symbols=False, subs=None, keep=None, **kwargs):
         p = self.parameter
 
         if keep_changing_symbols and p.is_changing:
             return self
-        if subs is not None and self in subs:
-            return subs[self]
+        if keep is not None:
+            if self.name == keep:
+                return self
+            elif is_iterable(keep):
+                if self.name in keep or self in keep:
+                    return self
+        if subs is not None:
+            if self.name in subs:
+                return subs[self.name]
+            if self in subs:
+                return subs[self]
         if hasattr(p.value, "eval"):
             return p.value.eval()
         return p.value

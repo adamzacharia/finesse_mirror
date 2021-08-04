@@ -462,9 +462,6 @@ class BeamParam:
         :getter: Returns the relative distance to the waist.
         :setter: Sets the relative distance to the waist.
         """
-        if self.__symbolic:
-            return self.__q.real()
-
         return self.__q.real
 
     @z.setter
@@ -481,9 +478,6 @@ class BeamParam:
         :getter: Returns the Rayleigh range.
         :setter: Sets the Rayleigh range.
         """
-        if self.__symbolic:
-            return self.__q.imag()
-
         return self.__q.imag
 
     @zr.setter
@@ -709,10 +703,7 @@ class BeamParam:
             z, wavelength, nr, w0, return_modified_args=True
         )
 
-        if self.symbolic:
-            zr_ = q.imag()
-        else:
-            zr_ = q.imag
+        zr_ = q.imag
 
         return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
 
@@ -745,8 +736,8 @@ class BeamParam:
 
         if self.symbolic:
             atan2 = FUNCTIONS["arctan2"]
-            z_ = q.real()
-            zr_ = q.imag()
+            z_ = q.real
+            zr_ = q.imag
         else:
             atan2 = np.arctan2
             z_ = q.real
@@ -784,13 +775,8 @@ class BeamParam:
         Radius of curvature of the beam using the specified properties.
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
-
-        if self.symbolic:
-            z_ = q.real()
-            zr_ = q.imag()
-        else:
-            z_ = q.real
-            zr_ = q.imag
+        z_ = q.real
+        zr_ = q.imag
 
         return z_ * (1 + (zr_ / z_) ** 2)
 
@@ -824,13 +810,8 @@ class BeamParam:
         Curvature of the beam using the specified properties.
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
-
-        if self.symbolic:
-            z_ = q.real()
-            zr_ = q.imag()
-        else:
-            z_ = q.real
-            zr_ = q.imag
+        z_ = q.real
+        zr_ = q.imag
 
         return z_ / (z_ * z_ + zr_ * zr_)
 
@@ -874,14 +855,8 @@ class BeamParam:
         else:
             q2_q = q2
 
-        if isinstance(q1_q, Symbol):
-            zr1 = q1_q.imag()
-        else:
-            zr1 = q1_q.imag
-        if isinstance(q2_q, Symbol):
-            zr2 = q2_q.imag()
-        else:
-            zr2 = q2_q.imag
+        zr1 = q1_q.imag
+        zr2 = q2_q.imag
 
         return np.abs(4 * zr1 * zr2) / np.abs(q1_q.conjugate() - q2_q) ** 2
 
