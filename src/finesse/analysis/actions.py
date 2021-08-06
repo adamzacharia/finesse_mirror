@@ -400,18 +400,19 @@ class Series(Action):
 
     def _do(self, state):
         LOGGER.info(f"Doing action {self}")
-        if state.sim is not None:
-            # Split the state and work on a new model
-            # which will involve rebuilding the current model
-            # state and optimising it for whatever this series
-            # will be performing
-            state = state._split()
+        # if state.sim is not None:
+        #     # Split the state and work on a new model
+        #     # which will involve rebuilding the current model
+        #     # state and optimising it for whatever this series
+        #     # will be performing
+        #     state = state._split()
 
         rq = self.get_requests(state.model)
         params = tuple(
             convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
         )
-        state._build_model(params, rq["keep_nodes"])
+        if state.sim is None:
+            state._build_model(params, rq["keep_nodes"])
 
         if self.flatten:
             first = BaseSolution(self.name)
