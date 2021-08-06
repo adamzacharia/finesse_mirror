@@ -10,6 +10,84 @@ from finesse.utilities.units import get_SI_value
 
 LOGGER = logging.getLogger(__name__)
 
+from finesse.cymath.homs import HGModes
+
+
+def get_2d_field(modes, amplitudes, qx, qy, samples=100, scale=3):
+    """Computes the 2D optical field for a given set of modes, modal amplitudes, and
+    beam parameters.
+
+    Parameters
+    ----------
+    modes : array_like
+        Pairs of modes (n,m). Can be an 2xN array or a
+        list or tuple of modes.
+    amplitudes : array_like
+        Array of complex amplitudes for each mode
+    qx, qy : BeamParam
+        Compex beam parameter object for x and y planes
+    samples : int, optional
+        Number of sample points to use in x and y
+    scale : float, optional
+        Number of sample points to use in x and y
+
+    Returns
+    -------
+    x : double[::1]
+        x points
+    y : double[::1]
+        y points
+    field : complex[:, ::1]
+        Complex optical field of size samples x samples
+    """
+    HGs = HGModes(qx, qy, np.array(modes).astype(int))
+    x = np.linspace(-scale * qx.w, scale * qx.w, samples)
+    y = np.linspace(-scale * qy.w, scale * qy.w, samples)
+    Unm = HGs.compute_2d_modes(x, y)
+    return x, y, (Unm.T * np.array(amplitudes)).T.sum(0)
+
+
+def plot_field(
+    modes, amplitudes, qx, qy, samples=100, scale=3, ax=None, colorbar=True, **kwargs
+):
+    """Plots a 2D optical field for a given set of modes, modal amplitudes, and beam
+    parameters.
+
+    Parameters
+    ----------
+    modes : array_like
+        Pairs of modes (n,m). Can be an 2xN array or a
+        list or tuple of modes.
+    amplitudes : array_like
+        Array of complex amplitudes for each mode
+    qx, qy : BeamParam
+        Compex beam parameter object for x and y planes
+    samples : int, optional
+        Number of sample points to use in x and y
+    scale : float, optional
+        Number of sample points to use in x and y
+    ax : Axis, optional
+        A Matplotlib axis to put the image on. If None,
+        a new figure will be made.
+    colorbar : bool
+        When True the colorbar will be added
+    **kwargs
+        Extra keyword arguments will be passed to the
+        pcolormesh plotting function.
+    """
+    import matplotlib.pyplot as plt
+
+    if ax is None:
+        fig, ax = plt.subplots(1, 1)
+    if "shading" not in kwargs:
+        kwargs["shading"] = "auto"
+    x, y, E = get_2d_field(modes, amplitudes, qx, qy, samples=samples, scale=scale)
+    p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
+    p.set_rasterized(True)
+    ax.set_aspect("equal")
+    if colorbar:
+        plt.colorbar(p, ax=ax, label=r"Intensity [$\mathrm{W}\mathrm{m}^{-2}$]")
+
 
 def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     """Create a Bode plot for a complex array.
@@ -395,7 +473,12 @@ class Plotter:
             z0 = z[0]
 
         initial_im = Plotter.plt.imshow(
-            z0, norm=norm, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+            z0,
+            norm=norm,
+            extent=extent,
+            cmap=cmap,
+            aspect=aspect,
+            animated=True,
         )
         if cbar_label is None:
             cbar_label = f"{det.label}"
@@ -418,10 +501,20 @@ class Plotter:
                 zi = z[i]
 
             im = Plotter.plt.imshow(
-                zi, norm=norm, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+                zi,
+                norm=norm,
+                extent=extent,
+                cmap=cmap,
+                aspect=aspect,
+                animated=True,
             )
             txt_handle = Plotter.make_text_handle(
-                form_txt, p.units, x=0.8, y=0.9, index=i, fig=fig,
+                form_txt,
+                p.units,
+                x=0.8,
+                y=0.9,
+                index=i,
+                fig=fig,
             )
 
             images.append([im, txt_handle])
@@ -457,14 +550,23 @@ class Plotter:
             z20 = z2[0]
 
         initial_amp_im = ax1.imshow(
-            z10, norm=norm, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+            z10,
+            norm=norm,
+            extent=extent,
+            cmap=cmap,
+            aspect=aspect,
+            animated=True,
         )
         add_colorbar(
             initial_amp_im, label=r"Amplitude [$\sqrt{{W}}$" + f" ({det.name})"
         )
 
         initial_phase_im = ax2.imshow(
-            z20, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+            z20,
+            extent=extent,
+            cmap=cmap,
+            aspect=aspect,
+            animated=True,
         )
         add_colorbar(
             initial_phase_im,
@@ -492,18 +594,37 @@ class Plotter:
                 z2i = z2[i]
 
             amp_im = ax1.imshow(
-                z1i, norm=norm, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+                z1i,
+                norm=norm,
+                extent=extent,
+                cmap=cmap,
+                aspect=aspect,
+                animated=True,
             )
             phase_im = ax2.imshow(
-                z2i, extent=extent, cmap=cmap, aspect=aspect, animated=True,
+                z2i,
+                extent=extent,
+                cmap=cmap,
+                aspect=aspect,
+                animated=True,
             )
 
             amp_txt_handle = Plotter.make_text_handle(
-                form_txt, p.units, x=0.8, y=0.9, index=i, ax=ax1,
+                form_txt,
+                p.units,
+                x=0.8,
+                y=0.9,
+                index=i,
+                ax=ax1,
             )
 
             phase_txt_handle = Plotter.make_text_handle(
-                form_txt, p.units, x=0.8, y=0.9, index=i, ax=ax2,
+                form_txt,
+                p.units,
+                x=0.8,
+                y=0.9,
+                index=i,
+                ax=ax2,
             )
 
             images.append([amp_im, phase_im, amp_txt_handle, phase_txt_handle])
@@ -556,7 +677,15 @@ class Plotter:
                 )
 
     def __handle_detector_plotting(
-        self, detector_type_map, cmaps, figures, animations, logx, logy, log, degrees,
+        self,
+        detector_type_map,
+        cmaps,
+        figures,
+        animations,
+        logx,
+        logy,
+        log,
+        degrees,
     ):
         for det_type, dets in detector_type_map.items():
             if det_type == fd.CCD:
@@ -665,7 +794,11 @@ class Plotter:
                     norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
                 mag_im = mag_ax.imshow(
-                    amplitude, extent=extent, norm=norm, cmap=cmap, aspect="auto",
+                    amplitude,
+                    extent=extent,
+                    norm=norm,
+                    cmap=cmap,
+                    aspect="auto",
                 )
                 add_colorbar(
                     mag_im, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det.name})"
@@ -673,7 +806,10 @@ class Plotter:
 
                 phase = np.angle(data, degrees)
                 phase_im = phase_ax.imshow(
-                    phase, extent=extent, cmap=cmap, aspect="auto",
+                    phase,
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="auto",
                 )
                 add_colorbar(
                     phase_im,
@@ -689,7 +825,11 @@ class Plotter:
                     norm = Plotter.colors.LogNorm(data.min(), data.max())
 
                 im = Plotter.plt.imshow(
-                    data, extent=extent, norm=norm, cmap=cmap, aspect="auto",
+                    data,
+                    extent=extent,
+                    norm=norm,
+                    cmap=cmap,
+                    aspect="auto",
                 )
                 add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
 
@@ -707,7 +847,15 @@ class Plotter:
                 Plotter._set_fig_at_detname(allfigs, det, fig)
 
     def __plot_2D_animated(
-        self, det_type, dets, log, degrees, cmaps, figures, animations, allfigs=None,
+        self,
+        det_type,
+        dets,
+        log,
+        degrees,
+        cmaps,
+        figures,
+        animations,
+        allfigs=None,
     ):
         x1 = self.out.x1
         x2 = self.out.x2
@@ -800,7 +948,11 @@ class Plotter:
 
             if not self.out.axes:  # single image
                 im = Plotter.plt.imshow(
-                    data.T, norm=norm, extent=extent, cmap=cmap, aspect="equal",
+                    data.T,
+                    norm=norm,
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="equal",
                 )
                 add_colorbar(im, label=cb_label)
 
@@ -864,12 +1016,19 @@ class Plotter:
             phase = np.angle(data, degrees)
             if not self.out.axes:  # single image
                 mag_im = mag_ax.imshow(
-                    amplitude.T, norm=norm, extent=extent, cmap=cmap, aspect="equal",
+                    amplitude.T,
+                    norm=norm,
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="equal",
                 )
                 add_colorbar(mag_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
 
                 phase_im = phase_ax.imshow(
-                    phase.T, extent=extent, cmap=cmap, aspect="equal",
+                    phase.T,
+                    extent=extent,
+                    cmap=cmap,
+                    aspect="equal",
                 )
                 add_colorbar(
                     phase_im, label=det.name + f" Phase [{'deg' if degrees else 'rad'}]"
@@ -912,7 +1071,12 @@ class Plotter:
             Plotter._set_fig_at_detname(figures, det, fig)
 
     def __plot_ccd_scan_lines(
-        self, dets, log, cmap, figures, animations,
+        self,
+        dets,
+        log,
+        cmap,
+        figures,
+        animations,
     ):
         if self.out.axes > 2:
             LOGGER.warning(
@@ -947,7 +1111,11 @@ class Plotter:
                         norm = Plotter.colors.LogNorm(data.min(), data.max())
 
                     im = Plotter.plt.imshow(
-                        data.T, extent=extent, norm=norm, cmap=cmap, aspect="auto",
+                        data.T,
+                        extent=extent,
+                        norm=norm,
+                        cmap=cmap,
+                        aspect="auto",
                     )
                     add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
                 else:
@@ -992,7 +1160,13 @@ class Plotter:
             Plotter._set_fig_at_detname(figures, dets, fig)
 
     def __plot_field_scan_lines(
-        self, dets, log, degrees, cmap, figures, animations,
+        self,
+        dets,
+        log,
+        degrees,
+        cmap,
+        figures,
+        animations,
     ):
         if self.out.axes > 2:
             LOGGER.warning(
@@ -1038,12 +1212,19 @@ class Plotter:
                         norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
                     mag_im = mag_ax.imshow(
-                        amplitude.T, norm=norm, extent=extent, cmap=cmap, aspect="auto",
+                        amplitude.T,
+                        norm=norm,
+                        extent=extent,
+                        cmap=cmap,
+                        aspect="auto",
                     )
                     add_colorbar(mag_im, label=r"Ampltide [$\sqrt{W}$ px]")
 
                     phase_im = phase_ax.imshow(
-                        phase.T, extent=extent, cmap=cmap, aspect="auto",
+                        phase.T,
+                        extent=extent,
+                        cmap=cmap,
+                        aspect="auto",
                     )
                     add_colorbar(
                         phase_im, label=f"Phase [{'deg' if degrees else 'rad'}]"
@@ -1239,13 +1420,34 @@ class Plotter:
         animations = {}
 
         self.__handle_beam_property_plotting(
-            bp_detector_map, cmap, figures, animations, logx, logy, log, degrees,
+            bp_detector_map,
+            cmap,
+            figures,
+            animations,
+            logx,
+            logy,
+            log,
+            degrees,
         )
         self.__handle_cavity_property_plotting(
-            cp_detector_map, cmap, figures, animations, logx, logy, log, degrees,
+            cp_detector_map,
+            cmap,
+            figures,
+            animations,
+            logx,
+            logy,
+            log,
+            degrees,
         )
         self.__handle_detector_plotting(
-            detector_type_map, cmap, figures, animations, logx, logy, log, degrees,
+            detector_type_map,
+            cmap,
+            figures,
+            animations,
+            logx,
+            logy,
+            log,
+            degrees,
         )
 
         self.__do_scaling_and_layout(figures)
