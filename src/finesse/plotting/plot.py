@@ -13,9 +13,13 @@ LOGGER = logging.getLogger(__name__)
 from finesse.cymath.homs import HGModes
 
 
-def get_2d_field(modes, amplitudes, qx, qy, samples=100, scale=3):
+def get_2d_field(modes, amplitudes, qx, qy, x=None, y=None, samples=100, scale=3):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
+
+    x and y dimensions can be specified if required, otherwise it
+    will return an area of `scale` times the spot sizes. When `x` and
+    `y` are provided `scale` and `samples` will not do anything.
 
     Parameters
     ----------
@@ -26,6 +30,10 @@ def get_2d_field(modes, amplitudes, qx, qy, samples=100, scale=3):
         Array of complex amplitudes for each mode
     qx, qy : BeamParam
         Compex beam parameter object for x and y planes
+    x : array_like, optional
+        x points
+    y : array_like, optional
+        y points
     samples : int, optional
         Number of sample points to use in x and y
     scale : float, optional
@@ -41,17 +49,33 @@ def get_2d_field(modes, amplitudes, qx, qy, samples=100, scale=3):
         Complex optical field of size samples x samples
     """
     HGs = HGModes(qx, qy, np.array(modes).astype(int))
-    x = np.linspace(-scale * qx.w, scale * qx.w, samples)
-    y = np.linspace(-scale * qy.w, scale * qy.w, samples)
+    if x is None:
+        x = np.linspace(-scale * qx.w, scale * qx.w, samples)
+    if y is None:
+        y = np.linspace(-scale * qy.w, scale * qy.w, samples)
     Unm = HGs.compute_2d_modes(x, y)
     return x, y, (Unm.T * np.array(amplitudes)).T.sum(0)
 
 
 def plot_field(
-    modes, amplitudes, qx, qy, samples=100, scale=3, ax=None, colorbar=True, **kwargs
+    modes,
+    amplitudes,
+    qx,
+    qy,
+    x=None,
+    y=None,
+    samples=100,
+    scale=3,
+    ax=None,
+    colorbar=True,
+    **kwargs,
 ):
     """Plots a 2D optical field for a given set of modes, modal amplitudes, and beam
     parameters.
+
+    x and y dimensions can be specified if required, otherwise it
+    will return an area of `scale` times the spot sizes. When `x` and
+    `y` are provided `scale` and `samples` will not do anything.
 
     Parameters
     ----------
@@ -81,7 +105,9 @@ def plot_field(
         fig, ax = plt.subplots(1, 1)
     if "shading" not in kwargs:
         kwargs["shading"] = "auto"
-    x, y, E = get_2d_field(modes, amplitudes, qx, qy, samples=samples, scale=scale)
+    x, y, E = get_2d_field(
+        modes, amplitudes, qx, qy, x=x, y=y, samples=samples, scale=scale
+    )
     p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
     p.set_rasterized(True)
     ax.set_aspect("equal")
