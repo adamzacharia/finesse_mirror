@@ -2181,15 +2181,17 @@ class EigenmodesSolution(BaseSolution):
 
 class Eigenmodes(Action):
     """For a given Cavity defined in a model, this action will compute the roundtrip
-    operator and calculate the eigen-values and -vectors of the cavity.
+    operator and calculate the eigen-values and -vectors of the cavity. This will not
+    give correct solutions for coupled cavities.
 
-    This can be used to determine what modes combination of modes are resonanting in a
+    This can be used to determine what modes combination of modes are resonating in a
     cavity and the required tuning to make that mode resonate.
     """
 
-    def __init__(self, cavity: Cavity, *, name="eigenmode"):
+    def __init__(self, cavity: Cavity, frequency, *, name="eigenmode"):
         super().__init__(name)
         self.cavity = cavity
+        self.frequency = frequency
 
     def _requests(self, model, memo, first=True):
         pass
@@ -2205,6 +2207,17 @@ class Eigenmodes(Action):
         # need to complete the loop by adding the first element
         # to the end again
         nodes.append(nodes[0])
+        f_idx = None
+        # find the right frequency index
+        for freq in state.sim.carrier.optical_frequencies.frequencies:
+            if freq.f == float(self.frequency):
+                f_idx = freq.index
+                break
+
+        if f_idx is None:
+            raise RuntimeError(
+                f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
+            )
 
         sol = EigenmodesSolution(self.name)
         sol.connections = tuple(pairwise(nodes))
@@ -2214,10 +2227,10 @@ class Eigenmodes(Action):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
             # later
-            if sim.carrier.connections[_][0].view.ndim == 1:
-                M = diags(sim.carrier.connections[_][0][:])
+            if sim.carrier.connections[_][f_idx].view.ndim == 1:
+                M = diags(sim.carrier.connections[_][f_idx][:])
             else:
-                M = sim.carrier.connections[_][0].view.copy()
+                M = sim.carrier.connections[_][f_idx].view.copy()
             # Keep reference to each coupling we come across
             sol.matrices.append(M)
             # Compute roundtrip matrix as we go
