@@ -131,10 +131,25 @@ cdef class Map:
         disp -= (yaw * X + pitch * Y)
         return yaw, pitch
 
-    def remove_curvatures(self, spot_size : float):
-        """Removes any curvatures from the displacement map data.
-        This corresponds to removing the quadratic term in the
-        displacement data.
+    def get_quadratic_terms(self, spot_size : float):
+        """Returns the spot weighted x and y quadratic terms
+        from the displacement map data. For a surface `z` this
+        is:
+
+        .. math::
+            z(x,y) = a x^2 + b y^2
+
+        It's common to want to get an equivalent curvature or thin-lens
+        focal length for a map. The quadratic component can be related
+        to the curvature on reflection as
+
+        .. math::
+            a = -\frac{1}{2 R}
+
+        or a single pass of a thin lens
+
+        .. math::
+            a = -\frac{1}{2 f}
 
         Parameters
         ----------
@@ -143,18 +158,44 @@ cdef class Map:
 
         Returns
         -------
-        x_curvature, y_curvature : (float, float)
-            Removed quadratic term
+        a, b : (float, float)
+            Quadratic terms in x and y
         """
         x = np.asarray(self.x)
         y = np.asarray(self.y)
         disp = np.asarray(self.displacement)
+        a, b = overlap_curvature_coefficients(x, y, disp, spot_size)
+        return a, b
 
-        cx, cy = overlap_curvature_coefficients(x, y, disp, spot_size)
+    def remove_curvatures(self, spot_size : float, mode : str):
+        """Removes average weighted curvatures from the displacement map data.
+        This corresponds to removing the quadratic term in the
+        displacement data.
+
+        Parameters
+        ----------
+        spot_size : float
+            spot size to use for weighting during curvature removal
+        mode : str
+            Different options for curvatures removal are available
+                * "average" : removes average of x and y curvatures
+                * "astigmatic" : removes astigmatic x and y curvatures
+        Returns
+        -------
+        x_curvature, y_curvature : (float, float)
+            Removed spot weighted curvature in units of meters
+        """
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.displacement)
+        a, b = self.get_quadratic_terms(spot_size)
+        if mode == "average":
+            a = (a+b)/2
+            b = a
         # TODO make this more efficient, could do it with 1D arrays
         X, Y = np.meshgrid(x, y)
-        disp -= (cx * X**2 + cy * Y**2)
-        return cx, cy
+        disp -= (a * X**2 + b * Y**2)
+        return 1/(2*a), 1/(2*b)
 
     def get_z(self, double k, double phase_factor, model=None, weight_spot_size : float = None):
         # TODO this can all be made faster using Cython I'm sure
@@ -178,7 +219,7 @@ cdef class Map:
             if self.do_remove_curvatures:
                 if weight_spot_size is None:
                     raise RuntimeError("Weight spot size must be defined to remove curvatures")
-                self.remove_curvatures(weight_spot_size)
+                self.remove_curvatures(weight_spot_size, "average")
 
         if self.has_amplitude_function:
             A[:, :] = self.amplitude_function(self, model)
