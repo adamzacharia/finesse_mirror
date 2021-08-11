@@ -285,34 +285,22 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
-            # 'From' Beam parameters after propagation through the connections ABCD
-            qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
-            qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
 
-            # If there is no map then always use BH to compute
-            # mode scattering matrices
-            if not info.use_map:
-                info.use_bh = True
-            # if we are using a map then we can make a choice as to
-            # whether we do use BH or not. We can just do the full
-            # map application and mode projection in one and not
-            # have to compute two matrices and merge them, which
-            # requires extra maxtem than you would expect to be
-            # accurate
-            elif (q_from.is_changing or q_to.is_changing
-                 or info.beta_x_is_changing or info.beta_y_is_changing):
-                # if the input or output mode/alignement is
-                # changing and the map is not changing then
-                # compute the mode-mismatch and alignment with BH
-                info.use_bh = True
-            else:
-                # Otherwise the q's are fixed or the map is changing
-                # in which case we have to compute the map scattering
-                # anyway so might as well do it all in there.
-                info.use_bh = False
+            info.use_bh = True # always use/initialise BH for now
+
+            if not info.use_map or (info.use_map and not info.map_ws.is_focusing_element):
+                # we're using a map and it's not a focusing element map, or just not using a map
+                # then use BH for mode projection.
+                # 'From' Beam parameters after propagation through the connections ABCD
+                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+            elif info.use_map and info.map_ws.is_focusing_element:
+                # BH is just doing tilts so use output mode
+                qx_from_trns = q_to.qx.q
+                qy_from_trns = q_to.qy.q
 
             # print("")
             # print("! Knm flags", self.owner.name)
@@ -335,14 +323,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 )
 
             if info.use_map:
-                # if we are using BH for the mode-matching/alignment
-                # calculations then we do not duplicate the effects
-                # in the map as well. There is a choice as to using
-                # the input or output mode for the map - it shouldn't
-                # matter. However, we fix this to be the input mode.
-                # So the map is applied from and to the input beam
-                # parameter
-                if info.use_bh:
+                # if the map is marked as a focusing element then
+                # it does the from-to mode projection, otherwise BH
+                # does it
+                if not info.map_ws.is_focusing_element:
                     q1 = q_from
                     q2 = q_from
                 else:
@@ -444,7 +428,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # if there's some changing Knm then we need to recompute it. Which parts need
                 # to be recomputed are decided here then performed
                 if info.K_ws_x.is_mm_changing:
-                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+                    # If we use a map which is doing the focussing, do the mode projection there
+                    if info.use_map and info.map_ws.is_focusing_element:
+                        qx_from_trns = q_to.qx.q
+                    else:
+                        qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+
                     if info.beta_x == NULL:
                         knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
                     else:
@@ -454,7 +443,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
                 if info.K_ws_y.is_mm_changing:
-                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+                    # If we use a map which is doing the focussing, do the mode projection there
+                    if info.use_map and info.map_ws.is_focusing_element:
+                        qy_from_trns = q_to.qy.q
+                    else:
+                        qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+
                     if info.beta_y == NULL:
                         knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
                     else:

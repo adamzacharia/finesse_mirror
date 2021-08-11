@@ -970,6 +970,13 @@ cdef class CarrierSignalMatrixSimulation:
             #     - space Gouy phases
             #     - laser tem Gouy phases
             if self.do_matrix_solving:
+                for ws in self.workspaces:
+                    # if the connector scatters modes then initialise the
+                    # knm workspaces here and store the connector workspace
+                    # in to_scatter_matrix_compute for future use
+                    if isinstance(ws, (KnmConnectorWorkspace)):
+                        (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
+                        self.to_scatter_matrix_compute.append(ws)
                 self.compute_knm_matrices()
             self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
@@ -992,8 +999,8 @@ cdef class CarrierSignalMatrixSimulation:
 
     def unbuild(self):
         pass
-        #self._unbuild()
-        #self._clear_workspace()
+        # self._unbuild()
+        # self._clear_workspace()
 
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
@@ -1715,13 +1722,6 @@ cdef class CarrierSignalMatrixSimulation:
                     continue
 
                 self.workspaces.append(ws) # store all workspaces here
-
-                # if the connector scatters modes then initialise the
-                # knm workspaces here and store the connector workspace
-                # in to_scatter_matrix_compute for future use
-                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace)):
-                    (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
-                    self.to_scatter_matrix_compute.append(ws)
 
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any

@@ -89,9 +89,20 @@ cdef class Map:
         the function. This will remove astigmatic curvatures
         in both x and y, so is similar to using `auto_remove_curvatures`.
 
+    is_focusing_element : bool
+        When True this map is representing a focusing element
+        like a curved mirror or lens. In such cases the
+        large scale curvature has not been removed from the map.
+        In these cases, the mode projection is done using the
+        map integration, and q_in != q_out. Therefore this map
+        must include the focusing displacement to project
+        q_in -> q_out to be mode matched.
+
+        If False, the input and output q value is the same, and
+        the mode projection is done using Bayer-Helms.
     """
     def __init__(self, np.ndarray[double, ndim=1] x, np.ndarray[double, ndim=1] y, displacement = None,
-        amplitude = None, auto_remove_tilts=False, auto_remove_curvatures=False, auto_remove_astigmatism=False):
+        amplitude = None, auto_remove_tilts=False, auto_remove_curvatures=False, auto_remove_astigmatism=False, is_focusing_element=False):
         self.x = x.copy()
         self.y = y.copy()
         self.X, self.Y = np.meshgrid(x, y)
@@ -100,7 +111,7 @@ cdef class Map:
         self.y.setflags(write=False)
         self.X.setflags(write=False)
         self.Y.setflags(write=False)
-
+        self.is_focusing_element = is_focusing_element
         self.do_remove_tilts = auto_remove_tilts
         self.do_remove_curvatures = auto_remove_curvatures
         self.do_remove_astigmatism = auto_remove_astigmatism
@@ -534,6 +545,7 @@ cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double
     _map.y.setflags(write=False)
 
     ws.map_obj = <PyObject*>_map
+    ws.is_focusing_element = _map.is_focusing_element
     ws.new_map_data = True
     Py_XINCREF(ws.map_obj)
     ws.phase_factor = phase_factor

@@ -17,6 +17,7 @@ cdef class Map:
         np.ndarray amplitude # 0 - 1
 
     cdef:
+        bint is_focusing_element
         bint has_displacement_function
         bint has_amplitude_function
         bint do_remove_tilts
@@ -29,6 +30,7 @@ cdef class Map:
 cdef struct knm_map_workspace:
     bint new_map_data # Is this the first calculation of the current map data
     bint map_is_changing # Should map be recalculated
+    bint is_focusing_element # whether mode mismatch should be calculated in map integration
     PyObject *map_obj # object for reference counting
     PyObject *z_obj # object for reference counting
     PyObject *model
