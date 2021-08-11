@@ -21,6 +21,7 @@ cdef class Map:
         bint has_amplitude_function
         bint do_remove_tilts
         bint do_remove_curvatures
+        bint do_remove_astigmatism
         object displacement_function
         object amplitude_function
 
