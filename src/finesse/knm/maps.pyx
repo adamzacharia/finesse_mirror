@@ -471,7 +471,7 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
             out.ptr[o * out.size2 + i] = K[m + n + a + b]
 
 
-cdef update_map_in_workspace(knm_map_workspace *ws):
+cdef update_map_data_in_workspace(knm_map_workspace *ws):
     """For a given map workspace this method will recalculate the
     array used for integrations. This will call any map callable
     methods set.
@@ -488,7 +488,7 @@ cdef update_map_in_workspace(knm_map_workspace *ws):
         raise RuntimeError(f"Updated map has wrong dimensions. Must be the same dimension as original map ({ws.Ny}, {ws.Nx})")
     # copy map data across to memory we have already allocated
     memcpy(ws.z, &z[0,0], sizeof(complex_t)*ws.Nx*ws.Ny)
-    ws.first = True # set flag to recompute maps
+    ws.new_map_data = True # set flag to recompute maps
 
 
 cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double k, double phase_factor):
@@ -510,7 +510,7 @@ cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double
     _map.y.setflags(write=False)
 
     ws.map_obj = <PyObject*>_map
-    ws.first = True
+    ws.new_map_data = True
     Py_XINCREF(ws.map_obj)
     ws.phase_factor = phase_factor
     ws.k = k
@@ -597,7 +597,7 @@ cdef init_knm_map_workspace(
     unm_factor_store_init(ws.unm_o_factor_ws, ws.uows, Nm, Nm, True, flip_odd_x_output_modes)
     # as all q values have been set we can compute
     # the map array and load it into the workspace
-    update_map_in_workspace(ws)
+    update_map_data_in_workspace(ws)
 
 cdef free_knm_map_workspace(knm_map_workspace *ws):
     Py_XDECREF(ws.map_obj)

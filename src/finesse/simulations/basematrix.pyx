@@ -1030,7 +1030,7 @@ cdef class CarrierSignalMatrixSimulation:
             #            being performed and to only do this call if so
             ws.compute_knm_losses()
 
-    cpdef update_maps(self):
+    cpdef update_map_data(self):
         """This will cycle through each map being used and if
         it is defined by a function it will be evaluated again.
         """
@@ -1038,7 +1038,7 @@ cdef class CarrierSignalMatrixSimulation:
         # This could be made more efficient by just storing the
         # a list of those with changing maps
         for ws in self.to_scatter_matrix_compute:
-            ws.update_maps()
+            ws.update_map_data()
 
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws

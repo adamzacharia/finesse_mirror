@@ -2156,7 +2156,7 @@ class UpdateMaps(Action):
         return None
 
     def _do(self, state):
-        state.sim.update_maps()
+        state.sim.update_map_data()
 
 
 class EigenmodesSolution(BaseSolution):

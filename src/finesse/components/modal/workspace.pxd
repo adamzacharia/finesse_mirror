@@ -70,7 +70,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
     cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
-    cdef update_maps(KnmConnectorWorkspace self)
+    cdef update_map_data(KnmConnectorWorkspace self)
 
     cpdef set_knm_info(
         self,

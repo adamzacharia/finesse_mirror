@@ -41,7 +41,7 @@ from finesse.knm.maps cimport (
     free_knm_map_workspace,
     init_knm_map_workspace,
     c_scattering_coefficients_to_KnmMatrix,
-    update_map_in_workspace
+    update_map_data_in_workspace
 )
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
@@ -304,7 +304,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # accurate
             elif (q_from.is_changing or q_to.is_changing
                  or info.beta_x_is_changing or info.beta_y_is_changing):
-                    #and (info.use_map and not info.map_ws.map_is_changing)):
                 # if the input or output mode/alignement is
                 # changing and the map is not changing then
                 # compute the mode-mismatch and alignment with BH
@@ -314,8 +313,18 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # in which case we have to compute the map scattering
                 # anyway so might as well do it all in there.
                 info.use_bh = False
-            #print(self.owner.name, info.use_bh, info.use_map)
-            #print(q_from.is_changing, q_to.is_changing, info.beta_x_is_changing, info.beta_y_is_changing, info.map_is_changing)
+
+            # print("")
+            # print("! Knm flags", self.owner.name)
+            # print("! Connection port", info.from_port_idx+1, "->", info.to_port_idx+1)
+            # print("! use BH", info.use_bh)
+            # print("! use map", info.use_map)
+            # print("! q_from changing", q_from.is_changing)
+            # print("! q_to changing", q_to.is_changing)
+            # print("! beta_x changing", info.beta_x_is_changing)
+            # print("! beta_y changing", info.beta_y_is_changing)
+            # print("! map changing", info.map_ws.map_is_changing)
+
             # Initialise the Knm workspaces with the current values
             if info.use_bh:
                 knm_bh_ws_init(
@@ -369,7 +378,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
 
-    cdef update_maps(KnmConnectorWorkspace self):
+    cdef update_map_data(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
         # not the most efficient way to loop over all possible
@@ -378,7 +387,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if info.use_map and info.map_ws.map_is_changing:
-                update_map_in_workspace(&info.map_ws)
+                update_map_data_in_workspace(&info.map_ws)
 
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
@@ -463,7 +472,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info = NULL
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
-            bint force_compute_map_scatter = False
+            bint map_q_changed = False
             complex_t alpha, beta
             int N, inc
             Py_ssize_t j
@@ -472,7 +481,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            updated = False
+            updated = False # whether the knm has been updated or not
 
             if info.use_bh and (knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y)):
                 info.bhelms_mtx_func(
@@ -487,8 +496,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if info.use_map:
                 map_ws = &info.map_ws
-                force_compute_map_scatter = False
-                if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
+                map_q_changed = False
+                if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
                     # need to recalculate a bunch of cached terms if the q values
                     # are changing
                     if map_ws.q_from.is_changing:
@@ -522,10 +531,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # update the outer products for all modes for Un and Um
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Ny, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
-                    force_compute_map_scatter = True
+                    map_q_changed = True
 
-                if map_ws.first or force_compute_map_scatter:
-                    map_ws.first = False # mark that we've calculated this at least once
+                if map_ws.new_map_data or map_q_changed:
+                    map_ws.new_map_data = False # mark that we've calculated this at least once
                     updated = True
                     # calculate new scattering coefficients using the optimised
                     # method using BLAS functions

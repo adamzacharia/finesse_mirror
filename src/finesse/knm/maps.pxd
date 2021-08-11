@@ -26,7 +26,7 @@ cdef class Map:
 
 
 cdef struct knm_map_workspace:
-    bint first # Is this the first calculation of the map
+    bint new_map_data # Is this the first calculation of the current map data
     bint map_is_changing # Should map be recalculated
     PyObject *map_obj # object for reference counting
     PyObject *z_obj # object for reference counting
@@ -71,4 +71,4 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
     ) nogil
 
-cdef update_map_in_workspace(knm_map_workspace *ws)
+cdef update_map_data_in_workspace(knm_map_workspace *ws)
