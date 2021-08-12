@@ -607,7 +607,7 @@ class OpticalNode(Node):
             self.qx = value[0]
             self.qy = value[1]
         else:  # only one q specified
-            if self in self._model.gauss_commands:
+            if self in self._model.gausses:
                 self._model.update_gauss(self, qx=value, qy=value)
 
             else:
@@ -626,7 +626,7 @@ class OpticalNode(Node):
         """
         trace = self._model.last_trace
         if trace is None:
-            gauss = self._model.gauss_commands.get(self)
+            gauss = self._model.gausses.get(self)
             # TODO (sjr) Also check in model.cavities for this node as source
             if gauss is None:
                 raise RuntimeError(
@@ -652,7 +652,7 @@ class OpticalNode(Node):
 
     @qx.setter
     def qx(self, value):
-        if self in self._model.gauss_commands:
+        if self in self._model.gausses:
             self._model.update_gauss(self, qx=value)
 
         else:
@@ -671,7 +671,7 @@ class OpticalNode(Node):
         """
         trace = self._model.last_trace
         if trace is None:
-            gauss = self._model.gauss_commands.get(self)
+            gauss = self._model.gausses.get(self)
             # TODO (sjr) Also check in model.cavities for this node as source
             if gauss is None:
                 raise RuntimeError(
@@ -697,7 +697,7 @@ class OpticalNode(Node):
 
     @qy.setter
     def qy(self, value):
-        if self in self._model.gauss_commands:
+        if self in self._model.gausses:
             self._model.update_gauss(self, qy=value)
 
         else:
