@@ -2707,10 +2707,10 @@ class DragLocks(Action):
         self.display_progress = display_progress
 
     def _do(self, state):
-        rq = self.get_requests(state.model)
-        changing_params = tuple(
-            convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
-        )
+        # rq = self.get_requests(state.model)
+        # changing_params = tuple(
+        #     convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
+        # )
 
         def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
@@ -2719,8 +2719,12 @@ class DragLocks(Action):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
                     state.apply(Change({self.parameters[p_ind]: param_val}))
-                state._finished()
-                state._build_model(changing_params, rq["keep_nodes"])
+
+                # Incomplete work around to issue #378
+                #   corrects values for DragLocks but breaks Series action
+                # state._finished()
+                # state._build_model(changing_params, rq["keep_nodes"])
+
                 # Run locks at this step.
                 try:
                     step_vals_str = str([format(val, "4.3e") for val in step_vals])
