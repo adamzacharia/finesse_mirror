@@ -79,7 +79,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
     cdef double[:,::1] zeros = np.zeros((n_max, s_max), dtype=np.float64)
     # Depedning on the value of chi
     # first zero is always between 0 and first zero of j0 (plus a little)
-    zeros[0, 0] = brentq(f, 0.1, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
+    zeros[0, 0] = brentq(f, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
     # next zero will be between this and the second zero of j1
     zeros[0, 1] = brentq(f, zeros[0, 0]+1e-3, 7.0156-0.1, <f_args *> &args, accuracy, 0, 10000, NULL)
 
