@@ -31,3 +31,4 @@ described
    plane-waves/index
    higher_order_modes/index
    radiation_pressure/index
+   thermal_effects/index
