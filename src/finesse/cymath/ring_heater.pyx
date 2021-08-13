@@ -184,8 +184,8 @@ def substrate_temperature(r, z, a, b, c, h,  material, T_ext=300, m_max=10, root
     Gravitational-wave Observatory," Appl. Opt.  55, 2619-2625 (2016).
     """
     tau = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-    v_m = zeros_v_m(a, h, tau, m_max, 1e-14)
-    u_m = zeros_u_m(a, h, tau, m_max, 1e-14)
+    v_m = zeros_v_m(a, h, tau, m_max, root_accuracy)
+    u_m = zeros_u_m(a, h, tau, m_max, root_accuracy)
     factor = 2 / (material.kappa*2*np.pi*a*(c-b))
 
     v_m_c_a = v_m * c / a
@@ -213,7 +213,7 @@ def substrate_temperature(r, z, a, b, c, h,  material, T_ext=300, m_max=10, root
     return T_ss_per_W
 
 
-def thermal_lens(r, a, b, c, h,  material, T_ext=300, m_max=3, root_accuracy=1e-12):
+def thermal_lens(r, a, b, c, h, material, T_ext=300, m_max=10, root_accuracy=1e-12):
     """Computes the substrate thermal lens per
     Watt absorbed ring heater power [1].
 
@@ -255,7 +255,7 @@ def thermal_lens(r, a, b, c, h,  material, T_ext=300, m_max=3, root_accuracy=1e-
     Gravitational-wave Observatory," Appl. Opt.  55, 2619-2625 (2016).
     """
     tau = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-    u_m = zeros_u_m(a, h, tau, m_max, 1e-14) / a
+    u_m = zeros_u_m(a, h, tau, m_max, root_accuracy)
     factor = 2 / (material.kappa*2*np.pi*a*(c-b))
 
     u_m_c_a = u_m * c / a
