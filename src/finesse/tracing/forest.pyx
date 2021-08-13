@@ -17,7 +17,7 @@ from itertools import chain
 import logging
 import numbers
 
-from finesse.exceptions import TotalReflectionError
+from finesse.exceptions import BeamTraceException, TotalReflectionError
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
@@ -162,22 +162,42 @@ cdef class TraceForest:
         LOGGER.debug("TraceForest after overlapping cavities handled: %s", self)
 
         cdef set internal_cav_nodes = self.forest.node_coverage.copy()
+        cdef list gauss_nodes = []
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
         for dep in self.dependencies:
             if isinstance(dep, Cavity):
                 self._add_external_cavity_tree(dep)
             elif isinstance(dep, Gauss):
+                mnode = next((n for n in gauss_nodes if n.space is dep.node.space), None)
+                if mnode is not None:
+                    mgauss = self.model.gausses[mnode]
+                    # Cannot allow mismatches across spaces so explicitly ban
+                    # separate Gauss objects at opposite ends of a space
+                    if mnode.port is not dep.node.port:
+                        raise BeamTraceException(
+                            f"Gauss object {dep.name} is at the opposite end of a space to a "
+                            f"previously defined Gauss ({mgauss.name}). Mode mismatches must occur "
+                            "at connectors, not spaces, so disable or remove one of "
+                            "these Gausses to propagate the intended beam.",
+                        )
+                    # Also prevent Gauss objects at opposite node of a port
+                    # where a Gauss has already been defined
+                    else:
+                        raise BeamTraceException(
+                            f"Gauss object {dep.name} is at the opposite node of a port with a "
+                            f"previously defined Gauss ({mgauss.name}). Disable, or remove, one of "
+                            "these Gausses to propagate the intended beam.",
+                        )
                 if dep.node in internal_cav_nodes:
-                    LOGGER.warning(
-                        "Gauss object %s is at an internal Cavity node (%s). Ignoring "
-                        "this Gauss. Remove or disable the corresponding Cavity object to "
-                        "propagate this Gauss object instead.",
-                        dep.name,
-                        dep.node.full_name,
+                    raise BeamTraceException(
+                        f"Gauss object {dep.name} is at an internal Cavity node "
+                        f"({dep.node.full_name}). Disable, or remove, either the Gauss "
+                        "or the corresponding Cavity to propagate the intended beam.",
                     )
-                else:
-                    self._add_gauss_tree(dep)
+
+                self._add_gauss_tree(dep)
+                gauss_nodes.append(dep.node)
             else:
                 raise TypeError(f"Unrecognised trace dependency type: {type(dep)}")
         LOGGER.debug(
@@ -199,18 +219,17 @@ cdef class TraceForest:
         # nodes), then we need to rectify this
         if not self.symmetric and missing:
             self._add_backwards_nonsymm_trees()
-            LOGGER.debug("TraceForest after first backwards, asymmetric trees added: %s", self)
             # It's possible that there are still some branch nodes from beam splitters
             # that we couldn't reach at this point in asymmetric traces (e.g. a typical PDH
             # setup with a pick-off BS and one cav command), so we need to repeat the above
             # all over again to catch these trees
             if self._add_beamsplitter_branch_trees():
                 self._add_backwards_nonsymm_trees()
-            LOGGER.debug("TraceForest after last backwards, asymmetric trees added: %s", self)
+            LOGGER.debug("TraceForest after backwards asymmetric trees added: %s", self)
 
         cdef set diff = self.find_untraversed_nodes()
         if len(diff):
-            raise RuntimeError(
+            raise BeamTraceException(
                 "Bug encountered! The following optical nodes are missing from the "
                 f"model trace forest:\n{diff}"
             )
@@ -585,7 +604,10 @@ cdef class TraceForest:
         if isinstance(x, TraceDependency):
             return self.trees_of_dependency(x)
 
-        raise TypeError()
+        raise TypeError(
+            "Expected sub-script of type: Integral or TraceDependency, but "
+            f"received {x} of type {type(x)}"
+        )
 
     def __len__(self):
         return self.forest.size
@@ -974,7 +996,8 @@ cdef class TraceForest:
                             raise RuntimeError(
                                 "Bug encountered! Found an intersection coupling "
                                 f"{node.full_name} -> {snode.full_name} which "
-                                "does not occur across the same connector."
+                                "does not occur across the same connector. Mode "
+                                "mismatches must not occur across Spaces in Finesse."
                             )
                         node.component.check_coupling(node, snode)
 

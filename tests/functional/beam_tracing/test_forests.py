@@ -249,9 +249,9 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
         assert_trace_trees_equal(tree, ttree)
 
 
-def test_fp_cavity_with_gauss_in_cavity_logs_warning(model, fp_cavity_script, caplog):
-    """Test that putting a Gauss object inside a Cavity path logs a warning and
-    continues without Gauss."""
+def test_fp_cavity_with_gauss_in_cavity_raises(model, fp_cavity_script):
+    """Test that putting a Gauss object inside a Cavity path raises
+    BeamTraceException."""
     model.parse(fp_cavity_script)
     model.parse(
         """
@@ -260,11 +260,10 @@ def test_fp_cavity_with_gauss_in_cavity_logs_warning(model, fp_cavity_script, ca
     """
     )
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.raises(BeamTraceException):
         model.beam_trace()
 
-        assert "Ignoring this Gauss." in caplog.text
-
+    model.beam_trace(disable="gL0")
     internal_cav_tree = TraceTree.from_cavity(model.FP)
     external_tree_out = TraceTree.from_node(
         model.ETM.p2.o,
@@ -293,6 +292,40 @@ def test_fp_single_cavity_unstable_raises_exception(model, fp_cavity_script):
     model.parse(fp_cavity_script)
     model.elements["CAV"].L = 20
     model.parse("cav FP ITM.p2")
+
+    with pytest.raises(BeamTraceException):
+        model.beam_trace()
+
+
+@pytest.mark.parametrize("g1_direction", ("i", "o"))
+@pytest.mark.parametrize("g2_direction", ("i", "o"))
+def test_fp_gausses_both_space_ends_raises(
+    model, fp_cavity_script, g1_direction, g2_direction
+):
+    """Test that Fabry-Perot cavity file with Gauss at both ends of a Space raises
+    BeamTraceException."""
+    model.parse(fp_cavity_script)
+    model.parse(
+        f"""
+    gauss gL01 L0.p1.{g1_direction} w0=1m z=0
+    gauss gL02 ITM.p1.{g2_direction} w0=1.2m z=-1
+    """
+    )
+
+    with pytest.raises(BeamTraceException):
+        model.beam_trace()
+
+
+def test_fp_gausses_both_nodes_of_port_raises(model, fp_cavity_script):
+    """Test that Fabry-Perot cavity file with Gauss at both nodes of a port raises
+    BeamTraceException."""
+    model.parse(fp_cavity_script)
+    model.parse(
+        """
+    gauss gL01 L0.p1.o w0=1m z=0
+    gauss gL02 L0.p1.i w0=1.2m z=-1
+    """
+    )
 
     with pytest.raises(BeamTraceException):
         model.beam_trace()

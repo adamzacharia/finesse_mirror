@@ -9,8 +9,8 @@ import pytest
 def shallow_copied_model(complicated_ifo_for_copying):
     """Shallow copied complicated model.
 
-    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY. That means
-    the model here should have components, cavities and detectors.
+    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY.
+    That means the model here should have components, cavities and detectors.
     """
     if (
         not complicated_ifo_for_copying.components
@@ -60,7 +60,7 @@ def test_shallow_copied_model_cavities_match(shallow_copied_model):
 def test_shallow_copied_model_gauss_commands_match(shallow_copied_model):
     """Check that shallow copied model gauss commands are the same."""
     original, copied = shallow_copied_model
-    assert original.gauss_commands == copied.gauss_commands
+    assert original.gausses == copied.gausses
 
 
 def test_shallow_copied_model_components_match(shallow_copied_model):

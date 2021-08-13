@@ -223,7 +223,7 @@ class Model:
         )
 
         # Beam tracing attributes.
-        self.__gauss_commands = {}
+        self.__gausses = {}
         self.__last_trace = None
         self.__sim_retrace = True
         self.__trace_order = []  # Order of TraceDependency objects for beam tracing
@@ -563,15 +563,13 @@ class Model:
         """
         return self.__nodes_of(NodeType.ELECTRICAL)
 
-    # NOTE: using the same naming convention as Finesse 2 for now
     @property
-    def gauss_commands(self):
-        """A dictionary of optical nodes that have beam parameters set manually - stores
-        the nodes themselves as keys and the corresponding beam parameters as values.
+    def gausses(self):
+        """A dictionary of optical node to :class:`.Gauss` instance mappings.
 
-        :getter: Returns the dictionary of user set beam parameter nodes (read-only).
+        :getter: Returns the dictionary of user defined beam parameter nodes (read-only).
         """
-        return self.__gauss_commands
+        return self.__gausses
 
     @property
     def lambda0(self):
@@ -588,7 +586,7 @@ class Model:
         self.__lambda0 = float(value)
 
         # Update the wavelengths of Gauss object beam parameters
-        for gauss in self.__gauss_commands.values():
+        for gauss in self.__gausses.values():
             gauss.qx.wavelength = self.__lambda0
             gauss.qy.wavelength = self.__lambda0
 
@@ -1303,7 +1301,7 @@ class Model:
                 self._rebuild_trace_forest = True
             elif obj in self.detectors:
                 del self.__detectors[obj]
-            elif obj in self.__cavities or obj in self.__gauss_commands.values():
+            elif obj in self.__cavities or obj in self.__gausses.values():
                 args = ("order", "disable", "enable_only")
                 for arg in args:
                     thing = self.__sim_trace_config[arg]
@@ -1318,8 +1316,8 @@ class Model:
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
-                elif obj in self.__gauss_commands.values():
-                    del self.__gauss_commands[obj.node]
+                elif obj in self.__gausses.values():
+                    del self.__gausses[obj.node]
 
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
@@ -1541,14 +1539,14 @@ class Model:
             obj.qx.nr = nr
             obj.qy.nr = nr
 
-            current_gauss = self.__gauss_commands.get(obj.node)
+            current_gauss = self.__gausses.get(obj.node)
             if current_gauss is not None:
                 raise ValueError(
                     f"A Gauss object with name {current_gauss.name} already exists "
                     f"at the node {obj.node.full_name}"
                 )
 
-            self.__gauss_commands[obj.node] = obj
+            self.__gausses[obj.node] = obj
 
             self.__insert_trace_dependency(obj)
 
@@ -2874,13 +2872,13 @@ class Model:
         qx_bp = BeamParam(w0=qx_w0, z=qx_z, nr=nr)
         qy_bp = BeamParam(w0=qy_w0, z=qy_z, nr=nr)
 
-        if node in self.__gauss_commands:
+        if node in self.__gausses:
             self.update_gauss(node, qx_bp, qy_bp)
         else:
             name = f"AUTO_MM_{node.component.name}"
             self.add(Gauss(name, node, qx=qx_bp, qy=qy_bp))
 
-        return self.__gauss_commands.get(node)
+        return self.__gausses.get(node)
 
     @locked_when_built
     def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
@@ -2909,7 +2907,7 @@ class Model:
         if not self.__network.has_node(node.full_name):
             raise NodeException("Specified node does not exist within the model", node)
 
-        if node in self.__gauss_commands:
+        if node in self.__gausses:
             raise ValueError(f"A Gauss object already exists at node {node.full_name}")
 
         if matched_to is not None and not isinstance(
@@ -2924,7 +2922,7 @@ class Model:
             name = f"AUTO_MM_{node.component.name}"
 
         self.add(Gauss(name, node, qx=qx, qy=qy, priority=priority))
-        return self.__gauss_commands.get(node)
+        return self.__gausses.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
         """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object) at
@@ -2947,7 +2945,7 @@ class Model:
                 f"but got value of type {type(node)}"
             )
 
-        gauss = self.__gauss_commands.get(node)
+        gauss = self.__gausses.get(node)
         if gauss is None:
             raise ValueError(
                 f"Node {node.full_name} has no Gauss object associated with it."
@@ -2957,9 +2955,9 @@ class Model:
             LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
-            self.__gauss_commands[node].qx = qx
+            self.__gausses[node].qx = qx
         if qy is not None:
-            self.__gauss_commands[node].qy = qy
+            self.__gausses[node].qy = qy
 
     def cavity_mismatch(self, cav1=None, cav2=None):
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
@@ -3307,7 +3305,7 @@ class Model:
             raise BeamTraceException(_invalid_trace_reason())
 
         Norder = len(order)
-        Ndeps = len(self.cavities) + len(self.gauss_commands)
+        Ndeps = len(self.cavities) + len(self.gausses)
         if Norder != Ndeps:
             raise BeamTraceException(
                 f"Bug encountered! Length of trace order dependency list ({Norder}) "
@@ -3440,7 +3438,7 @@ class Model:
                         f"    Cavity {dep.name} is not part of the model."
                     )
             elif isinstance(dep, Gauss):
-                if dep not in self.__gauss_commands.values():
+                if dep not in self.__gausses.values():
                     raise ValueError(
                         f"Error in tracing order override:\n"
                         f"    Gauss {dep.name} is not part of the model."
