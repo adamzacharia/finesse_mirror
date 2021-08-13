@@ -12,8 +12,7 @@ from scipy.special import jv, j0, eval_genlaguerre, eval_laguerre
 import numpy as np
 cimport numpy as np
 
-cdef extern from "constants.h":
-    double SIGMA_F
+cdef double SIGMA_F = 5.6710e-8
 
 cdef struct f_args:
     double chi
@@ -193,11 +192,10 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
     assert(n==0 and m==0)
     assert(n_max == 1)
     ns = np.arange(n_max)
-    sigma_f = 5.6710e-8 # stefan boltzmann
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
-    chi = 4 * emissivity * sigma_f * T_ext**3 * a / K
+    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
 
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
     eta_n_s_sq = eta_n_s**2
@@ -276,11 +274,10 @@ def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, 
     assert(n==0 and m==0)
     assert(n_max == 1)
     ns = np.arange(n_max)
-    sigma_f = 5.6710e-8 # stefan boltzmann
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
-    chi = 4 * emissivity * sigma_f * T_ext**3 * a / K
+    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
 
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
     eta_n_s_sq = eta_n_s**2

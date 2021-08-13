@@ -1,5 +1,5 @@
 cdef class Material:
-    def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, T):
+    def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, rho, C, T):
         self.values.alpha   = alpha
         self.values.nr      = nr
         self.values.dndT    = dndT
@@ -7,6 +7,8 @@ cdef class Material:
         self.values.emiss   = emiss
         self.values.poisson = poisson
         self.values.T       = T
+        self.values.C       = C
+        self.values.rho     = rho
 
     @property
     def alpha(self):
@@ -20,12 +22,12 @@ cdef class Material:
 
     @property
     def dndT(self):
-        """Thermo refractive coefficient"""
+        """Thermo refractive coefficient [K^-1]"""
         return self.values.dndT
 
     @property
     def kappa(self):
-        """Thermal conductivity"""
+        """Thermal conductivity [Wm^-1]"""
         return self.values.kappa
 
     @property
@@ -39,8 +41,18 @@ cdef class Material:
         return self.values.poisson
 
     @property
+    def rho(self):
+        """Density [kg m^-3]"""
+        return self.values.rho
+
+    @property
+    def C(self):
+        """Specific Heat [J kg^-1   ]"""
+        return self.values.C
+
+    @property
     def T(self):
-        """The temperature materials properties are defined at."""
+        """The temperature materials properties are defined at [K]"""
         return self.values.T
 
 
@@ -51,5 +63,7 @@ FusedSilica = Material(
     1.38,   # Thermal Conductivity
     0.91,   # Emissivity
     0.17,   # Poisson ratio
+    2202,   # density
+    772,    # Specific heat
     300,    # reference temperature
 )
