@@ -50,7 +50,7 @@ substrate and gradients are formed.
     material = FusedSilica
 
     T_coat_per_W, T_bulk_per_W = substrate_temperatures(
-        r, z, a, h, w, material, epsilon_bulk, epsilon_coat, s_max=20
+        r, z, a, h, w, material, epsilon_bulk, epsilon_coat
     )
 
 This method will return the 2D axially symmetric temperature profile
@@ -88,16 +88,16 @@ is computed with the integral
     \frac{dn}{dT} \int T(r,z) dz
 
 The above :meth:`finesse.cymath.hello_vinet.substrate_temperatures` outputs can be numerically integrated, but
-we can also use the `finesse.cymath.hello_vinet.thermal_lenses` method.
-
-Using the same parameters from before
+we can also use the :meth:`finesse.cymath.hello_vinet.thermal_lenses` method
+for a direct calculation. Using the same parameters from before we find the
+thermal lens as
 
 .. jupyter-execute::
 
     from finesse.cymath.hello_vinet import thermal_lenses
 
     Z_coat_per_W, Z_bulk_per_W = thermal_lenses(
-        r, a, h, w, material, epsilon_bulk, epsilon_coat, s_max=20
+        r, a, h, w, material, epsilon_bulk, epsilon_coat
     )
 
     plt.plot(r, Z_coat_per_W)

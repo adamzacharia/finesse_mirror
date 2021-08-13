@@ -29,9 +29,9 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
     """Compute the roots of the equation
 
     .. math::
-        x j_(n+1)(x) - chi j_n(x) = 0
+        x J_{n+1}(x) - \chi J_{n}(x) = 0
 
-    which is used in the Hello-Vinet thermal equations.
+    which is used throughout the Hello-Vinet thermal equations.
 
     Parameters
     ----------
@@ -106,7 +106,34 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
 
 
 def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
-    """Returns beam intensity overlap coefficients.
+    """Returns beam intensity overlap coefficients as calculated by Eq 3.33
+    in [1].
+
+    Parameters
+    ----------
+    a : float
+        mirror radius
+    w : float
+        spot size radius
+    n, m : int
+        LG mode order
+    chi : float
+        Reduced radiation constant
+    eta_n_s : array_like
+        2D array with dimensions (n_max, s_max) for the n-th order Bessel
+        and the first s zeros of the Bessel equation 3.11 [1].
+        See :meth:`zeros_of_xjn_1_chi_jn` to compute these.
+    eta_n_s_sq : array_like
+        Cached (eta_n_s)^2 values
+
+    Notes
+    -----
+    This is currently limited to computing only the LG00 mode, higher order
+    modes are still on the todo list.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
     """
     y_0_s = eta_n_s_sq[0,:] * w**2/ (8*a*a) # Eq 3.37
     L_n = eval_laguerre(n, y_0_s)
@@ -115,7 +142,54 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=50, n=0, m=0):
+def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=10, n=0, m=0):
+    """Computes the 2D substrate temperature distribution per
+    Watt of absorbed power in each of the coating and substrate.
+
+    Parameters
+    ----------
+    r : array_like
+        Radial points
+    z : array_like
+        Longitudinal points
+    a : float
+        mirror radius
+    h : float
+        mirror thickness
+    w : float
+        spot size radius
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.material`
+    epsilon_bulk: float
+        Absorption per meter in substrate
+    epsilon_coat : float
+        Absorption in coating
+    T_ext : float, optional
+        External temperature surrounding mirror
+    n_max : int, optional
+        Maximum Bessel order for expansion
+    s_max : int, optional
+        Maximum number of zeros to compute
+    n, m : int, optional
+        LG mode order (current fixed to 0)
+
+    Returns
+    -------
+    T_coat : array_like
+        2D [r,z] array of temperature in bulk from
+        coating absorption
+    T_bulk : array_like
+        2D [r,z] array of temperature in bulk from
+        bulk absorption
+
+    Notes
+    -----
+    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
     assert(n==0 and m==0)
     assert(n_max == 1)
     ns = np.arange(n_max)
@@ -152,7 +226,53 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
     )
 
 
-def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=50, n=0, m=0):
+def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=20, n=0, m=0):
+    """Computes the substrate thermal lens per
+    Watt of absorbed power in each of the coating
+    and substrate.
+
+    Parameters
+    ----------
+    r : array_like
+        Radial points
+    a : float
+        mirror radius
+    h : float
+        mirror thickness
+    w : float
+        spot size radius
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.material`
+    epsilon_bulk: float
+        Absorption per meter in substrate
+    epsilon_coat : float
+        Absorption in coating
+    T_ext : float, optional
+        External temperature surrounding mirror
+    n_max : int, optional
+        Maximum Bessel order for expansion
+    s_max : int, optional
+        Maximum number of zeros to compute
+    n, m : int, optional
+        LG mode order (current fixed to 0)
+
+    Returns
+    -------
+    Z_coat : array_like
+        Array of optical path difference in bulk from
+        coating absorption
+    Z_bulk : array_like
+        Array of optical path difference in bulk from
+        bulk absorption
+
+    Notes
+    -----
+    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
     assert(n==0 and m==0)
     assert(n_max == 1)
     ns = np.arange(n_max)
