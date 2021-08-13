@@ -266,7 +266,7 @@ def thermal_lens(r, a, b, c, h,  material, T_ext=300, m_max=3, root_accuracy=1e-
     # Typo in paper for A_m, numerators sin terms are functions of u_m NOT v_m
     A_m = factor * (np.sin(u_m_c_a) - np.sin(u_m_b_a))
     A_m /= (u_m_h_a + np.sin(u_m_h_a)) * (iv(1, u_m) * u_m + iv(0, u_m)*tau) / a # Eq 18
-
+    # This result isn't in the paper direct but found by integrating Eq.9 over z = -h/2 -> h/2
+    # Eq. 10 drops out due to sin asymmetry
     Z_ss_per_W = (material.dndT * (2*a/u_m * A_m * np.sin(u_m/a*h/2)) * iv(0, u_m_r_a)).sum(1)
-
     return Z_ss_per_W
