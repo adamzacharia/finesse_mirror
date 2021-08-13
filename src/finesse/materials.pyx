@@ -10,30 +10,37 @@ cdef class Material:
 
     @property
     def alpha(self):
+        """Thermo expansion coefficient"""
         return self.values.alpha
 
     @property
     def nr(self):
+        """Refractive index"""
         return self.values.nr
 
     @property
     def dndT(self):
+        """Thermo refractive coefficient"""
         return self.values.dndT
 
     @property
     def kappa(self):
+        """Thermal conductivity"""
         return self.values.kappa
 
     @property
     def emiss(self):
+        """Emissitivity"""
         return self.values.emiss
 
     @property
     def poisson(self):
+        """Poisson ratio"""
         return self.values.poisson
 
     @property
     def T(self):
+        """The temperature materials properties are defined at."""
         return self.values.T
 
 

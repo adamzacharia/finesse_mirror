@@ -8,7 +8,7 @@ Equations all based on:
 """
 
 from scipy.optimize.cython_optimize cimport brentq
-from scipy.special.cython_special cimport jv
+from scipy.special import jv, j0, eval_genlaguerre, eval_laguerre
 import numpy as np
 cimport numpy as np
 
@@ -103,3 +103,81 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
         zeros[n, s] = brentq(f, zeros[n-1, s], zeros[n-1, s]+dx, <f_args *> &args, accuracy, 0, 10000, NULL)
 
     return np.asarray(zeros)
+
+
+def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
+    """Returns beam intensity overlap coefficients.
+    """
+    y_0_s = eta_n_s_sq[0,:] * w**2/ (8*a*a) # Eq 3.37
+    L_n = eval_laguerre(n, y_0_s)
+    L_n_m = eval_laguerre(n+m, y_0_s)
+    p_0_s = eta_n_s_sq[0,:] / (chi*chi + eta_n_s_sq[0,:]) / j0(eta_n_s[0,:])**2 * np.exp(-y_0_s) * L_n * L_n_m # Eq 3.33
+    return p_0_s # only handle n=0 at the moment
+
+
+def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=50, n=0, m=0):
+    assert(n==0 and m==0)
+    assert(n_max == 1)
+    ns = np.arange(n_max)
+    sigma_f = 5.6710e-8 # stefan boltzmann
+    K = material.kappa
+    emissivity = material.emiss
+    dndT = material.dndT
+    chi = 4 * emissivity * sigma_f * T_ext**3 * a / K
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
+    eta_n_s_sq = eta_n_s**2
+    Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
+    eta_n_s_z_a = z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
+
+    p_n_s = get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq)
+
+    gamma_n_s = eta_n_s * h / (2*a)
+    sinh_gamma = np.sinh(gamma_n_s)
+    cosh_gamma = np.cosh(gamma_n_s)
+    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+
+    cosh_d1 = np.cosh(eta_n_s_z_a)/d1_n_s
+    sinh_d2 = np.sinh(eta_n_s_z_a)/d2_n_s
+
+    # Assumes that 1W is absorbed so needs to be scaled by user
+    T_coat_n_s_z = epsilon_coat / (2*np.pi*K*a) * p_n_s * (cosh_d1 - sinh_d2) # Eq 3.20
+    #                                                              ^ ± sets which face heating is on
+    T_bulk_n_s_z = epsilon_bulk * p_n_s / (np.pi * K * eta_n_s_sq) * (1 - chi * cosh_d1) # Eq 3.25
+
+    return (
+        (T_coat_n_s_z * Jn_k_ns_r_a).sum(2),
+        (T_bulk_n_s_z * Jn_k_ns_r_a).sum(2)
+    )
+
+
+def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=50, n=0, m=0):
+    assert(n==0 and m==0)
+    assert(n_max == 1)
+    ns = np.arange(n_max)
+    sigma_f = 5.6710e-8 # stefan boltzmann
+    K = material.kappa
+    emissivity = material.emiss
+    dndT = material.dndT
+    chi = 4 * emissivity * sigma_f * T_ext**3 * a / K
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
+    eta_n_s_sq = eta_n_s**2
+    gamma_n_s = eta_n_s * h / (2*a)
+    p_n_s = get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq)
+
+    sinh_gamma = np.sinh(gamma_n_s)
+    cosh_gamma = np.cosh(gamma_n_s)
+    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+
+    sinh_gamma_d1 = sinh_gamma/d1_n_s
+    # no idea why k_n_s is used in the eqution in manuscript
+    Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
+
+    # Assumes that 1W is absorbed so needs to be scaled by user
+    Z_coat = dndT * epsilon_coat / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
+    # Typo in 3.42 p_s should be p_n_s I assume
+    Z_bulk = dndT * epsilon_bulk * h / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
+
+    return Z_coat, Z_bulk
