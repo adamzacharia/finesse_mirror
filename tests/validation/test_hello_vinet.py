@@ -30,12 +30,10 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
     dz = z[1] - z[0]
     material = FusedSilica
 
-    Z_coat_per_W, Z_bulk_per_W = thermal_lenses(
-        r, a, h, w, material, 50e-6 * 100, 0.4e-6, s_max=s_max
-    )
+    Z_coat_per_W, Z_bulk_per_W = thermal_lenses(r, a, h, w, material, s_max=s_max)
 
     T_coat_per_W, T_bulk_per_W = substrate_temperatures(
-        r, z, a, h, w, material, 50e-6 * 100, 0.4e-6, s_max=s_max
+        r, z, a, h, w, material, s_max=s_max
     )
 
     int_coat = dz * material.dndT * (T_coat_per_W).sum(0)
