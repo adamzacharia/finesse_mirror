@@ -1,4 +1,6 @@
 """Hello-Vinet equations for thermal lenses in cylindrical mirrors.
+Higher order mode thermal effects are not implemented here. Therefore
+all the functions return some axially symmetric data.
 
 Equations all based on:
 
@@ -141,15 +143,15 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=10, n=0, m=0):
+def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10, n=0, m=0):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate.
 
     Parameters
     ----------
-    r : array_like
+    r : ndarray
         Radial points
-    z : array_like
+    z : ndarray
         Longitudinal points
     a : float
         mirror radius
@@ -159,10 +161,6 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
-    epsilon_bulk: float
-        Absorption per meter in substrate
-    epsilon_coat : float
-        Absorption in coating
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -174,11 +172,11 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
 
     Returns
     -------
-    T_coat : array_like
-        2D [r,z] array of temperature in bulk from
+    T_coat : ndarray(shape=(z.size, r.size))
+        2D array of temperature in bulk from
         coating absorption
-    T_bulk : array_like
-        2D [r,z] array of temperature in bulk from
+    T_bulk : ndarray(shape=(z.size, r.size))
+        2D array of temperature in bulk from
         bulk absorption
 
     Notes
@@ -214,9 +212,9 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
     sinh_d2 = np.sinh(eta_n_s_z_a)/d2_n_s
 
     # Assumes that 1W is absorbed so needs to be scaled by user
-    T_coat_n_s_z = epsilon_coat / (2*np.pi*K*a) * p_n_s * (cosh_d1 - sinh_d2) # Eq 3.20
-    #                                                              ^ ± sets which face heating is on
-    T_bulk_n_s_z = epsilon_bulk * p_n_s / (np.pi * K * eta_n_s_sq) * (1 - chi * cosh_d1) # Eq 3.25
+    T_coat_n_s_z = 1 / (2*np.pi*K*a) * p_n_s * (cosh_d1 - sinh_d2) # Eq 3.20
+    #                                                   ^ ± sets which face heating is on
+    T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s_sq) * (1 - chi * cosh_d1) # Eq 3.25
 
     return (
         (T_coat_n_s_z * Jn_k_ns_r_a).sum(2),
@@ -224,14 +222,14 @@ def substrate_temperatures(r, z, a, h, w, material, epsilon_bulk, epsilon_coat, 
     )
 
 
-def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, n_max=1, s_max=20, n=0, m=0):
+def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0):
     """Computes the substrate thermal lens per
     Watt of absorbed power in each of the coating
     and substrate.
 
     Parameters
     ----------
-    r : array_like
+    r : ndarray
         Radial points
     a : float
         mirror radius
@@ -241,10 +239,6 @@ def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, 
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
-    epsilon_bulk: float
-        Absorption per meter in substrate
-    epsilon_coat : float
-        Absorption in coating
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -256,10 +250,10 @@ def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, 
 
     Returns
     -------
-    Z_coat : array_like
+    Z_coat : ndarray(shape=(r.size,))
         Array of optical path difference in bulk from
         coating absorption
-    Z_bulk : array_like
+    Z_bulk : ndarray(shape=(r.size,))
         Array of optical path difference in bulk from
         bulk absorption
 
@@ -293,8 +287,159 @@ def thermal_lenses(r, a, h, w, material, epsilon_bulk, epsilon_coat, T_ext=300, 
     Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
 
     # Assumes that 1W is absorbed so needs to be scaled by user
-    Z_coat = dndT * epsilon_coat / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
+    Z_coat = dndT / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
     # Typo in 3.42 p_s should be p_n_s I assume
-    Z_bulk = dndT * epsilon_bulk * h / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
+    Z_bulk = dndT * h / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
     return Z_coat, Z_bulk
+
+
+def thermal_expansion_depth(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=20, root_accuracy=1e-14):
+    """Computes the depth displacements throughout the bulk
+    of an optic due to coating absorption. Displacement is
+    in units of m per absorbed Watts
+
+    Parameters
+    ----------
+    r : ndarray
+        Radial points
+    z : ndarray
+        Depth points
+    a : float
+        mirror radius
+    h : float
+        mirror thickness
+    w : float
+        spot size radius
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.material`
+    T_ext : float, optional
+        External temperature surrounding mirror
+    n_max : int, optional
+        Maximum Bessel order for expansion
+    s_max : int, optional
+        Maximum number of zeros to compute
+    root_accuracy : float, optional
+        Accuracy of root finding
+
+    Returns
+    -------
+    U_z_coat_per_W : ndarray(shape=(z.size, r.size))
+        D Array of z displacements throughout the substrate
+        per absorbed Watts of HG00 beam in coating
+
+    Notes
+    -----
+    Solving equation 3.117 and 3.118 in [1]
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    assert(n_max == 1)
+    # setup up broadcasting with numpy arrays
+    z = z[:,np.newaxis,np.newaxis]
+    r = r[:,np.newaxis]
+    ns = np.arange(n_max)
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)[np.newaxis, :, :]
+    eta_n_s_sq = eta_n_s**2
+    eta_n_s_z_a = z * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
+    gamma_n_s = eta_n_s * h / (2*a)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+
+    sinh_gamma = np.sinh(gamma_n_s)
+    cosh_gamma = np.cosh(gamma_n_s)
+    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+
+    sinh_gamma_d1 = sinh_gamma/d1_n_s
+
+    cosh_d2 = np.cosh(eta_n_s_z_a)/d2_n_s
+    sinh_d1 = np.sinh(eta_n_s_z_a)/d1_n_s
+    eta_n_s_r_a = r * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
+
+    omega_0 = material.alpha * material.E * chi /(np.pi*material.kappa*h)
+    omega_0 *= p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s) * sinh_gamma_d1 # Eq 3.113
+
+    omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * gamma_n_s * (cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    # Eq 3.117
+    u_z = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
+    u_z *= (p_n_s/eta_n_s * (1/d2_n_s + (sinh_d1 - cosh_d2) * jv(0, eta_n_s_r_a))).sum(2)
+    # Eq 3.118
+    du_z = (-2*material.poisson/material.E *(omega_0 + 0.5*omega_1 * z) * z \
+            - (1-material.poisson)/(2*material.E) * omega_1 * (r**2)).sum(2)
+    return u_z + du_z
+
+
+def thermal_expansion_surface(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, root_accuracy=1e-14):
+    """Computes the depth displacement change of the surface
+    of an optic due to coating absorption. Displacement is
+    in units of m per absorbed Watts
+
+    Parameters
+    ----------
+    r : ndarray
+        Radial points
+    a : float
+        mirror radius
+    h : float
+        mirror thickness
+    w : float
+        spot size radius
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.material`
+    T_ext : float, optional
+        External temperature surrounding mirror
+    n_max : int, optional
+        Maximum Bessel order for expansion
+    s_max : int, optional
+        Maximum number of zeros to compute
+    root_accuracy : float, optional
+        Accuracy of root finding
+
+    Returns
+    -------
+    U_z_coat_per_W : ndarray(shape=(r.size.))
+        Array of z displacements
+
+    Notes
+    -----
+    Solving equation 3.121 and 3.122 in [1]
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    assert(n_max == 1)
+    # setup up broadcasting with numpy arrays
+    r = r[:,np.newaxis]
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s_sq = eta_n_s**2
+    gamma_n_s = eta_n_s * h / (2*a)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+
+    sinh_gamma = np.sinh(gamma_n_s)
+    cosh_gamma = np.cosh(gamma_n_s)
+    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+
+    sinh_gamma_d1 = sinh_gamma/d1_n_s
+    cosh_gamma_d2 = cosh_gamma/d2_n_s
+
+    eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
+
+    omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * gamma_n_s * (cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    # Eq 3.121
+    u_s = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
+    u_s *= p_n_s/eta_n_s * (sinh_gamma_d1 + cosh_gamma_d2)
+    # Eq 3.120
+    u_z = (u_s*(1-jv(0, eta_n_s_r_a))).sum(1)
+    # Eq 3.121
+    du_z = - (1-material.poisson)/(2*material.E) * (omega_1 * r**2).sum(1)
+    return u_z + du_z

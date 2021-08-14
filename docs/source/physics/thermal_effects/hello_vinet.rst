@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
 
-Thermal lensing and deformations using Hello-Vinet
+Thermal lensing and deformations using  Hello-Vinet
 **************************************************
 
 A small fraction of power is absorbed from a beam whenever
@@ -35,7 +35,7 @@ substrate and gradients are formed.
     import finesse
     import numpy as np
     import matplotlib.pyplot as plt
-    from finesse.cymath.hello_vinet import substrate_temperatures
+    import finesse.cymath.hello_vinet as hv
     from finesse.materials import FusedSilica
     finesse.init_plotting()
 
@@ -44,13 +44,10 @@ substrate and gradients are formed.
     w = 53e-3 # spot size radius
     r = np.linspace(-a, a, 50) # radial points
     z = np.linspace(-h/2, h/2, 100) # longitudinal points
-    # absorption coefficients
-    epsilon_bulk = 0.5e-6 * 100 # 0.5ppm/cm -> ppm/m
-    epsilon_coat = 0.4e-6
     material = FusedSilica
 
-    T_coat_per_W, T_bulk_per_W = substrate_temperatures(
-        r, z, a, h, w, material, epsilon_bulk, epsilon_coat
+    T_coat_per_W, T_bulk_per_W = hv.substrate_temperatures(
+        r, z, a, h, w, material
     )
 
 This method will return the 2D axially symmetric temperature profile
@@ -94,10 +91,8 @@ thermal lens as
 
 .. jupyter-execute::
 
-    from finesse.cymath.hello_vinet import thermal_lenses
-
-    Z_coat_per_W, Z_bulk_per_W = thermal_lenses(
-        r, a, h, w, material, epsilon_bulk, epsilon_coat
+    Z_coat_per_W, Z_bulk_per_W = hv.thermal_lenses(
+        r, a, h, w, material
     )
 
     plt.plot(r, Z_coat_per_W)
@@ -109,7 +104,54 @@ This is the extra length difference the beam will experience on a single pass
 through the mirror. Again this has not been scaled for any incident power yet.
 
 
-Thermoelastic surface deformation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Thermal displacements
+~~~~~~~~~~~~~~~~~~~~~
 
-todo
+Displacements within an optic are also caused by the thermal expansion of
+a material as it heats up. An Incident HG00 beam deform the
+surfaces of the mirrors as well as slightly expand the substrate.
+
+Substrate displacements from coating absorption can be
+computed with:
+
+.. jupyter-execute::
+
+    w = 53e-3
+    a = 170e-3 # radius
+    h = 0.2 # thickness
+    z = np.linspace(-h/2, h/2, 1000)
+    r = np.linspace(-a, a, 100)
+    # z displacement throughout the substrate
+    U_z_coat = hv.thermal_expansion_depth(r, z, a, h, w, FusedSilica)
+
+    plt.contourf(r, z, U_z_coat)
+    plt.colorbar(label='z displacement [m]')
+    plt.xlabel("r [m]")
+    plt.ylabel("z [m]")
+    plt.title("Coating thermal deformtion")
+
+We can also just plot the surface deformation on the absorbing side.
+
+.. jupyter-execute::
+
+    w = 53e-3
+    a = 170e-3 # radius
+    h = 0.2 # thickness
+    r = np.linspace(-a, a, 100)
+
+    U_s_coat = hv.thermal_expansion_surface(r, a, h, w, FusedSilica)
+
+    plt.plot(r, U_s_coat)
+    plt.ylabel('Surface displacement [m/W]')
+    plt.xlabel("r [m]")
+    plt.title("Coating absorption surface deformation")
+
+Care should be taken when using these deformation calculations in simulations
+to ensure that the correct coordinate system is being used. For example,
+ITM and ETM when modelled with mirrors in Finesse, typically the ITM HR surface
+is on the port 2 side, whereas for the ETM it is on the port 1 side. Positive z
+direction for mirrors are for the surface normal on the port 1 side.
+
+In such cases the above :meth:`hv.thermal_expansion_surface` should give
+the correct displacement for a beam incident on the port 2 side of a mirror,
+making it the correct displacement for the ITM mirror.

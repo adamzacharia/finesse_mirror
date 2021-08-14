@@ -7,6 +7,7 @@ cdef struct material:
     double kappa   # Thermal Conductivity
     double emiss   # Emissivity
     double poisson # Poisson ratio
+    double E       # Youngs Modulus
     double rho     # Density
     double C       # Specific Heat
     double T       # reference temperature

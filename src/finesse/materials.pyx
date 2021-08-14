@@ -1,11 +1,12 @@
 cdef class Material:
-    def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, rho, C, T):
+    def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, E, rho, C, T):
         self.values.alpha   = alpha
         self.values.nr      = nr
         self.values.dndT    = dndT
         self.values.kappa   = kappa
         self.values.emiss   = emiss
         self.values.poisson = poisson
+        self.values.E = E
         self.values.T       = T
         self.values.C       = C
         self.values.rho     = rho
@@ -41,13 +42,18 @@ cdef class Material:
         return self.values.poisson
 
     @property
+    def E(self):
+        """Youngs Modulus [kg m^-3]"""
+        return self.values.E
+
+    @property
     def rho(self):
         """Density [kg m^-3]"""
         return self.values.rho
 
     @property
     def C(self):
-        """Specific Heat [J kg^-1   ]"""
+        """Specific Heat [J kg^-1]"""
         return self.values.C
 
     @property
@@ -63,6 +69,7 @@ FusedSilica = Material(
     1.38,   # Thermal Conductivity
     0.91,   # Emissivity
     0.17,   # Poisson ratio
+    7.2e10, # Youngs Modulus
     2202,   # density
     772,    # Specific heat
     300,    # reference temperature
