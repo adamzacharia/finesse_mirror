@@ -102,7 +102,7 @@ thermal lens with
 
 The returned 1D arrays are the optical path difference (OPD) in meters.
 This is the extra length difference the beam will experience on a single pass
-through the mirror. Again this has not been scaled for any incident power yet.
+through the mirror. Agai    n this has not been scaled for any incident power yet.
 
 
 Thermal displacements
