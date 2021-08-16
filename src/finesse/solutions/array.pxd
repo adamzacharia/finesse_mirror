@@ -18,7 +18,10 @@ cdef class ArraySolution(BaseSolution):
         readonly tuple params
         readonly tuple detectors
         readonly bint masked
+        readonly object _initial_trace
         PyObject** workspaces
         Py_ssize_t num_workspaces
+
+    cdef void _set_initial_trace_solution(self, trace_sol)
 
     cpdef int update(self, int index, bint mask)

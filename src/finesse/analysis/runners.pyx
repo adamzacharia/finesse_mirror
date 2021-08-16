@@ -185,6 +185,9 @@ def run_axes_scan(
 
         Ntot = np.prod(out_shape)
 
+        if sim.is_modal:
+            solution._set_initial_trace_solution(sim.initial_trace_sol)
+
         # Now iterate over the all the axes
         #for step in range(Ntot):
         #for idx in np.ndindex(*out_shape):
