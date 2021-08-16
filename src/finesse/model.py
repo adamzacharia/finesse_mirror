@@ -4,6 +4,7 @@ used for building and manipulating interferometer systems."""
 from collections import OrderedDict, defaultdict
 from copy import copy, deepcopy
 from dataclasses import dataclass
+import inspect
 import math
 from numbers import Number
 import weakref
@@ -225,14 +226,15 @@ class Model:
         # Beam tracing attributes.
         self.__gausses = {}
         self.__last_trace = None
-        self.__sim_retrace = True
         self.__trace_order = []  # Order of TraceDependency objects for beam tracing
+        # Get argument names and values from beam_trace method and set the default
+        # simulation tracing config dict with these
         self.__default_sim_trace_config = {
-            "order": None,
-            "disable": None,
-            "enable_only": None,
-            "symmetric": True,
+            arg: value.default
+            for arg, value in inspect.signature(self.beam_trace).parameters.items()
         }
+        self.__default_sim_trace_config["retrace"] = True
+        self.__default_sim_trace_config["unstable_handling"] = "auto"
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
         self.__trace_forest = TraceForest(self, self.sim_trace_config["symmetric"])
         self._rebuild_trace_forest = True
@@ -1054,11 +1056,33 @@ class Model:
             with model.sim_trace_config_manager(order=["cavC", "gauss1", "cavA"]):
                 out = model.run()
 
-        or disable certain dependencies in a context::
+        Disable certain dependencies in a context::
 
             with model.sim_trace_config_manager(disable="cavA"):
                 out = model.run()
+
+        Switch off re-tracing and enable only two specific trace dependencies::
+
+            with model.sim_trace_config_manager(
+                retrace=False, enable_only=["cavXARM", "cavYARM"]
+            ):
+                out = model.run()
+
+        Use asymmetric tracing and mask all data points where any unstable cavity
+        is encountered::
+
+            with model.sim_trace_config_manager(
+                symmetric=False, unstable_handling="mask"
+            ):
+                out = model.run()
         """
+        diff = set(kwargs) - set(self.sim_trace_config)
+        if diff:
+            raise KeyError(
+                "The following arguments are not sim_trace_config "
+                f"options: {', '.join(diff)}"
+            )
+
         self.sim_trace_config.update(kwargs)
 
         try:
@@ -1071,12 +1095,36 @@ class Model:
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
-        The contents of this dict will be passed to the initial :meth:`.Model.beam_trace`
-        call when initialising a modal simulation, determining the structure of the
-        :class:`.TraceForest` which will be used for tracing the beam during the simulation.
-
-        The keys of this dict are: `"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
+        The (string) keys of this dict are: `"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
         i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+
+         * The arguments of :meth:`.Model.beam_trace`, see the linked docs for descriptions
+           of each of these. These config values are passed to the initial beam trace
+           call when building a modal simulation, thereby determining the structure of
+           both the :attr:`.Model.trace_forest` used for computing the initial beam
+           parameters, as well as the trace forest of changing beam paths as stored by
+           the simulation itself.
+
+         * "retrace" --- flag determining whether beam tracing is re-executed, during a
+           simulation, whenever some dependent parameter changes. This is ``True`` by
+           default, meaning that any paths in the model with changing geometric parameters
+           will automatically be retraced during the simulation. Setting this to ``False``
+           means that the initial beam parameters (from the beam trace executed at the
+           start of the simulation) are used for all data points, regardless of whether
+           any geometric parameter is changing or not.
+
+         * "unstable_handling" --- the strategy to use when encountering unstable optical
+           cavities during a simulation (as a potential result of scanning geometric
+           parameters). This is ``"auto"`` by default, meaning that contingency :class:`.TraceForest`
+           instances are created when entering unstable cavity regions; or, if there are
+           no stable :class:`.TraceDependency` objects, results are masked appropriately in these regions.
+           The accepted values for this config option are:
+
+           * "auto" --- (default, see above),
+           * "mask" --- detector outputs masked appropriately whenever an unstable cavity
+             is encountered; i.e. nothing else (scatter matrices, gouy phases, refills etc.)
+             is computed for such data points.
+           * "abort" --- immediately aborts the simulation if an unstable cavity is encountered.
 
         .. hint::
 
@@ -1084,7 +1132,7 @@ class Model:
             temporarily set simulation beam tracing configuration options, rather than modifying
             the entries here directly (which then requires manual re-setting as outlined below).
 
-        :getter: Beam trace method arguments for simulations.
+        :getter: Beam tracing configuration options for simulations.
 
         Examples
         --------
@@ -1094,8 +1142,9 @@ class Model:
 
             model.sim_trace_config["disable"] = "cav1"
 
-        would switch off tracing from the trace-dependency named `"cav1"` during a simulation. It
-        can also be used to temporarily override the trace order used, without modifying
+        would switch off tracing from the trace-dependency named `"cav1"` during a simulation.
+
+        It can also be used to temporarily override the trace order used, without modifying
         :attr:`.TraceDependency.priority` values and, thus, without modifying the actual
         :attr:`.Model.trace_order`. For example::
 
@@ -1108,40 +1157,32 @@ class Model:
         """
         return self.__sim_trace_config
 
+    @property
+    def sim_initial_trace_args(self):
+        """Filtered dictionary of :attr:`.Model.sim_trace_config` corresponding to only
+        those options which match the arguments of :meth:`.Model.beam_trace`.
+
+        The arguments of :meth:`.Model.beam_trace`, see the linked docs for descriptions
+        of each of these. These config values are passed to the initial beam trace
+        call when building a modal simulation, thereby determining the structure of
+        both the :attr:`.Model.trace_forest` used for computing the initial beam
+        parameters, as well as the trace forest of changing beam paths as stored by
+        the simulation itself.
+
+        .. note::
+            The return value is a new filtered dict, not a sub-view of :attr:`.Model.sim_trace_config`,
+            thus modifying this dict does not affect the entries in :attr:`.Model.sim_trace_config`.
+        """
+        return {
+            k: self.sim_trace_config[k]
+            for k in inspect.signature(self.beam_trace).parameters.keys()
+        }
+
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
         :attr:`.Model.sim_trace_config`, to the default (corresponds to the
         default arguments of :meth:`.Model.beam_trace`)."""
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
-
-    @property
-    def retrace(self):
-        """Whether the model will be retraced during a simulation.
-
-        Note that if this is true, which is the default behaviour, then retracing
-        is determined automatically based on whether any parameter is changing which
-        would require a retrace. The paths that get retraced are also determined
-        automatically, such that only trace trees which are changing get retraced. See
-        :ref:`tracing_manual` for more details.
-
-        If retracing is switched off, then the initial modal basis state of the model
-        is used - i.e. beam parameters will not change during the simulation, regardless
-        of whether a dependent model parameter is being scanned or not.
-
-        .. warning::
-
-            Without re-computing a proper base of Gaussian beam parameters virtual mode
-            mismatches can be introduced which can lead to wrong results.
-
-        :getter: Returns a flag indicating whether retracing is on or off.
-        :setter: Set the retracing to on or off; it is on by default.
-        """
-        return self.__sim_retrace
-
-    @retrace.setter
-    @locked_when_built
-    def retrace(self, value):
-        self.__sim_retrace = bool(value)
 
     @property
     def is_traced(self):
@@ -2384,6 +2425,14 @@ class Model:
                     [d.name for d in dets_req_trace],
                 )
                 self.modes(maxtem=0)
+
+        expect_unstable_handle = ("auto", "mask", "abort")
+        unstable_handle = self.sim_trace_config.get("unstable_handling")
+        if unstable_handle not in expect_unstable_handle:
+            raise ValueError(
+                "Expected 'unstable_handling' entry of sim_trace_config to be one of "
+                f"{', '.join(expect_unstable_handle)}; but got {unstable_handle}."
+            )
 
         if self.phase_config.ZERO_K00:
             if not np.all(self.homs[0] == [0, 0]):

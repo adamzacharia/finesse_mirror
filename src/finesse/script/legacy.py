@@ -614,7 +614,7 @@ class KatParser:
             if d["retrace"] is None or d["retrace"] == "":
                 continue
             elif d["retrace"] == "off":
-                model.retrace = False
+                model.sim_trace_config["retrace"] = False
             else:
                 LOGGER.warning(f"Unknown retrace argument '{d['retrace']}', ignoring")
 

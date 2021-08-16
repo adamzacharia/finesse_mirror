@@ -181,7 +181,7 @@ cdef class CarrierSignalMatrixSimulation:
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
-    cpdef int modal_update(self) except -1
+    cpdef modal_update(self)
 
     cpdef run_carrier(self)
     cpdef run_signal(self)
@@ -197,4 +197,4 @@ cdef class CarrierSignalMatrixSimulation:
 
     # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree, bint symmetric)
-    cdef bint trace_beam(self)
+    cpdef trace_beam(self)

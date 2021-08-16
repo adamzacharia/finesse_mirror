@@ -596,6 +596,10 @@ cdef class TraceForest:
         """The number of trees in the forest."""
         return self.forest.size
 
+    cpdef bint empty(self):
+        """Whether the forest is empty (no trees) or not."""
+        return not self.forest.size
+
     def __getitem__(self, x):
         from finesse.components.trace_dependency import TraceDependency
 
