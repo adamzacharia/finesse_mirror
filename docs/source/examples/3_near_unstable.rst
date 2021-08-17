@@ -2,8 +2,8 @@
 
 .. _example3:
 
-Example 3 - near unstable cavities
-----------------------------------
+Near unstable cavities
+----------------------
 
 This example will simulate what happens as a well designed cavity is pushed close to
 instability. The example show recipes for the following activities and link to more

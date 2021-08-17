@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example7:
 
-Example 7 - squeezing and homodyne detection
---------------------------------------------
+Squeezing and homodyne detection
+--------------------------------
 
 This example shows a simple example of modelling squeezed light with |Finesse|.
 

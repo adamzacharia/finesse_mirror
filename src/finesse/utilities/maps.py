@@ -1,5 +1,6 @@
 """Collection of tools for computing different maps."""
 import numpy as np
+from scipy.special import erf
 
 
 def circular_aperture(x, y, R_ap, x_offset=0, y_offset=0):
@@ -126,4 +127,101 @@ def overlap_curvature_coefficients(x, y, z, weight_spot: float):
         # convert back to normal x units in displacement map
         4 * k20 / weight_spot / weight_spot,
         4 * k02 / weight_spot / weight_spot,
+    )
+
+
+def overlap_1D_curvature_coefficients(x, z, weight_spot: float):
+    """Computes the amount of spot size weighted quadratic `x**2` term there is present
+    in some 1D data.
+
+    Parameters
+    ----------
+    x : ndarray(dtype=float)
+        Sample points, ideally should be symmetric about 0.
+    z : ndarray(dtype=float)
+        function at sample points x
+    weight_spot : float
+        Spot size to use as weighting
+
+    Returns
+    -------
+    quadratic_term : double
+        Weighted quadratic term of z
+
+    Notes
+    -----
+    This function is essentially evaluating a weighted Hermite polynomial
+    overlap integral with `z(x)` to determine the linear term.
+
+    .. math::
+
+        \\int_{\\min(x)}^{\\max(x)} H_{2}(x) z(x) W(x) dx
+
+    Where the weighting function is :math:`W(x) = exp(-x**2)`.
+    """
+    weight_spot /= np.sqrt(2)
+    dx = (x[1] - x[0]) / weight_spot
+    # exponential weighting of spot size
+    W = np.exp(-((x / weight_spot) ** 2))
+    # Second order Hermite, H_2(x)
+    Hn = ((2 * x / weight_spot) ** 2 - 2) * W
+    # normalisation constant as integral of H_0(x) over
+    # domain is not 1
+    norm = (
+        0.5 * np.sqrt(np.pi) * (erf(x.max() / weight_spot) - erf(x.min() / weight_spot))
+    )
+    k20 = (z @ Hn).sum() * dx / norm
+    return (
+        # convert back to normal x units in displacement map
+        k20
+        / weight_spot
+        / weight_spot
+        / 2
+    )
+
+
+def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
+    """Computes the amount of spot size weighted linear `x` term there is present in
+    some 1D data.
+
+    Parameters
+    ----------
+    x : ndarray(dtype=float)
+        Sample points, ideally should be symmetric about 0.
+    z : ndarray(dtype=float)
+        function at sample points x
+    weight_spot : float
+        Spot size to use as weighting
+
+    Returns
+    -------
+    linear_term : double
+        Weighted linear term of z
+
+    Notes
+    -----
+    This function is essentially evaluating a weighted Hermite polynomial
+    overlap integral with `z(x)` to determine the linear term.
+
+    .. math::
+
+        \\int_{\\min(x)}^{\\max(x)} H_{1}(x) z(x) W(x) dx
+
+    Where the weighting function is :math:`W(x) = exp(-x**2)`.
+    """
+    weight_spot /= np.sqrt(2)
+    dx = (x[1] - x[0]) / weight_spot
+    # exponential weighting of spot size
+    W = np.exp(-((x / weight_spot) ** 2))
+    # Second order Hermite, H_1(x)
+    Hn = 2 * x / weight_spot * W
+    # normalisation constant as integral of H_0(x) over
+    # domain is not 1
+    norm = np.sqrt(np.pi) * (erf(x.max() / weight_spot) - erf(x.min() / weight_spot))
+    k10 = (z @ Hn).sum() * dx / norm
+    return (
+        # convert back to normal x units in displacement map
+        2
+        * k10
+        / weight_spot
     )

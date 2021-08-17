@@ -93,10 +93,27 @@ people who either want to run latest release or want to make changes to the
 way |Finesse| runs. Regular uses should try and use the above methods for installing
 |Finesse| before using this method.
 
-If you are planning on making chanes to |Finesse| please read the developer
-documentation
+If you are planning on making changes to |Finesse| please read the developer
+documentation.
 
-The |Finesse| source code is managed using the versioning control software `git`
+The |Finesse| source code is managed using the versioning control software `git
+<https://git-scm.com/>`__.
+
+It's difficult to provide build instructions for all possible systems and configurations.
+Below we detail the most common ways we know of or use ourselves as developers
+for building |Finesse|. If you run into issues please contact us.
+
+.. warning::
+
+    The following commands descriptions do not include any activation of the
+    Python environment that |Finesse| will be installed into. We assume
+    if you are installing from source you will be activating a Python
+    environment of your own choosing and you know how to do this. If you
+    do not, we recommend using virtualenv or Conda which are linked below.
+
+    `pip and virtualenv <https://packaging.python.org/guides/installing-using-pip-and-virtual-environments/>`__
+
+    `Conda environments <https://conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html>`__
 
 Mac OSX
 ~~~~~~~
@@ -109,8 +126,10 @@ the command line utilities:
 
     xcode-select --install
 
-Use MacPorts or Brew to install the suitesparse library. Alternatively you can also get it
-using Conda if you are using that anyway.
+Use `MacPorts <https://www.macports.org/>`__ or `Brew <https://brew.sh/>`__ to install
+the `suitesparse <https://people.engr.tamu.edu/davis/suitesparse.html>`__ library.
+Alternatively you can also get it using `Conda <https://anaconda.org/anaconda/suitesparse>`__
+if you are using that anyway for environment or package managing.
 
 .. code-block:: console
 
