@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example8:
 
-Example 8 - optical spring
---------------------------
+Optical springs
+---------------
 
 This example shows a simple example for a |Finesse| simulation of an optical spring.
 

@@ -2,8 +2,8 @@
 
 .. _example4:
 
-Example 4 - extracting geometrical parameters
----------------------------------------------
+Extracting geometrical parameters
+---------------------------------
 
 LIGO document `DCC-T1900708 Cavity Tilts & Shifts <https://dcc.ligo.org/LIGO-T1900708/public>`_
 :cite:`T1900708` discusses the differences between the geometrical model and the modal

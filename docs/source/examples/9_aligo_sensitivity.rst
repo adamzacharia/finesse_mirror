@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example9:
 
-Example 9 - quantum-noise limited sensitivity of Advanced LIGO
---------------------------------------------------------------
+Quantum-noise limited sensitivity of Advanced LIGO
+--------------------------------------------------
 
 This example shows how to compute the quantum-noise limited sensitivity of an
 interferometric gravitational wave detector with |Finesse|.

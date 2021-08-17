@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example5:
 
-Example 5 - modulation and Bessel functions
--------------------------------------------
+Radio-frequency modulation and Bessel functions
+-----------------------------------------------
 
 This example demonstrates the basic use of modulators and amplitude detectors for
 detecting specific frequency components of the light field.

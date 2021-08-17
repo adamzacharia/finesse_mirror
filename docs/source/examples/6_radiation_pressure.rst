@@ -1,8 +1,8 @@
 .. include:: /defs.hrst
 .. _example6:
 
-Example 6 - radiation pressure
-------------------------------
+Radiation pressure
+------------------
 
 This example shows a simple example for a |Finesse| simulation of radiation pressure
 causing a mirror to move.

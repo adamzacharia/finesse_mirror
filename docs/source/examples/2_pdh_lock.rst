@@ -2,8 +2,8 @@
 
 .. _example_locking:
 
-Example 2 - a Pound-Drever-Hall lock
-------------------------------------
+Pound-Drever-Hall locking
+-------------------------
 
 In order to maintain the resonance condition, optical resonators are often locked.
 Optical resonators do not always need to be locked in |Finesse|, as the mirrors can be
