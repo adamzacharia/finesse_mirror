@@ -13,6 +13,7 @@ cdef class Map:
         np.ndarray y
         np.ndarray X
         np.ndarray Y
+        np.ndarray R
         np.ndarray displacement # meters
         np.ndarray amplitude # 0 - 1
 

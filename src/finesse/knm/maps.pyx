@@ -106,6 +106,7 @@ cdef class Map:
         self.x = x.copy()
         self.y = y.copy()
         self.X, self.Y = np.meshgrid(x, y)
+        self.R = np.sqrt(self.X**2 + self.Y**2)
         # stop user from changing the dimensions of the grid
         self.x.setflags(write=False)
         self.y.setflags(write=False)
