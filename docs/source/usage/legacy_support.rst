@@ -234,7 +234,7 @@ Commands
 
     * - | ``retrace``
       - | Not implemented.
-      - | :attr:`Model.retrace<finesse.model.Model.retrace>`
+      - | :attr:`Model.sim_trace_config<finesse.model.Model.sim_trace_config>`
 
     * - | ``startnode``
       - | Replaced by `priority` argument to :kat:element:`gauss` / :kat:element:`cav`.

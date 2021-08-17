@@ -199,7 +199,7 @@ def run_axes_scan(
             # ------------------------------------------------------
             # DO STEP
             # ------------------------------------------------------
-            mask_this_point = sim.run_carrier()
+            mask_this_point = not sim.run_carrier()
 
             if not mask_this_point and sim.signal:
                 sim.run_signal()

@@ -44,6 +44,7 @@ cdef class TraceForest:
     ### Searching and attributes ###
 
     cpdef Py_ssize_t size(self)
+    cpdef bint empty(self)
 
     cpdef bint contains(self, object o)
 
