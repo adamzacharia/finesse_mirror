@@ -143,7 +143,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10, n=0, m=0, root_accuracy=1e-6):
+def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max=10, n=0, m=0, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate.
 
@@ -224,7 +224,7 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10
     )
 
 
-def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0, root_accuracy=1e-6):
+def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, n=0, m=0, root_accuracy=1e-6):
     """Computes the substrate thermal lens per
     Watt of absorbed power in each of the coating
     and substrate.
@@ -298,7 +298,7 @@ def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0,
     return Z_coat, Z_bulk
 
 
-def thermal_expansion_depth(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=20, root_accuracy=1e-14):
+def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts
@@ -378,7 +378,7 @@ def thermal_expansion_depth(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=2
     return u_z + du_z
 
 
-def thermal_expansion_surface(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, root_accuracy=1e-14):
+def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts
