@@ -47,7 +47,7 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
 
 def test_coating_heating_thermorefractive_vs_fea():
     """Tests HV gives similar result to FEA."""
-    FEA = np.load("./test_hello_vinet_fea_data.npz")
+    FEA = np.load("./tests/validation/test_hello_vinet_fea_data.npz")
     R_ap = 0.17
     h = 0.2
     w = 53e-3
