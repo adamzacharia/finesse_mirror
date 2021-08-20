@@ -944,15 +944,15 @@ class Model:
     def trace_order(self):
         """A list of beam tracing dependencies, ordered by their tracing priority.
 
-        Dependencies (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
+        Dependency (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
         in this list according to the priority in which they will be traced during
         the beam tracing routine.
 
         This ordering is strictly defined as follows:
 
-        *Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
+        Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
         value. Any dependencies which have equal :attr:`.TraceDependency.priority` value are
-        sorted alphabetically according to their names.*
+        sorted *alphabetically* according to their names.
 
         Please be aware that this means if no priority values have been given to any
         :class:`.TraceDependency` instance in the model, as is the default when creating
@@ -978,8 +978,9 @@ class Model:
         Temporary overriding of this order for a given :meth:`.Model.beam_trace` call
         can be performed by specifying the ``order`` argument for this method call.
 
-        To override this ordering for a simulation, one can similarly use the ``"order"`` key
-        of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
+        To override this ordering for a simulation, one should use the ``"order"`` keyword
+        argument of :meth:`.Model.sim_trace_config_manager` to temporarily use any arbitrary
+        dependency order within a context.
 
         :getter: Returns a list giving the order in which dependencies will be traced. Read-only.
         """
@@ -1053,12 +1054,12 @@ class Model:
 
         Temporarily change the tracing order::
 
-            with model.sim_trace_config_manager(order=["cavC", "gauss1", "cavA"]):
+            with model.sim_trace_config_manager(order=["cavXARM", "gaussBS", "cavYARM"]):
                 out = model.run()
 
         Disable certain dependencies in a context::
 
-            with model.sim_trace_config_manager(disable="cavA"):
+            with model.sim_trace_config_manager(disable="cavIMC"):
                 out = model.run()
 
         Switch off re-tracing and enable only two specific trace dependencies::
@@ -1071,9 +1072,7 @@ class Model:
         Use asymmetric tracing and mask all data points where any unstable cavity
         is encountered::
 
-            with model.sim_trace_config_manager(
-                symmetric=False, unstable_handling="mask"
-            ):
+            with model.sim_trace_config_manager(symmetric=False, unstable_handling="mask"):
                 out = model.run()
         """
         diff = set(kwargs) - set(self.sim_trace_config)
@@ -1095,8 +1094,7 @@ class Model:
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
-        The (string) keys of this dict are: `"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
-        i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+        The (string) keys of this dict are:
 
          * The arguments of :meth:`.Model.beam_trace`, see the linked docs for descriptions
            of each of these. These config values are passed to the initial beam trace
@@ -1115,16 +1113,16 @@ class Model:
 
          * "unstable_handling" --- the strategy to use when encountering unstable optical
            cavities during a simulation (as a potential result of scanning geometric
-           parameters). This is ``"auto"`` by default, meaning that contingency :class:`.TraceForest`
-           instances are created when entering unstable cavity regions; or, if there are
-           no stable :class:`.TraceDependency` objects, results are masked appropriately in these regions.
-           The accepted values for this config option are:
+           parameters). The accepted values for this config option are:
 
-           * "auto" --- (default, see above),
+           * "auto" --- (default) contingency :class:`.TraceForest` instances are created when
+             entering unstable cavity regions; or, if there are no stable :class:`.TraceDependency`
+             objects, detector outputs are masked appropriately in these regions.
            * "mask" --- detector outputs masked appropriately whenever an unstable cavity
              is encountered; i.e. nothing else (scatter matrices, gouy phases, refills etc.)
              is computed for such data points.
-           * "abort" --- immediately aborts the simulation if an unstable cavity is encountered.
+           * "abort" --- immediately aborts the simulation, if an unstable cavity is encountered,
+                         by raising a :class:`.BeamTraceException`.
 
         .. hint::
 
@@ -1180,8 +1178,7 @@ class Model:
 
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
-        :attr:`.Model.sim_trace_config`, to the default (corresponds to the
-        default arguments of :meth:`.Model.beam_trace`)."""
+        :attr:`.Model.sim_trace_config`, to the default values."""
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
 
     @property
@@ -3297,7 +3294,9 @@ class Model:
             This argument allows temporary overriding of the model trace order for a given
             beam trace call, without needing to change the :attr:`.TraceDependency.priority`
             values of any dependencies in the model (which would affect all future beam
-            traces in which `order` is not specified).
+            traces in which `order` is not specified). Note that, if specifying this argument,
+            a sub-set of the trace dependencies in the model can be given --- any dependencies
+            not in the given `order` will retain their original ordering.
 
         disable : sequence, optional: default: None
             A single dependency or list of dependencies to disable. These dependencies can
