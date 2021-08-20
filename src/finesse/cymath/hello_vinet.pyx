@@ -364,7 +364,7 @@ def thermal_expansion_depth(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=2
     omega_0 *= p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s) * sinh_gamma_d1 # Eq 3.113
 
     omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
-    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * gamma_n_s * (cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.117
     u_z = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
     u_z *= (p_n_s/eta_n_s * (1/d2_n_s + (sinh_d1 - cosh_d2) * jv(0, eta_n_s_r_a))).sum(2)
