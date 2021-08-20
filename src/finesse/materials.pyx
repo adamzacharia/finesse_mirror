@@ -72,5 +72,19 @@ FusedSilica = Material(
     7.2e10, # Youngs Modulus
     2202,   # density
     772,    # Specific heat
-    300,    # reference temperature
+    297,    # reference temperature
+)
+
+# Taken from Voyager GWINC
+Silicon123 = Material(
+    1e-10,  # coefficient of linear expansion
+    3.4,   # refractive Index @ 2um
+    1e-4,  # dn/dt
+    700,    # Thermal Conductivity
+    0.7,    # Emissivity, https://www.sciencedirect.com/science/article/pii/S0017931019361289
+    0.27,   # Poisson ratio
+    155.8e9,# Youngs Modulus
+    2329,   # density
+    300,    # Specific heat
+    123,    # reference temperature
 )
