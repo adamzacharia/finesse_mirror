@@ -4,6 +4,7 @@ from finesse.cymath.hello_vinet import (
     zeros_of_xjn_1_chi_jn,
     thermal_lenses,
     substrate_temperatures,
+    thermal_expansion_surface,
 )
 from scipy.special import jv
 from finesse.materials import FusedSilica
@@ -42,3 +43,27 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
     # loose requirements that the numerical integral is about the same as the direct calculation
     assert (abs(int_coat - Z_coat_per_W) / abs(Z_coat_per_W)).max() < 0.03
     assert (abs(int_bulk - Z_bulk_per_W) / abs(Z_bulk_per_W)).max() < 0.03
+
+
+def test_coating_heating_thermorefractive_vs_fea():
+    """Tests HV gives similar result to FEA."""
+    FEA = np.load("./test_hello_vinet_fea_data.npz")
+    R_ap = 0.17
+    h = 0.2
+    w = 53e-3
+    material = FusedSilica
+    r = FEA["surface"][:, 0]
+
+    W_z_coat_per_W = thermal_lenses(
+        r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
+    )[0]
+    W_z_coat_per_W -= abs(W_z_coat_per_W).max()
+
+    assert abs(W_z_coat_per_W - FEA["substrate"][:, 1]).max() < 15e-9
+
+    Z = -thermal_expansion_surface(
+        FEA["surface"][:, 0], R_ap, h, w, material, s_max=7, root_accuracy=1e-3
+    )
+    Z -= abs(Z).min()
+
+    assert abs(Z - FEA["surface"][:, 1]).max() < 2e-9

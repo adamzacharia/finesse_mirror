@@ -143,7 +143,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10, n=0, m=0):
+def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10, n=0, m=0, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate.
 
@@ -222,7 +222,7 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10
     )
 
 
-def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0):
+def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0, root_accuracy=1e-6):
     """Computes the substrate thermal lens per
     Watt of absorbed power in each of the coating
     and substrate.
@@ -273,7 +273,7 @@ def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0)
     dndT = material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
 
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
     gamma_n_s = eta_n_s * h / (2*a)
     p_n_s = get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq)
