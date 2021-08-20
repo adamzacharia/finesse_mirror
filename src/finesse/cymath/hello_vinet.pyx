@@ -434,7 +434,7 @@ def thermal_expansion_surface(r, a, h, w, material, T_ext=300, n_max=1, s_max=20
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
 
     omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
-    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * gamma_n_s * (cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.121
     u_s = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
     u_s *= p_n_s/eta_n_s * (sinh_gamma_d1 + cosh_gamma_d2)
