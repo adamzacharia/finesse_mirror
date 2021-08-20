@@ -169,6 +169,8 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=300, n_max=1, s_max=10
         Maximum number of zeros to compute
     n, m : int, optional
         LG mode order (current fixed to 0)
+    root_accuracy : float, optional
+        Accuracy of root finding
 
     Returns
     -------
@@ -247,6 +249,8 @@ def thermal_lenses(r, a, h, w, material, T_ext=300, n_max=1, s_max=20, n=0, m=0,
         Maximum number of zeros to compute
     n, m : int, optional
         LG mode order (current fixed to 0)
+    root_accuracy : float, optional
+        Accuracy of root finding
 
     Returns
     -------
