@@ -2163,6 +2163,8 @@ class EigenmodesSolution(BaseSolution):
     """Contains the result of an Eigenmodes action. The start node is defined by the
     Cavity starting point.
 
+    Attributes
+    ----------
     connections : tuple((Node, Node))
         Node connections used in the round trip propagator
 
@@ -2248,11 +2250,13 @@ class OperatorSolution(BaseSolution):
     """Contains solution to the Operator action. The main result is the `operator`
     attribute which describes the operator taking the field from start to end node.
 
+    Attributes
+    ----------
     connections : [(Node, Node)]
         A list of node pairs describing the connections
         traversed to compute this operator
 
-    operator
+    operator : ndarray(ndim=2, dtype=complex)
         The operator describing the propagation from start
         to end node.
     """
@@ -2269,11 +2273,12 @@ class Operator(Action):
     this to extract operators if needed.
     """
 
-    def __init__(self, start_node, end_node, via=None, *, name="operator"):
+    def __init__(self, start_node, end_node, via=None, frequency=0, *, name="operator"):
         super().__init__(name)
         self.start_node = start_node
         self.end_node = end_node
         self.via = via
+        self.frequency = frequency
 
     def _requests(self, model, memo, first=True):
         memo["keep_nodes"].append(self.start_node.full_name)
@@ -2288,6 +2293,25 @@ class Operator(Action):
         sol = OperatorSolution(self.name)
         sol.connections = tuple(pairwise(nodes))
         sol.operator = np.eye(sim.model_data.num_HOMs)
+
+        f_idx = None
+
+        try:
+            frequency = float(self.frequency)
+        except TypeError:
+            frequency = float(self.frequency.value)
+
+        # find the right frequency index
+        for freq in state.sim.carrier.optical_frequencies.frequencies:
+            if freq.f == frequency:
+                f_idx = freq.index
+                break
+
+        if f_idx is None:
+            raise RuntimeError(
+                f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
+            )
+
         for _ in sol.connections:
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
@@ -2298,10 +2322,13 @@ class Operator(Action):
 
             if Mview.dimensions == 2:
                 # We have a frequency scattering matrix
-                M = Mview[0, 0]
+                # TODO : not sure on user interface for getting
+                # different frequency couplings yet, for now it's
+                # just same freq in and out
+                M = Mview[f_idx, f_idx]
             else:
                 # no frequency coupling
-                M = Mview[0]
+                M = Mview[f_idx]
 
             if M.view.ndim == 1:
                 # TODO can probably write something faster
