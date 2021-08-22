@@ -248,7 +248,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
                 self.set_output_fn(pd0_DC_output_masked)
         else:
             if pdtype is not None:
-                self.tmp = np.zeros(self.size, dtype=complex)
+                #self.tmp = np.zeros(self.size, dtype=complex)
                 self.K = pdtypes.construct_segment_beat_matrix(
                     sim.model.mode_index_map, pdtype, sparse_output=True
                 )

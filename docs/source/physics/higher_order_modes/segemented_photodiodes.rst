@@ -66,7 +66,7 @@ but also the practicality of using this many orders in a simulation is questiona
 
 
 Photodiode type example
-~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~
 
 Using KatScript we can specify the pdtype directly. Here we just vary the
 pointing of a beam by misaligning a component and seeing the output on a
@@ -92,3 +92,77 @@ a horizontal and vertical split photoiode.
 
     out = model.run()
     out.plot();
+
+
+Higher order mode convergence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For large displacements of a beam relative to its spot size size,
+or misalignments relative to its divergence angle, case must be
+taken to use enough modes to describe the effect.
+
+Consider a steering mirror directing some beam onto a QPD. The
+signal outputted from an infinitely sized QPD in the x-direction is proportional to the spot size,
+:math:`w` and the displacement :math:`\Delta x`
+
+.. math::
+    S = \mathrm{erf} \left (\frac{2 \sqrt{2} \Delta x}{w} \right)
+
+We can use a similar model to above to compute how accurately |Finesse|
+matches this with different number of mode orders used.
+
+.. jupyter-execute::
+
+    import finesse
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from scipy.special import erf
+
+    finesse.init_plotting()
+    model = finesse.Model()
+    D = 10 # Distance from optic to QPD [m]
+
+    model.parse(f"""
+    l l1
+    bs bs1 R=1 T=0 ybeta=-&bs1.xbeta # Steering mirror
+    nothing n1
+    pd qpdx n1.p1.i pdtype=xsplit
+    pd qpdy n1.p1.i pdtype=ysplit
+    link(l1, bs1, {D}, n1)
+
+    modes(maxtem=10)
+    gauss g1 bs1.p2.o w0=1m z=0
+    xaxis(bs1.xbeta, lin, -0.5m, 0.5m, 100)
+    """)
+
+Lastly, we run and plot the outputs:
+
+.. jupyter-execute::
+
+    maxtems = range(1, 12, 2)
+    plt.gca().set_prop_cycle(
+        'color', [plt.cm.plasma(i) for i in np.linspace(0, 0.9, len(maxtems))]
+    )
+    # loop over each maximum order and run the simulation
+    for maxtem in maxtems:
+        model.modes(maxtem=maxtem)
+        out = model.run()
+        delta_x = out.x1*D
+        plt.plot(delta_x/model.n1.p1.i.qx.w, out['qpdx'], label=f'maxtem = {maxtem}')
+
+    w_ = model.n1.p1.i.qx.w/np.sqrt(2)
+    plt.plot(delta_x / model.n1.p1.i.qx.w, -erf(2*delta_x/w_), c='k', ls='--', label='Analytic')
+    plt.xlabel(r"Displacement on QPD [$\Delta x/w$]")
+    plt.ylabel("QPD output [W/m]")
+    plt.legend()
+
+The x-axis is plotted in units of displacement per spot-size - this is the important
+ratio to always consider when deciding how many orders are required in such scenarios.
+For large displacements an ever increasing number of modes are required to describe
+a displaced HG00, eventually this becomes too computationally expensive. However, we do
+see that for small displacements the first order adequately describes the system.
+
+.. note::
+
+    An extra minus sign is included in the analytic formula which is due to coordinate
+    system definitions in |Finesse|. See :ref:`coordinate-systems`.

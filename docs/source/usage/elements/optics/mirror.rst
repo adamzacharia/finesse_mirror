@@ -19,6 +19,8 @@ Mirror
         from finesse.components import Mirror
         doc_element_parameter_table(Mirror)
 
+    .. _coordinate-systems:
+
     Coordinate systems
     ******************
 
