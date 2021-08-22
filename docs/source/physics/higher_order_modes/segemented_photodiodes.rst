@@ -124,7 +124,7 @@ matches this with different number of mode orders used.
 
     model.parse(f"""
     l l1
-    bs bs1 R=1 T=0 ybeta=-&bs1.xbeta # Steering mirror
+    bs bs1 R=1 T=0 # Steering mirror
     nothing n1
     pd qpdx n1.p1.i pdtype=xsplit
     pd qpdy n1.p1.i pdtype=ysplit
