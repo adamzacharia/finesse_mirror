@@ -141,7 +141,7 @@ cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy):
     return np.asarray(zeros)
 
 
-def substrate_temperature(r, z, a, b, c, h,  material, T_ext=300, m_max=10, root_accuracy=1e-12):
+def substrate_temperature(r, z, a, b, c, h,  material, T_ext=293.15, m_max=10, root_accuracy=1e-12):
     """Computes the substrate temperature distribution per
     Watt absorbed ring heater power [1].
 
@@ -213,7 +213,7 @@ def substrate_temperature(r, z, a, b, c, h,  material, T_ext=300, m_max=10, root
     return T_ss_per_W
 
 
-def thermal_lens(r, a, b, c, h, material, T_ext=300, m_max=10, root_accuracy=1e-12):
+def thermal_lens(r, a, b, c, h, material, T_ext=293.15, m_max=10, root_accuracy=1e-12):
     """Computes the substrate thermal lens per
     Watt absorbed ring heater power [1].
 
@@ -269,4 +269,4 @@ def thermal_lens(r, a, b, c, h, material, T_ext=300, m_max=10, root_accuracy=1e-
     # This result isn't in the paper direct but found by integrating Eq.9 over z = -h/2 -> h/2
     # Eq. 10 drops out due to sin asymmetry
     Z_ss_per_W = (material.dndT * (2*a/u_m * A_m * np.sin(u_m/a*h/2)) * iv(0, u_m_r_a)).sum(1)
-    return Z_ss_per_W
+    return Z_ss_per_W - abs(Z_ss_per_W).min()
