@@ -7,6 +7,9 @@ ifndef CPU_COUNT
 	ifeq ($(UNAME_S),Darwin)
 		NUM_THREADS = $(shell sysctl -n hw.physicalcpu)
 	endif
+	ifeq ($(UNAME_S), MSYS_NT-10.0-14393)
+		NUM_THREADS = ${NUMBER_OF_PROCESSORS}
+	endif
 else
 	NUM_THREADS = $(CPU_COUNT)
 endif
