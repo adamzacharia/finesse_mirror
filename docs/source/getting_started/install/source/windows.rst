@@ -45,11 +45,12 @@ use can install the build dependencies using:
     conda activate [your environment]
     conda update env --file environment-win.yml
 
-To build the source and install the package it into your environment:
+|Finesse| should have now been built and installed into you environment.
+To quickly test if it has worked run:
 
 .. code-block:: console
 
-    make
+    python -c "import finesse; print(finesse.__version__)"
 
 See :ref:`source-rebuild` for details on how to rebuild |Finesse| after
 pulling latest changes from the Git repository.
