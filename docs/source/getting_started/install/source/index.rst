@@ -6,9 +6,9 @@ Installing from source
 
 Installing |Finesse| from source means you can get access to mulitple versions,
 including the latest development features. This method should only be used by
-people who either want to run latest release or want to make changes to the
-way |Finesse| runs. Regular uses should try and use the above methods for installing
-|Finesse| before using this method.
+people who want to run latest development release or want to make changes to the
+way |Finesse| operates. Regular users should use :ref:`installation-pypi` or
+:ref:`installation-conda` instead.
 
 If you are planning on making changes to |Finesse| please read the developer
 documentation.
