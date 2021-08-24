@@ -14,8 +14,8 @@ from finesse.materials import FusedSilica
 @pytest.mark.parametrize("n_max", (10,))
 @pytest.mark.parametrize("s_max", (10, 50))
 def test_zeros(chi, n_max, s_max):
-    ns = np.arange(n_max)
-    eta = zeros_of_xjn_1_chi_jn(chi, ns.size, s_max, 1e-6)
+    ns = np.arange(n_max + 1)
+    eta = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-6)
     x = eta
     zeros = x * jv(ns[:, np.newaxis] + 1, x) - chi * jv(ns[:, np.newaxis], x)
     assert abs(zeros).max() < 1e-5

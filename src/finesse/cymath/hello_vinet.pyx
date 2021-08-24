@@ -39,9 +39,9 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
     chi : float
         Reduced radiation constant
     n_max : int
-        Max bessel order to compute up to
+        Max bessel order to compute up to, must be > 0
     s_max : int
-        Max number of zeros to compute
+        Max number of zeros to compute, must be >= 2
     accuracy : double
         absolute error on zero finding brentq algorithm
 
@@ -73,11 +73,15 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
 
     if chi == 0:
         raise RuntimeError("Chi should be > 0")
+    if not (n_max >= 0):
+        raise RuntimeError("n_max must >= 0")
+    if not (s_max >= 2):
+        raise RuntimeError("s_max must >= 2")
 
     args.chi = chi
     args.n = 0
 
-    cdef double[:,::1] zeros = np.zeros((n_max, s_max), dtype=np.float64)
+    cdef double[:,::1] zeros = np.zeros((n_max+1, s_max), dtype=np.float64)
     # Depedning on the value of chi
     # first zero is always between 0 and first zero of j0 (plus a little)
     zeros[0, 0] = brentq(f, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
@@ -94,7 +98,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
         # values ok
         zeros[0, s] = brentq(f, zeros[0, s-1]+0.7*dx, zeros[0, s-1]+1.3*dx, <f_args *> &args, accuracy, 0, 10000, NULL)
     # zeros of n+1 are always between the zeros of n
-    for n in range(1, n_max):
+    for n in range(1, n_max+1):
         args.n = n
         for s in range(s_max-1):
             zeros[n, s] = brentq(f, zeros[n-1, s], zeros[n-1, s+1], <f_args *> &args, accuracy, 0, 10000, NULL)
@@ -143,7 +147,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max=10, n=0, m=0, root_accuracy=1e-6):
+def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, n=0, m=0, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate.
 
@@ -185,13 +189,15 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max
     -----
     This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
 
+    Currently only works for n_max == 0.
+
     .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
     assert(n==0 and m==0)
-    assert(n_max == 1)
-    ns = np.arange(n_max)
+    assert(n_max == 0)
+    ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
@@ -224,7 +230,7 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max
     )
 
 
-def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, n=0, m=0, root_accuracy=1e-6):
+def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m=0, root_accuracy=1e-6):
     """Computes the substrate thermal lens per
     Watt of absorbed power in each of the coating
     and substrate.
@@ -265,13 +271,15 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, n=0, m
     -----
     This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
 
+    Currently only works for n_max == 0.
+
     .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
     assert(n==0 and m==0)
-    assert(n_max == 1)
-    ns = np.arange(n_max)
+    assert(n_max == 0)
+    ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
@@ -298,7 +306,7 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, n=0, m
     return Z_coat, Z_bulk
 
 
-def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, root_accuracy=1e-6):
+def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts
@@ -336,15 +344,17 @@ def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_ma
     -----
     Solving equation 3.117 and 3.118 in [1]
 
+    Currently only works for n_max == 0.
+
     .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
-    assert(n_max == 1)
+    assert(n_max == 0)
     # setup up broadcasting with numpy arrays
     z = z[:,np.newaxis,np.newaxis]
     r = r[:,np.newaxis]
-    ns = np.arange(n_max)
+    ns = np.arange(n_max+1)
     chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
 
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)[np.newaxis, :, :]
@@ -378,7 +388,7 @@ def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=1, s_ma
     return u_z + du_z
 
 
-def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=1, s_max=20, root_accuracy=1e-6):
+def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts
@@ -413,11 +423,13 @@ def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=1, s_max
     -----
     Solving equation 3.121 and 3.122 in [1]
 
+    Currently only works for n_max == 0.
+
     .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
-    assert(n_max == 1)
+    assert(n_max == 0)
     # setup up broadcasting with numpy arrays
     r = r[:,np.newaxis]
     chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
