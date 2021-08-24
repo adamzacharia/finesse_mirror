@@ -327,8 +327,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # it does the from-to mode projection, otherwise BH
                 # does it
                 if not info.map_ws.is_focusing_element:
-                    q1 = q_to
-                    q2 = q_to
+                    q1 = q_from
+                    q2 = q_from
                 else:
                     q1 = q_from
                     q2 = q_to
@@ -562,8 +562,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         'T', 'T', # KnmMatrices are C ordered, but zgemm expects F ordered
                         &N, &N, &N, # Square matrix
                         &alpha, # include any phase removal
-                        info.map_mtx.ptr, &N,
                         info.bh_mtx.ptr, &N,
+                        info.map_mtx.ptr, &N,
                         &beta, info.knm_mtx.ptr, &N
                     )
 
