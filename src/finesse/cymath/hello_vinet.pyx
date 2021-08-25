@@ -472,6 +472,10 @@ def surface_deformation_substrate_heating(r, a, h, w, material, T_ext=293.15, n_
     Displacement returned is in units of m per absorbed Watts
     through entire substrate.
 
+    The accuracy of this computation decreases as h/a > 1.
+    The substrate modelled must be disk like. The error is
+    more pronounced towards the edge of the substrate.
+
     Parameters
     ----------
     r : ndarray
