@@ -268,7 +268,7 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
     Z_bulk : ndarray(shape=(r.size,))
         Array of optical path difference in bulk from
         bulk absorption per watt absorbed through
-        entire substrate
+        entire substrate [1W/h]
 
     Notes
     -----
@@ -304,12 +304,13 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
     # Assumes that 1W is absorbed so needs to be scaled by user
     Z_coat = dndT / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
     # Typo in 3.42 p_s should be p_n_s I assume
-    Z_bulk = dndT * h / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
+    # No h in here as we do 1W absorbed per substrate length
+    Z_bulk = dndT / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
-    return Z_coat, Z_bulk / h
+    return Z_coat, Z_bulk
 
 
-def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def substrate_thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts
@@ -415,7 +416,8 @@ def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_ma
     s_max : int, optional
         Maximum number of zeros to compute
     root_accuracy : float, optional
-        Accuracy of root finding
+        Accuracy of root finding per Watt of power
+        absorbed in coating
 
     Returns
     -------
@@ -495,7 +497,7 @@ def surface_deformation_bulk_heating(r, a, h, w, material, T_ext=293.15, n_max=0
     -------
     U_z_bulk_per_W : ndarray(shape=(r.size.))
         Array of z displacements per watt of
-        absorbed power through entire substrate
+        absorbed power through entire substrate [1W/h]
 
     Notes
     -----

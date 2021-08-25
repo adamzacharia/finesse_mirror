@@ -123,7 +123,7 @@ computed with:
     z = np.linspace(-h/2, h/2, 1000)
     r = np.linspace(-a, a, 100)
     # z displacement throughout the substrate
-    U_z_coat = hv.thermal_expansion_depth(r, z, a, h, w, FusedSilica)
+    U_z_coat = hv.substrate_thermal_expansion_depth(r, z, a, h, w, FusedSilica)
 
     plt.contourf(r, z, U_z_coat)
     plt.colorbar(label='z displacement [m]')
