@@ -464,6 +464,83 @@ def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_ma
     return u_z + du_z
 
 
+def surface_deformation_bulk_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+    """Computes the depth displacement change of the surface
+    of an optic due to bulk absorption from a HG00 beam.
+    Displacement returned is in units of m per absorbed Watts
+    through entire substrate.
+
+    Parameters
+    ----------
+    r : ndarray
+        Radial points
+    a : float
+        mirror radius
+    h : float
+        mirror thickness
+    w : float
+        spot size radius
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.material`
+    T_ext : float, optional
+        External temperature surrounding mirror
+    n_max : int, optional
+        Maximum Bessel order for expansion
+    s_max : int, optional
+        Maximum number of zeros to compute
+    root_accuracy : float, optional
+        Accuracy of root finding
+
+    Returns
+    -------
+    U_z_bulk_per_W : ndarray(shape=(r.size.))
+        Array of z displacements per watt of
+        absorbed power through entire substrate
+
+    Notes
+    -----
+    Solving equation 3.165 [1]
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    assert(n_max == 0)
+    # setup up broadcasting with numpy arrays
+    r = r[:, np.newaxis]
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+
+    eta_n_s = hv.zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s_sq = eta_n_s * eta_n_s
+    eta_n_s_cubed = eta_n_s_sq * eta_n_s
+    eta_n_s_quart = eta_n_s_cubed * eta_n_s
+    eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
+
+    gamma_n_s = eta_n_s * h / (2*a)
+    p_n_s = hv.get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+
+    sinh_gamma = np.sinh(gamma_n_s)
+    cosh_gamma = np.cosh(gamma_n_s)
+    Gamma_s = sinh_gamma * cosh_gamma + gamma_n_s # Eq. 3.146
+
+    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    # Theta and du_z is just a simple scalar factor which adds piston. As we remove
+    # piston we might as well not calculate it in the first place...
+    # Eq. 3.160
+    # theta = material.alpha * a * material.E * chi / ((1 - material.poisson) * np.pi * material.kappa)
+    # theta *= (jv(0, eta_n_s) * p_n_s / eta_n_s_quart * (1 - sinh_gamma/gamma_n_s * ((1 - material.poisson) * chi / d1_n_s + 2 * material.poisson * sinh_gamma / Gamma_s)))
+    # Eq. 3.162 - typo in equation, still has z in it??
+    # z = -h/2 # reflecting surface
+    # du_z = 2*material.poisson / material.E * theta * z
+    # First part of Eq. 3.165
+    u_z = material.alpha * (1 + material.poisson) * a / (np.pi * material.kappa)
+    u_z *= (p_n_s/eta_n_s_cubed * sinh_gamma * (2*sinh_gamma/Gamma_s - chi/d1_n_s) * jv(0, eta_n_s_r_a)).sum(1)
+    u_z /= h # divide by mirror thickness to get 1W absorbed through entire substrate
+    return u_z - u_z.max() # + du_z
+
+
 def ring_radiator_intensity(r, a, b_c, D_c, P_c):
     """Calculates the intesity of incident on a mirror
     surface from an ideally thin ring radiator.
