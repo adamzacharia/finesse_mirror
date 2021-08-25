@@ -512,14 +512,14 @@ def surface_deformation_bulk_heating(r, a, h, w, material, T_ext=293.15, n_max=0
     r = r[:, np.newaxis]
     chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
 
-    eta_n_s = hv.zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s * eta_n_s
     eta_n_s_cubed = eta_n_s_sq * eta_n_s
     eta_n_s_quart = eta_n_s_cubed * eta_n_s
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
 
     gamma_n_s = eta_n_s * h / (2*a)
-    p_n_s = hv.get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
 
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
