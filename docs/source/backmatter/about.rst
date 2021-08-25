@@ -83,9 +83,9 @@ versions are described in the :ref:`History <history>` section.
 * **Mischa Sallé**, Nikhef
 * **Jan Just Keijser**, Nikhef
 * **Duncan Macleod**, Cardiff University: Conda packaging, Windows fixes
-* **Alexei Ciobanu**, ...
+* **Alexei Ciobanu**, University of Adelaide: faster map integration code
 * **Lee McCuller**, ...
-* ...
+* **Huy Tuong Cao**, University of Adelaide: testing of thermal effects and FEA comparisons
 
 Contributions to testing, documenting and training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
