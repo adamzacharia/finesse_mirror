@@ -179,11 +179,12 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
     Returns
     -------
     T_coat : ndarray(shape=(z.size, r.size))
-        2D array of temperature in bulk from
-        coating absorption
+        2D array of temperature in substrate from
+        coating absorption per watt of power absorbed in coating
     T_bulk : ndarray(shape=(z.size, r.size))
-        2D array of temperature in bulk from
-        bulk absorption
+        2D array of temperature throughout substrate from
+        bulk absorption per watt of power absorber through
+        the entire substrate.
 
     Notes
     -----
@@ -224,16 +225,15 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
     #                                                   ^ ± sets which face heating is on
     T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s_sq) * (1 - chi * cosh_d1) # Eq 3.25
 
-    return (
+    return ( # Eq 3.12
         (T_coat_n_s_z * Jn_k_ns_r_a).sum(2),
-        (T_bulk_n_s_z * Jn_k_ns_r_a).sum(2)
+        (T_bulk_n_s_z * Jn_k_ns_r_a).sum(2)/h
     )
 
 
 def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m=0, root_accuracy=1e-6):
-    """Computes the substrate thermal lens per
-    Watt of absorbed power in each of the coating
-    and substrate.
+    """Computes the substrate thermal lens per Watt of absorbed
+    power in each of the coating and substrate.
 
     Parameters
     ----------
@@ -262,10 +262,13 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
     -------
     Z_coat : ndarray(shape=(r.size,))
         Array of optical path difference in bulk from
-        coating absorption
+        coating absorption per watt of power absorbed
+        in coating
+
     Z_bulk : ndarray(shape=(r.size,))
         Array of optical path difference in bulk from
-        bulk absorption
+        bulk absorption per watt absorbed through
+        entire substrate
 
     Notes
     -----
@@ -303,7 +306,7 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
     # Typo in 3.42 p_s should be p_n_s I assume
     Z_bulk = dndT * h / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
-    return Z_coat, Z_bulk
+    return Z_coat, Z_bulk / h
 
 
 def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
@@ -459,3 +462,45 @@ def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=0, s_max
     # Eq 3.121
     du_z = - (1-material.poisson)/(2*material.E) * (omega_1 * r**2).sum(1)
     return u_z + du_z
+
+
+def ring_radiator_intensity(r, a, b_c, D_c, P_c):
+    """Calculates the intesity of incident on a mirror
+    surface from an ideally thin ring radiator.
+
+    Parameters
+    ----------
+    r : ndarray
+        Radial points [m]
+    a : float
+        Mirror radius
+    b_c : float
+        Radius of ring radiator (b_c > D_c) [m]
+    D_c : float
+        Distance from ring radiator to mirror surface [m]
+    P_c : float
+        Power emitted by ring [W]
+
+    Returns
+    -------
+    I_r : ndarray(shape=(r.size,))
+        Radial variation in intensity on mirror from ring.
+
+    Notes
+    -----
+    Solving equation 4.11 [1]
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+
+    """
+    if (b_c > D_c):
+        raise RuntimeError("b_c <= D_c")
+
+    fac = (a**2+D_c**2-b_c**2)/(2*b_c*D_c)
+    # Eq 4.12
+    inv_I_0 = np.pi * np.log( b_c/D_c * (np.sqrt(fac+1) + fac))
+    I_0 = 1 / inv_I_0
+
+    return P_c * I_0 / np.sqrt((b_c**2 + D_c**2)**2 - 2*(b_c**2 - D_c**2)*r**2 + r**4)
