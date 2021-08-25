@@ -391,7 +391,7 @@ def thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_ma
     return u_z + du_z
 
 
-def thermal_expansion_surface(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts

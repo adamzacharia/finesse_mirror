@@ -4,7 +4,7 @@ from finesse.cymath.hello_vinet import (
     zeros_of_xjn_1_chi_jn,
     thermal_lenses,
     substrate_temperatures,
-    thermal_expansion_surface,
+    surface_deformation_coating_heating,
 )
 from scipy.special import jv
 from finesse.materials import FusedSilica
@@ -61,7 +61,7 @@ def test_coating_heating_thermorefractive_vs_fea():
 
     assert abs(W_z_coat_per_W - FEA["substrate"][:, 1]).max() < 15e-9
 
-    Z = -thermal_expansion_surface(
+    Z = -surface_deformation_coating_heating(
         FEA["surface"][:, 0], R_ap, h, w, material, s_max=7, root_accuracy=1e-3
     )
     Z -= abs(Z).min()
