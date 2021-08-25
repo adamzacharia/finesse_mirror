@@ -466,7 +466,7 @@ def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_ma
     return u_z + du_z
 
 
-def surface_deformation_bulk_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_substrate_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to bulk absorption from a HG00 beam.
     Displacement returned is in units of m per absorbed Watts

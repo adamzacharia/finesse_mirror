@@ -5,6 +5,7 @@ from finesse.cymath.hello_vinet import (
     thermal_lenses,
     substrate_temperatures,
     surface_deformation_coating_heating,
+    surface_deformation_substrate_heating,
 )
 from scipy.special import jv
 from finesse.materials import FusedSilica
@@ -45,9 +46,9 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
     assert (abs(int_bulk - Z_bulk_per_W) / abs(Z_bulk_per_W)).max() < 0.03
 
 
-def test_coating_heating_thermorefractive_vs_fea():
+def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
     """Tests HV gives similar result to FEA."""
-    FEA = np.load("./tests/validation/test_hello_vinet_fea_data.npz")
+    FEA = np.load("./tests/validation/test_hello_vinet_fea_data_coating_heating.npz")
     R_ap = 0.17
     h = 0.2
     w = 53e-3
@@ -67,3 +68,24 @@ def test_coating_heating_thermorefractive_vs_fea():
     Z -= abs(Z).min()
 
     assert abs(Z - FEA["surface"][:, 1]).max() < 2e-9
+
+
+def test_substrate_heating_thermo_refractive_and_elastic_vs_fea():
+    FEA = np.load("./tests/validation/test_hello_vinet_fea_data_bulk_heating.npz")
+    R_ap = 0.17
+    h = 0.2
+    w = 53e-3
+    material = FusedSilica
+    r = FEA["r"]
+
+    W_z_bulk_per_W = thermal_lenses(
+        r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
+    )[1]
+
+    assert abs(W_z_bulk_per_W - FEA["substrate"]).max() < 15e-9
+
+    Z = surface_deformation_substrate_heating(
+        r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
+    )
+
+    assert abs(Z - FEA["surface"]).max() < 2e-9
