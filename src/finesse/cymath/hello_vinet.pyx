@@ -13,6 +13,7 @@ from scipy.optimize.cython_optimize cimport brentq
 from scipy.special import jv, j0, eval_genlaguerre, eval_laguerre
 import numpy as np
 cimport numpy as np
+from finesse.knm.integrators import composite_newton_cotes_weights
 
 cdef double SIGMA_F = 5.6710e-8
 
@@ -145,6 +146,72 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     L_n_m = eval_laguerre(n+m, y_0_s)
     p_0_s = eta_n_s_sq[0,:] / (chi*chi + eta_n_s_sq[0,:]) / j0(eta_n_s[0,:])**2 * np.exp(-y_0_s) * L_n * L_n_m # Eq 3.33
     return p_0_s # only handle n=0 at the moment
+
+
+def get_p_n_s_numerical(I, a, n_max, s_max, material, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
+    """Returns beam intensity overlap coefficients as calculated by Eq 3.15
+    in [1] for an arbitrary radial intensity distribytion.
+
+    Parameters
+    ----------
+    a : float
+        mirror radius
+    chi : float
+        Reduced radiation constant
+    n_max : int
+        Number of bessel functions to expand with
+    s_max : int
+        Number of zeros in each Bessel expansion
+    material : Material
+        Mirror substrate material, see :py:mod:`finesse.materials`
+    T_ext : float, optional
+        External temperature around mirror
+    root_accuracy : float, optional
+        Absolute accuracy of root Bessel function root finding
+    newton_cotes_weight : int, optional
+        Order of newton-cotes weight for integral
+
+    Returns
+    -------
+    p_n_s : ndarray
+        Fourier-Bessel coefficients
+    eta_n_s : ndarray
+        Zeros of Bessel function
+    Jn_k_ns_r_a : ndarray
+        Fourier-Bessel expansion bases
+
+    Notes
+    -----
+    This function expands an intensity distribution in a Fourier-Bessel
+    basis. Typically n_max=0 and s_max is chosen for the required fit.
+    The integral is performed using a Newton-Cotes rule, which by default
+    is set to a Simpsons Rule (order 2) which provides better accuracy
+    when fewer sample points in the intensity are present.
+
+    The resulting fit can be compared by calculating:
+
+    >>> 1 / (np.pi*a**2) * (p_n_s[:, :, None] * Jn_k_ns_r_a).sum(1).T
+
+    Comparing the above to the original intensity will show how accurate
+    the fit is and will determine what s_max and weight ordering you should
+    use. Sharp features in the intensity will not fit well.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    N = I.size
+    r = np.linspace(0, a, N)
+    ns = np.arange(n_max+1)
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    dr = r[1]-r[0]
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    W = composite_newton_cotes_weights(len(r), newton_cotes_order)
+
+    Jn_k_ns_r_a = jv(ns[:,None,None], eta_n_s[:, :, None] * r[None, None, :] / a)
+
+    scaling = 2 * np.pi * eta_n_s**2 / ((chi**2 + eta_n_s**2 - ns[:,None])*jv(ns[:,None], eta_n_s)**2)
+    return scaling * ((I * r * W)[None,None,:] * Jn_k_ns_r_a).sum(2) * dr, eta_n_s, Jn_k_ns_r_a
 
 
 def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, n=0, m=0, root_accuracy=1e-6):
