@@ -6,8 +6,10 @@ from finesse.cymath.hello_vinet import (
     substrate_temperatures_HG00,
     surface_deformation_coating_heating_HG00,
     surface_deformation_substrate_heating_HG00,
+    get_p_n_s_numerical,
+    eval_p_n_s_numerical,
 )
-from scipy.special import jv
+from scipy.special import jv, eval_hermite
 from finesse.materials import FusedSilica
 
 
@@ -89,3 +91,15 @@ def test_substrate_heating_thermo_refractive_and_elastic_vs_fea():
     )
 
     assert abs(Z - FEA["surface"]).max() < 2e-9
+
+
+def test_numerical_p_n_s_fit():
+    """Tests fourier-bessel decomposition fit."""
+    a = 0.17
+    w = 53e-3
+    r = np.linspace(0, a, 101)
+    # 5th order hermite radial distribution
+    E = eval_hermite(5, np.sqrt(2) * r / w) * np.exp(-((r / w) ** 2))
+    I = E * E
+    fit = get_p_n_s_numerical(I, a, 20, FusedSilica)
+    assert abs(I - eval_p_n_s_numerical(fit)).max() < 1

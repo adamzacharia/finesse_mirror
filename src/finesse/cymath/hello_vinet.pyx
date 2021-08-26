@@ -158,7 +158,7 @@ def eval_p_n_s_numerical(result):
         Irradiance from fit
     """
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = result
-    return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T
+    return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T.squeeze()
 
 
 def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
