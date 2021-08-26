@@ -128,7 +128,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     eta_n_s : array_like
         2D array with dimensions (n_max, s_max) for the n-th order Bessel
         and the first s zeros of the Bessel equation 3.11 [1].
-        See :meth:`zeros_of_xjn_1_chi_jn` to compute these.
+        See :meth:`.zeros_of_xjn_1_chi_jn` to compute these.
     eta_n_s_sq : array_like
         Cached (eta_n_s)^2 values
 
@@ -148,22 +148,36 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     return p_0_s # only handle n=0 at the moment
 
 
-def get_p_n_s_numerical(I, a, n_max, s_max, material, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
-    """Returns beam intensity overlap coefficients as calculated by Eq 3.15
-    in [1] for an arbitrary radial intensity distribytion.
+def eval_p_n_s_numerical(result):
+    """Evaluates a Fourier-Bessel decomposition fit performed with
+    :meth:`.get_p_n_s_numerical`.
+
+    Returns
+    -------
+    I_r : ndarray
+        Irradiance from fit
+    """
+    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = result
+    return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T
+
+
+def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
+    """Performs a Fourier-Bessel decomposition of some axisymmetric
+    irradiance distribution.
 
     Parameters
     ----------
+    I : ndarray
+        Axisymmetric irradiance distribution [Wm^-2], defined from r = 0 -> a.
+        Radial point array is internally inferred from the size of I.
     a : float
         mirror radius
-    chi : float
-        Reduced radiation constant
-    n_max : int
-        Number of bessel functions to expand with
     s_max : int
         Number of zeros in each Bessel expansion
     material : Material
         Mirror substrate material, see :py:mod:`finesse.materials`
+    n_max : int, optional
+        Number of bessel functions to expand with, typically 0
     T_ext : float, optional
         External temperature around mirror
     root_accuracy : float, optional
@@ -173,6 +187,10 @@ def get_p_n_s_numerical(I, a, n_max, s_max, material, T_ext=293.15, root_accurac
 
     Returns
     -------
+    r : ndarray
+        Radial points [m]
+    chi : float
+        Reduced thermal constant
     p_n_s : ndarray
         Fourier-Bessel coefficients
     eta_n_s : ndarray
@@ -180,18 +198,50 @@ def get_p_n_s_numerical(I, a, n_max, s_max, material, T_ext=293.15, root_accurac
     Jn_k_ns_r_a : ndarray
         Fourier-Bessel expansion bases
 
+    Examples
+    --------
+
+    import finesse.materials
+    import finesse.cymath.hello_vinet as hv
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from scipy.special import eval_hermite
+
+    finesse.init_plotting()
+    # aLIGO like test mass substrate
+    material = finesse.materials.FusedSilica
+    a = 0.17
+    h = 0.2
+    w = 53e-3
+    r = np.linspace(0, a, 101)
+    # 5th order hermite radial distribution
+    E = eval_hermite(5, np.sqrt(2)*r/w) * np.exp(-(r/w)**2)
+    I = E*E
+    plt.plot(r, I)
+    # perform Fourier-Bessel decomposition
+    fit = hv.get_p_n_s_numerical(I, a, 10, material)
+    plt.plot(r, hv.eval_p_n_s_numerical(fit), ls='--', lw=2, label='s_max=10')
+    # perform Fourier-Bessel decomposition
+    fit = hv.get_p_n_s_numerical(I, a, 20, material)
+    plt.plot(r, hv.eval_p_n_s_numerical(fit), ls='--', lw=2, label='s_max=20')
+    plt.legend()
+    plt.xlabel("r [m]")
+    plt.ylabel("I(r) [Wm^-2]")
+    plt.title("Fourier-Bessel decomposition of irradiance")
+
     Notes
     -----
-    This function expands an intensity distribution in a Fourier-Bessel
-    basis. Typically n_max=0 and s_max is chosen for the required fit.
-    The integral is performed using a Newton-Cotes rule, which by default
-    is set to a Simpsons Rule (order 2) which provides better accuracy
-    when fewer sample points in the intensity are present.
+    This returns beam intensity overlap coefficients as calculated by Eq 3.15
+    in [1] for an arbitrary radial intensity distribution.
+    Typically n_max=0 and s_max is chosen for the required fit.
+    The integral is performed using composite Newton-Cotes rule, which by
+    default is set to a Simpsons Rule (order 2) which provides better accuracy
+    when fewer sample points in the intensity are present. Higher orders
+    are not necessarily more accurate as over-fitting from using too high
+    a polynomial order can introduce artifacts.
 
-    The resulting fit can be compared by calculating:
-
-    >>> 1 / (np.pi*a**2) * (p_n_s[:, :, None] * Jn_k_ns_r_a).sum(1).T
-
+    The resulting fit can be compared using the returned values by
+    passing the tuple of results to :meth:`.eval_p_n_s_numerical`.
     Comparing the above to the original intensity will show how accurate
     the fit is and will determine what s_max and weight ordering you should
     use. Sharp features in the intensity will not fit well.
@@ -211,19 +261,32 @@ def get_p_n_s_numerical(I, a, n_max, s_max, material, T_ext=293.15, root_accurac
     Jn_k_ns_r_a = jv(ns[:,None,None], eta_n_s[:, :, None] * r[None, None, :] / a)
 
     scaling = 2 * np.pi * eta_n_s**2 / ((chi**2 + eta_n_s**2 - ns[:,None])*jv(ns[:,None], eta_n_s)**2)
-    return scaling * ((I * r * W)[None,None,:] * Jn_k_ns_r_a).sum(2) * dr, eta_n_s, Jn_k_ns_r_a
+    integrals = scaling * ((I * r * W)[None,None,:] * Jn_k_ns_r_a).sum(2) * dr
+    # final transpose to put basis functions in shape [n, r, s]
+    Jn_k_ns_r_a = Jn_k_ns_r_a.transpose((0, 2, 1))
+
+    return (
+        r,
+        chi,
+        integrals,
+        eta_n_s,
+        Jn_k_ns_r_a,
+        material
+    )
 
 
-def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, n=0, m=0, root_accuracy=1e-6):
+def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
-    Watt of absorbed power in each of the coating and substrate.
+    Watt of absorbed power in each of the coating and substrate
+    from a HG00 beam.
 
     Parameters
     ----------
     r : ndarray
         Radial points
     z : ndarray
-        Longitudinal points
+        Longitudinal points, should sample points between -h/2 and h/2.
+        Sampling outside this region will yield incorrect results.
     a : float
         mirror radius
     h : float
@@ -238,8 +301,6 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
         Maximum Bessel order for expansion
     s_max : int, optional
         Maximum number of zeros to compute
-    n, m : int, optional
-        LG mode order (current fixed to 0)
     root_accuracy : float, optional
         Accuracy of root finding
 
@@ -263,20 +324,67 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
-    assert(n==0 and m==0)
     assert(n_max == 0)
+    # Compute data for HG00 heating
     ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-14)
-    eta_n_s_sq = eta_n_s**2
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
+    eta_n_s_sq = eta_n_s**2
     eta_n_s_z_a = z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    data = r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material
+    return substrate_temperatures(data, z, h)
 
-    p_n_s = get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq)
+
+def substrate_temperatures(data, z, h):
+    """Computes the 2D substrate temperature distribution per
+    Watt of absorbed power in each of the coating and substrate
+    for an arbitrary axisymmetric heating irradiance computed
+    with :meth:`.p_n_s_numerical`.
+
+    Parameters
+    ----------
+    data : tuple
+        Irradiance fit data from :meth:`.p_n_s_numerical`
+    z : ndarray
+        Longitudinal points, should sample points between -h/2 and h/2.
+        Sampling outside this region will yield incorrect results.
+    h : float
+        Longitudinal points
+
+    Returns
+    -------
+    T_coat : ndarray(shape=(z.size, r.size))
+        2D array of temperature in substrate from
+        coating absorption per watt of power absorbed in coating
+    T_bulk : ndarray(shape=(z.size, r.size))
+        2D array of temperature throughout substrate from
+        bulk absorption per watt of power absorber through
+        the entire substrate.
+
+    Notes
+    -----
+    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    # custom irradiance used
+    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    n_max = eta_n_s.shape[0] - 1
+    ns = np.arange(n_max+1)
+    K = material.kappa
+    a = r.max()
+    assert(n_max == 0)
+
+    eta_n_s_z_a = z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
 
     gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
@@ -290,7 +398,7 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
     # Assumes that 1W is absorbed so needs to be scaled by user
     T_coat_n_s_z = 1 / (2*np.pi*K*a) * p_n_s * (cosh_d1 - sinh_d2) # Eq 3.20
     #                                                   ^ ± sets which face heating is on
-    T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s_sq) * (1 - chi * cosh_d1) # Eq 3.25
+    T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s**2) * (1 - chi * cosh_d1) # Eq 3.25
 
     return ( # Eq 3.12
         (T_coat_n_s_z * Jn_k_ns_r_a).sum(2),
@@ -298,9 +406,9 @@ def substrate_temperatures(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max
     )
 
 
-def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m=0, root_accuracy=1e-6):
+def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the substrate thermal lens per Watt of absorbed
-    power in each of the coating and substrate.
+    power in each of the coating and substrate from a HG00 beam.
 
     Parameters
     ----------
@@ -320,8 +428,6 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
         Maximum Bessel order for expansion
     s_max : int, optional
         Maximum number of zeros to compute
-    n, m : int, optional
-        LG mode order (current fixed to 0)
     root_accuracy : float, optional
         Accuracy of root finding
 
@@ -347,19 +453,62 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
-    assert(n==0 and m==0)
     assert(n_max == 0)
     ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
     dndT = material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
-    gamma_n_s = eta_n_s * h / (2*a)
-    p_n_s = get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    data = r, chi, p_n_s, eta_n_s, None, material
+    return thermal_lenses(data, h)
 
+def thermal_lenses(data, h):
+    """Computes the substrate thermal lens per Watt of absorbed
+    power in each of the coating and substrate for an arbitrary
+    axisymmetric heating irradiance computed with
+    :meth:`.get_p_n_s_numerical`.
+
+    Parameters
+    ----------
+    data : tuple
+        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+    h : float
+        mirror thickness
+
+    Returns
+    -------
+    Z_coat : ndarray(shape=(r.size,))
+        Array of optical path difference in bulk from
+        coating absorption per watt of power absorbed
+        in coating
+
+    Z_bulk : ndarray(shape=(r.size,))
+        Array of optical path difference in bulk from
+        bulk absorption per watt absorbed through
+        entire substrate [1W/h]
+
+    Notes
+    -----
+    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    a = r.max()
+    n_max = eta_n_s.shape[0] - 1
+    dndT = material.dndT
+    ns = np.arange(n_max+1)
+    K = material.kappa
+    assert(n_max == 0) # i.e. n_max == 0
+
+    gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
     d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
@@ -372,22 +521,24 @@ def thermal_lenses(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, n=0, m
     Z_coat = dndT / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
     # Typo in 3.42 p_s should be p_n_s I assume
     # No h in here as we do 1W absorbed per substrate length
-    Z_bulk = dndT / (np.pi*K) * (p_n_s / eta_n_s_sq * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
+    Z_bulk = dndT / (np.pi*K) * ((p_n_s / eta_n_s**2) * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
     return Z_coat, Z_bulk
 
 
-def substrate_thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
-    in units of m per absorbed Watts
+    in units of m per absorbed Watts for a HG00 heating
+    beam.
 
     Parameters
     ----------
     r : ndarray
         Radial points
     z : ndarray
-        Depth points
+        Longitudinal points, should sample points between -h/2 and h/2.
+        Sampling outside this region will yield incorrect results.
     a : float
         mirror radius
     h : float
@@ -422,18 +573,62 @@ def substrate_thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_m
         Living Review 2009
     """
     assert(n_max == 0)
-    # setup up broadcasting with numpy arrays
-    z = z[:,np.newaxis,np.newaxis]
-    r = r[:,np.newaxis]
     ns = np.arange(n_max+1)
-    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)[np.newaxis, :, :]
+    K = material.kappa
+    emissivity = material.emiss
+    dndT = material.dndT
+    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
-    eta_n_s_z_a = z * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
-    gamma_n_s = eta_n_s * h / (2*a)
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    data = r, chi, p_n_s, eta_n_s, None, material
+    return substrate_thermal_expansion_depth(data, z, h)
 
+
+def substrate_thermal_expansion_depth(data, z, h):
+    """Computes the depth displacements throughout the bulk
+    of an optic due to coating absorption. Displacement is
+    in units of m per absorbed Watts for a custom axisymmetric
+    heating beam, see :meth:`.get_p_n_s_numerical`.
+
+    Parameters
+    ----------
+    data : tuple
+        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+    z : ndarray
+        Longitudinal points, should sample points between -h/2 and h/2.
+        Sampling outside this region will yield incorrect results.
+    h : float
+        mirror thickness
+
+    Returns
+    -------
+    U_z_coat_per_W : ndarray(shape=(z.size, r.size))
+        D Array of z displacements throughout the substrate
+        per absorbed Watts of HG00 beam in coating
+
+    Notes
+    -----
+    Solving equation 3.117 and 3.118 in [1]
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    a = r.max()
+    n_max = eta_n_s.shape[0]-1
+    ns = np.arange(n_max + 1)
+    assert(n_max == 0)
+
+    # setup up broadcasting with numpy arrays
+    z = z[:,np.newaxis, np.newaxis]
+    r = r[:,np.newaxis]
+    eta_n_s_z_a = z * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
+
+    gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
     d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
@@ -446,10 +641,10 @@ def substrate_thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_m
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
 
     omega_0 = material.alpha * material.E * chi /(np.pi*material.kappa*h)
-    omega_0 *= p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s) * sinh_gamma_d1 # Eq 3.113
+    omega_0 *= p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * sinh_gamma_d1 # Eq 3.113
 
     omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
-    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.117
     u_z = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
     u_z *= (p_n_s/eta_n_s * (1/d2_n_s + (sinh_d1 - cosh_d2) * jv(0, eta_n_s_r_a))).sum(2)
@@ -459,10 +654,11 @@ def substrate_thermal_expansion_depth(r, z, a, h, w, material, T_ext=293.15, n_m
     return u_z + du_z
 
 
-def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
-    in units of m per absorbed Watts
+    in units of m per absorbed Watts for a HG00 heating
+    beam.
 
     Parameters
     ----------
@@ -502,15 +698,52 @@ def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_ma
         Living Review 2009
     """
     assert(n_max == 0)
-    # setup up broadcasting with numpy arrays
-    r = r[:,np.newaxis]
     chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
-    eta_n_s_sq = eta_n_s**2
-    gamma_n_s = eta_n_s * h / (2*a)
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)
+    data = r, chi, p_n_s, eta_n_s, None, material
+    return surface_deformation_coating_heating(data, h)
 
+
+def surface_deformation_coating_heating(data, h):
+    """Computes the depth displacement change of the surface
+    of an optic due to coating absorption. Displacement is
+    in units of m per absorbed Watts for a custom axisymmetric
+    heating profile, see :meth:`.get_p_n_s_numerical` on how
+    to generate the data for this.
+
+    Parameters
+    ----------
+    data : tuple
+        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+    z : ndarray
+        Longitudinal points, should sample points between -h/2 and h/2.
+        Sampling outside this region will yield incorrect results.
+    h : float
+        mirror thickness
+
+    Returns
+    -------
+    U_z_coat_per_W : ndarray(shape=(r.size.))
+        Array of z displacements
+
+    Notes
+    -----
+    Solving equation 3.121 and 3.122 in [1]
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    a = r.max()
+    n_max = eta_n_s.shape[0]-1
+    ns = np.arange(n_max + 1)
+    assert(n_max == 0)
+
+    gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
     d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
@@ -519,21 +752,21 @@ def surface_deformation_coating_heating(r, a, h, w, material, T_ext=293.15, n_ma
     sinh_gamma_d1 = sinh_gamma/d1_n_s
     cosh_gamma_d2 = cosh_gamma/d2_n_s
 
-    eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
+    eta_n_s_r_a = r[:, None] * eta_n_s / a # Eq 3.18
 
     omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
-    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s_sq*eta_n_s_sq) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**4) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.121
     u_s = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
     u_s *= p_n_s/eta_n_s * (sinh_gamma_d1 + cosh_gamma_d2)
     # Eq 3.120
     u_z = (u_s*(1-jv(0, eta_n_s_r_a))).sum(1)
     # Eq 3.121
-    du_z = - (1-material.poisson)/(2*material.E) * (omega_1 * r**2).sum(1)
+    du_z = - (1-material.poisson)/(2*material.E) * (omega_1 * r**2)
     return u_z + du_z
 
 
-def surface_deformation_substrate_heating(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to bulk absorption from a HG00 beam.
     Displacement returned is in units of m per absorbed Watts
@@ -582,17 +815,60 @@ def surface_deformation_substrate_heating(r, a, h, w, material, T_ext=293.15, n_
     """
     assert(n_max == 0)
     # setup up broadcasting with numpy arrays
-    r = r[:, np.newaxis]
     chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
-
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s_sq = eta_n_s * eta_n_s
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
+    data = r, chi, p_n_s, eta_n_s, None, material
+    return surface_deformation_substrate_heating(data, h)
+
+
+def surface_deformation_substrate_heating(data, h):
+    """Computes the depth displacement change of the surface
+    of an optic due to bulk absorption from a generic
+    axisymmetric heating profile. Displacement returned is
+    in units of m per absorbed Watts through entire substrate.
+
+    The accuracy of this computation decreases as h/a > 1.
+    The substrate modelled must be disk like. The error is
+    more pronounced towards the edge of the substrate.
+
+    Parameters
+    ----------
+    data : tuple
+        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+    h : float
+        mirror thickness
+
+    Returns
+    -------
+    U_z_bulk_per_W : ndarray(shape=(r.size.))
+        Array of z displacements per watt of
+        absorbed power through entire substrate [1W/h]
+
+    Notes
+    -----
+    Solving equation 3.165 [1]
+
+    Currently only works for n_max == 0.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    r, chi, p_n_s, eta_n_s, _, material = data
+    r = r[:, np.newaxis]
+    a = r.max()
+    n_max = eta_n_s.shape[0]-1
+    ns = np.arange(n_max + 1)
+    assert(n_max == 0)
+
     eta_n_s_sq = eta_n_s * eta_n_s
     eta_n_s_cubed = eta_n_s_sq * eta_n_s
     eta_n_s_quart = eta_n_s_cubed * eta_n_s
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
 
     gamma_n_s = eta_n_s * h / (2*a)
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
 
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)

@@ -1,4 +1,15 @@
+"""Material objects are a simple structure that contain commonly used
+properties for calculations. By default this includes Fused Silica and
+Silicon at 123K.
+
+.. todo::
+
+    At some point add in wavelenth and temperature dependence to these
+    Material objects.
+"""
+
 cdef class Material:
+    """"""
     def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, E, rho, C, T):
         self.values.alpha   = alpha
         self.values.nr      = nr
@@ -6,7 +17,7 @@ cdef class Material:
         self.values.kappa   = kappa
         self.values.emiss   = emiss
         self.values.poisson = poisson
-        self.values.E = E
+        self.values.E       = E
         self.values.T       = T
         self.values.C       = C
         self.values.rho     = rho
@@ -76,7 +87,7 @@ FusedSilica = Material(
 )
 
 # Taken from Voyager GWINC
-Silicon123 = Material(
+Silicon123K = Material(
     1e-10,  # coefficient of linear expansion
     3.4,   # refractive Index @ 2um
     1e-4,  # dn/dt

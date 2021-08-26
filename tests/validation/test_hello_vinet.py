@@ -2,10 +2,10 @@ import pytest
 import numpy as np
 from finesse.cymath.hello_vinet import (
     zeros_of_xjn_1_chi_jn,
-    thermal_lenses,
-    substrate_temperatures,
-    surface_deformation_coating_heating,
-    surface_deformation_substrate_heating,
+    thermal_lenses_HG00,
+    substrate_temperatures_HG00,
+    surface_deformation_coating_heating_HG00,
+    surface_deformation_substrate_heating_HG00,
 )
 from scipy.special import jv
 from finesse.materials import FusedSilica
@@ -32,9 +32,9 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
     dz = z[1] - z[0]
     material = FusedSilica
 
-    Z_coat_per_W, Z_bulk_per_W = thermal_lenses(r, a, h, w, material, s_max=s_max)
+    Z_coat_per_W, Z_bulk_per_W = thermal_lenses_HG00(r, a, h, w, material, s_max=s_max)
 
-    T_coat_per_W, T_bulk_per_W = substrate_temperatures(
+    T_coat_per_W, T_bulk_per_W = substrate_temperatures_HG00(
         r, z, a, h, w, material, s_max=s_max
     )
 
@@ -55,14 +55,14 @@ def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
     material = FusedSilica
     r = FEA["surface"][:, 0]
 
-    W_z_coat_per_W = thermal_lenses(
+    W_z_coat_per_W = thermal_lenses_HG00(
         r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
     )[0]
     W_z_coat_per_W -= abs(W_z_coat_per_W).max()
 
     assert abs(W_z_coat_per_W - FEA["substrate"][:, 1]).max() < 15e-9
 
-    Z = -surface_deformation_coating_heating(
+    Z = -surface_deformation_coating_heating_HG00(
         FEA["surface"][:, 0], R_ap, h, w, material, s_max=7, root_accuracy=1e-3
     )
     Z -= abs(Z).min()
@@ -78,13 +78,13 @@ def test_substrate_heating_thermo_refractive_and_elastic_vs_fea():
     material = FusedSilica
     r = FEA["r"]
 
-    W_z_bulk_per_W = thermal_lenses(
+    W_z_bulk_per_W = thermal_lenses_HG00(
         r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
     )[1]
 
     assert abs(W_z_bulk_per_W - FEA["substrate"]).max() < 15e-9
 
-    Z = surface_deformation_substrate_heating(
+    Z = surface_deformation_substrate_heating_HG00(
         r, R_ap, h, w, material, s_max=7, root_accuracy=1e-3
     )
 
