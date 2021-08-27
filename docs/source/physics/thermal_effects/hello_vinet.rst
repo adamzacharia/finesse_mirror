@@ -165,7 +165,7 @@ Axisymmetric heating profiles
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The functions discussed above also have generic versions which
-also compute the thermal lensing and deformation for axisymmetric
+compute the thermal lensing and deformation for generic axisymmetric
 heating profiles. The first step is to compute the Fourier-Bessel
 expansion of the radial heating profile. With this data you can
 then pass it directly to the Hello-Vinet functions to compute the
