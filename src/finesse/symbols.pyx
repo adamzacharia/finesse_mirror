@@ -89,10 +89,10 @@ FUNCTIONS = {
     "degrees": lambda x: Operation("degrees", np.degrees, x),
     "deg2rad": lambda x: Operation("deg2rad", np.deg2rad, x),
     "rad2deg": lambda x: Operation("rad2deg", np.rad2deg, x),
-    "arange": lambda a, b, c: Operation("arange", np.arange, a, b, c),
-    "linspace": lambda a, b, c: Operation("linspace", np.linspace, a, b, c),
-    "logspace": lambda a, b, c: Operation("logspace", np.logspace, a, b, c),
-    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, a, b, c),
+    "arange": lambda a, b, c: Operation("arange", np.arange, float(a), float(b), int(c)),
+    "linspace": lambda a, b, c: Operation("linspace", np.linspace, float(a), float(b), int(c)),
+    "logspace": lambda a, b, c: Operation("logspace", np.logspace, float(a), float(b), int(c)),
+    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, float(a), float(b), int(c)),
 }
 
 
