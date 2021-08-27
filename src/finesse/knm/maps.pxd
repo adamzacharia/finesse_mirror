@@ -16,6 +16,8 @@ cdef class Map:
         np.ndarray R
         np.ndarray displacement # meters
         np.ndarray amplitude # 0 - 1
+        object displacement_function
+        object amplitude_function
 
     cdef:
         bint is_focusing_element
@@ -24,8 +26,6 @@ cdef class Map:
         bint do_remove_tilts
         bint do_remove_curvatures
         bint do_remove_astigmatism
-        object displacement_function
-        object amplitude_function
 
 
 cdef struct knm_map_workspace:

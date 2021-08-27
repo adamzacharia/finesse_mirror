@@ -147,6 +147,12 @@ cdef class Map:
         This corresponds to removing the linear term in the
         displacement data.
 
+        Note this will only operate on data stored in the `.displacement`
+        attribute. If the displacement data is determined using a
+        custom function then this method will not work. Instead, you
+        can specify the map to auto-remove any tilts which ensures this
+        method is called after the
+
         Parameters
         ----------
         spot_size : float
@@ -234,6 +240,31 @@ cdef class Map:
         disp -= (a * X**2 + b * Y**2)
 
     def get_z(self, double k, double phase_factor, model=None, weight_spot_size : float = None):
+        """Calculates the 2D complex-valued array combining both the amplitude
+        and displacement data stored in this map. This returned value is the 2D data
+        that is integrated over to computed higher order mode scattering matrices.
+
+        Note that if the maps amplitude or displacement data is defined by a custom
+        function that relies on model parameter data you will have to provide a current
+        model to call this function.
+
+        Parameters
+        ----------
+        k : float
+            Wave number
+        phase_factor : double
+            Displacement scaling factor
+        model : :class:`finesse.Model`, optional
+            Model object to use in calculating the map
+        weight_spot_size : double
+            Beam spot size to use in any weighting calculations
+            for curvature and tilt removal.
+
+        Returns
+        -------
+        complex_map : ndarray
+            Complex map array
+        """
         # TODO this can all be made faster using Cython I'm sure
         # TODO sort out spot size
         cdef np.ndarray A = np.asarray(self.amplitude)
