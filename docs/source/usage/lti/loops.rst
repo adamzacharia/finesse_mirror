@@ -54,7 +54,6 @@ i.e., all gains are constant or near zero throughout the locking process. The ``
 we can write the sensing matrix as shown below:
 
 .. math::
-    \begin{gather}
         \begin{bmatrix}
         \Delta E_1 \\ \Delta E_2 \\ ... \\ \Delta E_n
         \end{bmatrix}
@@ -66,7 +65,6 @@ we can write the sensing matrix as shown below:
         \Delta F_1 \\ \Delta F_2 \\ ... \\ \Delta F_n
         \end{bmatrix}
         .
-    \end{gather}
 
 In this way, the sensing matrix can be thought as a constant Jacobian matrix. Based on this
 intuition, the second method that ``RunLocksAdvanced`` may use applies Newton's method for
