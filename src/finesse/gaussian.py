@@ -296,11 +296,13 @@ def optimise_HG00_q(
     The next q to try is given by:
 
     .. math::
-        \\frac{-4 a q_{\\mathrm{Zr}}}{i\\sqrt{2}} + q
+        \\frac{-4 a Z_r}{i\\sqrt{2}} + q
 
-    This is done by reached by the coupling coefficient k_00->02
-    and determining how much amplitude is expected for a given
-    mismatch, then reverting it.
+    Where :math:`a` is the amplitude of the HG20 or HG02 for x
+    and y optimisation in each direction. The above is reached
+    by the coupling coefficient k_00->02 and determining how
+    much amplitude is expected for a given mismatch, then reverting
+    it.
 
     When using a finite number of modes to describe some mismatched
     beam some level of information is lost and not retrievable with
