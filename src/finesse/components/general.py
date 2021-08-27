@@ -181,7 +181,10 @@ class NoiseGenerator:
         self.__noises = {}
 
     def _register_noise_output(
-        self, name, node, noise_type,
+        self,
+        name,
+        node,
+        noise_type,
     ):
         if noise_type not in self.__noises.keys():
             self.__noises[noise_type] = []
@@ -700,3 +703,12 @@ class Variable(ModelElement):
 
     def _get_workspace(self, sim):
         return VariableWorkspace(self)
+
+    def __float__(self):
+        return float(self.value)
+
+    def __int__(self):
+        return int(self.value)
+
+    def __complex__(self):
+        return complex(self.value)
