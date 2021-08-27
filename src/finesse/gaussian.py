@@ -254,6 +254,93 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
     return W, S, OL
 
 
+def optimise_HG00_q(
+    e, qx, qy, homs, max_iterations=100, accuracy=1e-9, return_field=False
+):
+    """Computes the optimal complex beam parameter to describe an optical field,
+    described by a vector of HG modes. This optimisation assumes that the field to be
+    optimised is approximately a HG00 beam shape.
+
+    Parameters
+    ----------
+    e : ndarray
+        Array of complex HG mode amplitudes to be optimised
+    qx, qy : [complex | :class:`finesse.BeamParam`]
+        x and y complex beam parameter basis that `e` is in
+    homs : list(tuple(n, m))
+        List of HG mode indices for each element in e
+    max_iterations : int, optional
+        Maximum number of iterations to try before raising a RuntimeError
+    accuracy : float, optional
+        level to suppress HG20 and HG02 modes to
+    return_field : bool, optional
+        When True the optimised array of HG modes is returned
+
+    Returns
+    -------
+    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+        Optimised beam parameters
+    e : ndarray
+        optimised HG mode amplitude array, only when `return_field == True`
+
+    Notes
+    -----
+    The algorithm is fairly simple: assuming an approximatly HG00
+    beam described by a vector of HG modes has the wrong basis, it
+    will have less HG00 amplitude and more HG20 and HG02 modes. The
+    optimal basis is then finding {qx, qy} which reduces the amount
+    of HG20 and HG02.
+
+    This algorithm is iterative and takes linear steps towards the
+    correct {qx, qy} using the amount of HG20 and HG02 present.
+    The next q to try is given by:
+
+    .. math::
+        \\frac{-4 a q_{\\mathrm{Zr}}}{i\\sqrt{2}} + q
+
+    This is done by reached by the coupling coefficient k_00->02
+    and determining how much amplitude is expected for a given
+    mismatch, then reverting it.
+
+    When using a finite number of modes to describe some mismatched
+    beam some level of information is lost and not retrievable with
+    this method. For large mismatches it may not be possible to optimise
+    back to the true beam parameters.
+
+    For example, consider describing a mismatched beam up to order 6 HG
+    modes. A mismatched beam will scatter the 6th order modes into the 8th
+    which are not included in the description of the beam, therefore the
+    information is lost. When performing this inverse the 8th order mode
+    information cannot be brought back to fix the 6th order mode. The result
+    is that this method may not reduce higher order terms.
+    """
+    from finesse.knm.tools import make_scatter_matrix
+
+    try:
+        homs = np.asarray(homs)
+        hg02_idx = np.where(np.bitwise_and.reduce(homs == np.array((0, 2)), 1))[0][0]
+        hg20_idx = np.where(np.bitwise_and.reduce(homs == np.array((2, 0)), 1))[0][0]
+    except IndexError:
+        raise IndexError("Could not find both the HG20 and HG02 modes in homs vector")
+
+    i = 0
+    while abs(e[hg20_idx]) > accuracy or abs(e[hg02_idx]) > accuracy:
+        qx2 = -4 * e[hg20_idx] * qx.zr / (1j * np.sqrt(2)) + qx
+        qy2 = -4 * e[hg02_idx] * qy.zr / (1j * np.sqrt(2)) + qy
+        # Compute the scattering matrix, returning a KnmMatrix object
+        kmat = make_scatter_matrix("bayerhelms", qx, qx2, qy, qy2, 0, 0, select=homs)
+        qx = qx2  # new q
+        qy = qy2  # new q
+        e = kmat.data @ e  # new mode vector
+        i += 1
+        if i > max_iterations:
+            raise RuntimeError("Reached maximum number of iterations")
+    if return_field:
+        return qx, qy, e
+    else:
+        return qx, qy
+
+
 class BeamParam:
     r"""Gaussian beam complex parameter.
 
