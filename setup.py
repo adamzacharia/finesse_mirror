@@ -186,6 +186,7 @@ def ext_modules():
     ext_args = [
         ("enums.pyx", default_ext_args),
         ("cymath/*.pyx", {**default_ext_args, **open_mp_args}),
+        ("thermal/*.pyx", default_ext_args),
         ("tree.pyx", default_ext_args),
         ("materials.pyx", default_ext_args),
         ("constants.pyx", default_ext_args),

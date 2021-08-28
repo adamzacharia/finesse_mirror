@@ -202,7 +202,7 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
     --------
 
     import finesse.materials
-    import finesse.cymath.hello_vinet as hv
+    import finesse.thermal.hello_vinet as hv
     import numpy as np
     import matplotlib.pyplot as plt
     from scipy.special import eval_hermite
