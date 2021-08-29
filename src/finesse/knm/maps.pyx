@@ -122,7 +122,7 @@ cdef class Map:
         elif callable(displacement):
             self.displacement = np.zeros((y.size, x.size), dtype=float)
             self.has_displacement_function = True
-            self.displacement_function = displacement
+            self._displacement_function = displacement
         else:
             self.has_displacement_function = False
             self.displacement = displacement
@@ -141,6 +141,36 @@ cdef class Map:
 
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
                 raise RuntimeError("2D amplitude data and x/y vector shape do not match")
+
+    def update(self, weight_spot_size:float=None, model=None):
+        """If the displacement or ampltiude data for this map is
+        defined by some callable function you will need to call this
+        update method before accessing its data. If the functions
+        rely on Model parameter values you will also need to provide
+        a Model to evaluate the map with. If automatic tilt or curvature
+        removal is used you will also have to specify the spot size to
+        use as a weighting.
+        """
+        # Update the displacements and amplitudes if they are set by
+        # a callable function, which may or may not be changing, we do
+        # not know currently
+        if self.has_displacement_function:
+            self.displacement[:, :] = self._displacement_function(self, model)
+            # if we have a callable for the displacement, we need to remove
+            # any curvature and tilt as required, as a new map might have been
+            # generated.
+            if self.do_remove_tilts:
+                if weight_spot_size is None:
+                    raise RuntimeError("Weight spot size must be defined to remove tilts")
+                self.remove_tilts(weight_spot_size)
+
+            if self.do_remove_curvatures or self.do_remove_astigmatism:
+                if weight_spot_size is None:
+                    raise RuntimeError("Weight spot size must be defined to remove curvatures")
+                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
+
+        if self.has_amplitude_function:
+            self.amplitude[:, :] = self.amplitude_function(self, model)
 
     def remove_tilts(self, spot_size : float):
         """Removes any tilts from the displacement map data.
@@ -172,7 +202,7 @@ cdef class Map:
         disp -= (yaw * X + pitch * Y)
         return yaw, pitch
 
-    def get_quadratic_terms(self, spot_size : float):
+    def get_quadratic_terms(self, spot_size: float):
         """Returns the spot weighted x and y quadratic terms
         from the displacement map data. For a surface `z` this
         is:
@@ -195,7 +225,7 @@ cdef class Map:
         Parameters
         ----------
         spot_size : float
-            spot size to use for weighting during curvature removal
+            Spot size to use for weighting during curvature removal
 
         Returns
         -------
@@ -265,36 +295,10 @@ cdef class Map:
         complex_map : ndarray
             Complex map array
         """
-        # TODO this can all be made faster using Cython I'm sure
-        # TODO sort out spot size
-        cdef np.ndarray A = np.asarray(self.amplitude)
-        cdef np.ndarray disp = np.asarray(self.displacement)
-
-        # Update the displacements and amplitudes if they are set by
-        # a callable function, which may or may not be changing, we do
-        # not know currently
-        if self.has_displacement_function:
-            disp[:, :] = self.displacement_function(self, model)
-            # if we have a callable for the displacement, we need to remove
-            # any curvature and tilt as required, as a new map might have been
-            # generated.
-            if self.do_remove_tilts:
-                if weight_spot_size is None:
-                    raise RuntimeError("Weight spot size must be defined to remove tilts")
-                self.remove_tilts(weight_spot_size)
-
-            if self.do_remove_curvatures or self.do_remove_astigmatism:
-                if weight_spot_size is None:
-                    raise RuntimeError("Weight spot size must be defined to remove curvatures")
-                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
-
-        if self.has_amplitude_function:
-            A[:, :] = self.amplitude_function(self, model)
-
         # Make new array to write complex map data to and return it for user
         cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
-        np.exp(1j * k * phase_factor * disp, out=z)
-        z *= A
+        np.exp(1j * k * phase_factor * self.displacement, out=z)
+        z *= self.amplitude
         return z
 
 
@@ -546,10 +550,12 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws):
 
     cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
+    # use average spot size
+    cdef double spot_size = 0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
+    _map.update(spot_size, <object>ws.model)
     cdef complex[:, ::1] z = _map.get_z(
         ws.k, ws.phase_factor, <object>ws.model,
-        # use average spot size
-        0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
+        spot_size
     )
     if z.shape[0] != ws.Ny or z.shape[1] != ws.Nx:
         raise RuntimeError(f"Updated map has wrong dimensions. Must be the same dimension as original map ({ws.Ny}, {ws.Nx})")

@@ -16,10 +16,10 @@ cdef class Map:
         np.ndarray R
         np.ndarray displacement # meters
         np.ndarray amplitude # 0 - 1
-        object displacement_function
-        object amplitude_function
 
     cdef:
+        object _displacement_function
+        object _amplitude_function
         bint is_focusing_element
         bint has_displacement_function
         bint has_amplitude_function
