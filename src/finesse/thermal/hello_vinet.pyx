@@ -2,7 +2,7 @@
 Higher order mode thermal effects are not implemented here. Therefore
 all the functions return some axially symmetric data.
 
-Equations all based on:
+Equations all based on :cite:`vinet_liv_rev`:
 
     Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
     Advanced Gravitational Wave Interferometric Detectors"
@@ -445,13 +445,9 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
 
     Notes
     -----
-    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+    This is using equation 3.20 and 3.25 in :cite:`vinet_liv_rev` for :math:`\phi=0`.
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     assert(n_max == 0)
     ns = np.arange(n_max+1)
@@ -492,13 +488,9 @@ def thermal_lenses(data, h):
 
     Notes
     -----
-    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+    This is using equation 3.20 and 3.25 in :cite:`vinet_liv_rev` for :math:`\phi=0`.
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     a = r.max()
@@ -564,13 +556,9 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15
 
     Notes
     -----
-    Solving equation 3.117 and 3.118 in [1]
+    Solving equation 3.117 and 3.118 in :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     assert(n_max == 0)
     ns = np.arange(n_max+1)
@@ -609,13 +597,9 @@ def substrate_thermal_expansion_depth(data, z, h):
 
     Notes
     -----
-    Solving equation 3.117 and 3.118 in [1]
+    Solving equation 3.117 and 3.118 in :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     a = r.max()
@@ -689,13 +673,9 @@ def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15,
 
     Notes
     -----
-    Solving equation 3.121 and 3.122 in [1]
+    Solving equation 3.121 and 3.122 in :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     assert(n_max == 0)
     chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
@@ -729,13 +709,9 @@ def surface_deformation_coating_heating(data, h):
 
     Notes
     -----
-    Solving equation 3.121 and 3.122 in [1]
+    Solving equation 3.121 and 3.122 in :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     a = r.max()
@@ -805,13 +781,9 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.1
 
     Notes
     -----
-    Solving equation 3.165 [1]
+    Solving equation 3.165 :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     assert(n_max == 0)
     # setup up broadcasting with numpy arrays
@@ -848,13 +820,9 @@ def surface_deformation_substrate_heating(data, h):
 
     Notes
     -----
-    Solving equation 3.165 [1]
+    Solving equation 3.165 :cite:`vinet_liv_rev`
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     r, chi, p_n_s, eta_n_s, _, material = data
     r = r[:, np.newaxis]
@@ -914,12 +882,7 @@ def ring_radiator_intensity(r, a, b_c, D_c, P_c):
 
     Notes
     -----
-    Solving equation 4.11 [1]
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
-
+    Solving equation 4.11 :cite:`vinet_liv_rev`
     """
     if (b_c > D_c):
         raise RuntimeError("b_c <= D_c")

@@ -1,6 +1,6 @@
 """Ring heater thermal equations for cylindrical mirrors
 
-Equations all based on:
+Equations all based on :cite:`Ramette:16`:
 
     J. Ramette, M. Kasprzack, A. Brooks, C. Blair,
     H. Wang, and M. Heintze, "Analytical model for ring heater
@@ -143,7 +143,7 @@ cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy):
 
 def substrate_temperature(r, z, a, b, c, h,  material, T_ext=293.15, m_max=10, root_accuracy=1e-12):
     """Computes the substrate temperature distribution per
-    Watt absorbed ring heater power [1].
+    Watt absorbed ring heater power.
 
     Parameters
     ----------
@@ -176,12 +176,7 @@ def substrate_temperature(r, z, a, b, c, h,  material, T_ext=293.15, m_max=10, r
     Notes
     -----
     Typo for A_m terms in manuscript, sin terms are functions of
-    u_m, not v_m.
-
-    .. [1]  J. Ramette, M. Kasprzack, A. Brooks, C. Blair,
-    H. Wang, and M. Heintze, "Analytical model for ring heater
-    thermal compensation in the Advanced Laser Interferometer
-    Gravitational-wave Observatory," Appl. Opt.  55, 2619-2625 (2016).
+    u_m, not v_m. See :cite:`Ramette:16`.
     """
     tau = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
     v_m = zeros_v_m(a, h, tau, m_max, root_accuracy)
@@ -215,7 +210,7 @@ def substrate_temperature(r, z, a, b, c, h,  material, T_ext=293.15, m_max=10, r
 
 def thermal_lens(r, a, b, c, h, material, T_ext=293.15, m_max=10, root_accuracy=1e-12):
     """Computes the substrate thermal lens per
-    Watt absorbed ring heater power [1].
+    Watt absorbed ring heater power.
 
     Parameters
     ----------
@@ -247,12 +242,7 @@ def thermal_lens(r, a, b, c, h, material, T_ext=293.15, m_max=10, root_accuracy=
     Notes
     -----
     Typo for A_m terms in manuscript, sin terms are functions of
-    u_m, not v_m.
-
-    .. [1]  J. Ramette, M. Kasprzack, A. Brooks, C. Blair,
-    H. Wang, and M. Heintze, "Analytical model for ring heater
-    thermal compensation in the Advanced Laser Interferometer
-    Gravitational-wave Observatory," Appl. Opt.  55, 2619-2625 (2016).
+    u_m, not v_m. See :cite:`Ramette:16`.
     """
     tau = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
     u_m = zeros_u_m(a, h, tau, m_max, root_accuracy)

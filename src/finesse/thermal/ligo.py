@@ -20,7 +20,8 @@ def make_LIGO_thermal_surface_map(
 ):
     """This returns a :class:`finesse.knm.maps.Map` object that simulates the thermal
     effects on the surface of a mirror. This is hardcoded for LIGO test masses and uses
-    analytic equations from Hello-Vinet [1] and for the ring heater [2].
+    analytic equations from Hello-Vinet :cite:`vinet_liv_rev` and for the ring heater
+    :cite:`Ramette:16`".
 
     Parameters
     ----------
@@ -69,7 +70,8 @@ def make_LIGO_thermal_surface_map(
     .. rubric:: Aperture
 
     The aperture of the mirror is 0.17m but includes the flat sides
-    of the LIGO test masses at 0.163m.
+    of the LIGO test masses at 0.163m. Beause of this the aperture
+    is set to 0.163m assuming that the optic is not coated beyond this.
 
     .. rubric:: Variables
 
@@ -78,14 +80,6 @@ def make_LIGO_thermal_surface_map(
     names are given when the map is created. The Variables are only queried
     when the simulation is run or the map is calculated. If the name is
     incorrect a ModelAttrException will be raised.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
-    .. [2]  J. Ramette, M. Kasprzack, A. Brooks, C. Blair,
-        H. Wang, and M. Heintze, "Analytical model for ring heater
-        thermal compensation in the Advanced Laser Interferometer
-        Gravitational-wave Observatory," Appl. Opt.  55, 2619-2625 (2016).
     """
     assert isinstance(HR_port.component, finesse.components.Mirror)
     mirror = HR_port.component
@@ -108,7 +102,7 @@ def make_LIGO_thermal_surface_map(
         static = static_surface_offset(X, Y)
         R_static += static
 
-    aperture = circular_aperture(x, y, R_ap)
+    aperture = circular_aperture(x, y, 0.163)
     aperture[abs(X) > 0.163] = 0  # flat sides of test mass
 
     # Ring heater deformation, only needs to be computed once
