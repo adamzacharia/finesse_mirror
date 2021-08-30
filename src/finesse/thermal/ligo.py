@@ -11,9 +11,10 @@ from ..knm.maps import Map
 
 
 def get_name(obj):
+    """Helper function to convert input object from str or Variable to a string."""
     try:
         return obj.name
-    except TypeError:
+    except AttributeError:
         return str(obj)
 
 
