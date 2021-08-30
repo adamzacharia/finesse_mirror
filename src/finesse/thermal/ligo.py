@@ -10,6 +10,13 @@ from . import hello_vinet as hv
 from ..knm.maps import Map
 
 
+def get_name(obj):
+    try:
+        return obj.name
+    except TypeError:
+        return str(obj)
+
+
 def get_thermal_test_mass_params(N_samples):
     R_ap = 0.17  # substrate radius
     h = 0.2  # substrate thickness
@@ -46,10 +53,10 @@ def make_LIGO_thermal_surface_map(
         A 2D function of x and y which returns a static surface
         profile of the mirror. To be used for non-spherial
         polishes or other such effects.
-    P_coat_abs : str
+    P_coat_abs : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element in the model
         that states how much power is absorbed in the coating
-    P_RH : str
+    P_RH : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element in the model
         that states how much power ring heater power is applied.
     include_Rc : bool, optional
@@ -120,11 +127,15 @@ def make_LIGO_thermal_surface_map(
     # wrong slightly towards the edges but seems fine in the central area
     U_z_ring_per_W = W_z_ring_per_W / material.dndT * material.alpha
 
+    P_coat_abs_name = get_name(P_coat_abs)
+    # P_bulk_abs_name = get_name(P_bulk_abs)
+    P_RH_name = get_name(P_RH)
+
     # Make function that update_map will call to recompute itself
     def surface_model(smap, model):
         # get current floating point values for powers
-        P_abs = float(model.reduce_get_attr(P_coat_abs))
-        P_rh = float(model.reduce_get_attr(P_RH))
+        P_abs = float(model.reduce_get_attr(P_coat_abs_name))
+        P_rh = float(model.reduce_get_attr(P_RH_name))
         spot_size = (HR_port.i.qx.w + HR_port.i.qy.w) / 2  # average spot size
         # Inter polate axisymmetric thermal equations to 2D grid
         thermal = np.interp(
@@ -170,15 +181,15 @@ def make_LIGO_thermal_substrate_map(
         test mass
     port : :class:`finesse.components.Port`
         Port of mirror which the HR surface is on
-    P_coat_abs : str
+    P_coat_abs : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element
         in the model that states how much power is absorbed
         in the coating
-    P_bulk_abs : str
+    P_bulk_abs : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element
         in the model that states how much power is absorbed
         through the entire substrate
-    P_RH : str
+    P_RH : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element
         in the model that states how much power ring heater
         power is applied.
@@ -224,12 +235,16 @@ def make_LIGO_thermal_substrate_map(
     # Ring heater deformation, only needs to be computed once
     W_z_ring_per_W = rh.thermal_lens(r, R_ap, b, c, h, material)
 
+    P_coat_abs_name = get_name(P_coat_abs)
+    P_bulk_abs_name = get_name(P_bulk_abs)
+    P_RH_name = get_name(P_RH)
+
     # Make function that update_map will call to recompute itself
     def surface_model(smap, model):
         # get current floating point values for powers
-        P_abs_coat = float(model.reduce_get_attr(P_coat_abs))
-        P_abs_bulk = float(model.reduce_get_attr(P_bulk_abs))
-        P_rh = float(model.reduce_get_attr(P_RH))
+        P_abs_coat = float(model.reduce_get_attr(P_coat_abs_name))
+        P_abs_bulk = float(model.reduce_get_attr(P_bulk_abs_name))
+        P_rh = float(model.reduce_get_attr(P_RH_name))
         spot_size = port.i.qx.w
         W_z_coat_per_W, W_z_bulk_per_W = hv.thermal_lenses_HG00(
             r, R_ap, h, spot_size, material
@@ -241,7 +256,7 @@ def make_LIGO_thermal_substrate_map(
         thermal = np.interp(
             smap.R,
             r,
-            +W_z_coat_per_W * P_abs_coat
+            W_z_coat_per_W * P_abs_coat
             + W_z_bulk_per_W * P_abs_bulk
             + W_z_ring_per_W * P_rh,
         )
