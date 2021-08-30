@@ -20,7 +20,7 @@ from ..cymath.complex cimport complex_t
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
-
+import warnings
 
 cdef class Map:
     """A simple class that stores a uniformly sampled grid of displacements
@@ -142,6 +142,14 @@ cdef class Map:
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
                 raise RuntimeError("2D amplitude data and x/y vector shape do not match")
 
+    @property
+    def dx(self):
+        return self.x[1] - self.x[0]
+
+    @property
+    def dy(self):
+        return self.y[1] - self.y[0]
+
     def update(self, weight_spot_size:float=None, model=None):
         """If the displacement or ampltiude data for this map is
         defined by some callable function you will need to call this
@@ -193,6 +201,9 @@ cdef class Map:
         yaw, pitch : (float, float)
             Removed linear terms
         """
+        if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+
         x = np.asarray(self.x)
         y = np.asarray(self.y)
         disp = np.asarray(self.displacement)
@@ -232,6 +243,9 @@ cdef class Map:
         a, b : (float, float)
             Quadratic terms in x and y
         """
+        if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+
         x = np.asarray(self.x)
         y = np.asarray(self.y)
         disp = np.asarray(self.displacement)
@@ -252,6 +266,9 @@ cdef class Map:
                 * "average" : removes average of x and y curvatures
                 * "astigmatic" : removes astigmatic x and y curvatures
         """
+        if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+
         x = np.asarray(self.x)
         y = np.asarray(self.y)
         disp = np.asarray(self.displacement)
@@ -269,7 +286,7 @@ cdef class Map:
         X, Y = np.meshgrid(x, y)
         disp -= (a * X**2 + b * Y**2)
 
-    def get_z(self, double k, double phase_factor, model=None, weight_spot_size : float = None):
+    def get_z(self, double k, double phase_factor, model=None):
         """Calculates the 2D complex-valued array combining both the amplitude
         and displacement data stored in this map. This returned value is the 2D data
         that is integrated over to computed higher order mode scattering matrices.
@@ -286,9 +303,6 @@ cdef class Map:
             Displacement scaling factor
         model : :class:`finesse.Model`, optional
             Model object to use in calculating the map
-        weight_spot_size : double
-            Beam spot size to use in any weighting calculations
-            for curvature and tilt removal.
 
         Returns
         -------
@@ -414,6 +428,10 @@ def map_scattering_coefficients(
 
     dx = x[1] - x[0]
     dy = y[1] - y[0]
+    w = min((qix.w, qiy.w, qox.w, qoy.w))
+
+    if w/dx < 10 or w/dy < 10:
+        warnings.warn("Spot size vs map resolution is low, increase map resolution or spot size")
 
     # astigmatic = (qix.q != qiy.q) or (qox.q != qoy.q)
     mismatched = (qix.q != qox.q) or (qiy.q != qoy.q)
@@ -554,8 +572,7 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws):
     cdef double spot_size = 0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
     _map.update(spot_size, <object>ws.model)
     cdef complex[:, ::1] z = _map.get_z(
-        ws.k, ws.phase_factor, <object>ws.model,
-        spot_size
+        ws.k, ws.phase_factor, <object>ws.model
     )
     if z.shape[0] != ws.Ny or z.shape[1] != ws.Nx:
         raise RuntimeError(f"Updated map has wrong dimensions. Must be the same dimension as original map ({ws.Ny}, {ws.Nx})")
