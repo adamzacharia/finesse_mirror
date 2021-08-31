@@ -13,7 +13,7 @@ LOGGER = logging.getLogger(__name__)
 from finesse.cymath.homs import HGModes
 
 
-def get_2d_field(modes, amplitudes, qx, qy, x=None, y=None, samples=100, scale=3):
+def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
 
@@ -28,8 +28,9 @@ def get_2d_field(modes, amplitudes, qx, qy, x=None, y=None, samples=100, scale=3
         list or tuple of modes.
     amplitudes : array_like
         Array of complex amplitudes for each mode
-    qx, qy : BeamParam
-        Compex beam parameter object for x and y planes
+    qs : BeamParam or Tuple(BeamParam, BeamParam)
+        Compex beam parameter object for x and y planes.
+        If singular value give, qx = qy.
     x : array_like, optional
         x points
     y : array_like, optional
@@ -48,6 +49,12 @@ def get_2d_field(modes, amplitudes, qx, qy, x=None, y=None, samples=100, scale=3
     field : complex[:, ::1]
         Complex optical field of size samples x samples
     """
+    # Try and extract the q values
+    try:
+        qx, qy = qs
+    except ValueError:
+        qx = qy = qs
+
     HGs = HGModes(qx, qy, np.array(modes).astype(int))
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)
@@ -60,8 +67,7 @@ def get_2d_field(modes, amplitudes, qx, qy, x=None, y=None, samples=100, scale=3
 def plot_field(
     modes,
     amplitudes,
-    qx,
-    qy,
+    qs,
     x=None,
     y=None,
     samples=100,
@@ -84,8 +90,9 @@ def plot_field(
         list or tuple of modes.
     amplitudes : array_like
         Array of complex amplitudes for each mode
-    qx, qy : BeamParam
-        Compex beam parameter object for x and y planes
+    qs : BeamParam or Tuple(BeamParam, BeamParam)
+        Compex beam parameter object for x and y planes.
+        If singular value give, qx = qy.
     samples : int, optional
         Number of sample points to use in x and y
     scale : float, optional
@@ -106,7 +113,7 @@ def plot_field(
     if "shading" not in kwargs:
         kwargs["shading"] = "auto"
     x, y, E = get_2d_field(
-        modes, amplitudes, qx, qy, x=x, y=y, samples=samples, scale=scale
+        modes, amplitudes, qs, x=x, y=y, samples=samples, scale=scale
     )
     p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
     p.set_rasterized(True)
