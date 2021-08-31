@@ -124,14 +124,12 @@ inspect each mode. We should see the usual HG eigenmodes.
     plot_field(
         model.homs,
         sol['c0'].eigvectors[:, 0],
-        model.cavity.source.qx,
-        model.cavity.source.qx
+        model.cavity.source.q
     )
     plot_field(
         model.homs,
         sol['c0'].eigvectors[:, 1],
-        model.cavity.source.qx,
-        model.cavity.source.qx
+        model.cavity.source.q
     )
 
 Adding defects
@@ -177,8 +175,7 @@ Gaussian modes, due to the near circular aperture with the flat edges.
         plot_field(
             model.homs,
             sol_aperture.eigvectors[:, i],
-            model.cavity.source.qx,
-            model.cavity.source.qx
+            model.cavity.source.q
         )
 
 This type of analysis can obviously be expanded to much higher ``maxtem``.
