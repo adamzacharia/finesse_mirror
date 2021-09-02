@@ -520,7 +520,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     )
 
                     if w/map_ws.dx < 10 or w/map_ws.dy < 10:
-                        warnings.warn("Spot size vs map resolution is low, increase map resolution or spot size")
+                        warnings.warn(
+                            f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
+                            f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
+                        )
 
                     # Then update the Un and Um arrays
                     update_U_xy_array(
