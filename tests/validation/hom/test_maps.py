@@ -62,7 +62,7 @@ def test_remove_tilts():
     )
 
     R_ap = 0.4 / 2  # test mass radius
-    x = y = np.linspace(-R_ap, R_ap, 20)
+    x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
         return _map.X * float(model.tilt.value) + _map.Y * float(
