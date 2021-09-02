@@ -11,7 +11,7 @@ from finesse.cymath.complex import ceq
 from finesse.cymath.homs import HGModeWorkspace
 from finesse.symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
-
+from .exceptions import ConvergenceException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -283,6 +283,11 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
     e : ndarray
         optimised HG mode amplitude array, only when `return_field == True`
 
+    Raises
+    ------
+    ConvergenceException
+        If the maximum number of iterations is reached.
+
     Notes
     -----
     The algorithm is fairly simple: assuming an approximatly HG00
@@ -327,7 +332,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
     # Try and extract the q values
     try:
         qx, qy = q
-    except ValueError:
+    except (ValueError, TypeError):
         qx = qy = q
     # Try and get the HG mode indices
     try:
@@ -348,7 +353,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
         e = kmat.data @ e  # new mode vector
         i += 1
         if i > max_iterations:
-            raise RuntimeError("Reached maximum number of iterations")
+            raise ConvergenceException("Reached maximum number of iterations")
     if return_field:
         return qx, qy, e * np.exp(1j * phase)
     else:
@@ -1107,10 +1112,9 @@ class BeamParam:
 
             plt.show()
         """
+        if np.any(M >= 1) or np.any(M < 0):
+            raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
         from numpy import vectorize
-
-        assert M < 1 and M >= 0
-        assert q1.imag > 0
 
         vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
 

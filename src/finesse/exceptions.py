@@ -71,6 +71,12 @@ class BeamTraceException(FinesseException):
     pass
 
 
+class ConvergenceException(FinesseException):
+    """Indicates an algorithm has failed to converge to some requested tolerance."""
+
+    pass
+
+
 class TotalReflectionError(FinesseException):
     """Exception indicating total reflection of a beam at a component when performing
     beam tracing.
