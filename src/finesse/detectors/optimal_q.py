@@ -49,8 +49,14 @@ class OptimalQWorkspace(DetectorWorkspace):
 
     def __output(self, ws):
         E = np.asarray(ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)])
-        qx = ws.oinfo.nodes[0].qx
-        qy = ws.oinfo.nodes[0].qy
+        # Directly accessing the node q doesn't work during
+        # a simulation as they are not updated
+        # qx = ws.oinfo.nodes[0].qx
+        # qy = ws.oinfo.nodes[0].qy
+        # Neither does accessing the last trace
+        # qx = ws.sim.model.last_trace[ws.oinfo.nodes[0]].qx
+        # qy = ws.sim.model.last_trace[ws.oinfo.nodes[0]].qy
+        qx, qy = ws.sim.get_q(ws.oinfo.nodes[0])
         try:
             return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
         except ConvergenceException:
