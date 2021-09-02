@@ -367,7 +367,7 @@ def map_scattering_coefficients(
     Examples
     --------
     Same input and output beam parameter but computing the scattering
-    from some arbitrary map:
+    from some arbitrary map::
 
         import finesse
         from finesse.knm.maps import map_scattering_coefficients
@@ -386,7 +386,7 @@ def map_scattering_coefficients(
         print("HG 00 -> 21", K[0,2,0,1])
 
     Different input and output beam parameters. Here modelling mode mismatch
-    between different beam parameters:
+    between different beam parameters::
 
         qx1 = finesse.BeamParam(w0=1e-3, z=0)
         qy1 = qx1
@@ -481,6 +481,8 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
 
     Examples
     --------
+    Compute KNM matrix from a previously calculated 4-D scattering coefficient array::
+
         import finesse
         from finesse.knm.maps import map_scattering_coefficients, scattering_coefficients_to_KnmMatrix
         import numpy as np
