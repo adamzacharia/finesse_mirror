@@ -3,7 +3,7 @@ import logging
 import numpy as np
 
 import finesse.detectors as fd
-
+from finesse import BeamParam
 from finesse.plotting.tools import add_colorbar
 from finesse.utilities.units import get_SI_value
 
@@ -64,6 +64,38 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     return x, y, (Unm.T * np.array(amplitudes)).T.sum(0)
 
 
+def z_w0_mismatch_contourf(qref, ax=None, N=100, **kwargs):
+    """For a given Matplotlib axis this will produce a mode-mismatch filled contour
+    background. The axes are assumed to be z in the x and w0 in y. Limits are
+    automatically taken from the current axes limits.
+
+    Parameters
+    ----------
+    qref : complex, BeamParam
+        Reference beamparameter to generate contours
+        with respect to.
+    ax : Axes, optional
+        Axes to plot on, if None plt.gca() is called
+    N : int, optional
+        Number of samples in each axis to use
+    **kwargs
+        Values are passed to plt.contourf function.
+    """
+    import matplotlib.pyplot as plt
+
+    if ax is None:
+        ax = plt.gca()
+    X, Y = np.meshgrid(
+        np.linspace(*ax.get_xlim(), N),
+        np.linspace(*ax.get_ylim(), N),
+    )
+    q = BeamParam(z=X, w0=Y)
+    plt.contourf(X[0, :], Y[:, 0], 100 * BeamParam.mismatch(q, qref), **kwargs)
+    plt.colorbar(label="Mismatch [%]")
+    plt.xlabel("z [m]")
+    plt.ylabel("w0 [m]")
+
+
 def plot_field(
     modes,
     amplitudes,
@@ -93,6 +125,8 @@ def plot_field(
     qs : BeamParam or Tuple(BeamParam, BeamParam)
         Compex beam parameter object for x and y planes.
         If singular value give, qx = qy.
+    x, y : ndarray, optional
+        Specify x and y coordinates to plot beam
     samples : int, optional
         Number of sample points to use in x and y
     scale : float, optional
