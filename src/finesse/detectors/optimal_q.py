@@ -7,6 +7,7 @@ import numpy as np
 from finesse import BeamParam
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
+from finesse.exceptions import ConvergenceException
 from finesse.parameter import float_parameter
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.gaussian import optimise_HG00_q
@@ -50,7 +51,11 @@ class OptimalQWorkspace(DetectorWorkspace):
         E = np.asarray(ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)])
         qx = ws.oinfo.nodes[0].qx
         qy = ws.oinfo.nodes[0].qy
-        return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
+        try:
+            return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
+        except ConvergenceException:
+            q = BeamParam(w0=np.nan, z=np.nan)
+            return np.array([q, q])
 
 
 @float_parameter("f", "Frequency", units="Hz")
@@ -58,8 +63,10 @@ class OptimalQ(Detector):
     """This detector tries to compute an optimal beam parameter for a given optical
     frequency at a some node. It outputs.
 
-    two values per data point, (qx, qy) - the beam parameters
-    in each transverse direction.
+    Output of this detector into an array solution will be a tuple
+    of :class:`.BeamParam` in each transverse direction, (qx, qy).
+    If the optimisation process fails beam parameter objects will
+    NaN values will be returned.
 
     Parameters
     ----------
