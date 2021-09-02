@@ -506,7 +506,10 @@ class BeamParam:
                 self.__q = args[0]
                 self.__symbolic = True
             else:
-                self.__q = complex(args[0])
+                try:
+                    self.__q = complex(args[0])
+                except TypeError:
+                    self.__q = np.array(args[0], dtype=complex)
 
         elif len(kwargs) == 1:
             if "q" in kwargs:
@@ -514,7 +517,10 @@ class BeamParam:
                     self.__q = kwargs["q"]
                     self.__symbolic = True
                 else:
-                    self.__q = complex(kwargs["q"])
+                    try:
+                        self.__q = complex(kwargs["q"])
+                    except TypeError:
+                        self.__q = np.array(kwargs["q"], dtype=complex)
             else:
                 raise ValueError(err_msg)
 
