@@ -52,10 +52,10 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     # Try and extract the q values
     try:
         qx, qy = qs
-    except ValueError:
+    except TypeError:
         qx = qy = qs
 
-    HGs = HGModes(qx, qy, np.array(modes).astype(int))
+    HGs = HGModes((qx, qy), np.array(modes).astype(int))
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)
     if y is None:

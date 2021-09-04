@@ -435,11 +435,11 @@ def map_scattering_coefficients(
 
     # astigmatic = (qix.q != qiy.q) or (qox.q != qoy.q)
     mismatched = (qix.q != qox.q) or (qiy.q != qoy.q)
-    iHGs = HGModes(qix, qiy, modes, reverse_gouy=reverse_gouy)
+    iHGs = HGModes((qix, qiy), modes, reverse_gouy=reverse_gouy)
     Uni, Umi = iHGs.compute_1d_modes(x, y)
 
     if mismatched:
-        oHGs = HGModes(qox, qoy, modes, reverse_gouy=reverse_gouy)
+        oHGs = HGModes((qox, qoy), modes, reverse_gouy=reverse_gouy)
         Uno, Umo = oHGs.compute_1d_modes(x, y)
 
     Nm = max_order + 1

@@ -8,12 +8,17 @@ import numpy as np
 from finesse.config import config_instance
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
-from finesse.cymath.homs import HGModeWorkspace
+from finesse.cymath.homs import HGModeWorkspace, HGModes
 from finesse.symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
 from .exceptions import ConvergenceException
 
 LOGGER = logging.getLogger(__name__)
+
+__all__ = (
+    "HGMode",
+    "HGModes",
+)
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
@@ -410,7 +415,7 @@ def optimise_HG00_q_scipy(
     # Try and extract the q values
     try:
         qx, qy = q
-    except ValueError:
+    except TypeError:
         qx = qy = q
 
     def fun(x):
