@@ -27,7 +27,7 @@ def test_bh_map_tilt_cavity_scan():
     x = np.linspace(-4 * qx.w, 4 * qx.w, 201)
     y = np.linspace(-4 * qy.w, 4 * qy.w, 200)
     X, Y = np.meshgrid(x, y)
-    disp_map = 100e-9 * X + 33e-9 * Y
+    disp_map = -100e-9 * X + -33e-9 * Y
     model.m2.surface_map = Map(x, y, displacement=disp_map)
 
     out_map = model.run()
@@ -68,13 +68,13 @@ def test_prism_tilt():
     X, Y = np.meshgrid(x, y)
     Z = -1e-6 * X
 
-    model.m1.transmission_map = Map(x, y, displacement=Z)
-    model.m2.transmission_map = Map(x, y, displacement=Z)
+    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m2.surface_map = model.m1.surface_map
 
     out_map = model.run()
 
-    model.m1.transmission_map = None
-    model.m2.transmission_map = None
+    model.m1.surface_map = None
+    model.m2.surface_map = None
     model.m1.xbeta = 1e-6
     model.m2.xbeta = 1e-6
 
