@@ -7,7 +7,7 @@ from ..materials import FusedSilica
 from ..utilities.maps import circular_aperture
 from . import ring_heater as rh
 from . import hello_vinet as hv
-from ..knm.maps import Map
+from ..knm import Map
 
 
 def get_name(obj):

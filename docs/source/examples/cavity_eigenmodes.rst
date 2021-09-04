@@ -29,7 +29,7 @@ We start with a simple optical cavity based on an aLIGO arm cavity:
     import numpy as np
     import matplotlib.pyplot as plt
     import finesse
-    from finesse.knm.maps import Map
+    from finesse.knm import Map
     from finesse.utilities.maps import circular_aperture
 
     finesse.init_plotting()
@@ -146,7 +146,7 @@ A value of ``1`` means the beam is left unchanged and ``0`` attenuates it.
 
 .. jupyter-execute::
 
-    from finesse.knm.maps import Map
+    from finesse.knm import Map
     from finesse.utilities.maps import circular_aperture
 
     x = y = np.linspace(-0.17, 0.17, 100)

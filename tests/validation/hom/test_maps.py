@@ -1,6 +1,6 @@
 import numpy as np
 import finesse
-from finesse.knm.maps import Map
+from finesse.knm import Map
 from finesse.utilities.maps import circular_aperture, surface_point_absorber
 
 
