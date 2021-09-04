@@ -152,8 +152,8 @@ A value of ``1`` means the beam is left unchanged and ``0`` attenuates it.
     x = y = np.linspace(-0.17, 0.17, 100)
     ligo_ap = circular_aperture(x, y, 0.17)
     ligo_ap[:, abs(y) >= 0.163] = 0
-    model.m1.reflection_map = Map(x, y, amplitude=ligo_ap)
-    model.m2.reflection_map = Map(x, y, amplitude=ligo_ap)
+    model.m1.surface_map = Map(x, y, amplitude=ligo_ap)
+    model.m2.surface_map = Map(x, y, amplitude=ligo_ap)
     # plot aperture we are applying
     plt.pcolormesh(x, y, ligo_ap, rasterized=True, shading='auto')
     plt.gca().set_aspect('equal')

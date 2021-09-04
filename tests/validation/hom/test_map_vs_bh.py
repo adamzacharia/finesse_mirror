@@ -28,13 +28,13 @@ def test_bh_map_tilt_cavity_scan():
     y = np.linspace(-4 * qy.w, 4 * qy.w, 200)
     X, Y = np.meshgrid(x, y)
     disp_map = 100e-9 * X + 33e-9 * Y
-    model.m2.reflection_map = Map(x, y, displacement=disp_map)
+    model.m2.surface_map = Map(x, y, displacement=disp_map)
 
     out_map = model.run()
 
     # Switch off maps and use BH
-    model.m1.reflection_map = None
-    model.m2.reflection_map = None
+    model.m1.surface_map = None
+    model.m2.surface_map = None
     model.m2.xbeta = 100e-9
     model.m2.ybeta = 33e-9
     out_bh = model.run()

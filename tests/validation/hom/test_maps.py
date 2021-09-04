@@ -40,7 +40,7 @@ def test_changing_map():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m2.phi.is_tunable = True
-    model.m2.reflection_map = etm_map
+    model.m2.surface_map = etm_map
     model.run("xaxis(offset, lin, 0, 0.08, 2, pre_step=update_maps())")
 
 
@@ -72,7 +72,7 @@ def test_remove_tilts():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.reflection_map = Map(x, y, displacement=tilt_map, auto_remove_tilts=True)
+    model.m1.surface_map = Map(x, y, displacement=tilt_map, auto_remove_tilts=True)
 
     out = model.run("xaxis(tilt, log, 1e-12, 1e-6, 10, pre_step=update_maps())")
     # roughly limit to make sure all the tilt is removed
@@ -108,7 +108,7 @@ def test_remove_astigmatism():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.reflection_map = Map(
+    model.m1.surface_map = Map(
         x, y, displacement=tilt_map, auto_remove_astigmatism=True
     )
 
@@ -146,9 +146,7 @@ def test_remove_curvatures():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.reflection_map = Map(
-        x, y, displacement=tilt_map, auto_remove_curvatures=True
-    )
+    model.m1.surface_map = Map(x, y, displacement=tilt_map, auto_remove_curvatures=True)
 
     out = model.run("xaxis(tilt, log, 1e-12, 1e-6, 10, pre_step=update_maps())")
     # roughly limit to make sure all the tilt is removed
