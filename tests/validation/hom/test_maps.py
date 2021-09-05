@@ -1,7 +1,12 @@
 import numpy as np
 import finesse
-from finesse.knm import Map
 from finesse.utilities.maps import circular_aperture, surface_point_absorber
+from finesse.knm.maps import (
+    Map,
+    map_scattering_coefficients,
+    scattering_coefficients_to_KnmMatrix,
+)
+from finesse.knm.tools import make_bayerhelms_matrix
 
 
 def test_changing_map():
@@ -152,3 +157,45 @@ def test_remove_curvatures():
     # roughly limit to make sure all the tilt is removed
     assert np.all(abs(out["a"]) < 1e-13)
     assert np.all(abs(out["b"]) < 1e-13)
+
+
+def test_reverse_gouy():
+    """curved beam reflected from a flat tilted mirror, check that BH and maps calculate
+    same output with reverse gouy."""
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    m m1 R=1 T=0
+    link(l1, m1)
+    fd Er m1.p1.o 0
+
+    modes(maxtem=1)
+    gauss g1 m1.p1.i w=10e-3 Rc=3000
+    """
+    )
+    model.beam_trace()
+    qx1, qy1 = model.m1.p1.i.q
+    qx2, qy2 = -np.conj(model.m1.p1.i.q)
+    Kbh = make_bayerhelms_matrix(
+        qx1, qx2, qy1, qy2, 2e-6, 0, select=model.homs, reverse_gouy=True
+    )
+
+    x = np.linspace(-0.04, 0.04, 201)
+    y = np.linspace(-0.04, 0.04, 201)
+    X, Y = np.meshgrid(x, y)
+    Z = -1e-6 * X
+    smap = Map(x, y, displacement=Z)
+
+    K = map_scattering_coefficients(
+        (qx1, qy1, qx2, qy2),
+        model.modes_setting["maxtem"],
+        smap.x.copy(),
+        smap.y.copy(),
+        smap.get_z(2 * np.pi / 1064e-9, -2, model),
+        reverse_gouy=True,
+    )
+
+    K_map = scattering_coefficients_to_KnmMatrix(model.homs, K)
+
+    assert abs(Kbh.data - K_map.data).max() < 1e-13
