@@ -167,7 +167,7 @@ cdef void unm_factor_store_recache(
             y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
         )
         if remove_gouy:
-            ufs.ypre_factor_cache[m] *= cexp(-1j*(m)*uws.gouyy)
+            ufs.ypre_factor_cache[m] *= cexp(-1j*(0.5+m)*uws.gouyy)
 
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
