@@ -339,7 +339,7 @@ cdef class Map:
         cdef np.ndarray z = np.empty((self.y.size, self.x.size), dtype=complex)
         # use usual definition of exp(-ikz) then users of this function have to
         # map from this to whatever coordinate systems they are using
-        np.exp(1j * k * phase_factor * self.displacement, out=z)
+        np.exp(-1j * k * phase_factor * self.displacement, out=z)
         z *= self.amplitude
         return z
 
