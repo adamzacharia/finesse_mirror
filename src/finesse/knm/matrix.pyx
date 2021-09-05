@@ -520,10 +520,11 @@ def reverse_gouy_phases(
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
 
-    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the Gouy phase
-    is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
-    the coupling coefficients are derived using a formula in which the Gouy phase
-    resides in the equation for the spatial profile.
+    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the
+    Gouy phase is added explicitly to the amplitude coefficients in a
+    :class:`.Space` whereas the coupling coefficients are derived using a
+    formula in which the Gouy phase resides in the equation for the spatial
+    profile.
     """
     c_reverse_gouy_phases(
         x_gouy1, y_gouy1,
@@ -548,10 +549,11 @@ cdef void c_reverse_gouy_phases(
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
 
-    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the Gouy phase
-    is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
-    the coupling coefficients are derived using a formula in which the Gouy phase
-    resides in the equation for the spatial profile.
+    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the
+    Gouy phase is added explicitly to the amplitude coefficients in a
+    :class:`.Space` whereas the coupling coefficients are derived using a
+    formula in which the Gouy phase resides in the equation for the spatial
+    profile.
     """
     cdef:
         Py_ssize_t i, j

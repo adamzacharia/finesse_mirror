@@ -24,6 +24,7 @@ from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
 import warnings
 
+
 cdef class Map:
     """A simple class that stores a uniformly sampled grid of displacements and
     amplitude variations over some 2D space.
