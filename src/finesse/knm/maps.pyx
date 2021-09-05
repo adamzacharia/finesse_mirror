@@ -617,7 +617,7 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws):
     cdef Map _map = <Map>ws.map_obj
     # use average spot size
     cdef double spot_size = 0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
-    _map.update(spot_size, <object>ws.model)
+    _map.update(<object>ws.model, spot_size)
     cdef complex[:, ::1] z = _map.get_z(
         ws.k, ws.phase_factor, <object>ws.model
     )
