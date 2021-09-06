@@ -1,9 +1,9 @@
 import numpy as np
 import finesse
-from finesse.knm.maps import Map
+from finesse.knm import Map
 
 
-def test_bh_map_tilt():
+def test_bh_map_tilt_cavity_scan():
     model = finesse.Model()
     model.parse(
         """
@@ -27,14 +27,14 @@ def test_bh_map_tilt():
     x = np.linspace(-4 * qx.w, 4 * qx.w, 201)
     y = np.linspace(-4 * qy.w, 4 * qy.w, 200)
     X, Y = np.meshgrid(x, y)
-    disp_map = 100e-9 * X + 33e-9 * Y
-    model.m2.reflection_map = Map(x, y, displacement=disp_map)
+    disp_map = -100e-9 * X + -33e-9 * Y
+    model.m2.surface_map = Map(x, y, displacement=disp_map)
 
     out_map = model.run()
 
     # Switch off maps and use BH
-    model.m1.reflection_map = None
-    model.m2.reflection_map = None
+    model.m1.surface_map = None
+    model.m2.surface_map = None
     model.m2.xbeta = 100e-9
     model.m2.ybeta = 33e-9
     out_bh = model.run()
@@ -43,3 +43,41 @@ def test_bh_map_tilt():
     assert abs(out_map["A00"] - out_bh["A00"]).max() < 1e-10
     assert abs(out_map["A10"] - out_bh["A10"]).max() < 1e-10
     assert abs(out_map["A01"] - out_bh["A01"]).max() < 1e-10
+
+
+def test_prism_tilt():
+    """Tilt prism to get beam displacement."""
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    m m1 R=0 T=1
+    s sub m1.p2 m2.p1 nr=1.45 L=0.1
+    m m2 R=0 T=1
+    nothing n
+    link(l1, m1)
+    link(m2, 0, n)
+
+    fd Et n.p2.o 0
+
+    modes(maxtem=1)
+    gauss g1 m2.p2.o w=10e-3 Rc=inf
+    """
+    )
+    x = y = np.linspace(-0.05, 0.05, 1000)
+    X, Y = np.meshgrid(x, y)
+    Z = -1e-6 * X
+
+    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m2.surface_map = model.m1.surface_map
+
+    out_map = model.run()
+
+    model.m1.surface_map = None
+    model.m2.surface_map = None
+    model.m1.xbeta = 1e-6
+    model.m2.xbeta = 1e-6
+
+    out_bh = model.run()
+
+    assert abs(out_map["Et"] - out_bh["Et"]).max() < 1e-13

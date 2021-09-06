@@ -3,6 +3,7 @@ cimport cython
 import numpy as np
 cimport numpy as np
 import logging
+import warnings
 
 
 cdef extern from "complex.h" nogil:
@@ -28,6 +29,7 @@ from finesse.knm.bayerhelms cimport (
     fast_compute_refl_knm_matrix_bh,
     fast_compute_trns_knm_matrix_bh,
 )
+from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.knm.matrix cimport knm_loss
 from finesse.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
@@ -509,6 +511,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                             # BH, asalready includes the reflection minus flip
                             not info.is_transmission and not info.use_bh
                         )
+
+                    w = min(
+                        bp_beamsize(&map_ws.q_to.qx),
+                        bp_beamsize(&map_ws.q_to.qy),
+                        bp_beamsize(&map_ws.q_from.qx),
+                        bp_beamsize(&map_ws.q_from.qy),
+                    )
+
+                    if w/map_ws.dx < 10 or w/map_ws.dy < 10:
+                        warnings.warn(
+                            f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
+                            f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
+                        )
+
                     # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,

@@ -71,6 +71,20 @@ class Mirror(Surface):
 
     xbeta, ybeta : float, optional
         Misalignment of the mirror in yaw and pitch in units of radians
+
+    misaligned : bool, optional
+        When True the mirror will be significantly misaligned and
+        assumes any reflected beam is dumped. Transmissions will
+        still occur.
+
+    Attributes
+    ----------
+    Attributes are set via the Python API and not available via KatScript.
+
+    surface_map : :class:`finesse.knm.Map`
+        Decsribes the surface distortion of this mirror component.
+        Coordinate system to the map is right-handed with the postive-z
+        direction as the surface normal on the port 1 side of the mirror.
     """
 
     def __init__(
@@ -161,8 +175,7 @@ class Mirror(Surface):
             (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
         )
 
-        self.reflection_map = None
-        self.transmission_map = None
+        self.surface_map = None
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
@@ -418,8 +431,8 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=-2,
-                    apply_map=self.reflection_map,
-                    map_phase_factor=2 * ws.nr1,
+                    apply_map=self.surface_map,
+                    map_phase_factor=-2 * ws.nr1,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -432,8 +445,8 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=2,
-                    apply_map=self.reflection_map,
-                    map_phase_factor=-2 * ws.nr2,
+                    apply_map=self.surface_map,
+                    map_phase_factor=2 * ws.nr2,
                 )
                 ws.set_knm_info(
                     "P1i_P2o",
@@ -446,8 +459,8 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
-                    apply_map=self.transmission_map,
-                    map_phase_factor=1,  # ws.nr2 - ws.nr1,
+                    apply_map=self.surface_map,
+                    map_phase_factor=-(ws.nr2 - ws.nr1),
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -460,8 +473,8 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
-                    apply_map=self.transmission_map,
-                    map_phase_factor=1,  # ws.nr1 - ws.nr2,
+                    apply_map=self.surface_map,
+                    map_phase_factor=-(ws.nr1 - ws.nr2),
                 )
 
             if sim.signal:

@@ -45,6 +45,7 @@ from finesse.detectors.quantum_noise_detector import (
     QuantumShotNoiseDetectorDemod2,
     GeneralQuantumNoiseDetector,
 )
+from .optimal_q import OptimalQ
 
 
 __all__ = (
@@ -82,4 +83,5 @@ __all__ = (
     "QuantumShotNoiseDetectorDemod1",
     "QuantumShotNoiseDetectorDemod2",
     "GeneralQuantumNoiseDetector",
+    "OptimalQ",
 )

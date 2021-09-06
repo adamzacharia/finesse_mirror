@@ -8,12 +8,17 @@ import numpy as np
 from finesse.config import config_instance
 from finesse.cymath.gaussbeam import transform_q
 from finesse.cymath.complex import ceq
-from finesse.cymath.homs import HGModeWorkspace
+from finesse.cymath.homs import HGModeWorkspace, HGModes
 from finesse.symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
-
+from .exceptions import ConvergenceException
 
 LOGGER = logging.getLogger(__name__)
+
+__all__ = (
+    "HGMode",
+    "HGModes",
+)
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
@@ -254,19 +259,19 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
     return W, S, OL
 
 
-def optimise_HG00_q(
-    e, qx, qy, homs, max_iterations=100, accuracy=1e-9, return_field=False
-):
+def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=False):
     """Computes the optimal complex beam parameter to describe an optical field,
     described by a vector of HG modes. This optimisation assumes that the field to be
     optimised is approximately a HG00 beam shape.
 
     Parameters
     ----------
-    e : ndarray
+    e : array_like
         Array of complex HG mode amplitudes to be optimised
-    qx, qy : [complex | :class:`finesse.BeamParam`]
-        x and y complex beam parameter basis that `e` is in
+    q : [complex | :class:`finesse.BeamParam`] or tuple
+        x and y complex beam parameter basis that `e` is in.
+        If a singular value is given qx=qy, else (qx, qy) should
+        be provided.
     homs : list(tuple(n, m))
         List of HG mode indices for each element in e
     max_iterations : int, optional
@@ -282,6 +287,11 @@ def optimise_HG00_q(
         Optimised beam parameters
     e : ndarray
         optimised HG mode amplitude array, only when `return_field == True`
+
+    Raises
+    ------
+    ConvergenceException
+        If the maximum number of iterations is reached.
 
     Notes
     -----
@@ -318,17 +328,29 @@ def optimise_HG00_q(
     """
     from finesse.knm.tools import make_scatter_matrix
 
+    e = np.array(e, dtype=complex).copy()
+    if np.squeeze(e).ndim != 1:
+        raise RuntimeError("Optical field array should be 1-dimensional")
+    # Remove HG00 phase otherwise this algortim fails to converge
+    phase = np.angle(e[0])
+    e *= np.exp(-1j * phase)
+    # Try and extract the q values
+    try:
+        qx, qy = q
+    except (ValueError, TypeError):
+        qx = qy = q
+    # Try and get the HG mode indices
     try:
         homs = np.asarray(homs)
         hg02_idx = np.where(np.bitwise_and.reduce(homs == np.array((0, 2)), 1))[0][0]
         hg20_idx = np.where(np.bitwise_and.reduce(homs == np.array((2, 0)), 1))[0][0]
     except IndexError:
         raise IndexError("Could not find both the HG20 and HG02 modes in homs vector")
-
+    accuracy *= abs(e[0])  # scale relative to HG00
     i = 0
     while abs(e[hg20_idx]) > accuracy or abs(e[hg02_idx]) > accuracy:
-        qx2 = -4 * e[hg20_idx] * qx.zr / (1j * np.sqrt(2)) + qx
-        qy2 = -4 * e[hg02_idx] * qy.zr / (1j * np.sqrt(2)) + qy
+        qx2 = -4 * e[hg20_idx] / abs(e[0]) * qx.zr / (1j * np.sqrt(2)) + qx
+        qy2 = -4 * e[hg02_idx] / abs(e[0]) * qy.zr / (1j * np.sqrt(2)) + qy
         # Compute the scattering matrix, returning a KnmMatrix object
         kmat = make_scatter_matrix("bayerhelms", qx, qx2, qy, qy2, 0, 0, select=homs)
         qx = qx2  # new q
@@ -336,9 +358,79 @@ def optimise_HG00_q(
         e = kmat.data @ e  # new mode vector
         i += 1
         if i > max_iterations:
-            raise RuntimeError("Reached maximum number of iterations")
+            raise ConvergenceException("Reached maximum number of iterations")
     if return_field:
-        return qx, qy, e
+        return qx, qy, e * np.exp(1j * phase)
+    else:
+        return qx, qy
+
+
+def optimise_HG00_q_scipy(
+    e,
+    q,
+    homs,
+    accuracy=1e-6,
+    return_fit_result=False,
+):
+    """Computes the optimal complex beam parameter to describe an optical field,
+    described by a vector of HG modes. This optimisation assumes that the field to be
+    optimised is approximately a HG00 beam shape.
+
+    The algorithm maximises the amount of HG00 present in a beam by
+    varying the x and y complex beam parameter.
+
+    Parameters
+    ----------
+    e : array_like
+        Array of complex HG mode amplitudes to be optimised
+    q : [complex | :class:`finesse.BeamParam`] or tuple
+        x and y complex beam parameter basis that `e` is in.
+        If a singular value is given qx=qy, else (qx, qy) should
+        be provided.
+    homs : list(tuple(n, m))
+        List of HG mode indices for each element in e
+    accuracy : float, optional
+        level to suppress HG20 and HG02 modes to
+    return_fit_result : bool, optional
+        When True the optimised result from Scipy minimize
+        is returned.
+
+    Returns
+    -------
+    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+        Optimised beam parameters
+    res : Scipy fit result
+        optimised HG mode amplitude array, only when
+        `return_fit_result == True`
+    """
+    from finesse.knm.tools import make_scatter_matrix
+    from scipy.optimize import minimize
+    import finesse
+
+    e = np.array(e, dtype=complex).copy()
+    if np.squeeze(e).ndim != 1:
+        raise RuntimeError("Optical field array should be 1-dimensional")
+    # Remove HG00 phase otherwise this algortim fails to converge
+    e *= np.exp(-1j * np.angle(e[0]))
+    # Try and extract the q values
+    try:
+        qx, qy = q
+    except TypeError:
+        qx = qy = q
+
+    def fun(x):
+        rex, imx, rey, imy = x
+        # Compute the scattering matrix, returning a KnmMatrix object
+        kmat = make_scatter_matrix(
+            "bayerhelms", qx, rex + 1j * imx, qy, rey + 1j * imy, 0, 0, select=homs
+        )
+        return -abs((kmat.data @ e)[0]) ** 2
+
+    res = minimize(fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method="nelder-mead")
+    qx = finesse.BeamParam(q=res.x[0] + 1j * res.x[1])
+    qy = finesse.BeamParam(q=res.x[2] + 1j * res.x[3])
+    if return_fit_result:
+        return qx, qy, res
     else:
         return qx, qy
 
@@ -419,7 +511,10 @@ class BeamParam:
                 self.__q = args[0]
                 self.__symbolic = True
             else:
-                self.__q = complex(args[0])
+                try:
+                    self.__q = complex(args[0])
+                except TypeError:
+                    self.__q = np.array(args[0], dtype=complex)
 
         elif len(kwargs) == 1:
             if "q" in kwargs:
@@ -427,7 +522,10 @@ class BeamParam:
                     self.__q = kwargs["q"]
                     self.__symbolic = True
                 else:
-                    self.__q = complex(kwargs["q"])
+                    try:
+                        self.__q = complex(kwargs["q"])
+                    except TypeError:
+                        self.__q = np.array(kwargs["q"], dtype=complex)
             else:
                 raise ValueError(err_msg)
 
@@ -1025,10 +1123,9 @@ class BeamParam:
 
             plt.show()
         """
+        if np.any(M >= 1) or np.any(M < 0):
+            raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
         from numpy import vectorize
-
-        assert M < 1 and M >= 0
-        assert q1.imag > 0
 
         vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
 

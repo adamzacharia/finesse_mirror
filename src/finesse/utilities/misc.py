@@ -172,27 +172,31 @@ def changed_params(subs: dict):
 
         from finesse.utilities import changed_params
 
-        IFO = finesse.Model()
-        IFO.chain(
-            components.Laser("L0"),
-            components.Mirror("ITM", Rc=-10),
-            components.Space("CAV", L=1),
-            components.Mirror("ETM", Rc=10),
-        )
-        IFO.add(components.Cavity("FP", IFO.ITM.p2))
+        model = finesse.Model()
+        model.parse(```
+        l L0
+        m ITM Rc=-10
+        m ETM Rc=10
+        link(L0, ITM, 1, ETM)
 
-        print(f"Initial FP.g = {IFO.FP.g}")
-        print(f"Initial FP.gouy = {IFO.FP.gouy}\n")
+        cav FP ITM.p2.o
+        ```)
+
+        print(f"Initial FP.g = {model.FP.g}")
+        print(f"Initial FP.gouy = {model.FP.gouy}\n")
 
         # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
-        with changed_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
-            print(f"Temporary FP.g = {IFO.FP.g}")
-            print(f"Temporary FP.gouy = {IFO.FP.gouy}\n")
+        with changed_params({model.ITM.Rcx: -15, model.ETM.Rcy: 9}):
+            print(f"Temporary FP.g = {model.FP.g}")
+            print(f"Temporary FP.gouy = {model.FP.gouy}\n")
 
         # Check that params have been reset by looking at cavity again
-        print(f"Final FP.g = {IFO.FP.g}")
-        print(f"Final FP.gouy = {IFO.FP.gouy}")
+        print(f"Final FP.g = {model.FP.g}")
+        print(f"Final FP.gouy = {model.FP.gouy}")
     """
+    if not isinstance(subs, dict):
+        raise TypeError("subs argument is not of type Dict")
+
     # Get the current values of the parameters being changed
     initial_values = {p: copy.copy(p.value) for p in subs}
     # Set the parameters to their temp values

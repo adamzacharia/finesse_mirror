@@ -29,7 +29,7 @@ We start with a simple optical cavity based on an aLIGO arm cavity:
     import numpy as np
     import matplotlib.pyplot as plt
     import finesse
-    from finesse.knm.maps import Map
+    from finesse.knm import Map
     from finesse.utilities.maps import circular_aperture
 
     finesse.init_plotting()
@@ -124,14 +124,12 @@ inspect each mode. We should see the usual HG eigenmodes.
     plot_field(
         model.homs,
         sol['c0'].eigvectors[:, 0],
-        model.cavity.source.qx,
-        model.cavity.source.qx
+        model.cavity.source.q
     )
     plot_field(
         model.homs,
         sol['c0'].eigvectors[:, 1],
-        model.cavity.source.qx,
-        model.cavity.source.qx
+        model.cavity.source.q
     )
 
 Adding defects
@@ -148,14 +146,14 @@ A value of ``1`` means the beam is left unchanged and ``0`` attenuates it.
 
 .. jupyter-execute::
 
-    from finesse.knm.maps import Map
+    from finesse.knm import Map
     from finesse.utilities.maps import circular_aperture
 
     x = y = np.linspace(-0.17, 0.17, 100)
     ligo_ap = circular_aperture(x, y, 0.17)
     ligo_ap[:, abs(y) >= 0.163] = 0
-    model.m1.reflection_map = Map(x, y, amplitude=ligo_ap)
-    model.m2.reflection_map = Map(x, y, amplitude=ligo_ap)
+    model.m1.surface_map = Map(x, y, amplitude=ligo_ap)
+    model.m2.surface_map = Map(x, y, amplitude=ligo_ap)
     # plot aperture we are applying
     plt.pcolormesh(x, y, ligo_ap, rasterized=True, shading='auto')
     plt.gca().set_aspect('equal')
@@ -177,8 +175,7 @@ Gaussian modes, due to the near circular aperture with the flat edges.
         plot_field(
             model.homs,
             sol_aperture.eigvectors[:, i],
-            model.cavity.source.qx,
-            model.cavity.source.qx
+            model.cavity.source.q
         )
 
 This type of analysis can obviously be expanded to much higher ``maxtem``.
