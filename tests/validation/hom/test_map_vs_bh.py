@@ -1,6 +1,7 @@
 import numpy as np
 import finesse
 from finesse.knm import Map
+import pytest
 
 
 def test_bh_map_tilt_cavity_scan():
@@ -81,3 +82,40 @@ def test_prism_tilt():
     out_bh = model.run()
 
     assert abs(out_map["Et"] - out_bh["Et"]).max() < 1e-13
+
+
+@pytest.mark.parametrize("Rc", [100, -100])
+def test_RoC_in_map(Rc):
+    """A map of R**2/2/Rc should describe the same surface as setting the Rc parameters.
+
+    The map must use the focusing element option so that the full beam propagation is
+    done using the map scattering rather than a mix of BH and map
+    """
+    model = finesse.Model()
+    model.parse(
+        f"""
+    l l1
+    m m1 R=1 T=0 Rc={Rc}
+    l l2
+    link(l1, m1.p1)
+    link(l2, m1.p2)
+
+    fd Er1 m1.p1.o 0
+    fd Er2 m1.p2.o 0
+
+    modes(maxtem=0)
+
+    gauss g1 m1.p1.i w=10e-3 Rc=m1.Rcx
+    """
+    )
+    x = y = np.linspace(-0.05, 0.05, 1000)
+    X, Y = np.meshgrid(x, y)
+    R = np.sqrt(X ** 2 + Y ** 2)
+    Z = R ** 2 / 2 / model.m1.Rc.mean()
+
+    model.m1.surface_map = Map(x, y, displacement=Z, is_focusing_element=True)
+
+    out_map = model.run()
+    # Ensure all power is in HG00
+    assert np.allclose(abs(out_map["Er1"][0]), 1)
+    assert np.allclose(abs(out_map["Er2"][0]), 1)
