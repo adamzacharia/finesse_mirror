@@ -34,35 +34,35 @@ results.
 126. `Controlling and Calibrating Interferometric Gravitational Wave Detectors`,
      Craig Cahillane, 2021 PhD Thesis
 
-125. `Implications of the quantum noise target for the Einstein Telescope infrastructure design`
-     Jones, Philip and Zhang, Teng and Miao, Haixing and Freise, Andreas, PRD 2020
-
-124. `Higher-order Hermite-Gauss modes as a robust flat beam in interferometric gravitational wave detectors`,
-     Tao, Liu and Green, Anna and Fulda, Paul, PRD, 2020
-
-123. `Increased sensitivity of higher-order laser beams to mode mismatches`,
-     A. W. Jones and A. Freise, Opt. Lett. 45, 5876-5878 (2020)
-
-122. `Polarization-sensitive transfer matrix modeling for displacement measuring interferometry`,
-     Angus Bridges, Andrew Yacoot, Thomas Kissinger, and Ralph P. Tatam Appl. Opt. 59, 7694-7704 (2020)
-
-121. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
+125. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
      A.A. Ciobanu, D.D. Brown, P.J. Veitch, D.J. Ottaway (2021)
 
-120. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
+124. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
      J.W. Richardson, S. Pandey, E. Bytyqi, T. Edo and R.X. Adhikari (2021)
 
-119. `Two-Carrier Scheme: Evading the 3 dB Quantum Penalty of Heterodyne Readout in Gravitational-Wave Detectors
+123. `Two-Carrier Scheme: Evading the 3 dB Quantum Penalty of Heterodyne Readout in Gravitational-Wave Detectors
      <https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.126.221301>`__, 
      T. Zhang, P. Jones, J. Smetana, H. Miao, D. Martynov, A. Freise, and S. W. Ballmer, Phys. Rev. Lett. 126, 
      221301 (2021)
 
-118. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
+122. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
      Aidan F. Brooks et al. (2021)
 
-117. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
+121. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
      <https://arxiv.org/abs/2008.04957>`__,  S. M. Vermeulen, L. Aiello, A. Ejlli, W. L. Griffiths, 
      A. L. James, K. L. Dooley, H. Grote (2021)
+
+120. `Implications of the quantum noise target for the Einstein Telescope infrastructure design`
+     Jones, Philip and Zhang, Teng and Miao, Haixing and Freise, Andreas, PRD 2020
+
+119. `Higher-order Hermite-Gauss modes as a robust flat beam in interferometric gravitational wave detectors`,
+     Tao, Liu and Green, Anna and Fulda, Paul, PRD, 2020
+
+118. `Increased sensitivity of higher-order laser beams to mode mismatches`,
+     A. W. Jones and A. Freise, Opt. Lett. 45, 5876-5878 (2020)
+
+117. `Polarization-sensitive transfer matrix modeling for displacement measuring interferometry`,
+     Angus Bridges, Andrew Yacoot, Thomas Kissinger, and Ralph P. Tatam Appl. Opt. 59, 7694-7704 (2020)
 
 116. `Temperature Control for an Intra-Mirror Etalon in Interferometric Gravitational Wave Detector Fabry–Perot 
      Cavities <https://doi.org/10.3390/galaxies8040080>`__, J. Brooks, M. Mantovani, A. Allocca, 
