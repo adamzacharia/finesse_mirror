@@ -173,14 +173,14 @@ def changed_params(subs: dict):
         from finesse.utilities import changed_params
 
         model = finesse.Model()
-        model.parse(```
+        model.parse('''
         l L0
         m ITM Rc=-10
         m ETM Rc=10
         link(L0, ITM, 1, ETM)
 
         cav FP ITM.p2.o
-        ```)
+        ''')
 
         print(f"Initial FP.g = {model.FP.g}")
         print(f"Initial FP.gouy = {model.FP.gouy}\n")
