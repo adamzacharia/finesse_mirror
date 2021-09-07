@@ -159,11 +159,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = None,
         Map apply_map = None,
         double map_phase_factor = 1,
+        bint map_fliplr = False
     ):
-        """Python facing method to set how Knm calculations should be handled for a
-        particular connection. When the workspace is being created this should be called if modal
-        simualtions are being used. This then sets which ABCD matricies to use, various parameters
-        required, and whether the connection is a transmission or reflection.
+        """
+        Python facing method to set how Knm calculations should be handled for a
+        particular connection. When the workspace is being created this should be called
+        if modal simualtions are being used. This then sets which ABCD matricies to use,
+        various parameters required, and whether the connection is a transmission or
+        reflection.
 
         This method should only be called once with the required settings. Calling it
         again will rewrite settings for this connection.
@@ -192,6 +195,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         apply_map : Map
             When set this will apply the map object to this connection
+
+        map_fliplr : bool
+            When True the map is flipped left-to-right when computing the scattering
+            coefficients
         """
         cdef:
             KnmInfo *conn
@@ -223,6 +230,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+            conn.map_fliplr = map_fliplr
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -474,10 +482,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             Py_ssize_t j
             int n1, m1, n2, m2
             bint updated
+            bint flip
+            bint is_reflection
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             updated = False # whether the knm has been updated or not
+            is_reflection = not info.is_transmission
 
             if info.use_bh and (knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y)):
                 info.bhelms_mtx_func(
@@ -494,22 +505,28 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 map_ws = &info.map_ws
                 map_q_changed = False
                 if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    # need to recalculate a bunch of cached terms if the q values
-                    # are changing
+                    # Determine if we need to flip the x modes. This happens when
+                    # a reflection occurs or the map itself has to flipped, e.g.
+                    # when it is viewed from an opposite side. If both happen
+                    # then we cancel out the flip, so XOR is used.
+                    flip = info.map_fliplr ^ is_reflection
+                    # we don't actually flip the map here, we just flip the modes relative
+                    # to the map
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
                             True, # remove Gouy
-                            False, # no phase flip for odd x modes on input
+                            flip,
                         )
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
+
                         unm_factor_store_recache(
-                            map_ws.unm_o_factor_ws, map_ws.uows, True,
-                            # flip output odd x modes on reflection unless using
-                            # BH, asalready includes the reflection minus flip
-                            not info.is_transmission and not info.use_bh
+                            map_ws.unm_o_factor_ws,
+                            map_ws.uows,
+                            True, # remove Gouy
+                            flip
                         )
 
                     w = min(

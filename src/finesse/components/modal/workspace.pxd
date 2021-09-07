@@ -50,6 +50,7 @@ cdef struct KnmInfo:
     # Map info
     knm_map_workspace map_ws
     bint use_map
+    bint map_fliplr
     double map_phase_factor
     DenseZMatrix *map_mtx # where to store map calculations
 
@@ -86,4 +87,5 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = ?,
         Map apply_map = ?,
         double map_phase_factor = ?,
+        bint map_fliplr = ?
     )
