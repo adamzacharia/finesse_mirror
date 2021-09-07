@@ -85,8 +85,8 @@ def test_tilt_mirror_map_reflection():
     # negative x and y on port 1 side
     # on port 2 side, spot should move in negative x but in positive y
     # directionality tested in BH coordinate tests.
-    assert np.allclose(out_map["Er1"], out_bh["Er1"], rtol=1e-14, atol=1e-14)
-    assert np.allclose(out_map["Er2"], out_bh["Er2"], rtol=1e-14, atol=1e-14)
+    assert np.allclose(out_map["Er1"], out_bh["Er1"], atol=1e-12, rtol=1e-12)
+    assert np.allclose(out_map["Er2"], out_bh["Er2"], atol=1e-12, rtol=1e-12)
 
 
 def test_mirror_prism_tilt():
@@ -131,8 +131,8 @@ def test_mirror_prism_tilt():
     model.m2.ybeta = 0.3e-6
 
     out_bh = model.run()
-    assert np.allclose(out_map["Et1"], out_bh["Et1"], atol=1e-14, rtol=1e-14)
-    assert np.allclose(out_map["Et2"], out_bh["Et2"], atol=1e-14, rtol=1e-14)
+    assert np.allclose(out_map["Et1"], out_bh["Et1"], atol=1e-12, rtol=1e-12)
+    assert np.allclose(out_map["Et2"], out_bh["Et2"], atol=1e-12, rtol=1e-12)
 
 
 @pytest.mark.parametrize("Rcx", [100, -100])
@@ -168,5 +168,5 @@ def test_mirror_RoC_in_map(Rcx, Rcy):
 
     out_map = model.run()
     # Ensure all power is in HG00
-    assert np.allclose(abs(out_map["Er1"][0]), 1)
-    assert np.allclose(abs(out_map["Er2"][0]), 1)
+    assert np.allclose(abs(out_map["Er1"][0]), 1, atol=1e-12, rtol=1e-12)
+    assert np.allclose(abs(out_map["Er2"][0]), 1, atol=1e-12, rtol=1e-12)
