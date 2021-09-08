@@ -493,22 +493,20 @@ cdef void c_zero_tem00_phase(
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cdef void c_flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
+    DenseZMatrix *mat,
+    const int[:, ::1] homs
 ) nogil:
     """Flips the sign of all odd couplings in the sagittal plane."""
     cdef:
         Py_ssize_t i, j
         int n2
-        Py_ssize_t N = knm_mat.shape[0]
+        Py_ssize_t N = mat.size1
 
     for i in range(N):
         for j in range(N):
             n2 = homs[j][0]
-
             if msign(n2) == -1:
-                out[j][i] = -knm_mat[j][i]
+                mat.ptr[j*mat.stride1 + i*mat.stride2] *= -1
 
 
 def reverse_gouy_phases(

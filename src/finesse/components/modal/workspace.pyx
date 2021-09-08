@@ -30,7 +30,7 @@ from finesse.knm.bayerhelms cimport (
     fast_compute_trns_knm_matrix_bh,
 )
 from finesse.cymath.gaussbeam cimport bp_beamsize
-from finesse.knm.matrix cimport knm_loss
+from finesse.knm.matrix cimport knm_loss, c_flip_odd_horizontal
 from finesse.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
 from finesse.components.general import NodeType, NoiseType
@@ -505,28 +505,22 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 map_ws = &info.map_ws
                 map_q_changed = False
                 if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    # Determine if we need to flip the x modes. This happens when
-                    # a reflection occurs or the map itself has to flipped, e.g.
-                    # when it is viewed from an opposite side. If both happen
-                    # then we cancel out the flip, so XOR is used.
-                    flip = info.map_fliplr ^ is_reflection
-                    # we don't actually flip the map here, we just flip the modes relative
-                    # to the map
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
                             True, # remove Gouy
-                            flip,
+                            # we don't actually flip the map here, we just
+                            # flip the modes relative to the map
+                            info.map_fliplr,
                         )
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
-
                         unm_factor_store_recache(
                             map_ws.unm_o_factor_ws,
                             map_ws.uows,
-                            True, # remove Gouy
-                            flip
+                            True,
+                            info.map_fliplr
                         )
 
                     w = min(
@@ -610,6 +604,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
                     zscal(&N, &alpha, info.knm_mtx.ptr, &inc)
+
+                if is_reflection:
+                    # if we're doing a reflection we need to apply the
+                    # parity operator
+                    c_flip_odd_horizontal(
+                        info.knm_mtx,
+                        self.sim.model_data.homs_view
+                    )
 
                 # Note: no need for reversing gouy here compared to
                 # Finesse v2. The BH and map calculations do that

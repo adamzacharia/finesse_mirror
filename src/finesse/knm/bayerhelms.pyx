@@ -400,10 +400,7 @@ cdef void fast_compute_refl_knm_matrix_bh(
                 kws_x.gouy2, kws_y.gouy2,
                 coeff, n1, m1, n2, m2
             )
-            # Flip sign of odd-order tangential modes
-            coeff_y_refl = msign(n2) * coeff_rg
-
-            out[j*Nhoms + i] = coeff_y_refl
+            out[j*Nhoms + i] = coeff_rg
 
 cdef void fast_compute_trns_knm_matrix_bh(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
@@ -495,10 +492,7 @@ cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
             )
             # Rotate the coefficient by the negative phase of k0000
             coeff_rotate = crotate2(coeff_rg, cph, sph)
-            # Flip sign of odd-order tangential modes
-            coeff_y_refl = msign(n2) * coeff_rotate
-
-            out[j*Nhoms + i] = coeff_y_refl
+            out[j*Nhoms + i] = coeff_rotate
 
 cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
