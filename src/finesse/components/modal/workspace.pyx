@@ -25,10 +25,7 @@ from finesse.knm cimport (
     knm_bh_ws_recompute,
     knm_bh_ws_recompute_misalignment,
 )
-from finesse.knm.bayerhelms cimport (
-    fast_compute_refl_knm_matrix_bh,
-    fast_compute_trns_knm_matrix_bh,
-)
+from finesse.knm.bayerhelms cimport fast_compute_knm_matrix_bh
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.knm.matrix cimport knm_loss, c_flip_odd_horizontal
 from finesse.cmatrix cimport SubCCSView
@@ -227,6 +224,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
         conn.use_bh = True
+        conn.bhelms_mtx_func = fast_compute_knm_matrix_bh
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
@@ -245,15 +243,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
-
-        # Set the appropriate scatter matrix function to use based on
-        # whether this is a transmission or reflection coupling, and
-        # also whether the 00->00 coupling coefficient should have
-        # zeroed phase (i.e. zero_K00 config flag)
-        if conn.is_transmission:
-            conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
-        else:
-            conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
