@@ -41,7 +41,7 @@ def test_changing_map():
         )
 
     itm_map = Map(x, y, amplitude=circular_aperture(x, y, R_ap))
-    etm_map = Map(x, y, amplitude=itm_map.amplitude, displacement=pabs_map)
+    etm_map = Map(x, y, amplitude=itm_map.amplitude, opd=pabs_map)
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m2.phi.is_tunable = True
@@ -77,7 +77,7 @@ def test_remove_tilts():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.surface_map = Map(x, y, displacement=tilt_map, auto_remove_tilts=True)
+    model.m1.surface_map = Map(x, y, opd=tilt_map, auto_remove_tilts=True)
 
     out = model.run("xaxis(tilt, log, 1e-12, 1e-6, 10, pre_step=update_maps())")
     # roughly limit to make sure all the tilt is removed
@@ -113,9 +113,7 @@ def test_remove_astigmatism():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.surface_map = Map(
-        x, y, displacement=tilt_map, auto_remove_astigmatism=True
-    )
+    model.m1.surface_map = Map(x, y, opd=tilt_map, auto_remove_astigmatism=True)
 
     out = model.run("xaxis(tilt, log, 1e-12, 1e-6, 10, pre_step=update_maps())")
     # roughly limit to make sure all the tilt is removed
@@ -151,7 +149,7 @@ def test_remove_curvatures():
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
     model.m1.phi.is_tunable = True
-    model.m1.surface_map = Map(x, y, displacement=tilt_map, auto_remove_curvatures=True)
+    model.m1.surface_map = Map(x, y, opd=tilt_map, auto_remove_curvatures=True)
 
     out = model.run("xaxis(tilt, log, 1e-12, 1e-6, 10, pre_step=update_maps())")
     # roughly limit to make sure all the tilt is removed
@@ -185,7 +183,7 @@ def test_reverse_gouy():
     y = np.linspace(-0.04, 0.04, 201)
     X, Y = np.meshgrid(x, y)
     Z = -1e-6 * X
-    smap = Map(x, y, displacement=Z)
+    smap = Map(x, y, opd=Z)
 
     K = map_scattering_coefficients(
         (qx1, qy1, qx2, qy2),

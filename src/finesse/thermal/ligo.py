@@ -158,7 +158,7 @@ def make_LIGO_thermal_surface_map(
         x,
         y,
         amplitude=aperture,
-        displacement=surface_model,
+        opd=surface_model,
         # RoC of mirror is inclued in the map
         is_focusing_element=include_Rc,
     )
@@ -267,7 +267,7 @@ def make_LIGO_thermal_substrate_map(
         x,
         y,
         amplitude=aperture,
-        displacement=surface_model,
+        opd=surface_model,
         # RoC of mirror is inclued in the map
         is_focusing_element=True,
     )

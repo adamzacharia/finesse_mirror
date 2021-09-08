@@ -34,7 +34,7 @@ def test_tilt_mirror_bh_map_tilt_cavity_scan():
     # postive yaw is negative X
     # postive pitch is positive Y
     disp_map = -100e-9 * X + 33e-9 * Y
-    model.m2.surface_map = Map(x, y, displacement=disp_map)
+    model.m2.surface_map = Map(x, y, opd=disp_map)
 
     out_map = model.run()
 
@@ -74,7 +74,7 @@ def test_tilt_mirror_map_reflection():
     # yawing surface means surface moves in -z direction in +x
     Z = -1e-6 * X + 0.3e-6 * Y
 
-    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m1.surface_map = Map(x, y, opd=Z)
     out_map = model.run()
 
     model.m1.surface_map = None
@@ -118,7 +118,7 @@ def test_mirror_prism_tilt():
     X, Y = np.meshgrid(x, y)
     Z = -1e-6 * X + 0.3e-6 * Y
 
-    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m1.surface_map = Map(x, y, opd=Z)
     model.m2.surface_map = model.m1.surface_map
 
     out_map = model.run()
@@ -164,7 +164,7 @@ def test_mirror_RoC_in_map(Rcx, Rcy):
     X, Y = np.meshgrid(x, y)
     Z = X ** 2 / 2 / model.m1.Rcx.value + Y ** 2 / 2 / model.m1.Rcy.value
 
-    model.m1.surface_map = Map(x, y, displacement=Z, is_focusing_element=True)
+    model.m1.surface_map = Map(x, y, opd=Z, is_focusing_element=True)
 
     out_map = model.run()
     # Ensure all power is in HG00
@@ -197,7 +197,7 @@ def test_mirror_map_bh_tilt_cancel():
     # yawing surface means surface moves in -z direction in +x
     Z = -1e-6 * X + 1e-6 * Y
 
-    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m1.surface_map = Map(x, y, opd=Z)
     model.m1.xbeta = -1e-6
     model.m1.ybeta = -1e-6
     out = model.run()
