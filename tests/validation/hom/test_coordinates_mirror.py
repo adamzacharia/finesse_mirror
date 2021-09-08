@@ -1,15 +1,15 @@
 import pytest
 import finesse
 import numpy as np
+from finesse.knm.bayerhelms import make_bayerhelms_matrix
 
 
 def test_mirror_pitch_yaw_mode_content():
-    """
-    This reflects a perfectly aligned beam from a mirror.
-    The beam has a waist at the mirror. The mirror is misaligned
-    by a positive pitch/yaw. As we have right-handed coordinates
-    for the components, this means the beam is deflected in a
-    negative direction in x/y. Or this means that the 10/01 mode
+    """This reflects a perfectly aligned beam from a mirror.
+
+    The beam has a waist at the mirror. The mirror is misaligned by a positive
+    pitch/yaw. As we have right-handed coordinates for the components, this means the
+    beam is deflected in a negative direction in x/y. Or this means that the 10/01 mode
     content has a negative sign.
     """
     IFO = finesse.Model()
@@ -392,3 +392,87 @@ def test_tilted_beam_incident_on_normal_plate():
     assert abs(delta3 - (gamma2 * 0.1)) < 1e-14
     # angle going in should be angle going out
     assert abs(gamma1 - gamma4) < 1e-14
+
+
+def test_misaligned_input_beam_x_flip_coord():
+    """For a misaligned incident beam the reflected field should be flipped LR, or have
+    the odd modes with negative sign."""
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    m m1 R=1 T=0
+    l l2 P=1
+    link(l1, 1000, m1, 1000, l2)
+    fd Ei1 m1.p1.i 0
+    fd Er1 m1.p1.o 0
+    fd Ei2 m1.p2.i 0
+    fd Er2 m1.p2.o 0
+    modes(x, maxtem=1)
+    gauss g1 m1.p1.i w0=1e-3 z=0
+    """
+    )
+    model.beam_trace()
+    model.m1.Rc = model.m1.p1.i.qx.Rc
+    E = np.zeros(len(model.homs), dtype=complex)
+    E[0] = 1
+    K = make_bayerhelms_matrix(
+        model.m1.p1.o.qx,
+        model.m1.p1.o.qx,
+        model.m1.p1.o.qy,
+        model.m1.p1.o.qy,
+        1e-6,
+        0,
+        select=model.homs,
+    )
+    E = K.data @ E
+    model.l1.set_output_field(E, model.homs)
+    model.l1.add_gouy_phase = False
+    model.m1.xbeta = 0
+    out = model.run()
+
+    assert np.allclose(out["Ei1"][1], -out["Er1"][1], atol=1e-13, rtol=0)
+    assert np.allclose(out["Ei2"][1], -out["Er2"][1], atol=1e-13, rtol=0)
+
+
+def test_misalgined_input_beam_correction():
+    """For a misaligned input beam the mirror is tilted such that the reflected beam is
+    now aligned to the optical axis."""
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    m m1 R=1 T=0
+    l l2 P=1
+    link(l1, 1000, m1, 1000, l2)
+    fd Ei1 m1.p1.i 0
+    fd Er1 m1.p1.o 0
+    fd Ei2 m1.p2.i 0
+    fd Er2 m1.p2.o 0
+    modes(x, maxtem=2)
+    gauss g1 m1.p1.i w0=1e-3 z=0
+    """
+    )
+    model.beam_trace()
+    model.m1.Rc = model.m1.p1.i.qx.Rc
+    E = np.zeros(len(model.homs), dtype=complex)
+    E[0] = 1
+    K = make_bayerhelms_matrix(
+        model.m1.p1.o.qx,
+        model.m1.p1.o.qx,
+        model.m1.p1.o.qy,
+        model.m1.p1.o.qy,
+        1e-6,
+        0,
+        select=model.homs,
+    )
+    E = K.data @ E
+    model.l1.set_output_field(E, model.homs)
+    model.l1.add_gouy_phase = True
+    model.l2.set_output_field(E, model.homs)
+    model.l2.add_gouy_phase = True
+    model.m1.xbeta = -1e-6 / 2
+    out = model.run()
+
+    assert np.allclose(out["Er1"][0], 1, atol=1e-14, rtol=0)
+    assert np.allclose(out["Er2"][0], 1, atol=1e-14, rtol=0)
