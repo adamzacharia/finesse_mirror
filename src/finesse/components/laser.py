@@ -39,6 +39,15 @@ class Laser(Connector, FrequencyGenerator):
 
     phase : float, optional
         Phase-offset of the laser from the default, defaults to zero.
+
+    Attributes
+    ----------
+    add_gouy_phase : bool
+        When set to True the gouy phase of the current beam parameters values
+        at the laser will be added to the optical field outputs during the
+        simulation. When False, it will not. This can be used with
+        :meth:`.set_output_field` to force a particular optical field output
+        from a laser.
     """
 
     DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
@@ -88,6 +97,7 @@ class Laser(Connector, FrequencyGenerator):
         self.P = P
         self.phase = phase
         self.__power_coeffs = self.DEFAULT_POWER_COEFFS.copy()
+        self.add_gouy_phase = True
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
@@ -169,6 +179,7 @@ class Laser(Connector, FrequencyGenerator):
         ws.node_car_id = sim.carrier.node_id(self.p1.o)
         ws.fsrc_car_idx = -1
 
+        ws.add_gouy_phase = bool(self.add_gouy_phase)
         ws.set_gouy_function(laser_set_gouy)
         # Carrier just fills RHS
         ws.carrier.set_fill_rhs_fn(laser_carrier_fill_rhs)
@@ -243,3 +254,34 @@ class Laser(Connector, FrequencyGenerator):
         # The only connections we have are signal inputs to optical output
         # And all the inputs should generate any output.
         return True
+
+    def set_output_field(self, E, homs):
+        """Set optical field outputted using HOM vector.
+
+        This changes the output power and mode content of the laser to match
+        the requested ``E`` field. If you do not want the Gouy phase due to
+        the current beam parameter values set at the laser to be added to the
+        output, set the ``add_gouy_phase`` attribute of the laser element to
+        ``False``.
+
+        Parameters
+        ----------
+        E : ndarray[dtype=complex]
+            Optical field amplitude
+        homs : arraylike
+            collection of (n,m) values for higher order modes. Typically this is
+            just the ``model.homs`` value. Should match size of ``E``.
+        """
+        E = np.asarray(E, dtype=complex)
+        homs = np.array(homs, dtype=int)
+        if homs.shape[1] != 2:
+            raise ValueError("homs input should be a (N,2) shape")
+        if homs.shape[0] != E.shape[0]:
+            raise ValueError("number of homs should match length of E field")
+        if E.ndim != 1:
+            raise ValueError("E field input is not a 1D array")
+
+        self.power_coeffs.clear()
+        self.P = sum(abs(E) ** 2)
+        for (n, m), a in zip(homs, E):
+            self.tem(n, m, abs(a) ** 2 / self.P.value, np.angle(a, deg=True))

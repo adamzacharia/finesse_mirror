@@ -231,8 +231,10 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     for i in range(ws.sim.model_data.num_HOMs):
         n = ws.sim.model_data.homs_view[i][0]
         m = ws.sim.model_data.homs_view[i][1]
-
-        phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y
-        ws.power_coeffs[i] = crotate(ws.power_coeffs[i], phase - phase00)
+        if ws.add_gouy_phase:
+            phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y - phase00
+        else:
+            phase = 0
+        ws.power_coeffs[i] = crotate(ws.power_coeffs[i], phase)
 
     return 0
