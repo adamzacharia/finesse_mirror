@@ -170,3 +170,37 @@ def test_mirror_RoC_in_map(Rcx, Rcy):
     # Ensure all power is in HG00
     assert np.allclose(abs(out_map["Er1"][0]), 1, atol=1e-12, rtol=1e-12)
     assert np.allclose(abs(out_map["Er2"][0]), 1, atol=1e-12, rtol=1e-12)
+
+
+def test_mirror_map_bh_tilt_cancel():
+    """Put opposite tilt on mirror using maps and BH and it should cancel out.
+
+    Tests Knm merging.
+    """
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    m m1 R=1 T=0
+    l l2
+    link(l1, m1, l2)
+    fd Er1 l1.p1.i 0
+    fd Er2 l2.p1.i 0
+    modes(maxtem=2)
+    gauss g1 m1.p1.i w=10e-3 Rc=inf
+    """
+    )
+    x = y = np.linspace(-0.05, 0.05, 1000)
+    X, Y = np.meshgrid(x, y)
+    # mirror surface has positive z in port 1 surface normal direction
+    # pitching surface means surface moves in +z direction in +y
+    # yawing surface means surface moves in -z direction in +x
+    Z = -1e-6 * X + 1e-6 * Y
+
+    model.m1.surface_map = Map(x, y, displacement=Z)
+    model.m1.xbeta = -1e-6
+    model.m1.ybeta = -1e-6
+    out = model.run()
+    # All power should be back in HG00 mode
+    assert np.allclose(abs(out["Er1"][0]), 1)
+    assert np.allclose(abs(out["Er2"][0]), 1)
