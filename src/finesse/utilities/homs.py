@@ -36,7 +36,7 @@ def make_modes(select=None, maxtem=None):
     Raises
     ------
     ValueError
-        If either of the arguments `select`, `maxtem` are invalid.
+        If either of the arguments `select`, `maxtem` are invalid or non-unique.
 
     See Also
     --------
@@ -80,13 +80,11 @@ def make_modes(select=None, maxtem=None):
         limit = 1 + int(maxtem)
         N = int(limit * (1 + limit) / 2)
         modes = np.zeros(N, dtype=(np.intc, 2))
-
         count = 0
-        for n in range(limit):
-            for m in range(limit):
-                if n + m <= maxtem:
-                    modes[count] = (n, m)
-                    count += 1
+        for i in range(0, limit):
+            for j in range(0, i + 1):
+                modes[count] = (i - j, j)
+                count += 1
 
     elif isinstance(select, str):
         switch = {
@@ -100,7 +98,7 @@ def make_modes(select=None, maxtem=None):
 
         if select.casefold() not in switch:
             msg = f"""
-            Mode argument (= {select}) not recognised as a valid identifier. It must be:
+            Mode arument (= {select}) not recognised as a valid identifier. It must be:
 
     - "even" for generating even modes up to the given maxtem,
     - "odd" for generating odd modes up to the given maxtem,
@@ -148,7 +146,11 @@ def make_modes(select=None, maxtem=None):
                 )
                 raise TypeError(msg)
 
-    return np.unique(modes, axis=0)
+    (_, counts) = np.unique(modes, axis=0, return_counts=True)
+    if np.any(counts > 1):
+        raise ValueError(f"Mode array has non-unique values: {modes}")
+
+    return modes
 
 
 def _make_even_modes(maxtem):
