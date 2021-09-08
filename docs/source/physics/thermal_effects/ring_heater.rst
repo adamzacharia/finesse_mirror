@@ -49,7 +49,7 @@ by the mirror.
 .. jupyter-execute::
 
     Z_rh_per_W = ring_heater.thermal_lens(r, a, b, c, h, material)
-    plt.plot(Z_rh_per_W)
+    plt.plot(r, Z_rh_per_W)
     plt.xlabel("Radius [m]")
     plt.ylabel("OPD [m/W]")
 
