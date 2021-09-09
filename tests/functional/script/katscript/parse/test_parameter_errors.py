@@ -64,7 +64,7 @@ from .....util import dedent_multiline, escape_full
             "   2: m m2\n"
             "-->3: s s1 m1.p1 1 m2.p1\n"
             "                 ^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}",
+            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
             id="space-int-as-port",
         ),
     ),
@@ -130,7 +130,7 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s s1 m1.p1 m2.mech\n"
             "                 ^^^^^^^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}",
+            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
             id="mirror-mech-as-optical-port",
         ),
         # Invalid element name. See #342.
@@ -146,7 +146,7 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s m1.p1 m2.mech\n"
             "        ^^^^^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}",
+            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
             id="element-name",
         ),
     ),
