@@ -79,31 +79,7 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
 ### Below are the functions to be used in the compute_scattering_matrices ###
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
-cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-)
-
-cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-)
-
-cdef void fast_compute_refl_knm_matrix_bh(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-)
-
-cdef void fast_compute_trns_knm_matrix_bh(
+cdef void fast_compute_knm_matrix_bh(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,

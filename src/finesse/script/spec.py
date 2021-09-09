@@ -486,6 +486,7 @@ class KatSpec(BaseSpec):
         _make_element(
             detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
         ),
+        _make_element(detectors.OptimalQ, "optimal_q_detector", short_name="optbp"),
         _make_element(detectors.CCD, "ccd"),
         _make_element(detectors.CCDScanLine, "ccdline"),
         _make_element(detectors.CCDPixel, "ccdpx"),

@@ -87,7 +87,7 @@ Sagittal (y) modes up to maxtem 6:
 Assigning to modes property
 ```````````````````````````
 
-The :meth:`finesse.model.Model.modes` function can be used to set the modes 
+The :meth:`finesse.model.Model.modes` function can be used to set the modes
 more to include more explicitly. A couple of examples are shown below.
 
 Add specific modes to the model via a list of strings:
@@ -119,20 +119,6 @@ with:
     model.modes("even", 2)
     model.include_modes("11")
     print(model.modes())
-
-.. note::
-
-    Mode index uniqueness is guaranteed in a model. If you accidentally (or on purpose
-    to try to break stuff) pass repeated modes to a model, then these repeats will be
-    ignored. For example:
-
-    .. jupyter-execute::
-
-        # deviously try to repeat first two modes...
-        model.modes(["00", "11", "22", "11", "00"])
-        # ... but this is taken care of
-        print(model.modes())
-
 
 A note on specifying mode indices explicitly
 ````````````````````````````````````````````

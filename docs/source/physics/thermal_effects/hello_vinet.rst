@@ -23,7 +23,7 @@ them. A farily comprehensive review article :cite:`vinet_liv_rev` exists
 which summarises the work by Vinet.
 
 Finesse provides some of the Hello-Vinet calculations which
-can all be found in :py:mod:`finesse.cymath.hello_vinet`. In this module
+can all be found in :py:mod:`finesse.thermal.hello_vinet`. In this module
 are functions for computing heating from fundamental HG00 Gaussian beams
 as well as more generic axisymmetric heating irradiance patterns.
 The former functions have a prefix `_HG00`.
@@ -40,7 +40,7 @@ the substrate can be found using the following function:
     import finesse
     import numpy as np
     import matplotlib.pyplot as plt
-    import finesse.cymath.hello_vinet as hv
+    import finesse.thermal.hello_vinet as hv
     from finesse.materials import FusedSilica
     finesse.init_plotting()
 
@@ -88,9 +88,9 @@ is computed with the integral
 
     Z(r) = \frac{dn}{dT} \int T(r,z) dz
 
-The above :meth:`finesse.cymath.hello_vinet.substrate_temperatures_HG00`
+The above :meth:`finesse.thermal.hello_vinet.substrate_temperatures_HG00`
 outputs can be numerically integrated, but
-we can also use the :meth:`finesse.cymath.hello_vinet.thermal_lenses_HG00` method
+we can also use the :meth:`finesse.thermal.hello_vinet.thermal_lenses_HG00` method
 for a direct calculation. Using the same parameters from before we find the
 thermal lens with
 
@@ -165,7 +165,7 @@ Axisymmetric heating profiles
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The functions discussed above also have generic versions which
-also compute the thermal lensing and deformation for axisymmetric
+compute the thermal lensing and deformation for generic axisymmetric
 heating profiles. The first step is to compute the Fourier-Bessel
 expansion of the radial heating profile. With this data you can
 then pass it directly to the Hello-Vinet functions to compute the
@@ -177,7 +177,7 @@ is decomposed:
 .. jupyter-execute::
 
     import finesse.materials
-    import finesse.cymath.hello_vinet as hv
+    import finesse.thermal.hello_vinet as hv
     import numpy as np
     import matplotlib.pyplot as plt
     from scipy.special import eval_hermite

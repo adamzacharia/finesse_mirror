@@ -14,18 +14,18 @@ cdef class Map:
         np.ndarray X
         np.ndarray Y
         np.ndarray R
-        np.ndarray displacement # meters
+        np.ndarray opd # meters
         np.ndarray amplitude # 0 - 1
 
     cdef:
+        object _opd_function
+        object _amplitude_function
         bint is_focusing_element
-        bint has_displacement_function
+        bint has_opd_function
         bint has_amplitude_function
         bint do_remove_tilts
         bint do_remove_curvatures
         bint do_remove_astigmatism
-        object displacement_function
-        object amplitude_function
 
 
 cdef struct knm_map_workspace:
@@ -38,7 +38,7 @@ cdef struct knm_map_workspace:
     NodeBeamParam *q_from
     NodeBeamParam *q_to
     double k # wavenumber to use for phase conversion
-    double phase_factor # Phase factor to apply to displacements
+    double phase_factor # Phase factor to apply to opds
     const double* x # x coordinates
     double dx
     int Nx

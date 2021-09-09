@@ -37,6 +37,7 @@ import finesse.detectors as detectors
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
+    FinesseException,
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
@@ -205,6 +206,7 @@ class Model:
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
+        self.__lock_model_change = False
 
         # Frequency storage.
         self.__frequencies = set()
@@ -842,6 +844,34 @@ class Model:
 
         return ads
 
+    @locked_when_built
+    def add_fd_to_every_node(self, freq=0):
+        """Adds a FieldDetector at every optical node in model at a given frequency
+        The name of each FieldDetector is automatically generated using the following
+        pattern: ``E_<component>_<port>_<node>``
+
+        Parameters
+        ----------
+        f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
+            Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the field detector instances added to the model.
+        """
+        
+        nodes = self.optical_nodes
+        
+        fds = []
+        for node in nodes:
+            fd_name = f"E_{node.full_name.replace('.','_')}"
+            fd = detectors.FieldDetector(fd_name, node, freq)
+            self.add(fd)
+            fds.append(fd)
+            
+        return fds
+
     @property
     def phase_level(self):
         """An integer corresponding to the phase level given to the phase command of a
@@ -1231,6 +1261,44 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
+    @contextmanager
+    def temporary_parameters(self):
+        """Context manager that lets user change any ModelParameter then return it to
+        the original value once completed. When the Model is in this temporary state it
+        cannot have any structural changes, such as adding or removing components.
+
+        Examples
+        --------
+        import finesse
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        m m1 R=0.99 T=0.01 Rc=-1934
+        m m2 R=1 T=0 Rc=2245
+        link(l1, m1, 3994, m2)
+        cav c m2.p1.o
+        '''
+        )
+        with model.temporary_parameters():
+            model.m1.Rc = 100
+            print(model.m1.Rc)
+        print(model.m1.Rc)
+        """
+        try:
+            self.__lock_model_change = True  # stop any structural changes to model
+            # get all parameters
+            params = [p for el in self.elements.values() for p in el.parameters]
+            # Get the current values of all parameters
+            initial_values = {p: copy(p.value) for p in params}
+            yield
+            # Reset the values on exit
+            for p in params:
+                if p.value != initial_values[p]:
+                    p.value = initial_values[p]
+        except Exception as ex:
+            self.__lock_model_change = False
+            raise ex
+
     @locked_when_built
     def remove(self, obj):
         """Removes an object from the model.
@@ -1251,6 +1319,9 @@ class Model:
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         if isinstance(obj, str):
             LOGGER.info("Looking up {}".format(obj))
             obj = self.elements[obj]
@@ -1446,6 +1517,9 @@ class Model:
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         if is_iterable(obj):
             for o in obj:
                 self.add(o)
@@ -1609,22 +1683,25 @@ class Model:
                     f"called `{obj.name}` already exists in the Model"
                 )
 
-            parent = self
+            # Can add objects to multiple namespaces for collecting
+            # together like components as well as easy access
+            assert isinstance(obj._namespace, tuple)
+            for namespace in obj._namespace:
+                parent = self
+                for _ in namespace.split("."):
+                    if len(_) > 0:
+                        if hasattr(parent, _):
+                            curr = getattr(parent, _)
+                        else:
+                            curr = Freezable()
+                        parent._unfreeze()
+                        setattr(parent, _, curr)
+                        parent._freeze()
+                        parent = curr
 
-            for _ in obj._namespace.split("."):
-                if len(_) > 0:
-                    if hasattr(parent, _):
-                        curr = getattr(parent, _)
-                    else:
-                        curr = Freezable()
-                    parent._unfreeze()
-                    setattr(parent, _, curr)
-                    parent._freeze()
-                    parent = curr
-
-            parent._unfreeze()
-            setattr(parent, obj.name, obj)
-            parent._freeze()
+                parent._unfreeze()
+                setattr(parent, obj.name, obj)
+                parent._freeze()
 
         if hasattr(obj, "_on_add"):
             obj._on_add(self)
@@ -2105,6 +2182,9 @@ class Model:
             `portB` are already connected or either of `portA` or
             `portB` are not valid options at the specified component(s).
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         ports = [None, None]
 
         for item in [A, B]:
@@ -2197,7 +2277,7 @@ class Model:
             if ports[0].type == NodeType.OPTICAL:
                 if delay is not None:
                     raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr)
+                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
             elif ports[0].type == NodeType.ELECTRICAL:
                 if nr != 1:
                     raise Exception(

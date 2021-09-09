@@ -1,5 +1,5 @@
 import numpy as np
-from finesse.cymath.ring_heater import substrate_temperature, thermal_lens
+from finesse.thermal.ring_heater import substrate_temperature, thermal_lens
 from finesse.materials import FusedSilica
 
 

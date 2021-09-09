@@ -3,6 +3,7 @@ cimport cython
 import numpy as np
 cimport numpy as np
 import logging
+import warnings
 
 
 cdef extern from "complex.h" nogil:
@@ -24,11 +25,9 @@ from finesse.knm cimport (
     knm_bh_ws_recompute,
     knm_bh_ws_recompute_misalignment,
 )
-from finesse.knm.bayerhelms cimport (
-    fast_compute_refl_knm_matrix_bh,
-    fast_compute_trns_knm_matrix_bh,
-)
-from finesse.knm.matrix cimport knm_loss
+from finesse.knm.bayerhelms cimport fast_compute_knm_matrix_bh
+from finesse.cymath.gaussbeam cimport bp_beamsize
+from finesse.knm.matrix cimport knm_loss, c_flip_odd_horizontal
 from finesse.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
 from finesse.components.general import NodeType, NoiseType
@@ -157,11 +156,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = None,
         Map apply_map = None,
         double map_phase_factor = 1,
+        bint map_fliplr = False
     ):
-        """Python facing method to set how Knm calculations should be handled for a
-        particular connection. When the workspace is being created this should be called if modal
-        simualtions are being used. This then sets which ABCD matricies to use, various parameters
-        required, and whether the connection is a transmission or reflection.
+        """
+        Python facing method to set how Knm calculations should be handled for a
+        particular connection. When the workspace is being created this should be called
+        if modal simualtions are being used. This then sets which ABCD matricies to use,
+        various parameters required, and whether the connection is a transmission or
+        reflection.
 
         This method should only be called once with the required settings. Calling it
         again will rewrite settings for this connection.
@@ -190,6 +192,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         apply_map : Map
             When set this will apply the map object to this connection
+
+        map_fliplr : bool
+            When True the map is flipped left-to-right when computing the scattering
+            coefficients
         """
         cdef:
             KnmInfo *conn
@@ -218,9 +224,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
         conn.use_bh = True
+        conn.bhelms_mtx_func = fast_compute_knm_matrix_bh
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+            conn.map_fliplr = map_fliplr
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -235,15 +243,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
-
-        # Set the appropriate scatter matrix function to use based on
-        # whether this is a transmission or reflection coupling, and
-        # also whether the 00->00 coupling coefficient should have
-        # zeroed phase (i.e. zero_K00 config flag)
-        if conn.is_transmission:
-            conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
-        else:
-            conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
@@ -472,10 +471,13 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             Py_ssize_t j
             int n1, m1, n2, m2
             bint updated
+            bint flip
+            bint is_reflection
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             updated = False # whether the knm has been updated or not
+            is_reflection = not info.is_transmission
 
             if info.use_bh and (knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y)):
                 info.bhelms_mtx_func(
@@ -492,23 +494,37 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 map_ws = &info.map_ws
                 map_q_changed = False
                 if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    # need to recalculate a bunch of cached terms if the q values
-                    # are changing
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
                             True, # remove Gouy
-                            False, # no phase flip for odd x modes on input
+                            # we don't actually flip the map here, we just
+                            # flip the modes relative to the map
+                            info.map_fliplr,
                         )
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
-                            map_ws.unm_o_factor_ws, map_ws.uows, True,
-                            # flip output odd x modes on reflection unless using
-                            # BH, asalready includes the reflection minus flip
-                            not info.is_transmission and not info.use_bh
+                            map_ws.unm_o_factor_ws,
+                            map_ws.uows,
+                            True,
+                            info.map_fliplr
                         )
+
+                    w = min(
+                        bp_beamsize(&map_ws.q_to.qx),
+                        bp_beamsize(&map_ws.q_to.qy),
+                        bp_beamsize(&map_ws.q_from.qx),
+                        bp_beamsize(&map_ws.q_from.qy),
+                    )
+
+                    if w/map_ws.dx < 10 or w/map_ws.dy < 10:
+                        warnings.warn(
+                            f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
+                            f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
+                        )
+
                     # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
@@ -577,6 +593,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
                     zscal(&N, &alpha, info.knm_mtx.ptr, &inc)
+
+                if is_reflection:
+                    # if we're doing a reflection we need to apply the
+                    # parity operator
+                    c_flip_odd_horizontal(
+                        info.knm_mtx,
+                        self.sim.model_data.homs_view
+                    )
 
                 # Note: no need for reversing gouy here compared to
                 # Finesse v2. The BH and map calculations do that

@@ -73,7 +73,7 @@ class ModelElement:
             )
 
         self._add_to_model_namespace = True
-        self._namespace = "."
+        self._namespace = (".", )
 
     def __str__(self):
         params = {param.name: str(param.value) for param in self.parameters}

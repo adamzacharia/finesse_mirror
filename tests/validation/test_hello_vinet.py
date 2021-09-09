@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from finesse.cymath.hello_vinet import (
+from finesse.thermal.hello_vinet import (
     zeros_of_xjn_1_chi_jn,
     thermal_lenses_HG00,
     substrate_temperatures_HG00,

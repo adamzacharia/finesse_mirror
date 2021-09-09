@@ -8,7 +8,7 @@ Ring heaters are used to introduce a thermal substrate lens
 within an optic and also actuate on the surface curvature
 of the mirror. Such devices allow us to compensate for
 self-heating from laser beam absorption. The equations
-implemented in :py:mod:`finesse.cymath.ring_heater` are from :cite:`Ramette:16`
+implemented in :py:mod:`finesse.thermal.ring_heater` are from :cite:`Ramette:16`
 which analytically provides the substrate temperature profile
 through a cylindrical optic when heated around its barrel
 over a small area.
@@ -21,7 +21,7 @@ Steady state substrate temperature
     import finesse
     import numpy as np
     import matplotlib.pyplot as plt
-    import finesse.cymath.ring_heater as ring_heater
+    import finesse.thermal.ring_heater as ring_heater
     from finesse.materials import FusedSilica
     finesse.init_plotting()
 
@@ -42,14 +42,14 @@ Steady state substrate temperature
     plt.ylabel("Depth [m]")
 
 The total substrate thermal lens optical path difference can also be
-computed using the :meth:`finesse.cymath.ring_heater.thermal_lens` method, again
+computed using the :meth:`finesse.thermal.ring_heater.thermal_lens` method, again
 returning a distortion per Watt of power ring heater power absorbed
 by the mirror.
 
 .. jupyter-execute::
 
     Z_rh_per_W = ring_heater.thermal_lens(r, a, b, c, h, material)
-    plt.plot(Z_rh_per_W)
+    plt.plot(r, Z_rh_per_W)
     plt.xlabel("Radius [m]")
     plt.ylabel("OPD [m/W]")
 

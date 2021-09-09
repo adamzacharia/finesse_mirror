@@ -12,6 +12,7 @@ from libc.stdlib cimport free, malloc, calloc
 
 cimport cython
 
+from finesse import BeamParam
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
@@ -1552,6 +1553,33 @@ cdef class CarrierSignalMatrixSimulation:
         for i in range(Ncws):
             ws = self.workspaces[i]
             ws.update_parameter_values()
+
+    def get_q(self, node):
+        """Returns a tuple of (qx, qy) for a given node. The returned
+        value is only valid until this simulations trace forest has
+        been updated.
+
+        Parameters
+        ----------
+        node : :class:`finesse.components.OpticalNode`
+            Node to get beam parameters at
+
+        Returns
+        -------
+        (qx, qy)
+            Tuple of x and y beam parameters
+        """
+        cdef NodeBeamParam *nodebp
+
+        idx = self.carrier.node_id(node)
+        if idx >= 0 and idx < len(self.model.optical_nodes):
+            nodebp = &self.trace[idx]
+            return (
+                BeamParam(q=nodebp.qx.q, nr=nodebp.qx.nr, wavelength=nodebp.qx.wavelength),
+                BeamParam(q=nodebp.qy.q, nr=nodebp.qy.nr, wavelength=nodebp.qy.wavelength),
+            )
+        else:
+            raise IndexError("Node index is not in simulation")
 
     cdef initialise_trace_forest(self, optical_nodes):
         cdef TraceForest model_trace_forest
