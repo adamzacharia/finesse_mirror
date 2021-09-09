@@ -20,3 +20,7 @@ of the Python-facing tools in this library.
 Note that these tools use the same internal C code as that which gets executed
 during simulations, and so will be very efficient off-the-shelf.
 """
+
+from .maps import Map
+
+__all__ = ("Map",)

@@ -38,7 +38,6 @@ from .adapter import (
     CommandDump,
 )
 
-
 LOGGER = logging.getLogger(__name__)
 
 
@@ -114,7 +113,10 @@ class GaussDumper(ItemDumper):
             for param in gauss._specified_params:
                 value = gauss_attr_map[param]
                 parameters[param] = ArgumentDump(
-                    param, value=value, default=None, kind=ArgumentType.KEYWORD_ONLY,
+                    param,
+                    value=value,
+                    default=None,
+                    kind=ArgumentType.KEYWORD_ONLY,
                 )
 
             yield ElementDump(
@@ -479,10 +481,12 @@ class KatSpec(BaseSpec):
         _make_element(
             detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
         ),
+        _make_element(detectors.FieldDetector, "field_detector", short_name="fd"),
         _make_element(detectors.AstigmatismDetector, "astigd"),
         _make_element(
             detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
         ),
+        _make_element(detectors.OptimalQ, "optimal_q_detector", short_name="optbp"),
         _make_element(detectors.CCD, "ccd"),
         _make_element(detectors.CCDScanLine, "ccdline"),
         _make_element(detectors.CCDPixel, "ccdpx"),
@@ -622,6 +626,8 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase"),
         _make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
         ## Model physics.
+        _make_analysis(actions.Eigenmodes, "eigenmodes"),
+        _make_analysis(actions.Operator, "operator"),
         _make_analysis(actions.ABCD, "abcd"),
         _make_analysis(actions.BeamTrace, "beam_trace"),
         _make_analysis(actions.PropagateBeam, "propagate_beam"),

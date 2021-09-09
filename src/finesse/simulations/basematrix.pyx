@@ -12,6 +12,7 @@ from libc.stdlib cimport free, malloc, calloc
 
 cimport cython
 
+from finesse import BeamParam
 from finesse.cmatrix cimport CCSMatrix, SubCCSView
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
@@ -25,6 +26,7 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
+from finesse.exceptions import BeamTraceException
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
@@ -245,6 +247,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
 
@@ -269,7 +272,6 @@ cdef class MatrixSystemSolver:
 
             idx_connection = -1
             N_connections = owner._registered_connections
-            SMs = []
 
             # For each connection this element wants...
             for name in owner._registered_connections:
@@ -367,6 +369,9 @@ cdef class MatrixSystemSolver:
                     # as that will describe what can actually be coupled or not
                     dim = getattr(ws_conn, name).dimensions
 
+                # keep references for the matrices for each connection
+                self.connections[nio] = getattr(ws_conn, name)
+
                 # Loop over all the frequencies we can couple between and add
                 # submatrixes to the overall model
                 for ifreq in ifreqs:
@@ -457,11 +462,10 @@ cdef class MatrixSystemSolver:
 
                             setattr(ws_conn, name + "_idx", idx_connection)
                             self._submatrices[tuple(key)] = SM
-                            SMs.append(SM)
                         else:
                             # Check if we've just requested the same submatrix.
-                            sm = self._submatrices[tuple(key)]
-                            if sm.from_idx != iodx[0] or sm.to_idx != iodx[1]:
+                            SM = self._submatrices[tuple(key)]
+                            if SM.from_idx != iodx[0] or SM.to_idx != iodx[1]:
                                 raise Exception(
                                     "Requested submatrix has already been requested,"
                                     "but new one has different indices"
@@ -968,6 +972,13 @@ cdef class CarrierSignalMatrixSimulation:
             #     - space Gouy phases
             #     - laser tem Gouy phases
             if self.do_matrix_solving:
+                for ws in self.workspaces:
+                    # if the connector scatters modes then initialise the
+                    # knm workspaces here and store the connector workspace
+                    # in to_scatter_matrix_compute for future use
+                    if isinstance(ws, (KnmConnectorWorkspace)):
+                        (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
+                        self.to_scatter_matrix_compute.append(ws)
                 self.compute_knm_matrices()
             self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
@@ -990,8 +1001,8 @@ cdef class CarrierSignalMatrixSimulation:
 
     def unbuild(self):
         pass
-        #self._unbuild()
-        #self._clear_workspace()
+        # self._unbuild()
+        # self._clear_workspace()
 
         # Code below can be used in debug mode to determine if anyone is keeping any
         # references to this matrix object, meaning its memory can't be freed.
@@ -1028,7 +1039,7 @@ cdef class CarrierSignalMatrixSimulation:
             #            being performed and to only do this call if so
             ws.compute_knm_losses()
 
-    cpdef update_maps(self):
+    cpdef update_map_data(self):
         """This will cycle through each map being used and if
         it is defined by a function it will be evaluated again.
         """
@@ -1036,7 +1047,7 @@ cdef class CarrierSignalMatrixSimulation:
         # This could be made more efficient by just storing the
         # a list of those with changing maps
         for ws in self.to_scatter_matrix_compute:
-            ws.update_maps()
+            ws.update_map_data()
 
     cdef int set_gouy_phases(self) except -1:
         cdef ConnectorWorkspace ws
@@ -1052,7 +1063,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return 0
 
-    cpdef int modal_update(self) except -1:
+    cpdef modal_update(self):
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:
@@ -1063,26 +1074,26 @@ cdef class CarrierSignalMatrixSimulation:
 
         Returns
         -------
-        exit_code : int
-            A value of ``0`` if successful, a value of ``1`` if an error
-            was raised during the beam tracing.
+        validity : bool
+            True if the modal update was successful, or False if an unstable
+            cavity combination prevented a beam trace from being performed.
         """
-        cdef bint beam_trace_valid = True
-
+        # Evaluate changing properties of cavity workspaces
         self.update_cavities()
 
         if self.retrace:
-            beam_trace_valid = self.trace_beam()
-            if not beam_trace_valid:
-                return 1
+            if not self.trace_beam():
+                return False
 
-        # compute the changing scattering matrices
+        # Compute the changing scattering matrices
         if self.do_matrix_solving:
             self.compute_knm_matrices()
 
-        # update the changing Gouy phases at spaces
+        # Update the changing Gouy phases at spaces
         # and TEM Gouy phases at lasers
-        return self.set_gouy_phases()
+        self.set_gouy_phases()
+
+        return True
 
     cdef void _determine_changing_beam_params(
         self, TraceForest forest=None, bint set_tree_node_ids=True,
@@ -1130,7 +1141,7 @@ cdef class CarrierSignalMatrixSimulation:
         if forest is None:
             forest = self.trace_forest
 
-        for tree_idx in range(forest.N_trees):
+        for tree_idx in range(forest.size()):
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
 
@@ -1164,7 +1175,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             list ch_unstable_cavities = []
 
-        for tree_idx in range(self.trace_forest.N_trees):
+        for tree_idx in range(self.trace_forest.size()):
             tree = self.trace_forest.forest[tree_idx]
 
             if tree.is_source:
@@ -1192,13 +1203,16 @@ cdef class CarrierSignalMatrixSimulation:
                                 gy,
                             )
 
+        if not ch_unstable_cavities:
+            return ()
+
         # Return tuple of the unstable cavities sorted by name so that
         # all permutations of the same combination of cavities give same
         # tuple --- important for look-ups in contingent_trace_forests dict
         return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
 
     cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
-        cdef TraceForest contingent_forest = TraceForest(self.model)
+        cdef TraceForest contingent_forest = TraceForest(self.model, self.trace_forest.symmetric)
         cdef TraceForest model_trace_forest = self.model.trace_forest
         cdef list order = model_trace_forest.dependencies.copy()
         for uc in unstable_cavities:
@@ -1214,7 +1228,6 @@ cdef class CarrierSignalMatrixSimulation:
             )
             return None
 
-        contingent_forest.symmetric = self.trace_forest.symmetric
         contingent_forest.plant(order)
 
         self._determine_changing_beam_params(contingent_forest)
@@ -1272,7 +1285,26 @@ cdef class CarrierSignalMatrixSimulation:
 
             self._propagate_trace(rtree, symmetric)
 
-    cdef bint trace_beam(self):
+    cpdef trace_beam(self):
+        """Traces the beam through the paths which are dependent upon changing
+        geometric parameter(s).
+
+        This method will modify those entries in the ``self.trace`` C array
+        which were previously determined to have changing beam parameter values.
+
+        Returns
+        -------
+        validity : bool
+            True if the tracing was successful, or False if an unstable
+            cavity combination prevented a beam trace from being performed.
+
+        Raises
+        ------
+        ex : :class:`.BeamTraceException`
+            If the ``"unstable_handling"`` entry of the associated
+            :attr:`.Model.sim_trace_config` dict is ``"abort"`` and
+            any unstable cavities were encountered.
+        """
         cdef:
             TraceTree tree
             Py_ssize_t tree_idx
@@ -1293,7 +1325,7 @@ cdef class CarrierSignalMatrixSimulation:
             TraceForest contingent_forest
 
         # No changing beam parameters, do nothing
-        if not self.trace_forest.N_trees:
+        if self.trace_forest.empty():
             return True
 
         # First we loop over the source trees and find any changing
@@ -1306,6 +1338,25 @@ cdef class CarrierSignalMatrixSimulation:
         # NOTE (sjr) Don't worry about increased Python interaction in
         #            this block as this will rarely be executed anyway
         if ch_unstable_cavities:
+            unstable_handling = self.model.sim_trace_config["unstable_handling"]
+
+            # Abort simulation if tracing config set-up to do so when
+            # encountering any unstable cavities
+            if unstable_handling == "abort":
+                raise BeamTraceException(
+                    "Aborting simulation due to presence of unstable cavities: "
+                    f"{', '.join([cav.name for cav in ch_unstable_cavities])}"
+                )
+            # Or if tracing config is set-up to abort only the retrace when
+            # any unstable cavities encountered, flag this to notify that
+            # appropriate detector outputs should be masked
+            if unstable_handling == "mask":
+                LOGGER.info(
+                    "Aborting retrace as simulation tracing configuration is set-up "
+                    "to mask at any data point(s) where unstable cavities occur."
+                )
+                return False
+
             LOGGER.info(
                 "Attempting to use a contingent trace forest due "
                 "to the presence of unstable cavities"
@@ -1363,7 +1414,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         # Now do the actual beam tracing by simply traversing the forest
         # and propagating the beam through each tree
-        for tree_idx in range(trace_forest.N_trees):
+        for tree_idx in range(trace_forest.size()):
             tree = trace_forest.forest[tree_idx]
 
             if tree.is_source:
@@ -1397,8 +1448,9 @@ cdef class CarrierSignalMatrixSimulation:
 
         Returns
         -------
-        exit_code : int
-            ``0`` if this was a valid run and the output can be used, ``-1`` otherwise.
+        validity : bool
+            True if this was a valid run, or False if a recoverable error occurred
+            which results in the output being invalid for this call.
         """
         # NOTE (sjr) Just updating all parameter values on each call to run for
         #            now. This may not be the most optimal thing to do, but it
@@ -1410,19 +1462,17 @@ cdef class CarrierSignalMatrixSimulation:
         # it acts on all the workspaces, probably not the best idea
         self.update_all_parameter_values()
 
-        # update HOM stuff
-        cdef int status
-
+        # Update HOM stuff
         if self.is_modal:
-            status = self.modal_update()
-            # immediately return if invalid beam trace region encountered
+            # Immediately return if invalid beam trace region encountered
             # no need to go ahead and fill or solve as they won't be used
-            if status:
-                return status
+            if not self.modal_update():
+                return False
 
         if self.do_matrix_solving:
             self.carrier.run()
-        return 0
+
+        return True
 
     cpdef run_signal(self):
         """Runs the signal matrix solver for the current state. This function should assume that
@@ -1504,6 +1554,33 @@ cdef class CarrierSignalMatrixSimulation:
             ws = self.workspaces[i]
             ws.update_parameter_values()
 
+    def get_q(self, node):
+        """Returns a tuple of (qx, qy) for a given node. The returned
+        value is only valid until this simulations trace forest has
+        been updated.
+
+        Parameters
+        ----------
+        node : :class:`finesse.components.OpticalNode`
+            Node to get beam parameters at
+
+        Returns
+        -------
+        (qx, qy)
+            Tuple of x and y beam parameters
+        """
+        cdef NodeBeamParam *nodebp
+
+        idx = self.carrier.node_id(node)
+        if idx >= 0 and idx < len(self.model.optical_nodes):
+            nodebp = &self.trace[idx]
+            return (
+                BeamParam(q=nodebp.qx.q, nr=nodebp.qx.nr, wavelength=nodebp.qx.wavelength),
+                BeamParam(q=nodebp.qy.q, nr=nodebp.qy.nr, wavelength=nodebp.qy.wavelength),
+            )
+        else:
+            raise IndexError("Node index is not in simulation")
+
     cdef initialise_trace_forest(self, optical_nodes):
         cdef TraceForest model_trace_forest
         cdef double nr
@@ -1514,13 +1591,13 @@ cdef class CarrierSignalMatrixSimulation:
             # when building a new simulation
             self.model._rebuild_trace_forest = True
             LOGGER.info(
-                "Performing initial beam trace with configuration options: %s",
+                "Performing initial beam trace with configuration options:\n    %s",
                 self.model.sim_trace_config,
             )
             # Plant the model trace_forest and execute initial beam trace
-            self.initial_trace_sol = self.model.beam_trace(**self.model.sim_trace_config)
+            self.initial_trace_sol = self.model.beam_trace(**self.model.sim_initial_trace_args)
             model_trace_forest = self.model.trace_forest
-            self.retrace = self.model.retrace
+            self.retrace = self.model.sim_trace_config["retrace"]
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
                 raise MemoryError()
@@ -1543,31 +1620,32 @@ cdef class CarrierSignalMatrixSimulation:
                 # that this is done before initialising connector workspaces as
                 # they need the changing forest to be present for refill flag
                 self.trace_forest = model_trace_forest.make_changing_forest()
+                self.retrace &= not self.trace_forest.empty()
 
-                if self.trace_forest.N_trees:
+                if self.retrace:
                     LOGGER.info(
                         "Determined changing trace trees:%s", self.trace_forest
                     )
 
-                # Get the nodes at which trees of the changing forest intersect
-                # with trees of the full forest which have different trace
-                # dependencies. These couplings will have potentially changing
-                # mode mismatches during the simulation.
-                self.changing_mismatch_couplings = self.trace_forest.find_potential_mismatch_couplings(
-                    model_trace_forest
-                )
-
-                if self.changing_mismatch_couplings:
-                    LOGGER.info(
-                        "Found changing mismatched node couplings: %s",
-                        [f"{n1.full_name} -> {n2.full_name}"
-                         for n1, n2 in self.changing_mismatch_couplings]
+                    # Get the nodes at which trees of the changing forest intersect
+                    # with trees of the full forest which have different trace
+                    # dependencies. These couplings will have potentially changing
+                    # mode mismatches during the simulation.
+                    self.changing_mismatch_couplings = self.trace_forest.find_potential_mismatch_couplings(
+                        model_trace_forest
                     )
+
+                    if self.changing_mismatch_couplings:
+                        LOGGER.info(
+                            "Found changing mismatched node couplings: %s",
+                            [f"{n1.full_name} -> {n2.full_name}"
+                            for n1, n2 in self.changing_mismatch_couplings]
+                        )
             else:
-                self.trace_forest = TraceForest(self.model)
+                self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
         else:
             # just make an empty TraceForest
-            self.trace_forest = TraceForest(self.model)
+            self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
 
     cdef initialise_model_data(self):
         self.model_data = ModelData()
@@ -1711,13 +1789,6 @@ cdef class CarrierSignalMatrixSimulation:
                     continue
 
                 self.workspaces.append(ws) # store all workspaces here
-
-                # if the connector scatters modes then initialise the
-                # knm workspaces here and store the connector workspace
-                # in to_scatter_matrix_compute for future use
-                if self.is_modal and isinstance(ws, (KnmConnectorWorkspace)):
-                    (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
-                    self.to_scatter_matrix_compute.append(ws)
 
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any

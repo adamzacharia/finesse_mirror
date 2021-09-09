@@ -4,6 +4,7 @@ used for building and manipulating interferometer systems."""
 from collections import OrderedDict, defaultdict
 from copy import copy, deepcopy
 from dataclasses import dataclass
+import inspect
 import math
 from numbers import Number
 import weakref
@@ -36,6 +37,7 @@ import finesse.detectors as detectors
 from finesse.element import ModelElement
 from finesse.enums import SpatialType
 from finesse.exceptions import (
+    FinesseException,
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
@@ -48,7 +50,7 @@ from finesse.locks import Lock
 from finesse.paths import OpticalPath
 from finesse.tree import TreeNode
 from finesse.solutions import BaseSolution, BeamTraceSolution
-import finesse.tracing.ctracer as ctracer
+from finesse.tracing.forest import TraceForest
 import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.components import refractive_index
@@ -204,6 +206,7 @@ class Model:
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
+        self.__lock_model_change = False
 
         # Frequency storage.
         self.__frequencies = set()
@@ -223,19 +226,20 @@ class Model:
         )
 
         # Beam tracing attributes.
-        self.__trace_forest = ctracer.TraceForest(self)
-        self._rebuild_trace_forest = True
-        self.__gauss_commands = {}
+        self.__gausses = {}
         self.__last_trace = None
-        self.__sim_retrace = True
         self.__trace_order = []  # Order of TraceDependency objects for beam tracing
+        # Get argument names and values from beam_trace method and set the default
+        # simulation tracing config dict with these
         self.__default_sim_trace_config = {
-            "order": None,
-            "disable": None,
-            "enable_only": None,
-            "symmetric": True,
+            arg: value.default
+            for arg, value in inspect.signature(self.beam_trace).parameters.items()
         }
+        self.__default_sim_trace_config["retrace"] = True
+        self.__default_sim_trace_config["unstable_handling"] = "auto"
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
+        self.__trace_forest = TraceForest(self, self.sim_trace_config["symmetric"])
+        self._rebuild_trace_forest = True
 
         # The root action.
         self.__analysis = None
@@ -266,7 +270,12 @@ class Model:
         self._freeze()
 
     def info(
-        self, modes=True, components=True, detectors=True, cavities=True, locks=True,
+        self,
+        modes=True,
+        components=True,
+        detectors=True,
+        cavities=True,
+        locks=True,
     ):
         """Get string containing information about this model.
 
@@ -384,7 +393,7 @@ class Model:
             filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
-        new.__trace_forest = ctracer.TraceForest(new)
+        new.__trace_forest = TraceForest(new, self.sim_trace_config["symmetric"])
         new._rebuild_trace_forest = True
         new.__last_trace = None
 
@@ -558,15 +567,13 @@ class Model:
         """
         return self.__nodes_of(NodeType.ELECTRICAL)
 
-    # NOTE: using the same naming convention as Finesse 2 for now
     @property
-    def gauss_commands(self):
-        """A dictionary of optical nodes that have beam parameters set manually - stores
-        the nodes themselves as keys and the corresponding beam parameters as values.
+    def gausses(self):
+        """A dictionary of optical node to :class:`.Gauss` instance mappings.
 
-        :getter: Returns the dictionary of user set beam parameter nodes (read-only).
+        :getter: Returns the dictionary of user defined beam parameter nodes (read-only).
         """
-        return self.__gauss_commands
+        return self.__gausses
 
     @property
     def lambda0(self):
@@ -583,7 +590,7 @@ class Model:
         self.__lambda0 = float(value)
 
         # Update the wavelengths of Gauss object beam parameters
-        for gauss in self.__gauss_commands.values():
+        for gauss in self.__gausses.values():
             gauss.qx.wavelength = self.__lambda0
             gauss.qy.wavelength = self.__lambda0
 
@@ -625,6 +632,11 @@ class Model:
         :getter: `True` if the modal is modal, `False` if it is plane-wave.
         """
         return self.__spatial_type == SpatialType.MODAL
+
+    @property
+    def hom_labels(self):
+        """Labels for the HOMs present in this model."""
+        return tuple(f"{n},{m}" for n, m in self.homs)
 
     @property
     def homs(self):
@@ -826,11 +838,39 @@ class Model:
 
         ads = []
         for n, m in self.__homs:
-            ad = detectors.AmplitudeDetector(f"ad{n}{m}_{node_name}", node, f, n, m)
+            ad = detectors.AmplitudeDetector(f"ad_{n}_{m}_{node_name}", node, f, n, m)
             self.add(ad)
             ads.append(ad)
 
         return ads
+
+    @locked_when_built
+    def add_fd_to_every_node(self, freq=0):
+        """Adds a FieldDetector at every optical node in model at a given frequency
+        The name of each FieldDetector is automatically generated using the following
+        pattern: ``E_<component>_<port>_<node>``
+
+        Parameters
+        ----------
+        f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
+            Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the field detector instances added to the model.
+        """
+        
+        nodes = self.optical_nodes
+        
+        fds = []
+        for node in nodes:
+            fd_name = f"E_{node.full_name.replace('.','_')}"
+            fd = detectors.FieldDetector(fd_name, node, freq)
+            self.add(fd)
+            fds.append(fd)
+            
+        return fds
 
     @property
     def phase_level(self):
@@ -934,15 +974,15 @@ class Model:
     def trace_order(self):
         """A list of beam tracing dependencies, ordered by their tracing priority.
 
-        Dependencies (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
+        Dependency (i.e. :class:`.Cavity` and :class:`.Gauss`) objects are ordered
         in this list according to the priority in which they will be traced during
         the beam tracing routine.
 
         This ordering is strictly defined as follows:
 
-        *Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
+        Dependencies will be sorted in order of *descending* :attr:`.TraceDependency.priority`
         value. Any dependencies which have equal :attr:`.TraceDependency.priority` value are
-        sorted alphabetically according to their names.*
+        sorted *alphabetically* according to their names.
 
         Please be aware that this means if no priority values have been given to any
         :class:`.TraceDependency` instance in the model, as is the default when creating
@@ -968,8 +1008,9 @@ class Model:
         Temporary overriding of this order for a given :meth:`.Model.beam_trace` call
         can be performed by specifying the ``order`` argument for this method call.
 
-        To override this ordering for a simulation, one can similarly use the ``"order"`` key
-        of :attr:`.Model.sim_trace_config` to use any arbitrary dependency order.
+        To override this ordering for a simulation, one should use the ``"order"`` keyword
+        argument of :meth:`.Model.sim_trace_config_manager` to temporarily use any arbitrary
+        dependency order within a context.
 
         :getter: Returns a list giving the order in which dependencies will be traced. Read-only.
         """
@@ -1043,14 +1084,34 @@ class Model:
 
         Temporarily change the tracing order::
 
-            with model.sim_trace_config_manager(order=["cavC", "gauss1", "cavA"]):
+            with model.sim_trace_config_manager(order=["cavXARM", "gaussBS", "cavYARM"]):
                 out = model.run()
 
-        or disable certain dependencies in a context::
+        Disable certain dependencies in a context::
 
-            with model.sim_trace_config_manager(disable="cavA"):
+            with model.sim_trace_config_manager(disable="cavIMC"):
+                out = model.run()
+
+        Switch off re-tracing and enable only two specific trace dependencies::
+
+            with model.sim_trace_config_manager(
+                retrace=False, enable_only=["cavXARM", "cavYARM"]
+            ):
+                out = model.run()
+
+        Use asymmetric tracing and mask all data points where any unstable cavity
+        is encountered::
+
+            with model.sim_trace_config_manager(symmetric=False, unstable_handling="mask"):
                 out = model.run()
         """
+        diff = set(kwargs) - set(self.sim_trace_config)
+        if diff:
+            raise KeyError(
+                "The following arguments are not sim_trace_config "
+                f"options: {', '.join(diff)}"
+            )
+
         self.sim_trace_config.update(kwargs)
 
         try:
@@ -1063,12 +1124,35 @@ class Model:
         """Dictionary corresponding to beam tracing configuration options for
         simulations.
 
-        The contents of this dict will be passed to the initial :meth:`.Model.beam_trace`
-        call when initialising a modal simulation, determining the structure of the
-        :class:`.TraceForest` which will be used for tracing the beam during the simulation.
+        The (string) keys of this dict are:
 
-        The keys of this dict are: `"order"`, `"disable"`, `"enable_only"` and `"symmetric"`;
-        i.e. strings of the first four arguments of :meth:`.Model.beam_trace`.
+         * The arguments of :meth:`.Model.beam_trace`, see the linked docs for descriptions
+           of each of these. These config values are passed to the initial beam trace
+           call when building a modal simulation, thereby determining the structure of
+           both the :attr:`.Model.trace_forest` used for computing the initial beam
+           parameters, as well as the trace forest of changing beam paths as stored by
+           the simulation itself.
+
+         * "retrace" --- flag determining whether beam tracing is re-executed, during a
+           simulation, whenever some dependent parameter changes. This is ``True`` by
+           default, meaning that any paths in the model with changing geometric parameters
+           will automatically be retraced during the simulation. Setting this to ``False``
+           means that the initial beam parameters (from the beam trace executed at the
+           start of the simulation) are used for all data points, regardless of whether
+           any geometric parameter is changing or not.
+
+         * "unstable_handling" --- the strategy to use when encountering unstable optical
+           cavities during a simulation (as a potential result of scanning geometric
+           parameters). The accepted values for this config option are:
+
+           * "auto" --- (default) contingency :class:`.TraceForest` instances are created when
+             entering unstable cavity regions; or, if there are no stable :class:`.TraceDependency`
+             objects, detector outputs are masked appropriately in these regions.
+           * "mask" --- detector outputs masked appropriately whenever an unstable cavity
+             is encountered; i.e. nothing else (scatter matrices, gouy phases, refills etc.)
+             is computed for such data points.
+           * "abort" --- immediately aborts the simulation, if an unstable cavity is encountered,
+                         by raising a :class:`.BeamTraceException`.
 
         .. hint::
 
@@ -1076,7 +1160,7 @@ class Model:
             temporarily set simulation beam tracing configuration options, rather than modifying
             the entries here directly (which then requires manual re-setting as outlined below).
 
-        :getter: Beam trace method arguments for simulations.
+        :getter: Beam tracing configuration options for simulations.
 
         Examples
         --------
@@ -1086,8 +1170,9 @@ class Model:
 
             model.sim_trace_config["disable"] = "cav1"
 
-        would switch off tracing from the trace-dependency named `"cav1"` during a simulation. It
-        can also be used to temporarily override the trace order used, without modifying
+        would switch off tracing from the trace-dependency named `"cav1"` during a simulation.
+
+        It can also be used to temporarily override the trace order used, without modifying
         :attr:`.TraceDependency.priority` values and, thus, without modifying the actual
         :attr:`.Model.trace_order`. For example::
 
@@ -1100,40 +1185,31 @@ class Model:
         """
         return self.__sim_trace_config
 
+    @property
+    def sim_initial_trace_args(self):
+        """Filtered dictionary of :attr:`.Model.sim_trace_config` corresponding to only
+        those options which match the arguments of :meth:`.Model.beam_trace`.
+
+        The arguments of :meth:`.Model.beam_trace`, see the linked docs for descriptions
+        of each of these. These config values are passed to the initial beam trace
+        call when building a modal simulation, thereby determining the structure of
+        both the :attr:`.Model.trace_forest` used for computing the initial beam
+        parameters, as well as the trace forest of changing beam paths as stored by
+        the simulation itself.
+
+        .. note::
+            The return value is a new filtered dict, not a sub-view of :attr:`.Model.sim_trace_config`,
+            thus modifying this dict does not affect the entries in :attr:`.Model.sim_trace_config`.
+        """
+        return {
+            k: self.sim_trace_config[k]
+            for k in inspect.signature(self.beam_trace).parameters.keys()
+        }
+
     def reset_sim_trace_config(self):
         """Resets the simulation beam tracing configuration dict, given by
-        :attr:`.Model.sim_trace_config`, to the default (corresponds to the
-        default arguments of :meth:`.Model.beam_trace`)."""
+        :attr:`.Model.sim_trace_config`, to the default values."""
         self.__sim_trace_config = self.__default_sim_trace_config.copy()
-
-    @property
-    def retrace(self):
-        """Whether the model will be retraced during a simulation.
-
-        Note that if this is true, which is the default behaviour, then retracing
-        is determined automatically based on whether any parameter is changing which
-        would require a retrace. The paths that get retraced are also determined
-        automatically, such that only trace trees which are changing get retraced. See
-        :ref:`tracing_manual` for more details.
-
-        If retracing is switched off, then the initial modal basis state of the model
-        is used - i.e. beam parameters will not change during the simulation, regardless
-        of whether a dependent model parameter is being scanned or not.
-
-        .. warning::
-
-            Without re-computing a proper base of Gaussian beam parameters virtual mode
-            mismatches can be introduced which can lead to wrong results.
-
-        :getter: Returns a flag indicating whether retracing is on or off.
-        :setter: Set the retracing to on or off; it is on by default.
-        """
-        return self.__sim_retrace
-
-    @retrace.setter
-    @locked_when_built
-    def retrace(self, value):
-        self.__sim_retrace = bool(value)
 
     @property
     def is_traced(self):
@@ -1185,6 +1261,44 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
+    @contextmanager
+    def temporary_parameters(self):
+        """Context manager that lets user change any ModelParameter then return it to
+        the original value once completed. When the Model is in this temporary state it
+        cannot have any structural changes, such as adding or removing components.
+
+        Examples
+        --------
+        import finesse
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        m m1 R=0.99 T=0.01 Rc=-1934
+        m m2 R=1 T=0 Rc=2245
+        link(l1, m1, 3994, m2)
+        cav c m2.p1.o
+        '''
+        )
+        with model.temporary_parameters():
+            model.m1.Rc = 100
+            print(model.m1.Rc)
+        print(model.m1.Rc)
+        """
+        try:
+            self.__lock_model_change = True  # stop any structural changes to model
+            # get all parameters
+            params = [p for el in self.elements.values() for p in el.parameters]
+            # Get the current values of all parameters
+            initial_values = {p: copy(p.value) for p in params}
+            yield
+            # Reset the values on exit
+            for p in params:
+                if p.value != initial_values[p]:
+                    p.value = initial_values[p]
+        except Exception as ex:
+            self.__lock_model_change = False
+            raise ex
+
     @locked_when_built
     def remove(self, obj):
         """Removes an object from the model.
@@ -1205,6 +1319,9 @@ class Model:
             If the matrix has already been built or there is no component
             with the given name in the model.
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         if isinstance(obj, str):
             LOGGER.info("Looking up {}".format(obj))
             obj = self.elements[obj]
@@ -1293,7 +1410,7 @@ class Model:
                 self._rebuild_trace_forest = True
             elif obj in self.detectors:
                 del self.__detectors[obj]
-            elif obj in self.__cavities or obj in self.__gauss_commands.values():
+            elif obj in self.__cavities or obj in self.__gausses.values():
                 args = ("order", "disable", "enable_only")
                 for arg in args:
                     thing = self.__sim_trace_config[arg]
@@ -1308,8 +1425,8 @@ class Model:
 
                 if obj in self.__cavities:
                     del self.__cavities[obj]
-                elif obj in self.__gauss_commands.values():
-                    del self.__gauss_commands[obj.node]
+                elif obj in self.__gausses.values():
+                    del self.__gausses[obj.node]
 
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
@@ -1358,7 +1475,9 @@ class Model:
 
         # Set the final attribute.
         setattr(
-            self._do_reduce_attr(attrs[:-1]), attrs[-1], value,
+            self._do_reduce_attr(attrs[:-1]),
+            attrs[-1],
+            value,
         )
 
     def _do_reduce_attr(self, attrs):
@@ -1398,6 +1517,9 @@ class Model:
             If the matrix has already been built, the component has already
             been added to the model or `obj` is not of a valid type.
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         if is_iterable(obj):
             for o in obj:
                 self.add(o)
@@ -1529,14 +1651,14 @@ class Model:
             obj.qx.nr = nr
             obj.qy.nr = nr
 
-            current_gauss = self.__gauss_commands.get(obj.node)
+            current_gauss = self.__gausses.get(obj.node)
             if current_gauss is not None:
                 raise ValueError(
                     f"A Gauss object with name {current_gauss.name} already exists "
                     f"at the node {obj.node.full_name}"
                 )
 
-            self.__gauss_commands[obj.node] = obj
+            self.__gausses[obj.node] = obj
 
             self.__insert_trace_dependency(obj)
 
@@ -1561,22 +1683,25 @@ class Model:
                     f"called `{obj.name}` already exists in the Model"
                 )
 
-            parent = self
+            # Can add objects to multiple namespaces for collecting
+            # together like components as well as easy access
+            assert isinstance(obj._namespace, tuple)
+            for namespace in obj._namespace:
+                parent = self
+                for _ in namespace.split("."):
+                    if len(_) > 0:
+                        if hasattr(parent, _):
+                            curr = getattr(parent, _)
+                        else:
+                            curr = Freezable()
+                        parent._unfreeze()
+                        setattr(parent, _, curr)
+                        parent._freeze()
+                        parent = curr
 
-            for _ in obj._namespace.split("."):
-                if len(_) > 0:
-                    if hasattr(parent, _):
-                        curr = getattr(parent, _)
-                    else:
-                        curr = Freezable()
-                    parent._unfreeze()
-                    setattr(parent, _, curr)
-                    parent._freeze()
-                    parent = curr
-
-            parent._unfreeze()
-            setattr(parent, obj.name, obj)
-            parent._freeze()
+                parent._unfreeze()
+                setattr(parent, obj.name, obj)
+                parent._freeze()
 
         if hasattr(obj, "_on_add"):
             obj._on_add(self)
@@ -2057,6 +2182,9 @@ class Model:
             `portB` are already connected or either of `portA` or
             `portB` are not valid options at the specified component(s).
         """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and cannot be added or removed to.")
+
         ports = [None, None]
 
         for item in [A, B]:
@@ -2149,7 +2277,7 @@ class Model:
             if ports[0].type == NodeType.OPTICAL:
                 if delay is not None:
                     raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr)
+                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
             elif ports[0].type == NodeType.ELECTRICAL:
                 if nr != 1:
                     raise Exception(
@@ -2374,6 +2502,14 @@ class Model:
                     [d.name for d in dets_req_trace],
                 )
                 self.modes(maxtem=0)
+
+        expect_unstable_handle = ("auto", "mask", "abort")
+        unstable_handle = self.sim_trace_config.get("unstable_handling")
+        if unstable_handle not in expect_unstable_handle:
+            raise ValueError(
+                "Expected 'unstable_handling' entry of sim_trace_config to be one of "
+                f"{', '.join(expect_unstable_handle)}; but got {unstable_handle}."
+            )
 
         if self.phase_config.ZERO_K00:
             if not np.all(self.homs[0] == [0, 0]):
@@ -2862,13 +2998,13 @@ class Model:
         qx_bp = BeamParam(w0=qx_w0, z=qx_z, nr=nr)
         qy_bp = BeamParam(w0=qy_w0, z=qy_z, nr=nr)
 
-        if node in self.__gauss_commands:
+        if node in self.__gausses:
             self.update_gauss(node, qx_bp, qy_bp)
         else:
             name = f"AUTO_MM_{node.component.name}"
             self.add(Gauss(name, node, qx=qx_bp, qy=qy_bp))
 
-        return self.__gauss_commands.get(node)
+        return self.__gausses.get(node)
 
     @locked_when_built
     def add_matched_gauss(self, node, name=None, priority=0, matched_to=None):
@@ -2897,7 +3033,7 @@ class Model:
         if not self.__network.has_node(node.full_name):
             raise NodeException("Specified node does not exist within the model", node)
 
-        if node in self.__gauss_commands:
+        if node in self.__gausses:
             raise ValueError(f"A Gauss object already exists at node {node.full_name}")
 
         if matched_to is not None and not isinstance(
@@ -2912,7 +3048,7 @@ class Model:
             name = f"AUTO_MM_{node.component.name}"
 
         self.add(Gauss(name, node, qx=qx, qy=qy, priority=priority))
-        return self.__gauss_commands.get(node)
+        return self.__gausses.get(node)
 
     def update_gauss(self, node, qx=None, qy=None):
         """Update the value of a manual beam parameter (i.e. :class:`.Gauss` object) at
@@ -2935,7 +3071,7 @@ class Model:
                 f"but got value of type {type(node)}"
             )
 
-        gauss = self.__gauss_commands.get(node)
+        gauss = self.__gausses.get(node)
         if gauss is None:
             raise ValueError(
                 f"Node {node.full_name} has no Gauss object associated with it."
@@ -2945,9 +3081,9 @@ class Model:
             LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
-            self.__gauss_commands[node].qx = qx
+            self.__gausses[node].qx = qx
         if qy is not None:
-            self.__gauss_commands[node].qy = qy
+            self.__gausses[node].qy = qy
 
     def cavity_mismatch(self, cav1=None, cav2=None):
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
@@ -3099,7 +3235,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.acc_gouy(
-            fn, tn, vn, path, q_in, direction, symbolic, degrees, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            degrees,
+            **kwargs,
         )
 
     def propagate_beam(
@@ -3123,7 +3267,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam(
-            fn, tn, vn, path, q_in, direction, symbolic, solution_name, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            q_in,
+            direction,
+            symbolic,
+            solution_name,
+            **kwargs,
         )
 
     def propagate_beam_astig(
@@ -3147,7 +3299,15 @@ class Model:
         """
         fn, tn, vn = self.__parse_path_nodes(from_node, to_node, via_node)
         return tracetools.propagate_beam_astig(
-            fn, tn, vn, path, qx_in, qy_in, symbolic, solution_name, **kwargs,
+            fn,
+            tn,
+            vn,
+            path,
+            qx_in,
+            qy_in,
+            symbolic,
+            solution_name,
+            **kwargs,
         )
 
     def beam_trace(
@@ -3214,7 +3374,9 @@ class Model:
             This argument allows temporary overriding of the model trace order for a given
             beam trace call, without needing to change the :attr:`.TraceDependency.priority`
             values of any dependencies in the model (which would affect all future beam
-            traces in which `order` is not specified).
+            traces in which `order` is not specified). Note that, if specifying this argument,
+            a sub-set of the trace dependencies in the model can be given --- any dependencies
+            not in the given `order` will retain their original ordering.
 
         disable : sequence, optional: default: None
             A single dependency or list of dependencies to disable. These dependencies can
@@ -3271,7 +3433,7 @@ class Model:
             raise BeamTraceException(_invalid_trace_reason())
 
         Norder = len(order)
-        Ndeps = len(self.cavities) + len(self.gauss_commands)
+        Ndeps = len(self.cavities) + len(self.gausses)
         if Norder != Ndeps:
             raise BeamTraceException(
                 f"Bug encountered! Length of trace order dependency list ({Norder}) "
@@ -3296,11 +3458,13 @@ class Model:
                         order.remove(item_obj)
                     except ValueError:
                         LOGGER.warning(
-                            "Ignoring duplicate item %s in disable sequence", item,
+                            "Ignoring duplicate item %s in disable sequence",
+                            item,
                         )
                 else:
                     LOGGER.warning(
-                        "Ignoring unrecognised item %s in disable sequence", item,
+                        "Ignoring unrecognised item %s in disable sequence",
+                        item,
                     )
 
         # Filter order to just contain dependencies in enable_only
@@ -3366,7 +3530,7 @@ class Model:
             LOGGER.info("Planted the full model trace forest: %s", self.trace_forest)
             self._rebuild_trace_forest = False
 
-        trace_results = self.trace_forest.full_beam_trace()
+        trace_results = self.trace_forest.trace_beam()
         trace = BeamTraceSolution(solution_name, trace_results)
 
         LOGGER.debug("\n%s", trace)
@@ -3402,7 +3566,7 @@ class Model:
                         f"    Cavity {dep.name} is not part of the model."
                     )
             elif isinstance(dep, Gauss):
-                if dep not in self.__gauss_commands.values():
+                if dep not in self.__gausses.values():
                     raise ValueError(
                         f"Error in tracing order override:\n"
                         f"    Gauss {dep.name} is not part of the model."

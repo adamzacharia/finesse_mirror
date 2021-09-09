@@ -167,7 +167,7 @@ cdef void unm_factor_store_recache(
             y_const * cpow_re(uws.z2y, m) * 1 / (sqrt(2**m) * sqrt_factorial(m))
         )
         if remove_gouy:
-            ufs.ypre_factor_cache[m] *= cexp(-1j*(m)*uws.gouyy)
+            ufs.ypre_factor_cache[m] *= cexp(-1j*(0.5+m)*uws.gouyy)
 
 
 cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
@@ -386,7 +386,22 @@ cdef class HGModes:
     Parameters
     ----------
     q : [complex | BeamParam]
-        Complex valued beam parameter
+        Complex valued beam parameter. If one if given
+        qx = qy. Otherwise an iterable of two must be given
+        (qx, qy).
+    modes : tuple((n, m))
+        list of mode indices
+    zero_tem00_gouy : bool, optional
+        When True, the HG00 mode will have its gouy phase
+        removed, and relatively removed from all other HG
+        modes. ie. gouy = (n+m)*Gouy rather than (1+n+m)*Gouy
+    reverse_gouy : bool, optional
+        Gouy phase is removed from coupling coefficients when
+        True
+    flip_odd_x_modes : bool, optional
+        When True any output mode with an odd n index will have
+        a negative sign applied. This should be used in
+        reflection cases due to the coordinate system change.
     """
 
     cdef:
@@ -394,26 +409,31 @@ cdef class HGModes:
         unm_factor_store unm_factor_ws
         object qx
         object qy
-        long[:, ::1] modes
+        int[:, ::1] modes
         int max_n
         int max_m
-        long[::1] unique_n
-        long[::1] unique_m
-        long[:, ::1] unique_map
+        int[::1] unique_n
+        int[::1] unique_m
+        int[:, ::1] unique_map
 
     cdef readonly:
         bint zero_tem00_gouy
         bint reverse_gouy
         bint flip_odd_x_modes
 
-    def __init__(self, qx, qy, modes, bint zero_tem00_gouy=False, bint reverse_gouy=False, bint flip_odd_x_modes=False):
+    def __init__(self, q, modes, bint zero_tem00_gouy=False, bint reverse_gouy=False, bint flip_odd_x_modes=False):
         from finesse import BeamParam
         cdef Py_ssize_t i
         cdef int n, m
 
+        try:
+            qx, qy = q
+        except TypeError:
+            qx = qy = q
+
         self.max_n = 0
         self.max_m = 0
-        self.modes = np.zeros((len(modes), 2), dtype=int)
+        self.modes = np.zeros((len(modes), 2), dtype=np.int32)
 
         for i, (n,m) in enumerate(modes):
             self.modes[i, 0] = n
@@ -487,6 +507,21 @@ cdef class HGModes:
         unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws, self.reverse_gouy, self.flip_odd_x_modes)
 
     cpdef compute_1d_modes(self, double[::1] x, double[::1] y):
+        """Calculates the Un and Um modes arrays for the modes that
+        were specificied when creating this HGModes object.
+
+        Parameters
+        ----------
+        x, y : ndarray
+            Array of x and y data points to compute the modes over
+
+        Returns
+        -------
+        Un : ndarray(shape=(N, x.size))
+            A 2D array of all the modes over the x array
+        Um : ndarray(shape=(N, y.size))
+            A 2D array of all the modes over the y array
+        """
         cdef complex_t[:,::1] Un, Um
         Un, Um = self.c_compute_1d_modes(x, y)
         return np.asarray(Un), np.asarray(Um)
@@ -512,6 +547,19 @@ cdef class HGModes:
         return Un, Um
 
     cpdef compute_2d_modes(self, double[::1] x, double[::1] y):
+        """Calculates the Unm modes that were specificied when creating this
+        HGModes object.
+
+        Parameters
+        ----------
+        x, y : ndarray
+            Array of x and y data points to compute the modes over
+
+        Returns
+        -------
+        Unm : ndarray(shape=(N, y.size, x.size))
+            A 3D array of all the modes over the x and y domain
+        """
         cdef complex_t[:, :, ::1] Unm
         Unm = self.c_compute_2d_modes(x, y)
         return np.asarray(Unm)
@@ -520,7 +568,7 @@ cdef class HGModes:
         cdef:
             complex_t[:, ::1] Un
             complex_t[:, ::1] Um
-            complex_t[:, :, ::1] Unm = np.empty((len(self.modes), len(x), len(y)), dtype=np.complex128)
+            complex_t[:, :, ::1] Unm = np.empty((len(self.modes), len(y), len(x)), dtype=np.complex128)
             Py_ssize_t i, j, k
             np.ndarray arr = np.asarray(Unm)
 

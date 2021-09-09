@@ -2,12 +2,13 @@
 
 channels:
   - default
-  - conda-forge
   - msys2
 dependencies:
   # NOTE: these are the dependencies required only to be able to build Finesse. The pip
   # call below takes care of installing Python dependencies.
-  - c-compiler
+  - m2-base # unix command line tools
+  - m2w64-make
+  - m2w64-gcc
   - m2w64-suitesparse
   - libpython
   - pip

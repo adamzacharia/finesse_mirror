@@ -64,6 +64,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         complex_t PIj_2
         Py_ssize_t P1o_id
         KnmMatrix K_yaw_sig, K_pitch_sig
+        bint add_gouy_phase
 
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)

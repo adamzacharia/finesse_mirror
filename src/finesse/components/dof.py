@@ -24,7 +24,7 @@ class DegreeOfFreedom(Connector):
             raise RuntimeError("Must specify at least one node to define this DOF")
 
         self._add_to_model_namespace = True
-        self.__nodes = tuple(node_amplitude_pairs[::2])
+        self.__drives = tuple(node_amplitude_pairs[::2])
         if len(node_amplitude_pairs) > 1:
             self.__amplitudes = tuple(node_amplitude_pairs[1::2])
         else:
@@ -76,7 +76,7 @@ class DegreeOfFreedom(Connector):
 
     @property
     def node_amplitude_pairs(self):
-        return tuple(roundrobin(self.nodes, self.amplitudes))
+        return tuple(roundrobin(self.drives, self.amplitudes))
 
     def _on_add(self, model):
         for dof in self.drives:
@@ -109,7 +109,7 @@ class DegreeOfFreedom(Connector):
     @property
     def drives(self):
         ":getter: Returns The nodes this degree of freedom drives."
-        return tuple(self.__nodes)
+        return tuple(self.__drives)
 
     @property
     def amplitudes(self):

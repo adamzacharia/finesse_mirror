@@ -614,7 +614,7 @@ class KatParser:
             if d["retrace"] is None or d["retrace"] == "":
                 continue
             elif d["retrace"] == "off":
-                model.retrace = False
+                model.sim_trace_config["retrace"] = False
             else:
                 LOGGER.warning(f"Unknown retrace argument '{d['retrace']}', ignoring")
 
@@ -623,7 +623,7 @@ class KatParser:
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
                 node = getattr(get_model_element(model, comp[0]), f"p{comp[1]}").o
-                associated_gauss = model.gauss_commands.get(node)
+                associated_gauss = model.gausses.get(node)
                 if associated_gauss is None:
                     LOGGER.error(
                         "startnode %s does not correspond to any Gauss command.",
@@ -826,7 +826,11 @@ class KatParser:
 
                         if f is None:
                             camera_replacement = detectors.CCD(
-                                comp.name, node, xlim, ylim, npts,
+                                comp.name,
+                                node,
+                                xlim,
+                                ylim,
+                                npts,
                             )
                         else:
                             camera_replacement = detectors.FieldCamera(
@@ -1997,7 +2001,9 @@ class _KatYACC(Parser):
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["power_detectors"][-1]["lineno"] = p.lineno
 
-    @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
+    @_(
+        "QUANTUM_NOISE_DETECTOR STRING number_list STRING",
+    )
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]
@@ -2020,7 +2026,9 @@ class _KatYACC(Parser):
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["quantum_noise_detectors"][-1]["lineno"] = p.lineno
 
-    @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
+    @_(
+        "QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",
+    )
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]

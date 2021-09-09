@@ -142,4 +142,4 @@ class PowerDetector(MaskedDetector):
     def _get_workspace(self, sim):
         from finesse.detectors.compute.power import PD0Workspace
 
-        return PD0Workspace(self, sim)
+        return PD0Workspace(self, sim, pdtype=self.pdtype)

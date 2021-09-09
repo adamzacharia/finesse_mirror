@@ -3,6 +3,7 @@ cimport cython
 import numpy as np
 cimport numpy as np
 import logging
+import warnings
 
 
 cdef extern from "complex.h" nogil:
@@ -24,11 +25,9 @@ from finesse.knm cimport (
     knm_bh_ws_recompute,
     knm_bh_ws_recompute_misalignment,
 )
-from finesse.knm.bayerhelms cimport (
-    fast_compute_refl_knm_matrix_bh,
-    fast_compute_trns_knm_matrix_bh,
-)
-from finesse.knm.matrix cimport knm_loss
+from finesse.knm.bayerhelms cimport fast_compute_knm_matrix_bh
+from finesse.cymath.gaussbeam cimport bp_beamsize
+from finesse.knm.matrix cimport knm_loss, c_flip_odd_horizontal
 from finesse.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
 from finesse.components.general import NodeType, NoiseType
@@ -41,7 +40,7 @@ from finesse.knm.maps cimport (
     free_knm_map_workspace,
     init_knm_map_workspace,
     c_scattering_coefficients_to_KnmMatrix,
-    update_map_in_workspace
+    update_map_data_in_workspace
 )
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
 import finesse.components as components
@@ -157,11 +156,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = None,
         Map apply_map = None,
         double map_phase_factor = 1,
+        bint map_fliplr = False
     ):
-        """Python facing method to set how Knm calculations should be handled for a
-        particular connection. When the workspace is being created this should be called if modal
-        simualtions are being used. This then sets which ABCD matricies to use, various parameters
-        required, and whether the connection is a transmission or reflection.
+        """
+        Python facing method to set how Knm calculations should be handled for a
+        particular connection. When the workspace is being created this should be called
+        if modal simualtions are being used. This then sets which ABCD matricies to use,
+        various parameters required, and whether the connection is a transmission or
+        reflection.
 
         This method should only be called once with the required settings. Calling it
         again will rewrite settings for this connection.
@@ -190,6 +192,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         apply_map : Map
             When set this will apply the map object to this connection
+
+        map_fliplr : bool
+            When True the map is flipped left-to-right when computing the scattering
+            coefficients
         """
         cdef:
             KnmInfo *conn
@@ -218,9 +224,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.nr_to = nr_to
         conn.use_map = apply_map is not None
         conn.use_bh = True
+        conn.bhelms_mtx_func = fast_compute_knm_matrix_bh
 
         if conn.use_map:
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+            conn.map_fliplr = map_fliplr
 
         if beta_x:
             conn.beta_x = &beta_x.__cvalue
@@ -235,15 +243,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:
                 raise NotImplementedError("Changing angle of incidence not supported yet")
-
-        # Set the appropriate scatter matrix function to use based on
-        # whether this is a transmission or reflection coupling, and
-        # also whether the 00->00 coupling coefficient should have
-        # zeroed phase (i.e. zero_K00 config flag)
-        if conn.is_transmission:
-            conn.bhelms_mtx_func = fast_compute_trns_knm_matrix_bh
-        else:
-            conn.bhelms_mtx_func = fast_compute_refl_knm_matrix_bh
 
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
@@ -285,37 +284,34 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             no_idx = self.onode_ids[2*info.to_port_idx+1]
             q_from = &self.sim.trace[ni_idx]
             q_to = &self.sim.trace[no_idx]
-            # 'From' Beam parameters after propagation through the connections ABCD
-            qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
-            qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
 
-            # If there is no map then always use BH to compute
-            # mode scattering matrices
-            if not info.use_map:
-                info.use_bh = True
-            # if we are using a map then we can make a choice as to
-            # whether we do use BH or not. We can just do the full
-            # map application and mode projection in one and not
-            # have to compute two matrices and merge them, which
-            # requires extra maxtem than you would expect to be
-            # accurate
-            elif (q_from.is_changing or q_to.is_changing
-                 or info.beta_x_is_changing or info.beta_y_is_changing):
-                    #and (info.use_map and not info.map_ws.map_is_changing)):
-                # if the input or output mode/alignement is
-                # changing and the map is not changing then
-                # compute the mode-mismatch and alignment with BH
-                info.use_bh = True
-            else:
-                # Otherwise the q's are fixed or the map is changing
-                # in which case we have to compute the map scattering
-                # anyway so might as well do it all in there.
-                info.use_bh = False
-            #print(self.owner.name, info.use_bh, info.use_map)
-            #print(q_from.is_changing, q_to.is_changing, info.beta_x_is_changing, info.beta_y_is_changing, info.map_is_changing)
+            info.use_bh = True # always use/initialise BH for now
+
+            if not info.use_map or (info.use_map and not info.map_ws.is_focusing_element):
+                # we're using a map and it's not a focusing element map, or just not using a map
+                # then use BH for mode projection.
+                # 'From' Beam parameters after propagation through the connections ABCD
+                qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+                qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+            elif info.use_map and info.map_ws.is_focusing_element:
+                # BH is just doing tilts so use output mode
+                qx_from_trns = q_to.qx.q
+                qy_from_trns = q_to.qy.q
+
+            # print("")
+            # print("! Knm flags", self.owner.name)
+            # print("! Connection port", info.from_port_idx+1, "->", info.to_port_idx+1)
+            # print("! use BH", info.use_bh)
+            # print("! use map", info.use_map)
+            # print("! q_from changing", q_from.is_changing)
+            # print("! q_to changing", q_to.is_changing)
+            # print("! beta_x changing", info.beta_x_is_changing)
+            # print("! beta_y changing", info.beta_y_is_changing)
+            # print("! map changing", info.map_ws.map_is_changing)
+
             # Initialise the Knm workspaces with the current values
             if info.use_bh:
                 knm_bh_ws_init(
@@ -326,14 +322,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 )
 
             if info.use_map:
-                # if we are using BH for the mode-matching/alignment
-                # calculations then we do not duplicate the effects
-                # in the map as well. There is a choice as to using
-                # the input or output mode for the map - it shouldn't
-                # matter. However, we fix this to be the input mode.
-                # So the map is applied from and to the input beam
-                # parameter
-                if info.use_bh:
+                # if the map is marked as a focusing element then
+                # it does the from-to mode projection, otherwise BH
+                # does it
+                if not info.map_ws.is_focusing_element:
                     q1 = q_from
                     q2 = q_from
                 else:
@@ -369,7 +361,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
 
-    cdef update_maps(KnmConnectorWorkspace self):
+    cdef update_map_data(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
         # not the most efficient way to loop over all possible
@@ -378,7 +370,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if info.use_map and info.map_ws.map_is_changing:
-                update_map_in_workspace(&info.map_ws)
+                update_map_data_in_workspace(&info.map_ws)
 
 
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
@@ -435,7 +427,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # if there's some changing Knm then we need to recompute it. Which parts need
                 # to be recomputed are decided here then performed
                 if info.K_ws_x.is_mm_changing:
-                    qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+                    # If we use a map which is doing the focussing, do the mode projection there
+                    if info.use_map and info.map_ws.is_focusing_element:
+                        qx_from_trns = q_to.qx.q
+                    else:
+                        qx_from_trns = c_transform_q(info.abcd_x, q_from.qx.q, info.nr_from, info.nr_to)
+
                     if info.beta_x == NULL:
                         knm_bh_ws_recompute_mismatch(info.K_ws_x, qx_from_trns, q_to.qx.q)
                     else:
@@ -445,7 +442,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     knm_bh_ws_recompute_misalignment(info.K_ws_x, info.beta_x[0])
 
                 if info.K_ws_y.is_mm_changing:
-                    qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+                    # If we use a map which is doing the focussing, do the mode projection there
+                    if info.use_map and info.map_ws.is_focusing_element:
+                        qy_from_trns = q_to.qy.q
+                    else:
+                        qy_from_trns = c_transform_q(info.abcd_y, q_from.qy.q, info.nr_from, info.nr_to)
+
                     if info.beta_y == NULL:
                         knm_bh_ws_recompute_mismatch(info.K_ws_y, qy_from_trns, q_to.qy.q)
                     else:
@@ -463,16 +465,19 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             KnmInfo *info = NULL
             Py_ssize_t i = 0
             knm_map_workspace *map_ws = NULL
-            bint force_compute_map_scatter = False
+            bint map_q_changed = False
             complex_t alpha, beta
             int N, inc
             Py_ssize_t j
             int n1, m1, n2, m2
             bint updated
+            bint flip
+            bint is_reflection
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            updated = False
+            updated = False # whether the knm has been updated or not
+            is_reflection = not info.is_transmission
 
             if info.use_bh and (knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y)):
                 info.bhelms_mtx_func(
@@ -487,25 +492,39 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             if info.use_map:
                 map_ws = &info.map_ws
-                force_compute_map_scatter = False
-                if map_ws.first or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    # need to recalculate a bunch of cached terms if the q values
-                    # are changing
+                map_q_changed = False
+                if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
                     if map_ws.q_from.is_changing:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
                             True, # remove Gouy
-                            False, # no phase flip for odd x modes on input
+                            # we don't actually flip the map here, we just
+                            # flip the modes relative to the map
+                            info.map_fliplr,
                         )
                     if map_ws.q_to.is_changing:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
-                            map_ws.unm_o_factor_ws, map_ws.uows, True,
-                            # flip output odd x modes on reflection unless using
-                            # BH, asalready includes the reflection minus flip
-                            not info.is_transmission and not info.use_bh
+                            map_ws.unm_o_factor_ws,
+                            map_ws.uows,
+                            True,
+                            info.map_fliplr
                         )
+
+                    w = min(
+                        bp_beamsize(&map_ws.q_to.qx),
+                        bp_beamsize(&map_ws.q_to.qy),
+                        bp_beamsize(&map_ws.q_from.qx),
+                        bp_beamsize(&map_ws.q_from.qy),
+                    )
+
+                    if w/map_ws.dx < 10 or w/map_ws.dy < 10:
+                        warnings.warn(
+                            f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
+                            f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
+                        )
+
                     # Then update the Un and Um arrays
                     update_U_xy_array(
                         map_ws.x, map_ws.Nx,
@@ -522,10 +541,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # update the outer products for all modes for Un and Um
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Ny, map_ws.Um, map_ws.Um_, map_ws.Umm_)
                     c_outer_conj_product_2(map_ws.Nm, map_ws.Nx, map_ws.Un, map_ws.Un_, map_ws.Unn_)
-                    force_compute_map_scatter = True
+                    map_q_changed = True
 
-                if map_ws.first or force_compute_map_scatter:
-                    map_ws.first = False # mark that we've calculated this at least once
+                if map_ws.new_map_data or map_q_changed:
+                    map_ws.new_map_data = False # mark that we've calculated this at least once
                     updated = True
                     # calculate new scattering coefficients using the optimised
                     # method using BLAS functions
@@ -574,6 +593,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     N = info.knm_mtx.size1 * info.knm_mtx.size2
                     inc = 1 # DenseZMatrix is memory contiguous
                     zscal(&N, &alpha, info.knm_mtx.ptr, &inc)
+
+                if is_reflection:
+                    # if we're doing a reflection we need to apply the
+                    # parity operator
+                    c_flip_odd_horizontal(
+                        info.knm_mtx,
+                        self.sim.model_data.homs_view
+                    )
 
                 # Note: no need for reversing gouy here compared to
                 # Finesse v2. The BH and map calculations do that

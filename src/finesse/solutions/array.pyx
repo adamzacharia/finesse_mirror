@@ -133,6 +133,8 @@ cdef class ArraySolution(BaseSolution):
         self._dtype = np.dtype(dtypes)
         self._outputs = np.zeros(shape, dtype=self._dtype)
 
+        self._initial_trace = None
+
         # Setup the workspace pointers
         self.num_workspaces = len(detector_workspaces)
 
@@ -146,6 +148,9 @@ cdef class ArraySolution(BaseSolution):
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
                 (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[oinfo.name].flat
+
+    cdef void _set_initial_trace_solution(self, trace_sol):
+        self._initial_trace = trace_sol
 
     def __getattr__(self, key):
         try:
@@ -187,6 +192,15 @@ cdef class ArraySolution(BaseSolution):
         Returns all the outputs that have been stored.
         """
         return self._outputs.dtype.names
+
+    @property
+    def initial_trace(self):
+        """The :class:`.BeamTraceSolution` representing the initial beam trace
+        performed by the simulation.
+
+        This will be ``None`` for non-modal simulations.
+        """
+        return self._initial_trace
 
     def expand(self, shape):
         """

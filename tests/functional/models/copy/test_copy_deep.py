@@ -39,8 +39,8 @@ def test_deepcopy_ref_expr(model_reference_expression):
 def deep_copied_model(complicated_ifo_for_copying):
     """Deep copied complicated model.
 
-    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY. That means
-    the model here should have components, cavities and detectors.
+    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY.
+    That means the model here should have components, cavities and detectors.
     """
     if (
         not complicated_ifo_for_copying.components
@@ -123,17 +123,15 @@ def test_deep_copied_model_cavities_have_same_properties(deep_copied_model):
 def test_deep_copied_model_gauss_commands_objects_dont_match(deep_copied_model):
     """Check that deep copied model gauss commands are not the same object."""
     original, copied = deep_copied_model
-    assert original.gauss_commands != copied.gauss_commands
+    assert original.gausses != copied.gausses
 
 
 def test_deep_copied_model_gauss_commands_have_same_properties(deep_copied_model):
     """Check that deep copied model gauss commands have the same properties."""
     original, copied = deep_copied_model
-    for original_gauss, copied_gauss in zip(
-        original.gauss_commands, copied.gauss_commands
-    ):
+    for original_gauss, copied_gauss in zip(original.gausses, copied.gausses):
         assert_gauss_commands_equivalent(
-            original.gauss_commands[original_gauss], copied.gauss_commands[copied_gauss]
+            original.gausses[original_gauss], copied.gausses[copied_gauss]
         )
 
 

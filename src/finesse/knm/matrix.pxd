@@ -31,9 +31,8 @@ cdef void c_zero_tem00_phase(
 ) nogil
 
 cdef void c_flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
+    DenseZMatrix *knm_mat,
+    const int[:, ::1] homs
 ) nogil
 
 cdef void c_reverse_gouy_phases(

@@ -13,28 +13,32 @@ cdef class Map:
         np.ndarray y
         np.ndarray X
         np.ndarray Y
-        np.ndarray displacement # meters
+        np.ndarray R
+        np.ndarray opd # meters
         np.ndarray amplitude # 0 - 1
 
     cdef:
-        bint has_displacement_function
+        object _opd_function
+        object _amplitude_function
+        bint is_focusing_element
+        bint has_opd_function
         bint has_amplitude_function
         bint do_remove_tilts
         bint do_remove_curvatures
-        object displacement_function
-        object amplitude_function
+        bint do_remove_astigmatism
 
 
 cdef struct knm_map_workspace:
-    bint first # Is this the first calculation of the map
+    bint new_map_data # Is this the first calculation of the current map data
     bint map_is_changing # Should map be recalculated
+    bint is_focusing_element # whether mode mismatch should be calculated in map integration
     PyObject *map_obj # object for reference counting
     PyObject *z_obj # object for reference counting
     PyObject *model
     NodeBeamParam *q_from
     NodeBeamParam *q_to
     double k # wavenumber to use for phase conversion
-    double phase_factor # Phase factor to apply to displacements
+    double phase_factor # Phase factor to apply to opds
     const double* x # x coordinates
     double dx
     int Nx
@@ -71,4 +75,4 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
     ) nogil
 
-cdef update_map_in_workspace(knm_map_workspace *ws)
+cdef update_map_data_in_workspace(knm_map_workspace *ws)

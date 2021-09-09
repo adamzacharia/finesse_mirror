@@ -50,6 +50,7 @@ cdef struct KnmInfo:
     # Map info
     knm_map_workspace map_ws
     bint use_map
+    bint map_fliplr
     double map_phase_factor
     DenseZMatrix *map_mtx # where to store map calculations
 
@@ -70,7 +71,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
     cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
-    cdef update_maps(KnmConnectorWorkspace self)
+    cdef update_map_data(KnmConnectorWorkspace self)
 
     cpdef set_knm_info(
         self,
@@ -86,4 +87,5 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Parameter alpha = ?,
         Map apply_map = ?,
         double map_phase_factor = ?,
+        bint map_fliplr = ?
     )

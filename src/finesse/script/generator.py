@@ -14,6 +14,7 @@ from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
+from ..components.general import DOFDefinition
 from .containers import (
     KatCoordinate,
     KatToken,
@@ -583,6 +584,15 @@ class KatUnbuilder:
         return {
             "token": self._maybe_reuse_value(
                 value.full_name, self._name_token, ref_node=ref_node
+            ),
+            "type": KatNodeType.VALUE,
+        }
+
+    @_do_fill.register(DOFDefinition)
+    def _(self, definition, path, ref_node=None):
+        return {
+            "token": self._maybe_reuse_value(
+                definition.name, self._name_token, ref_node=ref_node
             ),
             "type": KatNodeType.VALUE,
         }

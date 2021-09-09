@@ -22,7 +22,7 @@ cimport numpy as np
 
 cdef struct space_optical_connections:
     PyObject** P1i_P2o
-    PyObject** P2i_P1o 
+    PyObject** P2i_P1o
 
 
 cdef struct space_signal_connections:
@@ -68,8 +68,12 @@ cdef class SpaceValues(BaseCValues):
     cdef public:
         double L
         double nr
-        double gouy_x
-        double gouy_y
+
+        # Holds user and bt gouy values
+        double user_gouy_x
+        double user_gouy_y
+        double computed_gouy_x
+        double computed_gouy_y
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
@@ -82,6 +86,10 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
         # ABCD matrix view (note same for all couplings)
         double[:, ::1] abcd
+
+        # Flags to use user or bt gouy phase
+        bint use_user_gouy_x
+        bint use_user_gouy_y
     cdef:
         SpaceOpticalConnections sco
         SpaceSignalConnections scs

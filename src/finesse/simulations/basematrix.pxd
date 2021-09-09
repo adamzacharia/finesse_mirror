@@ -1,6 +1,7 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
-from finesse.tracing.ctracer cimport TraceForest, TraceTree
+from finesse.tracing.tree cimport TraceTree
+from finesse.tracing.forest cimport TraceForest
 from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
@@ -48,6 +49,7 @@ cdef class MatrixSystemWorkspaces:
 cdef class MatrixSystemSolver:
     cdef:
         CCSMatrix _M
+        readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices
         readonly dict _noise_submatrices
@@ -175,11 +177,11 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
     cdef void update_all_parameter_values(self)
-    cpdef update_maps(self)
+    cpdef update_map_data(self)
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
-    cpdef int modal_update(self) except -1
+    cpdef modal_update(self)
 
     cpdef run_carrier(self)
     cpdef run_signal(self)
@@ -195,4 +197,4 @@ cdef class CarrierSignalMatrixSimulation:
 
     # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree, bint symmetric)
-    cdef bint trace_beam(self)
+    cpdef trace_beam(self)
