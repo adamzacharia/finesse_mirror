@@ -128,6 +128,7 @@ class Space(Connector):
         self.gouy_y.is_tunable = True
         self.gouy_x = gouy_x
         self.gouy_y = gouy_y
+        self.auto_generated = auto_generated
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
