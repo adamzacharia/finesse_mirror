@@ -126,6 +126,7 @@ class Space(Connector):
         self.nr = nr
         self.user_gouy_x = user_gouy_x
         self.user_gouy_y = user_gouy_y
+        self.auto_generated = auto_generated
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
