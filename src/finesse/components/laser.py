@@ -285,3 +285,29 @@ class Laser(Connector, FrequencyGenerator):
         self.P = sum(abs(E) ** 2)
         for (n, m), a in zip(homs, E):
             self.tem(n, m, abs(a) ** 2 / self.P.value, np.angle(a, deg=True))
+
+    def get_output_field(self, homs):
+        """Get optical field outputted as a HOM vector.
+
+        Returns the complex amplitude of the modes specified in homs. This does
+        not respect the `add_gouy_phase`` attribute of the laser element and will
+        always return the complex amplitude without the Gouy phase. If the Gouy 
+        phase is required then it is recommended to use a FieldDetector at the
+        laser output with ``add_gouy_phase`` set to ``True``.
+        
+
+        Parameters
+        ----------
+        homs : arraylike
+            collection of (n,m) values for higher order modes. Typically this is
+            just the ``model.homs`` value. The output ``E`` vector will match the
+            ordering of ``homs``.
+        """
+        power_coeffs = self.power_coeffs
+        E = np.zeros(len(homs), dtype=complex)
+        total_power = self.P.value
+        for i, n_m in enumerate(homs):
+            n,m = n_m
+            power_frac, phase = power_coeffs[(n, m)]
+            E[i] = np.sqrt(total_power * power_frac) * np.exp(1j*phase/180*np.pi)
+        return E
