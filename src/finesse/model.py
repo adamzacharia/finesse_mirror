@@ -844,6 +844,34 @@ class Model:
 
         return ads
 
+    @locked_when_built
+    def add_fd_to_every_node(self, freq=0):
+        """Adds a FieldDetector at every optical node in model at a given frequency
+        The name of each FieldDetector is automatically generated using the following
+        pattern: ``E_<component>_<port>_<node>``
+
+        Parameters
+        ----------
+        f : scalar, :class:`.Parameter` or :class:`.ParameterRef`
+            Frequency of the field to detect.
+
+        Returns
+        -------
+        dets : list
+            A list of all the field detector instances added to the model.
+        """
+        
+        nodes = self.optical_nodes
+        
+        fds = []
+        for node in nodes:
+            fd_name = f"E_{node.full_name.replace('.','_')}"
+            fd = detectors.FieldDetector(fd_name, node, freq)
+            self.add(fd)
+            fds.append(fd)
+            
+        return fds
+
     @property
     def phase_level(self):
         """An integer corresponding to the phase level given to the phase command of a
