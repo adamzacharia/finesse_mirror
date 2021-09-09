@@ -1655,22 +1655,25 @@ class Model:
                     f"called `{obj.name}` already exists in the Model"
                 )
 
-            parent = self
+            # Can add objects to multiple namespaces for collecting
+            # together like components as well as easy access
+            assert isinstance(obj._namespace, tuple)
+            for namespace in obj._namespace:
+                parent = self
+                for _ in namespace.split("."):
+                    if len(_) > 0:
+                        if hasattr(parent, _):
+                            curr = getattr(parent, _)
+                        else:
+                            curr = Freezable()
+                        parent._unfreeze()
+                        setattr(parent, _, curr)
+                        parent._freeze()
+                        parent = curr
 
-            for _ in obj._namespace.split("."):
-                if len(_) > 0:
-                    if hasattr(parent, _):
-                        curr = getattr(parent, _)
-                    else:
-                        curr = Freezable()
-                    parent._unfreeze()
-                    setattr(parent, _, curr)
-                    parent._freeze()
-                    parent = curr
-
-            parent._unfreeze()
-            setattr(parent, obj.name, obj)
-            parent._freeze()
+                parent._unfreeze()
+                setattr(parent, obj.name, obj)
+                parent._freeze()
 
         if hasattr(obj, "_on_add"):
             obj._on_add(self)
@@ -2246,7 +2249,7 @@ class Model:
             if ports[0].type == NodeType.OPTICAL:
                 if delay is not None:
                     raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr)
+                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
             elif ports[0].type == NodeType.ELECTRICAL:
                 if nr != 1:
                     raise Exception(

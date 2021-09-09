@@ -10,7 +10,7 @@ class ClassicalNoise(ModelElement):
     def __init__(self, name, node, ASD):
         super().__init__(name)
         self._add_to_model_namespace = True
-        self._namespace = ".noises"
+        self._namespace = (".noises",)
         self.node = node
         self.ASD = ASD
 
@@ -34,7 +34,12 @@ class NoiseSolution(BaseSolution):
         return np.sqrt(sum(v ** 2 for v in self.noises[output_node].values()))
 
     def plot(
-        self, output_node, noises=None, show_total=True, figsize_scale=1, ax=None,
+        self,
+        output_node,
+        noises=None,
+        show_total=True,
+        figsize_scale=1,
+        ax=None,
     ):
         import matplotlib.pyplot as plt
 
