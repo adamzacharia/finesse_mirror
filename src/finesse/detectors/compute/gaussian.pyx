@@ -383,9 +383,9 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
                 if ws.owner is space:
                     sws = <SpaceWorkspace> ws
                     if owner.direction == "x":
-                        self.gouy_targets[i] = &(sws.sv.gouy_x)
+                        self.gouy_targets[i] = &(sws.sv.computed_gouy_x)
                     else:
-                        self.gouy_targets[i] = &(sws.sv.gouy_y)
+                        self.gouy_targets[i] = &(sws.sv.computed_gouy_y)
 
                     break
 

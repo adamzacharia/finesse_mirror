@@ -33,8 +33,8 @@ LOGGER = logging.getLogger(__name__)
     is_geometric=True,
     changeable_during_simulation=False,
 )
-@float_parameter("gouy_x", "Gouy phase (x)", units="Degrees")
-@float_parameter("gouy_y", "Gouy phase (y)", units="Degrees")
+@float_parameter("user_gouy_x", "Gouy phase (x)", units="Degrees")
+@float_parameter("user_gouy_y", "Gouy phase (y)", units="Degrees")
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
     with a given length and index of refraction.
@@ -77,8 +77,8 @@ class Space(Connector):
         portB=None,
         L=0,
         nr=1.0,
-        gouy_x=0,
-        gouy_y=0,
+        user_gouy_x=None,
+        user_gouy_y=None,
         auto_generated=False,
     ):
         if (portA is None) != (portB is None):
@@ -124,10 +124,8 @@ class Space(Connector):
             self._namespace = (".", ".spaces")
         self.L = L
         self.nr = nr
-        self.gouy_x.is_tunable = True
-        self.gouy_y.is_tunable = True
-        self.gouy_x = gouy_x
-        self.gouy_y = gouy_y
+        self.user_gouy_x = user_gouy_x
+        self.user_gouy_y = user_gouy_y
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)
@@ -151,6 +149,53 @@ class Space(Connector):
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
         self.dofs.h = DOFDefinition(f"{self.name}.dofs.h", None, self.h.i, 1)
+
+    @property
+    def gouy_x(self):
+        # return user value if it is set
+        # otherwise try to return calculated value or default
+
+        if self.user_gouy_x.value is not None:
+            return self.user_gouy_x.value
+        else:
+            try:
+                return self.gouy(self.portA.o.qx, self.portB.i.qx)
+            except RuntimeError:
+                # No simulation, use the default value
+                return 0.0
+
+    @property
+    def gouy_y(self):
+        # return user value if it is set
+        # otherwise try to return calculated value or default
+        if self.user_gouy_y.value is not None:
+            return self.user_gouy_y.value
+        else:
+            try:
+                return self.gouy(self.portA.o.qy, self.portB.i.qy)
+            except RuntimeError:
+                # No simulation, use the default value
+                return 0.0
+
+    def gouy(self, q1, q2):
+        """Computes the Gouy phase in degrees from beam parameters.
+
+        Parameters
+        ----------
+        q1 : complex, :class:`.BeamParam`
+            Starting beam parameter
+
+        q2 : complex, :class:`.BeamParam`
+            Ending beam parameter
+
+        Returns
+        -------
+        out : float
+            Gouy phase (in degrees)
+        """
+        return np.degrees(
+            abs(np.arctan2(q1.real, q1.imag) - np.arctan2(q2.real, q2.imag))
+        )
 
     @property
     def portA(self):
@@ -215,13 +260,15 @@ class Space(Connector):
         carrier_refill = sim.carrier.any_frequencies_changing and (
             float(self.L.value) > 0 or self.L.is_changing
         )
-        carrier_refill |= sim.is_modal and (
-            self.gouy_x.is_changing or self.gouy_y.is_changing
-        )
         carrier_refill |= len(is_changing)
         carrier_refill |= self in sim.trace_forest
 
         ws = SpaceWorkspace(self, sim)
+
+        # use user gouy if it is defined
+        ws.use_user_gouy_x = self.user_gouy_x.value is not None
+        ws.use_user_gouy_y = self.user_gouy_y.value is not None
+
         ws.set_gouy_function(space_set_gouy)
         # Set the fill function for this simulation
         ws.carrier.add_fill_function(space_carrier_fill, carrier_refill)
@@ -234,9 +281,6 @@ class Space(Connector):
                 # if signal frequency is changing
                 float(self.L.value) > 0
                 or self.L.is_changing
-            )
-            signal_refill |= sim.is_modal and (
-                self.gouy_x.is_changing or self.gouy_y.is_changing
             )
             signal_refill |= self in sim.trace_forest
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
