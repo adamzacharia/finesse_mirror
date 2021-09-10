@@ -4,7 +4,6 @@
 Linux
 =====
 
-
 .. todo:: add other linux distros
 
 Debian based systems
@@ -16,11 +15,10 @@ Debian based systems need the following packages:
 
     apt install make gcc python3 python3-pip git libsuitesparse-dev
 
-Once the relevant system packages are installed simply clone the
-repository and build |Finesse| as described below.
-By default the above will install the latest `stable` version.
-See :ref:`source-change-version` on how to change to different versions
-such as the most current development release.
+Once the relevant system packages are installed simply clone the repository and build
+|Finesse| as described below. By default the above will install the latest `stable`
+version. See :ref:`source-change-version` on how to change to different versions such as
+the most current development release.
 
 .. code-block:: console
 
@@ -29,9 +27,8 @@ such as the most current development release.
     pip3 install -e .
     python3 -c 'import finesse; print(finesse.__version__)'
 
-Installing |Finesse| can take some time as it needs to compile many Cython
-files before it can run. You should see no errors and the version
-number installed should be printed.
+Installing |Finesse| can take some time as it needs to compile many extensions before it
+can run. You should see no errors and the version number installed should be printed.
 
-See :ref:`source-rebuild` for details on how to rebuild |Finesse| after
-pulling latest changes from the Git repository.
+See :ref:`source-rebuild` for details on how to rebuild |Finesse| after pulling latest
+changes from the git repository.
