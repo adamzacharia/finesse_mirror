@@ -112,14 +112,32 @@ class ModelAttributeError(FinesseException):
     This exists mainly so it can be caught by the parser.
     """
 
-    def __init__(self, pieces):
+    def __init__(self, model, pieces):
+        from spellchecker import SpellChecker
+
         self.path = ".".join(pieces)
 
         if self.path.endswith("."):
             msg = f"'{self.path}' should not end with a '.'"
         else:
-            msg = f"model has no attribute '{self.path}'"
+            # Try and guess some plausible options
+            curr = model
+            for i, key in enumerate(pieces):
+                if hasattr(curr, key):
+                    curr = getattr(curr, key)
+                else:
+                    break
+            correct = ".".join(pieces[:i])
+            if len(correct) > 0:
+                correct += "."
 
+            spell = SpellChecker(language=None, case_sensitive=True)
+            spell.word_frequency.load_words(dir(curr))
+            spell.candidates(key)
+            msg = (
+                f"model has no attribute '{self.path}'\n\n"
+                + f"Did you mean: {', '.join([correct + _ for _ in spell.candidates(key)])}?"
+            )
         super().__init__(msg)
 
 
