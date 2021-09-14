@@ -1,6 +1,10 @@
 import fnmatch
+import re
 import click
 from .util import KatState
+
+# Match fnmatch wildcards.
+WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
 
 
 @click.command()
@@ -35,6 +39,16 @@ from .util import KatState
     help="Show keyword arguments where supported.",
 )
 @click.option(
+    "--exact",
+    is_flag=True,
+    default=False,
+    show_default=True,
+    help=(
+        "Interpret wildcard characters literally, and do not add an implicit '*' "
+        "wildcard to the end of each QUERY term."
+    ),
+)
+@click.option(
     "-v",
     "--verbose",
     is_flag=True,
@@ -43,16 +57,18 @@ from .util import KatState
     help="Show extended documentation for each directive.",
 )
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses, keyword_arguments, verbose):
-    """Query the kat script syntax documentation.
+def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, verbose):
+    """Query the KatScript syntax documentation.
 
     \b
-    Simple wildcards are supported:
+    Simple wildcards are supported (as long as --exact is not specified):
+      - ``*`` matches 0 or more characters
+      - ``?`` matches any single character
+      - ``[abc]`` matches any characters in abc
+      - ``[!abc]`` matches any characters not in abc
 
-    - ``*`` matches 0 or more characters
-    - ``?`` matches any single character
-    - ``[abc]`` matches any characters in abc
-    - ``[!abc]`` matches any characters not in abc
+    A ``*`` is added to the end of each query term if no wildcards are present and
+    --exact is not specified.
 
     Specify zero or more QUERY terms. By default, all syntax is shown.
     """
@@ -73,8 +89,16 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, verbose)
 
     adapters = set()
     for directive, adapter in directives.items():
-        if query and not any(fnmatch.fnmatch(directive, q) for q in query):
-            continue
+        if query:
+            if exact:
+                matches = any(directive == q for q in query)
+            else:
+                # Add trailing '*' wildcard if no other wildcards are present.
+                query = [f"{q}*" for q in query if not WILDCARDS_PATTERN.match(q)]
+                matches = any(fnmatch.fnmatch(directive, q) for q in query)
+
+            if not matches:
+                continue
 
         adapters.add(adapter)
 
