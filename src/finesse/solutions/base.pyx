@@ -8,7 +8,7 @@ Solutions intentionally do not contain references to the model that produced its
 that the solution can be serialised without requiring the model that produced it itself be
 serialisable.
 """
-
+import numpy as np
 from collections.abc import Set, Iterable
 from functools import reduce
 from finesse.tree cimport TreeNode
@@ -69,7 +69,8 @@ class SolutionSet(Set):
     >>> <finesse.solutions.base.SolutionSet at 0x10d8ed340>
 
     We can select a common attribute from these solutions by just acting on the
-    SolutionSet:
+    SolutionSet, the attribute request is evaluated on each Solution present in
+    the set and returned:
 
     sol['pre_step', 'series', 'minimize'].solution
     >>> ( final_simplex: (array([[0.00e+00],
@@ -83,6 +84,10 @@ class SolutionSet(Set):
                 x: array([0.]),
             ...
          )
+
+    The returned attribute request will be a numpy array of objects or numerical
+    values. This means it is possible to easily extract an array of values from
+    a set of nested solutions.
 
     Which returns a tuple of the requested attributes from each of the nested solutions.
     You can also slice the solution object, which will again returns a reduced
@@ -113,7 +118,7 @@ class SolutionSet(Set):
         return len(self.solutions)
 
     def __getattr__(self, key):
-        return tuple(getattr(_, key) for _ in self.solutions)
+        return np.asarray(tuple(getattr(_, key) for _ in self.solutions))
 
     def __getitem__(self, key):
         if isinstance(key, slice):

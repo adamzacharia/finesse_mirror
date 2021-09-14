@@ -15,14 +15,22 @@ class OptimizeSolution(BaseSolution):
 
     Attributes
     ----------
-    solution : scipy.optimize.optimize.OptimizeResult
+    result : scipy.optimize.optimize.OptimizeResult
         Result from the scipy optimization method that contains the results and some
         extra data about the process and any errors that might happen.
+
+    parameters : [Parameter | tuple]
+        Name or names of parameters that were optimized over
+
+    x : [numeric | ndarray]
+        The final minimized values for the parameters requested.
     """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.solution = None
+        self.result = None
+        self.x = None
+        self.parameters = None
 
 
 class Optimize(Action):
@@ -174,7 +182,9 @@ class Optimize(Action):
                 print(
                     f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter} = {res.x[0]:.6g}"
                 )
-        sol.solution = res
+        sol.result = res
+        sol.x = res.x
+        sol.parameters = self.parameter_names
         return sol
 
     def _requests(self, model, memo, first=True):
