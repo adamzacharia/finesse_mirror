@@ -120,6 +120,7 @@ class ModelAttributeError(FinesseException):
         if self.path.endswith("."):
             msg = f"'{self.path}' should not end with a '.'"
         else:
+            msg = f"model has no attribute '{self.path}'"
             # Try and guess some plausible options
             curr = model
             for i, key in enumerate(pieces):
@@ -133,11 +134,11 @@ class ModelAttributeError(FinesseException):
 
             spell = SpellChecker(language=None, case_sensitive=True)
             spell.word_frequency.load_words(dir(curr))
-            spell.candidates(key)
-            msg = (
-                f"model has no attribute '{self.path}'\n\n"
-                + f"Did you mean: {', '.join([correct + _ for _ in spell.candidates(key)])}?"
-            )
+            candidates = spell.candidates(key)
+            if key not in spell.candidates(key):
+                msg += (
+                    f"\n\nDid you mean: {', '.join([correct + _ for _ in candidates])}?"
+                )
         super().__init__(msg)
 
 
