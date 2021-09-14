@@ -1,3 +1,4 @@
+#cython: unraisable_tracebacks=True
 """Base solution interface.
 
 Solution classes contain the output from a Finesse simulation, and convenience methods for
@@ -7,7 +8,8 @@ Solutions intentionally do not contain references to the model that produced its
 that the solution can be serialised without requiring the model that produced it itself be
 serialisable.
 """
-from collections.abc import Iterable
+
+from collections.abc import Set, Iterable
 from functools import reduce
 from finesse.tree cimport TreeNode
 from finesse.solutions.array import ArraySolutionSet
@@ -24,6 +26,100 @@ cdef class ParameterChangingTreeNode(TreeNode):
             self.get_all_children(),
             (*self.parameters_changing,),
         )
+
+
+class SolutionSet(Set):
+    """A SolutionSet is a collection of solution objects that have been generated
+    from running a model. When nested analyses have been used then you must then
+    extract each of the nested solutions. The SolutionSet object makes this easier
+    by collecting a variety of Solutions together so you can select common nested
+    solutions within them, or extract some common attribute.
+
+    Take some overly simplistic example here where we have swept some variable
+    and performed some other analysis at each step.
+
+    import finesse
+    model = finesse.Model()
+    model.parse('''
+    l l1 P=1
+    pd P l1.p1.o
+    xaxis(l1.P, lin, 0, 1, 2,
+        pre_step=series(
+            minimize(P, l1.P)
+        )
+    )
+    ''')
+
+    sol = model.run()
+    print(sol)
+    >>> - Solution Tree
+        ● xaxis - ArraySolution
+        ╰──○ pre_step
+           ├──○ series
+           │  ╰──○ minimize - OptimizeSolution
+           ├──○ series
+           │  ╰──○ minimize - OptimizeSolution
+           ╰──○ series
+               ╰──○ minimize - OptimizeSolution
+
+    Here we have an optimisation solution buried in the ``pre_step`` events of the
+    axis. We can get them all by simply calling:
+
+    sol['pre_step', 'series', 'minimize']
+    >>> <finesse.solutions.base.SolutionSet at 0x10d8ed340>
+
+    We can select a common attribute from these solutions by just acting on the
+    SolutionSet:
+
+    sol['pre_step', 'series', 'minimize'].solution
+    >>> ( final_simplex: (array([[0.00e+00],
+            [6.25e-05]]), array([0.00e+00, 6.25e-05]))
+                fun: 0.0
+            message: 'Optimization terminated successfully.'
+            nfev: 6
+                nit: 3
+            status: 0
+            success: True
+                x: array([0.]),
+            ...
+         )
+
+    Which returns a tuple of the requested attributes from each of the nested solutions.
+    You can also slice the solution object, which will again returns a reduced
+    SolutionSet:
+
+    sol['pre_step', 'series', 'minimize'][::2]
+
+    Each individual solution can be extracted using the `SolutionSet.solutions`
+    attribute which returns a list of solution you can iterate over.
+    """
+
+    def __init__(self, solutions):
+        if not isinstance(solutions, Iterable):
+            raise Exception(f"{solutions} is not iterable")
+
+        self.solutions = lst = []
+        for value in solutions:
+            if value not in lst:
+                lst.append(value)
+
+    def __iter__(self):
+        return iter(self.solutions)
+
+    def __contains__(self, value):
+        return value in self.solutions
+
+    def __len__(self):
+        return len(self.solutions)
+
+    def __getattr__(self, key):
+        return tuple(getattr(_, key) for _ in self.solutions)
+
+    def __getitem__(self, key):
+        if isinstance(key, slice):
+            return SolutionSet(self.solutions[key])
+        else:
+            return SolutionSet(_[key] for _ in self.solutions)
 
 
 cdef class BaseSolution(ParameterChangingTreeNode):
@@ -54,7 +150,7 @@ cdef class BaseSolution(ParameterChangingTreeNode):
                 if isinstance(rtn[0], ArraySolution):
                     return ArraySolutionSet(rtn)
                 else:
-                    return rtn
+                    return SolutionSet(rtn)
         else:  # We're an iterable that isn't a string
             if len(key) == 1:
                 return self[key[0]]
