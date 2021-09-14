@@ -78,7 +78,7 @@ class Optimize(Action):
         accuracy=None,
         verbose=False,
         method="nelder-mead",
-        name="maximize",
+        name="optimize",
         **kwargs,
     ):
         super().__init__(name)
@@ -216,8 +216,8 @@ class Minimize(Optimize):
     """
     )
 
-    def __init__(self, detector, parameter, *args, **kwargs):
-        super().__init__(detector, parameter, *args, kind="min", **kwargs)
+    def __init__(self, detector, parameter, name="minimize", *args, **kwargs):
+        super().__init__(detector, parameter, *args, name=name, kind="min", **kwargs)
 
 
 class Maximize(Optimize):
@@ -249,5 +249,5 @@ class Maximize(Optimize):
     """
     )
 
-    def __init__(self, detector, parameter, *args, **kwargs):
-        super().__init__(detector, parameter, *args, kind="max", **kwargs)
+    def __init__(self, detector, parameter, name="maximize", *args, **kwargs):
+        super().__init__(detector, parameter, *args, name=name, kind="max", **kwargs)
