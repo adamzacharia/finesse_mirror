@@ -92,6 +92,54 @@ output of each detector at each point on the axis. We then plot the detector out
 via :meth:`~.solutions.array.ArraySolution.plot`. The ``logy`` flag tells the plotting
 routines to use a log-scale on the y-axis of any produced figures.
 
+Plotting the Beam Profile
+**************************
+To plot the beam profile, we need to add some curvatures to our mirrors and define
+the cavity. This will switch |Finesse| from a plane waves model to a Hermite-Gaussian model.
+
+.. jupyter-execute::
+
+    # Add some curvatures to our mirrors
+    kat.m1.Rc = -0.7
+    kat.m2.Rc = 0.7
+    # Define the cavity
+    kat.parse("cavity cavity1 source=m1.p2.o via=m2.p1.i priority=1")
+
+    # Plot Beam Trace, starting from cavity eigenmode
+    tsy = finesse.tracing.tools.propagate_beam(to_node=kat.L0.p1.i,
+        from_node=kat.m2.p1.o,direction=u'y')
+    fig, ax = tsy.plot()
+
+The resulting plot shows the cavity eigenmode. To make the plot more intresting
+we could add a lens in the input coupler. To do this, we build a compound mirror:
+
+.. jupyter-execute::
+
+    # Remove s0 so we can add in a lens
+    # FIXME kat.remove is not yet working, so we use a list
+    # comprehension to remove s0 from the model and
+    # reparse it into a new model. (See unparse below)
+    kat2 = finesse.Model()
+    kat2.parse(
+        '\n'.join(
+            [l for l in kat.unparse().splitlines() if 's0' not in l]
+        )
+    )
+
+    # Add a Silicon lens with an AR surface
+    # in the input coupler for a more intresting plot
+    kat2.parse("""
+    space s0 L0.p1 m1_AR.p1 L=0.5
+    mirror m1_AR R=100e-6 L=10e-6 Rc=-0.3
+    space s_M1_sub portA=m1_AR.p2 portB=m1.p1 L=10e-3 nr=3.5
+    """)
+
+    # Plot Beam Trace, starting from cavity eigenmode
+    tsy = finesse.tracing.tools.propagate_beam(to_node=kat2.L0.p1.i,
+        from_node=kat2.m2.p1.o,direction=u'y')
+    fig, ax = tsy.plot()
+
+
 Printing model information
 **************************
 

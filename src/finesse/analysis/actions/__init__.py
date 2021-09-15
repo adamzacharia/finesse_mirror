@@ -16,6 +16,7 @@ from .sensing import (
 from .operator import Operator, Eigenmodes
 from .locks import RunLocks, RunLocksAdvanced, DragLocks
 from .noise import NoiseProjection
+from .optimisation import Maximize, Minimize
 
 
 __all__ = (
@@ -51,4 +52,6 @@ __all__ = (
     "NoiseProjection",
     "RunLocksAdvanced",
     "DragLocks",
+    "Minimize",
+    "Maximize",
 )

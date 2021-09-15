@@ -791,22 +791,24 @@ class AnalysisSetter(SignatureAttributeParameterMixin, ItemSetter):
         model.analysis = item
 
 
-class ElementSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
-    def argument_syntax(self, unbuilder, optional_as_positional):
+class SyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
+    def _argument_syntax(self, unbuilder, optional_as_positional):
+        """Sequence of formatted, ordered argument syntax."""
         parameters = self.arguments()
-        has_var_positional = False
-        has_var_keyword = False
-        pieces = []
+
+        positional = []
+        var_positional = None
+        keyword = []
+        var_keyword = None
+
         for name, param in parameters.items():
             kind = param.kind
 
             if kind is ArgumentType.VAR_POS:
-                # We add these as special syntax below.
-                has_var_positional = True
+                var_positional = f"*{name}"
                 continue
             elif kind is ArgumentType.VAR_KEYWORD:
-                # We add these as special syntax below.
-                has_var_keyword = True
+                var_keyword = f"**{name}"
                 continue
             elif kind is ArgumentType.ANY:
                 if optional_as_positional or param.has_no_default:
@@ -815,78 +817,33 @@ class ElementSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
                     kind = ArgumentType.KEYWORD_ONLY
 
             if kind is ArgumentType.POS_ONLY:
-                # Add a delimiter from the last piece if required.
-                piece = f" {name}"
+                positional.append(name)
             else:
                 default = unbuilder.unbuild(param.default)
-                piece = f"{{ {name}={default}}}"
+                keyword.append(f"{name}={default}")
 
-            pieces.append(piece)
-
-        if has_var_positional:
-            piece = "{ *args}" if pieces else "{*args}"
-            pieces.append(piece)
-        if has_var_keyword:
-            piece = "{ **kwargs}" if pieces else "{**kwargs}"
-            pieces.append(piece)
-
-        return pieces
-
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
-        arguments = self.argument_syntax(
-            unbuilder, optional_as_positional=optional_as_positional
-        )
-        return f"{item_name} name{''.join(arguments)}"
+        # Stack arguments in the correct order.
+        items = positional
+        if var_positional:
+            items.append(var_positional)
+        items.extend(keyword)
+        if var_keyword:
+            items.append(var_keyword)
+        return items
 
 
-class FunctionalSyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
-    def argument_syntax(self, unbuilder, optional_as_positional):
-        parameters = self.arguments()
-        has_var_positional = False
-        has_var_keyword = False
-        pieces = []
-        for name, param in parameters.items():
-            kind = param.kind
+class ElementSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
+    def _syntax(self, item_name, unbuilder, **kwargs):
+        args = self._argument_syntax(unbuilder, **kwargs)
+        argstr = " " + " ".join(args) if args else " "
+        return f"{item_name} name{argstr}"
 
-            if kind is ArgumentType.VAR_POS:
-                # We add these as special syntax below.
-                has_var_positional = True
-                continue
-            elif kind is ArgumentType.VAR_KEYWORD:
-                # We add these as special syntax below.
-                has_var_keyword = True
-                continue
-            elif kind is ArgumentType.ANY:
-                if optional_as_positional or param.has_no_default:
-                    kind = ArgumentType.POS_ONLY
-                else:
-                    kind = ArgumentType.KEYWORD_ONLY
 
-            if kind is ArgumentType.POS_ONLY:
-                # Add a delimiter from the last piece if required.
-                piece = f", {name}" if pieces else name
-            else:
-                default = unbuilder.unbuild(param.default)
-                piece = f"{name}={default}"
-                # Add a delimiter from the last piece if required.
-                piece = f"{{, {piece}}}" if pieces else f"{{{piece}}}"
-
-            pieces.append(piece)
-
-        if has_var_positional:
-            piece = "{, *args}" if pieces else "{*args}"
-            pieces.append(piece)
-        if has_var_keyword:
-            piece = "{, **kwargs}" if pieces else "{**kwargs}"
-            pieces.append(piece)
-
-        return pieces
-
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
-        arguments = self.argument_syntax(
-            unbuilder, optional_as_positional=optional_as_positional
-        )
-        return f"{item_name}({''.join(arguments)})"
+class FunctionalSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
+    def _syntax(self, item_name, unbuilder, **kwargs):
+        args = self._argument_syntax(unbuilder, **kwargs)
+        argstr = ", ".join(args) if args else ""
+        return f"{item_name}({argstr})"
 
 
 class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter):

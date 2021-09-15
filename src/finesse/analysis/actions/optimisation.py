@@ -11,28 +11,53 @@ LOGGER = logging.getLogger(__name__)
 
 
 class OptimizeSolution(BaseSolution):
+    """Solution for an optimization action.
+
+    Attributes
+    ----------
+    result : scipy.optimize.optimize.OptimizeResult
+        Result from the scipy optimization method that contains the results and some
+        extra data about the process and any errors that might happen.
+
+    parameters : [Parameter | tuple]
+        Name or names of parameters that were optimized over
+
+    x : [numeric | ndarray]
+        The final minimized values for the parameters requested.
+    """
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.iters = 0
-        self.results = None
-        self.solution = None
+        self.result = None
+        self.x = None
+        self.parameters = None
 
 
 class Optimize(Action):
     """An action that will optimize the value of `parameter` to either maximize or
-    minimize the output of `detector`. Extra keyword arguments are passed on to
-    `scipy.optimize.minimize`.
+    minimize the output of a `detector` during a simulation. Extra keyword arguments are
+    passed on to the Scipy method:
+
+    `minimize <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.minimize.html>`_
+
+    This action offers a simplified interface that allows an optimization
+    to be done during a simulation. By default the the Nelder-Mead optimization
+    method is used but can be overriden. The user should read the Scipy documentation
+    to determine which options should be used which are method dependant.
+
 
     Parameters
     ----------
     detector : str
         The name of the detector output to maximize / minimize.
 
-    parameter : :class:`~.Parameter` or str
-        The parameter or name of the parameter to optimize.
+    parameter : [:class:`~.Parameter` | str | tuple]
+        The parameter or name of the parameter to optimize, or a tuple of parameters
+        when using multiple targets to optimize over.
 
     bounds : list, optional
-        A pair of (lower, upper) bounds on the parameter value.
+        A pair of (lower, upper) bounds on the parameter value. Requires a method
+        that uses bounds.
 
     offset : float, optional
         An offset applied to the detector output when optimizing, defaults to 0.
@@ -43,8 +68,8 @@ class Optimize(Action):
     max_iterations : int, optional
         Maximum number of solver iterations, defaults to 10000.
 
-    accuracy : float, optional
-        Tolerance to stop optimizing at, defaults to None.
+    method : str, optional
+        Optimisation method to use, see Scipy documentation for options.
 
     name : str, optional
         The name of this action, defaults to 'maximize'.
@@ -53,24 +78,39 @@ class Optimize(Action):
     def __init__(
         self,
         detector,
-        parameter,
+        parameters,
         bounds=None,
         offset=0,
         kind="max",
         max_iterations=10000,
         accuracy=None,
-        name="maximize",
+        verbose=False,
+        method="nelder-mead",
+        name="optimize",
         **kwargs,
     ):
         super().__init__(name)
-        self.detector = detector
-        self.parameter = parameter
+        try:
+            self.detector = detector.name
+        except AttributeError:
+            self.detector = str(detector)
+
+        try:
+            self.parameters = (*parameters,)
+        except TypeError:
+            self.parameters = (parameters,)
+
         self.bounds = bounds
         self.offset = offset
         self.kind = kind
         self.max_iterations = max_iterations
-        self.accuracy = accuracy
         self.kwargs = kwargs
+        self.verbose = verbose
+        self.method = method
+
+    @property
+    def parameter_names(self):
+        return tuple(_.full_name for _ in self.parameters)
 
     def _do(self, state):
         from scipy.optimize import minimize
@@ -90,114 +130,134 @@ class Optimize(Action):
                 dws = ws
                 break
 
-        param = convert_str_to_parameter(state.model, self.parameter)
+        if dws is None:
+            raise RuntimeError(
+                f"Could not find a detector with the name {self.detector}"
+            )
+
+        params = tuple(
+            convert_str_to_parameter(state.model, _) for _ in self.parameter_names
+        )
+
+        if len(params) == 0:
+            raise RuntimeError(
+                f"Could not find a parameter with the name {self.parameters}"
+            )
 
         sol = OptimizeSolution(self.name)
         sol.iters = 0
-        sol.results = np.zeros(self.max_iterations + 1)
-        sol.results[0] = param.value
 
         if self.kind == "max":
 
             def func(x):
-                param.value = x[0]
+                for a, p in zip(x, params):
+                    p.value = a
                 state.sim.run_carrier()
-                return 1 / np.abs(np.abs(dws.get_output()) + self.offset)
+                error = -np.abs(np.abs(dws.get_output()) + self.offset)
+                if self.verbose:
+                    print(x, error)
+                return error
 
         else:
 
             def func(x):
-                param.value = x[0]
+                for a, p in zip(x, params):
+                    p.value = a
                 state.sim.run_carrier()
                 return np.abs(np.abs(dws.get_output()) - self.offset)
 
-        def callback(xk):
-            sol.iters += 1
-            sol.results[sol.iters] = xk[0]
-
         res = minimize(
             func,
-            np.array([param.value]),
-            tol=self.accuracy,
+            np.array([_.value for _ in params]),
             bounds=[self.bounds] if self.bounds else None,
-            options={"maxiter": self.max_iterations},
-            callback=callback,
-            **self.kwargs,
+            options={"maxiter": self.max_iterations, **self.kwargs},
+            method=self.method,
         )
-        if self.offset == 0:
-            print(
-                f"Optimized {self.detector} to {res.fun:.6g} at {self.parameter} = {res.x[0]:.6g}"
-            )
-        else:
-            print(
-                f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter} = {res.x[0]:.6g}"
-            )
-        sol.solution = res
+        if self.verbose:
+            if self.offset == 0:
+                print(
+                    f"Optimized {self.detector} to {res.fun:.6g} at {self.parameter} = {res.x[0]:.6g}"
+                )
+            else:
+                print(
+                    f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter} = {res.x[0]:.6g}"
+                )
+        sol.result = res
+        sol.x = res.x
+        sol.parameters = self.parameter_names
         return sol
 
     def _requests(self, model, memo, first=True):
-        memo["changing_parameters"].append(self.parameter)
+        memo["changing_parameters"].extend(self.parameter_names)
+        if self.detector not in model.elements:
+            raise RuntimeError(f"Could not find a detector called {self.detector}")
+        det = model.elements[self.detector]
+        if not (
+            np.issubdtype(det.dtype, np.integer)
+            or np.issubdtype(det.dtype, np.floating)
+        ):
+            raise RuntimeError(
+                f"Detector {self.detector} must output a single integer or floating point value not {det.dtype}"
+            )
 
 
 class Minimize(Optimize):
-    """An action that will optimize the value of `parameter` to minimize the output of
-    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
+    __doc__ = (
+        """An action that minimizes some detector output by applying some feedback
+    to multiple targets in a model.
 
-    Parameters
-    ----------
-    detector : str
-        The name of the detector output to minimize.
-
-    parameter : :class:`~.Parameter` or str
-        The parameter or name of the parameter to optimize.
-
-    bounds : list, optional
-        A pair of (lower, upper) bounds on the parameter value.
-
-    offset : float, optional
-        An offset applied to the detector output when optimizing, defaults to 0.
-
-    max_iterations : int, optional
-        Maximum number of solver iterations, defaults to 10000.
-
-    accuracy : float, optional
-        Tolerance to stop optimizing at, defaults to None.
-
-    name : str, optional
-        The name of this action, defaults to 'minimize'.
     """
+        + Optimize.__doc__
+        + """
 
-    def __init__(self, detector, parameter, *args, **kwargs):
-        super().__init__(detector, parameter, *args, kind="min", **kwargs)
+    Examples
+    --------
+    Simple example that minimizes some measured power by feeding back to the laser
+    power.
+
+    model = finesse.Model()
+    model.parse('''
+    l l1 P=1
+    pd P l1.p1.o
+    minimize(P, l1.P)
+    ''')
+    sol = model.run()
+    print(sol.solution)
+    """
+    )
+
+    def __init__(self, detector, parameter, name="minimize", *args, **kwargs):
+        super().__init__(detector, parameter, *args, name=name, kind="min", **kwargs)
 
 
 class Maximize(Optimize):
-    """An action that will optimize the value of `parameter` to maximize the output of
-    `detector`. Extra keyword arguments are passed on to `scipy.optimize.minimize`.
+    __doc__ = (
+        """An action that maximizes some detector output by applying some feedback
+    to multiple targets in a model.
 
-    Parameters
-    ----------
-    detector : str
-        The name of the detector output to maximize.
-
-    parameter : :class:`~.Parameter` or str
-        The parameter or name of the parameter to optimize.
-
-    bounds : list, optional
-        A pair of (lower, upper) bounds on the parameter value.
-
-    offset : float, optional
-        An offset applied to the detector output when optimizing, defaults to 0.
-
-    max_iterations : int, optional
-        Maximum number of solver iterations, defaults to 10000.
-
-    accuracy : float, optional
-        Tolerance to stop optimizing at, defaults to None.
-
-    name : str, optional
-        The name of this action, defaults to 'maximize'.
     """
+        + Optimize.__doc__
+        + """
 
-    def __init__(self, detector, parameter, *args, **kwargs):
-        super().__init__(detector, parameter, *args, kind="max", **kwargs)
+    Examples
+    --------
+    Simple example that maximizes the power in a coupled cavity solution by
+    moving multilpe mirrors.
+
+    model = finesse.Model()
+    model.parse('''
+    l l1 P=1
+    m m1 R=0.98 T=0.02 phi=10
+    m m2 R=0.99 T=0.01
+    m m3 R=1 T=0 phi=-20
+    link(l1, m1, m2, m3)
+    pd P m3.p1.i
+
+    maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
+    ''')
+    print(sol.solution)
+    """
+    )
+
+    def __init__(self, detector, parameter, name="maximize", *args, **kwargs):
+        super().__init__(detector, parameter, *args, name=name, kind="max", **kwargs)

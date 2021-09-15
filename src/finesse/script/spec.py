@@ -549,6 +549,7 @@ class KatSpec(BaseSpec):
         ## Mechanics.
         _make_element(mechanical.FreeMass, "free_mass"),
         _make_element(mechanical.Pendulum, "pendulum"),
+        _make_element(mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"),
         _make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
         _make_element(ligo.LIGOQuadSuspension, "ligo_quad"),
         ## Lock.
@@ -640,6 +641,8 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),
+        _make_analysis(actions.Minimize, "minimize"),
+        _make_analysis(actions.Maximize, "maximize"),
     ]
 
     _SUPPORTED_KEYWORDS = {
