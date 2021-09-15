@@ -432,7 +432,7 @@ class KatUnbuilder:
             extra_tokens.extend(
                 self._maybe_reuse_extras(
                     ref_extras,
-                    predicate=lambda extra: extra.start < ref_name_token.start,
+                    until_token=ref_name_token,
                 )
             )
 
@@ -471,59 +471,20 @@ class KatUnbuilder:
             )
             return
 
-        extra_tokens = []
-
         if ref_node:
             data = self.ref_graph.nodes[ref_node]
-            ref_extras = scriptsorted(data["extra_tokens"])
             ref_token = data["token"]
-
             token = self._reuse_token(ref_token)
-
-            # Fill in extras between directive and arguments, ensuring there's a "(".
-            # Here we figure out the start position of the first argument to use as a
-            # stop position for the filling.
-            try:
-                _, first_arg_data = next(
-                    iter(
-                        self.ref_graph.sorted_dependent_argument_nodes(
-                            ref_node, data=True
-                        )
-                    )
-                )
-            except StopIteration:
-                # There are no reference arguments. Fill until we see a ")".
-                predicate = lambda extra: extra.value != ")"
-            else:
-                stop = _first_instruction_token(first_arg_data).start
-                predicate = lambda extra: extra.start < stop
-            extra_tokens.extend(
-                self._maybe_reuse_extras(
-                    ref_extras,
-                    predicate=predicate,
-                    ensure_value="(",
-                    value_factory=self._literal_token,
-                )
-            )
-
-            # Fill in the arguments.
-            extra_tokens.extend(
-                self._fill_function_args(
-                    dump.parameters, path, ref_node=ref_node, ref_extras=ref_extras
-                )
-            )
-
-            # Fill in any remaining extras, ensuring there's a ")".
-            extra_tokens.extend(
-                self._maybe_reuse_extras(
-                    ref_extras, ensure_value=")", value_factory=self._literal_token
-                )
-            )
         else:
             token = self._use_token(self._name_token(dump.adapter.full_name))
-            extra_tokens.append(self._use_token(self._literal_token("(")))
-            extra_tokens.extend(self._fill_function_args(dump.parameters, path))
-            extra_tokens.append(self._use_token(self._literal_token(")")))
+
+        extra_tokens = self._fill_group(
+            path=path,
+            delimiters="()",
+            arguments=dump.parameters,
+            argument_filler=self._fill_function_args,
+            ref_node=ref_node,
+        )
 
         return {
             "token": token,
@@ -699,12 +660,13 @@ class KatUnbuilder:
 
     @_do_fill.register(Iterable)
     def _(self, array, path, ref_node=None):
-        extra_tokens = []
-        extra_tokens.append(self._use_token(self._literal_token("[")))
-        extra_tokens.extend(
-            self._fill_inline_function_args(array, path, ref_node=ref_node)
+        extra_tokens = self._fill_group(
+            path=path,
+            delimiters="[]",
+            arguments=array,
+            argument_filler=self._fill_inline_function_args,
+            ref_node=ref_node,
         )
-        extra_tokens.append(self._use_token(self._literal_token("]")))
         return {"type": KatNodeType.ARRAY, "extra_tokens": extra_tokens}
 
     @_do_fill.register(Constant)
@@ -779,13 +741,13 @@ class KatUnbuilder:
         return self._use_token(value_factory(ensure_value))
 
     def _maybe_reuse_extras(
-        self, extras, predicate=None, ensure_value=_empty, value_factory=None
+        self, extras, until_token=None, ensure_value=_empty, value_factory=None
     ):
-        """Reuse tokens in `extras` in order while `predicate` is met, optionally
-        ensuring `ensure_value` is present (creating a new token using `value_factory`
-        if not).
+        """Reuse tokens in `extras` in order until `until_token` token position is
+        encountered, optionally ensuring `ensure_value` is present (creating a new token
+        using `value_factory` if not).
 
-        The `extras` object passed in is mutated by this method.
+        The `extras` object passed in to this method, if not None, is mutated.
 
         Yields
         ------
@@ -795,13 +757,10 @@ class KatUnbuilder:
         if not self.ref_graph or not extras:
             extras = []
 
-        if not predicate:
-            predicate = lambda _: True
-
         seen_value = False
 
         while extras:
-            if not predicate(extras[0]):
+            if until_token and extras[0].start >= until_token.start:
                 break
 
             token = extras.pop(0)
@@ -926,6 +885,68 @@ class KatUnbuilder:
             extra_handler=self._handle_functional_arg_extras,
             **kwargs,
         )
+
+    def _fill_group(self, path, delimiters, arguments, argument_filler, ref_node):
+        """Fill a literal-delimited group containing arguments.
+
+        "Literal-delimited" means that the group's outer delimiters are literal
+        characters like "(" and ")" or "[" and "]".
+        """
+        opening_delimiter, closing_delimiter = delimiters
+        assert len(opening_delimiter) == len(closing_delimiter) == 1
+
+        if ref_node:
+            # Get extras.
+            data = self.ref_graph.nodes[ref_node]
+            ref_extras = data.get("extra_tokens")
+            if ref_extras:
+                ref_extras = scriptsorted(ref_extras)
+
+            # Fill in extras between opening delimiter and arguments. Here we figure out
+            # the start position of the first argument to use as a stop position for the
+            # filling.
+            try:
+                _, first_arg_data = next(
+                    iter(
+                        self.ref_graph.sorted_dependent_argument_nodes(
+                            ref_node, data=True
+                        )
+                    )
+                )
+            except StopIteration:
+                # There are no reference arguments. Fill all extras.
+                until_token = None
+            else:
+                until_token = _first_instruction_token(first_arg_data)
+        else:
+            until_token = None
+            ref_extras = None
+
+        extra_tokens = []
+        extra_tokens.extend(
+            self._maybe_reuse_extras(
+                ref_extras,
+                until_token=until_token,
+                ensure_value=opening_delimiter,
+                value_factory=self._literal_token,
+            )
+        )
+
+        # Fill in the arguments.
+        extra_tokens.extend(
+            argument_filler(arguments, path, ref_node=ref_node, ref_extras=ref_extras)
+        )
+
+        # Fill in any remaining extras, ensuring there's a closing delimiter.
+        extra_tokens.extend(
+            self._maybe_reuse_extras(
+                ref_extras,
+                ensure_value=closing_delimiter,
+                value_factory=self._literal_token,
+            )
+        )
+
+        return extra_tokens
 
     def _directive_ref_args(self, parameters, ref_node):
         ref_args = {}
@@ -1189,9 +1210,7 @@ class KatUnbuilder:
         has_delimiter = False
 
         if until_token and ref_extras:
-            for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < until_token.start
-            ):
+            for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "NEWLINE":
                     has_delimiter = True
 
@@ -1208,9 +1227,7 @@ class KatUnbuilder:
         has_delimiter = False
 
         if until_token and ref_extras:
-            for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < until_token.start
-            ):
+            for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "WHITESPACE":
                     has_delimiter = True
 
@@ -1228,9 +1245,7 @@ class KatUnbuilder:
         has_delimiter = False
 
         if until_token and ref_extras:
-            for extra in self._maybe_reuse_extras(
-                ref_extras, predicate=lambda extra: extra.start < until_token.start
-            ):
+            for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "COMMA":
                     has_delimiter = True
 
