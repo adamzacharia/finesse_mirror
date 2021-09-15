@@ -208,6 +208,10 @@ class KatUnbuilder:
                 f"unbuild {repr(item)}"
             )
 
+            ref_extras = scriptsorted(ref_graph.nodes[ref_node]["extra_tokens"])
+        else:
+            ref_extras = None
+
         self.graph = KatGraph()
         self.ref_graph = ref_graph
         self.directive_defaults = directive_defaults
@@ -216,7 +220,7 @@ class KatUnbuilder:
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
-        if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node):
+        if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node, ref_extras=ref_extras):
             # Generate KatScript from the graph.
             unfiller = KatUnfiller()
             unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
@@ -240,14 +244,42 @@ class KatUnbuilder:
     def index(self):
         return self.position.index
 
-    def _fill(self, value, path, ref_node=None, **attributes):
+    def _fill(self, value, path, ref_node=None, ref_extras=None, **attributes):
+        """Fill `value` into the graph at `path`, optionally reusing unchanged tokens
+        from an existing graph node.
+
+        Notes
+        -----
+        While `ref_extras` can be looked up from the graph by the `_do_fill` method
+        using the supplied `ref_node`, we pass it explicitly because keyword argument
+        nodes representing keep their `=` token in the `extras` list attribute alongside
+        the extra tokens for the value itself. If the filler for the value were to look
+        up `extras` from the `ref_node` again, it would fill the `=` twice. Providing
+        the `ref_extras` as an input allows us to remove `=`.
+        """
         LOGGER.debug(
             f"filling {repr(value)} ({type(value).__name__}) into graph at {repr(path)}"
         )
 
         assert path not in self.graph
 
-        if filled_attributes := self._do_fill(value, path, ref_node=ref_node):
+        if ref_node is not None:
+            if ref_extras is None:
+                # The caller didn't supply extras to use in the filling. Look up the
+                # node's.
+                if node_extras := self.ref_graph.nodes[ref_node].get("extra_tokens"):
+                    # This object gets mutated by filling methods, so we therefore cast
+                    # it to a list so we don't run into issues with graph views,
+                    # generators, etc.
+                    ref_extras = list(scriptsorted(node_extras))
+            else:
+                LOGGER.debug(
+                    f"calling method supplied reference extras: {repr(ref_extras)}"
+                )
+
+        if filled_attributes := self._do_fill(
+            value, path, ref_node=ref_node, ref_extras=ref_extras
+        ):
             attributes = merge_attributes(attributes, filled_attributes)
             self.graph.add_node(path, **attributes)
         else:
@@ -256,7 +288,7 @@ class KatUnbuilder:
         return attributes
 
     @singledispatchmethod
-    def _do_fill(self, item, path, ref_node=None):
+    def _do_fill(self, item, path, ref_node, ref_extras):
         """Get the attributes for `item` to be added to the corresponding node."""
         # This is the default dispatch when the type isn't recognised.
         raise NotImplementedError(
@@ -264,7 +296,7 @@ class KatUnbuilder:
         )
 
     @_do_fill.register(Model)
-    def _(self, model, path, ref_node=None):
+    def _(self, model, path, ref_node, ref_extras):
         extra_tokens = []
         order = 0
 
@@ -288,9 +320,7 @@ class KatUnbuilder:
                     else:
                         nonsingular_function_dumps.append(dump)
 
-        if ref_node:
-            ref_extras = scriptsorted(self.ref_graph.nodes[ref_node]["extra_tokens"])
-
+        if ref_node is not None:
             for node, data in self.ref_graph.sorted_dependent_argument_nodes(
                 ref_node, data=True
             ):
@@ -340,14 +370,12 @@ class KatUnbuilder:
                 )
 
                 argument_path = self.graph.item_node_name(order, path)
-                if self._fill(dump, argument_path, ref_node=node):
+                if self._fill(dump, argument_path, node):
                     self.graph.add_edge(
                         argument_path, path, type=KatEdgeType.ARGUMENT, order=order
                     )
 
                     order += 1
-        else:
-            ref_extras = []
 
         # Add any remaining extras.
         extra_tokens.extend(self._maybe_reuse_extras(ref_extras))
@@ -404,7 +432,7 @@ class KatUnbuilder:
         return {"type": KatNodeType.ROOT, "extra_tokens": extra_tokens}
 
     @_do_fill.register(ElementDump)
-    def _(self, dump, path, ref_node=None):
+    def _(self, dump, path, ref_node, ref_extras):
         """Model element definitions."""
         if dump.element.__class__.__name__ in self.IGNORED_ELEMENTS:
             LOGGER.debug(f"skipping filling of ignored element {dump.element}")
@@ -420,9 +448,8 @@ class KatUnbuilder:
 
         extra_tokens = []
 
-        if ref_node:
+        if ref_node is not None:
             data = self.ref_graph.nodes[ref_node]
-            ref_extras = scriptsorted(data["extra_tokens"])
             ref_token = data["token"]
             ref_name_token = data["name_token"]
 
@@ -462,7 +489,7 @@ class KatUnbuilder:
 
     @_do_fill.register(AnalysisDump)
     @_do_fill.register(CommandDump)
-    def _(self, dump, path, ref_node=None):
+    def _(self, dump, path, ref_node, ref_extras):
         # Ignore default values unless they were explicitly defined in the reference.
         if not self.directive_defaults and dump.is_default:
             LOGGER.debug(
@@ -471,7 +498,7 @@ class KatUnbuilder:
             )
             return
 
-        if ref_node:
+        if ref_node is not None:
             data = self.ref_graph.nodes[ref_node]
             ref_token = data["token"]
             token = self._reuse_token(ref_token)
@@ -484,6 +511,7 @@ class KatUnbuilder:
             arguments=dump.parameters,
             argument_filler=self._fill_function_args,
             ref_node=ref_node,
+            ref_extras=ref_extras,
         )
 
         return {
@@ -493,7 +521,7 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(ArgumentDump)
-    def _(self, argument, path, ref_node=None):
+    def _(self, argument, path, ref_node, ref_extras):
         if argument.reference:
             # This represents a target that should be dumped by name.
             return {
@@ -503,14 +531,14 @@ class KatUnbuilder:
                 "type": KatNodeType.VALUE,
             }
 
-        return self._fill(argument.value, path, ref_node=ref_node)
+        return self._fill(argument.value, path, ref_node, ref_extras)
 
     @_do_fill.register(Parameter)
-    def _(self, parameter, path, ref_node=None):
-        return self._fill(parameter.value, path, ref_node=ref_node)
+    def _(self, parameter, path, ref_node, ref_extras):
+        return self._fill(parameter.value, path, ref_node, ref_extras)
 
     @_do_fill.register(ParameterRef)
-    def _(self, reference, path, ref_node=None):
+    def _(self, reference, path, ref_node, ref_extras):
         if reference.parameter.is_default_for_owner:
             # We can generate without the ".value" part.
             param = reference.owner.name
@@ -527,7 +555,7 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(ModelElement)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         """Reference to a model element.
 
         Model element definitions are matched as :class:`.ElementContainer`.
@@ -541,7 +569,7 @@ class KatUnbuilder:
 
     @_do_fill.register(Port)
     @_do_fill.register(Node)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(
                 value.full_name, self._name_token, ref_node=ref_node
@@ -550,7 +578,7 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(DOFDefinition)
-    def _(self, definition, path, ref_node=None):
+    def _(self, definition, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(
                 definition.name, self._name_token, ref_node=ref_node
@@ -559,7 +587,7 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(ModulatorType)
-    def _(self, mod_type, path, ref_node=None):
+    def _(self, mod_type, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(
                 mod_type.name, self._name_token, ref_node=ref_node
@@ -569,10 +597,10 @@ class KatUnbuilder:
 
     @_do_fill.register(int)
     @_do_fill.register(np.integer)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         value = int(value)
         if value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node, ref_extras)
 
         return {
             "token": self._maybe_reuse_value(
@@ -583,13 +611,13 @@ class KatUnbuilder:
 
     @_do_fill.register(float)
     @_do_fill.register(np.floating)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         value = float(value)
         if value.is_integer():
             # Avoid floating point rounding issues.
-            return self._fill(int(value), path, ref_node=ref_node)
+            return self._fill(int(value), path, ref_node, ref_extras)
         elif value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node=ref_node)
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node, ref_extras)
 
         return {
             "token": self._maybe_reuse_value(
@@ -599,14 +627,14 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(complex)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         real = value.real
         imag = value.imag
 
         if not real:
             cplx = complex(f"{abs(imag)}j")
             if imag < 0:
-                return self._fill(FUNCTIONS["neg"](cplx), path, ref_node=ref_node)
+                return self._fill(FUNCTIONS["neg"](cplx), path, ref_node, ref_extras)
             return {
                 "token": self._maybe_reuse_value(
                     cplx, self._number_token, ref_node=ref_node
@@ -615,7 +643,9 @@ class KatUnbuilder:
             }
         elif not imag:
             if real < 0:
-                return self._fill(FUNCTIONS["neg"](abs(real)), path, ref_node=ref_node)
+                return self._fill(
+                    FUNCTIONS["neg"](abs(real)), path, ref_node, ref_extras
+                )
             return {
                 "token": self._maybe_reuse_value(
                     real, self._number_token, ref_node=ref_node
@@ -627,15 +657,16 @@ class KatUnbuilder:
                 real = FUNCTIONS["neg"](abs(real))
             binop = OPERATORS["__add__"] if imag >= 0 else OPERATORS["__sub__"]
             return self._fill(
-                binop(real, complex(f"{abs(imag)}j")), path, ref_node=ref_node
+                binop(real, complex(f"{abs(imag)}j")), path, ref_node, ref_extras
             )
 
     @_do_fill.register(str)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         if value in self.spec.keywords:
             factory = self._name_token
         else:
             factory = self._string_token
+
         return {
             "token": self._maybe_reuse_value(value, factory, ref_node=ref_node),
             "type": KatNodeType.VALUE,
@@ -643,7 +674,7 @@ class KatUnbuilder:
 
     @_do_fill.register(bool)
     @_do_fill.register(np.bool_)
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(
                 "true" if value else "false", self._name_token, ref_node=ref_node
@@ -652,29 +683,30 @@ class KatUnbuilder:
         }
 
     @_do_fill.register(type(None))
-    def _(self, value, path, ref_node=None):
+    def _(self, value, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(None, self._none_token, ref_node=ref_node),
             "type": KatNodeType.VALUE,
         }
 
     @_do_fill.register(Iterable)
-    def _(self, array, path, ref_node=None):
+    def _(self, array, path, ref_node, ref_extras):
         extra_tokens = self._fill_group(
             path=path,
             delimiters="[]",
             arguments=array,
             argument_filler=self._fill_inline_function_args,
             ref_node=ref_node,
+            ref_extras=ref_extras,
         )
         return {"type": KatNodeType.ARRAY, "extra_tokens": extra_tokens}
 
     @_do_fill.register(Constant)
-    def _(self, constant, path, ref_node=None):
-        return self._fill(constant.eval(), path, ref_node=ref_node)
+    def _(self, constant, path, ref_node, ref_extras):
+        return self._fill(constant.eval(), path, ref_node, ref_extras)
 
     @_do_fill.register(Operation)
-    def _(self, operation, path, ref_node=None):
+    def _(self, operation, path, ref_node, ref_extras):
         op = operation.name
         extra_tokens = []
 
@@ -886,7 +918,9 @@ class KatUnbuilder:
             **kwargs,
         )
 
-    def _fill_group(self, path, delimiters, arguments, argument_filler, ref_node):
+    def _fill_group(
+        self, path, delimiters, arguments, argument_filler, ref_node, ref_extras
+    ):
         """Fill a literal-delimited group containing arguments.
 
         "Literal-delimited" means that the group's outer delimiters are literal
@@ -895,13 +929,7 @@ class KatUnbuilder:
         opening_delimiter, closing_delimiter = delimiters
         assert len(opening_delimiter) == len(closing_delimiter) == 1
 
-        if ref_node:
-            # Get extras.
-            data = self.ref_graph.nodes[ref_node]
-            ref_extras = data.get("extra_tokens")
-            if ref_extras:
-                ref_extras = scriptsorted(ref_extras)
-
+        if ref_node is not None:
             # Fill in extras between opening delimiter and arguments. Here we figure out
             # the start position of the first argument to use as a stop position for the
             # filling.
@@ -920,7 +948,6 @@ class KatUnbuilder:
                 until_token = _first_instruction_token(first_arg_data)
         else:
             until_token = None
-            ref_extras = None
 
         extra_tokens = []
         extra_tokens.extend(
@@ -953,7 +980,7 @@ class KatUnbuilder:
         ref_kwargs = {}
 
         # Check if any of the originally parsed arguments are still present.
-        if ref_node:
+        if ref_node is not None:
             ref_arguments = self.ref_graph.sorted_dependent_argument_nodes(
                 ref_node, data=True
             )
@@ -1123,7 +1150,7 @@ class KatUnbuilder:
             # `token`, ensuring there is a delimiter.
             extra_tokens.extend(extra_handler(**delim_args))
 
-            self._fill_arg(value, order, path, ref_node=ref_node)
+            self._fill_arg(value, order, path, ref_node, ref_extras)
             order += 1
 
         if var_positional:
@@ -1138,7 +1165,7 @@ class KatUnbuilder:
                 # `token`, ensuring there is a delimiter.
                 extra_tokens.extend(extra_handler(**delim_args))
 
-                self._fill_arg(value, order, path, ref_node=ref_node)
+                self._fill_arg(value, order, path, ref_node, ref_extras)
                 order += 1
 
         # Fill keyword arguments.
@@ -1158,7 +1185,7 @@ class KatUnbuilder:
             # `token`, ensuring there is a delimiter.
             extra_tokens.extend(extra_handler(**delim_args))
 
-            self._fill_kwarg(name, value, order, path, ref_node=ref_node)
+            self._fill_kwarg(name, value, order, path, ref_node, ref_extras)
             order += 1
 
         if var_keyword:
@@ -1173,23 +1200,25 @@ class KatUnbuilder:
                 # `token`, ensuring there is a delimiter.
                 extra_tokens.extend(extra_handler(**delim_args))
 
-                self._fill_kwarg(name, value, order, path, ref_node=ref_node)
+                self._fill_kwarg(name, value, order, path, ref_node, ref_extras)
                 order += 1
 
         return extra_tokens
 
-    def _fill_arg(self, value, order, path, ref_node=None):
+    def _fill_arg(self, value, order, path, ref_node, ref_extras):
         argument_path = self.graph.item_node_name(order, path)
-        self._fill(value, argument_path, ref_node=ref_node)
+        self._fill(value, argument_path, ref_node, ref_extras)
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
-    def _fill_kwarg(self, key, value, order, path, ref_node=None):
-        if ref_node:
+    def _fill_kwarg(self, key, value, order, path, ref_node, ref_extras):
+        if ref_node is not None:
             data = self.ref_graph.nodes[ref_node]
 
             # Reuse the key and '='.
             key_token = self._reuse_token(data["key_token"])
-            extra_tokens = [self._reuse_token(tok) for tok in data["extra_tokens"]]
+            # TODO: examine use of _maybe_reuse_extras to see if it can be adapted to work
+            # the way _handle_kwarg_extras does.....
+            extra_tokens = list(self._handle_kwarg_extras(ref_extras))
         else:
             key_token = self._use_token(self._name_token(key))
             extra_tokens = [self._use_token(self._literal_token("="))]
@@ -1198,9 +1227,10 @@ class KatUnbuilder:
         self._fill(
             value,
             argument_path,
+            ref_node,
+            ref_extras,
             key_token=key_token,
             extra_tokens=extra_tokens,
-            ref_node=ref_node,
         )
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
@@ -1213,8 +1243,6 @@ class KatUnbuilder:
             for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "NEWLINE":
                     has_delimiter = True
-
-                # Don't call _reuse_token because _maybe_reuse_extras does it already.
                 yield extra
 
         # Only prepend a delimiter if this isn't the first argument.
@@ -1230,9 +1258,7 @@ class KatUnbuilder:
             for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "WHITESPACE":
                     has_delimiter = True
-
-                # Don't call _reuse_token because _maybe_reuse_extras does it already.
-                yield self._reuse_token(extra)
+                yield extra
 
         # Always prepend a delimiter because the whitespace between the name and first
         # argument is not added by the element filler.
@@ -1248,14 +1274,33 @@ class KatUnbuilder:
             for extra in self._maybe_reuse_extras(ref_extras, until_token=until_token):
                 if extra.type == "COMMA":
                     has_delimiter = True
-
-                # Don't call _reuse_token because _maybe_reuse_extras does it already.
-                yield self._reuse_token(extra)
+                yield extra
 
         # Only prepend a delimiter if this isn't the first argument.
         if order > 0 and not has_delimiter:
             yield self._use_token(self._literal_token(","))
             yield self._use_token(self._space_token())
+
+    def _handle_kwarg_extras(self, ref_extras=None):
+        """Yield whitespace in `ref_extras` until an `=` is encountered, then yield that
+        and stop.
+
+        If no `=` is encountered before the first non-whitespace token, create and yield
+        a new `=` token.
+        """
+        has_equals = False
+
+        if ref_extras:
+            for extra in ref_extras:
+                if extra.type == "EQUALS":
+                    has_equals = True
+                elif extra.type not in ("WHITESPACE", "NEWLINE"):
+                    break
+
+                yield self._reuse_token(extra)
+
+        if not has_equals:
+            yield self._use_token(self._literal_token("="))
 
 
 class KatUnfiller:
