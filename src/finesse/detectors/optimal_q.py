@@ -8,9 +8,9 @@ from finesse import BeamParam
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
 from finesse.exceptions import ConvergenceException
-from finesse.parameter import float_parameter
+from finesse.parameter import float_parameter, bool_parameter
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.gaussian import optimise_HG00_q
+from finesse.gaussian import optimise_HG00_q, optimise_HG00_q_scipy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +46,8 @@ class OptimalQWorkspace(DetectorWorkspace):
         freq, self.mtx = fs[0]
         self.idx = self.mtx.field(owner.node, freq.index, 0)
         self.set_output_fn(self.__output)
+        self.fix_spot_size = bool(owner.fix_spot_size.value)
+        self.astigmatic = bool(owner.astigmatic.value)
 
     def __output(self, ws):
         E = np.asarray(ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)])
@@ -58,13 +60,34 @@ class OptimalQWorkspace(DetectorWorkspace):
         # qy = ws.sim.model.last_trace[ws.oinfo.nodes[0]].qy
         qx, qy = ws.sim.get_q(ws.oinfo.nodes[0])
         try:
-            return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
+            if ws.fix_spot_size or not ws.astigmatic:
+                return np.asarray(
+                    optimise_HG00_q_scipy(
+                        E,
+                        (qx, qy),
+                        ws.sim.model.homs,
+                        fix_spot_size=ws.fix_spot_size,
+                        astigmatic=ws.astigmatic,
+                    )
+                )
+            else:
+                return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
         except ConvergenceException:
             q = BeamParam(w0=np.nan, z=np.nan)
             return np.array([q, q])
 
 
 @float_parameter("f", "Frequency", units="Hz")
+@bool_parameter(
+    "fix_spot_size",
+    "Fix spot size",
+    units="",
+)
+@bool_parameter(
+    "astigmatic",
+    "Astigmatic",
+    units="",
+)
 class OptimalQ(Detector):
     """This detector tries to compute an optimal beam parameter for a given optical
     frequency at a some node. It outputs.
@@ -98,13 +121,15 @@ class OptimalQ(Detector):
     an RF sideband field inside a cavity that it is not resonant in.
     """
 
-    def __init__(self, name, node: Node, f):
+    def __init__(self, name, node: Node, f, *, fix_spot_size=False, astigmatic=False):
         if node.type is not NodeType.OPTICAL:
             raise Exception(f"Must be an optical node used for OptimalQ {name}")
         Detector.__init__(
             self, name, node, shape=(2,), dtype=BeamParam, label="Optimal q"
         )
         self.f = f
+        self.fix_spot_size = fix_spot_size
+        self.astigmatic = astigmatic
 
     def _get_workspace(self, sim):
         if not sim.is_modal:

@@ -641,6 +641,8 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),
+        _make_analysis(actions.Minimize, "minimize"),
+        _make_analysis(actions.Maximize, "maximize"),
     ]
 
     _SUPPORTED_KEYWORDS = {
