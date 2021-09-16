@@ -154,6 +154,9 @@ cdef class Parameter:
         self.__validator = ModelElement._validators[self.__component_type][self.name]
         self.__resolving = False
 
+        # TODO: (jwp) temporary solution to work around deepcopy complications with Cython inheritance. This would ideally be defined in GeometricParameter which inherits from Parameter. We should determine if a separate class for GeometricParameter is necessary.
+        self.is_nr = False
+
     cdef __cdeepcopy__(self, Parameter new, dict memo):
         new.__units = self.__units
         new.__name = self.__name
@@ -170,6 +173,10 @@ cdef class Parameter:
         new.__component_type = self.__component_type
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
+
+        # TODO: (jwp) temporary solution, see above.
+        new.is_geometric = self.is_geometric
+        new.is_nr = self.is_nr
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
