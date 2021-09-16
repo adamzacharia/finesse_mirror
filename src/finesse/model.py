@@ -1495,7 +1495,7 @@ class Model:
         except AttributeError:
             pass
 
-        raise ModelAttributeError(attrs)
+        raise ModelAttributeError(self, attrs)
 
     @locked_when_built
     def add(self, obj):
