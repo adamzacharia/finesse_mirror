@@ -2791,6 +2791,7 @@ class Model:
                 continue
 
             for p in el.parameters:
+                # TODO (jwp): determine if is_symbolic is being updated correctly
                 if p.is_geometric and p.is_symbolic:
                     el._re_eval_abcds()
                     done.add(el)
