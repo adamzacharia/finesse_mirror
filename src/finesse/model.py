@@ -3599,10 +3599,15 @@ class Model:
 
         return order
 
-    def graphviz_draw(self, draw_labels=True):
+    def graphviz_draw(self, draw_labels=True, angle=0):
         """Draws a |graphviz| figure using |neato| layout.
         The default settings are tested to produce a passable drawing of the 
         aLIGO DRMI graph.
+
+        The angle parameter rotates the graph by |angle| degrees relative to the 
+        first edge in the graph, which most of the time is the edge coming out 
+        of the laser. Set |angle=False| to disable rotation and let graphviz
+        decide how to rotate the graph.
         
         Example
         kat = finesse.ligo.make_aligo()
@@ -3623,6 +3628,7 @@ class Model:
         A.graph_attr['maxiter'] = 500
         A.graph_attr['size'] = '11,7!'
         A.graph_attr['pad'] = 0.1
+        A.graph_attr['normalize'] = angle
                 
         if draw_labels:
             A.node_attr['shape'] = 'oval'
