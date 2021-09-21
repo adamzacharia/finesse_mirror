@@ -13,6 +13,7 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
+from IPython.display import SVG
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -55,6 +56,7 @@ import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
+from finesse.utilities.graph import remove_orphans
 from finesse.frequency import Fsig
 
 
@@ -3595,6 +3597,42 @@ class Model:
                 order.append(item)
 
         return order
+
+    def graphviz_draw(self, draw_labels=True):
+        """Draws a |graphviz| figure using |neato| layout.
+        The default settings are tested to produce a passable drawing of the 
+        aLIGO DRMI graph.
+        
+        Example
+        kat = finesse.ligo.make_aligo()
+        kat.graphviz_draw()
+        """
+        G = remove_orphans(self.optical_network, inplace=False)
+        A = nx.drawing.nx_agraph.to_agraph(G)
+        
+        # remove unnecessary metadata from DOT file
+        for node in A.nodes():
+            for k in node.attr.keys():
+                node.attr[k] = ''
+        for edge in A.edges():
+            for k in edge.attr.keys():
+                edge.attr[k] = ''
+                
+        A.graph_attr['mode'] = 'sgd'
+        A.graph_attr['maxiter'] = 500
+        A.graph_attr['size'] = '11,7!'
+        A.graph_attr['pad'] = 0.1
+                
+        if draw_labels:
+            A.node_attr['shape'] = 'oval'
+            A.graph_attr['overlap'] = 'scale'
+            A.graph_attr['sep'] = "-0.7"
+        else:
+            A.node_attr['shape'] = 'circle'
+            A.node_attr['style'] = 'filled'
+            A.node_attr['label'] = ' '
+        
+        return SVG(A.draw(format='svg', prog='neato'))
 
 
 def _invalid_trace_reason(cavities=None):
