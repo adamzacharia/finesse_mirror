@@ -20,7 +20,7 @@ from .....util import dedent_multiline, escape_full
             "   1: m m1\n"
             "-->2: pd pd1 1\n"
             "             ^\n"
-            "Syntax: pd name node{ pdtype=none}",
+            "Syntax: pd name node pdtype=none",
             id="pd-node-as-number",
         ),
         pytest.param(
@@ -34,7 +34,7 @@ from .....util import dedent_multiline, escape_full
             "   1: m m1\n"
             '-->2: pd pd1 "m1.p1.o"\n'
             "             ^^^^^^^^^\n"
-            "Syntax: pd name node{ pdtype=none}",
+            "Syntax: pd name node pdtype=none",
             id="pd-node-as-string",
         ),
         pytest.param(
@@ -48,7 +48,7 @@ from .....util import dedent_multiline, escape_full
             "   1: m m1\n"
             "-->2: pd pd1 m1\n"
             "             ^^\n"
-            "Syntax: pd name node{ pdtype=none}",
+            "Syntax: pd name node pdtype=none",
             id="pd-node-as-port",
         ),
         # See #339.
@@ -64,7 +64,7 @@ from .....util import dedent_multiline, escape_full
             "   2: m m2\n"
             "-->3: s s1 m1.p1 1 m2.p1\n"
             "                 ^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
+            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="space-int-as-port",
         ),
     ),
@@ -89,7 +89,7 @@ def test_type_error(model, script, error):
             "   1: m m1\n"
             '-->2: pd pd1 m1.p1.o pdtype=none a="b"\n'
             "                                 ^\n"
-            "Syntax: pd name node{ pdtype=none}",
+            "Syntax: pd name node pdtype=none",
             id="unexpected-kwarg",
         ),
         pytest.param(
@@ -103,7 +103,7 @@ def test_type_error(model, script, error):
             "   1: m m1\n"
             "-->2: pd pd1 m1.p1.o 1 2\n"
             "                     ^ ^\n"
-            "Syntax: pd name node{ pdtype=none}",
+            "Syntax: pd name node pdtype=none",
             id="too-many-args",
         ),
     ),
@@ -130,7 +130,7 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s s1 m1.p1 m2.mech\n"
             "                 ^^^^^^^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
+            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="mirror-mech-as-optical-port",
         ),
         # Invalid element name. See #342.
@@ -146,7 +146,7 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s m1.p1 m2.mech\n"
             "        ^^^^^\n"
-            "Syntax: s name{ portA=none}{ portB=none}{ L=0}{ nr=1}{ gouy_x=0}{ gouy_y=0}{ auto_generated=false}",
+            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="element-name",
         ),
     ),

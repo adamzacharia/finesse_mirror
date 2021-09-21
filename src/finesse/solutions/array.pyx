@@ -16,6 +16,7 @@ LOGGER = logging.getLogger(__name__)
 
 from collections.abc import Set, Iterable
 
+
 class ArraySolutionSet(Set):
     """
     A set of Arraysolution. Outputs from mutliple similar ArraySolutions
@@ -50,6 +51,7 @@ class ArraySolutionSet(Set):
     def outputs(self):
         return self.solutions[0].outputs
 
+
 cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
 
@@ -76,10 +78,16 @@ cdef class ArraySolution(BaseSolution):
 
         output[['det1', 'det2']][a:b:c]
 
-    Parameters
+    Attributes
     ----------
     name : str
         Name to give to this analysis
+
+    x : tuple(ndarray)
+        Array of axes that have been scanned over
+
+    x1, x2, x3, ..., xN : ndarray
+        Individual axes
 
     parents : :class:`.BaseSolution`
         Parent solutions that have preceeded this solution being calculated. Can be

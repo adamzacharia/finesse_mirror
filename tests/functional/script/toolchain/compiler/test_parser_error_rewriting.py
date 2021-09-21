@@ -71,56 +71,56 @@ def spec(
     (
         pytest.param(
             "fake_element a=1",
-            "\nline 1: 'fake_element' should be written in the form 'fake_element name a{ b=none}'\n"
+            "\nline 1: 'fake_element' should be written in the form 'fake_element name a b=none'\n"
             "-->1: fake_element a=1\n"
             "      ^^^^^^^^^^^^",
             id="element-without-name",
         ),
         pytest.param(
             "fake_el a=1",
-            "\nline 1: 'fake_el' should be written in the form 'fake_el name a{ b=none}'\n"
+            "\nline 1: 'fake_el' should be written in the form 'fake_el name a b=none'\n"
             "-->1: fake_el a=1\n"
             "      ^^^^^^^",
             id="element-without-name-short",
         ),
         pytest.param(
             "fake_command 1",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a{, b=none})'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b=none)'\n"
             "-->1: fake_command 1\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-arg",
         ),
         pytest.param(
             "fake_command even 4",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a{, b=none})'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b=none)'\n"
             "-->1: fake_command even 4\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-args",
         ),
         pytest.param(
             "fake_command a=1",
-            "\nline 1: 'fake_command' should be written in the form 'fake_command(a{, b=none})'\n"
+            "\nline 1: 'fake_command' should be written in the form 'fake_command(a, b=none)'\n"
             "-->1: fake_command a=1\n"
             "      ^^^^^^^^^^^^",
             id="command-without-opening-parenthesis-kwarg",
         ),
         pytest.param(
             "fake_cmd 1",
-            "\nline 1: 'fake_cmd' should be written in the form 'fake_cmd(a{, b=none})'\n"
+            "\nline 1: 'fake_cmd' should be written in the form 'fake_cmd(a, b=none)'\n"
             "-->1: fake_cmd 1\n"
             "      ^^^^^^^^",
             id="command-without-opening-parenthesis-short",
         ),
         pytest.param(
             "fake_analysis a=1",
-            "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(a{, b=none})'\n"
+            "\nline 1: 'fake_analysis' should be written in the form 'fake_analysis(a, b=none)'\n"
             "-->1: fake_analysis a=1\n"
             "      ^^^^^^^^^^^^^",
             id="analysis-without-opening-parenthesis",
         ),
         pytest.param(
             "fake_an a=1",
-            "\nline 1: 'fake_an' should be written in the form 'fake_an(a{, b=none})'\n"
+            "\nline 1: 'fake_an' should be written in the form 'fake_an(a, b=none)'\n"
             "-->1: fake_an a=1\n"
             "      ^^^^^^^",
             id="analysis-without-opening-parenthesis-short",

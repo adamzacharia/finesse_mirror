@@ -39,6 +39,21 @@ def fake_element_mixed_args_cls(fake_element_cls):
 
 
 @pytest.fixture
+def fake_element_variadic_mixed_args_cls(fake_element_cls):
+    class FakeElementVariadicMixedArgs(fake_element_cls):
+        def __init__(self, name, a, b, c, *myargs, d=None, **mykwargs):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+            self.c = c
+            self.myargs = myargs
+            self.d = d
+            self.mykwargs = mykwargs
+
+    return FakeElementVariadicMixedArgs
+
+
+@pytest.fixture
 def fake_command_positional_args_func():
     def fake_command_positional_args(model, a, b, c):
         pass
@@ -63,16 +78,26 @@ def fake_command_mixed_args_func():
 
 
 @pytest.fixture
+def fake_command_variadic_mixed_args_func():
+    def fake_command_variadic_mixed_args(model, a, b, c, *myargs, d=None, **mykwargs):
+        pass
+
+    return fake_command_variadic_mixed_args
+
+
+@pytest.fixture
 def spec(
     spec,
     fake_element_adapter_factory,
     fake_element_positional_args_cls,
     fake_element_keyword_args_cls,
     fake_element_mixed_args_cls,
+    fake_element_variadic_mixed_args_cls,
     fake_command_adapter_factory,
     fake_command_positional_args_func,
     fake_command_keyword_args_func,
     fake_command_mixed_args_func,
+    fake_command_variadic_mixed_args_func,
     finesse_binop_add,
     finesse_unop_neg,
 ):
@@ -89,6 +114,11 @@ def spec(
     spec.register_element(
         fake_element_adapter_factory(fake_element_mixed_args_cls, "fake_element_mixed")
     )
+    spec.register_element(
+        fake_element_adapter_factory(
+            fake_element_variadic_mixed_args_cls, "fake_element_variadic_mixed"
+        )
+    )
     spec.register_command(
         fake_command_adapter_factory(
             fake_command_positional_args_func, "fake_command_with_args"
@@ -101,6 +131,11 @@ def spec(
     )
     spec.register_command(
         fake_command_adapter_factory(fake_command_mixed_args_func, "fake_command_mixed")
+    )
+    spec.register_command(
+        fake_command_adapter_factory(
+            fake_command_variadic_mixed_args_func, "fake_command_variadic_mixed"
+        )
     )
     # Have to use real Finesse operators here because the builder matches against
     # Finesse operations.
@@ -139,7 +174,7 @@ def spec(
             "\nline 1: 'fake_element_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
             "-->1: fake_element_mixed myelement\n"
             "                                   ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-no-args",
         ),
         # Element with positional and keyword arguments - called by position.
@@ -148,7 +183,7 @@ def spec(
             "\nline 1: 'fake_element_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_element_mixed myelement 1\n"
             "                                     ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-one-arg",
         ),
         # Element with positional and keyword arguments - called by keyword.
@@ -157,7 +192,7 @@ def spec(
             "\nline 1: 'fake_element_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_element_mixed myelement a=1\n"
             "                                       ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-one-kwarg",
         ),
         # Element with positional and keyword arguments - mixed call.
@@ -166,8 +201,44 @@ def spec(
             "\nline 1: 'fake_element_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_element_mixed myelement 1 b=2\n"
             "                                         ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-one-arg-one-kwarg",
+        ),
+        # Element with variadic positional and keyword arguments - no arguments.
+        pytest.param(
+            "fake_element_variadic_mixed myelement",
+            "\nline 1: 'fake_element_variadic_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
+            "-->1: fake_element_variadic_mixed myelement\n"
+            "                                            ^\n"
+            "Syntax: fake_element_variadic_mixed name a b c *myargs d=none **mykwargs",
+            id="four-variadic-mixed-arg-element-called-with-no-args",
+        ),
+        # Element with variadic positional and keyword arguments - called by position.
+        pytest.param(
+            "fake_element_variadic_mixed myelement 1",
+            "\nline 1: 'fake_element_variadic_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
+            "-->1: fake_element_variadic_mixed myelement 1\n"
+            "                                              ^\n"
+            "Syntax: fake_element_variadic_mixed name a b c *myargs d=none **mykwargs",
+            id="four-variadic-mixed-arg-element-called-with-one-arg",
+        ),
+        # Element with variadic positional and keyword arguments - called by keyword.
+        pytest.param(
+            "fake_element_variadic_mixed myelement a=1",
+            "\nline 1: 'fake_element_variadic_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
+            "-->1: fake_element_variadic_mixed myelement a=1\n"
+            "                                                ^\n"
+            "Syntax: fake_element_variadic_mixed name a b c *myargs d=none **mykwargs",
+            id="four-variadic-mixed-arg-element-called-with-one-kwarg",
+        ),
+        # Element with variadic positional and keyword arguments - mixed call.
+        pytest.param(
+            "fake_element_variadic_mixed myelement 1 b=2",
+            "\nline 1: 'fake_element_variadic_mixed' missing 1 required positional argument: 'c'\n"
+            "-->1: fake_element_variadic_mixed myelement 1 b=2\n"
+            "                                                  ^\n"
+            "Syntax: fake_element_variadic_mixed name a b c *myargs d=none **mykwargs",
+            id="four-variadic-mixed-arg-element-called-with-one-arg-one-kwarg",
         ),
         ## Commands
         # The error handler should compensate for the `self` (for direct setters) or
@@ -204,7 +275,7 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
             "-->1: fake_command_mixed()\n"
             "                         ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-no-args",
         ),
         # Command with positional and keyword arguments - called by position.
@@ -213,7 +284,7 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_command_mixed(1)\n"
             "                          ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-one-arg",
         ),
         pytest.param(
@@ -221,7 +292,7 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(1, 2)\n"
             "                             ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-two-args",
         ),
         # Command with positional and keyword arguments - called by keyword.
@@ -230,7 +301,7 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
             "-->1: fake_command_mixed(a=1)\n"
             "                            ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-one-kwarg",
         ),
         pytest.param(
@@ -238,7 +309,7 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(a=1, b=2)\n"
             "                                 ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-two-kwargs",
         ),
         # Command with positional and keyword arguments - mixed call.
@@ -247,8 +318,60 @@ def spec(
             "\nline 1: 'fake_command_mixed' missing 1 required positional argument: 'c'\n"
             "-->1: fake_command_mixed(1, b=2)\n"
             "                               ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-one-arg-one-kwarg",
+        ),
+        # Command with variadic positional and keyword arguments - no arguments.
+        pytest.param(
+            "fake_command_variadic_mixed()",
+            "\nline 1: 'fake_command_variadic_mixed' missing 3 required positional arguments: 'a', 'b', and 'c'\n"
+            "-->1: fake_command_variadic_mixed()\n"
+            "                                  ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-no-args",
+        ),
+        # Command with variadic positional and keyword arguments - called by position.
+        pytest.param(
+            "fake_command_variadic_mixed(1)",
+            "\nline 1: 'fake_command_variadic_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
+            "-->1: fake_command_variadic_mixed(1)\n"
+            "                                   ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-one-arg",
+        ),
+        pytest.param(
+            "fake_command_variadic_mixed(1, 2)",
+            "\nline 1: 'fake_command_variadic_mixed' missing 1 required positional argument: 'c'\n"
+            "-->1: fake_command_variadic_mixed(1, 2)\n"
+            "                                      ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-two-args",
+        ),
+        # Command with variadic positional and keyword arguments - called by keyword.
+        pytest.param(
+            "fake_command_variadic_mixed(a=1)",
+            "\nline 1: 'fake_command_variadic_mixed' missing 2 required positional arguments: 'b' and 'c'\n"
+            "-->1: fake_command_variadic_mixed(a=1)\n"
+            "                                     ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-one-kwarg",
+        ),
+        pytest.param(
+            "fake_command_variadic_mixed(a=1, b=2)",
+            "\nline 1: 'fake_command_variadic_mixed' missing 1 required positional argument: 'c'\n"
+            "-->1: fake_command_variadic_mixed(a=1, b=2)\n"
+            "                                          ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-two-kwargs",
+        ),
+        # Command with variadic positional and keyword arguments - mixed call.
+        pytest.param(
+            "fake_command_variadic_mixed(1, b=2)",
+            "\nline 1: 'fake_command_variadic_mixed' missing 1 required positional argument: 'c'\n"
+            "-->1: fake_command_variadic_mixed(1, b=2)\n"
+            "                                        ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="four-variadic-mixed-arg-command-called-with-one-arg-one-kwarg",
         ),
     ),
 )
@@ -284,7 +407,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_with_kwargs' takes from 0 to 2 positional arguments but 3 were given\n"
             "-->1: fake_element_with_kwargs myelement 1 2 3\n"
             "                                             ^\n"
-            "Syntax: fake_element_with_kwargs name{ a=none}{ b=none}",
+            "Syntax: fake_element_with_kwargs name a=none b=none",
             id="two-kwarg-element-called-with-three-args",
         ),
         pytest.param(
@@ -292,7 +415,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_with_kwargs' takes from 0 to 2 positional arguments but 4 were given\n"
             "-->1: fake_element_with_kwargs myelement 1 2 3 4\n"
             "                                             ^ ^\n"
-            "Syntax: fake_element_with_kwargs name{ a=none}{ b=none}",
+            "Syntax: fake_element_with_kwargs name a=none b=none",
             id="two-kwarg-element-called-with-four-args",
         ),
         # Element with positional and keyword arguments - called by position.
@@ -301,7 +424,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' takes from 3 to 4 positional arguments but 5 were given\n"
             "-->1: fake_element_mixed myelement 1 2 3 4 5\n"
             "                                           ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-five-args",
         ),
         pytest.param(
@@ -309,7 +432,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' takes from 3 to 4 positional arguments but 6 were given\n"
             "-->1: fake_element_mixed myelement 1 2 3 4 5 6\n"
             "                                           ^ ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-six-args",
         ),
         # Element with positional and keyword arguments - called by keyword.
@@ -318,7 +441,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5\n"
             "                                                   ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-four-kwargs-one-invalid-kwarg",
         ),
         pytest.param(
@@ -326,7 +449,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement a=1 b=2 c=3 d=4 e=5 f=6\n"
             "                                                   ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-four-kwargs-two-invalid-kwargs",
         ),
         # Element with positional and keyword arguments - mixed call.
@@ -335,7 +458,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement 1 2 3 d=4 e=5\n"
             "                                             ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-three-args-one-kwarg-one-invalid-kwarg",
         ),
         pytest.param(
@@ -343,7 +466,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_element_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_element_mixed myelement 1 2 3 d=4 e=5 f=6\n"
             "                                             ^\n"
-            "Syntax: fake_element_mixed name a b c{ d=none}",
+            "Syntax: fake_element_mixed name a b c d=none",
             id="four-mixed-arg-element-called-with-three-args-one-kwarg-two-invalid-kwargs",
         ),
         ## Commands
@@ -370,7 +493,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_with_kwargs' takes from 0 to 3 positional arguments but 4 were given\n"
             "-->1: fake_command_with_kwargs(1, 2, 3, 4)\n"
             "                                        ^\n"
-            "Syntax: fake_command_with_kwargs({a=none}{, b=none}{, c=none})",
+            "Syntax: fake_command_with_kwargs(a=none, b=none, c=none)",
             id="three-kwarg-command-called-with-four-args",
         ),
         pytest.param(
@@ -378,7 +501,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_with_kwargs' takes from 0 to 3 positional arguments but 5 were given\n"
             "-->1: fake_command_with_kwargs(1, 2, 3, 4, 5)\n"
             "                                        ^  ^\n"
-            "Syntax: fake_command_with_kwargs({a=none}{, b=none}{, c=none})",
+            "Syntax: fake_command_with_kwargs(a=none, b=none, c=none)",
             id="three-kwarg-command-called-with-five-args",
         ),
         # Command with positional and keyword arguments - called by position.
@@ -387,7 +510,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_mixed' takes from 3 to 4 positional arguments but 5 were given\n"
             "-->1: fake_command_mixed(1, 2, 3, 4, 5)\n"
             "                                     ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-five-args",
         ),
         pytest.param(
@@ -395,7 +518,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_mixed' takes from 3 to 4 positional arguments but 6 were given\n"
             "-->1: fake_command_mixed(1, 2, 3, 4, 5, 6)\n"
             "                                     ^  ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-six-args",
         ),
         # Command with positional and keyword arguments - called by keyword.
@@ -404,7 +527,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_command_mixed(a=1, b=2, c=3, d=4, e=5)\n"
             "                                             ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-four-kwargs-one-invalid-kwarg",
         ),
         pytest.param(
@@ -412,7 +535,7 @@ def test_not_enough_arguments(compiler, script, error):
             "\nline 1: 'fake_command_mixed' got an unexpected keyword argument 'e'\n"
             "-->1: fake_command_mixed(a=1, b=2, c=3, d=4, e=5, f=6)\n"
             "                                             ^\n"
-            "Syntax: fake_command_mixed(a, b, c{, d=none})",
+            "Syntax: fake_command_mixed(a, b, c, d=none)",
             id="four-mixed-arg-command-called-with-four-kwargs-two-invalid-kwargs",
         ),
     ),
@@ -432,6 +555,14 @@ def test_too_many_arguments(compiler, script, error):
             "                             ^          ^\n"
             "Syntax: fake_command_with_args(a, b, c)",
             id="three-arg-command-called-with-three-args-one-duplicate-kwarg",
+        ),
+        pytest.param(
+            "fake_command_variadic_mixed(1, 2, 3, a=1)",
+            "\nline 1: 'fake_command_variadic_mixed' got multiple values for argument 'a'\n"
+            "-->1: fake_command_variadic_mixed(1, 2, 3, a=1)\n"
+            "                                  ^          ^\n"
+            "Syntax: fake_command_variadic_mixed(a, b, c, *myargs, d=none, **mykwargs)",
+            id="variadic-mixed-command-called-with-three-args-one-duplicate-kwarg",
         ),
         # Duplicate keyword argument errors triggered before extraneous positional
         # arguments.

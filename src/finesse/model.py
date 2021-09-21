@@ -862,16 +862,16 @@ class Model:
         dets : list
             A list of all the field detector instances added to the model.
         """
-        
+
         nodes = self.optical_nodes
-        
+
         fds = []
         for node in nodes:
             fd_name = f"E_{node.full_name.replace('.','_')}"
             fd = detectors.FieldDetector(fd_name, node, freq)
             self.add(fd)
             fds.append(fd)
-            
+
         return fds
 
     @property
@@ -1497,7 +1497,7 @@ class Model:
         except AttributeError:
             pass
 
-        raise ModelAttributeError(attrs)
+        raise ModelAttributeError(self, attrs)
 
     @locked_when_built
     def add(self, obj):
@@ -2793,6 +2793,7 @@ class Model:
                 continue
 
             for p in el.parameters:
+                # TODO (jwp): determine if is_symbolic is being updated correctly
                 if p.is_geometric and p.is_symbolic:
                     el._re_eval_abcds()
                     done.add(el)
