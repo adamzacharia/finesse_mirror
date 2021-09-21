@@ -13,7 +13,6 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
-from IPython.display import Image, SVG
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -56,7 +55,6 @@ import finesse.tracing.tools as tracetools
 from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
 from finesse.utilities.components import refractive_index
 from finesse.utilities.homs import make_modes, insert_modes, remove_modes
-from finesse.utilities.graph import remove_orphans
 from finesse.frequency import Fsig
 
 
@@ -3598,60 +3596,6 @@ class Model:
                 order.append(item)
 
         return order
-
-    def graphviz_draw(self, draw_labels=True, angle=0, overlap=True, ratio=0.45, edge_len=1.0, size=(13, 7), format='svg'):
-        """Draws a |graphviz| figure using |neato| layout.
-        The default settings are tested to produce a passable drawing of the 
-        aLIGO DRMI graph.
-
-        The angle parameter rotates the graph by |angle| degrees relative to the 
-        first edge in the graph, which most of the time is the edge coming out 
-        of the laser. Set |angle=False| to disable rotation and let graphviz
-        decide how to rotate the graph.
-
-        The svg format sometimes crops the image too hard, which results in clipped
-        nodes or edges, if that happens increase the |pad| graph_attr or use the
-        |png| format.
-        
-        Example
-        kat = finesse.ligo.make_aligo()
-        kat.graphviz_draw()
-        """
-        G = remove_orphans(self.optical_network, inplace=False)
-        A = nx.drawing.nx_agraph.to_agraph(G)
-        
-        # remove unnecessary metadata from DOT file
-        for node in A.nodes():
-            for k in node.attr.keys():
-                node.attr[k] = ''
-        for edge in A.edges():
-            for k in edge.attr.keys():
-                edge.attr[k] = ''
-                
-        A.graph_attr['mode'] = 'sgd'
-        A.graph_attr['maxiter'] = 500
-        A.graph_attr['size'] = f'{size[0]},{size[1]}'
-        A.graph_attr['pad'] = 0.1
-        A.graph_attr['normalize'] = angle
-        A.edge_attr['len'] = edge_len
-                
-        if draw_labels:
-            A.node_attr['shape'] = 'oval'
-            A.graph_attr['overlap'] = overlap
-            A.graph_attr['ratio'] = ratio
-        else:
-            A.node_attr['shape'] = 'circle'
-            A.node_attr['style'] = 'filled'
-            A.node_attr['label'] = ' '
-        
-        if format == 'svg':
-            out = SVG(A.draw(format=format, prog='neato'))
-        elif format == 'png':
-            out = Image(A.draw(format=format, prog='neato'))
-        else:
-            raise ValueError(f'unknown {format=}')
-        return out
-
 
 def _invalid_trace_reason(cavities=None):
     msg = """Unable to perform a beam trace!
