@@ -3599,7 +3599,7 @@ class Model:
 
         return order
 
-    def graphviz_draw(self, draw_labels=True, angle=0, format='svg'):
+    def graphviz_draw(self, draw_labels=True, angle=0, overlap=True, ratio=0.45, edge_len=1.0, size=(13, 7), format='svg'):
         """Draws a |graphviz| figure using |neato| layout.
         The default settings are tested to produce a passable drawing of the 
         aLIGO DRMI graph.
@@ -3630,14 +3630,15 @@ class Model:
                 
         A.graph_attr['mode'] = 'sgd'
         A.graph_attr['maxiter'] = 500
-        A.graph_attr['size'] = '11,7!'
+        A.graph_attr['size'] = f'{size[0]},{size[1]}'
         A.graph_attr['pad'] = 0.1
         A.graph_attr['normalize'] = angle
+        A.edge_attr['len'] = edge_len
                 
         if draw_labels:
             A.node_attr['shape'] = 'oval'
-            A.graph_attr['overlap'] = 'scale'
-            A.graph_attr['sep'] = "-0.7"
+            A.graph_attr['overlap'] = overlap
+            A.graph_attr['ratio'] = ratio
         else:
             A.node_attr['shape'] = 'circle'
             A.node_attr['style'] = 'filled'
