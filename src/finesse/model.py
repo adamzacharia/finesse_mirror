@@ -13,7 +13,7 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
-from IPython.display import SVG
+from IPython.display import Image, SVG
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -3599,7 +3599,7 @@ class Model:
 
         return order
 
-    def graphviz_draw(self, draw_labels=True, angle=0):
+    def graphviz_draw(self, draw_labels=True, angle=0, format='svg'):
         """Draws a |graphviz| figure using |neato| layout.
         The default settings are tested to produce a passable drawing of the 
         aLIGO DRMI graph.
@@ -3608,6 +3608,10 @@ class Model:
         first edge in the graph, which most of the time is the edge coming out 
         of the laser. Set |angle=False| to disable rotation and let graphviz
         decide how to rotate the graph.
+
+        The svg format sometimes crops the image too hard, which results in clipped
+        nodes or edges, if that happens increase the |pad| graph_attr or use the
+        |png| format.
         
         Example
         kat = finesse.ligo.make_aligo()
@@ -3639,7 +3643,13 @@ class Model:
             A.node_attr['style'] = 'filled'
             A.node_attr['label'] = ' '
         
-        return SVG(A.draw(format='svg', prog='neato'))
+        if format == 'svg':
+            out = SVG(A.draw(format=format, prog='neato'))
+        elif format == 'png':
+            out = Image(A.draw(format=format, prog='neato'))
+        else:
+            raise ValueError(f'unknown {format=}')
+        return out
 
 
 def _invalid_trace_reason(cavities=None):
