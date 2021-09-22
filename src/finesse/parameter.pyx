@@ -6,10 +6,11 @@ from copy import deepcopy
 import logging
 import numbers
 import weakref
+import warnings
 from collections import namedtuple
 from finesse.element import ModelElement
 from finesse.exceptions import (
-    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
+    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError, ModelParameterSettingWarning
 )
 from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
 from finesse.utilities import is_iterable
@@ -456,14 +457,19 @@ cdef class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                LOGGER.warning(
+                warnings.warn(
                     "Direct setting of %s.%s is not recommended. You should "
                     "use %s.%s to set this parameter.",
-                    oname,
-                    self.name,
-                    oname,
-                    handle.__name__,
+                    ModelParameterSettingWarning
                 )
+            #   LOGGER.warning(
+            #         "Direct setting of %s.%s is not recommended. You should "
+            #         "use %s.%s to set this parameter.",
+            #         oname,
+            #         self.name,
+            #         oname,
+            #         handle.__name__,
+            #     )
 
         if self.locked:
             if self.state == ParameterState.Symbolic:
