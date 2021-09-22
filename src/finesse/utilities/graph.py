@@ -32,10 +32,10 @@ def get_source_nodes(G):
 def get_orphan_nodes(G):
     '''An orphan node is a node with no edges.
     '''
-    in_degree_dict = flip_dict(dict(G.in_degree))
-    out_degree_dict = flip_dict(dict(G.out_degree))
+
+    degree_dict = flip_dict(dict(G.degree))
     try:
-        orphan_nodes = list(set(in_degree_dict[0]) & set(out_degree_dict[0]))
+        orphan_nodes = list(set(degree_dict[0]))
     except KeyError:
         orphan_nodes = []
     return orphan_nodes
