@@ -1186,6 +1186,7 @@ class BeamParam:
 
             plt.show()
         """
+        M = np.asarray(M)
         if np.any(M >= 1) or np.any(M < 0):
             raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
         from numpy import vectorize
