@@ -279,7 +279,7 @@ def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, ed
 
     from ..environment import has_pygraphviz
 
-    if graphviz and not has_pygraphviz():
+    if not has_pygraphviz():
         raise ModuleNotFoundError(
             "Requires pygraphviz and graphviz to be installed"
         )
