@@ -5,7 +5,6 @@ LOGGER = logging.getLogger(__name__)
 
 DEFAULT_FORMATS = ("svg",)
 
-
 def _in_ipython():
     """Checks whether the current script is running under IPython.
 

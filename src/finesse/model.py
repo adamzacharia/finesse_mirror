@@ -3601,7 +3601,6 @@ class Model:
 
         return order
 
-
 def _invalid_trace_reason(cavities=None):
     msg = """Unable to perform a beam trace!
 
