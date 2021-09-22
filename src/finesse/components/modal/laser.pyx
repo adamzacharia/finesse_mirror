@@ -70,11 +70,27 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.cvalues = self.values
         self.lc = self.signal.connections if sim.signal else None
         self.PIj_2 = PI*0.5j
-
         # indexes for beam tracing
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
         self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_data.homs_view)
         self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_data.homs_view)
+        self.hom_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
+
+
+cdef complex_t laser_scalar(LaserWorkspace ws):
+    """Scalar value for laser output"""
+    return sqrt(2 * ws.cvalues.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
+
+
+cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
+    """Fills the workspace HOM vector for this laser"""
+    cdef Py_ssize_t i
+
+    if ws.sim.is_modal:
+        for i in range(ws.sim.model_data.num_HOMs):
+            ws.hom_vector[i] = E * ws.power_coeffs[i]
+    else:
+        ws.hom_vector[0] = 1 # planewave
 
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
@@ -107,20 +123,21 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
     """
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
-
-        # Carrier laser injection
-        complex_t Ein = sqrt(2 * ws.cvalues.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
-
+        complex_t Ein = laser_scalar(ws)
         Py_ssize_t i
+
+    if ws.cvalues.signals_only:
+        return
 
     if not ws.sim.is_modal:
         ws.sim.carrier.set_source_fast(
             ws.node_car_id, ws.fsrc_car_idx, 0, Ein,
         )
     else:
+        fill_hom_vector(Ein, ws)
         for i in range(ws.sim.model_data.num_HOMs):
             ws.sim.carrier.set_source_fast(
-                ws.node_car_id, ws.fsrc_car_idx, i, Ein * ws.power_coeffs[i],
+                ws.node_car_id, ws.fsrc_car_idx, i, ws.hom_vector[i],
             )
 
 
@@ -160,17 +177,18 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         double w
         double k = ws.sim.model_data.k0
 
+        complex_t Ein
+
+    # Recompute any input field changes
+    Ein = laser_scalar(ws)
+    fill_hom_vector(Ein, ws)
     # fixed definitions for vector
     c_p1_o.size = ws.sim.model_data.num_HOMs
     c_p1_o.stride = 1
+    c_p1_o.ptr = &ws.hom_vector[0]
 
     for i in range(2): # Loop over each signal sideband
         f = &ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
-        # NOTE shouldn't need multiplication by corresponding power_coeff
-        #      factor as this was taken into account in DC computations
-        # Update this so that frequency rhs idx is store in workspace
-        j = ws.sim.carrier.field_fast(ws.node_car_id, f.audio_carrier_index, 0)
-        c_p1_o.ptr = <complex_t*>&(ws.sim.carrier.out_view[j])
         # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index
         if conns.SIGAMP_P1o[0][f.index]:
             (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5 * 0.5, &c_p1_o)
