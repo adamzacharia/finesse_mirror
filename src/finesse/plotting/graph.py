@@ -240,7 +240,7 @@ def plot_graphviz(network, layout):
 
     view_pygraphviz(network, prog=gvlayout)
 
-def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, edge_len=1.0, size=(13, 7), pad=(0.5, 0.5), format='svg'):
+def graphviz_draw(model=None, network=None, draw_labels=True, angle=0, overlap=True, ratio=0.45, edge_len=1.0, size=(13, 7), pad=(0.5, 0.5), format='svg', maxiter=500, layout='neato', mode='sgd'):
     """This should get merged with plot_graphviz at some point.
     
     Draws a |graphviz| figure using |neato| layout.
@@ -276,7 +276,6 @@ def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, ed
     kat = finesse.ligo.make_aligo()
     finesse.plotting.graph.graphviz_draw(kat)
     """
-
     from ..environment import has_pygraphviz
 
     if not has_pygraphviz():
@@ -284,7 +283,10 @@ def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, ed
             "Requires pygraphviz and graphviz to be installed"
         )
 
-    G = remove_orphans(model.optical_network, inplace=False)
+    if network is None:
+        network = model.optical_network
+    
+    G = remove_orphans(network, inplace=False)
     A = nx.drawing.nx_agraph.to_agraph(G)
     
     # remove unnecessary metadata from DOT file
@@ -295,8 +297,8 @@ def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, ed
         for k in edge.attr.keys():
             edge.attr[k] = ''
             
-    A.graph_attr['mode'] = 'sgd'
-    A.graph_attr['maxiter'] = 500
+    A.graph_attr['mode'] = mode
+    A.graph_attr['maxiter'] = maxiter
     A.graph_attr['size'] = f'{size[0]},{size[1]}'
     A.graph_attr['pad'] = f'{pad[0]},{pad[1]}'
     A.graph_attr['normalize'] = angle
@@ -311,7 +313,7 @@ def graphviz_draw(model, draw_labels=True, angle=0, overlap=True, ratio=0.45, ed
         A.node_attr['style'] = 'filled'
         A.node_attr['label'] = ' '
 
-    byt = A.draw(format=format, prog='neato')
+    byt = A.draw(format=format, prog=layout)
 
     if _in_ipython():
         from IPython.display import Image, SVG
