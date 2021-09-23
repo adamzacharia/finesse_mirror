@@ -90,7 +90,7 @@ cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
         for i in range(ws.sim.model_data.num_HOMs):
             ws.hom_vector[i] = E * ws.power_coeffs[i]
     else:
-        ws.hom_vector[0] = 1 # planewave
+        ws.hom_vector[0] = E # planewave
 
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)

@@ -77,10 +77,7 @@ def test_laser_set_output_field(add_gouy_phase, z):
     model.parse(
         f"""
     l l1 P=1
-    m m1 R=1 T=0
-    link(l1, 100, m1)
     fd E l1.p1.o 0
-    fd Er l1.p1.i 0
     modes(x, maxtem=1)
     gauss g1 l1.p1.o w0=1e-3 z={z}
     """
@@ -89,3 +86,37 @@ def test_laser_set_output_field(add_gouy_phase, z):
     model.l1.set_output_field([1, 2j], model.homs)
     out = model.run()
     assert np.allclose(out["E"], [1, 2j])
+
+
+def test_laser_gouy_phase():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    fd E l1.p1.o 0
+    modes(x, maxtem=1)
+    gauss g1 l1.p1.o w0=1e-3 z=1e15
+    """
+    )
+    model.l1.tem(0, 0, 1, 0)
+    model.l1.tem(1, 0, 1, 0)
+    sol = model.run()
+    assert np.allclose(sol["E"][1], 1j * sol["E"][0], atol=1e-14)
+
+
+def test_laser_gouy_phase_fsig():
+    model = finesse.Model()
+    model.parse(
+        """
+    fsig(1)
+    sgen sig l1.amp
+    l l1 P=1
+    fd E l1.p1.o &fsig
+    modes(x, maxtem=1)
+    gauss g1 l1.p1.o w0=1e-3 z=1e15
+    """
+    )
+    model.l1.tem(0, 0, 1, 0)
+    model.l1.tem(1, 0, 1, 0)
+    sol = model.run()
+    assert np.allclose(sol["E"][1], 1j * sol["E"][0], atol=1e-14)
