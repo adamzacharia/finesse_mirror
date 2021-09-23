@@ -1,6 +1,8 @@
 cimport cython
 import numpy as np
 cimport numpy as np
+import textwrap
+from numpydoc.docscrape import ClassDoc
 from enum import Enum
 from copy import deepcopy
 import logging
@@ -133,6 +135,17 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
+
+    # __doc__ can't be changed in a cdef, but we can override the property
+    # so that when the `help` is used
+    @property
+    def __doc__(self):
+        doc = ClassDoc(type(self.__component()))
+        bkp = '\n'
+        for p in doc['Parameters']:
+            if p.name == self.name:
+                return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
         self.__value = None
@@ -760,7 +773,7 @@ class parameterproperty(property):
 
     def __init__(self, fget, fset, flocked, doc=None):
         super().__init__(fget, fset, doc=doc)
-
+        self.__doc__ = doc
         self.fget.__doc__ = ":getter: " + doc
         self.fset.__doc__ = ":setter: " + doc
         self.flocked = flocked
@@ -882,11 +895,18 @@ cdef object model_parameter(
         st = lambda x: getattr(x, setter)
 
     def func(cls):
+        cdoc = ClassDoc(cls)
+        bkp = '\n'
+        doc = description # use short description if no doc can be found
+        for p in cdoc['Parameters']:
+            if p.name == name:
+                doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
-            doc=description
+            doc=doc
         )
         cls._param_dict[cls].append(
             ParameterInfo(
