@@ -483,8 +483,8 @@ class SuspensionZPK(Connector):
     k : float
         Gain of the transfer function
 
-    Example
-    -------
+    Examples
+    --------
     Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass:
 
         import matplotlib.pyplot as plt

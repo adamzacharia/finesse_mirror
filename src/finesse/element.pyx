@@ -370,8 +370,8 @@ cdef class BaseCValues:
     cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
         """Allocates the memory needed to store double values for the requested parameters.
 
-        Example
-        -------
+        Examples
+        --------
         An array of pointers to the double variables where each parameter should be copied across
         to.
 
