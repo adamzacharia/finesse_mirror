@@ -2,7 +2,6 @@ cimport cython
 import numpy as np
 cimport numpy as np
 import textwrap
-from numpydoc.docscrape import ClassDoc
 from enum import Enum
 from copy import deepcopy
 import logging
@@ -140,11 +139,16 @@ cdef class Parameter:
     # so that when the `help` is used
     @property
     def __doc__(self):
-        doc = ClassDoc(type(self.__component()))
-        bkp = '\n'
-        for p in doc['Parameters']:
-            if p.name == self.name:
-                return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            doc = ClassDoc(type(self.__component()))
+            bkp = '\n'
+            for p in doc['Parameters']:
+                if p.name == self.name:
+                    return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            return None
 
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
@@ -895,12 +899,17 @@ cdef object model_parameter(
         st = lambda x: getattr(x, setter)
 
     def func(cls):
-        cdoc = ClassDoc(cls)
-        bkp = '\n'
         doc = description # use short description if no doc can be found
-        for p in cdoc['Parameters']:
-            if p.name == name:
-                doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            cdoc = ClassDoc(cls)
+            bkp = '\n'
+            for p in cdoc['Parameters']:
+                if p.name == name:
+                    doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            pass
 
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
