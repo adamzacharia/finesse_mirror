@@ -237,7 +237,7 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
         Py_ssize_t i
         int n, m
 
-    if not q_p1o.is_changing:
+    if q_p1o.is_fixed:
         return 0
 
     gouy_x = bp_gouy(&q_p1o.qx)

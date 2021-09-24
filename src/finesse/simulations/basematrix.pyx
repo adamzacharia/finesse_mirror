@@ -1106,7 +1106,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         # Re-set all beam parameter changing flags to false initially
         for i in range(num_nodes):
-            self.trace[i].is_changing = False
+            self.trace[i].is_fixed = True
 
         if self.retrace:
             LOGGER.info("Flagging changing beam parameters.")
@@ -1156,8 +1156,8 @@ cdef class CarrierSignalMatrixSimulation:
             tree.node_id = self.carrier.node_id(tree.node)
             tree.opp_node_id = self.carrier.node_id(tree.node.opposite)
 
-        self.trace[tree.node_id].is_changing = True
-        self.trace[tree.opp_node_id].is_changing = True
+        self.trace[tree.node_id].is_fixed = False
+        self.trace[tree.opp_node_id].is_fixed = False
 
         if ltree is not None:
             self._setup_single_trace_tree(ltree)
@@ -1597,6 +1597,11 @@ cdef class CarrierSignalMatrixSimulation:
             # Plant the model trace_forest and execute initial beam trace
             self.initial_trace_sol = self.model.beam_trace(**self.model.sim_initial_trace_args)
             model_trace_forest = self.model.trace_forest
+            self.nodes_with_changing_q = model_trace_forest.get_nodes_with_changing_q()
+            LOGGER.info(
+                "Nodes with changing q during simulation:\n    %s",
+                self.nodes_with_changing_q,
+            )
             self.retrace = self.model.sim_trace_config["retrace"]
             self.trace = <NodeBeamParam*> calloc(len(optical_nodes), sizeof(NodeBeamParam))
             if not self.trace:
@@ -1605,14 +1610,10 @@ cdef class CarrierSignalMatrixSimulation:
             for i, n in enumerate(optical_nodes):
                 qx, qy = self.initial_trace_sol[n]
                 nr = qx.nr
-
-                # NOTE set is_changing to True for all node beam params initially
-                #      so that initial scattering matrices get computed, these flags
-                #      will then be updated in _determine_changing_beam_params
                 self.trace[i] = NodeBeamParam(
                     beam_param(qx.q, nr, self.model_data.lambda0),
                     beam_param(qy.q, nr, self.model_data.lambda0),
-                    True
+                    False #n in self.nodes_with_changing_q
                 )
 
             if self.retrace:

@@ -472,7 +472,7 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
         complex_t qx_p1o_propagated
         complex_t qy_p1o_propagated
 
-    if not q_p1o.is_changing and not q_p2i.is_changing:
+    if q_p1o.is_fixed and q_p2i.is_fixed:
         return 0
 
     qx_p1o_propagated = transform_q(

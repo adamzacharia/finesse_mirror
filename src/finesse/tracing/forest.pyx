@@ -1091,6 +1091,7 @@ cdef class TraceForest:
             during a simulation.
         """
         model = self.model
+        q_changing_nodes = set()
         # 1) Get changing geometric parameters
         changing_geometric = [p for el in model.elements.values() for p in el.parameters if p.is_geometric and p.is_changing]
         # 2) Get elements with changing geometric parameters
@@ -1099,11 +1100,10 @@ cdef class TraceForest:
         #    coupling, so grab all output nodes which might carry new q away
         output_nodes = [n for el in changing_geometric_elements for n in el.optical_nodes if n.direction == NodeDirection.OUTPUT]
         if len(output_nodes) == 0:
-            return None
+            return q_changing_nodes
 
         # 4) Are any nodes in a cavity trace? If so they will propgate to other intersecting tree
         affected_cavities = {tree.dependency for n in output_nodes for tree in model.trace_forest.internal_cavity_trees if tree.contains(n)}
-        q_changing_nodes = None
 
         if len(affected_cavities) == 0:
             # Changing nodes are not part of a cavity, but can still have

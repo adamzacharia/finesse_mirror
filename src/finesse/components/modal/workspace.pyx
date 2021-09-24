@@ -397,7 +397,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # at this coupling then also need to recompute scatter matrix
                     or (
                         (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
-                        and (q_from.is_changing or q_to.is_changing)
+                        and not (q_from.is_fixed or q_to.is_fixed)
                     )
                 )
                 info.K_ws_x.is_mm_changing = is_mm_changing
@@ -493,8 +493,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if info.use_map:
                 map_ws = &info.map_ws
                 map_q_changed = False
-                if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    if map_ws.q_from.is_changing:
+                if map_ws.new_map_data or not map_ws.q_from.is_fixed or not map_ws.q_to.is_fixed:
+                    if not map_ws.q_from.is_fixed:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
@@ -503,7 +503,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                             # flip the modes relative to the map
                             info.map_fliplr,
                         )
-                    if map_ws.q_to.is_changing:
+                    if not map_ws.q_to.is_fixed:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
                             map_ws.unm_o_factor_ws,
