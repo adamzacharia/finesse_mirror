@@ -75,6 +75,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_data.homs_view)
         self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_data.homs_view)
         self.hom_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
+        self.phase_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
 
 
 cdef complex_t laser_scalar(LaserWorkspace ws):
@@ -88,7 +89,7 @@ cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
 
     if ws.sim.is_modal:
         for i in range(ws.sim.model_data.num_HOMs):
-            ws.hom_vector[i] = E * ws.power_coeffs[i]
+            ws.hom_vector[i] = E * ws.power_coeffs[i] * ws.phase_vector[i]
     else:
         ws.hom_vector[0] = E # planewave
 
@@ -228,17 +229,12 @@ laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     cdef:
         const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1o_id]
-
         double gouy_x
         double gouy_y
         double phase00 = 0.0
         double phase
-
         Py_ssize_t i
         int n, m
-
-    if q_p1o.is_fixed:
-        return 0
 
     gouy_x = bp_gouy(&q_p1o.qx)
     gouy_y = bp_gouy(&q_p1o.qy)
@@ -247,12 +243,11 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
         phase00 = 0.5 * gouy_x + 0.5 * gouy_y
 
     for i in range(ws.sim.model_data.num_HOMs):
-        n = ws.sim.model_data.homs_view[i][0]
-        m = ws.sim.model_data.homs_view[i][1]
         if ws.add_gouy_phase:
-            phase = (n + 0.5) * gouy_x + (m + 0.5) * gouy_y - phase00
+            n = ws.sim.model_data.homs_view[i][0]
+            m = ws.sim.model_data.homs_view[i][1]
+            ws.phase_vector[i] = cexp(1j*(((n + 0.5) * gouy_x + (m + 0.5) * gouy_y - phase00)))
         else:
-            phase = 0
-        ws.power_coeffs[i] = crotate(ws.power_coeffs[i], phase)
+            ws.phase_vector[i] = 1
 
     return 0

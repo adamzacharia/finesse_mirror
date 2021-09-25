@@ -1613,7 +1613,7 @@ cdef class CarrierSignalMatrixSimulation:
                 self.trace[i] = NodeBeamParam(
                     beam_param(qx.q, nr, self.model_data.lambda0),
                     beam_param(qy.q, nr, self.model_data.lambda0),
-                    False #n in self.nodes_with_changing_q
+                    n in self.nodes_with_changing_q
                 )
 
             if self.retrace:

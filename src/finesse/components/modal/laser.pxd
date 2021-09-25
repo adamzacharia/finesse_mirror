@@ -59,6 +59,8 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
         complex_t[::1] power_coeffs # length sim.model_data.num_HOMs
+        complex_t[::1] hom_vector   # length sim.model_data.num_HOMs
+        complex_t[::1] phase_vector # length sim.model_data.num_HOMs
         Py_ssize_t node_car_id, node_sig_id
         LaserValues cvalues
         LaserConnections lc
@@ -66,7 +68,6 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t P1o_id
         KnmMatrix K_yaw_sig, K_pitch_sig
         bint add_gouy_phase
-        complex_t[::1] hom_vector
 
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)
