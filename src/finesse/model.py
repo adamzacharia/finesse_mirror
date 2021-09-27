@@ -13,6 +13,7 @@ import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
+import warnings
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -43,6 +44,7 @@ from finesse.exceptions import (
     BeamTraceException,
     ModelAttributeError,
     ContextualValueError,
+    ModelParameterSettingWarning,
 )
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, transform_beam_param
@@ -1292,9 +1294,11 @@ class Model:
             initial_values = {p: copy(p.value) for p in params}
             yield
             # Reset the values on exit
-            for p in params:
-                if p.value != initial_values[p]:
-                    p.value = initial_values[p]
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
+                for p in params:
+                    if p.value != initial_values[p]:
+                        p.value = initial_values[p]
         except Exception as ex:
             self.__lock_model_change = False
             raise ex
@@ -2791,6 +2795,7 @@ class Model:
                 continue
 
             for p in el.parameters:
+                # TODO (jwp): determine if is_symbolic is being updated correctly
                 if p.is_geometric and p.is_symbolic:
                     el._re_eval_abcds()
                     done.add(el)
@@ -3595,7 +3600,6 @@ class Model:
                 order.append(item)
 
         return order
-
 
 def _invalid_trace_reason(cavities=None):
     msg = """Unable to perform a beam trace!

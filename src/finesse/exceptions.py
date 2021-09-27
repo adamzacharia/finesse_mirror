@@ -4,6 +4,14 @@ import abc
 from .environment import traceback_handler_instance
 
 
+class FinesseWarning(Warning):
+    pass
+
+
+class ModelParameterSettingWarning(Warning):
+    pass
+
+
 class FinesseException(Exception):
     """The exception type which gets raised upon a Finesse failure.
 

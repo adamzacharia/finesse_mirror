@@ -478,6 +478,9 @@ def doc_element_parameter_table(cls):
         (p.name, p.description, p.units, p.dtype.__name__, process_changeable(p))
         for p in finesse.element.ModelElement._param_dict[cls][::-1]
     ]
+    if len(tbl) == 0:
+        raise RuntimeError(f"{cls} has no model parameters to display.")
+
     a = tabulate.tabulate(
         tbl,
         tablefmt=SphinxTable,

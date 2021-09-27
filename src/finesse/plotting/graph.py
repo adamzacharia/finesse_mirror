@@ -4,10 +4,15 @@ from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
 from ..utilities import graph_layouts, option_list
+from ..utilities.graph import remove_orphans
+from .tools import _in_ipython
 
 
 def plot_graph(
-    network, layout, graphviz=False, **kwargs,
+    network,
+    layout,
+    graphviz=False,
+    **kwargs,
 ):
     from ..environment import has_pygraphviz
 
@@ -196,7 +201,10 @@ def plot_nx_graph(
             for u, v, edge_attrs in data
         }
         nx.draw_networkx_edge_labels(
-            network, pos, edge_labels=edge_labels, font_size=edge_font_size,
+            network,
+            pos,
+            edge_labels=edge_labels,
+            font_size=edge_font_size,
         )
 
     plt.show()
@@ -237,3 +245,105 @@ def plot_graphviz(network, layout):
         )
 
     view_pygraphviz(network, prog=gvlayout)
+
+
+def graphviz_draw(
+    model=None,
+    network=None,
+    draw_labels=True,
+    angle=0,
+    overlap=True,
+    ratio=0.45,
+    edge_len=1.0,
+    size=(13, 7),
+    pad=(0.5, 0.5),
+    format="svg",
+    maxiter=500,
+    layout="neato",
+    mode="sgd",
+):
+    """This should get merged with plot_graphviz at some point.
+
+    Draws a |graphviz| figure using |neato| layout.
+    The default settings are tested to produce a passable drawing of the
+    aLIGO DRMI graph.
+
+    Parameters
+    ----------
+    angle : float or bool
+        The angle parameter rotates the graph by |angle| degrees relative to the
+        first edge in the graph, which most of the time is the edge coming out
+        of the laser. Set |angle=False| to disable rotation and let graphviz
+        decide how to rotate the graph.
+
+    overlap : bool or str
+        Setting for how graphviz deals with node overlaps. Set to False for
+        graphviz to attempt to remove overlaps. Note that overlap removal runs as
+        a post-processing step after initial layout and usually makes the graph look
+        worse.
+
+    ratio : float
+        Post processing step to stretch the graph. Used for stretching horizontally
+        to compoensate for wider nodes to fit node labels.
+
+    The svg format sometimes crops the image too hard, which results in clipped
+    nodes or edges, if that happens increase the |pad| graph_attr or use the
+    |png| format.
+
+    Examples
+    --------
+    import finesse.ligo
+    import finesse.plotting
+    kat = finesse.ligo.make_aligo()
+    finesse.plotting.graph.graphviz_draw(kat)
+    """
+    from ..environment import has_pygraphviz
+
+    if not has_pygraphviz():
+        raise ModuleNotFoundError("Requires pygraphviz and graphviz to be installed")
+
+    if network is None:
+        network = model.optical_network
+
+    G = remove_orphans(network, inplace=False)
+    A = nx.drawing.nx_agraph.to_agraph(G)
+
+    # remove unnecessary metadata from DOT file
+    for node in A.nodes():
+        for k in node.attr.keys():
+            node.attr[k] = ""
+    for edge in A.edges():
+        for k in edge.attr.keys():
+            edge.attr[k] = ""
+
+    A.graph_attr["mode"] = mode
+    A.graph_attr["maxiter"] = maxiter
+    A.graph_attr["size"] = f"{size[0]},{size[1]}"
+    A.graph_attr["pad"] = f"{pad[0]},{pad[1]}"
+    A.graph_attr["normalize"] = angle
+    A.graph_attr["overlap"] = overlap
+    A.edge_attr["len"] = edge_len
+
+    if draw_labels:
+        A.node_attr["shape"] = "oval"
+        A.graph_attr["ratio"] = ratio
+    else:
+        A.node_attr["shape"] = "circle"
+        A.node_attr["style"] = "filled"
+        A.node_attr["label"] = " "
+
+    byt = A.draw(format=format, prog=layout)
+
+    if _in_ipython():
+        from IPython.display import Image, SVG
+
+        if format == "svg":
+            out = SVG(byt)
+        elif format in ["png"]:
+            out = Image(byt)
+        else:
+            raise ValueError(f"unknown {format=}")
+    else:
+        out = byt
+    # TODO add option to write to file
+    return out

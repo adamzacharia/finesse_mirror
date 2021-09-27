@@ -51,6 +51,7 @@ cdef class LaserValues(BaseCValues):
         double P
         double phase
         double f
+        bint signals_only
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
@@ -65,6 +66,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         Py_ssize_t P1o_id
         KnmMatrix K_yaw_sig, K_pitch_sig
         bint add_gouy_phase
+        complex_t[::1] hom_vector
 
 
 cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)

@@ -5,7 +5,7 @@ import types
 import numpy as np
 
 from finesse.cymath.complex import crotate
-from finesse.parameter import float_parameter
+from finesse.parameter import float_parameter, bool_parameter
 
 from finesse.components.general import (
     Connector,
@@ -21,6 +21,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("P", "Power", units="W")
 @float_parameter("phase", "Phase", units="degrees")
 @float_parameter("f", "Frequency", units="Hz")
+@bool_parameter("signals_only", "Signals only", changeable_during_simulation=False)
 class Laser(Connector, FrequencyGenerator):
     """Represents a laser producing a beam with associated properties such as power and
     frequency.
@@ -40,6 +41,12 @@ class Laser(Connector, FrequencyGenerator):
     phase : float, optional
         Phase-offset of the laser from the default, defaults to zero.
 
+    signals_only : bool, optional
+        When True, this laser component will only inject signal sidebands. They
+        will use the current carrier value as a scaling terms but the carrier will
+        not be injected into the simulation. This allows a user to just inject
+        signal sidebands into a model.
+
     Attributes
     ----------
     add_gouy_phase : bool
@@ -52,7 +59,7 @@ class Laser(Connector, FrequencyGenerator):
 
     DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
 
-    def __init__(self, name, P=1, f=0, phase=0):
+    def __init__(self, name, P=1, f=0, phase=0, signals_only=False):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
 
@@ -98,6 +105,7 @@ class Laser(Connector, FrequencyGenerator):
         self.phase = phase
         self.__power_coeffs = self.DEFAULT_POWER_COEFFS.copy()
         self.add_gouy_phase = True
+        self.signals_only = bool(signals_only)
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
@@ -291,10 +299,10 @@ class Laser(Connector, FrequencyGenerator):
 
         Returns the complex amplitude of the modes specified in homs. This does
         not respect the `add_gouy_phase`` attribute of the laser element and will
-        always return the complex amplitude without the Gouy phase. If the Gouy 
+        always return the complex amplitude without the Gouy phase. If the Gouy
         phase is required then it is recommended to use a FieldDetector at the
         laser output with ``add_gouy_phase`` set to ``True``.
-        
+
 
         Parameters
         ----------
@@ -307,7 +315,7 @@ class Laser(Connector, FrequencyGenerator):
         E = np.zeros(len(homs), dtype=complex)
         total_power = self.P.value
         for i, n_m in enumerate(homs):
-            n,m = n_m
+            n, m = n_m
             power_frac, phase = power_coeffs[(n, m)]
-            E[i] = np.sqrt(total_power * power_frac) * np.exp(1j*phase/180*np.pi)
+            E[i] = np.sqrt(total_power * power_frac) * np.exp(1j * phase / 180 * np.pi)
         return E
