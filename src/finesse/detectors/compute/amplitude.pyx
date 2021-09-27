@@ -17,6 +17,7 @@ from finesse.detectors.workspace cimport (
 from finesse.knm cimport KnmMatrix
 
 import logging
+import warnings
 
 from finesse.components.node import NodeType
 from finesse.simulations.basematrix cimport MatrixSystemSolver
@@ -83,14 +84,13 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         if not multi_field_mode:
             if self.has_mask and not self.hom_in_modes(hom_idx):
                 self.set_output_fn(ad_single_field_output_masked)
-                LOGGER.warning(
-                    "Masking %s which is in single-frequency mode. This will always "
-                    "return values of complex zero in a simulation.",
-                    owner.name,
+                warnings.warn(
+                    f"Masking {repr(owner.name)} which is in single-frequency mode. "
+                    f"This will always return values of complex zero in a simulation."
                 )
             else:
                 if self.has_mask:
-                    LOGGER.warning("Mask applied to %s has no effect!", owner.name)
+                    warnings.warn(f"Mask applied to {repr(owner.name)} has no effect!")
 
                 if freq.audio_order == -1:
                     self.set_output_fn(ad_conj_single_field_output)

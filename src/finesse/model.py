@@ -8,12 +8,13 @@ import inspect
 import math
 from numbers import Number
 import weakref
-import numpy as np
-import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
 import warnings
+
+import numpy as np
+import networkx as nx
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -766,9 +767,8 @@ class Model:
             #            maxtem is set will trigger this statement and erroneously lead
             #            the user to believe that only the 00 mode is present
             # if modes is None and maxtem == 0 and include is None and remove is None:
-            # LOGGER.warning(
-            #    "Modal model enabled with only HG00. "
-            #    "Call Model.modes to add modes."
+            # warnings.warn(
+            #    "Modal model enabled with only HG00. Call Model.modes to add modes."
             # )
 
         def do_make_modes(*args, **kwargs):
@@ -1602,9 +1602,7 @@ class Model:
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
-                raise Exception(
-                    f"Cavity with name {obj.name} already added to this model"
-                )
+                raise Exception(f"cavity {repr(obj.name)} already added to this model")
 
             self.__cavities[obj] = len(self.__cavities)
 
@@ -1614,7 +1612,7 @@ class Model:
             self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
-                LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
+                warnings.warn(f"cavity {repr(obj.name)} added to the model is unstable")
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -1622,9 +1620,7 @@ class Model:
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
-                raise Exception(
-                    "Element with name {} already added to this model".format(obj.name)
-                )
+                raise Exception(f"Element {repr(obj.name)} already added to this model")
 
             for _ in obj.nodes.values():
                 self.__add_node_to_graph(_, obj)
@@ -1947,7 +1943,7 @@ class Model:
             The frequency to add.
         """
         if freq in self.__frequencies:
-            LOGGER.warning(f"Frequency {freq.name} already added to model")
+            warnings.warn(f"frequency {repr(freq.name)} already added to model")
         else:
             self.__frequencies.add(freq)
 
@@ -2500,10 +2496,10 @@ class Model:
         if not self.is_modal:
             dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
             if dets_req_trace:
-                LOGGER.warning(
-                    "Switching on modes (at maxtem = 0) as the model contains "
-                    "the following detectors which require a modal basis: %s",
-                    [d.name for d in dets_req_trace],
+                warnings.warn(
+                    f"Switching on modes (at maxtem = 0) as the model contains the "
+                    f"following detectors which require a modal basis: "
+                    f"{[d.name for d in dets_req_trace]}"
                 )
                 self.modes(maxtem=0)
 
@@ -3083,7 +3079,7 @@ class Model:
             )
 
         if qx is None and qy is None:
-            LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
+            warnings.warn("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
             self.__gausses[node].qx = qx
@@ -3116,7 +3112,7 @@ class Model:
             Table format option to pass to tabulate.
         """
         if not self.cavities:
-            LOGGER.warning("No cavities present in the model.")
+            warnings.warn("No cavities present in the model.")
             return
 
         from tabulate import tabulate
@@ -3462,21 +3458,19 @@ class Model:
                     try:
                         order.remove(item_obj)
                     except ValueError:
-                        LOGGER.warning(
-                            "Ignoring duplicate item %s in disable sequence",
-                            item,
+                        LOGGER.info(
+                            f"Ignoring duplicate item {repr(item)} in disable sequence"
                         )
                 else:
-                    LOGGER.warning(
-                        "Ignoring unrecognised item %s in disable sequence",
-                        item,
+                    LOGGER.info(
+                        f"ignoring unrecognised item {repr(item)} in disable sequence"
                     )
 
         # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
             if disable is not None:
-                LOGGER.warning(
-                    "Ignoring argument disable as enable_only has been given."
+                warnings.warn(
+                    "Ignoring argument 'disable' as 'enable_only' has been given."
                 )
 
             if not is_iterable(enable_only):
@@ -3491,9 +3485,9 @@ class Model:
                     item_obj = item
 
                 if not isinstance(item_obj, TraceDependency):
-                    LOGGER.warning(
-                        "Ignoring unrecognised item %s in enable_only sequence",
-                        item_obj,
+                    warnings.warn(
+                        f"ignoring unrecognised item {repr(item_obj)} in enable_only "
+                        f"sequence"
                     )
 
                 enable_only[i] = item_obj
@@ -3510,10 +3504,9 @@ class Model:
         order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
         unstable_cavities = set(all_cavities).difference(stable_cavities)
         if unstable_cavities:
-            LOGGER.warning(
-                "The cavities %s are unstable and will not be "
-                "planted in the model trace forest.",
-                [uc.name for uc in unstable_cavities],
+            warnings.warn(
+                f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "
+                f"and will not be planted in the model trace forest."
             )
 
         # Save the planet! Here we only clear and re-plant the forest if:
@@ -3583,9 +3576,9 @@ class Model:
                 )
 
             if dep in order:
-                LOGGER.warning(
-                    "Ignoring duplicate dependency %s in tracing order override.",
-                    dep.name,
+                LOGGER.info(
+                    f"ignoring duplicate dependency {repr(dep.name)} in tracing order "
+                    f"override"
                 )
             else:
                 order.append(dep)
@@ -3600,6 +3593,7 @@ class Model:
                 order.append(item)
 
         return order
+
 
 def _invalid_trace_reason(cavities=None):
     msg = """Unable to perform a beam trace!
