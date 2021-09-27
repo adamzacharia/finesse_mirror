@@ -8,8 +8,8 @@ import tabulate
 from .. import __version__, PROGRAM
 from ..environment import show_tracebacks
 from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
+from ..utilities.logging import FinesseStreamHandler
 from ..script.exceptions import KatScriptError
-from ..config import log_handler_instance
 
 LOGGER = logging.getLogger(PROGRAM)
 
@@ -207,7 +207,10 @@ list_graph_layouts_option = click.option(
     help="Show available graph layouts and exit.",
 )
 graph_layout_argument = click.option(
-    "--layout", type=str, default="spring", help="Graph layout algorithm to use.",
+    "--layout",
+    type=str,
+    default="spring",
+    help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
     "-t",
@@ -328,10 +331,10 @@ class KatState:
         self.fancy_errors = False
 
         # Set up the Finesse logger.
-        handler = log_handler_instance()
-        handler.setFormatter(ClickLogColorFormatter())
-        handler.setStream(click.get_text_stream("stderr"))
-        LOGGER.addHandler(handler)
+        self._log_handler = FinesseStreamHandler()
+        self._log_handler.setFormatter(ClickLogColorFormatter())
+        self._log_handler.setStream(click.get_text_stream("stderr"))
+        LOGGER.addHandler(self._log_handler)
 
         # Set *default* verbosity.
         # NOTE: the user's requested verbosity is set by :func:`set_verbosity`.
@@ -366,7 +369,7 @@ class KatState:
 
     def exclude(self, pattern):
         """Exclude records from loggers with names matching the specified pattern."""
-        log_handler_instance().exclude(pattern)
+        self._log_handler.exclude(pattern)
 
     def print(self, text="", indent=0, error=False, exit_=False, exit_code=0, **kwargs):
         text = str(text)

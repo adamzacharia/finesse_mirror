@@ -23,7 +23,7 @@ def test_log_context(caplog, context_level, message_level, channel):
     message_level = logging.getLevelName(message_level.upper())
     context_level = logging.getLevelName(context_level.upper())
 
-    with logs(level=context_level):
+    with logs(logging.getLogger(), level=context_level):
         logger = logging.getLogger(channel)
         logger.log(message_level, "__test__")
 
