@@ -1,22 +1,23 @@
 """Optical cavities with associated properties."""
 
-from copy import deepcopy
-import cmath
 import logging
+import warnings
+from copy import deepcopy
 import math
+import cmath
 
 import networkx as nx
 import numpy as np
 
-from finesse.config import config_instance
-import finesse.components as components
-from finesse.tracing.tree import TraceTree
-from finesse.components.node import OpticalNode, Port
-from finesse.cymath.math import sgn
-from finesse.constants import values as constants
-from finesse.parameter import info_parameter
-from finesse.gaussian import BeamParam
-from finesse.utilities.components import refractive_index
+from .node import OpticalNode, Port
+from ..config import config_instance
+from .. import components
+from ..tracing.tree import TraceTree
+from ..cymath.math import sgn
+from ..constants import values as constants
+from ..parameter import info_parameter
+from ..gaussian import BeamParam
+from ..utilities.components import refractive_index
 
 from .trace_dependency import TraceDependency
 
@@ -1001,12 +1002,10 @@ class Cavity(TraceDependency):
             R1x, R1y = M1.Rcx.value, M1.Rcy.value
             R2x, R2y = M2.Rcx.value, M1.Rcy.value
             if sgn(R1x) == sgn(R2x) and sgn(R1y) == sgn(R2y) and not self.is_stable:
-                LOGGER.warning(
-                    "The signs of the radii of curvature of mirrors "
-                    "%s and %s in the unstable Fabry-Perot cavity %s are equal.",
-                    M1.name,
-                    M2.name,
-                    self.name,
+                warnings.warn(
+                    f"the signs of the radii of curvature of mirrors {repr(M1.name)} "
+                    f"and {repr(M2.name)} in the unstable Fabry-Perot cavity "
+                    f"{repr(self.name)} are equal"
                 )
 
     def any_changing_params(self, geometric=False):

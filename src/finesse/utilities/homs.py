@@ -1,6 +1,7 @@
 """Functions for manipulating Higher Order Modes."""
 
 import logging
+import warnings
 import numbers
 
 import numpy as np
@@ -111,9 +112,9 @@ def make_modes(select=None, maxtem=None):
 
     else:
         if maxtem is not None:
-            LOGGER.warning(
-                "Ignoring maxtem argument given to make_modes as "
-                "an iterable has already been provided."
+            warnings.warn(
+                "Ignoring maxtem argument given to make_modes as an iterable has "
+                "already been provided."
             )
 
         modes = np.zeros(len(select), dtype=(np.intc, 2))

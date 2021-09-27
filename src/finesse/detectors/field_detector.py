@@ -70,23 +70,23 @@ class FieldDetector(Detector):
 
     Examples
     --------
-    import finesse
-    model = finesse.Model()
-    model.parse('''
-    laser l1
-    gauss g1 l1.p1.o w0=1m z=0
-    m m1 R=1 T=0 xbeta=1e-9 ybeta=3e-8
-    link(l1, m1)
-    modes(maxtem=1)
-    fd fd1 m1.p1.o 0
+    >>> import finesse
+    >>> model = finesse.Model()
+    >>> model.parse('''
+        laser l1
+        gauss g1 l1.p1.o w0=1m z=0
+        m m1 R=1 T=0 xbeta=1e-9 ybeta=3e-8
+        link(l1, m1)
+        modes(maxtem=1)
+        fd fd1 m1.p1.o 0
     ''')
-    out = model.run()
-    print(out['fd1'])
-    >>> array([
-            0.99999998+0.00000000e+00j,
-            0+1.77157478e-04j,
-            0+5.90524926e-06j
-        ])
+    >>> out = model.run()
+    >>> print(out['fd1'])
+    array([
+        0.99999998+0.00000000e+00j,
+        0+1.77157478e-04j,
+        0+5.90524926e-06j
+    ])
     """
 
     def __init__(self, name, node: Node, f):

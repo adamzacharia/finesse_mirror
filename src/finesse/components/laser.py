@@ -1,19 +1,22 @@
 """Laser-type optical components for producing beams."""
+
 import logging
+import warnings
 import math
 import types
+
 import numpy as np
 
-from finesse.cymath.complex import crotate
-from finesse.parameter import float_parameter, bool_parameter
-
-from finesse.components.general import (
+from .general import (
     Connector,
     FrequencyGenerator,
     NoiseType,
     DOFDefinition,
 )
-from finesse.components.node import NodeType, NodeDirection
+from .node import NodeType, NodeDirection
+
+from ..cymath.complex import crotate
+from ..parameter import float_parameter, bool_parameter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -226,11 +229,10 @@ class Laser(Connector, FrequencyGenerator):
                 ws.power_coeffs[i] /= np.sqrt(scaling)
 
             if coeffs:
-                LOGGER.warning(
-                    "The following modes, included in the coeffs of %s, are not being "
-                    "modelled and will be ignored: %s",
-                    self.name,
-                    list(coeffs.keys()),
+                warnings.warn(
+                    f"The following modes, included in the coeffs of "
+                    f"{repr(self.name)}, are not being modelled and will be ignored: "
+                    f"{list(coeffs.keys())}"
                 )
 
         if sim.signal:

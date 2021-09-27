@@ -4,6 +4,8 @@ from libc.string cimport memcpy, memset
 import numpy as np
 cimport numpy as np
 import cython
+import warnings
+
 from .integrators import (
     outer_conj_product,
     outer_conj_product_2,
@@ -22,7 +24,6 @@ from ..cymath.complex cimport complex_t
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
-import warnings
 
 
 cdef class Map:
