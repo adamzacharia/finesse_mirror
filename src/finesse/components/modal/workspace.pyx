@@ -389,16 +389,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 q_from = &self.sim.trace[ni_idx]
                 q_to = &self.sim.trace[no_idx]
 
-                # Mode mismatch is only changing if this node coupling is
-                # in the pre-determined changing_mismatch_couplings of the sim
                 is_mm_changing = (
-                    list(self.o2o.values())[i] in self.sim.changing_mismatch_couplings
-                    # Or if the component is misaligned and we have changing beam parameters
-                    # at this coupling then also need to recompute scatter matrix
-                    or (
-                        (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
-                        and not (q_from.is_fixed or q_to.is_fixed)
-                    )
+                    not q_from.is_fixed or not q_to.is_fixed
                 )
                 info.K_ws_x.is_mm_changing = is_mm_changing
                 info.K_ws_y.is_mm_changing = is_mm_changing
