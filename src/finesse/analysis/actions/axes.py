@@ -6,7 +6,7 @@ import re
 
 class Noxaxis(Sweep):
     def __init__(self, pre_step=None, post_step=None, name="noxaxis"):
-        super().__init__(name=name, pre_step=None, post_step=None)
+        super().__init__(name=name, pre_step=pre_step, post_step=post_step)
 
 
 class XNaxis(Sweep):
@@ -32,7 +32,6 @@ class XNaxis(Sweep):
                 get_sweep_array(args[i + 2], args[i + 3], args[i + 4], args[i + 1])
             )
             new_args.append(relative)
-
         super().__init__(*new_args, pre_step=pre_step, post_step=post_step, name=name)
 
     def __getattr__(self, key):
@@ -68,6 +67,7 @@ class Xaxis(XNaxis):
         stop,
         steps,
         relative=False,
+        *,
         pre_step=None,
         post_step=None,
         name="xaxis",
@@ -99,6 +99,7 @@ class X2axis(XNaxis):
         stop2,
         steps2,
         relative=False,
+        *,
         pre_step=None,
         post_step=None,
         name="x2axis",
@@ -140,6 +141,7 @@ class X3axis(XNaxis):
         stop3,
         steps3,
         relative=False,
+        *,
         pre_step=None,
         post_step=None,
         name="x3axis",

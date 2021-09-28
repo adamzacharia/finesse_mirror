@@ -21,9 +21,10 @@ def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
 
     if mode == "lin":
         arr = np.linspace(start, stop, steps + 1)
-    else:
+    elif mode == "log":
         arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
-
+    else:
+        raise ValueError(f"{mode} should be either lin or log")
     return arr
 
 
