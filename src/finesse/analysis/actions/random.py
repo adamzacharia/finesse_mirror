@@ -4,7 +4,6 @@ from ...parameter import Parameter
 from .base import Action, convert_str_to_parameter
 
 import logging
-import textwrap
 
 LOGGER = logging.getLogger(__name__)
 
@@ -167,32 +166,3 @@ class Scale(Action):
         sol = state.previous_solution
         for det, fac in self.scales.items():
             sol._outputs[det][()] *= fac
-
-
-class Debug(Action):
-    def __init__(self, name="Debug"):
-        super().__init__(name)
-        self.cancel = False
-
-    def _requests(self, model, memo, first=True):
-        pass
-
-    def do(self, state):
-        if not self.cancel:
-            from IPython.terminal.embed import InteractiveShellEmbed
-
-            banner = textwrap.dedent(
-                f"""
-            ---- Finesse Debugging
-            Instance          : {self.name}
-            Previous solution : s_prev
-            Current model     : model
-            Current carrier   : carrier
-            Current signal    : signal
-
-            To stop future debug calls set : self.cancel = True
-            To continue analyis            : exit
-            """
-            )
-            self.shell = InteractiveShellEmbed(banner1=banner)
-            self.shell()
