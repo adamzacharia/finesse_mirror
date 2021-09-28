@@ -1861,14 +1861,19 @@ cdef class CarrierSignalMatrixSimulation:
         for vws in self.variable_workspaces:
             vws.compile_cy_exprs()
 
+        LOGGER.info("Refilling carrier elements:\n%s", self.carrier.workspaces.to_refill)
+
         self.carrier.workspaces.list_to_C()
         if self.signal:
+            LOGGER.info("Refilling signal elements:\n%s", self.signal.workspaces.to_refill)
             self.signal.workspaces.list_to_C()
         #print(self.name)
         #print("MATRIX")
         #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
         #print("signal to_refill", len(self.signal.workspaces.to_refill))
         #print("to_rhs_refill", self.to_rhs_refill)
+
+
 
     cpdef initialise_noise_matrices(self):
         from finesse.detectors.general import NoiseDetector
