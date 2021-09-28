@@ -24,7 +24,9 @@ def test_noxaxis(spec, sweep_model, argument_defaults, prefer_keywords, expected
     adapter = spec.analyses["noxaxis"]
     dump = next(iter(adapter.getter(adapter, sweep_model)))
     script = unparse(
-        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
 
@@ -54,7 +56,7 @@ def test_noxaxis(spec, sweep_model, argument_defaults, prefer_keywords, expected
             {},
             True,
             False,
-            "xaxis(m1.R, lin, 0, 1, 100, false, none, none, 'xaxis')",
+            "xaxis(m1.R, lin, 0, 1, 100, false, pre_step=none, post_step=none, name='xaxis')",
         ),
         (
             "m1.R",
@@ -87,6 +89,8 @@ def test_xaxis(
     sweep_model.analysis = Xaxis(parameter, mode, start, stop, steps, **kwargs)
     dump = next(iter(adapter.getter(adapter, sweep_model)))
     script = unparse(
-        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
