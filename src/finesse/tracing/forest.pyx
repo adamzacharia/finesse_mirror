@@ -971,12 +971,17 @@ cdef class TraceForest:
         for otree_idx in range(self.forest.size):
             tree = self.forest[otree_idx]
 
-            # Get the final *input* nodes at the end of the tree, across all branches
-            last_nodes = tree.get_last_input_nodes()
-            # Need to also add the reverse node of the tree if it's a source
-            # tree so that intersections are checked in the other propagation
-            if tree.is_source and tree.node.opposite not in last_nodes:
-                last_nodes.append(tree.node.opposite)
+            # An internal cavity trace can have intersection couplings
+            # from any input node in the cavity path
+            if tree.is_source and tree.dep_type == DependencyType.CAVITY:
+                last_nodes = [n for n in tree.get_all_nodes() if n.is_input]
+            else:
+                # Get the final *input* nodes at the end of the tree, across all branches
+                last_nodes = tree.get_last_input_nodes()
+                # Need to also add the reverse node of the tree if it's a source
+                # tree so that intersections are checked in the other propagation
+                if tree.is_source and tree.node.opposite not in last_nodes:
+                    last_nodes.append(tree.node.opposite)
 
             for node in last_nodes:
                 # Obtain the successor nodes of this (if any) from the network
