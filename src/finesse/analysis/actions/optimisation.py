@@ -1,10 +1,11 @@
 """Collection of Actions that deal linear time invariant (LTI) modelling tasks."""
 
-from ...solutions import BaseSolution
+from finesse.solutions import BaseSolution
 from .base import Action, convert_str_to_parameter
 import numpy as np
 import logging
-from ...simulations import CarrierSignalMatrixSimulation
+from finesse.simulations import CarrierSignalMatrixSimulation
+from finesse.components.readout import ReadoutDetectorOutput
 
 
 LOGGER = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ class Optimize(Action):
         offset=0,
         kind="max",
         max_iterations=10000,
-        accuracy=None,
+        tol=None,
         verbose=False,
         method="nelder-mead",
         name="optimize",
@@ -95,22 +96,29 @@ class Optimize(Action):
         except AttributeError:
             self.detector = str(detector)
 
-        try:
-            self.parameters = (*parameters,)
-        except TypeError:
+        if isinstance(parameters, str):
             self.parameters = (parameters,)
+        else:
+            try:
+                self.parameters = (*parameters,)
+            except TypeError:
+                self.parameters = (parameters,)
 
         self.bounds = bounds
         self.offset = offset
         self.kind = kind
         self.max_iterations = max_iterations
+        self.tol = tol
         self.kwargs = kwargs
         self.verbose = verbose
         self.method = method
 
     @property
     def parameter_names(self):
-        return tuple(_.full_name for _ in self.parameters)
+        return tuple(
+            param if isinstance(param, str) else param.full_name
+            for param in self.parameters
+        )
 
     def _do(self, state):
         from scipy.optimize import minimize
@@ -136,7 +144,8 @@ class Optimize(Action):
             )
 
         params = tuple(
-            convert_str_to_parameter(state.model, _) for _ in self.parameter_names
+            convert_str_to_parameter(state.model, param)
+            for param in self.parameter_names
         )
 
         if len(params) == 0:
@@ -170,6 +179,7 @@ class Optimize(Action):
             func,
             np.array([_.value for _ in params]),
             bounds=[self.bounds] if self.bounds else None,
+            tol=self.tol,
             options={"maxiter": self.max_iterations, **self.kwargs},
             method=self.method,
         )
@@ -192,9 +202,10 @@ class Optimize(Action):
         if self.detector not in model.elements:
             raise RuntimeError(f"Could not find a detector called {self.detector}")
         det = model.elements[self.detector]
-        if not (
+        if not (isinstance(det, ReadoutDetectorOutput)) and not (
             np.issubdtype(det.dtype, np.integer)
             or np.issubdtype(det.dtype, np.floating)
+            or np.issubdtype(det.dtype, np.complexfloating)
         ):
             raise RuntimeError(
                 f"Detector {self.detector} must output a single integer or floating point value not {det.dtype}"
