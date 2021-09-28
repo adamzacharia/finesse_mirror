@@ -571,3 +571,11 @@ cdef class ElementWorkspace:
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL
+
+    def __repr__(self):
+        try:
+            return "<'{}' @ {} ({})>".format(
+                self.owner.name, hex(id(self)), self.__class__.__name__
+            )
+        except:
+            return super().__repr__()
