@@ -398,7 +398,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
                 if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                    LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
+                    LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+1} is changing")
 
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
