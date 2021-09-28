@@ -2,6 +2,7 @@
 
 import contextlib
 import logging
+import warnings
 import math
 import weakref
 import re
@@ -929,7 +930,10 @@ cdef class CarrierSignalMatrixSimulation:
         from finesse.simulations.KLU import KLUMatrixSystemSolver
 
         if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
-            LOGGER.warning("Signal frequency (fsig) was set to None but simulation needs it. Setting default value of 1 Hz")
+            warnings.warn(
+                "Signal frequency (fsig) was set to None but simulation needs it. "
+                "Setting default value of 1 Hz"
+            )
             self.model.fsig.f.value = 1
 
         # Keep a list of all the things changing in the simulation
@@ -1015,13 +1019,13 @@ cdef class CarrierSignalMatrixSimulation:
         # refs = gc.get_referrers(_ref)
         # Nref = len(refs)
         # if Nref > 0:
-        #     LOGGER.warning(
+        #     warnings.warn(
         #         f"Something other than the Simulation object (N={Nref}) is keeping"
         #         f" a reference to the matrix object {repr(self._M)}."
         #         " Could lead to excessive memory usage if not released."
         #     )
         #     for _ in refs:
-        #         LOGGER.warning(f" - {repr(_)}")
+        #         warnings.warn(f" - {repr(_)}")
         #del _ref
 
 
@@ -1190,17 +1194,14 @@ cdef class CarrierSignalMatrixSimulation:
                         gx = cav_ws.gx
                         gy = cav_ws.gy
                         if float_eq(gx, gy):
-                            LOGGER.warning(
-                                "Cavity %s is unstable with g = %s",
-                                tree.dependency.name,
-                                gx,
+                            warnings.warn(
+                                f"Cavity {repr(tree.dependency.name)} is unstable with "
+                                f"g = {gx}"
                             )
                         else:
-                            LOGGER.warning(
-                                "Cavity %s is unstable with gx = %s, gy = %s",
-                                tree.dependency.name,
-                                gx,
-                                gy,
+                            warnings.warn(
+                                f"Cavity {repr(tree.dependency.name)} is unstable with "
+                                f"gx = {gx}, gy = {gy}"
                             )
 
         if not ch_unstable_cavities:
@@ -1222,7 +1223,7 @@ cdef class CarrierSignalMatrixSimulation:
         # unstable cavities then a beam trace cannot be performed
         # at this data point so no forest can be planted
         if not order:
-            LOGGER.warning(
+            warnings.warn(
                 "Cannot build a contingent trace forest as the simulation "
                 "is in a regime with no stable cavities nor Gauss objects."
             )

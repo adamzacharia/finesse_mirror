@@ -1,8 +1,8 @@
 """Gaussian beam related tools and utilities."""
 
 import logging
-
 import math
+import warnings
 import numpy as np
 
 from finesse.config import config_instance
@@ -227,9 +227,9 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
         raise TypeError("Expected argument qp to be of type BeamParam.")
 
     if qp.symbolic:
-        LOGGER.warning(
-            "Beam parameter argument 'qp' is symbolic, evaluating this "
-            "with current parameter values for use in ws_overlap_grid."
+        warnings.warn(
+            "Beam parameter argument 'qp' is symbolic; evaluating this with current "
+            "parameter values for use in ws_overlap_grid."
         )
         qp = qp.eval()
 

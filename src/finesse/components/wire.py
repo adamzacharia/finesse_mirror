@@ -1,15 +1,16 @@
 """Wire-type objects representing electrical connections between components."""
 
 import logging
+import warnings
+
 import numpy as np
 
-from finesse.components.general import Connector, borrows_nodes
+from .general import Connector, borrows_nodes
+from .node import NodeType, NodeDirection
+from .workspace import ConnectorWorkspace
+from ..parameter import float_parameter
 
 LOGGER = logging.getLogger(__name__)
-
-from finesse.components.workspace import ConnectorWorkspace
-from finesse.components.node import NodeType, NodeDirection
-from finesse.parameter import float_parameter
 
 
 class WireWorkspace(ConnectorWorkspace):
@@ -33,9 +34,8 @@ class Wire(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
-            LOGGER.warning(
-                "Can't construct a wire with only one port "
-                "connected, ignoring ports."
+            warnings.warn(
+                "Can't construct a wire with only one port connected; ignoring ports."
             )
             portA = None
             portB = None
@@ -139,6 +139,9 @@ class Wire(Connector):
         for _ in ws.frequencies:
             if ws.signal.connections.P1i_P2o_idx > -1:
                 with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id, ws.signal.connections.P1i_P2o_idx, _.index, _.index,
+                    ws.owner_id,
+                    ws.signal.connections.P1i_P2o_idx,
+                    _.index,
+                    _.index,
                 ) as mat:
                     mat[:] = np.exp(1j * ws.values.delay * _.f)

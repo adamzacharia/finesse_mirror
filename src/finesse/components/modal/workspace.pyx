@@ -1,9 +1,10 @@
 cimport cython
 
-import numpy as np
-cimport numpy as np
 import logging
 import warnings
+
+import numpy as np
+cimport numpy as np
 
 
 cdef extern from "complex.h" nogil:

@@ -1,4 +1,3 @@
-import logging
 import pytest
 from finesse.script.exceptions import KatScriptError
 from ......util import dedent_multiline, escape_full
@@ -113,11 +112,10 @@ def test_invalid_name_error(compiler, script, error):
         compiler.compile(script)
 
 
-def test_name_warning(caplog, compiler):
+def test_name_warning(compiler):
     warning_text = (
-        "element name 'fake_keyword' (line 1) is also the name of a keyword, which may "
-        "lead to confusion"
+        r"element name 'fake_keyword' \(line 1\) is also the name of a keyword, which "
+        r"may lead to confusion"
     )
-    with caplog.at_level(logging.WARNING, logger="finesse"):
+    with pytest.warns(UserWarning, match=warning_text):
         compiler.compile("fake_element fake_keyword")
-        assert warning_text in caplog.text

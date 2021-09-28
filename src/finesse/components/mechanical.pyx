@@ -1,6 +1,6 @@
 
 import logging
-LOGGER = logging.getLogger(__name__)
+import warnings
 
 cimport cython
 import finesse.constants
@@ -19,6 +19,8 @@ from libc.stdlib cimport free, calloc
 
 cimport numpy as np
 import numpy as np
+
+LOGGER = logging.getLogger(__name__)
 
 cdef extern from "constants.h":
     long double PI
@@ -181,9 +183,8 @@ class Joint(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, connections=None):
         if (portA is None) != (portB is None):
-            LOGGER.warning(
-                "Can't construct a joint with only one port "
-                "connected, ignoring ports."
+            warnings.warn(
+                "Can't construct a joint with only one port connected; ignoring ports."
             )
             portA = None
             portB = None

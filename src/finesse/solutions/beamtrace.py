@@ -1,18 +1,19 @@
 """Solution objects for beam propagations."""
 
 import logging
+import warnings
 import typing
 
 import numpy as np
 
-from finesse.components import Cavity, Space
-from finesse.components.general import Connector
-from finesse.components.node import Port, OpticalNode
-from finesse.environment import is_interactive
-from finesse.gaussian import BeamParam
-from finesse.symbols import evaluate, Symbol
-from finesse.solutions.base import BaseSolution
-from finesse.utilities.misc import is_iterable, pairwise
+from ..components import Cavity, Space
+from ..components.general import Connector
+from ..components.node import Port, OpticalNode
+from ..environment import is_interactive
+from ..gaussian import BeamParam
+from ..symbols import evaluate, Symbol
+from ..solutions.base import BaseSolution
+from ..utilities.misc import is_iterable, pairwise
 
 LOGGER = logging.getLogger(__name__)
 
@@ -556,9 +557,8 @@ class PropagationSolution(BaseSolution):
             Dict of dicts for each dz between components.
         """
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
-                subs,
+            warnings.warn(
+                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
             )
 
         deltas = {}
@@ -721,9 +721,8 @@ class PropagationSolution(BaseSolution):
         from tabulate import tabulate
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
-                subs,
+            warnings.warn(
+                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
             )
 
         table = []
@@ -1258,9 +1257,8 @@ class PropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.",
-                subs,
+            warnings.warn(
+                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
             )
 
         N = len(args)
@@ -1987,9 +1985,9 @@ class AstigmaticPropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as AstigmaticPropagationSolution is non-symbolic.",
-                subs,
+            warnings.warn(
+                f"Ignoring {subs=} kwarg as AstigmaticPropagationSolution is "
+                f"non-symbolic."
             )
 
         N = len(args)

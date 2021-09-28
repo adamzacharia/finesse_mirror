@@ -7,6 +7,7 @@ Sean Leavey <sean.leavey@ligo.org>
 """
 
 import logging
+import warnings
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
@@ -388,9 +389,9 @@ class KatCompiler:
                             [[name_token]],
                         )
                     elif name in self.spec.keywords:
-                        LOGGER.warning(
-                            f"element name '{name}' (line {name_token.lineno}) is also "
-                            f"the name of a keyword, which may lead to confusion"
+                        warnings.warn(
+                            f"element name {repr(name)} (line {name_token.lineno}) is "
+                            f"also the name of a keyword, which may lead to confusion"
                         )
 
                     adapter = self._element_adapter(directive)
@@ -476,7 +477,9 @@ class KatCompiler:
 
             # Add the dependency.
             self.graph.add_edge(
-                target_directive_path, source_param_path, type=KatEdgeType.DEPENDENCY,
+                target_directive_path,
+                source_param_path,
+                type=KatEdgeType.DEPENDENCY,
             )
 
         # Create graph with just the root directives (use a copy because it may be
@@ -652,7 +655,9 @@ class KatCompiler:
                     # name.
                     args = list(e.args)
                     args[0] = re.sub(
-                        r"(\<lambda\>(\d+)?|\w+)\(\)", f"'{function_name}'", args[0],
+                        r"(\<lambda\>(\d+)?|\w+)\(\)",
+                        f"'{function_name}'",
+                        args[0],
                     )
                     raise TypeError(*args)
 
@@ -1009,7 +1014,8 @@ class KatDirectiveBuildError(KatDirectiveError):
             arguments = graph.sorted_dependent_argument_nodes(statement_node)
             error_items = [[_production(node, graph)] for node in arguments[nmax:]]
         elif matches := re.search(
-            r"takes from (\d+) to (\d+) positional arguments but (\d+) were given", msg,
+            r"takes from (\d+) to (\d+) positional arguments but (\d+) were given",
+            msg,
         ):
             # Fix the number of arguments.
             params = adapter.setter.positional_args()

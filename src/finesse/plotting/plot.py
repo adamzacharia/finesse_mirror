@@ -1,16 +1,15 @@
 import logging
+import warnings
 
 import numpy as np
 
-import finesse.detectors as fd
-from finesse import BeamParam
-from finesse.plotting.tools import add_colorbar
-from finesse.utilities.units import get_SI_value
-
+from .. import detectors as fd
+from .. import BeamParam
+from ..plotting.tools import add_colorbar
+from ..utilities.units import get_SI_value
+from ..cymath.homs import HGModes
 
 LOGGER = logging.getLogger(__name__)
-
-from finesse.cymath.homs import HGModes
 
 
 def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
@@ -273,16 +272,14 @@ def ws_phase_space(
     if fig is None:
         fig = plt.figure()
         if ax is not None:
-            LOGGER.warning(
-                "Axes have been specified without figure. Axes will be ignored."
-            )
+            warnings.warn("Ignoring axes specified without figure")
             ax = None
 
     if ax is None:
         if len(fig.axes) == 0:
             ax = fig.add_subplot()
         else:
-            LOGGER.warning("Axes not specified, using first pair.")
+            warnings.warn("Axes not specified; using first pair.")
             ax = fig.axes[0]
 
     if contour_kwargs is None:
@@ -363,7 +360,7 @@ class Plotter:
             pass
 
         else:
-            LOGGER.warning("Invalid 'detectors' argument passed to plotting.")
+            warnings.warn("Invalid 'detectors' argument passed to plotting.")
             detectors = []
 
         for i, detector in enumerate(detectors):
@@ -381,7 +378,7 @@ class Plotter:
                     msg = "Object %s is not a detector!"
 
                 if msg:
-                    LOGGER.warning(msg, detector)
+                    warnings.warn(msg % (detector,))
                     continue
 
                 detectors[i] = element
@@ -439,10 +436,9 @@ class Plotter:
 
         if obj.label is None:
             label = ""
-            LOGGER.warning(
-                "Detector %s has no label, unable to set output "
-                "axis label for this detector.",
-                obj.name,
+            warnings.warn(
+                f"Detector {repr(obj.name)} has no label, unable to set output "
+                f"axis label for this detector."
             )
 
         label = f"{obj.label}"
@@ -770,9 +766,9 @@ class Plotter:
                 )
             else:
                 if not self.out.axes:
-                    LOGGER.warning(
-                        "No x-axes have been defined, unable to plot the "
-                        "outputs of any detectors of type %s",
+                    warnings.warn(
+                        f"No x-axes have been defined, unable to plot the "
+                        f"outputs of any detectors of type {repr(det_type)}",
                         det_type,
                     )
                     continue
@@ -996,7 +992,7 @@ class Plotter:
 
     def __plot_CCDs(self, dets, log, cmaps, figures, animations):
         if self.out.axes > 1:
-            LOGGER.warning("Skipping CCD plots as multiple axes have been defined")
+            warnings.warn("Skipping CCD plots as multiple axes have been defined")
             return
 
         for det in dets:
@@ -1059,7 +1055,7 @@ class Plotter:
 
     def __plot_field_cameras(self, dets, log, degrees, cmaps, figures, animations):
         if self.out.axes > 1:
-            LOGGER.warning(
+            warnings.warn(
                 "Skipping ComplexCamera plots as multiple axes have been defined"
             )
             return
@@ -1147,7 +1143,7 @@ class Plotter:
         animations,
     ):
         if self.out.axes > 2:
-            LOGGER.warning(
+            warnings.warn(
                 "Skipping CCDScanLine plots as more than two axes have been defined"
             )
             return
@@ -1237,7 +1233,7 @@ class Plotter:
         animations,
     ):
         if self.out.axes > 2:
-            LOGGER.warning(
+            warnings.warn(
                 "Skipping FieldScanLine plots as more than two axes have been defined"
             )
             return

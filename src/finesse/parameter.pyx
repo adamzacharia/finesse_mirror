@@ -479,7 +479,7 @@ cdef class Parameter:
                     "use %s.%s to set this parameter.",
                     ModelParameterSettingWarning
                 )
-            #   LOGGER.warning(
+            #   warnings.warn(
             #         "Direct setting of %s.%s is not recommended. You should "
             #         "use %s.%s to set this parameter.",
             #         oname,
@@ -500,9 +500,9 @@ cdef class Parameter:
                     raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
-            LOGGER.warning(
-                f"{repr(self)}: Setting `is_tunable` to False as new "
-                "value is symbolic, is_tunable was previously True."
+            warnings.warn(
+                f"{repr(self)}: setting `is_tunable` to False as new value is "
+                f"symbolic; is_tunable was previously True"
             )
             self.__is_tunable = False
 

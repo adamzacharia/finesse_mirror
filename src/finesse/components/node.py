@@ -2,16 +2,16 @@
 
 import enum
 import logging
+import warnings
 import weakref
-
-import finesse
-
 from collections import OrderedDict
 from copy import deepcopy
-from finesse.exceptions import ComponentNotConnected
-from finesse.freeze import Freezable
+
+import finesse
 from .gauss import Gauss
-from finesse.utilities import check_name, is_iterable
+from ..exceptions import ComponentNotConnected
+from ..freeze import Freezable
+from ..utilities import check_name, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -635,7 +635,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warnings.warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qx based on Gauss object entry."
             )
@@ -680,7 +680,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warnings.warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qy based on Gauss object entry."
             )
