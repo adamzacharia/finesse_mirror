@@ -32,7 +32,7 @@ from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, C
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
 from finesse.components.modal.cavity cimport CavityWorkspace
-
+from finesse.warnings import CavityUnstableWarning
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
 LOGGER = logging.getLogger(__name__)
@@ -1196,12 +1196,14 @@ cdef class CarrierSignalMatrixSimulation:
                         if float_eq(gx, gy):
                             warnings.warn(
                                 f"Cavity {repr(tree.dependency.name)} is unstable with "
-                                f"g = {gx}"
+                                f"g = {gx}",
+                                CavityUnstableWarning
                             )
                         else:
                             warnings.warn(
                                 f"Cavity {repr(tree.dependency.name)} is unstable with "
-                                f"gx = {gx}, gy = {gy}"
+                                f"gx = {gx}, gy = {gy}",
+                                CavityUnstableWarning
                             )
 
         if not ch_unstable_cavities:

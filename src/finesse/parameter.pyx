@@ -11,8 +11,9 @@ import warnings
 from collections import namedtuple
 from finesse.element import ModelElement
 from finesse.exceptions import (
-    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError, ModelParameterSettingWarning
+    ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
+from finesse.warnings import ModelParameterSettingWarning
 from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
 from finesse.utilities import is_iterable
 

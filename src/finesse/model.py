@@ -45,8 +45,8 @@ from finesse.exceptions import (
     BeamTraceException,
     ModelAttributeError,
     ContextualValueError,
-    ModelParameterSettingWarning,
 )
+from finesse.warnings import ModelParameterSettingWarning
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.locks import Lock
