@@ -624,14 +624,18 @@ cdef class TraceTree:
             if self.node.is_input:
                 last_nodes.append(self.node)
             else:
-                last_nodes.append(self.parent.node)
-                # If we're at a beamsplitter-type interface then get opposite node
-                # of reflection to last node so that both transmission
-                # intersections can be picked up properly
-                # TODO (sjr) Not sure if this is appropriate for asymmetric
-                #            tracing yet, need to think about it
-                if self.node.port is not self.parent.node.port:
-                    last_nodes.append(self.node.opposite)
+                # TODO : ddb : this was causing segfaults when self.parent is None
+                # Don't really get what this should be doing, should it throw an
+                # error is such a case? Should everything have a parent?
+                if self.parent is not None:
+                    last_nodes.append(self.parent.node)
+                    # If we're at a beamsplitter-type interface then get opposite node
+                    # of reflection to last node so that both transmission
+                    # intersections can be picked up properly
+                    # TODO (sjr) Not sure if this is appropriate for asymmetric
+                    #            tracing yet, need to think about it
+                    if self.node.port is not self.parent.node.port:
+                        last_nodes.append(self.node.opposite)
 
         if self.left is not None:
             self.left._get_last_input_nodes(last_nodes)
