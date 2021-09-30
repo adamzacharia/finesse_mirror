@@ -1,5 +1,6 @@
 """HOM quantum noise tests."""
 
+import finesse
 import pytest
 import numpy as np
 from finesse.analysis import x2axis
@@ -237,3 +238,60 @@ def test_modulator_quantum_noise_squeezer(squeezer_model):
     assert_allclose(out["qd1"], qn, rtol=1e-5, atol=1e-8)
     assert_allclose(out["qd2"], qn, rtol=1e-5, atol=1e-8)
     assert_allclose(out["qd3"], qn, rtol=1e-5, atol=1e-8)
+
+
+def test_qnoised_squeeze_20db():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1/bs1.T
+    sq sqz db=6
+    bs bs1 T=1p L=0
+    link(l1, bs1.p4)
+    link(sqz, bs1)
+
+    qnoised QN bs1.p2.o
+
+    fsig(1)
+    gauss g1 l1.p1.o w0=1e-3 z=0
+    modes(even, maxtem=0)
+    """
+    )
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    np.allclose(QN2 / QN1, 0.1)
+
+
+@pytest.mark.parametrize(
+    "maxtem,result", [(0, 0.27), (10, 0.1)]  # More modes tend to correct result
+)
+def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch(maxtem, result):
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1/bs1.T
+    sq sqz db=6
+    bs bs1 T=1p L=0
+    m m1 T=1 R=0
+    m m2 T=1 R=0
+    link(l1, bs1.p4)
+    link(sqz, bs1, m1, 10, m2)
+
+    qnoised QN m2.p2.o
+
+    fsig(1)
+    gauss g1 l1.p1.o w0=1e-3 z=0
+    modes(even, maxtem=10)
+    """
+    )
+    model.beam_trace()
+    model.m2.p2.o.q = model.m2.p2.o.q
+    model.m1.p2.o.q = finesse.BeamParam(w0=1.2e-3, z=0)
+
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    np.allclose(QN2 / QN1, 0.1)
