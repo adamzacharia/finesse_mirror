@@ -11,6 +11,7 @@ import numpy as np
 import warnings
 from finesse.warnings import ModelParameterSettingWarning
 
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -166,6 +167,8 @@ class Sweep(Action):
             sol,
             pre_step,
             post_step,
+            progress_bar=True,
+            progress_bar_desc=self.name,
         )
         if self.reset_parameter:
             with warnings.catch_warnings():

@@ -2,10 +2,22 @@
 
 from ...parameter import Parameter
 from .base import Action, convert_str_to_parameter
+from finesse.solutions import BaseSolution
 
 import logging
 
 LOGGER = logging.getLogger(__name__)
+
+
+class SaveModelAttrSolution(BaseSolution):
+    """
+    Attributes
+    ----------
+    values : dict
+        Dictionary of model attribute values
+    """
+
+    pass
 
 
 class Plot(Action):
@@ -41,10 +53,30 @@ class PrintModel(Action):
         print(state.model)
 
 
+class StoreModelAttr(Action):
+    def __init__(self, *args):
+        super().__init__(self.__class__.__name__)
+        self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
+
+    def _requests(self, model, memo, first=True):
+        pass
+
+    def _do(self, state):
+        sol = SaveModelAttrSolution(self.name)
+        sol.values = {}
+        for _ in self.args:
+            p = state.model.reduce_get_attr(_)
+            if hasattr(p, "eval"):
+                sol.values[_] = p.eval()
+            else:
+                sol.values[_] = p
+        return sol
+
+
 class PrintModelAttr(Action):
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
-        self.args = tuple(a.full_name for a in args)
+        self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
 
     def _requests(self, model, memo, first=True):
         pass

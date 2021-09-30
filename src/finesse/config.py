@@ -13,6 +13,8 @@ from .utilities import option_list
 
 _PACKAGE_LOGGER = logging.getLogger(__package__)
 
+show_progress_bars = False
+
 
 def config_instance():
     """The Finesse configuration object for the current session.
@@ -25,7 +27,7 @@ def config_instance():
     return datastore.init_singleton(_FinesseConfig)
 
 
-def configure(plotting=False, jupyter_tracebacks=None):
+def configure(plotting=False, jupyter_tracebacks=None, progress_bars=False):
     """Configure Finesse runtime options.
 
     Parameters
@@ -36,6 +38,9 @@ def configure(plotting=False, jupyter_tracebacks=None):
     jupyter_tracebacks : bool, optional
         Show full tracebacks in Finesse errors when using Finesse in IPython. This
         setting does not work reliably in other environments.
+
+    progress_bars : bool, optional
+        When True progress bars will be displayed when available.
 
     See Also
     --------
@@ -53,6 +58,9 @@ def configure(plotting=False, jupyter_tracebacks=None):
         from .environment import show_tracebacks
 
         show_tracebacks(jupyter_tracebacks)
+
+    global show_progress_bars
+    show_progress_bars = progress_bars
 
 
 def autoconfigure():

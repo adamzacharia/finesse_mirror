@@ -8,13 +8,15 @@ import cython
 from libc.stdlib cimport free, malloc
 from cpython.ref cimport PyObject
 from finesse.cymath cimport complex_t
-
+import finesse
 from finesse.parameter cimport Parameter
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.detectors.workspace cimport DetectorWorkspace
+
+from tqdm.auto import tqdm
 
 LOGGER = logging.getLogger(__name__)
 
@@ -129,6 +131,8 @@ def run_axes_scan(
         ArraySolution solution,
         object pre_step,
         object post_step,
+        bint progress_bar = False,
+        str progress_bar_desc = ""
     ):
     cdef:
         CarrierSignalMatrixSimulation sim = state.sim
@@ -188,6 +192,11 @@ def run_axes_scan(
         if sim.is_modal:
             solution._set_initial_trace_solution(sim.initial_trace_sol)
 
+        if progress_bar:
+            pbar = tqdm(range(Ntot), leave=False, desc=progress_bar_desc, disable=not finesse.config.show_progress_bars)
+        else:
+            pbar = None
+
         # Now iterate over the all the axes
         #for step in range(Ntot):
         #for idx in np.ndindex(*out_shape):
@@ -206,6 +215,9 @@ def run_axes_scan(
 
             if not mask_this_point and sim.signal:
                 sim.run_signal()
+
+            if progress_bar:
+                pbar.update()
             # ------------------------------------------------------
             # POST STEP
             # ------------------------------------------------------
@@ -246,6 +258,10 @@ def run_axes_scan(
                     break
 
     finally:
+        # This forces pbar to show, even when leave=False
+        if progress_bar:
+            pbar.refresh()
+            pbar.close()
         if ptr_axes != NULL: free(ptr_axes)
         if ptr_axes_len != NULL: free(ptr_axes_len)
         if ptr_params != NULL: free(ptr_params)

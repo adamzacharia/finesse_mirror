@@ -4,7 +4,15 @@ from .parallel import Parallel
 from .sweep import Sweep
 from .beam import ABCD, BeamTrace, PropagateAstigmaticBeam, PropagateBeam
 from .axes import Noxaxis, Xaxis, X2axis, X3axis
-from .random import Change, UpdateMaps, Plot, Printer, PrintModel, PrintModelAttr
+from .random import (
+    Change,
+    UpdateMaps,
+    Plot,
+    Printer,
+    PrintModel,
+    PrintModelAttr,
+    StoreModelAttr,
+)
 from .debug import Debug
 from .lti import FrequencyResponse
 from .sensing import (
@@ -58,4 +66,5 @@ __all__ = (
     "Maximize",
     "Temporary",
     "TemporaryParameters",
+    "StoreModelAttr",
 )
