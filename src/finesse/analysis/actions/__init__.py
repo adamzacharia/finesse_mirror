@@ -18,7 +18,7 @@ from .operator import Operator, Eigenmodes
 from .locks import RunLocks, RunLocksAdvanced, DragLocks
 from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize
-from .temporary import Temporary
+from .temporary import Temporary, TemporaryParameters
 
 
 __all__ = (
@@ -57,4 +57,5 @@ __all__ = (
     "Minimize",
     "Maximize",
     "Temporary",
+    "TemporaryParameters",
 )

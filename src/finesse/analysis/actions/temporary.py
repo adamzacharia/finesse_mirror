@@ -2,6 +2,7 @@
 actions with, then returning to the original state."""
 
 from .base import Action, convert_str_to_parameter
+from ...parameter import GeometricParameter
 import logging
 
 
@@ -80,3 +81,44 @@ class Temporary(Action):
         self.temp_action._requests(model, memo, False)
         for action in self.actions:
             action._requests(model, memo, False)
+
+
+class TemporaryParameters(Action):
+    """"""
+
+    def __init__(self, action):
+        if action is None:
+            raise ValueError("Action must be provided")
+
+        super().__init__("temp_param")
+        self.action = action
+
+    def _do(self, state):
+        rq = self.action.get_requests(state.model)
+        # Store all the parameters whose values will be changing in the
+        # action provided
+        initial = {
+            convert_str_to_parameter(state.model, p): convert_str_to_parameter(
+                state.model, p
+            ).value
+            for p in rq["changing_parameters"]
+        }
+        # apply the action
+        sol = state.apply(self.action)
+        # Start resetting parameter values and updating things
+        for param, prev in initial.items():
+            param.value = prev
+        # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+        for param in state.sim.changing_parameters:
+            param._reset_cvalue()
+
+        if any(
+            type(p) is GeometricParameter and p.is_symbolic
+            for p in state.sim.changing_parameters
+        ):
+            state.model._update_symbolic_abcds()
+
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        self.action._requests(model, memo)
