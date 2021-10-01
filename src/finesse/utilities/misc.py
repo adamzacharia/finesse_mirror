@@ -1,6 +1,5 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
-import copy
 import functools
 import re
 from itertools import tee
@@ -141,72 +140,6 @@ def is_iterable(obj):
         return False
     else:
         return not isinstance(obj, str)
-
-
-@contextmanager
-def changed_params(subs: dict):
-    r"""Temporarily change model parameters within a context.
-
-    This is a convenience function for providing a pattern of
-    changing parameters temporarily, inside a context, without
-    needing to make deep-copies of a :class:`.Model`. Usage of
-    this function should be confined to ``with`` contexts.
-
-    Parameters
-    ----------
-    subs : dict
-        Dictionary of temporary parameter subsitutions. Expects a dict
-        of :class:`.Parameter` to float value mappings.
-
-    Examples
-    --------
-    In this example a simple Fabry-Perot cavity is created and
-    this function is used to inspect how some cavity properties
-    vary when temporarily changing parameters.
-
-    .. jupyter-execute::
-
-        import finesse
-        import finesse.components as components
-
-        from finesse.utilities import changed_params
-
-        model = finesse.Model()
-        model.parse('''
-        l L0
-        m ITM Rc=-10
-        m ETM Rc=10
-        link(L0, ITM, 1, ETM)
-
-        cav FP ITM.p2.o
-        ''')
-
-        print(f"Initial FP.g = {model.FP.g}")
-        print(f"Initial FP.gouy = {model.FP.gouy}\n")
-
-        # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
-        with changed_params({model.ITM.Rcx: -15, model.ETM.Rcy: 9}):
-            print(f"Temporary FP.g = {model.FP.g}")
-            print(f"Temporary FP.gouy = {model.FP.gouy}\n")
-
-        # Check that params have been reset by looking at cavity again
-        print(f"Final FP.g = {model.FP.g}")
-        print(f"Final FP.gouy = {model.FP.gouy}")
-    """
-    if not isinstance(subs, dict):
-        raise TypeError("subs argument is not of type Dict")
-
-    # Get the current values of the parameters being changed
-    initial_values = {p: copy.copy(p.value) for p in subs}
-    # Set the parameters to their temp values
-    for p, tval in subs.items():
-        p.value = tval
-
-    yield
-
-    # Reset the values on exit
-    for p in subs:
-        p.value = initial_values[p]
 
 
 @contextmanager

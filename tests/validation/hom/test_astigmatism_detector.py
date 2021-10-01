@@ -5,7 +5,6 @@ from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
 from finesse.analysis import xaxis
-from finesse.utilities import changed_params
 
 
 @pytest.fixture()
@@ -61,7 +60,8 @@ def test_astig_detector(simple_laser_model: Model, scan):
     if sparam == "BS.alpha":
         out = {"astig": np.zeros(N)}
         for i, a in enumerate(x):
-            with changed_params({param: a}):
+            with IFO.temporary_parameters():
+                IFO.reduce_set_attr(param, a)
                 out["astig"][i] = IFO.run()["astig"]
 
         # The above gives v. small astigmatism for small alpha so
