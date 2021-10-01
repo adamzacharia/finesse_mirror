@@ -61,7 +61,7 @@ def test_astig_detector(simple_laser_model: Model, scan):
         out = {"astig": np.zeros(N)}
         for i, a in enumerate(x):
             with IFO.temporary_parameters():
-                IFO.reduce_set_attr(param, a)
+                param.value = a
                 out["astig"][i] = IFO.run()["astig"]
 
         # The above gives v. small astigmatism for small alpha so

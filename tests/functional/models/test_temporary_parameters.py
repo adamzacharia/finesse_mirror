@@ -49,7 +49,7 @@ def test_list_include(model):
 
     assert model.m1.phi != 10
     assert model.m2.phi != 12
-    assert model.m2.misaligned is True
+    assert model.m2.misaligned is not True
 
 
 def test_wildcard_exclude(model):
