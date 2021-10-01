@@ -1360,8 +1360,9 @@ class Model:
                     if p.value != initial_values[p]:
                         p.value = initial_values[p]
         except Exception as ex:
-            self.__lock_model_change = False
             raise ex
+        finally:
+            self.__lock_model_change = False
 
     @locked_when_built
     def remove(self, obj):
