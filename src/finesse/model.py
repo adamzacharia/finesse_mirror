@@ -1263,6 +1263,70 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
+    def get_parameters(self, *, include=None, exclude=None, are_changing=None):
+        """Get all or a filtered list of parameters from all elements in the model.
+
+        Parameters
+        ----------
+        include : iterable or str, optional
+            Parameters that *should* be included.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means everything is included.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        exclude : iterable or str, optional
+            Parameters that *should not* be included.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means nothing is excluded.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        Returns
+        -------
+        parameters : list
+            List of filtered Parameters
+        """
+        from fnmatch import fnmatch
+
+        # Make some tests depending on what has been provided by the user
+        if exclude is None:
+            ex_predicate = lambda x: True
+        else:
+            if isinstance(exclude, str):
+                ex_predicate = lambda x: not fnmatch(x, exclude)
+            else:
+                ex_predicate = lambda x: x not in exclude
+
+        if include is None:
+            in_predicate = lambda x: True
+        else:
+            if isinstance(include, str):
+                in_predicate = lambda x: fnmatch(x, include)
+            else:
+                in_predicate = lambda x: x in include
+
+        if are_changing is None:
+            # get all parameters
+            return [
+                p
+                for el in self.elements.values()
+                for p in el.parameters
+                if in_predicate(p.full_name) and ex_predicate(p.full_name)
+            ]
+        else:
+            # get all parameters
+            return [
+                p
+                for el in self.elements.values()
+                for p in el.parameters
+                if in_predicate(p.full_name)
+                and ex_predicate(p.full_name)
+                and (p.is_changing is are_changing)
+            ]
+
     @contextmanager
     def temporary_parameters(self, include=None, exclude=None):
         """Context manager that lets user change any ModelParameter then return it to
@@ -1322,32 +1386,7 @@ class Model:
         with model.temporary_parameters(exclude="m[13].phi"):
             ...
         """
-        from fnmatch import fnmatch
-
-        # Make some tests depending on what has been provided by the user
-        if exclude is None:
-            ex_predicate = lambda x: True
-        else:
-            if isinstance(exclude, str):
-                ex_predicate = lambda x: not fnmatch(x, exclude)
-            else:
-                ex_predicate = lambda x: x not in exclude
-
-        if include is None:
-            in_predicate = lambda x: True
-        else:
-            if isinstance(include, str):
-                in_predicate = lambda x: fnmatch(x, include)
-            else:
-                in_predicate = lambda x: x in include
-
-        # get all parameters
-        params = [
-            p
-            for el in self.elements.values()
-            for p in el.parameters
-            if in_predicate(p.full_name) and ex_predicate(p.full_name)
-        ]
+        params = self.get_parameters(include=include, exclude=exclude)
         try:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters

@@ -86,25 +86,34 @@ class Temporary(Action):
 class TemporaryParameters(Action):
     """"""
 
-    def __init__(self, action):
+    def __init__(self, action, *, include=None, exclude=None):
         if action is None:
             raise ValueError("Action must be provided")
 
         super().__init__("temp_param")
         self.action = action
+        self.include = include
+        self.exclude = exclude
 
     def _do(self, state):
-        rq = self.action.get_requests(state.model)
-        # Store all the parameters whose values will be changing in the
-        # action provided
-        initial = {
-            convert_str_to_parameter(state.model, p): convert_str_to_parameter(
-                state.model, p
-            ).value
-            for p in rq["changing_parameters"]
-        }
+        # rq = self.action.get_requests(state.model)
+        # # Store all the parameters whose values will be changing in the
+        # # action provided
+        # initial = {
+        #     convert_str_to_parameter(state.model, p): convert_str_to_parameter(
+        #         state.model, p
+        #     ).value
+        #     for p in rq["changing_parameters"]
+        # }
+
+        params = state.sim.model.get_parameters(
+            include=self.include, exclude=self.exclude, are_changing=True
+        )
+        print(params)
+        initial = {p: p.value for p in params}
         # apply the action
         sol = state.apply(self.action)
+
         # Start resetting parameter values and updating things
         for param, prev in initial.items():
             param.value = prev
