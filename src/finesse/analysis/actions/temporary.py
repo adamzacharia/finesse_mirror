@@ -109,7 +109,6 @@ class TemporaryParameters(Action):
         params = state.sim.model.get_parameters(
             include=self.include, exclude=self.exclude, are_changing=True
         )
-        print(params)
         initial = {p: p.value for p in params}
         # apply the action
         sol = state.apply(self.action)
