@@ -84,7 +84,31 @@ class Temporary(Action):
 
 
 class TemporaryParameters(Action):
-    """"""
+    """An action that will revert any changed parameters back to their values before
+    this action was called. Options exist to include or exclude certain Parameters from
+    this reversion. This action does not generate any Solution.
+
+    Parameters
+    ----------
+    action : :class:`Action`
+        Action to perform followed by reverting requested Parameters in the model
+
+    include : [iterable|str], optional
+        Parameters that *should* be included.
+
+        If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+        A value of None means everything is included.
+
+        If an iterable is provided it must be a list of names or Parameter objects.
+
+    exclude : [iterable|str], optional
+        Parameters that *should not* be included.
+
+        If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+        A value of None means nothing is excluded.
+
+        If an iterable is provided it must be a list of names or Parameter objects.
+    """
 
     def __init__(self, action, *, include=None, exclude=None):
         if action is None:
@@ -96,16 +120,6 @@ class TemporaryParameters(Action):
         self.exclude = exclude
 
     def _do(self, state):
-        # rq = self.action.get_requests(state.model)
-        # # Store all the parameters whose values will be changing in the
-        # # action provided
-        # initial = {
-        #     convert_str_to_parameter(state.model, p): convert_str_to_parameter(
-        #         state.model, p
-        #     ).value
-        #     for p in rq["changing_parameters"]
-        # }
-
         params = state.sim.model.get_parameters(
             include=self.include, exclude=self.exclude, are_changing=True
         )

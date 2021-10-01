@@ -1268,7 +1268,7 @@ class Model:
 
         Parameters
         ----------
-        include : iterable or str, optional
+        include : [iterable|str], optional
             Parameters that *should* be included.
 
             If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
@@ -1276,7 +1276,7 @@ class Model:
 
             If an iterable is provided it must be a list of names or Parameter objects.
 
-        exclude : iterable or str, optional
+        exclude : [iterable|str], optional
             Parameters that *should not* be included.
 
             If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
