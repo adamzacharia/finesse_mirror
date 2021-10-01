@@ -1264,10 +1264,31 @@ class Model:
         self._freeze()
 
     @contextmanager
-    def temporary_parameters(self):
+    def temporary_parameters(self, include=None, exclude=None):
         """Context manager that lets user change any ModelParameter then return it to
         the original value once completed. When the Model is in this temporary state it
         cannot have any structural changes, such as adding or removing components.
+
+        There is also the ability to include or exclude certain parameters from reverting
+        back to their previous values if needed.
+
+        Parameters
+        ----------
+        include : iterable or str, optional
+            Parameters that *should* be reverted once the context has exitted.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means everything is included.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        exclude : iterable or str, optional
+            Parameters that *should not* be reverted once the context has exitted.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means nothing is excluded.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
 
         Examples
         --------
@@ -1277,19 +1298,58 @@ class Model:
         l l1 P=1
         m m1 R=0.99 T=0.01 Rc=-1934
         m m2 R=1 T=0 Rc=2245
-        link(l1, m1, 3994, m2)
-        cav c m2.p1.o
+        m m3 R=1 T=0 Rc=10000
         '''
         )
         with model.temporary_parameters():
             model.m1.Rc = 100
             print(model.m1.Rc)
         print(model.m1.Rc)
+
+        # Only reset m2 parameters
+        with model.temporary_parameters(include="m2.*"):
+            ...
+
+        # Only reset m2.phi and m1.phi parameters
+        with model.temporary_parameters(include=("m2.phi", "m1.phi")):
+            ...
+
+        # Reset everything apart from all phi parameters
+        with model.temporary_parameters(exclude="*.phi"):
+            ...
+
+        # Reset everything apart from all phi parameters
+        with model.temporary_parameters(exclude="m[13].phi"):
+            ...
         """
+        from fnmatch import fnmatch
+
+        # Make some tests depending on what has been provided by the user
+        if exclude is None:
+            ex_predicate = lambda x: True
+        else:
+            if isinstance(exclude, str):
+                ex_predicate = lambda x: not fnmatch(x, exclude)
+            else:
+                ex_predicate = lambda x: x not in exclude
+
+        if include is None:
+            in_predicate = lambda x: True
+        else:
+            if isinstance(include, str):
+                in_predicate = lambda x: fnmatch(x, include)
+            else:
+                in_predicate = lambda x: x in include
+
+        # get all parameters
+        params = [
+            p
+            for el in self.elements.values()
+            for p in el.parameters
+            if in_predicate(p.full_name) and ex_predicate(p.full_name)
+        ]
         try:
             self.__lock_model_change = True  # stop any structural changes to model
-            # get all parameters
-            params = [p for el in self.elements.values() for p in el.parameters]
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
             yield
