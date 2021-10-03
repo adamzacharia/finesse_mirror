@@ -32,14 +32,15 @@ class Plot(Action):
 
 
 class Printer(Action):
-    def __init__(self, name="printer"):
+    def __init__(self, *args, name="printer"):
         super().__init__(name)
+        self.args = args
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        raise NotImplementedError()
+        print(*(f"{_}" for _ in self.args))
 
 
 class PrintModel(Action):
