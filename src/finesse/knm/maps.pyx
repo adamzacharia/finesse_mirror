@@ -225,7 +225,7 @@ cdef class Map:
         return yaw, pitch
 
     def get_quadratic_terms(self, spot_size: float):
-        """
+        r"""
         Returns the spot weighted x and y quadratic terms from the OPD
         map data. For a surface `z` this
         is:
@@ -276,8 +276,9 @@ cdef class Map:
             spot size to use for weighting during curvature removal
         mode : str
             Different options for curvatures removal are available
-                * "average" : removes average of x and y curvatures
-                * "astigmatic" : removes astigmatic x and y curvatures
+
+            * "average" : removes average of x and y curvatures
+            * "astigmatic" : removes astigmatic x and y curvatures
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
             warnings.warn("Spot size/dx is low, increase map resolution or spot size")
@@ -300,7 +301,7 @@ cdef class Map:
         disp -= (a * X**2 + b * Y**2)
 
     def get_z(self, double k, double phase_factor, model=None):
-        """
+        r"""
         Calculates the 2D complex-valued array combining both the amplitude
         and OPD data stored in this map. This returned value is the 2D
         data that is integrated over to computed higher order mode scattering
@@ -329,12 +330,11 @@ cdef class Map:
         The phase definition used here for converting OPD to phase is
 
         .. math::
-
             \mathrm{amplitude}(x,y) exp(-i k \mathrm{OPD}(x,y))
 
         The ``phase_factor`` sign should be used to convert between different
         coordinates and types of. For example, `reflections` from port 1 side
-        of a mirror ``phase_factor=-2``. A minus sign is here becuase the
+        of a mirror ``phase_factor=-2``. A minus sign is here because the
         surface normal is pointing back towards the beam, and the 2 is double
         passing the OPD.
         """
