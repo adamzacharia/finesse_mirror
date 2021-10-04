@@ -179,18 +179,17 @@ class Optimize(Action):
             func,
             np.array([_.value for _ in params]),
             bounds=[self.bounds] if self.bounds else None,
-            tol=self.tol,
-            options={"maxiter": self.max_iterations, **self.kwargs},
+            options={"maxiter": self.max_iterations, "xatol": self.tol, **self.kwargs},
             method=self.method,
         )
         if self.verbose:
             if self.offset == 0:
                 print(
-                    f"Optimized {self.detector} to {res.fun:.6g} at {self.parameter} = {res.x[0]:.6g}"
+                    f"Optimized {self.detector} to {res.fun:.6g} at {self.parameter_names} = {res.x[0]:.6g}"
                 )
             else:
                 print(
-                    f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter} = {res.x[0]:.6g}"
+                    f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter_names} = {res.x[0]:.6g}"
                 )
         sol.result = res
         sol.x = res.x
