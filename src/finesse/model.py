@@ -1263,7 +1263,9 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
-    def get_parameters(self, *, include=None, exclude=None, are_changing=None):
+    def get_parameters(
+        self, *, include=None, exclude=None, are_changing=None, are_symbolic=False
+    ):
         """Get all or a filtered list of parameters from all elements in the model.
 
         Parameters
@@ -1284,6 +1286,14 @@ class Model:
 
             If an iterable is provided it must be a list of names or Parameter objects.
 
+        are_changing : boolean, optional
+            Filter if Parameter has a value that will be marked as changing during a simulation.
+            Note this might be a user chaniging variable or a symbolic value whose arguments
+            are changing.
+
+        are_symbolic : boolean, optional
+            Filter if Parameter has a symbolic value
+
         Returns
         -------
         parameters : list
@@ -1291,41 +1301,34 @@ class Model:
         """
         from fnmatch import fnmatch
 
-        # Make some tests depending on what has been provided by the user
-        if exclude is None:
-            ex_predicate = lambda x: True
-        else:
+        name_predicates = []
+        bool_predicates = []
+
+        if exclude is not None:
             if isinstance(exclude, str):
-                ex_predicate = lambda x: not fnmatch(x, exclude)
+                name_predicates.append(lambda x: not fnmatch(x, exclude))
             else:
-                ex_predicate = lambda x: x not in exclude
+                name_predicates.append(lambda x: (x not in exclude))
 
-        if include is None:
-            in_predicate = lambda x: True
-        else:
+        if include is not None:
             if isinstance(include, str):
-                in_predicate = lambda x: fnmatch(x, include)
+                name_predicates.append(lambda x: fnmatch(x, include))
             else:
-                in_predicate = lambda x: x in include
+                name_predicates.append(lambda x: (x in include))
 
-        if are_changing is None:
-            # get all parameters
-            return [
-                p
-                for el in self.elements.values()
-                for p in el.parameters
-                if in_predicate(p.full_name) and ex_predicate(p.full_name)
-            ]
-        else:
-            # get all parameters
-            return [
-                p
-                for el in self.elements.values()
-                for p in el.parameters
-                if in_predicate(p.full_name)
-                and ex_predicate(p.full_name)
-                and (p.is_changing is are_changing)
-            ]
+        if are_changing is not None:
+            bool_predicates.append(lambda x: x.is_changing == are_changing)
+
+        if are_symbolic is not None:
+            bool_predicates.append(lambda x: x.is_symbolic == are_symbolic)
+
+        return [  # get all parameters
+            p
+            for el in self.elements.values()
+            for p in el.parameters
+            if all(pred(p.full_name) for pred in name_predicates)
+            and all(pred(p) for pred in bool_predicates)
+        ]
 
     @contextmanager
     def temporary_parameters(self, include=None, exclude=None):
@@ -1386,7 +1389,9 @@ class Model:
         with model.temporary_parameters(exclude="m[13].phi"):
             ...
         """
-        params = self.get_parameters(include=include, exclude=exclude)
+        params = self.get_parameters(
+            include=include, exclude=exclude, are_symbolic=False
+        )
         try:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters
