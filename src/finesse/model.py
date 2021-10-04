@@ -16,9 +16,9 @@ import warnings
 import numpy as np
 import networkx as nx
 
-from finesse.config import config_instance
-from finesse.constants import values as constants
-from finesse.components import (
+from .config import config_instance
+from .constants import values as constants
+from .components import (
     Port,
     NodeDirection,
     Connector,
@@ -30,15 +30,16 @@ from finesse.components import (
     Joint,
     Gauss,
 )
-from finesse.components.readout import _Readout
-from finesse.components.dof import DegreeOfFreedom
-from finesse.components.general import CouplingType
-from finesse.components.node import NodeType, OpticalNode
-from finesse.components.trace_dependency import TraceDependency
-import finesse.detectors as detectors
-from finesse.element import ModelElement
-from finesse.enums import SpatialType
-from finesse.exceptions import (
+from .components.readout import _Readout
+from .components.dof import DegreeOfFreedom
+from .components.general import CouplingType
+from .components.node import NodeType, OpticalNode
+from .components.trace_dependency import TraceDependency
+from . import detectors
+from .element import ModelElement
+from .enums import SpatialType
+from .env import warn
+from .exceptions import (
     FinesseException,
     NodeException,
     ComponentNotConnected,
@@ -46,19 +47,19 @@ from finesse.exceptions import (
     ModelAttributeError,
     ContextualValueError,
 )
-from finesse.warnings import ModelParameterSettingWarning
-from finesse.freeze import canFreeze, Freezable
-from finesse.gaussian import BeamParam, transform_beam_param
-from finesse.locks import Lock
-from finesse.paths import OpticalPath
-from finesse.tree import TreeNode
-from finesse.solutions import BaseSolution, BeamTraceSolution
-from finesse.tracing.forest import TraceForest
-import finesse.tracing.tools as tracetools
-from finesse.utilities import valid_name, pairwise, ngettext, is_iterable
-from finesse.utilities.components import refractive_index
-from finesse.utilities.homs import make_modes, insert_modes, remove_modes
-from finesse.frequency import Fsig
+from .freeze import canFreeze, Freezable
+from .frequency import Fsig
+from .gaussian import BeamParam, transform_beam_param
+from .locks import Lock
+from .paths import OpticalPath
+from .tree import TreeNode
+from .solutions import BaseSolution, BeamTraceSolution
+from .tracing.forest import TraceForest
+from .tracing import tools as tracetools
+from .utilities import valid_name, pairwise, ngettext, is_iterable
+from .utilities.components import refractive_index
+from .utilities.homs import make_modes, insert_modes, remove_modes
+from .warnings import ModelParameterSettingWarning
 
 
 def locked_when_built(func):
@@ -767,7 +768,7 @@ class Model:
             #            maxtem is set will trigger this statement and erroneously lead
             #            the user to believe that only the 00 mode is present
             # if modes is None and maxtem == 0 and include is None and remove is None:
-            # warnings.warn(
+            # warn(
             #    "Modal model enabled with only HG00. Call Model.modes to add modes."
             # )
 
@@ -1717,7 +1718,7 @@ class Model:
             self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
-                warnings.warn(f"cavity {repr(obj.name)} added to the model is unstable")
+                warn(f"cavity {repr(obj.name)} added to the model is unstable")
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -2048,7 +2049,7 @@ class Model:
             The frequency to add.
         """
         if freq in self.__frequencies:
-            warnings.warn(f"frequency {repr(freq.name)} already added to model")
+            warn(f"frequency {repr(freq.name)} already added to model")
         else:
             self.__frequencies.add(freq)
 
@@ -2604,7 +2605,7 @@ class Model:
         if not self.is_modal:
             dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
             if dets_req_trace:
-                warnings.warn(
+                warn(
                     f"Switching on modes (at maxtem = 0) as the model contains the "
                     f"following detectors which require a modal basis: "
                     f"{[d.name for d in dets_req_trace]}"
@@ -3187,7 +3188,7 @@ class Model:
             )
 
         if qx is None and qy is None:
-            warnings.warn("Model.update_gauss called with no change to qx, qy.")
+            warn("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
             self.__gausses[node].qx = qx
@@ -3220,7 +3221,7 @@ class Model:
             Table format option to pass to tabulate.
         """
         if not self.cavities:
-            warnings.warn("No cavities present in the model.")
+            warn("No cavities present in the model.")
             return
 
         from tabulate import tabulate
@@ -3577,9 +3578,7 @@ class Model:
         # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
             if disable is not None:
-                warnings.warn(
-                    "Ignoring argument 'disable' as 'enable_only' has been given."
-                )
+                warn("Ignoring argument 'disable' as 'enable_only' has been given.")
 
             if not is_iterable(enable_only):
                 enable_only = [enable_only]
@@ -3593,7 +3592,7 @@ class Model:
                     item_obj = item
 
                 if not isinstance(item_obj, TraceDependency):
-                    warnings.warn(
+                    warn(
                         f"ignoring unrecognised item {repr(item_obj)} in enable_only "
                         f"sequence"
                     )
@@ -3612,7 +3611,7 @@ class Model:
         order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
         unstable_cavities = set(all_cavities).difference(stable_cavities)
         if unstable_cavities:
-            warnings.warn(
+            warn(
                 f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "
                 f"and will not be planted in the model trace forest."
             )

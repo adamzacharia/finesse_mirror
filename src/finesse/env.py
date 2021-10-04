@@ -96,6 +96,10 @@ def has_pygraphviz():
     return True
 
 
+def info(*args, **kwargs):
+    session_instance().info(*args, **kwargs)
+
+
 def warn(*args, stacklevel=1, **kwargs):
     session_instance().warn(*args, stacklevel=stacklevel + 1, **kwargs)
 
@@ -228,7 +232,7 @@ class FinesseSession:
     def verbose_for(self, level):
         return self.verbosity >= self._verbosity_levels[level.casefold()]
 
-    def print(self, *args, **kwargs):
+    def info(self, *args, **kwargs):
         if not self.verbose_for("info"):
             return
 

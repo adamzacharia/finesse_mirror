@@ -1,7 +1,7 @@
 """Tests for prints and warnings made with the top level session object."""
 
 import pytest
-import finesse
+from finesse import env
 
 
 @pytest.mark.parametrize(
@@ -25,9 +25,9 @@ def test_session(capsys, recwarn, verbosity, prints, warns):
     printmsg = "print"
     warnmsg = "warning"
 
-    finesse.session.verbosity = verbosity
-    finesse.print(printmsg)
-    finesse.warn(warnmsg)
+    env.session_instance().verbosity = verbosity
+    env.info(printmsg)
+    env.warn(warnmsg)
 
     captured = capsys.readouterr()
 

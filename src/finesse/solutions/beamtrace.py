@@ -1,7 +1,6 @@
 """Solution objects for beam propagations."""
 
 import logging
-import warnings
 import typing
 
 import numpy as np
@@ -9,7 +8,7 @@ import numpy as np
 from ..components import Cavity, Space
 from ..components.general import Connector
 from ..components.node import Port, OpticalNode
-from ..env import is_interactive
+from ..env import is_interactive, warn
 from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
@@ -557,9 +556,7 @@ class PropagationSolution(BaseSolution):
             Dict of dicts for each dz between components.
         """
         if not self.symbolic and subs is not None:
-            warnings.warn(
-                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         deltas = {}
         outer_done = set()
@@ -721,9 +718,7 @@ class PropagationSolution(BaseSolution):
         from tabulate import tabulate
 
         if not self.symbolic and subs is not None:
-            warnings.warn(
-                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         table = []
         headers = [
@@ -1257,9 +1252,7 @@ class PropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            warnings.warn(
-                f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic."
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         N = len(args)
         fig, axs = plt.subplots(N, 1, sharex=True)
@@ -1985,7 +1978,7 @@ class AstigmaticPropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            warnings.warn(
+            warn(
                 f"Ignoring {subs=} kwarg as AstigmaticPropagationSolution is "
                 f"non-symbolic."
             )
