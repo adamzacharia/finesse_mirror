@@ -243,6 +243,7 @@ legacy_option = click.option(
     show_default=True,
     help="Specify that the input file uses Finesse 2 syntax.",
 )
+# The current default verbosity is already maximum, so this currently has no effect.
 verbose_option = click.option(
     "-v",
     "--verbose",
