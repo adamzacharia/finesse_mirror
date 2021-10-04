@@ -43,4 +43,3 @@ from .script import syntax
 session = _session_instance()
 print = session.print
 warn = session.warn
-verbosity = session.verbosity

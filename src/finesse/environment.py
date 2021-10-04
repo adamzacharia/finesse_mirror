@@ -221,17 +221,17 @@ class FinesseSession:
         nextindex = min(levels.index(self.level) + 1, len(levels) - 1)
         _, self.verbosity = list(self._verbosity_levels.items())[nextindex]
 
-    def _verbose_for(self, level):
-        return self.verbosity >= self._verbosity_levels[level]
+    def verbose_for(self, level):
+        return self.verbosity >= self._verbosity_levels[level.casefold()]
 
     def print(self, *args, **kwargs):
-        if not self._verbose_for("info"):
+        if not self.verbose_for("info"):
             return
 
         print(*args, **kwargs)
 
     def warn(self, *args, stacklevel=1, **kwargs):
-        if not self._verbose_for("warn"):
+        if not self.verbose_for("warn"):
             return
 
         # Add 1 to stacklevel since we're wrapping `warnings.warn`, so that the original
