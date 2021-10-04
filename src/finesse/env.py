@@ -96,6 +96,10 @@ def has_pygraphviz():
     return True
 
 
+def warn(*args, stacklevel=1, **kwargs):
+    session_instance().warn(*args, stacklevel=stacklevel + 1, **kwargs)
+
+
 class _TracebackHandler:
     """Handler for user errors during parse and build.
 

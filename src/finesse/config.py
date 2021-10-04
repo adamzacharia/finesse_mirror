@@ -55,7 +55,7 @@ def configure(plotting=False, jupyter_tracebacks=None, progress_bars=False):
         init_plotting(mode="display")
 
     if jupyter_tracebacks is not None:
-        from .environment import show_tracebacks
+        from .env import show_tracebacks
 
         show_tracebacks(jupyter_tracebacks)
 
@@ -65,7 +65,7 @@ def configure(plotting=False, jupyter_tracebacks=None, progress_bars=False):
 
 def autoconfigure():
     """Automatically configure runtime options based on the environment."""
-    from .environment import is_interactive
+    from .env import is_interactive
 
     kwargs = {}
 
@@ -135,7 +135,7 @@ class _FinesseConfig(RawConfigParser):
         :py:class:`RuntimeError`
             If no config directory can be determined.
         """
-        from .environment import IS_WINDOWS
+        from .env import IS_WINDOWS
 
         if IS_WINDOWS:
             try:

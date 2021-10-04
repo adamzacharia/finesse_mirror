@@ -25,7 +25,7 @@ from .config import configure, autoconfigure
 autoconfigure()
 
 # Import a bunch of useful functions and classes into the top-level package.
-from .environment import (
+from .env import (
     is_interactive,
     show_tracebacks,
     tb,
@@ -41,5 +41,3 @@ from .script import syntax
 
 # Set up the user session.
 session = _session_instance()
-print = session.print
-warn = session.warn

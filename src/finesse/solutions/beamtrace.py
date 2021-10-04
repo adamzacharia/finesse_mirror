@@ -9,7 +9,7 @@ import numpy as np
 from ..components import Cavity, Space
 from ..components.general import Connector
 from ..components.node import Port, OpticalNode
-from ..environment import is_interactive
+from ..env import is_interactive
 from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution

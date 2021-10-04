@@ -6,7 +6,7 @@ from itertools import chain
 import click
 import tabulate
 from .. import __version__, PROGRAM, session
-from ..environment import show_tracebacks
+from ..env import show_tracebacks
 from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
 from ..utilities.logging import FinesseStreamHandler
 from ..script.exceptions import KatScriptError
@@ -96,7 +96,7 @@ def plot_graph(state, *args, **kwargs):
 
 def list_graph_layouts(ctx, option, value):
     """Callback to list available graph layouts."""
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if not value:
         return
