@@ -1,16 +1,19 @@
 cimport cython
 import numpy as np
 cimport numpy as np
+import textwrap
 from enum import Enum
 from copy import deepcopy
 import logging
 import numbers
 import weakref
+import warnings
 from collections import namedtuple
 from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
+from finesse.warnings import ModelParameterSettingWarning
 from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
 from finesse.utilities import is_iterable
 
@@ -132,6 +135,22 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
+
+    # __doc__ can't be changed in a cdef, but we can override the property
+    # so that when the `help` is used
+    @property
+    def __doc__(self):
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            doc = ClassDoc(type(self.__component()))
+            bkp = '\n'
+            for p in doc['Parameters']:
+                if p.name == self.name:
+                    return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            return None
+
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
         self.__value = None
@@ -154,6 +173,9 @@ cdef class Parameter:
         self.__validator = ModelElement._validators[self.__component_type][self.name]
         self.__resolving = False
 
+        # TODO: (jwp) temporary solution to work around deepcopy complications with Cython inheritance. This would ideally be defined in GeometricParameter which inherits from Parameter. We should determine if a separate class for GeometricParameter is necessary.
+        self.is_nr = False
+
     cdef __cdeepcopy__(self, Parameter new, dict memo):
         new.__units = self.__units
         new.__name = self.__name
@@ -170,6 +192,10 @@ cdef class Parameter:
         new.__component_type = self.__component_type
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
+
+        # TODO: (jwp) temporary solution, see above.
+        new.is_geometric = self.is_geometric
+        new.is_nr = self.is_nr
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -449,14 +475,19 @@ cdef class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                LOGGER.warning(
+                warnings.warn(
                     "Direct setting of %s.%s is not recommended. You should "
                     "use %s.%s to set this parameter.",
-                    oname,
-                    self.name,
-                    oname,
-                    handle.__name__,
+                    ModelParameterSettingWarning
                 )
+            #   warnings.warn(
+            #         "Direct setting of %s.%s is not recommended. You should "
+            #         "use %s.%s to set this parameter.",
+            #         oname,
+            #         self.name,
+            #         oname,
+            #         handle.__name__,
+            #     )
 
         if self.locked:
             if self.state == ParameterState.Symbolic:
@@ -470,9 +501,9 @@ cdef class Parameter:
                     raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
-            LOGGER.warning(
-                f"{repr(self)}: Setting `is_tunable` to False as new "
-                "value is symbolic, is_tunable was previously True."
+            warnings.warn(
+                f"{repr(self)}: setting `is_tunable` to False as new value is "
+                f"symbolic; is_tunable was previously True"
             )
             self.__is_tunable = False
 
@@ -747,7 +778,7 @@ class parameterproperty(property):
 
     def __init__(self, fget, fset, flocked, doc=None):
         super().__init__(fget, fset, doc=doc)
-
+        self.__doc__ = doc
         self.fget.__doc__ = ":getter: " + doc
         self.fset.__doc__ = ":setter: " + doc
         self.flocked = flocked
@@ -869,11 +900,23 @@ cdef object model_parameter(
         st = lambda x: getattr(x, setter)
 
     def func(cls):
+        doc = description # use short description if no doc can be found
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            cdoc = ClassDoc(cls)
+            bkp = '\n'
+            for p in cdoc['Parameters']:
+                if p.name == name:
+                    doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            pass
+
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
-            doc=description
+            doc=doc
         )
         cls._param_dict[cls].append(
             ParameterInfo(

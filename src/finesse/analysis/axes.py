@@ -8,7 +8,7 @@ LOGGER = logging.getLogger(__name__)
 
 def noxaxis(model):
     analysis = ac.Noxaxis()
-    return analysis.run(model)
+    return model.run(analysis)
 
 
 def xaxis(
@@ -38,10 +38,8 @@ def xaxis(
     relative : float, optional
         Changes relative to parameter initial value
     """
-    analysis = ac.Xaxis(
-        param.full_name, mode, start, stop, steps, relative=relative
-    )
-    sol = analysis.run(param.owner._model)
+    analysis = ac.Xaxis(param.full_name, mode, start, stop, steps, relative=relative)
+    sol = param.owner._model.run(analysis)
     return sol
 
 
@@ -59,8 +57,8 @@ def x2axis(
     relative=0,
     **kwargs,
 ):
-    """Runs a model to scan a parameter between two points for a number of steps.
-    The model that is run is retrieved from the parameter reference.
+    """Runs a model to scan a parameter between two points for a number of steps. The
+    model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the x2axis command in Finesse v2.
 
@@ -97,10 +95,10 @@ def x2axis(
         start2,
         stop2,
         steps2,
-        relative=relative
+        relative=relative,
     )
 
-    return analysis.run(param1.owner._model)
+    return param1.owner._model.run(analysis)
 
 
 def x3axis(
@@ -122,8 +120,8 @@ def x3axis(
     relative=False,
     **kwargs,
 ):
-    """Runs a model to scan a parameter between two points for a number of steps.
-    The model that is run is retrieved from the parameter reference.
+    """Runs a model to scan a parameter between two points for a number of steps. The
+    model that is run is retrieved from the parameter reference.
 
     This should provide an equivalent to the x3axis command in Finesse v2.
 
@@ -165,7 +163,7 @@ def x3axis(
         start3,
         stop3,
         steps3,
-        relative=relative
+        relative=relative,
     )
 
-    return analysis.run(param1.owner._model)
+    return param1.owner._model.run(analysis)

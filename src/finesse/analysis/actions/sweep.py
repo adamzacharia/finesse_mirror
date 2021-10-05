@@ -8,6 +8,9 @@ from .base import Action, convert_str_to_parameter
 from .folder import Folder
 import logging
 import numpy as np
+import warnings
+from finesse.warnings import ModelParameterSettingWarning
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -21,9 +24,10 @@ def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
 
     if mode == "lin":
         arr = np.linspace(start, stop, steps + 1)
-    else:
+    elif mode == "log":
         arr = np.logspace(np.log10(start), np.log10(stop), steps + 1)
-
+    else:
+        raise ValueError(f"{mode} should be either lin or log")
     return arr
 
 
@@ -131,9 +135,9 @@ class Sweep(Action):
                 f"Not all parameters {params} are tunable in this simulation {state.sim}"
             )
 
-        return self._run(state, *params)
+        return self._run_sweep(state, *params)
 
-    def _run(self, state, *params):
+    def _run_sweep(self, state, *params):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
         if self.reset_parameter:
@@ -163,24 +167,29 @@ class Sweep(Action):
             sol,
             pre_step,
             post_step,
+            progress_bar=True,
+            progress_bar_desc=self.name,
         )
         if self.reset_parameter:
-            # Reset all parameters and if we were changing a geometric parameter
-            # reset the beamtrace data to initial state
-            for i, param in zip(initial, state.sim.tunable_parameters):
-                param.value = i
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
 
-            # Ensure the __cvalue of each symbolic parameter gets reset accordingly
-            for param in state.sim.changing_parameters:
-                param._reset_cvalue()
+                # Reset all parameters and if we were changing a geometric parameter
+                # reset the beamtrace data to initial state
+                for i, param in zip(initial, state.sim.tunable_parameters):
+                    param.value = i
 
-            if any(
-                type(p) is GeometricParameter and p.is_symbolic
-                for p in state.sim.changing_parameters
-            ):
-                state.model._update_symbolic_abcds()
-            # Need to check all changing parameters incase of symbols
-            # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
-            #    state.model.beam_trace()
+                # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+                for param in state.sim.changing_parameters:
+                    param._reset_cvalue()
+
+                if any(
+                    type(p) is GeometricParameter and p.is_symbolic
+                    for p in state.sim.changing_parameters
+                ):
+                    state.model._update_symbolic_abcds()
+                # Need to check all changing parameters incase of symbols
+                # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
+                #    state.model.beam_trace()
 
         return sol

@@ -237,18 +237,26 @@ it will not be achieved within 10,000.
             kat_newton.DARM.DC = val_D
             kat_newton.CARM.DC = val_C
             # Try to lock with the paired method
-            sol_paired = RunLocksAdvanced(method="paired", exception_on_fail=False,
-                                            no_warning=True, max_iterations=100,
-                                            display_progress=False).run(kat_paired)
+            sol_paired = kat_paired.run(
+                RunLocksAdvanced(
+                    method="paired", exception_on_fail=False,
+                    no_warning=True, max_iterations=100,
+                    display_progress=False
+                )
+            )
             if sol_paired.iters > 99:
                 iter_list[0, ind_D, ind_C] = None
             else:
                 iter_list[0, ind_D, ind_C] = sol_paired.iters
 
             # Try to lock with Newton's method
-            sol_newton = RunLocksAdvanced(method="newton", exception_on_fail=False,
-                                          no_warning=True, max_iterations=100,
-                                          display_progress=False).run(kat_newton)
+            sol_newton = kat_newton.run(
+                RunLocksAdvanced(
+                    method="newton", exception_on_fail=False,
+                    no_warning=True, max_iterations=100,
+                    display_progress=False
+                )
+            )
             if sol_newton.iters > 99:
                 iter_list[1, ind_D, ind_C] = None
             else:

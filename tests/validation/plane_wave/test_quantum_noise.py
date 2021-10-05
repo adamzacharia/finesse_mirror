@@ -1,7 +1,4 @@
-"""
-Plane wave quantum noise tests.
-"""
-
+"""Plane wave quantum noise tests."""
 import pytest
 import numpy as np
 from scipy import constants
@@ -71,7 +68,7 @@ def squeezer_model(model):
 
 
 def test_vacuum_quantum_noise(lossy_mirror_model):
-    """Test basic quantum noise generation"""
+    """Test basic quantum noise generation."""
     lossy_mirror_model.parse(
         """
         xaxis(l1.f, log, 1, 1e9, 100)  # Sweep laser frequency from 1Hz to 1GHz
@@ -108,9 +105,7 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
 
 
 def test_modulator_quantum_noise_sweep_laser_freq(modulator_model):
-    """
-    Test modulator quantum noise couplings with varying laser frequency
-    """
+    """Test modulator quantum noise couplings with varying laser frequency."""
     modulator_model.parse(
         """
         xaxis(l1.f, log, 1, 1e9, 100)  # Sweep laser frequency from 1Hz to 1GHz
@@ -146,9 +141,7 @@ def test_modulator_quantum_noise_sweep_laser_freq(modulator_model):
 
 
 def test_modulator_quantum_noise_sweep_modulation_index(modulator_model):
-    """
-    Test modulator quantum noise couplings with varying modulation index
-    """
+    """Test modulator quantum noise couplings with varying modulation index."""
     modulator_model.parse(
         """
         xaxis(mod1.midx, lin, 0, 1, 100)
@@ -184,7 +177,7 @@ def test_modulator_quantum_noise_sweep_modulation_index(modulator_model):
 
 @pytest.mark.skip(reason="Not valid until finesse 3 handles this properly")
 def test_modulator_quantum_noise_squeezer(squeezer_model):
-    """Test modulator quantum noise couplings with squeezed light input"""
+    """Test modulator quantum noise couplings with squeezed light input."""
     squeezer_model.parse(
         """
         xaxis(sqz.f, lin, -10, 10, 20)  # Sweep squeezer frequency from -10Hz to +10Hz

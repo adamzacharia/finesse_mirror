@@ -582,7 +582,7 @@ class Connector(ModelElement):
                         f"plane '{d}'!"
                     )
 
-                LOGGER.info(
+                LOGGER.debug(
                     "For node coupling %s -> %s, in plane %s, registered "
                     "ABCD matrix:\n Symbolic: %s, Current Numeric: %s",
                     from_node.full_name,

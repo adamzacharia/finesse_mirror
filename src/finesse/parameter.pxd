@@ -29,6 +29,9 @@ cdef class Parameter:
         bint __resolving
         bint __changeable_during_simulation
 
+        # TODO: (jwp) moved from GeometricParameter as temporary solution, see parameter.pyx
+        readonly bint is_nr
+
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
     cdef bint _is_changing(self)
@@ -38,7 +41,4 @@ cdef class Parameter:
 
 
 cdef class GeometricParameter(Parameter):
-    cdef:
-        bint is_nr
-
     cdef void update_abcd_matrices(self)

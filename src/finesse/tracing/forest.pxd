@@ -64,7 +64,7 @@ cdef class TraceForest:
 
     ### Changing geometric parameter forest algorithms ###
 
-    cdef TraceForest make_changing_forest(self)
+    cpdef TraceForest make_changing_forest(self)
 
     ### Automatic mode mismatch coupling determination ###
 

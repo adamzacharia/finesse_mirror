@@ -34,6 +34,27 @@ def cavity_model():
     return IFO
 
 
+@pytest.fixture
+def coupled_cavity_model():
+    IFO = Model()
+    IFO.parse(
+        """
+    laser l1 P=40.0
+    s s0 l1.p1 m1.p1
+    m m1 T=0.04835 L=30u Rc=-1430.0
+    s s1 m1.p2 m2.p1 L=5.9399
+    m m2 T=0.01377 L=27u Rc=-1424.6
+    s s2 m2.p2 m3.p1 L=2999.8
+    m m3 T=4.4u L=27u Rc=1695.0
+
+    cav cav1 m1.p2.o
+    cav cav2 m2.p2.o
+    """
+    )
+
+    return IFO
+
+
 ##### Changing a parameter when only the Cavity object is present #####
 
 
@@ -650,5 +671,23 @@ def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
         for tree1, tree2 in zip(expect_forest, chng_forest):
             assert_trace_trees_equal(tree1, tree2)
 
+        assert len(sim.changing_mismatch_couplings) == len(expect_mm_couplings)
+        assert set(sim.changing_mismatch_couplings) == set(expect_mm_couplings)
+
+
+def test_coupled_cavity_intersection_couplings(coupled_cavity_model: Model):
+    """Check that the correct intersection couplings are found within a coupled
+    cavity."""
+    IFO = coupled_cavity_model
+
+    # Mismatch node couplings should occur at the shared mirror.
+    expect_mm_couplings = (
+        (IFO.m2.p1.i, IFO.m2.p2.o),
+        (IFO.m2.p2.i, IFO.m2.p1.o),
+    )
+
+    pchange = getattr(IFO.elements["m1"], "Rcx")
+    pchange.is_tunable = True
+    with IFO.built() as sim:
         assert len(sim.changing_mismatch_couplings) == len(expect_mm_couplings)
         assert set(sim.changing_mismatch_couplings) == set(expect_mm_couplings)

@@ -1,9 +1,10 @@
 cimport cython
 
-import numpy as np
-cimport numpy as np
 import logging
 import warnings
+
+import numpy as np
+cimport numpy as np
 
 
 cdef extern from "complex.h" nogil:
@@ -389,16 +390,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 q_from = &self.sim.trace[ni_idx]
                 q_to = &self.sim.trace[no_idx]
 
-                # Mode mismatch is only changing if this node coupling is
-                # in the pre-determined changing_mismatch_couplings of the sim
                 is_mm_changing = (
-                    list(self.o2o.values())[i] in self.sim.changing_mismatch_couplings
-                    # Or if the component is misaligned and we have changing beam parameters
-                    # at this coupling then also need to recompute scatter matrix
-                    or (
-                        (not info.K_ws_x.aligned or not info.K_ws_y.aligned)
-                        and (q_from.is_changing or q_to.is_changing)
-                    )
+                    not q_from.is_fixed or not q_to.is_fixed
                 )
                 info.K_ws_x.is_mm_changing = is_mm_changing
                 info.K_ws_y.is_mm_changing = is_mm_changing
@@ -406,7 +399,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.K_ws_y.is_alignment_changing = info.beta_y_is_changing
 
                 if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                    LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+2} is changing", )
+                    LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+1} is changing")
 
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
@@ -493,8 +486,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if info.use_map:
                 map_ws = &info.map_ws
                 map_q_changed = False
-                if map_ws.new_map_data or map_ws.q_from.is_changing or map_ws.q_to.is_changing:
-                    if map_ws.q_from.is_changing:
+                if map_ws.new_map_data or not map_ws.q_from.is_fixed or not map_ws.q_to.is_fixed:
+                    if not map_ws.q_from.is_fixed:
                         unm_ws_recache_from_bp(map_ws.uiws, &map_ws.q_from.qx, &map_ws.q_from.qy)
                         unm_factor_store_recache(
                             map_ws.unm_i_factor_ws, map_ws.uiws,
@@ -503,7 +496,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                             # flip the modes relative to the map
                             info.map_fliplr,
                         )
-                    if map_ws.q_to.is_changing:
+                    if not map_ws.q_to.is_fixed:
                         unm_ws_recache_from_bp(map_ws.uows, &map_ws.q_to.qx, &map_ws.q_to.qy)
                         unm_factor_store_recache(
                             map_ws.unm_o_factor_ws,

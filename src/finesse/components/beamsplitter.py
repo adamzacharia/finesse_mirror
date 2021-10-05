@@ -575,10 +575,9 @@ class Beamsplitter(Surface):
 
         _, is_changing = self._eval_parameters()
 
-        misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
         carrier_refill = (
             sim.is_component_in_mismatch_couplings(self)
-            or (misaligned and self in sim.trace_forest)
+            or self in sim.trace_forest
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

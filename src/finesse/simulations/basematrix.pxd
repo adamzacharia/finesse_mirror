@@ -154,6 +154,7 @@ cdef class CarrierSignalMatrixSimulation:
         # Node couplings which will have changing mode mismatches,
         # determined from trace_forest via tree intersection searching
         readonly tuple changing_mismatch_couplings
+        readonly set nodes_with_changing_q # Nodes that will potentially have a changing q
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
         # unstable -> invalidating self.trace_forest temporarily for that data point

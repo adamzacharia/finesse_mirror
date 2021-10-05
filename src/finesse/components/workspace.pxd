@@ -68,7 +68,6 @@ cdef class ConnectorMatrixSimulationInfo:
         object fn_quantum_noise_input_py  # Python noise empty node input fill function
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
         readonly dict connection_settings
-        readonly bint is_refilling
 
 
 cdef class ConnectorWorkspace(ElementWorkspace):

@@ -3,6 +3,7 @@
 import numpy as np
 cimport numpy as np
 import logging
+import warnings
 import cython
 
 from finesse.plotting import Plotter
@@ -526,7 +527,7 @@ cdef class ArraySolution(BaseSolution):
 
         if legacy_data is None or column_names is None or plot_type is None:
             if not (legacy_data is None and column_names is None and plot_type is None):
-                LOGGER.warning(
+                warnings.warn(
                     "legacy_data, column_names and plot_type are being recomputed."
                 )
             legacy_data, column_names, plot_type = self.get_legacy_data(model)
