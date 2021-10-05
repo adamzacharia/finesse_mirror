@@ -159,7 +159,7 @@ intersect):
 
     # Temporarily change the RoC of ITMY using a context manager
     with model.temporary_parameters():
-        model.YROC1 = -2000
+        model.YROC1.value = -2000
         model.print_mismatches()
 
 If you want to access the actual mismatch values themselves, you can use
