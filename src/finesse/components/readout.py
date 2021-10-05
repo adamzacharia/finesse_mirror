@@ -130,6 +130,8 @@ class ReadoutDC(_Readout):
             name, optical_node, pdtype=pdtype, output_detectors=output_detectors
         )
 
+        self.pdtype = pdtypes.get_pdtype(pdtype)
+
         self._add_port("DC", NodeType.ELECTRICAL)
         self.DC._add_node("o", NodeDirection.OUTPUT)
 
@@ -174,7 +176,7 @@ class ReadoutDC(_Readout):
         oinfo = OutputInformation(
             self.name + "_DC", (self.p1.i,), np.float64, "W", None, "W", True, False
         )
-        ws = PD0Workspace(self, sim, oinfo=oinfo)
+        ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
         wss.append(ws)
 
         if sim.signal:

@@ -179,7 +179,8 @@ class Optimize(Action):
             func,
             np.array([_.value for _ in params]),
             bounds=[self.bounds] if self.bounds else None,
-            options={"maxiter": self.max_iterations, "xatol": self.tol, **self.kwargs},
+            tol=[self.tol] if self.tol else None,
+            options={"maxiter": self.max_iterations, **self.kwargs},
             method=self.method,
         )
         if self.verbose:
