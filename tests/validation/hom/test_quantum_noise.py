@@ -295,3 +295,42 @@ def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch(maxtem, result):
     model.sqz.db = 20
     QN2 = model.run()["QN"]
     np.allclose(QN2 / QN1, 0.1)
+
+
+@pytest.mark.parametrize(
+    "maxtem,result", [(0, 0.1), (10, 1e-8)]  # More modes tend to correct result
+)
+def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch_priority(maxtem, result):
+    model = finesse.Model()
+    model.parse(
+        f"""
+    l l1 P=1/bs1.T
+    sq sqz db=6
+    bs bs1 T=1p L=0
+    m m1 T=1 R=0
+    m m2 T=1 R=0
+    link(l1, bs1.p4)
+    link(sqz, m1, 10, m2, bs1.p1)
+
+    qnoised QN bs1.p2.o
+
+    fsig(1)
+    modes(even, maxtem={maxtem})
+    """
+    )
+    model.sqz.p1.o.q = finesse.BeamParam(w0=1e-3, z=-11)
+    model.l1.p1.o.q = finesse.BeamParam(w0=1e-3, z=0)
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    A = QN2 / QN1
+
+    model.print_mismatches()
+    model.gausses[model.sqz.p1.o].priority = 100
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    B = QN2 / QN1
+    assert abs(A - B) < result

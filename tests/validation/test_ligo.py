@@ -29,8 +29,9 @@ def test_SRC_PRC_length_symbols():
     assert (LSRCX + LSRCY) / 2 == model.lSRC.value.eval()
 
 
-def test_make_model():
-    finesse.ligo.make_aligo()
+@pytest.mark.parametrize("RF_AS_readout", (True, False))
+def test_make_model(RF_AS_readout):
+    finesse.ligo.make_aligo(RF_AS_readout)
 
 
 def test_locks():
@@ -39,28 +40,29 @@ def test_locks():
     base.run()
 
 
-@pytest.mark.parametrize('L', (0.01, 0.05, 0.1))
+@pytest.mark.parametrize("L", (0.01, 0.05, 0.1))
 def test_schnupp_length_experiment(L):
-    """RF locks each arm and measures the optimal AS45 demodulation phase. From this
-    back out the schnupp asymetry."""
+    """RF locks each arm and measures the optimal AS45 demodulation phase.
+
+    From this back out the schnupp asymetry.
+    """
     import numpy as np
-    from finesse.ligo import make_aligo, DRFPMI_state
+    from finesse.ligo import DRFPMI_state
     from finesse.analysis.actions import Series, OptimiseRFReadoutPhaseDC
+
     base = finesse.ligo.make_aligo()
     base.lschnupp.value = L
     a = Series(
-        DRFPMI_state('XARM'),
-        OptimiseRFReadoutPhaseDC("XARM", "AS45", name='xarm'),
-        DRFPMI_state('YARM'),
-        OptimiseRFReadoutPhaseDC("YARM", "AS45", name='yarm'),
-        DRFPMI_state('DRFPMI'),
+        DRFPMI_state("XARM"),
+        OptimiseRFReadoutPhaseDC("XARM", "AS45", name="xarm"),
+        DRFPMI_state("YARM"),
+        OptimiseRFReadoutPhaseDC("YARM", "AS45", name="yarm"),
+        DRFPMI_state("DRFPMI"),
     )
-    sol = a.run(base)
-    sol['yarm'].phases['AS45'], sol['xarm'].phases['AS45']
-
-    phase = np.deg2rad(sol['yarm'].phases['AS45']-sol['xarm'].phases['AS45'])
+    sol = base.run(a)
+    phase = np.deg2rad(sol["yarm"].phases["AS45"] - sol["xarm"].phases["AS45"])
     f = base.f2.value.eval()
-    lmbda = 299792458/f
-    k = 2*np.pi/lmbda
-    schnupp = phase/k/2
-    assert(abs(schnupp- base.lschnupp.value) < 1e-6)
+    lmbda = 299792458 / f
+    k = 2 * np.pi / lmbda
+    schnupp = phase / k / 2
+    assert abs(schnupp - base.lschnupp.value) < 1e-6

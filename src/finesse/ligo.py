@@ -6,15 +6,23 @@ from finesse.analysis.actions import Action, RunLocks, OptimiseRFReadoutPhaseDC
 def make_aligo(RF_AS_readout=False, verbose=False):
     base = finesse.Model()
     base.parse(aligo_katscript)
-
-    OptimiseRFReadoutPhaseDC(
-        "CARM", "REFL9", "PRCL", "POP9", "SRCL", "POP45", "DARM", "AS45",
-    ).run(base)
+    base.run(
+        OptimiseRFReadoutPhaseDC(
+            "CARM",
+            "REFL9",
+            "PRCL",
+            "POP9",
+            "SRCL",
+            "POP45",
+            "DARM",
+            "AS45",
+        )
+    )
 
     set_lock_gains(base, verbose=verbose)
 
     if not RF_AS_readout:
-        DARM_RF_to_DC().run(base)
+        base.run(DARM_RF_to_DC())
 
     return base
 
@@ -188,7 +196,7 @@ def set_lock_gains(model, d_dof=1e-6, gain_scale=1, verbose=False):
         ),
         flatten=True,
     )
-    sol = analysis.run(model)
+    sol = model.run(analysis)
 
     for lock in model.locks:
         lock_sol = sol[lock.name]
@@ -230,7 +238,7 @@ def get_lock_error_signals(model, dof_range, steps=1000, verbose=False):
         ),
         flatten=True,
     )
-    sol = analysis.run(model)
+    sol = model.run(analysis)
     return sol
 
 

@@ -6,6 +6,8 @@ import networkx as nx
 from ..utilities import graph_layouts, option_list
 from ..utilities.graph import remove_orphans
 from .tools import _in_ipython
+from matplotlib import cm
+from matplotlib.colors import rgb2hex
 
 
 def plot_graph(
@@ -342,8 +344,87 @@ def graphviz_draw(
         elif format in ["png"]:
             out = Image(byt)
         else:
-            raise ValueError(f"unknown {format=}")
+            raise ValueError(f"unknown {format}")
     else:
         out = byt
     # TODO add option to write to file
+    return out
+
+
+def graphviz_draw_beam_trace(
+    model=None,
+    network=None,
+    draw_labels=True,
+    angle=0,
+    overlap=True,
+    ratio=0.45,
+    edge_len=1.0,
+    size=(13, 7),
+    pad=(0.5, 0.5),
+    format="svg",
+    maxiter=500,
+    layout="neato",
+    mode="sgd",
+    cmap=cm.tab10,
+):
+    colors = {
+        dep: rgb2hex(cmap.colors[i])
+        for i, dep in enumerate(model.trace_forest.dependencies)
+    }
+    node_colors = {
+        n.full_name: colors[model.trace_forest.find_dependency_from_node(n)]
+        for n in model.optical_nodes
+    }
+    network = model.optical_network
+
+    G = remove_orphans(network, inplace=False)
+    A = nx.drawing.nx_agraph.to_agraph(G)
+
+    # remove unnecessary metadata from DOT file
+    for node in A.nodes():
+        for k in node.attr.keys():
+            node.attr[k] = ""
+        node.attr["fillcolor"] = node_colors[node]
+        node.attr["tooltip"] = model.reduce_get_attr(node).q
+
+    for edge in A.edges():
+        for k in edge.attr.keys():
+            edge.attr[k] = ""
+
+    A.graph_attr["mode"] = mode
+    A.graph_attr["maxiter"] = maxiter
+    A.graph_attr["size"] = f"{size[0]},{size[1]}"
+    A.graph_attr["pad"] = f"{pad[0]},{pad[1]}"
+    A.graph_attr["normalize"] = angle
+    A.graph_attr["overlap"] = overlap
+    A.edge_attr["len"] = edge_len
+
+    if draw_labels:
+        A.node_attr["shape"] = "oval"
+        A.node_attr["style"] = "filled"
+        A.graph_attr["ratio"] = ratio
+    else:
+        A.node_attr["shape"] = "circle"
+        A.node_attr["style"] = "filled"
+        A.node_attr["label"] = " "
+
+    for dep in model.trace_forest.dependencies:
+        A.add_node(dep.name)
+        A.add_edge(dep.name, dep.node.full_name)
+        A.add_edge(dep.name, dep.node.opposite.full_name)
+        node = A.get_node(dep.name)
+        node.attr["fillcolor"] = colors[dep]
+        node.attr["shape"] = "rectangle"
+
+    byt = A.draw(format=format, prog=layout)
+
+    from IPython.display import Image, SVG
+
+    if format == "svg":
+        out = SVG(byt)
+    elif format in ["png"]:
+        out = Image(byt)
+    else:
+        raise ValueError(f"unknown {format}")
+
     return out
