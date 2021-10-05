@@ -135,9 +135,9 @@ class Sweep(Action):
                 f"Not all parameters {params} are tunable in this simulation {state.sim}"
             )
 
-        return self._run(state, *params)
+        return self._run_sweep(state, *params)
 
-    def _run(self, state, *params):
+    def _run_sweep(self, state, *params):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
         if self.reset_parameter:

@@ -23,8 +23,8 @@ def test_temporary_parameters(param, initial, value):
     """
     )
     kat.reduce_set_attr(param, initial)
-    sol = TemporaryParameters(
-        Series(Change({param: value}), StoreModelAttr(param))
-    ).run(kat)
-    assert sol[0].values[param] == value
+    sol = kat.run(
+        TemporaryParameters(Series(Change({param: value}), StoreModelAttr(param)))
+    )
+    assert sol.values[param] == value
     assert kat.reduce_get_attr(param) == initial

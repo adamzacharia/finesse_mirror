@@ -155,8 +155,9 @@ class Action(metaclass=abc.ABCMeta):
     def analysis_state_manager(self):
         return self.__analysis_state_manager
 
-    def run(self, model, return_state=False, progress_bar=False):
-        """
+    def _run(self, model, return_state=False, progress_bar=False):
+        """Runs this Action on some input model and returns a solution.
+
         Parameters
         ----------
         model : Model
