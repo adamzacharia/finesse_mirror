@@ -20,6 +20,7 @@ from networkx import (
     NetworkXUnfeasible,
 )
 import numpy as np
+from ..warnings import KeywordUsedWarning
 from .. import Model
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
@@ -391,7 +392,8 @@ class KatCompiler:
                     elif name in self.spec.keywords:
                         warnings.warn(
                             f"element name {repr(name)} (line {name_token.lineno}) is "
-                            f"also the name of a keyword, which may lead to confusion"
+                            f"also the name of a keyword, which may lead to confusion",
+                            KeywordUsedWarning,
                         )
 
                     adapter = self._element_adapter(directive)
