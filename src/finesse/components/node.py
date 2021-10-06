@@ -44,7 +44,6 @@ class NodeDirection(enum.Enum):
 
     INPUT = 0
     OUTPUT = 1
-    BIDIRECTIONAL = 2
 
 
 class Port(Freezable):
@@ -439,8 +438,6 @@ class Node:
                 edges = self._model.network.in_edges(self.full_name)
             elif self.direction == NodeDirection.OUTPUT:
                 edges = self._model.network.out_edges(self.full_name)
-            elif self.direction == NodeDirection.BIDIRECTIONAL:
-                raise NotImplementedError()
             else:
                 raise NotImplementedError(f"{self}, {self.direction}")
 
