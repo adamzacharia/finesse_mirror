@@ -230,6 +230,8 @@ cdef class MatrixSystemSolver:
 
     @contextlib.contextmanager
     def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index):
+        if conn_idx < 0:
+            raise IndexError(f"This connection was not included in the simulation. {owner_idx, conn_idx, f1_index, f2_index}")
         mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
         yield mat
         return
