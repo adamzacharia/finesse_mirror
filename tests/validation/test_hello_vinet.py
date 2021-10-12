@@ -49,11 +49,11 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
     assert (abs(int_bulk - Z_bulk_per_W) / abs(Z_bulk_per_W)).max() < 0.03
 
 
-def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
+def test_coating_heating_thermo_refractive_and_elastic_vs_fea(request):
     """Tests HV gives similar result to FEA."""
     FEA = np.load(
         path.join(
-            path.dirname(path.realpath(__file__)),
+            path.dirname(request.fspath),
             "test_hello_vinet_fea_data_coating_heating.npz",
         )
     )
@@ -78,10 +78,10 @@ def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
     assert abs(Z - FEA["surface"][:, 1]).max() < 2e-9
 
 
-def test_substrate_heating_thermo_refractive_and_elastic_vs_fea():
+def test_substrate_heating_thermo_refractive_and_elastic_vs_fea(request):
     FEA = np.load(
         path.join(
-            path.dirname(path.realpath(__file__)),
+            path.dirname(request.fspath),
             "test_hello_vinet_fea_data_bulk_heating.npz",
         )
     )

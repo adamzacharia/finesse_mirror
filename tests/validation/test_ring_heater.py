@@ -5,10 +5,8 @@ from finesse.materials import FusedSilica
 from os import path
 
 
-def test_fea():
-    FEA = np.load(
-        path.join(path.dirname(path.realpath(__file__)), "test_ring_heater_fea.npz")
-    )
+def test_fea(request):
+    FEA = np.load(path.join(path.dirname(request.fspath), "test_ring_heater_fea.npz"))
     r = FEA["r"]
     a = 0.17
     b = 50e-3
