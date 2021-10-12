@@ -11,6 +11,7 @@ from finesse.thermal.hello_vinet import (
 )
 from scipy.special import jv, eval_hermite
 from finesse.materials import FusedSilica
+from os import path
 
 
 @pytest.mark.parametrize("chi", (1e-4, 1, 100))
@@ -50,7 +51,12 @@ def test_integrate_sub_T_vs_direct(a, h, w, s_max):
 
 def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
     """Tests HV gives similar result to FEA."""
-    FEA = np.load("./tests/validation/test_hello_vinet_fea_data_coating_heating.npz")
+    FEA = np.load(
+        path.join(
+            path.dirname(path.realpath(__file__)),
+            "test_hello_vinet_fea_data_coating_heating.npz",
+        )
+    )
     R_ap = 0.17
     h = 0.2
     w = 53e-3
@@ -73,7 +79,12 @@ def test_coating_heating_thermo_refractive_and_elastic_vs_fea():
 
 
 def test_substrate_heating_thermo_refractive_and_elastic_vs_fea():
-    FEA = np.load("./tests/validation/test_hello_vinet_fea_data_bulk_heating.npz")
+    FEA = np.load(
+        path.join(
+            path.dirname(path.realpath(__file__)),
+            "test_hello_vinet_fea_data_bulk_heating.npz",
+        )
+    )
     R_ap = 0.17
     h = 0.2
     w = 53e-3

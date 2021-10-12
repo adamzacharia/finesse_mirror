@@ -2,9 +2,13 @@ import numpy as np
 from finesse.thermal.ring_heater import substrate_temperature, thermal_lens
 from finesse.materials import FusedSilica
 
+from os import path
+
 
 def test_fea():
-    FEA = np.load("./tests/validation/test_ring_heater_fea.npz")
+    FEA = np.load(
+        path.join(path.dirname(path.realpath(__file__)), "test_ring_heater_fea.npz")
+    )
     r = FEA["r"]
     a = 0.17
     b = 50e-3
