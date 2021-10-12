@@ -13,6 +13,13 @@ LOGGER = logging.getLogger(__name__)
 class DirectionalBeamsplitter(Connector):
     """Represents a directional beamsplitter optical component.
 
+    Connections made between ports:
+
+    * port 1 to port 3
+    * port 3 to port 4
+    * port 4 to port 2
+    * port 2 to port 1
+
     Parameters
     ----------
     name : str
@@ -112,6 +119,9 @@ class DirectionalBeamsplitter(Connector):
                 connections.P2i_P1o_idx,
             ):
                 with mtx.component_edge_fill3(
-                    owner_id, idx, freq.index, freq.index,
+                    owner_id,
+                    idx,
+                    freq.index,
+                    freq.index,
                 ) as mat:
                     mat[:] = I
