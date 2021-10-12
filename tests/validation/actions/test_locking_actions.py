@@ -1,7 +1,12 @@
 import finesse
-from finesse.analysis.actions import GetErrorSignals, CheckLinearity, RunLocksAdvanced, DragLocks
+from finesse.analysis.actions import (
+    RunLocksAdvanced,
+    DragLocks,
+)
 import pytest
+
 finesse.configure(plotting=True)
+
 
 @pytest.fixture
 def locks_model():
@@ -43,11 +48,19 @@ def locks_model():
     )
     return kat
 
+
 def test_RunLocksAdvanced(locks_model):
-    sol = RunLocksAdvanced(display_progress=False).run(locks_model)
-    assert(sol.iters < 10)
+    sol = locks_model.run(RunLocksAdvanced(display_progress=False))
+    assert sol.iters < 10
+
 
 def test_DragLocks(locks_model):
-    sol = DragLocks(parameters=["BS.xbeta"], stop_points=[2e-6],
-                    display_progress=False, relative=True).run(locks_model)
-    assert(sol.iters < 10)
+    sol = locks_model.run(
+        DragLocks(
+            parameters=["BS.xbeta"],
+            stop_points=[2e-6],
+            display_progress=False,
+            relative=True,
+        )
+    )
+    assert sol.iters < 10

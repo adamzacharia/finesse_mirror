@@ -4,7 +4,7 @@ from finesse.cymath.gaussbeam cimport beam_param
 cdef struct NodeBeamParam:
     beam_param qx
     beam_param qy
-    bint is_changing
+    bint is_fixed # Whether the q values will be changing during a simulation
 
 
 cdef class ModelData:

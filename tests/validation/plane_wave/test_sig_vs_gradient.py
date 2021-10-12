@@ -136,11 +136,15 @@ def freq_resp_noxaxis_fp_cavity(fp_cavity_model):
     base = fp_cavity_model
     base.fsig.f = 1e-3
 
-    sol = Series(
-        FrequencyResponse((base.fsig.f,), "DARM", ["REFL9.I", "REFL9.Q"], name="tf"),
-        Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
-        Noxaxis(),
-    ).run(base)
+    sol = base.run(
+        Series(
+            FrequencyResponse(
+                (base.fsig.f,), "DARM", ["REFL9.I", "REFL9.Q"], name="tf"
+            ),
+            Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
+            Noxaxis(),
+        )
+    )
     return sol, base
 
 
@@ -150,11 +154,15 @@ def freq_resp_noxaxis_fp_cavity_detuned(fp_cavity_model):
     base.ETMX.phi = 1
     base.fsig.f = 1e-3
 
-    sol = Series(
-        FrequencyResponse((base.fsig.f,), "DARM", ["REFL9.I", "REFL9.Q"], name="tf"),
-        Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
-        Noxaxis(),
-    ).run(base)
+    sol = base.run(
+        Series(
+            FrequencyResponse(
+                (base.fsig.f,), "DARM", ["REFL9.I", "REFL9.Q"], name="tf"
+            ),
+            Xaxis("DARM.DC", "lin", -1e-8, 1e-8, 1, relative=True),
+            Noxaxis(),
+        )
+    )
     return sol, base
 
 

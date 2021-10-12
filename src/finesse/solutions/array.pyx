@@ -3,6 +3,7 @@
 import numpy as np
 cimport numpy as np
 import logging
+import warnings
 import cython
 
 from finesse.plotting import Plotter
@@ -15,6 +16,7 @@ from libc.stdlib cimport calloc, free
 LOGGER = logging.getLogger(__name__)
 
 from collections.abc import Set, Iterable
+
 
 class ArraySolutionSet(Set):
     """
@@ -50,6 +52,7 @@ class ArraySolutionSet(Set):
     def outputs(self):
         return self.solutions[0].outputs
 
+
 cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
 
@@ -76,10 +79,16 @@ cdef class ArraySolution(BaseSolution):
 
         output[['det1', 'det2']][a:b:c]
 
-    Parameters
+    Attributes
     ----------
     name : str
         Name to give to this analysis
+
+    x : tuple(ndarray)
+        Array of axes that have been scanned over
+
+    x1, x2, x3, ..., xN : ndarray
+        Individual axes
 
     parents : :class:`.BaseSolution`
         Parent solutions that have preceeded this solution being calculated. Can be
@@ -518,7 +527,7 @@ cdef class ArraySolution(BaseSolution):
 
         if legacy_data is None or column_names is None or plot_type is None:
             if not (legacy_data is None and column_names is None and plot_type is None):
-                LOGGER.warning(
+                warnings.warn(
                     "legacy_data, column_names and plot_type are being recomputed."
                 )
             legacy_data, column_names, plot_type = self.get_legacy_data(model)

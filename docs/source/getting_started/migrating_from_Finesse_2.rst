@@ -27,10 +27,10 @@ have to call ``parse_legacy`` to parse |Finesse| 2 style scripts. For example:
     from finesse import Model
 
     # Create the empty model.
-    ifo = Model()
+    model = Model()
 
     # Parse some components into the model.
-    ifo.parse_legacy(
+    model.parse_legacy(
         """
         l laser 2.5 0.0 0.0 input
         s s1 1 input n1
@@ -97,10 +97,10 @@ input and output field at each side of the mirror.
 
 .. jupyter-execute::
 
-    ifo = Model()
+    model = Model()
 
     # Create a laser and mirror.
-    ifo.parse(
+    model.parse(
         """
         l L0 P=1
         s s1 L0.p1 ETM.p1
@@ -109,7 +109,7 @@ input and output field at each side of the mirror.
     )
 
     # Grab the ETM nodes.
-    ifo.ETM.nodes
+    model.ETM.nodes
 
 .. seealso:: See :ref:`ports` for more details.
 
@@ -151,4 +151,4 @@ model object. As before, this produces an output object, which can be plotted.
 
 .. jupyter-execute::
 
-    out = ifo.run()
+    out = model.run()

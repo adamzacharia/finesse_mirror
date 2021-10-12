@@ -370,8 +370,8 @@ cdef class BaseCValues:
     cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
         """Allocates the memory needed to store double values for the requested parameters.
 
-        Example
-        -------
+        Examples
+        --------
         An array of pointers to the double variables where each parameter should be copied across
         to.
 
@@ -571,3 +571,11 @@ cdef class ElementWorkspace:
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL
+
+    def __repr__(self):
+        try:
+            return "<'{}' @ {} ({})>".format(
+                self.owner.name, hex(id(self)), self.__class__.__name__
+            )
+        except:
+            return super().__repr__()

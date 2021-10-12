@@ -13,7 +13,7 @@ def test_minimize_basic():
     """
     )
     sol = model.run()
-    assert sol.solution.x < 1e-2
+    assert sol.x < 1e-2
 
 
 def test_minimize_basic_nelder_mead():
@@ -27,7 +27,7 @@ def test_minimize_basic_nelder_mead():
     """
     )
     sol = model.run()
-    assert sol.solution.x < 1e-6
+    assert sol.x < 1e-6
 
 
 def test_minimize_RF_readout_phase():
@@ -42,9 +42,8 @@ def test_minimize_RF_readout_phase():
     """
     )
     sol = model.run()
-    sol.solution
     # Max solution should be at 90 phase
-    assert np.allclose(sol.solution.x, 90, atol=1e-6)
+    assert np.allclose(sol.x, 90, atol=1e-6)
 
 
 def test_maximize_RF_readout_phase():
@@ -59,9 +58,8 @@ def test_maximize_RF_readout_phase():
     """
     )
     sol = model.run()
-    sol.solution
     # Max solution should be at 0 phase
-    assert np.allclose(sol.solution.x, 0, atol=1e-6)
+    assert np.allclose(sol.x, 0, atol=1e-6)
 
 
 def test_maximize_multiple_targets():
@@ -80,4 +78,4 @@ def test_maximize_multiple_targets():
     """
     )
     sol = model.run()
-    assert np.allclose(sol.solution.x, [90, 0], atol=1e-6)
+    assert np.allclose(sol.x, [90, 0], atol=1e-6)

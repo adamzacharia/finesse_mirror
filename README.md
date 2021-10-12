@@ -11,4 +11,4 @@ At the same time we invite participation to the development of Finesse. You can 
 
 ## Installation
 
-For guides on the installation of Finesse 3 see: https://finesse.docs.ligo.org/finesse3/getting_started/installation.html
+For guides on the installation of Finesse 3 see: https://finesse.docs.ligo.org/finesse3/getting_started/install/index.html

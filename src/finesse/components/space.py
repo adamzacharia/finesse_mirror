@@ -1,8 +1,11 @@
 """Space-type objects representing physical distances between components."""
 
 import logging
-import numpy as np
+import warnings
 import types
+
+import numpy as np
+
 from ..parameter import float_parameter
 from ..exceptions import ContextualTypeError, ContextualValueError
 from ..components.general import (
@@ -82,7 +85,7 @@ class Space(Connector):
         auto_generated=False,
     ):
         if (portA is None) != (portB is None):
-            LOGGER.warning(
+            warnings.warn(
                 "Can't construct a space with only one port connected; ignoring ports."
             )
             portA = None

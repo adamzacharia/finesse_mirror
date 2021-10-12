@@ -8,11 +8,13 @@ import inspect
 import math
 from numbers import Number
 import weakref
-import numpy as np
-import networkx as nx
 import logging
 from contextlib import contextmanager
 from functools import wraps
+import warnings
+
+import numpy as np
+import networkx as nx
 
 from finesse.config import config_instance
 from finesse.constants import values as constants
@@ -44,6 +46,7 @@ from finesse.exceptions import (
     ModelAttributeError,
     ContextualValueError,
 )
+from finesse.warnings import ModelParameterSettingWarning
 from finesse.freeze import canFreeze, Freezable
 from finesse.gaussian import BeamParam, transform_beam_param
 from finesse.locks import Lock
@@ -764,9 +767,8 @@ class Model:
             #            maxtem is set will trigger this statement and erroneously lead
             #            the user to believe that only the 00 mode is present
             # if modes is None and maxtem == 0 and include is None and remove is None:
-            # LOGGER.warning(
-            #    "Modal model enabled with only HG00. "
-            #    "Call Model.modes to add modes."
+            # warnings.warn(
+            #    "Modal model enabled with only HG00. Call Model.modes to add modes."
             # )
 
         def do_make_modes(*args, **kwargs):
@@ -860,16 +862,16 @@ class Model:
         dets : list
             A list of all the field detector instances added to the model.
         """
-        
+
         nodes = self.optical_nodes
-        
+
         fds = []
         for node in nodes:
             fd_name = f"E_{node.full_name.replace('.','_')}"
             fd = detectors.FieldDetector(fd_name, node, freq)
             self.add(fd)
             fds.append(fd)
-            
+
         return fds
 
     @property
@@ -1261,11 +1263,99 @@ class Model:
         setattr(self, tag, node)
         self._freeze()
 
+    def get_parameters(
+        self, *, include=None, exclude=None, are_changing=None, are_symbolic=False
+    ):
+        """Get all or a filtered list of parameters from all elements in the model.
+
+        Parameters
+        ----------
+        include : [iterable|str], optional
+            Parameters that *should* be included.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means everything is included.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        exclude : [iterable|str], optional
+            Parameters that *should not* be included.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means nothing is excluded.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        are_changing : boolean, optional
+            Filter if Parameter has a value that will be marked as changing during a simulation.
+            Note this might be a user chaniging variable or a symbolic value whose arguments
+            are changing.
+
+        are_symbolic : boolean, optional
+            Filter if Parameter has a symbolic value
+
+        Returns
+        -------
+        parameters : list
+            List of filtered Parameters
+        """
+        from fnmatch import fnmatch
+
+        name_predicates = []
+        bool_predicates = []
+
+        if exclude is not None:
+            if isinstance(exclude, str):
+                name_predicates.append(lambda x: not fnmatch(x, exclude))
+            else:
+                name_predicates.append(lambda x: (x not in exclude))
+
+        if include is not None:
+            if isinstance(include, str):
+                name_predicates.append(lambda x: fnmatch(x, include))
+            else:
+                name_predicates.append(lambda x: (x in include))
+
+        if are_changing is not None:
+            bool_predicates.append(lambda x: x.is_changing == are_changing)
+
+        if are_symbolic is not None:
+            bool_predicates.append(lambda x: x.is_symbolic == are_symbolic)
+
+        return [  # get all parameters
+            p
+            for el in self.elements.values()
+            for p in el.parameters
+            if all(pred(p.full_name) for pred in name_predicates)
+            and all(pred(p) for pred in bool_predicates)
+        ]
+
     @contextmanager
-    def temporary_parameters(self):
+    def temporary_parameters(self, include=None, exclude=None):
         """Context manager that lets user change any ModelParameter then return it to
         the original value once completed. When the Model is in this temporary state it
         cannot have any structural changes, such as adding or removing components.
+
+        There is also the ability to include or exclude certain parameters from reverting
+        back to their previous values if needed.
+
+        Parameters
+        ----------
+        include : iterable or str, optional
+            Parameters that *should* be reverted once the context has exitted.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means everything is included.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
+
+        exclude : iterable or str, optional
+            Parameters that *should not* be reverted once the context has exitted.
+
+            If a single string is given it can be a Unix file style wildcard (See ``fnmatch``).
+            A value of None means nothing is excluded.
+
+            If an iterable is provided it must be a list of names or Parameter objects.
 
         Examples
         --------
@@ -1275,29 +1365,48 @@ class Model:
         l l1 P=1
         m m1 R=0.99 T=0.01 Rc=-1934
         m m2 R=1 T=0 Rc=2245
-        link(l1, m1, 3994, m2)
-        cav c m2.p1.o
+        m m3 R=1 T=0 Rc=10000
         '''
         )
         with model.temporary_parameters():
             model.m1.Rc = 100
             print(model.m1.Rc)
         print(model.m1.Rc)
+
+        # Only reset m2 parameters
+        with model.temporary_parameters(include="m2.*"):
+            ...
+
+        # Only reset m2.phi and m1.phi parameters
+        with model.temporary_parameters(include=("m2.phi", "m1.phi")):
+            ...
+
+        # Reset everything apart from all phi parameters
+        with model.temporary_parameters(exclude="*.phi"):
+            ...
+
+        # Reset everything apart from all phi parameters
+        with model.temporary_parameters(exclude="m[13].phi"):
+            ...
         """
+        params = self.get_parameters(
+            include=include, exclude=exclude, are_symbolic=False
+        )
         try:
             self.__lock_model_change = True  # stop any structural changes to model
-            # get all parameters
-            params = [p for el in self.elements.values() for p in el.parameters]
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
             yield
             # Reset the values on exit
-            for p in params:
-                if p.value != initial_values[p]:
-                    p.value = initial_values[p]
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
+                for p in params:
+                    if p.value != initial_values[p]:
+                        p.value = initial_values[p]
         except Exception as ex:
-            self.__lock_model_change = False
             raise ex
+        finally:
+            self.__lock_model_change = False
 
     @locked_when_built
     def remove(self, obj):
@@ -1495,7 +1604,7 @@ class Model:
         except AttributeError:
             pass
 
-        raise ModelAttributeError(attrs)
+        raise ModelAttributeError(self, attrs)
 
     @locked_when_built
     def add(self, obj):
@@ -1598,9 +1707,7 @@ class Model:
 
         elif isinstance(obj, Cavity):
             if obj.name in self.__cavities:
-                raise Exception(
-                    f"Cavity with name {obj.name} already added to this model"
-                )
+                raise Exception(f"cavity {repr(obj.name)} already added to this model")
 
             self.__cavities[obj] = len(self.__cavities)
 
@@ -1610,7 +1717,7 @@ class Model:
             self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
-                LOGGER.warning("Cavity (%s) added to the model is unstable.", obj.name)
+                warnings.warn(f"cavity {repr(obj.name)} added to the model is unstable")
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -1618,9 +1725,7 @@ class Model:
 
         elif isinstance(obj, Connector):
             if obj.name in self.__components:
-                raise Exception(
-                    "Element with name {} already added to this model".format(obj.name)
-                )
+                raise Exception(f"Element {repr(obj.name)} already added to this model")
 
             for _ in obj.nodes.values():
                 self.__add_node_to_graph(_, obj)
@@ -1943,7 +2048,7 @@ class Model:
             The frequency to add.
         """
         if freq in self.__frequencies:
-            LOGGER.warning(f"Frequency {freq.name} already added to model")
+            warnings.warn(f"frequency {repr(freq.name)} already added to model")
         else:
             self.__frequencies.add(freq)
 
@@ -2387,16 +2492,21 @@ class Model:
         self._on_unbuild()  # fire event
 
     @locked_when_built
-    def run(self, analysis=None, return_state=False):
-        """Runs the current analysis set for this model.
+    def run(self, analysis=None, return_state=False, progress_bar=False):
+        """Runs the current analysis set for this model. If no analysis has been set in
+        the model and the ``analysis`` argument is None, then this will run a
+        ``Noxaxis()`` on the current model.
 
         Parameters
         ----------
         analysis : [str, Action], optional
             KatScript code for an analysis or an analysis object to run.
 
-        return_state : boolean, optional
+        return_state : bool, optional
             Whether to return the state of each model generated by this analysis.
+
+        progress_bar : bool, optional
+            Whether to show progress bars or not
 
         Returns
         -------
@@ -2405,15 +2515,21 @@ class Model:
         states : objects, only when return_state == True
             States generated by the analysis
         """
-        from .analysis.actions import Noxaxis
+        from .analysis.actions import Noxaxis, Action
 
-        if analysis and isinstance(analysis, str):
+        if analysis is None:
+            # nothing has been set so use what is in the model or noxaxis if nothing
+            _analysis = self.analysis or Noxaxis()
+        elif isinstance(analysis, str):
+            # Katscript analysis requested
             self.parse(analysis)
-            analysis = self.analysis
+            _analysis = self.analysis
+        elif isinstance(analysis, Action):
+            _analysis = analysis
         else:
-            analysis = self.analysis or Noxaxis()
+            raise ValueError(f"Cannot handle analysis input `{analysis}`")
 
-        rtn = analysis.run(self, return_state=return_state)
+        rtn = _analysis._run(self, return_state=return_state, progress_bar=progress_bar)
 
         if not return_state:
             s = rtn
@@ -2496,10 +2612,10 @@ class Model:
         if not self.is_modal:
             dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
             if dets_req_trace:
-                LOGGER.warning(
-                    "Switching on modes (at maxtem = 0) as the model contains "
-                    "the following detectors which require a modal basis: %s",
-                    [d.name for d in dets_req_trace],
+                warnings.warn(
+                    f"Switching on modes (at maxtem = 0) as the model contains the "
+                    f"following detectors which require a modal basis: "
+                    f"{[d.name for d in dets_req_trace]}"
                 )
                 self.modes(maxtem=0)
 
@@ -2791,6 +2907,7 @@ class Model:
                 continue
 
             for p in el.parameters:
+                # TODO (jwp): determine if is_symbolic is being updated correctly
                 if p.is_geometric and p.is_symbolic:
                     el._re_eval_abcds()
                     done.add(el)
@@ -3078,7 +3195,7 @@ class Model:
             )
 
         if qx is None and qy is None:
-            LOGGER.warning("Model.update_gauss called with no change to qx, qy.")
+            warnings.warn("Model.update_gauss called with no change to qx, qy.")
 
         if qx is not None:
             self.__gausses[node].qx = qx
@@ -3111,7 +3228,7 @@ class Model:
             Table format option to pass to tabulate.
         """
         if not self.cavities:
-            LOGGER.warning("No cavities present in the model.")
+            warnings.warn("No cavities present in the model.")
             return
 
         from tabulate import tabulate
@@ -3457,21 +3574,19 @@ class Model:
                     try:
                         order.remove(item_obj)
                     except ValueError:
-                        LOGGER.warning(
-                            "Ignoring duplicate item %s in disable sequence",
-                            item,
+                        LOGGER.info(
+                            f"Ignoring duplicate item {repr(item)} in disable sequence"
                         )
                 else:
-                    LOGGER.warning(
-                        "Ignoring unrecognised item %s in disable sequence",
-                        item,
+                    LOGGER.info(
+                        f"ignoring unrecognised item {repr(item)} in disable sequence"
                     )
 
         # Filter order to just contain dependencies in enable_only
         if enable_only is not None:
             if disable is not None:
-                LOGGER.warning(
-                    "Ignoring argument disable as enable_only has been given."
+                warnings.warn(
+                    "Ignoring argument 'disable' as 'enable_only' has been given."
                 )
 
             if not is_iterable(enable_only):
@@ -3486,9 +3601,9 @@ class Model:
                     item_obj = item
 
                 if not isinstance(item_obj, TraceDependency):
-                    LOGGER.warning(
-                        "Ignoring unrecognised item %s in enable_only sequence",
-                        item_obj,
+                    warnings.warn(
+                        f"ignoring unrecognised item {repr(item_obj)} in enable_only "
+                        f"sequence"
                     )
 
                 enable_only[i] = item_obj
@@ -3505,10 +3620,9 @@ class Model:
         order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
         unstable_cavities = set(all_cavities).difference(stable_cavities)
         if unstable_cavities:
-            LOGGER.warning(
-                "The cavities %s are unstable and will not be "
-                "planted in the model trace forest.",
-                [uc.name for uc in unstable_cavities],
+            warnings.warn(
+                f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "
+                f"and will not be planted in the model trace forest."
             )
 
         # Save the planet! Here we only clear and re-plant the forest if:
@@ -3578,9 +3692,9 @@ class Model:
                 )
 
             if dep in order:
-                LOGGER.warning(
-                    "Ignoring duplicate dependency %s in tracing order override.",
-                    dep.name,
+                LOGGER.info(
+                    f"ignoring duplicate dependency {repr(dep.name)} in tracing order "
+                    f"override"
                 )
             else:
                 order.append(dep)

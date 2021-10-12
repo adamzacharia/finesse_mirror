@@ -87,7 +87,6 @@ cdef class ConnectorMatrixSimulationInfo:
         self.connections = connections or Connections()
         self.connection_settings = {}
         self.noise_sources = noise_sources or NoiseSources()
-        self.is_refilling = False
 
     def __dealloc__(self):
         for i in range(self.matrix_fills.size):
@@ -96,7 +95,7 @@ cdef class ConnectorMatrixSimulationInfo:
                 self.matrix_fills.infos[i].fn_py = NULL
 
     def add_fill_function(self, callback, bint refill):
-        """ This adds a  callback function that will be used by the model to
+        """ This adds a callback function that will be used by the model to
         fill the matrix elements. This can either be a Python function or cdef
         wrapped with `FillFuncWrapper`.
 
@@ -124,8 +123,7 @@ cdef class ConnectorMatrixSimulationInfo:
 
         self.matrix_fills.infos[self.matrix_fills.size].refill = refill
         self.matrix_fills.size += 1
-        self.matrix_fills.num_refills += 1
-        self.is_refilling |= True
+        self.matrix_fills.num_refills += int(refill)
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
 
     def set_fill_rhs_fn(self, callback):
