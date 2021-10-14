@@ -1,24 +1,25 @@
 """Finesse environment information."""
 
 import sys
+import warnings
 
 try:
     from IPython.core.ultratb import AutoFormattedTB
 except ImportError:
     AutoFormattedTB = None
 
-from .datastore import invalidate, init_singleton
+from . import datastore
 
 # Platform detection.
 IS_WINDOWS = sys.platform.startswith("win")
 
 
 def traceback_handler_instance():
-    return init_singleton(_TracebackHandler)
+    return datastore.init_singleton(_TracebackHandler)
 
 
-def reset_traceback_handler():
-    invalidate(_TracebackHandler)
+def session_instance():
+    return datastore.init_singleton(FinesseSession)
 
 
 def is_interactive():
@@ -95,6 +96,14 @@ def has_pygraphviz():
     return True
 
 
+def info(*args, **kwargs):
+    session_instance().info(*args, **kwargs)
+
+
+def warn(*args, stacklevel=1, **kwargs):
+    session_instance().warn(*args, stacklevel=stacklevel + 1, **kwargs)
+
+
 class _TracebackHandler:
     """Handler for user errors during parse and build.
 
@@ -146,3 +155,95 @@ class _TracebackHandler:
 
     def show_last(self):
         print(self.text)
+
+
+class FinesseSession:
+    """Environment-aware session handler.
+
+    This is a wrapper around Python print and warning functions that obeys the user's
+    verbosity preference. It may be expanded in the future to encompass other features.
+
+    This class should not be used directly.
+    """
+
+    _verbosity_levels = {
+        # Must remain sorted!
+        "info": 20,  # Prints and warnings.
+        "warn": 10,  # Just warnings.
+        "quiet": 0,  # Nothing (except exceptions).
+    }
+
+    _default_verbosity_level = "info"
+
+    def __init__(self):
+        self._verbosity = None
+        self.verbosity = self._verbosity_levels[self._default_verbosity_level]
+
+    @property
+    def verbosity(self):
+        return self._verbosity
+
+    @verbosity.setter
+    def verbosity(self, verbosity):
+        from .utilities import option_list
+
+        try:
+            verbosity = self._verbosity_levels[verbosity.casefold()]
+        except KeyError:
+            raise ValueError(
+                f"Verbosity level {repr(verbosity)} doesn't exist. Did you mean "
+                f"{option_list(self._verbosity_levels)}?"
+            )
+        except AttributeError:
+            verbosity = int(verbosity)
+
+        self._verbosity = verbosity
+
+    @property
+    def level(self):
+        """The current verbosity level.
+
+        The level is the first named level at or below the current verbosity setting.
+        """
+        levelitems = reversed(self._verbosity_levels.items())
+        current_level, _ = next(levelitems)
+        for level, value in levelitems:
+            if value > self.verbosity:
+                break
+            current_level = level
+        return current_level
+
+    def louder(self):
+        """Increase verbosity by one level."""
+        levels = list(self._verbosity_levels)
+        # Go to the verbosity corresponding to the previous index or the start of the
+        # levels list.
+        previndex = max(levels.index(self.level) - 1, 0)
+        _, self.verbosity = list(self._verbosity_levels.items())[previndex]
+
+    def quieter(self):
+        """Decrease verbosity by one level."""
+        levels = list(self._verbosity_levels)
+        # Go to the verbosity corresponding to the next index or the end of the levels
+        # list.
+        nextindex = min(levels.index(self.level) + 1, len(levels) - 1)
+        _, self.verbosity = list(self._verbosity_levels.items())[nextindex]
+
+    def verbose_for(self, level):
+        return self.verbosity >= self._verbosity_levels[level.casefold()]
+
+    def info(self, *args, **kwargs):
+        if not self.verbose_for("info"):
+            return
+
+        print(*args, **kwargs)
+
+    def warn(self, *args, stacklevel=1, **kwargs):
+        if not self.verbose_for("warn"):
+            return
+
+        # Add 1 to stacklevel since we're wrapping `warnings.warn`, so that the original
+        # line that emitted the warning is shown instead.
+        stacklevel += 1
+
+        warnings.warn(*args, stacklevel=stacklevel, **kwargs)

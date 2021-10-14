@@ -1,10 +1,9 @@
 import logging
-import warnings
 
 import numpy as np
 
-from .. import detectors as fd
-from .. import BeamParam
+from .. import detectors as fd, BeamParam
+from ..env import warn
 from ..plotting.tools import add_colorbar
 from ..utilities.units import get_SI_value
 from ..cymath.homs import HGModes
@@ -272,14 +271,14 @@ def ws_phase_space(
     if fig is None:
         fig = plt.figure()
         if ax is not None:
-            warnings.warn("Ignoring axes specified without figure")
+            warn("Ignoring axes specified without figure")
             ax = None
 
     if ax is None:
         if len(fig.axes) == 0:
             ax = fig.add_subplot()
         else:
-            warnings.warn("Axes not specified; using first pair.")
+            warn("Axes not specified; using first pair.")
             ax = fig.axes[0]
 
     if contour_kwargs is None:
@@ -360,7 +359,7 @@ class Plotter:
             pass
 
         else:
-            warnings.warn("Invalid 'detectors' argument passed to plotting.")
+            warn("Invalid 'detectors' argument passed to plotting.")
             detectors = []
 
         for i, detector in enumerate(detectors):
@@ -378,7 +377,7 @@ class Plotter:
                     msg = "Object %s is not a detector!"
 
                 if msg:
-                    warnings.warn(msg % (detector,))
+                    warn(msg % (detector,))
                     continue
 
                 detectors[i] = element
@@ -436,7 +435,7 @@ class Plotter:
 
         if obj.label is None:
             label = ""
-            warnings.warn(
+            warn(
                 f"Detector {repr(obj.name)} has no label, unable to set output "
                 f"axis label for this detector."
             )
@@ -766,7 +765,7 @@ class Plotter:
                 )
             else:
                 if not self.out.axes:
-                    warnings.warn(
+                    warn(
                         f"No x-axes have been defined, unable to plot the "
                         f"outputs of any detectors of type {repr(det_type)}",
                         det_type,
@@ -992,7 +991,7 @@ class Plotter:
 
     def __plot_CCDs(self, dets, log, cmaps, figures, animations):
         if self.out.axes > 1:
-            warnings.warn("Skipping CCD plots as multiple axes have been defined")
+            warn("Skipping CCD plots as multiple axes have been defined")
             return
 
         for det in dets:
@@ -1055,9 +1054,7 @@ class Plotter:
 
     def __plot_field_cameras(self, dets, log, degrees, cmaps, figures, animations):
         if self.out.axes > 1:
-            warnings.warn(
-                "Skipping ComplexCamera plots as multiple axes have been defined"
-            )
+            warn("Skipping ComplexCamera plots as multiple axes have been defined")
             return
 
         for det in dets:
@@ -1143,9 +1140,7 @@ class Plotter:
         animations,
     ):
         if self.out.axes > 2:
-            warnings.warn(
-                "Skipping CCDScanLine plots as more than two axes have been defined"
-            )
+            warn("Skipping CCDScanLine plots as more than two axes have been defined")
             return
 
         if not self.out.axes:
@@ -1233,9 +1228,7 @@ class Plotter:
         animations,
     ):
         if self.out.axes > 2:
-            warnings.warn(
-                "Skipping FieldScanLine plots as more than two axes have been defined"
-            )
+            warn("Skipping FieldScanLine plots as more than two axes have been defined")
             return
 
         if not self.out.axes:

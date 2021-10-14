@@ -10,7 +10,8 @@ import locale
 PROGRAM = __name__
 DESCRIPTION = "Simulation program for laser interferometers."
 
-# Set the locale to the user's default (required for e.g. number formatting in log warnings).
+# Set the locale to the user's default (required for e.g. number formatting in log
+# warnings).
 locale.setlocale(locale.LC_ALL, "")
 
 # Set the Finesse version.
@@ -25,7 +26,12 @@ from .config import configure, autoconfigure
 autoconfigure()
 
 # Import a bunch of useful functions and classes into the top-level package.
-from .environment import is_interactive, show_tracebacks, tb
+from .env import (
+    is_interactive,
+    show_tracebacks,
+    tb,
+    session_instance as _session_instance,
+)
 from .constants import values as constants
 from .parameter import Parameter, float_parameter
 from .gaussian import BeamParam
@@ -33,3 +39,7 @@ from .model import Model
 from .enums import SpatialType
 from .plotting import init as init_plotting
 from .script import syntax, help_ as help
+from .script import syntax
+
+# Set up the user session.
+session = _session_instance()
