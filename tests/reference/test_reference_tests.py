@@ -34,9 +34,10 @@ def get_kats(kats_dir):
         return id_str
 
     def xfailize(kat_path):
+        """Check for `.xfail` extension and apply appropriate mark."""
         return [pytest.mark.xfail] if kat_path.split(".")[-1] == "xfail" else []
 
-    # wrap paths in pytest.param with test ID
+    # wrap paths in pytest.param, applying test ID and marks
     params = [
         pytest.param(kat, id=idize(kat, base_path), marks=xfailize(kat)) for kat in kats
     ]
