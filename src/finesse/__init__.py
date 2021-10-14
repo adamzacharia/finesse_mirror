@@ -32,4 +32,4 @@ from .gaussian import BeamParam
 from .model import Model
 from .enums import SpatialType
 from .plotting import init as init_plotting
-from .script import syntax
+from .script import syntax, help_ as help

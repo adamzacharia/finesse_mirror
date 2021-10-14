@@ -243,7 +243,7 @@ hr,
 }
 
 .rst-content dl:not(.field-list).kat.command > dt,
-.rst-content dl:not(.field-list).kat.element > dt, 
+.rst-content dl:not(.field-list).kat.element > dt,
 .rst-content dl:not(.field-list).kat.analysis > dt,
 .rst-content dl:not(.field-list).std.option > dt {
     background: var(--kat-element-background) !important;
@@ -1085,7 +1085,7 @@ td > .line-block {
 
 /* remove some whitespace in element syntax */
 
-.rst-content dl.field-list > dt, 
+.rst-content dl.field-list > dt,
 .rst-content dl.footnote > dt {
     padding-left: 0 !important;
 }
@@ -1094,20 +1094,20 @@ td > .line-block {
     margin: 0 0 12px 16px;
 }
 
-.rst-content dl ol, 
-.rst-content dl p, 
-.rst-content dl table, 
+.rst-content dl ol,
+.rst-content dl p,
+.rst-content dl table,
 .rst-content dl ul {
     margin-bottom: 10px;
 }
 
 /* fixing color in index */
-.rst-content code.xref, 
+.rst-content code.xref,
 .rst-content tt.xref {
     color: var(--link-color);
 }
 
-a .rst-content code, 
+a .rst-content code,
 a .rst-content tt {
     color: var(--link-color);
 }
@@ -1121,7 +1121,7 @@ a .rst-content tt {
   line-height: normal;
   background: #f0f0f0 !important;
   color: #000000 !important;
-  border-top: solid 3px #ff6c03 !important; 
+  border-top: solid 3px #ff6c03 !important;
   padding: 6px;
   position: relative;
 }
@@ -1138,8 +1138,22 @@ a .rst-content tt {
   line-height: normal;
   background: #f0f0f0 !important;
   color: #000000 !important;
-  border-top: solid 3px #ff6c03 !important; 
+  border-top: solid 3px #ff6c03 !important;
   padding: 6px;
   position: relative;
 }
 */
+
+kbd {
+    background-color: #eee;
+    border-radius: 3px;
+    border: 1px solid #b4b4b4;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, .2), 0 2px 0 0 rgba(255, 255, 255, .7) inset;
+    color: #333;
+    display: inline-block;
+    font-size: .85em;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 4px;
+    white-space: nowrap;
+}
