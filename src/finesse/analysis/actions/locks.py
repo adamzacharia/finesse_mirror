@@ -1,12 +1,12 @@
 """Lock Actions."""
 
 import logging
-import warnings
 
 import numpy as np
 
 from ...solutions import BaseSolution
 from ...parameter import Parameter
+from ...env import warn
 from .random import Change
 from .base import Action, convert_str_to_parameter
 from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
@@ -89,7 +89,7 @@ class RunLocks(Action):
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
             else:
-                warnings.warn("Locks failed")
+                warn("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
         return sol
@@ -386,7 +386,7 @@ class RunLocksAdvanced(Action):
                 raise Exception("Locks failed: max iterations reached")
             else:
                 if not self.no_warning:
-                    warnings.warn("Locks failed")
+                    warn("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
         return sol

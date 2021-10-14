@@ -5,6 +5,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     KatState,
 )
@@ -81,6 +82,7 @@ def config_reset(ctx, option, value):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def config(ctx, paths, dump, table_format):

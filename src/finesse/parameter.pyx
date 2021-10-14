@@ -7,16 +7,16 @@ from copy import deepcopy
 import logging
 import numbers
 import weakref
-import warnings
 from collections import namedtuple
-from finesse.docscrape import ClassDoc
-from finesse.element import ModelElement
-from finesse.exceptions import (
+from .docscrape import ClassDoc
+from .element import ModelElement
+from .exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
-from finesse.warnings import ModelParameterSettingWarning
-from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
-from finesse.utilities import is_iterable
+from .env import warn
+from .warnings import  ModelParameterSettingWarning
+from .symbols import PYFUNCTION_MAP, Symbol, Resolving
+from .utilities import is_iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,7 +28,14 @@ allowed_datatypes = (int, float, bool, Enum, np.int64, np.float64, np.bool_)
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", (
-        "name", "description", "dtype", "dtype_cast", "units", "is_geometric", "changeable_during_simulation")
+        "name",
+        "description",
+        "dtype",
+        "dtype_cast",
+        "units",
+        "is_geometric",
+        "changeable_during_simulation"
+    )
 )
 
 
@@ -471,12 +478,12 @@ cdef class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                warnings.warn(
+                warn(
                     "Direct setting of %s.%s is not recommended. You should "
                     "use %s.%s to set this parameter.",
                     ModelParameterSettingWarning
                 )
-            #   warnings.warn(
+            #   warn(
             #         "Direct setting of %s.%s is not recommended. You should "
             #         "use %s.%s to set this parameter.",
             #         oname,
@@ -497,7 +504,7 @@ cdef class Parameter:
                     raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
-            warnings.warn(
+            warn(
                 f"{repr(self)}: setting `is_tunable` to False as new value is "
                 f"symbolic; is_tunable was previously True"
             )

@@ -1,7 +1,7 @@
 import logging
-import warnings
 
 from .style import use
+from ..env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -56,9 +56,7 @@ def init(mode="display", dpi=None, fmts=None):
                 try:
                     ipy.magic("matplotlib qt")
                 except KeyError:
-                    warnings.warn(
-                        "Could not set matplotlib backend. Tried inline and Qt."
-                    )
+                    warn("Could not set matplotlib backend. Tried inline and Qt.")
             finally:
                 set_matplotlib_formats(*fmts)
         except NameError:

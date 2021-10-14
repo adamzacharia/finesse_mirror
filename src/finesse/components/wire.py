@@ -1,13 +1,13 @@
 """Wire-type objects representing electrical connections between components."""
 
 import logging
-import warnings
 
 import numpy as np
 
 from .general import Connector, borrows_nodes
 from .node import NodeType, NodeDirection
 from .workspace import ConnectorWorkspace
+from ..env import warn
 from ..parameter import float_parameter
 
 LOGGER = logging.getLogger(__name__)
@@ -34,9 +34,7 @@ class Wire(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
-            warnings.warn(
-                "Can't construct a wire with only one port connected; ignoring ports."
-            )
+            warn("Can't construct a wire with only one port connected; ignoring ports.")
             portA = None
             portB = None
 
