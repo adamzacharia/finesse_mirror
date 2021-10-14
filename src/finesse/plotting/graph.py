@@ -16,7 +16,7 @@ def plot_graph(
     graphviz=False,
     **kwargs,
 ):
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if graphviz and not has_pygraphviz():
         raise ModuleNotFoundError(
@@ -299,7 +299,7 @@ def graphviz_draw(
     kat = finesse.ligo.make_aligo()
     finesse.plotting.graph.graphviz_draw(kat)
     """
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if not has_pygraphviz():
         raise ModuleNotFoundError("Requires pygraphviz and graphviz to be installed")

@@ -5,7 +5,6 @@ mathematical implementation shown in :ref:`camera_equations`.
 """
 
 import logging
-import warnings
 from abc import ABC
 import numbers
 
@@ -28,6 +27,7 @@ from .compute.camera import (
     FieldLineWorkspace,
     FieldPixelWorkspace,
 )
+from ..env import warn
 from ..parameter import float_parameter
 from ..utilities.misc import find_nearest, is_iterable
 
@@ -324,7 +324,7 @@ class ScanLine:
             self._x = np.linspace(xl, xu, npts, dtype=np.float64)
 
             if x is not None:
-                warnings.warn(
+                warn(
                     f"Ignoring x = {repr(x)} argument passed to ScanLine as xlim "
                     f"has been specified."
                 )
@@ -338,7 +338,7 @@ class ScanLine:
             self._y = np.linspace(yl, yu, npts, dtype=np.float64)
 
             if y is not None:
-                warnings.warn(
+                warn(
                     f"Ignoring y = {repr(y)} argument passed to ScanLine as ylim "
                     f"has been specified."
                 )

@@ -1,11 +1,11 @@
 """Functions for manipulating Higher Order Modes."""
 
 import logging
-import warnings
 import numbers
 
 import numpy as np
 
+from ..env import warn
 from ..exceptions import ContextualValueError
 
 
@@ -112,7 +112,7 @@ def make_modes(select=None, maxtem=None):
 
     else:
         if maxtem is not None:
-            warnings.warn(
+            warn(
                 "Ignoring maxtem argument given to make_modes as an iterable has "
                 "already been provided."
             )

@@ -2,13 +2,13 @@
 
 import enum
 import logging
-import warnings
 import weakref
 from collections import OrderedDict
 from copy import deepcopy
 
-import finesse
 from .gauss import Gauss
+from .. import components
+from ..env import warn
 from ..exceptions import ComponentNotConnected
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable
@@ -223,7 +223,7 @@ class Port(Freezable):
 
         Parameters
         ----------
-        predicate : callable(finesse.components.Node) -> bool
+        predicate : callable(components.Node) -> bool
             A callable that accepts a Node and returns a boolean value
 
         Examples
@@ -450,10 +450,10 @@ class Node:
                 if isinstance(
                     owner,
                     (
-                        finesse.components.Space,
-                        finesse.components.Wire,
-                        finesse.components.Joint,
-                        finesse.components.DegreeOfFreedom,
+                        components.Space,
+                        components.Wire,
+                        components.Joint,
+                        components.DegreeOfFreedom,
                     ),
                 ):
                     # self.__connection = edge_data["owner"]
@@ -635,7 +635,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            warnings.warn(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qx based on Gauss object entry."
             )
@@ -680,7 +680,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            warnings.warn(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qy based on Gauss object entry."
             )
@@ -725,7 +725,7 @@ class OpticalNode(Node):
                 edge_data = self._model.network.get_edge_data(*edge)
                 owner = edge_data["owner"]()
 
-                if isinstance(owner, finesse.components.Space):
+                if isinstance(owner, components.Space):
                     self.__space = weakref.ref(owner)
                     return owner
         except ComponentNotConnected:

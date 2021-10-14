@@ -233,7 +233,7 @@ def networkx_layouts():
 def graphviz_layouts():
     """Available graphviz graph plotting layouts."""
     import networkx
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     layouts = {}
 
