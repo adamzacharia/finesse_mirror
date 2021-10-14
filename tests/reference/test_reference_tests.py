@@ -42,13 +42,6 @@ def get_kats(kats_dir):
 def run_kat(kat_file):
     """Run a kat file and return the solution."""
 
-    # TODO: (jwp) Is this needed?
-    # skip ignored kats
-    ignored_kats = []
-    for file in ignored_kats:
-        if kat_file.endswith(file):
-            raise Exception("Ignoring file '%s'..." % kat_file)
-
     # parse the file
     try:
         model = finesse.Model()
