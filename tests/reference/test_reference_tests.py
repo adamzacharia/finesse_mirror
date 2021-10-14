@@ -14,7 +14,7 @@ def get_kats(kats_dir):
     # TODO: (jwp) assumes tests are relative to file location. Is there a better way to obtain this value?
     file_path = path.dirname(path.realpath(__file__))
     base_path = path.join(file_path, kats_dir)
-    kats = glob.glob(path.join(base_path, "**", "*.kat"), recursive=True)
+    kats = glob.glob(path.join(base_path, "**", "*.kat*"), recursive=True)
 
     def idize(kat_path, base_path):
         """Create ID by stringing together subdirectories.
@@ -33,8 +33,13 @@ def get_kats(kats_dir):
 
         return id_str
 
+    def xfailize(kat_path):
+        return [pytest.mark.xfail] if kat_path.split(".")[-1] == "xfail" else []
+
     # wrap paths in pytest.param with test ID
-    params = [pytest.param(kat, id=idize(kat, base_path)) for kat in kats]
+    params = [
+        pytest.param(kat, id=idize(kat, base_path), marks=xfailize(kat)) for kat in kats
+    ]
 
     return params
 
