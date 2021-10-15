@@ -299,7 +299,7 @@ class Model:
         if modes:
             pieces.append(
                 format_section(
-                    ngettext(len(self.homs), "%d optical mode", "%d optical modes"),
+                    ngettext(len(self.homs), "{n} optical mode", "{n} optical modes"),
                     format_bullet_list(self.homs),
                 )
             )
@@ -307,7 +307,7 @@ class Model:
         if components:
             pieces.append(
                 format_section(
-                    ngettext(len(self.components), "%d component", "%d components"),
+                    ngettext(len(self.components), "{n} component", "{n} components"),
                     format_bullet_list(self.components),
                 )
             )
@@ -315,7 +315,7 @@ class Model:
         if detectors:
             pieces.append(
                 format_section(
-                    ngettext(len(self.detectors), "%d detector", "%d detectors"),
+                    ngettext(len(self.detectors), "{n} detector", "{n} detectors"),
                     format_bullet_list(self.detectors),
                 )
             )
@@ -323,7 +323,7 @@ class Model:
         if cavities:
             pieces.append(
                 format_section(
-                    ngettext(len(self.cavities), "%d cavity", "%d cavities"),
+                    ngettext(len(self.cavities), "{n} cavity", "{n} cavities"),
                     format_bullet_list(self.cavities),
                 )
             )
@@ -331,7 +331,7 @@ class Model:
         if locks:
             pieces.append(
                 format_section(
-                    ngettext(len(self.locks), "%d locking loop", "%d locking loops"),
+                    ngettext(len(self.locks), "{n} locking loop", "{n} locking loops"),
                     format_bullet_list(self.locks),
                 )
             )
