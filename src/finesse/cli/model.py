@@ -9,6 +9,7 @@ from .util import (
     quiet_option,
     fancy_error_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     network_type_argument,
     graph_layout_argument,
@@ -28,6 +29,7 @@ from .util import (
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def run(
@@ -87,6 +89,7 @@ def run(
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy):
@@ -128,6 +131,7 @@ def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def path(ctx, input_file, from_, to, legacy):
@@ -152,6 +156,7 @@ def path(ctx, input_file, from_, to, legacy):
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def mismatches(ctx, input_file, direction, legacy):
@@ -208,6 +213,7 @@ def mismatches(ctx, input_file, direction, legacy):
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def trace(
@@ -284,6 +290,7 @@ def trace(
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def trace_animation(

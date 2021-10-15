@@ -1,10 +1,11 @@
 cimport cython
 
 import logging
-import warnings
 
 import numpy as np
 cimport numpy as np
+
+from ...env import warn
 
 
 cdef extern from "complex.h" nogil:
@@ -513,7 +514,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     )
 
                     if w/map_ws.dx < 10 or w/map_ws.dy < 10:
-                        warnings.warn(
+                        warn(
                             f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
                             f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
                         )

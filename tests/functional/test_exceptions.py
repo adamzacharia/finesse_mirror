@@ -1,5 +1,5 @@
 import pytest
-from finesse.environment import show_tracebacks
+from finesse.env import show_tracebacks
 from finesse.exceptions import FinesseException
 from ..util import escape_full
 

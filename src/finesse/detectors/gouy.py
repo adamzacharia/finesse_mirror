@@ -1,12 +1,12 @@
 """Accumulated Gouy phase detector."""
 
 import logging
-import warnings
 
 import numpy as np
 
 from .general import Detector
 from .compute.gaussian import GouyDetectorWorkspace
+from ..env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ class Gouy(Detector):
                 self.__spaces,
             )
         else:
-            warnings.warn(
+            warn(
                 f"Gouy detector {repr(self.name)} not using any spaces! This will "
                 f"always return values of zero in a simulation."
             )

@@ -1,7 +1,6 @@
 """Optical cavities with associated properties."""
 
 import logging
-import warnings
 from copy import deepcopy
 import math
 import cmath
@@ -12,6 +11,7 @@ import numpy as np
 from .node import OpticalNode, Port
 from ..config import config_instance
 from .. import components
+from ..env import warn
 from ..tracing.tree import TraceTree
 from ..cymath.math import sgn
 from ..constants import values as constants
@@ -1002,7 +1002,7 @@ class Cavity(TraceDependency):
             R1x, R1y = M1.Rcx.value, M1.Rcy.value
             R2x, R2y = M2.Rcx.value, M1.Rcy.value
             if sgn(R1x) == sgn(R2x) and sgn(R1y) == sgn(R2y) and not self.is_stable:
-                warnings.warn(
+                warn(
                     f"the signs of the radii of curvature of mirrors {repr(M1.name)} "
                     f"and {repr(M2.name)} in the unstable Fabry-Perot cavity "
                     f"{repr(self.name)} are equal"
