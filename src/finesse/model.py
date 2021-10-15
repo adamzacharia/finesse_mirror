@@ -1887,7 +1887,7 @@ class Model:
 
         Parameters
         ----------
-        path : str or :py:class:`io.FileIO`
+        path : str, :class:`pathlib.Path`, or file-like
             The path or file object to read kat script from. If an open file object is
             passed, it will be read from and left open. If a path is passed, it will be
             opened, read from, then closed.
@@ -1933,7 +1933,7 @@ class Model:
 
         Parameters
         ----------
-        path : str or :py:class:`io.FileIO`
+        path : str, :class:`pathlib.Path`, or file-like
             The path or file object to read kat script from. If an open file object is
             passed, it will be read from and left open. If a path is passed, it will be
             opened, read from, then closed.
@@ -1965,7 +1965,7 @@ class Model:
 
         Parameters
         ----------
-        path : str or :py:class:`io.FileIO`
+        path : str, :class:`pathlib.Path`, or file-like
             The path or file object to write kat script to. If an open file object is
             passed, it will be written to and left open. If a path is passed, it will be
             opened, written to, then closed.
