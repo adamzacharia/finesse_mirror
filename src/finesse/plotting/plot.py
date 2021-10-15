@@ -768,8 +768,7 @@ class Plotter:
                 if not self.out.axes:
                     warnings.warn(
                         f"No x-axes have been defined, unable to plot the "
-                        f"outputs of any detectors of type {repr(det_type)}",
-                        det_type,
+                        f"outputs of any detectors of type {repr(det_type)}"
                     )
                     continue
 
