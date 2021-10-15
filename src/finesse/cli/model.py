@@ -31,7 +31,11 @@ from .util import (
 @log_exclude_option
 @click.pass_context
 def run(
-    ctx, input_file, plot, trace, legacy,
+    ctx,
+    input_file,
+    plot,
+    trace,
+    legacy,
 ):
     """Run a Finesse script."""
     state = ctx.ensure_object(KatState)
@@ -57,7 +61,7 @@ def run(
         state.print("Solution:", fg="green", bold=True)
         state.print(solution, indent=1)
 
-        if plot:
+        if hasattr(solution, "plot") and plot:
             from .. import configure
 
             configure(plotting=True)
@@ -111,10 +115,13 @@ def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @legacy_option
 @verbose_option
@@ -163,10 +170,13 @@ def mismatches(ctx, input_file, direction, legacy):
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @click.option(
     "--symbolic",
@@ -231,10 +241,13 @@ def trace(
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @click.option(
     "-p",

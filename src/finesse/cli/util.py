@@ -182,7 +182,7 @@ plot_option = click.option(
     "--plot/--no-plot",
     default=True,
     show_default=True,
-    help="Display results as figure.",
+    help="Display results as figure (if possible).",
 )
 trace_option = click.option(
     "--trace/--no-trace",
