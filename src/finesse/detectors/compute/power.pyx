@@ -356,7 +356,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
                 )
         # depeding on what the phase value is determines whether we
         # are doing a real or complex demodulation
-        if phase is None or self.is_phase_changing or phase.value is not None:
+        if self.is_phase_changing or (phase is not None and phase.value is not None):
             # We might change from None to some actual value
             self.output_real = True
             self.oinfo._set_dtype(np.float64)
@@ -634,7 +634,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
                 )
             self.is_audio_mixing = check_is_fsig(self, f2)
-        if phase2 is None or self.is_phase2_changing or phase2.value is not None:
+        if self.is_phase2_changing or (phase2 is not None and phase2.value is not None):
             # We might change from None to some actual value
             self.output_real = True
             oinfo._set_dtype(np.float64)

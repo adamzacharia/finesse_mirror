@@ -1,17 +1,17 @@
 
 import logging
-import warnings
 
 cimport cython
-import finesse.constants
-from finesse.cmatrix import SubCCSView
-from finesse.cmatrix cimport SubCCSView
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.workspace import Connections
-from finesse.cymath cimport complex_t
-from finesse.components import Connector, NodeType, NodeDirection
-from finesse.parameter import float_parameter, info_parameter, bool_parameter
-from finesse.components.general import DOFDefinition
+from .. import constants
+from ..env import warn
+from ..cmatrix import SubCCSView
+from ..cmatrix cimport SubCCSView
+from ..components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from ..components.workspace import Connections
+from ..cymath cimport complex_t
+from ..components import Connector, NodeType, NodeDirection
+from ..parameter import float_parameter, info_parameter, bool_parameter
+from ..components.general import DOFDefinition
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -183,7 +183,7 @@ class Joint(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, connections=None):
         if (portA is None) != (portB is None):
-            warnings.warn(
+            warn(
                 "Can't construct a joint with only one port connected; ignoring ports."
             )
             portA = None

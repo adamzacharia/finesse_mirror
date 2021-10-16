@@ -1,3 +1,6 @@
+"""Finesse-specific warnings."""
+
+
 class FinesseWarning(Warning):
     """A generic warning thrown by Finesse."""
 

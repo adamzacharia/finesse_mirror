@@ -7,7 +7,6 @@ Sean Leavey <sean.leavey@ligo.org>
 """
 
 import logging
-import warnings
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
@@ -22,6 +21,7 @@ from networkx import (
 import numpy as np
 from ..warnings import KeywordUsedWarning
 from .. import Model
+from ..env import warn
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
 from ..exceptions import (
@@ -390,7 +390,7 @@ class KatCompiler:
                             [[name_token]],
                         )
                     elif name in self.spec.keywords:
-                        warnings.warn(
+                        warn(
                             f"element name {repr(name)} (line {name_token.lineno}) is "
                             f"also the name of a keyword, which may lead to confusion",
                             KeywordUsedWarning,

@@ -8,7 +8,6 @@ for details and examples.
 """
 
 import logging
-import warnings
 
 import numpy as np
 
@@ -16,6 +15,7 @@ from ..components import Cavity
 from ..components.general import InteractionType
 from ..gaussian import BeamParam
 from ..paths import OpticalPath
+from ..env import warn
 from ..tracing.tree import TraceTree
 from ..solutions import (
     ABCDSolution,
@@ -171,7 +171,7 @@ def acc_gouy(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        warnings.warn(
+        warn(
             f"In acc_gouy:\n"
             f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
             f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
@@ -256,7 +256,7 @@ def propagate_beam(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        warnings.warn(
+        warn(
             f"In propagate_beam:\n"
             f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
             f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
