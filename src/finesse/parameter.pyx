@@ -8,7 +8,7 @@ import logging
 import numbers
 import weakref
 from collections import namedtuple
-from .docscrape import ClassDoc
+from finesse_numpydoc import ClassDoc
 from .element import ModelElement
 from .exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
