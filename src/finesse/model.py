@@ -1397,15 +1397,15 @@ class Model:
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
             yield
+        except Exception as ex:
+            raise ex
+        finally:
             # Reset the values on exit
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
                 for p in params:
                     if p.value != initial_values[p]:
                         p.value = initial_values[p]
-        except Exception as ex:
-            raise ex
-        finally:
             self.__lock_model_change = False
 
     @locked_when_built
