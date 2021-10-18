@@ -3,8 +3,9 @@
 from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
+import numpy as np
 from ..utilities import graph_layouts, option_list
-from ..utilities.graph import remove_orphans
+from ..utilities.graph import remove_orphans, copy_graph, default_key
 from .tools import _in_ipython
 
 
@@ -240,7 +241,7 @@ def plot_graphviz(network, layout):
 
     view_pygraphviz(network, prog=gvlayout)
 
-def graphviz_draw(model=None, network=None, draw_labels=True, angle=0, overlap=True, ratio=0.45, edge_len=1.0, size=(13, 7), pad=(0.5, 0.5), format='svg', maxiter=500, layout='neato', mode='sgd'):
+def graphviz_draw(model=None, network=None, draw_orphans=False, draw_labels=True, angle=0, overlap=True, scale=1.0, ratio=None, size=(13, 7), pad=(1.0, 1.0), format='svg', layout='neato', ipython_display=True, graph_attrs=dict(), node_attrs=dict(), edge_attrs=dict(), out_keys=None, **kwargs):
     """This should get merged with plot_graphviz at some point.
     
     Draws a |graphviz| figure using |neato| layout.
@@ -268,6 +269,10 @@ def graphviz_draw(model=None, network=None, draw_labels=True, angle=0, overlap=T
     The svg format sometimes crops the image too hard, which results in clipped
     nodes or edges, if that happens increase the |pad| graph_attr or use the
     |png| format.
+
+    The |scale| graphviz parameter only seems to work for neato layouts.
+    The |ratio| graphviz parameter seems to override any manual edge positioning.
+    Instead we manually calculate new positions based on |scale| and |ratio|.
     
     Example
     ----------
@@ -286,44 +291,88 @@ def graphviz_draw(model=None, network=None, draw_labels=True, angle=0, overlap=T
     if network is None:
         network = model.optical_network
     
-    G = remove_orphans(network, inplace=False)
+    if not draw_orphans:
+        G = remove_orphans(network, inplace=False)
+    else:
+        G = copy_graph(network)
     A = nx.drawing.nx_agraph.to_agraph(G)
     
     # remove unnecessary metadata from DOT file
     for node in A.nodes():
         for k in node.attr.keys():
-            node.attr[k] = ''
+            node.attr.clear()
     for edge in A.edges():
         for k in edge.attr.keys():
-            edge.attr[k] = ''
+            edge.attr.clear()
             
-    A.graph_attr['mode'] = mode
-    A.graph_attr['maxiter'] = maxiter
+    A.graph_attr['mode'] = kwargs.pop('mode', 'sgd')
+    A.graph_attr['maxiter'] = kwargs.pop('maxiter', 300)
     A.graph_attr['size'] = f'{size[0]},{size[1]}'
     A.graph_attr['pad'] = f'{pad[0]},{pad[1]}'
     A.graph_attr['normalize'] = angle
     A.graph_attr['overlap'] = overlap
-    A.edge_attr['len'] = edge_len
+
+    # the first attributes applied propagate to the rest of the nodes/edges
+    A.node_attr.update(**node_attrs)
+    A.edge_attr.update(**edge_attrs)
+
+    A.node_attr['style'] = kwargs.pop('style', 'filled')
             
     if draw_labels:
-        A.node_attr['shape'] = 'oval'
-        A.graph_attr['ratio'] = ratio
+        if ratio is None: ratio = 1.4
+        for n in A.nodes():
+            n.attr['shape'] = default_key(kwargs, 'shape', 'oval')
+            n.attr['style'] = default_key(kwargs, 'style', 'filled')
     else:
-        A.node_attr['shape'] = 'circle'
-        A.node_attr['style'] = 'filled'
-        A.node_attr['label'] = ' '
+        if ratio is None: ratio = 1.0
+        A.node_attr['shape'] = kwargs.pop('shape', 'circle')
+        A.node_attr['label'] = kwargs.pop('label', ' ')
 
-    byt = A.draw(format=format, prog=layout)
+    # apply remaining graphviz attributes (overides already existing ones)
+    A.graph_attr.update(**graph_attrs)
 
-    if _in_ipython():
-        from IPython.display import Image, SVG
-        if format == 'svg':
-            out = SVG(byt)
-        elif format in ['png']:
-            out = Image(byt)
+    if layout is not None:
+        A.layout(layout) # DOT file now has node and edge positions
+
+        # hack for scale attribute not working in fdp and sfdp layouts
+        # https://gitlab.com/graphviz/graphviz/-/issues/2129
+        for n in A.nodes():
+            new_pos = np.array(n.attr['pos'].split(','), dtype=float) * scale
+            new_pos[0] *= np.sqrt(ratio)
+            new_pos[1] /= np.sqrt(ratio)
+            n.attr['pos'] = f'{new_pos[0]},{new_pos[1]}'
+        for e in A.edges():
+            # remove existing edge position to force them to be automatic
+            e.attr.pop('pos')
+
+        # manually force node attributes
+        for n in A.nodes():
+            if (_ := default_key(kwargs, 'node_margin', None)) is not None:
+                n.attr['margin'] = _
+            if (_ := default_key(kwargs, 'node_width', None)) is not None:
+                n.attr['width'] = _
+            if (_ := default_key(kwargs, 'node_height', None)) is not None:
+                n.attr['height'] = _
+
+        byt = A.draw(format=format)
+
+        if ipython_display:
+            from IPython.display import Image, SVG
+            if format == 'svg':
+                disp = SVG(byt)
+            elif format in ['png', 'bmp', 'jpg', 'jpeg']:
+                disp = Image(byt)
+            else:
+                raise ValueError(f'unknown {format=}')
+            out = disp
         else:
-            raise ValueError(f'unknown {format=}')
-    else:
-        out = byt
-    # TODO add option to write to file
+            out = byt
+        # TODO add option to write to file
+
+    if out_keys is not None:
+        out_dict = {}
+        for key in out_keys:
+            out_dict[key] = locals().pop(key, None)
+        out = out_dict
+    
     return out
