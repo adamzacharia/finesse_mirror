@@ -12,6 +12,7 @@ beam tracing library provides.
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport is_abcd_changing
 from finesse.tracing.tree cimport is_surface_refl
+from finesse.components.node import NodeDirection
 
 from itertools import chain
 import logging
@@ -783,7 +784,7 @@ cdef class TraceForest:
 
     ### Changing geometric parameter forest algorithms ###
 
-    cdef TraceForest make_changing_forest(self):
+    cpdef TraceForest make_changing_forest(self):
         """Constructs a new TraceForest from this forest, consisting
         of only the trees which will have changing beam parameters.
 
@@ -970,12 +971,17 @@ cdef class TraceForest:
         for otree_idx in range(self.forest.size):
             tree = self.forest[otree_idx]
 
-            # Get the final *input* nodes at the end of the tree, across all branches
-            last_nodes = tree.get_last_input_nodes()
-            # Need to also add the reverse node of the tree if it's a source
-            # tree so that intersections are checked in the other propagation
-            if tree.is_source and tree.node.opposite not in last_nodes:
-                last_nodes.append(tree.node.opposite)
+            # An internal cavity trace can have intersection couplings
+            # from any input node in the cavity path
+            if tree.is_source and tree.dep_type == DependencyType.CAVITY:
+                last_nodes = [n for n in tree.get_all_nodes() if n.is_input]
+            else:
+                # Get the final *input* nodes at the end of the tree, across all branches
+                last_nodes = tree.get_last_input_nodes()
+                # Need to also add the reverse node of the tree if it's a source
+                # tree so that intersections are checked in the other propagation
+                if tree.is_source and tree.node.opposite not in last_nodes:
+                    last_nodes.append(tree.node.opposite)
 
             for node in last_nodes:
                 # Obtain the successor nodes of this (if any) from the network
@@ -1073,6 +1079,55 @@ cdef class TraceForest:
                 couplings.extend(tree.get_mirror_reflection_couplings())
 
         return tuple(set(couplings))
+
+    def get_nodes_with_changing_q(self):
+        """For a given TraceForest this method will determine which optical nodes in a
+        model will have a changing complex beam parameter.
+
+        This relies on element Parameters having their ``is_tunable`` or ``is_changing``
+        being set as ``True``. In such cases the Model will construct a simulation where
+        the calculations dependent on these parameters will be recomputed at multiple
+        steps.
+
+        Returns
+        -------
+        q_changing_nodes : set{OpticalNode}
+            Set of of OpticalNodes which will have a changing complex beam parameter
+            during a simulation.
+        """
+        model = self.model
+        q_changing_nodes = set()
+        # 1) Get changing geometric parameters
+        changing_geometric = [p for el in model.elements.values() for p in el.parameters if p.is_geometric and p.is_changing]
+        # 2) Get elements with changing geometric parameters
+        changing_geometric_elements = {p.owner for p in changing_geometric}
+        # 3) Can't tell yet which changing geometric parameter will affect which
+        #    coupling, so grab all output nodes which might carry new q away
+        output_nodes = [n for el in changing_geometric_elements for n in el.optical_nodes if n.direction == NodeDirection.OUTPUT]
+        if len(output_nodes) == 0:
+            return q_changing_nodes
+
+        # 4) Are any nodes in a cavity trace? If so they will propgate to other intersecting tree
+        affected_cavities = {tree.dependency for n in output_nodes for tree in model.trace_forest.internal_cavity_trees if tree.contains(n)}
+
+        if len(affected_cavities) == 0:
+            # Changing nodes are not part of a cavity, but can still have
+            # downstream affects.
+            # For each node, find the downstream tree to see which nodes it will effect
+            output_trees = tuple(model.trace_forest.find_tree_from_node(n) for n in output_nodes)
+            if len(output_trees) > 0:
+                # Merge all the nodes into one unique set
+                q_changing_nodes = set.union(*(t.get_all_nodes() for t in output_trees))
+        else:
+            # otherwise get all the nodes in each of the cavities being affected
+            q_changing_nodes = set.union(*(tree.get_all_nodes() for tree in chain.from_iterable(model.trace_forest.trees_of_dependency(c) for c in affected_cavities)))
+
+        if model.trace_forest.symmetric and len(q_changing_nodes) > 0:
+            # If it's symmetric tracing we need to make
+            # sure pairs of nodes are marked
+            q_changing_nodes = set.union(q_changing_nodes, {n.opposite for n in q_changing_nodes})
+
+        return q_changing_nodes
 
     ### Drawing ###
 

@@ -1,18 +1,22 @@
 cimport cython
 import numpy as np
 cimport numpy as np
+import textwrap
 from enum import Enum
 from copy import deepcopy
 import logging
 import numbers
 import weakref
 from collections import namedtuple
-from finesse.element import ModelElement
-from finesse.exceptions import (
+
+from .element import ModelElement
+from .exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
-from finesse.symbols import PYFUNCTION_MAP, Symbol, Resolving
-from finesse.utilities import is_iterable
+from .env import warn
+from .warnings import  ModelParameterSettingWarning
+from .symbols import PYFUNCTION_MAP, Symbol, Resolving
+from .utilities import is_iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -24,7 +28,14 @@ allowed_datatypes = (int, float, bool, Enum, np.int64, np.float64, np.bool_)
 # struct for storing float_parameter information on each element
 ParameterInfo = namedtuple(
     "ParameterInfo", (
-        "name", "description", "dtype", "dtype_cast", "units", "is_geometric", "changeable_during_simulation")
+        "name",
+        "description",
+        "dtype",
+        "dtype_cast",
+        "units",
+        "is_geometric",
+        "changeable_during_simulation"
+    )
 )
 
 
@@ -132,6 +143,22 @@ class ParameterRef(Symbol):
 
 
 cdef class Parameter:
+
+    # __doc__ can't be changed in a cdef, but we can override the property
+    # so that when the `help` is used
+    @property
+    def __doc__(self):
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            doc = ClassDoc(type(self.__component()))
+            bkp = '\n'
+            for p in doc['Parameters']:
+                if p.name == self.name:
+                    return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            return None
+
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
         self.__value = None
@@ -456,14 +483,19 @@ cdef class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                LOGGER.warning(
+                warn(
                     "Direct setting of %s.%s is not recommended. You should "
                     "use %s.%s to set this parameter.",
-                    oname,
-                    self.name,
-                    oname,
-                    handle.__name__,
+                    ModelParameterSettingWarning
                 )
+            #   warn(
+            #         "Direct setting of %s.%s is not recommended. You should "
+            #         "use %s.%s to set this parameter.",
+            #         oname,
+            #         self.name,
+            #         oname,
+            #         handle.__name__,
+            #     )
 
         if self.locked:
             if self.state == ParameterState.Symbolic:
@@ -477,9 +509,9 @@ cdef class Parameter:
                     raise ModelParameterSelfReferenceError(value, self)
 
         if self.__is_tunable and self.state == ParameterState.Symbolic:
-            LOGGER.warning(
-                f"{repr(self)}: Setting `is_tunable` to False as new "
-                "value is symbolic, is_tunable was previously True."
+            warn(
+                f"{repr(self)}: setting `is_tunable` to False as new value is "
+                f"symbolic; is_tunable was previously True"
             )
             self.__is_tunable = False
 
@@ -754,7 +786,7 @@ class parameterproperty(property):
 
     def __init__(self, fget, fset, flocked, doc=None):
         super().__init__(fget, fset, doc=doc)
-
+        self.__doc__ = doc
         self.fget.__doc__ = ":getter: " + doc
         self.fset.__doc__ = ":setter: " + doc
         self.flocked = flocked
@@ -876,11 +908,23 @@ cdef object model_parameter(
         st = lambda x: getattr(x, setter)
 
     def func(cls):
+        doc = description # use short description if no doc can be found
+        try:
+            # TODO : numpydoc needs to be changed to use something less heavy on requirements
+            from numpydoc.docscrape import ClassDoc
+            cdoc = ClassDoc(cls)
+            bkp = '\n'
+            for p in cdoc['Parameters']:
+                if p.name == name:
+                    doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
+        except ImportError as ex:
+            pass
+
         p = parameterproperty(
             lambda x: getattr(x, f"__param_{name}"),
             lambda x, v: getattr(x, f"__param_{name}")._set(v),
             lambda x: getattr(x, f"__param_{name}").locked,
-            doc=description
+            doc=doc
         )
         cls._param_dict[cls].append(
             ParameterInfo(

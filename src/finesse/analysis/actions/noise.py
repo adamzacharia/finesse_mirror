@@ -1,13 +1,15 @@
 """Actions to compute noise projections and budgets."""
 
+import logging
+from collections import defaultdict
+
+import numpy as np
+
+from ...env import warn
 from ...detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 from ...solutions import BaseSolution
 from .base import Action
 from .lti import FrequencyResponse
-
-from collections import defaultdict
-import numpy as np
-import logging
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +36,7 @@ class NoiseProjectionSolution(BaseSolution):
             ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
             ax.set_ylim(*rng)
         else:
-            LOGGER.warning("No noise data to plot in this solution")
+            warn("No noise data to plot in this solution")
 
         ax.set_ylabel(
             f"ASD [{output_node if not self.scaling else self.scaling}/$\\sqrt{{\\mathrm{{Hz}}}}$]"

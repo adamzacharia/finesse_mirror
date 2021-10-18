@@ -1,7 +1,7 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
 import abc
-from .environment import traceback_handler_instance
+from .env import traceback_handler_instance
 
 
 class FinesseException(Exception):
@@ -9,7 +9,7 @@ class FinesseException(Exception):
 
     This identifies whether the current session is interactive or not, and consequently
     sets the level of verbosity. This can be overridden by calling
-    :func:`~finesse.environment.show_tracebacks` with ``True``.
+    :func:`~finesse.env.show_tracebacks` with ``True``.
     """
 
     def __init__(self, message, **kwargs):

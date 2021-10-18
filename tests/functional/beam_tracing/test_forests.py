@@ -4,7 +4,6 @@ These form the core of all beam tracing code so simply testing that these are st
 correctly is enough to check beam tracing itself in most cases.
 """
 
-import logging
 import pytest
 from finesse.tracing.tree import TraceTree
 from finesse.exceptions import BeamTraceException
@@ -331,7 +330,7 @@ def test_fp_gausses_both_nodes_of_port_raises(model, fp_cavity_script):
         model.beam_trace()
 
 
-def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, caplog):
+def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script):
     """Check forest structure for simple FP cavity file with Gauss object, positioned at
     Laser output, as dependency and an unstable cavity."""
     model.parse(fp_cavity_script)
@@ -343,10 +342,8 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script, c
     """
     )
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.warns(UserWarning, match=r"The cavities \['FP'\] are unstable"):
         model.beam_trace()
-
-        assert "The cavities ['FP'] are unstable" in caplog.text
 
     gauss_tree = TraceTree.from_node(
         model.L0.p1.o,

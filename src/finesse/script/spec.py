@@ -635,6 +635,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig"),
         ## Utilities.
         _make_analysis(actions.Debug, "debug"),
+        _make_analysis(actions.debug.SaveMatrix, "save_matrix"),
         _make_analysis(actions.Plot, "plot"),
         _make_analysis(actions.Printer, "print"),
         _make_analysis(actions.RunLocks, "run_locks"),

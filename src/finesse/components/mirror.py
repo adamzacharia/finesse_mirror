@@ -383,14 +383,12 @@ class Mirror(Surface):
 
             _, is_changing = self._eval_parameters()
 
-            misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
             carrier_refill = (
                 sim.is_component_in_mismatch_couplings(self)
-                or (misaligned and self in sim.trace_forest)
+                or self in sim.trace_forest
                 or sim.carrier.any_frequencies_changing
                 or len(is_changing)
             )
-
             ws = MirrorWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)

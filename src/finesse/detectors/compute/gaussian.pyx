@@ -44,7 +44,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
         else:
             self.q = &self.sim.trace[n_id].qy
 
-        self.is_changing = self.sim.trace[n_id].is_changing
+        self.is_changing = not self.sim.trace[n_id].is_fixed
 
         self.detecting = owner.detecting
         if self.detecting == BeamProperty.Q:
@@ -202,7 +202,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
             self.q = &self.sim.trace[n_id].qy
             self.is_stable = &cav_ws.is_stable_y
 
-        self.is_changing = self.sim.trace[n_id].is_changing
+        self.is_changing = not self.sim.trace[n_id].is_fixed
 
         if self.detecting == CavityProperty.EIGENMODE:
             self.compute_func = NULL
@@ -277,7 +277,7 @@ astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
 cdef c_astig_detector_output(DetectorWorkspace dws):
     cdef AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
 
-    if not ws.q.is_changing:
+    if ws.q.is_fixed:
         return ws.initial
 
     return 1.0 - bp_overlap(&ws.q.qx, &ws.q.qy)

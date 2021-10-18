@@ -3,15 +3,15 @@
 import enum
 import logging
 import weakref
-
-import finesse
-
 from collections import OrderedDict
 from copy import deepcopy
-from finesse.exceptions import ComponentNotConnected
-from finesse.freeze import Freezable
+
 from .gauss import Gauss
-from finesse.utilities import check_name, is_iterable
+from .. import components
+from ..env import warn
+from ..exceptions import ComponentNotConnected
+from ..freeze import Freezable
+from ..utilities import check_name, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -44,7 +44,6 @@ class NodeDirection(enum.Enum):
 
     INPUT = 0
     OUTPUT = 1
-    BIDIRECTIONAL = 2
 
 
 class Port(Freezable):
@@ -102,10 +101,10 @@ class Port(Freezable):
                         "Node direction must be specified for optical nodes"
                     )
                 node = OpticalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self, direction, **kwargs)
+            elif (
+                self.__type == NodeType.MECHANICAL or self.__type == NodeType.ELECTRICAL
+            ):
+                node = SignalNode(name, self, direction, self.__type, **kwargs)
             else:
                 raise Exception("Unexpected node type")
 
@@ -223,7 +222,7 @@ class Port(Freezable):
 
         Parameters
         ----------
-        predicate : callable(finesse.components.Node) -> bool
+        predicate : callable(components.Node) -> bool
             A callable that accepts a Node and returns a boolean value
 
         Examples
@@ -439,8 +438,6 @@ class Node:
                 edges = self._model.network.in_edges(self.full_name)
             elif self.direction == NodeDirection.OUTPUT:
                 edges = self._model.network.out_edges(self.full_name)
-            elif self.direction == NodeDirection.BIDIRECTIONAL:
-                raise NotImplementedError()
             else:
                 raise NotImplementedError(f"{self}, {self.direction}")
 
@@ -450,10 +447,10 @@ class Node:
                 if isinstance(
                     owner,
                     (
-                        finesse.components.Space,
-                        finesse.components.Wire,
-                        finesse.components.Joint,
-                        finesse.components.DegreeOfFreedom,
+                        components.Space,
+                        components.Wire,
+                        components.Joint,
+                        components.DegreeOfFreedom,
                     ),
                 ):
                     # self.__connection = edge_data["owner"]
@@ -464,8 +461,10 @@ class Node:
         return None
 
 
-class MechanicalNode(Node):
-    """Represents a specific mechanical degree of freedom of a component.
+class SignalNode(Node):
+    """Represents a specific small signal degree of freedom. A signal is some small AC
+    oscillation in some property, such as longitudinal motion, voltage, laser amplitude,
+    etc.
 
     Parameters
     ----------
@@ -479,42 +478,8 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.MECHANICAL, direction)
-        self.__frequencies = None
-        self.__num_frequencies = 1
-
-    @property
-    def num_frequencies(self):
-        return self.__num_frequencies
-
-    @property
-    def frequencies(self):
-        if self.__frequencies is None:
-            return (self.component._model.fsig.f.ref,)
-        else:
-            return self.__frequencies
-
-    @frequencies.setter
-    def frequencies(self, value):
-        self.__frequencies = value
-        self.__num_frequencies = len(value)
-
-
-class ElectricalNode(Node):
-    """Represents a specific electrical degree of freedom of a component.
-
-    Parameters
-    ----------
-    name : str
-        Name of the mechanical motion.
-
-    port : :class:`.Port`
-        The port that this node belongs to.
-    """
-
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.ELECTRICAL, direction)
+    def __init__(self, name, port, direction, node_type):
+        super().__init__(name, port, node_type, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
 
@@ -635,7 +600,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qx based on Gauss object entry."
             )
@@ -680,7 +645,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qy based on Gauss object entry."
             )
@@ -725,7 +690,7 @@ class OpticalNode(Node):
                 edge_data = self._model.network.get_edge_data(*edge)
                 owner = edge_data["owner"]()
 
-                if isinstance(owner, finesse.components.Space):
+                if isinstance(owner, components.Space):
                     self.__space = weakref.ref(owner)
                     return owner
         except ComponentNotConnected:

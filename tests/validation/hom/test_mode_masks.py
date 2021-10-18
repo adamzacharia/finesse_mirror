@@ -1,8 +1,8 @@
 """Tests for mode masks on detectors."""
 
-import logging
 import numpy as np
 import pytest
+
 from finesse import Model
 from finesse.analysis import noxaxis
 from finesse.utilities.homs import make_modes, remove_modes
@@ -263,7 +263,7 @@ def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
         noxaxis(IFO)
 
 
-def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model, caplog):
+def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model):
     """Test that applying mask to the mode that an amplitude detector is detecting logs
     a warning and outputs complex zero."""
     IFO = fp_cavity_model
@@ -273,17 +273,15 @@ def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model, caplo
 
     IFO.ad00.mask = ["00"]
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.warns(
+        UserWarning, match=r"This will always return values of complex zero"
+    ):
         out = noxaxis(IFO)
-
-        assert "This will always return values of complex zero" in caplog.text
 
     assert out["ad00"] == complex(0, 0)
 
 
-def test_masking_ad_single_field_mode_not_detected_logs_warning(
-    fp_cavity_model: Model, caplog
-):
+def test_masking_ad_single_field_mode_not_detected_logs_warning(fp_cavity_model: Model):
     """Test that applying mask to the mode that an amplitude detector is not detecting
     logs a warning."""
     IFO = fp_cavity_model
@@ -293,10 +291,8 @@ def test_masking_ad_single_field_mode_not_detected_logs_warning(
 
     IFO.ad00.mask = ["01"]
 
-    with caplog.at_level(logging.WARNING):
+    with pytest.warns(UserWarning, match=r"Mask applied to 'ad00' has no effect"):
         noxaxis(IFO)
-
-        assert "Mask applied to ad00 has no effect" in caplog.text
 
 
 # TODO (sjr) Above covers masks on pd0, CCD, ad single field. Need to

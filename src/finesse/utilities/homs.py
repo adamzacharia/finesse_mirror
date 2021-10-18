@@ -5,6 +5,7 @@ import numbers
 
 import numpy as np
 
+from ..env import warn
 from ..exceptions import ContextualValueError
 
 
@@ -111,9 +112,9 @@ def make_modes(select=None, maxtem=None):
 
     else:
         if maxtem is not None:
-            LOGGER.warning(
-                "Ignoring maxtem argument given to make_modes as "
-                "an iterable has already been provided."
+            warn(
+                "Ignoring maxtem argument given to make_modes as an iterable has "
+                "already been provided."
             )
 
         modes = np.zeros(len(select), dtype=(np.intc, 2))

@@ -257,6 +257,9 @@ cdef class CCSMatrix:
             _Column col
             _SubMatrix sm
 
+        if self.num_eqs == 0:
+            raise RuntimeError("Sparse matrix has no equations to solve")
+
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order
             # ddb: This sort takes up about half the time of this method
@@ -271,8 +274,6 @@ cdef class CCSMatrix:
                     nnz += col.size
                 else:
                     raise Exception("Unhandled")
-
-        assert(self.num_eqs > 0)
 
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)

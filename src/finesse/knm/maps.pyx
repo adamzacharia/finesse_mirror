@@ -4,25 +4,24 @@ from libc.string cimport memcpy, memset
 import numpy as np
 cimport numpy as np
 import cython
+
 from .integrators import (
     outer_conj_product,
     outer_conj_product_2,
     compute_map_scattering_coeffs_riemann_optimised,
 )
-
-from finesse import BeamParam
-from finesse.utilities.maps import (
+from .. import BeamParam
+from ..env import warn
+from ..utilities.maps import (
     overlap_curvature_coefficients,
     overlap_tilt_coefficients
 )
-
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
 from ..cymath.complex cimport complex_t
-from finesse.cymath.gaussbeam cimport bp_beamsize
+from ..cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
-import warnings
 
 
 cdef class Map:
@@ -212,7 +211,7 @@ cdef class Map:
             Removed linear terms
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
-            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+            warn("Spot size/dx is low, increase map resolution or spot size")
 
         x = np.asarray(self.x)
         y = np.asarray(self.y)
@@ -224,7 +223,7 @@ cdef class Map:
         return yaw, pitch
 
     def get_quadratic_terms(self, spot_size: float):
-        """
+        r"""
         Returns the spot weighted x and y quadratic terms from the OPD
         map data. For a surface `z` this
         is:
@@ -255,7 +254,7 @@ cdef class Map:
             Quadratic terms in x and y
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
-            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+            warn("Spot size/dx is low, increase map resolution or spot size")
 
         x = np.asarray(self.x)
         y = np.asarray(self.y)
@@ -275,11 +274,12 @@ cdef class Map:
             spot size to use for weighting during curvature removal
         mode : str
             Different options for curvatures removal are available
-                * "average" : removes average of x and y curvatures
-                * "astigmatic" : removes astigmatic x and y curvatures
+
+            * "average" : removes average of x and y curvatures
+            * "astigmatic" : removes astigmatic x and y curvatures
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
-            warnings.warn("Spot size/dx is low, increase map resolution or spot size")
+            warn("Spot size/dx is low, increase map resolution or spot size")
 
         x = np.asarray(self.x)
         y = np.asarray(self.y)
@@ -299,7 +299,7 @@ cdef class Map:
         disp -= (a * X**2 + b * Y**2)
 
     def get_z(self, double k, double phase_factor, model=None):
-        """
+        r"""
         Calculates the 2D complex-valued array combining both the amplitude
         and OPD data stored in this map. This returned value is the 2D
         data that is integrated over to computed higher order mode scattering
@@ -328,12 +328,11 @@ cdef class Map:
         The phase definition used here for converting OPD to phase is
 
         .. math::
-
             \mathrm{amplitude}(x,y) exp(-i k \mathrm{OPD}(x,y))
 
         The ``phase_factor`` sign should be used to convert between different
         coordinates and types of. For example, `reflections` from port 1 side
-        of a mirror ``phase_factor=-2``. A minus sign is here becuase the
+        of a mirror ``phase_factor=-2``. A minus sign is here because the
         surface normal is pointing back towards the beam, and the 2 is double
         passing the OPD.
         """
@@ -469,7 +468,7 @@ def map_scattering_coefficients(
     w = min((qix.w, qiy.w, qox.w, qoy.w))
 
     if w/dx < 10 or w/dy < 10:
-        warnings.warn("Spot size vs map resolution is low, increase map resolution or spot size")
+        warn("Spot size vs map resolution is low, increase map resolution or spot size")
 
     # astigmatic = (qix.q != qiy.q) or (qox.q != qoy.q)
     mismatched = (qix.q != qox.q) or (qiy.q != qoy.q)

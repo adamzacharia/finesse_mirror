@@ -1,17 +1,17 @@
 
 import logging
-LOGGER = logging.getLogger(__name__)
 
 cimport cython
-import finesse.constants
-from finesse.cmatrix import SubCCSView
-from finesse.cmatrix cimport SubCCSView
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.components.workspace import Connections
-from finesse.cymath cimport complex_t
-from finesse.components import Connector, NodeType, NodeDirection
-from finesse.parameter import float_parameter, info_parameter, bool_parameter
-from finesse.components.general import DOFDefinition
+from .. import constants
+from ..env import warn
+from ..cmatrix import SubCCSView
+from ..cmatrix cimport SubCCSView
+from ..components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from ..components.workspace import Connections
+from ..cymath cimport complex_t
+from ..components import Connector, NodeType, NodeDirection
+from ..parameter import float_parameter, info_parameter, bool_parameter
+from ..components.general import DOFDefinition
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -19,6 +19,8 @@ from libc.stdlib cimport free, calloc
 
 cimport numpy as np
 import numpy as np
+
+LOGGER = logging.getLogger(__name__)
 
 cdef extern from "constants.h":
     long double PI
@@ -181,9 +183,8 @@ class Joint(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, connections=None):
         if (portA is None) != (portB is None):
-            LOGGER.warning(
-                "Can't construct a joint with only one port "
-                "connected, ignoring ports."
+            warn(
+                "Can't construct a joint with only one port connected; ignoring ports."
             )
             portA = None
             portB = None
@@ -483,8 +484,8 @@ class SuspensionZPK(Connector):
     k : float
         Gain of the transfer function
 
-    Example
-    -------
+    Examples
+    --------
     Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass:
 
         import matplotlib.pyplot as plt

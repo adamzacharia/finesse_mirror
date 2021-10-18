@@ -1,17 +1,17 @@
 """Gaussian beam related tools and utilities."""
 
 import logging
-
 import math
 import numpy as np
 
-from finesse.config import config_instance
-from finesse.cymath.gaussbeam import transform_q
-from finesse.cymath.complex import ceq
-from finesse.cymath.homs import HGModeWorkspace, HGModes
-from finesse.symbols import Symbol, FUNCTIONS
+from .env import warn
+from .config import config_instance
+from .symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
 from .exceptions import ConvergenceException
+from .cymath.gaussbeam import transform_q
+from .cymath.complex import ceq
+from .cymath.homs import HGModeWorkspace, HGModes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -227,9 +227,9 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
         raise TypeError("Expected argument qp to be of type BeamParam.")
 
     if qp.symbolic:
-        LOGGER.warning(
-            "Beam parameter argument 'qp' is symbolic, evaluating this "
-            "with current parameter values for use in ws_overlap_grid."
+        warn(
+            "Beam parameter argument 'qp' is symbolic; evaluating this with current "
+            "parameter values for use in ws_overlap_grid."
         )
         qp = qp.eval()
 
@@ -1186,6 +1186,7 @@ class BeamParam:
 
             plt.show()
         """
+        M = np.asarray(M)
         if np.any(M >= 1) or np.any(M < 0):
             raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
         from numpy import vectorize

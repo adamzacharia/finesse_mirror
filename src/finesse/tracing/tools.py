@@ -7,23 +7,24 @@ which traces a beam through a specified path of a model. See :ref:`propagating_b
 for details and examples.
 """
 
+import logging
+
 import numpy as np
 
-from finesse.components import Cavity
-from finesse.components.general import InteractionType
-from finesse.gaussian import BeamParam
-from finesse.paths import OpticalPath
-from finesse.tracing.tree import TraceTree
-from finesse.solutions import (
+from ..components import Cavity
+from ..components.general import InteractionType
+from ..gaussian import BeamParam
+from ..paths import OpticalPath
+from ..env import warn
+from ..tracing.tree import TraceTree
+from ..solutions import (
     ABCDSolution,
     PropagationSolution,
     AstigmaticPropagationSolution,
 )
-from finesse.utilities import refractive_index
+from ..utilities import refractive_index
 
-import finesse.tracing.cytools as cytools
-
-import logging
+from . import cytools
 
 LOGGER = logging.getLogger(__name__)
 
@@ -170,12 +171,10 @@ def acc_gouy(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In acc_gouy:\n"
-            "    Wavelength of input beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            q_in.wavelength,
-            t.node._model.lambda0,
+        warn(
+            f"In acc_gouy:\n"
+            f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
+            f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
         )
     if q_in.symbolic and not symbolic:
         LOGGER.info(
@@ -257,12 +256,10 @@ def propagate_beam(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In propagate_beam:\n"
-            "    Wavelength of input beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            q_in.wavelength,
-            t.node._model.lambda0,
+        warn(
+            f"In propagate_beam:\n"
+            f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
+            f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
         )
     if q_in.symbolic and not symbolic:
         LOGGER.info(

@@ -155,14 +155,17 @@ class Action(metaclass=abc.ABCMeta):
     def analysis_state_manager(self):
         return self.__analysis_state_manager
 
-    def run(self, model, return_state=False):
-        """
+    def _run(self, model, return_state=False, progress_bar=False):
+        """Runs this Action on some input model and returns a solution.
+
         Parameters
         ----------
         model : Model
             Model to run this action on
         return_state : boolean
             If True the AnalysisState object is returned along with the solution
+        progress_bar : bool, optional
+            Whether to show progress bars or not
 
         Returns
         -------
@@ -173,6 +176,9 @@ class Action(metaclass=abc.ABCMeta):
             to extract the models generated and tuned at later actions.
         """
         from .series import Series  # stop circular import
+
+        before = finesse.config.show_progress_bars
+        finesse.config.show_progress_bars = progress_bar
 
         state = AnalysisState(model)
         try:
@@ -195,6 +201,7 @@ class Action(metaclass=abc.ABCMeta):
                 sol = sol[0]
         finally:
             state._finished()
+            finesse.config.show_progress_bars = before
 
         if return_state:
             return sol, state

@@ -7,12 +7,17 @@ import numpy as np
 from ..utilities import graph_layouts, option_list
 from ..utilities.graph import remove_orphans, copy_graph, default_key
 from .tools import _in_ipython
+from matplotlib import cm
+from matplotlib.colors import rgb2hex
 
 
 def plot_graph(
-    network, layout, graphviz=False, **kwargs,
+    network,
+    layout,
+    graphviz=False,
+    **kwargs,
 ):
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if graphviz and not has_pygraphviz():
         raise ModuleNotFoundError(
@@ -199,7 +204,10 @@ def plot_nx_graph(
             for u, v, edge_attrs in data
         }
         nx.draw_networkx_edge_labels(
-            network, pos, edge_labels=edge_labels, font_size=edge_font_size,
+            network,
+            pos,
+            edge_labels=edge_labels,
+            font_size=edge_font_size,
         )
 
     plt.show()
@@ -241,24 +249,39 @@ def plot_graphviz(network, layout):
 
     view_pygraphviz(network, prog=gvlayout)
 
-def graphviz_draw(model=None, network=None, draw_orphans=False, draw_labels=True, angle=0, overlap=True, scale=1.0, ratio=None, size=(13, 7), pad=(1.0, 1.0), format='svg', layout='neato', ipython_display=True, graph_attrs=dict(), node_attrs=dict(), edge_attrs=dict(), out_keys=None, **kwargs):
+
+def graphviz_draw(
+    model=None,
+    network=None,
+    draw_labels=True,
+    angle=0,
+    overlap=True,
+    ratio=0.45,
+    edge_len=1.0,
+    size=(13, 7),
+    pad=(0.5, 0.5),
+    format="svg",
+    maxiter=500,
+    layout="neato",
+    mode="sgd",
+):
     """This should get merged with plot_graphviz at some point.
-    
+
     Draws a |graphviz| figure using |neato| layout.
-    The default settings are tested to produce a passable drawing of the 
+    The default settings are tested to produce a passable drawing of the
     aLIGO DRMI graph.
 
     Parameters
     ----------
     angle : float or bool
-        The angle parameter rotates the graph by |angle| degrees relative to the 
-        first edge in the graph, which most of the time is the edge coming out 
+        The angle parameter rotates the graph by |angle| degrees relative to the
+        first edge in the graph, which most of the time is the edge coming out
         of the laser. Set |angle=False| to disable rotation and let graphviz
         decide how to rotate the graph.
 
     overlap : bool or str
         Setting for how graphviz deals with node overlaps. Set to False for
-        graphviz to attempt to remove overlaps. Note that overlap removal runs as 
+        graphviz to attempt to remove overlaps. Note that overlap removal runs as
         a post-processing step after initial layout and usually makes the graph look
         worse.
 
@@ -270,109 +293,139 @@ def graphviz_draw(model=None, network=None, draw_orphans=False, draw_labels=True
     nodes or edges, if that happens increase the |pad| graph_attr or use the
     |png| format.
 
-    The |scale| graphviz parameter only seems to work for neato layouts.
-    The |ratio| graphviz parameter seems to override any manual edge positioning.
-    Instead we manually calculate new positions based on |scale| and |ratio|.
-    
-    Example
-    ----------
+    Examples
+    --------
     import finesse.ligo
     import finesse.plotting
     kat = finesse.ligo.make_aligo()
     finesse.plotting.graph.graphviz_draw(kat)
     """
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if not has_pygraphviz():
-        raise ModuleNotFoundError(
-            "Requires pygraphviz and graphviz to be installed"
-        )
+        raise ModuleNotFoundError("Requires pygraphviz and graphviz to be installed")
 
     if network is None:
         network = model.optical_network
-    
-    if not draw_orphans:
-        G = remove_orphans(network, inplace=False)
-    else:
-        G = copy_graph(network)
+
+    G = remove_orphans(network, inplace=False)
     A = nx.drawing.nx_agraph.to_agraph(G)
-    
+
     # remove unnecessary metadata from DOT file
     for node in A.nodes():
         for k in node.attr.keys():
-            node.attr.clear()
+            node.attr[k] = ""
     for edge in A.edges():
         for k in edge.attr.keys():
-            edge.attr.clear()
-            
-    A.graph_attr['mode'] = kwargs.pop('mode', 'sgd')
-    A.graph_attr['maxiter'] = kwargs.pop('maxiter', 300)
-    A.graph_attr['size'] = f'{size[0]},{size[1]}'
-    A.graph_attr['pad'] = f'{pad[0]},{pad[1]}'
-    A.graph_attr['normalize'] = angle
-    A.graph_attr['overlap'] = overlap
+            edge.attr[k] = ""
 
-    # the first attributes applied propagate to the rest of the nodes/edges
-    A.node_attr.update(**node_attrs)
-    A.edge_attr.update(**edge_attrs)
+    A.graph_attr["mode"] = mode
+    A.graph_attr["maxiter"] = maxiter
+    A.graph_attr["size"] = f"{size[0]},{size[1]}"
+    A.graph_attr["pad"] = f"{pad[0]},{pad[1]}"
+    A.graph_attr["normalize"] = angle
+    A.graph_attr["overlap"] = overlap
+    A.edge_attr["len"] = edge_len
 
-    A.node_attr['style'] = kwargs.pop('style', 'filled')
-            
     if draw_labels:
-        if ratio is None: ratio = 1.4
-        for n in A.nodes():
-            n.attr['shape'] = default_key(kwargs, 'shape', 'oval')
-            n.attr['style'] = default_key(kwargs, 'style', 'filled')
+        A.node_attr["shape"] = "oval"
+        A.graph_attr["ratio"] = ratio
     else:
-        if ratio is None: ratio = 1.0
-        A.node_attr['shape'] = kwargs.pop('shape', 'circle')
-        A.node_attr['label'] = kwargs.pop('label', ' ')
+        A.node_attr["shape"] = "circle"
+        A.node_attr["style"] = "filled"
+        A.node_attr["label"] = " "
 
-    # apply remaining graphviz attributes (overides already existing ones)
-    A.graph_attr.update(**graph_attrs)
+    byt = A.draw(format=format, prog=layout)
 
-    if layout is not None:
-        A.layout(layout) # DOT file now has node and edge positions
+    if _in_ipython():
+        from IPython.display import Image, SVG
 
-        # hack for scale attribute not working in fdp and sfdp layouts
-        # https://gitlab.com/graphviz/graphviz/-/issues/2129
-        for n in A.nodes():
-            new_pos = np.array(n.attr['pos'].split(','), dtype=float) * scale
-            new_pos[0] *= np.sqrt(ratio)
-            new_pos[1] /= np.sqrt(ratio)
-            n.attr['pos'] = f'{new_pos[0]},{new_pos[1]}'
-        for e in A.edges():
-            # remove existing edge position to force them to be automatic
-            e.attr.pop('pos')
-
-        # manually force node attributes
-        for n in A.nodes():
-            if (_ := default_key(kwargs, 'node_margin', None)) is not None:
-                n.attr['margin'] = _
-            if (_ := default_key(kwargs, 'node_width', None)) is not None:
-                n.attr['width'] = _
-            if (_ := default_key(kwargs, 'node_height', None)) is not None:
-                n.attr['height'] = _
-
-        byt = A.draw(format=format)
-
-        if ipython_display:
-            from IPython.display import Image, SVG
-            if format == 'svg':
-                disp = SVG(byt)
-            elif format in ['png', 'bmp', 'jpg', 'jpeg']:
-                disp = Image(byt)
-            else:
-                raise ValueError(f'unknown {format=}')
-            out = disp
+        if format == "svg":
+            out = SVG(byt)
+        elif format in ["png"]:
+            out = Image(byt)
         else:
-            out = byt
-        # TODO add option to write to file
+            raise ValueError(f"unknown {format}")
+    else:
+        out = byt
+    # TODO add option to write to file
+    return out
 
-    if out_keys is not None:
-        out_dict = {}
-        for key in out_keys:
-            out_dict[key] = locals().pop(key, None)
-        out = out_dict
-    
+
+def graphviz_draw_beam_trace(
+    model=None,
+    network=None,
+    draw_labels=True,
+    angle=0,
+    overlap=True,
+    ratio=0.45,
+    edge_len=1.0,
+    size=(13, 7),
+    pad=(0.5, 0.5),
+    format="svg",
+    maxiter=500,
+    layout="neato",
+    mode="sgd",
+    cmap=cm.tab10,
+):
+    colors = {
+        dep: rgb2hex(cmap.colors[i])
+        for i, dep in enumerate(model.trace_forest.dependencies)
+    }
+    node_colors = {
+        n.full_name: colors[model.trace_forest.find_dependency_from_node(n)]
+        for n in model.optical_nodes
+    }
+    network = model.optical_network
+
+    G = remove_orphans(network, inplace=False)
+    A = nx.drawing.nx_agraph.to_agraph(G)
+
+    # remove unnecessary metadata from DOT file
+    for node in A.nodes():
+        for k in node.attr.keys():
+            node.attr[k] = ""
+        node.attr["fillcolor"] = node_colors[node]
+        node.attr["tooltip"] = model.reduce_get_attr(node).q
+
+    for edge in A.edges():
+        for k in edge.attr.keys():
+            edge.attr[k] = ""
+
+    A.graph_attr["mode"] = mode
+    A.graph_attr["maxiter"] = maxiter
+    A.graph_attr["size"] = f"{size[0]},{size[1]}"
+    A.graph_attr["pad"] = f"{pad[0]},{pad[1]}"
+    A.graph_attr["normalize"] = angle
+    A.graph_attr["overlap"] = overlap
+    A.edge_attr["len"] = edge_len
+
+    if draw_labels:
+        A.node_attr["shape"] = "oval"
+        A.node_attr["style"] = "filled"
+        A.graph_attr["ratio"] = ratio
+    else:
+        A.node_attr["shape"] = "circle"
+        A.node_attr["style"] = "filled"
+        A.node_attr["label"] = " "
+
+    for dep in model.trace_forest.dependencies:
+        A.add_node(dep.name)
+        A.add_edge(dep.name, dep.node.full_name)
+        A.add_edge(dep.name, dep.node.opposite.full_name)
+        node = A.get_node(dep.name)
+        node.attr["fillcolor"] = colors[dep]
+        node.attr["shape"] = "rectangle"
+
+    byt = A.draw(format=format, prog=layout)
+
+    from IPython.display import Image, SVG
+
+    if format == "svg":
+        out = SVG(byt)
+    elif format in ["png"]:
+        out = Image(byt)
+    else:
+        raise ValueError(f"unknown {format}")
+
     return out

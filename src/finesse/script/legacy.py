@@ -11,6 +11,7 @@ from sly import Lexer, Parser
 from .. import Model, analysis, components, constants, detectors, symbols, gaussian
 from ..frequency import Frequency
 from ..utilities import opened_file
+from ..env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -192,9 +193,7 @@ class KatParser:
             raise KatParserError(errors, text)
 
         for warning in lexer.warnings:
-            LOGGER.warning(
-                f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}"
-            )
+            warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
 
         return parser
 
@@ -616,7 +615,7 @@ class KatParser:
             elif d["retrace"] == "off":
                 model.sim_trace_config["retrace"] = False
             else:
-                LOGGER.warning(f"Unknown retrace argument '{d['retrace']}', ignoring")
+                warn(f"Unknown retrace argument '{d['retrace']}'; ignoring")
 
         # Startnode command
         for block, d in blocks.items():
@@ -1749,9 +1748,9 @@ class _KatYACC(Parser):
     @_("FTBLOCK_START STRING")
     def instruction(self, p):
         if self.block is not None:
-            LOGGER.warning(f"Already in FTblock {self.block}")
+            warn(f"Already in FTblock {self.block}")
         if p.STRING in self.blocks:
-            LOGGER.warning(f"Duplicate FTblock {p.STRING}")
+            warn(f"Duplicate FTblock {p.STRING}")
         self.block = p.STRING
         self.blocks[self.block] = self._default_components()
 

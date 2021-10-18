@@ -45,9 +45,9 @@ LOGGER = logging.getLogger(__name__)
 class Beamsplitter(Surface):
     """The beamsplitter component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. It has four
-    optical ports `p1`, `p2`, `p3`, and `p4` which decsribe the four beams incident on
-    either side of this surface. `p1` and `p2` are on side 1 and `p3` and `p4` are on
-    side 2.
+    optical ports p1, p2, p3, and p4 which describe the four beams incident on either
+    side of this surface. p1 and p2 are on side 1 and p3 and p4 are on side 2. A 100%
+    transmissive beamsplitter will transmit all of the light incident at p1 to p3.
 
     It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
     These mechanical nodes are purely for exciting small signal oscillations of the mirror.
@@ -575,10 +575,9 @@ class Beamsplitter(Surface):
 
         _, is_changing = self._eval_parameters()
 
-        misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
         carrier_refill = (
             sim.is_component_in_mismatch_couplings(self)
-            or (misaligned and self in sim.trace_forest)
+            or self in sim.trace_forest
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
         )

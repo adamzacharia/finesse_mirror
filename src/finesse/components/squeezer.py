@@ -15,12 +15,16 @@ from finesse.components.modal.squeezer import (
 from finesse.components.node import NodeType, NodeDirection
 
 
-@float_parameter("db", "dB", units="dB")
-@float_parameter("f", "Frequency", units="Hz")
-@float_parameter("angle", "Angle", units="degrees")
+@float_parameter(
+    "db",
+    "Squeezing in amplitude dB (6dB is factor of 2 reduction in noise)",
+    units="dB",
+)
+@float_parameter("f", "Frequency to squeeze at", units="Hz")
+@float_parameter("angle", "Squeezing angle", units="degrees")
 class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
-    """Represents a squeezer producing a squeezed-light beam with a given squeezing
-    factor and angle.
+    """Represents a squeezer producing a squeezed-light beam with a given squeezing in
+    decibels and angle.
 
     Parameters
     ----------
@@ -28,7 +32,8 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
         Name of the newly created squeezer.
 
     db : float
-        Squeezing factor (in decibels).
+        Squeezing factor (in amplitude decibels). 6dB gives a factor of 2 reduction
+        in noise.
 
     f : float or :class:`.Frequency`, optional
         Frequency-offset of the squeezer from the default (in Hz) or

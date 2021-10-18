@@ -294,7 +294,7 @@ cdef c_field_pixel_output(DetectorWorkspace dws):
     cdef:
         FieldPixelWorkspace ws = <CameraWorkspace> dws
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     return field_beam_pixel(ws, ws.x_view[0], ws.y_view[0])
@@ -305,7 +305,7 @@ cdef c_ccd_pixel_output(DetectorWorkspace dws):
     cdef:
         CameraWorkspace ws = <CameraWorkspace> dws
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     return ccd_beam_pixel(ws, ws.x_view[0], ws.y_view[0])
@@ -321,7 +321,7 @@ cdef c_field_line_output(DetectorWorkspace dws):
         int nthreads = ws.nthreads
 
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     if ws.scan_ax == XAXIS:
@@ -349,7 +349,7 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
 
         int nthreads = ws.nthreads
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     if ws.scan_ax == XAXIS:
@@ -376,7 +376,7 @@ cdef c_field_camera_output(DetectorWorkspace dws):
 
         int nthreads = ws.nthreads
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
@@ -393,7 +393,7 @@ cdef c_ccd_output(DetectorWorkspace dws):
 
         int nthreads = ws.nthreads
 
-    if ws.q.is_changing:
+    if not ws.q.is_fixed:
         ws.cache()
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):

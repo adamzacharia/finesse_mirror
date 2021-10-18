@@ -4,24 +4,14 @@ The camera types are split into two categories (CCDs and ComplexCameras) based o
 mathematical implementation shown in :ref:`camera_equations`.
 """
 
+import logging
 from abc import ABC
 import numbers
 
 import numpy as np
-import logging
 
-from finesse.parameter import float_parameter
-
-from finesse.detectors.general import MaskedDetector
-from finesse.detectors.compute.camera import (
-    CameraWorkspace,
-    CCDWorkspace,
-    CCDLineWorkspace,
-    FieldCameraWorkspace,
-    FieldLineWorkspace,
-    FieldPixelWorkspace,
-)
-from finesse.detectors.compute import (
+from .general import MaskedDetector
+from .compute import (
     field_pixel_output,
     ccd_pixel_output,
     field_line_output,
@@ -29,7 +19,17 @@ from finesse.detectors.compute import (
     field_camera_output,
     ccd_output,
 )
-from finesse.utilities.misc import find_nearest, is_iterable
+from .compute.camera import (
+    CameraWorkspace,
+    CCDWorkspace,
+    CCDLineWorkspace,
+    FieldCameraWorkspace,
+    FieldLineWorkspace,
+    FieldPixelWorkspace,
+)
+from ..env import warn
+from ..parameter import float_parameter
+from ..utilities.misc import find_nearest, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)
@@ -324,10 +324,9 @@ class ScanLine:
             self._x = np.linspace(xl, xu, npts, dtype=np.float64)
 
             if x is not None:
-                LOGGER.warning(
-                    "Ignoring x = %f argument passed to ScanLine as xlim "
-                    "has been specified.",
-                    x,
+                warn(
+                    f"Ignoring x = {repr(x)} argument passed to ScanLine as xlim "
+                    f"has been specified."
                 )
 
             if y is None:
@@ -339,10 +338,9 @@ class ScanLine:
             self._y = np.linspace(yl, yu, npts, dtype=np.float64)
 
             if y is not None:
-                LOGGER.warning(
-                    "Ignoring y = %f argument passed to ScanLine as ylim "
-                    "has been specified.",
-                    y,
+                warn(
+                    f"Ignoring y = {repr(y)} argument passed to ScanLine as ylim "
+                    f"has been specified."
                 )
 
             if x is None:
