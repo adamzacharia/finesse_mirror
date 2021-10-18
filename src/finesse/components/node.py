@@ -44,7 +44,6 @@ class NodeDirection(enum.Enum):
 
     INPUT = 0
     OUTPUT = 1
-    BIDIRECTIONAL = 2
 
 
 class Port(Freezable):
@@ -102,10 +101,10 @@ class Port(Freezable):
                         "Node direction must be specified for optical nodes"
                     )
                 node = OpticalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self, direction, **kwargs)
+            elif (
+                self.__type == NodeType.MECHANICAL or self.__type == NodeType.ELECTRICAL
+            ):
+                node = SignalNode(name, self, direction, self.__type, **kwargs)
             else:
                 raise Exception("Unexpected node type")
 
@@ -439,8 +438,6 @@ class Node:
                 edges = self._model.network.in_edges(self.full_name)
             elif self.direction == NodeDirection.OUTPUT:
                 edges = self._model.network.out_edges(self.full_name)
-            elif self.direction == NodeDirection.BIDIRECTIONAL:
-                raise NotImplementedError()
             else:
                 raise NotImplementedError(f"{self}, {self.direction}")
 
@@ -464,8 +461,10 @@ class Node:
         return None
 
 
-class MechanicalNode(Node):
-    """Represents a specific mechanical degree of freedom of a component.
+class SignalNode(Node):
+    """Represents a specific small signal degree of freedom. A signal is some small AC
+    oscillation in some property, such as longitudinal motion, voltage, laser amplitude,
+    etc.
 
     Parameters
     ----------
@@ -479,42 +478,8 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.MECHANICAL, direction)
-        self.__frequencies = None
-        self.__num_frequencies = 1
-
-    @property
-    def num_frequencies(self):
-        return self.__num_frequencies
-
-    @property
-    def frequencies(self):
-        if self.__frequencies is None:
-            return (self.component._model.fsig.f.ref,)
-        else:
-            return self.__frequencies
-
-    @frequencies.setter
-    def frequencies(self, value):
-        self.__frequencies = value
-        self.__num_frequencies = len(value)
-
-
-class ElectricalNode(Node):
-    """Represents a specific electrical degree of freedom of a component.
-
-    Parameters
-    ----------
-    name : str
-        Name of the mechanical motion.
-
-    port : :class:`.Port`
-        The port that this node belongs to.
-    """
-
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.ELECTRICAL, direction)
+    def __init__(self, name, port, direction, node_type):
+        super().__init__(name, port, node_type, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
 

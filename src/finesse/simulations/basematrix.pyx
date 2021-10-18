@@ -27,6 +27,7 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
+from finesse.symbols import Constant
 from finesse.exceptions import BeamTraceException
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -229,6 +230,8 @@ cdef class MatrixSystemSolver:
 
     @contextlib.contextmanager
     def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index):
+        if conn_idx < 0:
+            raise IndexError(f"This connection was not included in the simulation. {owner_idx, conn_idx, f1_index, f2_index}")
         mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
         yield mat
         return
@@ -1682,7 +1685,13 @@ cdef class CarrierSignalMatrixSimulation:
     def generate_carrier_frequencies(self):
         """Returns a list of Frequency objects that the model has requested"""
         from finesse.frequency import Frequency, generate_frequency_list
-        frequencies_to_use = generate_frequency_list(self.model)
+        if len(self.model._frequency_generators) == 0:
+            # Nothing in the model is generating a carrier frequency. Typical
+            # situation is when no laser is included for signal modelling.
+            # Simple solution, just use a default 0Hz
+            frequencies_to_use = [Constant(0.0)]
+        else:
+            frequencies_to_use = generate_frequency_list(self.model)
 
         carrier_frequencies = []
 

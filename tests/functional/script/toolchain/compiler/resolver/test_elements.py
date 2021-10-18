@@ -1,6 +1,7 @@
 import pytest
 from finesse.script.exceptions import KatScriptError
 from ......util import dedent_multiline, escape_full
+from finesse.warnings import KeywordUsedWarning
 
 
 # Override default command to take two arguments.
@@ -117,5 +118,5 @@ def test_name_warning(compiler):
         r"element name 'fake_keyword' \(line 1\) is also the name of a keyword, which "
         r"may lead to confusion"
     )
-    with pytest.warns(UserWarning, match=warning_text):
+    with pytest.warns(KeywordUsedWarning, match=warning_text):
         compiler.compile("fake_element fake_keyword")
