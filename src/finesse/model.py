@@ -2550,12 +2550,18 @@ class Model:
         else:
             return s, states
 
-    def get_elements_of_type(self, element_type):
+    def get_elements_of_type(self, *element_type):
         """Extracts elements of a specific type from this model.
+
+        Parameters
+        ----------
+        *element_type : type or sequence of types
+            The element type(s) to retrieve.
 
         Returns
         -------
-        Filtered results : generator
+        generator
+            The filtered results.
 
         Examples
         --------
@@ -2563,6 +2569,8 @@ class Model:
         <filter object at 0x7fa34da6a080>
         >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
         (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
+        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror, finesse.components.Beamsplitter))
+        (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>, <'bs1' @ 0x7ff81a50bf33 (Beamsplitter)>)
         """
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
