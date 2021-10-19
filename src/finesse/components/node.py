@@ -80,7 +80,7 @@ class Port(Freezable):
         new.__component = weakref.ref(memo[id(self.component)])
         return new
 
-    def _add_node(self, name, direction=None, node=None, **kwargs):
+    def _add_node(self, name, direction=None, node=None, hack=None, **kwargs):
         """Adds a new node to this port. Once called the new node can be access with:
 
             obj.port.name
@@ -114,7 +114,7 @@ class Port(Freezable):
 
         assert node is not None
 
-        if node.type != self.type:
+        if node.type != self.type and not hack:
             raise Exception("Node and port type must be the same")
 
         self.__nodes[name] = node

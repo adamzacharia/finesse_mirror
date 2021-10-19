@@ -596,3 +596,66 @@ class SuspensionZPK(Connector):
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
             ) as mat:
                 mat[:] = H
+
+
+class OpticalLeverWorkspace(ConnectorWorkspace):
+    pass
+
+@float_parameter("gain", "Gain")
+class OpticalLever(Connector):
+    def __init__(self, name, gain=1):
+        super().__init__(name)
+        self.gain = gain
+
+        self._add_port("p1", NodeType.MECHANICAL)
+        self.p1._add_node("i", NodeDirection.INPUT)
+
+        # self._add_port("mech", NodeType.MECHANICAL)
+        # self.mech._add_node("z", NodeDirection.INPUT)
+        # self.mech._add_node("yaw", NodeDirection.INPUT)
+        # self.mech._add_node("pitch", NodeDirection.INPUT)
+
+        self._add_port("p2", NodeType.ELECTRICAL)
+        self.p2._add_node("o", NodeDirection.OUTPUT)
+        # self.p2._add_node("z", NodeDirection.OUTPUT)
+        # self.p2._add_node("yaw", NodeDirection.OUTPUT)
+        # self.p2._add_node("pitch", NodeDirection.OUTPUT)
+
+        self._register_node_coupling("P1_P2", self.p1.i, self.p2.o)
+        # self._register_node_coupling("Z_to_Z", self.mech.z, self.p2.z)
+        # self._register_node_coupling("YAW_to_YAW", self.mech.yaw, self.p2.yaw)
+        # self._register_node_coupling("PITCH_to_PITCH", self.mech.pitch, self.p2.pitch)
+
+    def _get_workspace(self, sim):
+        # there must be a simulation signal
+        if sim.signal:
+            # refill if signal changes or gain changes
+            refill = sim.model.fsig.f.is_changing or any(
+                p.is_changing for p in self.parameters
+            )
+
+            # create the workspace
+            ws = OpticalLeverWorkspace(self, sim)
+
+            # add the fill function
+            ws.signal.add_fill_function(self.fill, refill)
+
+            # ??? just use mechanical frequencies?
+            ws.frequencies = sim.signal.mechanical_frequencies[self.p1.i].frequencies
+
+            return ws
+        else:
+            return None
+
+    def fill(self, ws):
+        Hz = self.eval(ws.sim.model_data.fsig)
+        if ws.signal.connections.P1_P2_idx > -1:
+            for _ in ws.frequencies:
+                with ws.sim.signal.component_edge_fill3(
+                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                ) as mat:
+                    mat[:] = Hz * 2
+                    # mat[:] = Hz * ws.sim.model_data.x_scale
+
+    def eval(self, f):
+        return float(self.gain)

@@ -32,7 +32,9 @@ class Wire(Connector):
         Ports to connect.
     """
 
-    def __init__(self, name=None, portA=None, portB=None, delay=0):
+    def __init__(
+        self, name=None, portA=None, portB=None, delay=0, nodeA=None, nodeB=None
+    ):
         if (portA is None) != (portB is None):
             warnings.warn(
                 "Can't construct a wire with only one port connected; ignoring ports."
@@ -82,7 +84,7 @@ class Wire(Connector):
 
         return value
 
-    def connect(self, portA, portB):
+    def connect(self, portA, portB, nodeA=None, nodeB=None):
         """Sets the ports of this `Wire`.
 
         Parameters
@@ -100,7 +102,8 @@ class Wire(Connector):
                 raise Exception(
                     f"Can not connect two {portA.nodes[0].direction} nodes, {portA.nodes[0]} to {portB.nodes[0]}."
                 )
-        else:
+        # HACK! only assign nodes if both nodeA and nodeB haven't been provided
+        elif not (nodeA and nodeB):
             # Get unique output node from first port
             nodeA = portA.get_unique_node(lambda node: not node.is_input)
             # Get unique intput node from second port
@@ -112,8 +115,8 @@ class Wire(Connector):
             self.p1._add_node("i", None, nodeB)
             self.p2._add_node("o", None, nodeA)
         else:
-            self.p1._add_node("i", None, nodeA)
-            self.p2._add_node("o", None, nodeB)
+            self.p1._add_node("i", None, nodeA, hack=True)
+            self.p2._add_node("o", None, nodeB, hack=True)
 
         self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
 
@@ -128,7 +131,15 @@ class Wire(Connector):
             )
 
             ws = WireWorkspace(self, sim)
-            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
+
+            if self.p1.i.type is NodeType.ELECTRICAL:
+                ws.frequencies = sim.signal.electrical_frequencies[
+                    self.p1.i
+                ].frequencies
+            else:
+                ws.frequencies = sim.signal.mechanical_frequencies[
+                    self.p1.i
+                ].frequencies
             # Set the fill function for this simulation
             ws.signal.add_fill_function(self.fill, refill)
             return ws
