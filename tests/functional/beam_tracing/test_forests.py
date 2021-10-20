@@ -8,7 +8,7 @@ import pytest
 from finesse.tracing.tree import TraceTree
 from finesse.exceptions import BeamTraceException
 from ...util import assert_trace_trees_equal
-
+from finesse.warnings import CavityUnstableWarning
 
 ##### Simple Fabry-Perot cavity tests #####
 
@@ -342,7 +342,9 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script):
     """
     )
 
-    with pytest.warns(UserWarning, match=r"The cavities \['FP'\] are unstable"):
+    with pytest.warns(
+        CavityUnstableWarning, match=r"The cavities \['FP'\] are unstable"
+    ):
         model.beam_trace()
 
     gauss_tree = TraceTree.from_node(
