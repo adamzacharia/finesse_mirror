@@ -45,7 +45,7 @@
 #         #     for freq in range(Nsm):
 #         #         fidx = self.findex(n, freq)  # Get index for this submatrix
 #         #         comment = f"I,node={n.full_name},f={freq},fidx={fidx},Neq={Neq}"
-#         #         self.M().add_diagonal_elements(Neq, fidx, comment)
+#         #         self.M().declare_equations(Neq, fidx, comment)
 #         #         Not building the diagonal currently
 
 #         _done = {}

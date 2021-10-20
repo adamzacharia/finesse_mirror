@@ -100,14 +100,14 @@ cdef class CCSMatrix:
         self.num_rhs += 1
         return self.num_rhs - 1
 
-    def get_sub_matrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
+    def declare_submatrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixView(self, from_node, to_node, name, conjugate_fill)
-        self.add_submatrix(from_node, to_node, name, mat, type_='m')
+        self._declare_submatrix(from_node, to_node, name, mat, type_='m')
         return mat
 
-    def get_sub_diagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
+    def declare_subdiagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name, conjugate_fill)
-        self.add_submatrix(from_node, to_node, name, mat, type_='d')
+        self._declare_submatrix(from_node, to_node, name, mat, type_='d')
         return mat
 
     def __dealloc__(self):
@@ -116,46 +116,68 @@ cdef class CCSMatrix:
         if self.values:  free(self.values)
         if self.rhs:     free(self.rhs)
 
-    cpdef add_diagonal_elements(
+    cpdef declare_equations(
         self,
         SuiteSparse_long Neqs,
         SuiteSparse_long index,
         unicode name,
-        is_diagonal = True
+        is_diagonal = True,
+        add_view = True
     ):
         """
-        Adds a submatrix to the matrix along its diagonal. This defines what equations exist
-        in the matrix, the submatrix values default to `1`, but a diagonal view is returned that
-        allows them to be modified. Before other submatrices can be added to the matrix the
-        diagonal must be specfied and how many equations it represents.
+        This defines generally what equations exist in the matrix. It essentially defines
+        the order of the RHS vector for which equations map to what index.
+
+        This method decalres a group of `Neqs` equations at once which form a "block"
+        or submatrix within the matrix itself. This block can be referenced by the unique
+        index provided.
+
+        When adding this block of equations a view of the diagonal of the matrix can
+        also be added and returned if required. By default it will.
 
         Parameters
         ----------
         Neqs : Py_ssize_t
             Number of equations this submatrix represents
-        _index : long
+        index : long
             Subcolumn index
         name : unicode
             Name used to indentify this coupling in the matrix for debugging
+        is_diagonal : bool, optional
+            If true, the view created and returned is a diagonal submatrix. If False,
+            the view will be a dense submatrix.
+        add_view : bool, optional
+            If True, a submatrix view will be added to the matrix so that the diagonal
+            submatrix for these elements is available for altering the values automatically.
+
+        Returns
+        -------
+        view : SubCCSMatrixView
+            If add_view == True, a view of the diagonal submatrix for these elements
+            will be returned.
         """
         if index in self.sub_columns:
             raise Exception("Diagonal elements already specified at index {}".format(index))
+        mat = None
 
         self.sub_columns[index] = _Column(Neqs, index, name)
-        if is_diagonal:
-            self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
-            mat = SubCCSMatrixViewDiagonal(self, index, index, name, False)
-        else:
-            self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
-            mat = SubCCSMatrixView(self, index, index, name, False)
+
+        if add_view:
+            if is_diagonal:
+                self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+                mat = SubCCSMatrixViewDiagonal(self, index, index, name, False)
+            else:
+                self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
+                mat = SubCCSMatrixView(self, index, index, name, False)
+            self.__callbacks.append(mat)
+
         # Record what RHS index/number of equations this submatrix will start in
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
 
-        self.__callbacks.append(mat)
         return mat
 
-    cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
+    cpdef _declare_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=None, type_='m'):
         """
         Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
@@ -321,15 +343,15 @@ cdef class CCSMatrix:
         for cb in self.__callbacks:
             cb._updateview_()
 
-    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index):
+    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index):
         """
         Returns the submatrix that describes the coupling from a given
         block to another. For example, if you know the index for the block
         describing the HOM in a particular frequency, you can get the coupling
         submatrix to another set of HOMs at a frequency at a different node.
 
-        This requires that `add_diagonal_elements` has been called to define a
-        block with a certain index. Then `get_sub_matrix_view` must be called
+        This requires that `declare_equations` has been called to define a
+        block with a certain index. Then `declare_submatrix_view` must be called
         to state that a coupling will exist between two blocks.
 
         A block is a set of equations grouped together. A dense matrix decribes
@@ -622,7 +644,7 @@ cdef class SubCCSView:
         # as well as some details about it. The details are used in the
         # fast filling routines
         cdef CCSMatrix m = self.M()
-        self.A = m.get_matrix(self._from, self._to, &self.ptr, &self.from_rhs_index)
+        self.A = m.get_numpy_array_view(self._from, self._to, &self.ptr, &self.from_rhs_index)
         self.size1 = self.A.shape[0]
         self.stride1 = self.A.strides[0]//16
         if self.A.ndim == 2:

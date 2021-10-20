@@ -263,7 +263,7 @@ cdef class MatrixSystemSolver:
 
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self._M.add_diagonal_elements(
+                self._M.declare_equations(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
 
@@ -442,10 +442,10 @@ cdef class MatrixSystemSolver:
 
                             if setting == ConnectionSetting.DIAGONAL:
                                 #print("!!!D", owner, name, self.is_signal_matrix)
-                                SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
+                                SM = self._M.declare_subdiagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:
                                 #print("!!!M", owner, name, self.is_signal_matrix)
-                                SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                                SM = self._M.declare_submatrix_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.DISABLED:
                                 #print("!!!DIS", owner, name, self.is_signal_matrix)
                                 SM = None
@@ -498,7 +498,7 @@ cdef class MatrixSystemSolver:
                 Neq = node_inf.nhoms
                 for freq in range(Nsm):
                     fidx = self.findex(n, freq)  # Get index for this submatrix
-                    mat = M.add_diagonal_elements(
+                    mat = M.declare_equations(
                         Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                     )
                     self._noise_submatrices[noise_type][fidx] = mat
@@ -554,7 +554,7 @@ cdef class MatrixSystemSolver:
                             if ifreq == ofreq:
                                 SM = self._noise_submatrices[noise_type][self.findex(node, ifreq.index)]
                             else:
-                                SM = M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                                SM = M.declare_submatrix_view(*iodx, smname, conjugate_fill)
                             getattr(ws.signal.noise_sources, name)[ifreq.index, ofreq.index] = SM
 
                             self._noise_submatrices[noise_type][tuple(key)] = SM

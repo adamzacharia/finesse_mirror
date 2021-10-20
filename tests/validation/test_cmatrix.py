@@ -6,15 +6,15 @@ import pytest
 
 def test_fill_za_zmvc():
     M = KLUMatrix("M")
-    M.add_diagonal_elements(3, 0, "a")
-    M.add_diagonal_elements(3, 1, "b")
-    M.add_diagonal_elements(1, 2, "c")
+    M.declare_equations(3, 0, "a")
+    M.declare_equations(3, 1, "b")
+    M.declare_equations(1, 2, "c")
 
-    Vac = M.get_sub_matrix_view(0, 2, "a->c", False)
-    Vbc = M.get_sub_matrix_view(1, 2, "b->c", True)
+    Vac = M.declare_submatrix_view(0, 2, "a->c", False)
+    Vbc = M.declare_submatrix_view(1, 2, "b->c", True)
 
-    Vca = M.get_sub_matrix_view(2, 0, "c->a", False)
-    Vcb = M.get_sub_matrix_view(2, 1, "c->b", True)
+    Vca = M.declare_submatrix_view(2, 0, "c->a", False)
+    Vcb = M.declare_submatrix_view(2, 1, "c->b", True)
 
     M.construct()
 
@@ -39,15 +39,15 @@ def test_fill_za_zmvc():
 @pytest.mark.parametrize("rhs_value", (1, 4j + 3))
 def test_sparse_do_fill_prop_za_zm(conj, incr, rhs_value):
     M = KLUMatrix("M")
-    M.add_diagonal_elements(3, 0, "a")
-    M.add_diagonal_elements(3, 1, "b")
-    M.add_diagonal_elements(1, 2, "c")
+    M.declare_equations(3, 0, "a")
+    M.declare_equations(3, 1, "b")
+    M.declare_equations(1, 2, "c")
 
-    Vac = M.get_sub_matrix_view(0, 2, "a->c", False)
-    Vbc = M.get_sub_matrix_view(1, 2, "b->c", True)
-    Vab = M.get_sub_matrix_view(0, 1, "a->b", False)
-    Vca = M.get_sub_matrix_view(2, 0, "c->a", conj)
-    Vcb = M.get_sub_matrix_view(2, 1, "c->b", True)
+    Vac = M.declare_submatrix_view(0, 2, "a->c", False)
+    Vbc = M.declare_submatrix_view(1, 2, "b->c", True)
+    Vab = M.declare_submatrix_view(0, 1, "a->b", False)
+    Vca = M.declare_submatrix_view(2, 0, "c->a", conj)
+    Vcb = M.declare_submatrix_view(2, 1, "c->b", True)
 
     M.construct()
 

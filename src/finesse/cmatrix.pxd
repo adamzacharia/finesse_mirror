@@ -87,21 +87,22 @@ cdef class CCSMatrix:
         list __callbacks
         object __weakref__
 
-    cpdef add_diagonal_elements(
+    cpdef declare_equations(
         self,
         SuiteSparse_long Neqs,
         SuiteSparse_long index,
         unicode name,
-        is_diagonal = ?
+        is_diagonal = ?,
+        add_view = ?
     )
-    cpdef add_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
+    cpdef _declare_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
                         unicode name, callback=?, type_=?)
     cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=?)
     cdef int c_set_rhs(self, SuiteSparse_long index, complex_t value, Py_ssize_t rhs_index) except -1
     cdef unsigned request_rhs_view(self)
     cpdef complex_t[::1] get_rhs_view(self, unsigned index)
     cpdef construct(self, complex_t diagonal_fill=?)
-    cdef np.ndarray get_matrix(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index)
+    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index)
     cpdef clear_rhs(self, unsigned rhs_index=?)
     cpdef factor(self)
     cpdef refactor(self)
