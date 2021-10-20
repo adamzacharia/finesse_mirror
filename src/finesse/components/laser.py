@@ -7,12 +7,7 @@ import types
 
 import numpy as np
 
-from .general import (
-    Connector,
-    FrequencyGenerator,
-    NoiseType,
-    DOFDefinition,
-)
+from .general import Connector, FrequencyGenerator, NoiseType, DOFDefinition
 from .node import NodeType, NodeDirection
 
 from ..cymath.complex import crotate
@@ -38,26 +33,25 @@ class Laser(Connector, FrequencyGenerator):
         Power of the laser (in Watts), defaults to 1 W.
 
     f : float or :class:`.Frequency`, optional
-        Frequency-offset of the laser from the default (in Hz) or
-        :class:`.Frequency` object. Defaults to 0 Hz offset.
+        Frequency-offset of the laser from the default (in Hz) or :class:`.Frequency`
+        object. Defaults to 0 Hz offset.
 
     phase : float, optional
         Phase-offset of the laser from the default, defaults to zero.
 
     signals_only : bool, optional
-        When True, this laser component will only inject signal sidebands. They
-        will use the current carrier value as a scaling terms but the carrier will
-        not be injected into the simulation. This allows a user to just inject
-        signal sidebands into a model.
+        When True, this laser component will only inject signal sidebands. They will use
+        the current carrier value as a scaling terms but the carrier will not be
+        injected into the simulation. This allows a user to just inject signal sidebands
+        into a model.
 
     Attributes
     ----------
     add_gouy_phase : bool
-        When set to True the gouy phase of the current beam parameters values
-        at the laser will be added to the optical field outputs during the
-        simulation. When False, it will not. This can be used with
-        :meth:`.set_output_field` to force a particular optical field output
-        from a laser.
+        When set to True the gouy phase of the current beam parameters values at the
+        laser will be added to the optical field outputs during the simulation. When
+        False, it will not. This can be used with :meth:`.set_output_field` to force a
+        particular optical field output from a laser.
     """
 
     DEFAULT_POWER_COEFFS = {(0, 0): (1.0, 0.0)}
@@ -132,17 +126,13 @@ class Laser(Connector, FrequencyGenerator):
     def power_coeffs(self):
         """The relative power factors and phase offsets for each HGnm mode.
 
-        :getter: Returns the mode factors and phase offsets as a dict with
-                 the mode indices as keys. Read-only.
+        :getter: Returns the mode factors and phase offsets as a dict with the mode
+                 indices as keys. Read-only.
         """
         return self.__power_coeffs.copy()
 
     def tem(self, n, m, factor, phase=0.0):
         """Distributes power into the mode HGnm.
-
-        .. note::
-            This does not change the total power of the laser, rather, it
-            re-distributes this power into / out of the specified mode.
 
         Parameters
         ----------
@@ -155,24 +145,29 @@ class Laser(Connector, FrequencyGenerator):
 
         phase : number, optional; default = 0
             Phase offset for the field, in degrees.
+
+        Notes
+        -----
+        This does not change the total power of the laser, rather, it redistributes this
+        power into / out of the specified mode.
         """
         self.__power_coeffs[(n, m)] = factor, phase
 
     def __find_src_freq(self, sim):
-        # if it's tunable we want to look for the symbol that is just this
-        # lasers frequency, as it will be changing
+        # If it's tunable we want to look for the symbol that is just this laser's
+        # frequency, as it will be changing.
         for f in sim.optical_frequencies.frequencies:
             if not self.f.is_changing:
-                # Don't match changing frequency bins if ours won't match
+                # Don't match changing frequency bins if ours won't match.
                 if not f.symbol.is_changing and (
                     f.f == self.f.value  # match potential param refs
                     or f.f == float(self.f.value)  # match numeric values
                 ):
-                    # If nothing is changing then we can just match freq values
+                    # If nothing is changing then we can just match freq values.
                     return f
             else:
                 # If our frequency is changing then we have to have a frequency bin that
-                # matches our symbol
+                # matches our symbol.
                 if f.symbol == self.f.ref:
                     return f  # Simple case
         return None
@@ -192,11 +187,11 @@ class Laser(Connector, FrequencyGenerator):
 
         ws.add_gouy_phase = bool(self.add_gouy_phase)
         ws.set_gouy_function(laser_set_gouy)
-        # Carrier just fills RHS
+        # Carrier just fills RHS.
         ws.carrier.set_fill_rhs_fn(laser_carrier_fill_rhs)
 
         fsrc = self.__find_src_freq(sim.carrier)
-        # Didn't find a Frequency bin for this laser in carrier simulation
+        # Didn't find a Frequency bin for this laser in carrier simulation.
         if fsrc is None:
             raise Exception(f"Could not find a frequency bin at {self.f} for {self}")
         ws.fsrc_car_idx = fsrc.index
@@ -221,8 +216,8 @@ class Laser(Connector, FrequencyGenerator):
 
             if not scaling:
                 raise RuntimeError(
-                    f"No power in any modes of {self.name}! At least one mode "
-                    "must have a non-zero power factor applied to it."
+                    f"No power in any modes of {self.name}! At least one mode must "
+                    f"have a non-zero power factor applied to it."
                 )
 
             for i in range(sim.model_data.num_HOMs):
@@ -253,7 +248,8 @@ class Laser(Connector, FrequencyGenerator):
             )
             if len(sb) != 2:
                 raise Exception(
-                    f"Only something other than two audio sidebands {sb} for carrier {fsrc}"
+                    f"Only something other than two audio sidebands {sb} for carrier "
+                    f"{fsrc}"
                 )
             ws.fcar_sig_sb_idx = (sb[0].index, sb[1].index)
 
@@ -268,24 +264,27 @@ class Laser(Connector, FrequencyGenerator):
     def set_output_field(self, E, homs):
         """Set optical field outputted using HOM vector.
 
-        This changes the output power and mode content of the laser to match
-        the requested ``E`` field. If you do not want the Gouy phase due to
-        the current beam parameter values set at the laser to be added to the
-        output, set the ``add_gouy_phase`` attribute of the laser element to
-        ``False``.
+        This changes the output power and mode content of the laser to match the
+        requested ``E`` field.
 
         Parameters
         ----------
-        E : ndarray[dtype=complex]
-            Optical field amplitude
-        homs : arraylike
-            collection of (n,m) values for higher order modes. Typically this is
-            just the ``model.homs`` value. Should match size of ``E``.
+        E : sequence
+            The complex optical field amplitude for `homs`.
+        homs : sequence
+            Sequence of (n, m) higher order modes. Typically this is just the
+            ``model.homs`` value. It should match the size of ``E``.
+
+        Notes
+        -----
+        If you do not want the gouy phase due to the current beam parameter values set
+        at the laser to be added to the output, set the ``add_gouy_phase`` attribute of
+        the laser element to ``False``.
         """
         E = np.asarray(E, dtype=complex)
         homs = np.array(homs, dtype=int)
         if homs.shape[1] != 2:
-            raise ValueError("homs input should be a (N,2) shape")
+            raise ValueError("homs input should be a (N, 2) shape")
         if homs.shape[0] != E.shape[0]:
             raise ValueError("number of homs should match length of E field")
         if E.ndim != 1:
@@ -299,25 +298,28 @@ class Laser(Connector, FrequencyGenerator):
     def get_output_field(self, homs):
         """Get optical field outputted as a HOM vector.
 
-        Returns the complex amplitude of the modes specified in homs. This does
-        not respect the `add_gouy_phase`` attribute of the laser element and will
-        always return the complex amplitude without the Gouy phase. If the Gouy
-        phase is required then it is recommended to use a FieldDetector at the
-        laser output with ``add_gouy_phase`` set to ``True``.
-
+        Returns the complex amplitude of the modes specified in homs. This does not
+        respect the `add_gouy_phase`` attribute of the laser element and will always
+        return the complex amplitude without the gouy phase. If the gouy phase is
+        required then it is recommended to use a FieldDetector at the laser output with
+        ``add_gouy_phase`` set to ``True``.
 
         Parameters
         ----------
-        homs : arraylike
-            collection of (n,m) values for higher order modes. Typically this is
-            just the ``model.homs`` value. The output ``E`` vector will match the
-            ordering of ``homs``.
+        homs : sequence
+            Collection of (n, m) higher order modes to retrieve the output field for.
+            Typically this is just the ``model.homs`` value. The output ``E`` vector
+            will match the ordering of ``homs``.
+
+        Returns
+        -------
+        sequence
+            The output fields for `homs`. If a given (n, m) has no defined coefficients,
+            its field defaults to 0.
         """
-        power_coeffs = self.power_coeffs
         E = np.zeros(len(homs), dtype=complex)
         total_power = self.P.value
-        for i, n_m in enumerate(homs):
-            n, m = n_m
-            power_frac, phase = power_coeffs[(n, m)]
+        for i, (n, m) in enumerate(homs):
+            power_frac, phase = self.power_coeffs.get((n, m), (0, 0))
             E[i] = np.sqrt(total_power * power_frac) * np.exp(1j * phase / 180 * np.pi)
         return E
