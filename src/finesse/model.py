@@ -59,7 +59,7 @@ from .tracing import tools as tracetools
 from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
-from .warnings import ModelParameterSettingWarning
+from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 
 
 def locked_when_built(func):
@@ -1433,8 +1433,8 @@ class Model:
             raise FinesseException("Model is locked and cannot be added or removed to.")
 
         if isinstance(obj, str):
-            LOGGER.info("Looking up {}".format(obj))
             obj = self.elements[obj]
+
         if isinstance(obj, ModelElement):
             if obj in self.__components:
                 if isinstance(obj, Space):
@@ -3621,7 +3621,8 @@ class Model:
         if unstable_cavities:
             warn(
                 f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "
-                f"and will not be planted in the model trace forest."
+                f"and will not be used for beam tracing.",
+                CavityUnstableWarning,
             )
 
         # Save the planet! Here we only clear and re-plant the forest if:
