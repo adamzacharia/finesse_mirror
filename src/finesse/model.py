@@ -1536,10 +1536,14 @@ class Model:
             elif isinstance(obj, (Space, Wire)):
                 # Remove any connections from this element
                 self.network.remove_edges_from(
-                    tuple(
+                    (
                         (n[0].full_name, n[1].full_name)
                         for n in obj.all_connections.values()
                     )
+                )
+                # Remove any signal nodes too
+                self.network.remove_nodes_from(
+                    (n.full_name for n in obj.electrical_nodes)
                 )
 
                 if isinstance(obj, Space):
@@ -1578,7 +1582,7 @@ class Model:
 
             if hasattr(obj, "_on_remove"):
                 obj._on_remove()
-
+            obj._set_model(None)
             del self.__elements[obj.name]
 
             # Remove element from any namespaces
