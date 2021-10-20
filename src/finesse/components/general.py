@@ -336,6 +336,14 @@ class Connector(ModelElement):
             )
         }
 
+    @property
+    def all_connections(self):
+        """A dictionary of all the connections this element is making between nodes."""
+        return {
+            k: (self.nodes[v[0]], self.nodes[v[1]])
+            for k, v in self.__connections.items()
+        }
+
     def coupling_type(self, from_node, to_node):
         """Obtains the type of coupling (see :class:`.CouplingType`) between the two
         specified nodes at this component.

@@ -413,6 +413,11 @@ class Model:
 
         return new
 
+    @property
+    def all_parameters(self):
+        """Returns a generator of all the Model parameters."""
+        return (p for el in self.elements.values() for p in el.parameters)
+
     def sort_elements(self, key):
         """Sort the display order of the elements in the model.
 
@@ -1436,10 +1441,19 @@ class Model:
             obj = self.elements[obj]
 
         if isinstance(obj, ModelElement):
-            if obj in self.__components:
-                if isinstance(obj, Space):
-                    raise NotImplementedError()
+            # Check that any of this elements parameters are not being referenced by
+            # someone else in the model
+            symbolic_params = (
+                p for p in self.all_parameters if p.is_symbolic and p.owner is not obj
+            )
+            for sp in symbolic_params:
+                for p in obj.parameters:
+                    if p in sp.value.parameters():
+                        raise FinesseException(
+                            f"Cannot remove element {repr(obj)}.\nParameter {repr(p)} is being used by {repr(sp)}."
+                        )
 
+            if obj in self.__components:
                 nodes = obj.nodes
 
                 # stores (port1, port2) keys where port1 should now connect to port2
@@ -1518,6 +1532,22 @@ class Model:
                 del self.__components[obj]
 
                 self._rebuild_trace_forest = True
+
+            elif isinstance(obj, (Space, Wire)):
+                # Remove any connections from this element
+                self.network.remove_edges_from(
+                    tuple(
+                        (n[0].full_name, n[1].full_name)
+                        for n in obj.all_connections.values()
+                    )
+                )
+
+                if isinstance(obj, Space):
+                    if isinstance(obj.p1.i.component, Surface):
+                        obj.p1.i.component._resymbolise_ABCDs()
+                    if isinstance(obj.p2.o.component, Surface):
+                        obj.p2.o.component._resymbolise_ABCDs()
+
             elif obj in self.detectors:
                 del self.__detectors[obj]
             elif obj in self.__cavities or obj in self.__gausses.values():
@@ -1551,8 +1581,14 @@ class Model:
 
             del self.__elements[obj.name]
 
-            if hasattr(self, obj.name):
-                delattr(self, obj.name)
+            # Remove element from any namespaces
+            for namespace in obj._namespace:
+                parent = self
+                for _ in namespace.split("."):
+                    if len(_) > 0:
+                        if hasattr(parent, _):
+                            parent = getattr(parent, _)
+                delattr(parent, obj.name)
         else:
             raise TypeError(
                 "Object {} not recongised as a Finesse ModelElement.".format(obj)
@@ -1671,14 +1707,6 @@ class Model:
                     obj.p1.i.component._resymbolise_ABCDs()
                 if isinstance(obj.p2.o.component, Surface):
                     obj.p2.o.component._resymbolise_ABCDs()
-
-            # self.__spaces._unfreeze()
-            #
-            # if hasattr(self.__spaces, obj.name):
-            #     raise Exception(f"Space name {obj.name} already added")
-            #
-            # setattr(self.__spaces, obj.name, obj)
-            # self.__spaces._freeze()
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
