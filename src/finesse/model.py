@@ -1271,7 +1271,7 @@ class Model:
         self._freeze()
 
     def get_parameters(
-        self, *, include=None, exclude=None, are_changing=None, are_symbolic=False
+        self, *, include=None, exclude=None, are_changing=None, are_symbolic=None
     ):
         """Get all or a filtered list of parameters from all elements in the model.
 
@@ -1299,7 +1299,7 @@ class Model:
             are changing.
 
         are_symbolic : boolean, optional
-            Filter if Parameter has a symbolic value
+            Filter if Parameter has a symbolic value. If set to None, not filtering is done.
 
         Returns
         -------
@@ -1396,9 +1396,7 @@ class Model:
         with model.temporary_parameters(exclude="m[13].phi"):
             ...
         """
-        params = self.get_parameters(
-            include=include, exclude=exclude, are_symbolic=False
-        )
+        params = self.get_parameters(include=include, exclude=exclude)
         try:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters
@@ -1411,7 +1409,9 @@ class Model:
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
                 for p in params:
+                    print("!", repr(p), repr(initial_values[p]))
                     if p.value != initial_values[p]:
+                        print("^")
                         p.value = initial_values[p]
             self.__lock_model_change = False
 
