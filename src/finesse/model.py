@@ -30,6 +30,7 @@ from .components import (
     Joint,
     Gauss,
 )
+from .components.general import InteractionType
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
@@ -2953,7 +2954,7 @@ class Model:
                     el._re_eval_abcds()
                     done.add(el)
 
-    def detect_mismatches(self, **kwargs):
+    def detect_mismatches(self, ignore_AR=True, **kwargs):
         """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
@@ -2961,6 +2962,8 @@ class Model:
 
         Parameters
         ----------
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
 
@@ -2984,6 +2987,15 @@ class Model:
             return mismatches
 
         for node1, node2 in sorted(couplings, key=lambda npair: npair[0].full_name):
+            component = node1.component
+            if (
+                ignore_AR
+                and component.interaction_type(node1, node2)
+                == InteractionType.REFLECTION
+            ):
+                if hasattr(component, "R") and component.R.value == 0:
+                    continue
+
             qx1, qy1 = trace[node1]
             qx2, qy2 = trace[node2]
 
@@ -3009,7 +3021,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
+    def print_mismatches(self, table_fmt="fancy_grid", ignore_AR=True, **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 
@@ -3017,7 +3029,8 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
-
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
         """
@@ -3026,7 +3039,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches(**kwargs)
+        mismatches = self.detect_mismatches(ignore_AR=ignore_AR, **kwargs)
         for (n1, n2), mm_values in mismatches.items():
             mmx = mm_values.get("x", 0)
             mmy = mm_values.get("y", 0)
