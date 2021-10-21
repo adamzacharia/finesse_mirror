@@ -654,8 +654,8 @@ class OpticalLever(Connector):
                 with ws.sim.signal.component_edge_fill3(
                     ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
                 ) as mat:
-                    mat[:] = Hz * 2
-                    # mat[:] = Hz * ws.sim.model_data.x_scale
+                    # mat[:] = Hz * 2
+                    mat[:] = Hz * ws.sim.model_data.x_scale
 
     def eval(self, f):
         return float(self.gain)
