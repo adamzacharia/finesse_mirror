@@ -69,8 +69,8 @@ FLOATS = (*FLOATS_STD, *FLOATS_SCIENTIFIC, *FLOATS_INF)
 
 
 # No signs allowed!
-# NOTE: the middle (generator) forms may seem counter-intuitive in places but match that of Python's
-# repr() for complex numbers.
+# NOTE: the middle (generator) forms may seem counter-intuitive in places but match that
+# of Python's repr() for complex numbers.
 IMAGINARIES = (
     ("0j", "0j", 0j),
     ("0.j", "0j", 0.0j),
@@ -89,7 +89,7 @@ IMAGINARIES = (
 )
 
 
-ARRAYS = (
+ARRAYS_STD = (
     ("[]", []),
     ("[[]]", [[]]),
     ("[[[]]]", [[[]]]),
@@ -105,3 +105,17 @@ ARRAYS = (
     ),
     ("[[[1, 2]], [[3, 4]]]", [[[1, 2]], [[3, 4]]]),
 )
+ARRAYS_WHITESPACE = (
+    ("[ ]", []),
+    ("[[ ]]", [[]]),
+    ("[ [ [ ]]]", [[[]]]),
+    ("[[ []] ]", [[[]]]),
+    ("[ 1 ]", [1]),
+    ("[[1 ]]", [[1]]),
+    ("[[ [1 ]] ]", [[[1]]]),
+    ("[1,   2 ]", [1, 2]),
+    ("[[1 ]  ,   2  ]", [[1], 2]),
+    ("[ [ [1], 2  ] ,   3 ]", [[[1], 2], 3]),
+    ("[ [[1   , 2  ] ], [[ 3 , 4 ] ]   ]", [[[1, 2]], [[3, 4]]]),
+)
+ARRAYS = (*ARRAYS_STD, *ARRAYS_WHITESPACE)

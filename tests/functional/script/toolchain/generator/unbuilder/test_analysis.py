@@ -126,6 +126,7 @@ def test_analysis(
     )
 
 
+# FIXME: move to regenerator test directory
 @pytest.mark.parametrize(
     "script",
     (
