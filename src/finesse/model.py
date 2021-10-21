@@ -1409,9 +1409,7 @@ class Model:
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
                 for p in params:
-                    print("!", repr(p), repr(initial_values[p]))
                     if p.value != initial_values[p]:
-                        print("^")
                         p.value = initial_values[p]
             self.__lock_model_change = False
 
