@@ -10,6 +10,7 @@ from .util import (
     quiet_option,
     fancy_error_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
 )
 
@@ -31,10 +32,15 @@ def debug(ctx):
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def run_debug(
-    ctx, input_file, plot, trace, legacy,
+    ctx,
+    input_file,
+    plot,
+    trace,
+    legacy,
 ):
     """Run a Finesse script with Python fault handler enabled.
 

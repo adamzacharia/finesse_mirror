@@ -248,6 +248,8 @@ below:
     pd circ m2.p1.i  # Incoming beam at port p1
     pd trans m2.p2.o  # Outgoing beam at port p2
 
+.. _syntax_paths:
+
 Paths
 =====
 

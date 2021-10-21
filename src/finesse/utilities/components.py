@@ -49,7 +49,7 @@ def names_to_nodes(model, names, default_hints=()):
     provide useful default behaviours, and can accept "hints" on how to select nodes.
 
     Parameters
-    ==========
+    ----------
     names : iterable[str|(str, iterable[str])]
         A collection of names to convert. A (name, hint) pair can also be provided
         where hint is an iterable of strings.
@@ -58,7 +58,7 @@ def names_to_nodes(model, names, default_hints=()):
         Default hint to use with particular set of names if no hints are provided.
 
     Notes
-    =====
+    -----
     Posible hints when name is a Port or DOF:
     - `input` : try and select a singular input node
     - `output` : try and select a singular output node
@@ -80,13 +80,13 @@ def names_to_nodes(model, names, default_hints=()):
         ... ''')
         >>> names_to_nodes(model, ('m1.p1', 'DARM.AC'), default_hints=('output'))
         [<OpticalNode m1.p1.o @ 0x7f92c9a5c880>,
-         <ElectricalNode DARM.AC.o @ 0x7f92c9a0e5b0>]
+         <SignalNode DARM.AC.o @ 0x7f92c9a0e5b0>]
         >>> names_to_nodes(model, ('m1.p1', 'DARM.AC'), default_hints=('input'))
         [<OpticalNode m1.p1.i @ 0x7f92c9a5ca60>,
-         <ElectricalNode DARM.AC.i @ 0x7f92c9a0e460>]
+         <SignalNode DARM.AC.i @ 0x7f92c9a0e460>]
         >>> names_to_nodes(model, ('m1.p1.o', 'DARM.AC.i'))
         [<OpticalNode m1.p1.o @ 0x7f92c9a5c880>,
-         <ElectricalNode DARM.AC.i @ 0x7f92c9a0e460>]
+         <SignalNode DARM.AC.i @ 0x7f92c9a0e460>]
 
     Hints do not insist on a particular output. For example, this is valid:
 

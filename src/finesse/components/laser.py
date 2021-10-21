@@ -318,6 +318,9 @@ class Laser(Connector, FrequencyGenerator):
         total_power = self.P.value
         for i, n_m in enumerate(homs):
             n, m = n_m
-            power_frac, phase = power_coeffs[(n, m)]
+            try:
+                power_frac, phase = power_coeffs[(n,m)]
+            except KeyError:
+                power_frac, phase = 0, 0
             E[i] = np.sqrt(total_power * power_frac) * np.exp(1j * phase / 180 * np.pi)
         return E

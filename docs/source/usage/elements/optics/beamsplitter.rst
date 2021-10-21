@@ -3,6 +3,16 @@ Beamsplitter
 
 .. kat:element:: beamsplitter
 
+    Ports
+    -------
+    The order of the ports is shown below.
+    In a typical Michelson interferometer
+    the order of the ports is:
+    input-reflection-transmission-output.
+
+    .. figure:: ../../../../resources/beamsplitter.svg
+        :align: center
+
     Parameters
     ----------
 

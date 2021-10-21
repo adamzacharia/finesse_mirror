@@ -3,8 +3,9 @@
 from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
+import numpy as np
 from ..utilities import graph_layouts, option_list
-from ..utilities.graph import remove_orphans
+from ..utilities.graph import remove_orphans, copy_graph, default_key
 from .tools import _in_ipython
 from matplotlib import cm
 from matplotlib.colors import rgb2hex
@@ -16,7 +17,7 @@ def plot_graph(
     graphviz=False,
     **kwargs,
 ):
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if graphviz and not has_pygraphviz():
         raise ModuleNotFoundError(
@@ -299,7 +300,7 @@ def graphviz_draw(
     kat = finesse.ligo.make_aligo()
     finesse.plotting.graph.graphviz_draw(kat)
     """
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if not has_pygraphviz():
         raise ModuleNotFoundError("Requires pygraphviz and graphviz to be installed")
