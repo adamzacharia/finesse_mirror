@@ -13,6 +13,7 @@ from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
 from ..utilities.misc import is_iterable, pairwise
+from ..utilities.tables import Table
 
 LOGGER = logging.getLogger(__name__)
 
@@ -621,7 +622,7 @@ class PropagationSolution(BaseSolution):
                 entry.append(scale * dz)
             table.append(entry)
 
-        print(tabulate(table, headers, tablefmt=tablefmt))
+        return Table(table, headers, tablefmt=tablefmt)
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
