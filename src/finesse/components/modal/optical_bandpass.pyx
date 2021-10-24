@@ -41,6 +41,8 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
             self.signal_opt_conns = self.signal.connections
         else:
             self.signal_opt_conns = None
+        self.M = np.zeros((sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=complex)
+        self.M[0,0] = 1 # only transmit first mode
 
 
 cdef void fill_optical_matrix(
@@ -52,17 +54,18 @@ cdef void fill_optical_matrix(
     cdef complex_t H
     cdef frequency_info_t *frequencies = matrix.optical_frequencies.frequency_info
     cdef Py_ssize_t i
+    cdef complex_t[:, ::1] M = ws.K12.data @ ws.M
 
     for i in range(matrix.optical_frequencies.size):
         H = 1 / (1 + 1j*(2*np.pi*abs(frequencies[i].f-ws.cvalues.fc))/B)
         if connections.P1i_P2o:
-            (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, &ws.K12.mtx
+            (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm(
+                H, M
             )
 
         if connections.P2i_P1o:
-            (<SubCCSView>connections.P2i_P1o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, &ws.K21.mtx
+            (<SubCCSView>connections.P2i_P1o[frequencies[i].index]).fill_negative_za_zm(
+                H, M
             )
 
 

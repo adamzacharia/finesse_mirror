@@ -41,6 +41,7 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
         KnmMatrix K21
         double[::1] K12_loss
         double[::1] K21_loss
+        complex_t[:, ::1] M # HOM transmission matrix
         double nr1
         double nr2
     cdef:
