@@ -16,6 +16,7 @@ import numpy as np
 from finesse.tree cimport TreeNode
 from finesse.solutions.array import ArraySolutionSet
 from finesse.solutions.array import ArraySolution
+from finesse.exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -150,27 +151,30 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         return self.draw_tree(fn_name, title="Solution Tree", show_max_children=3)
 
     def __getitem__(self, key):
-        if isinstance(key, (slice, int)):
-            return self.children[key]
-        elif isinstance(key, str) or not isinstance(key, Iterable):
-            rtn = tuple(child for child in self.children if child.name == str(key))
-            if len(rtn) == 1:
-                return rtn[0]
-            else:
-                # return specific set for certain solutions
-                if isinstance(rtn[0], ArraySolution):
-                    return ArraySolutionSet(rtn)
+        try:
+            if isinstance(key, (slice, int)):
+                return self.children[key]
+            elif isinstance(key, str) or not isinstance(key, Iterable):
+                rtn = tuple(child for child in self.children if child.name == str(key))
+                if len(rtn) == 1:
+                    return rtn[0]
                 else:
-                    return SolutionSet(rtn)
-        else:  # We're an iterable that isn't a string
-            if len(key) == 1:
-                return self[key[0]]
-            elif isinstance(key[0], slice):
-                raise NotImplementedError(
-                    "Solution indexing only supports slices at the end of a key"
-                )
-            else:
-                return self[key[0]][key[1:]]
+                    # return specific set for certain solutions
+                    if isinstance(rtn[0], ArraySolution):
+                        return ArraySolutionSet(rtn)
+                    else:
+                        return SolutionSet(rtn)
+            else:  # We're an iterable that isn't a string
+                if len(key) == 1:
+                    return self[key[0]]
+                elif isinstance(key[0], slice):
+                    raise NotImplementedError(
+                        "Solution indexing only supports slices at the end of a key"
+                    )
+                else:
+                    return self[key[0]][key[1:]]
+        except IndexError as ex:
+            raise FinesseException(f"Could not find an output `{key}` in the solution object {repr(self)}")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
