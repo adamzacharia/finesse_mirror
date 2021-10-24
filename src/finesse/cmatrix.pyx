@@ -664,10 +664,10 @@ cdef class SubCCSView:
     cdef void fill_zd(self, complex_t[::1] D):
         raise NotImplementedError()
 
-    cdef void fill_dd(self, double[::1] D):
+    cdef void fill_dv(self, double[::1] D):
         raise NotImplementedError()
 
-    cdef void fill_za_dd(self, complex_t a, double[::1] D):
+    cdef void fill_za_dv(self, complex_t a, double[::1] D):
         raise NotImplementedError()
 
     cdef void fill_zd_2(self, const complex_t* D, int s1) nogil:
@@ -1166,7 +1166,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_dd(self, double[::1] D):
+    cdef void fill_dv(self, double[::1] D):
         cdef int i
         for i in range(self.size1):
             self.ptr[i*self.stride1] = D[i]
@@ -1174,7 +1174,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_za_dd(self, complex_t a, double[::1] D):
+    cdef void fill_za_dv(self, complex_t a, double[::1] D):
         cdef int i
         for i in range(self.size1):
             self.ptr[i*self.stride1] = a * D[i]
@@ -1222,13 +1222,13 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_negative_dd(self, double[::1] D):
-        self.fill_za_dd(-1, D)
+        self.fill_za_dv(-1, D)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_negative_za_dd(self, complex_t a, double[::1] D):
-        self.fill_za_dd(-a, D)
+        self.fill_za_dv(-a, D)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

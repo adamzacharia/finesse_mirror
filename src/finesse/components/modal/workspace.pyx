@@ -653,4 +653,4 @@ cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
                 if ws.oconn_info[k].to_port_idx == port_idx:
                     for h in range(ws.sim.signal.nhoms):
                         ws.total_losses[h] += ws.oconn_info[k].loss[h]
-            (<SubCCSView>noises.ptrs[j][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises.ptrs[j][freq.index]).fill_za_dv(factor, ws.total_losses)
