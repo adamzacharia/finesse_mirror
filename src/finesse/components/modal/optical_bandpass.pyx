@@ -26,7 +26,8 @@ cdef class OpticalBandpassConnections:
 
 
 cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, object HOM_filter_index):
+        cdef int index
         super().__init__(
             owner,
             sim,
@@ -42,7 +43,9 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
         else:
             self.signal_opt_conns = None
         self.M = np.zeros((sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=complex)
-        self.M[0,0] = 1 # only transmit first mode
+        if HOM_filter_index is not None:
+            index = int(HOM_filter_index)
+            self.M[index, index] = 1 # transmit a single HOM
 
 
 cdef void fill_optical_matrix(
