@@ -212,6 +212,7 @@ class Model:
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
         self.__lock_model_change = False
+        self.__not_removable = set()
 
         # Frequency storage.
         self.__frequencies = set()
@@ -270,7 +271,7 @@ class Model:
         self.__elements = OrderedDict()
 
         # Models always have a signal element.
-        self.add(Fsig("fsig", None))
+        self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
 
@@ -1439,6 +1440,9 @@ class Model:
         if isinstance(obj, str):
             obj = self.elements[obj]
 
+        if obj in self.__not_removable:
+            raise FinesseException(f"{obj} cannot be removed from the model.")
+
         if isinstance(obj, ModelElement):
             # Check that any of this elements parameters are not being referenced by
             # someone else in the model
@@ -1647,7 +1651,7 @@ class Model:
         raise ModelAttributeError(self, attrs)
 
     @locked_when_built
-    def add(self, obj):
+    def add(self, obj, *, unremovable=False):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
 
@@ -1659,7 +1663,8 @@ class Model:
         ----------
         obj : Sub-class of :class:`.ModelElement` (or sequence of)
             The object(s) to add to the model.
-
+        unremovable : bool, optional
+            When True, this object will not be able to be removed from this model
         Raises
         ------
         Exception
@@ -1687,6 +1692,12 @@ class Model:
                 f"An element with the name {obj.name} is already present"
                 f" in the model ({self.__elements[obj.name]})"
             )
+
+        if obj._unique_element:
+            if len(tuple(self.get_elements_of_type(type(obj)))) > 0:
+                raise FinesseException(
+                    f"An element with type {type(obj)} has already been added to the model"
+                )
 
         assert isinstance(obj, ModelElement)
 
@@ -1846,6 +1857,8 @@ class Model:
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements[obj.name] = obj
+        if unremovable:
+            self.__not_removable.add(obj)
 
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure

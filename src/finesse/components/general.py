@@ -26,6 +26,19 @@ DOFDefinition = namedtuple("DOFDefinition", ("name", "DC", "AC", "DC_2_AC_scalin
 LOGGER = logging.getLogger(__name__)
 
 
+def unique_element():
+    """Flags that this element type is unique in a model.
+
+    In other words, only one of these element types can be in a single model.
+    """
+
+    def func(cls):
+        cls._unique_element = True
+        return cls
+
+    return func
+
+
 def borrows_nodes():
     """Flags that a ModelElement will be making references to nodes owner by other
     elements, or borrows a reference."""
