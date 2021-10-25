@@ -1,0 +1,5 @@
+This is invalid katscript designed to fail
+l l1
+m m1
+pd test_output m1.p1
+sweep(m1.Rcx, [0,1,2,3], true)
