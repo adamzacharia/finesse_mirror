@@ -10,11 +10,6 @@ LIGO document `DCC-T1900708 Cavity Tilts & Shifts <https://dcc.ligo.org/LIGO-T19
 model used by |Finesse| 2. This example replicates this work in |Finesse| 3 and
 discusses how to extract these geometrical parameters.
 
-.. seealso::
-
-    See also `tests/validation/hom/test_geometric_model.py` which contains this code,
-    reworked into a unit test.
-
 Geometrical parameters
 **********************
 
