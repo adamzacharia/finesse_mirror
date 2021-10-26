@@ -251,6 +251,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self._diagonals = {}
         self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
@@ -263,9 +264,10 @@ cdef class MatrixSystemSolver:
 
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self._M.declare_equations(
+                diagonal = self._M.declare_equations(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
+                self._diagonals[fidx] = diagonal
 
         id_owner = -1
         # for everything that needs to fill the matrix...
