@@ -2815,7 +2815,7 @@ class Model:
         except NodeException:
             raise
 
-        if from_node is to_node:
+        if (from_node is to_node) and (via_node is None):
             return OpticalPath([])
 
         from_node = from_node.full_name
