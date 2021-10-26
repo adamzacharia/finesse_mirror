@@ -342,7 +342,7 @@ class KatParser:
             and (NAME := self.expect_token("NAME")) is not None
         ):
             return KatElement(
-                directive=DIRECTIVE, name=NAME, arguments=[], extra=[WHITESPACE],
+                directive=DIRECTIVE, name=NAME, arguments=[], extra=[WHITESPACE]
             )
 
         self.reset(pos)
@@ -801,7 +801,7 @@ class KatParser:
                 is not None
             ):
                 return KatFunction(
-                    directive=unary_operator, arguments=[expr2], extra=[],
+                    directive=unary_operator, arguments=[expr2], extra=[]
                 )
 
             self.reset(pos)
@@ -909,7 +909,7 @@ class KatParser:
             values, value_extra = array_values
             return KatArray(
                 arguments=values,
-                extra=[LBRACKET, *empty1, *value_extra, *empty1, *empty2, RBRACKET],
+                extra=[LBRACKET, *empty1, *value_extra, *empty2, RBRACKET],
             )
 
         self.reset(pos)
@@ -1007,7 +1007,7 @@ class KatParser:
             values, _ = element_value_list
 
             return KatSyntaxError(
-                "positional argument follows keyword argument", self.script, values[0],
+                "positional argument follows keyword argument", self.script, values[0]
             )
 
         self.reset(pos)
