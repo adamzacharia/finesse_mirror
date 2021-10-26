@@ -288,7 +288,7 @@ Lastly, we can define a function to process these results and plot the output.
         l3, = ax[0].plot(xaxis,1e6*delta_x1, '-', label='Geometric')
         l4, = ax[0].plot(xaxis, 1e6*dx_finesse_1, '--',label='Modal')
         ax[0].plot([], [], '--', color=ax2col, label='Difference')
-        ax[0].set_ylabel('$\\Delta x_1$ [um]')
+        ax[0].set_ylabel('$\Delta x_1$ [um]')
 
         # Plot dx1 err
         ax1_2 = ax[0].twinx()
