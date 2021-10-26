@@ -282,7 +282,7 @@ indicates that the locking exceeded the maximum number of iterations.
     cbar_ax = fig.add_axes([0.1, 0.1, 0.7, 0.4])
     cbar_ax.axis('off')
     cbar = fig.colorbar(im1,ax=cbar_ax, location="bottom",
-                 label=r"log$_{10}$(Number of Iterations)")
+                 label=r"$\log_{10}$(Number of Iterations)")
 
 We observe that Newton's method converges for a much larger fraction of this parameter space
 than the paired method. Moreover, for pixels in which the paired method converges,
