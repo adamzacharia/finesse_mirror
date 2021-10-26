@@ -304,6 +304,10 @@ Do not use backtick-style (````thing````) or replacement (e.g. ``|Finesse|``) fo
 in titles as these do not render nicely in the sidebar. Instead you could consider using
 single quotes, e.g. "Logging via the Python 'logging' module".
 
+.. rubric:: Code examples
+
+Code examples should follow the `same style <code_style>` as |Finesse| itself.
+
 Grammar
 -------
 

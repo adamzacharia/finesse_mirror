@@ -30,6 +30,7 @@ from .components import (
     Joint,
     Gauss,
 )
+from .components.general import InteractionType
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
@@ -59,7 +60,7 @@ from .tracing import tools as tracetools
 from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
-from .warnings import ModelParameterSettingWarning
+from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 
 
 def locked_when_built(func):
@@ -211,6 +212,7 @@ class Model:
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
         self.__lock_model_change = False
+        self.__not_removable = set()
 
         # Frequency storage.
         self.__frequencies = set()
@@ -269,7 +271,7 @@ class Model:
         self.__elements = OrderedDict()
 
         # Models always have a signal element.
-        self.add(Fsig("fsig", None))
+        self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
 
@@ -412,6 +414,11 @@ class Model:
         del new.after_deepcopy  # cleanup as this shouldn't be kept
 
         return new
+
+    @property
+    def all_parameters(self):
+        """Returns a generator of all the Model parameters."""
+        return (p for el in self.elements.values() for p in el.parameters)
 
     def sort_elements(self, key):
         """Sort the display order of the elements in the model.
@@ -1265,7 +1272,7 @@ class Model:
         self._freeze()
 
     def get_parameters(
-        self, *, include=None, exclude=None, are_changing=None, are_symbolic=False
+        self, *, include=None, exclude=None, are_changing=None, are_symbolic=None
     ):
         """Get all or a filtered list of parameters from all elements in the model.
 
@@ -1293,7 +1300,7 @@ class Model:
             are changing.
 
         are_symbolic : boolean, optional
-            Filter if Parameter has a symbolic value
+            Filter if Parameter has a symbolic value. If set to None, not filtering is done.
 
         Returns
         -------
@@ -1390,9 +1397,7 @@ class Model:
         with model.temporary_parameters(exclude="m[13].phi"):
             ...
         """
-        params = self.get_parameters(
-            include=include, exclude=exclude, are_symbolic=False
-        )
+        params = self.get_parameters(include=include, exclude=exclude)
         try:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters
@@ -1433,13 +1438,25 @@ class Model:
             raise FinesseException("Model is locked and cannot be added or removed to.")
 
         if isinstance(obj, str):
-            LOGGER.info("Looking up {}".format(obj))
             obj = self.elements[obj]
-        if isinstance(obj, ModelElement):
-            if obj in self.__components:
-                if isinstance(obj, Space):
-                    raise NotImplementedError()
 
+        if obj in self.__not_removable:
+            raise FinesseException(f"{obj} cannot be removed from the model.")
+
+        if isinstance(obj, ModelElement):
+            # Check that any of this elements parameters are not being referenced by
+            # someone else in the model
+            symbolic_params = (
+                p for p in self.all_parameters if p.is_symbolic and p.owner is not obj
+            )
+            for sp in symbolic_params:
+                for p in obj.parameters:
+                    if p in sp.value.parameters():
+                        raise FinesseException(
+                            f"Cannot remove element {repr(obj)}.\nParameter {repr(p)} is being used by {repr(sp)}."
+                        )
+
+            if obj in self.__components:
                 nodes = obj.nodes
 
                 # stores (port1, port2) keys where port1 should now connect to port2
@@ -1518,6 +1535,26 @@ class Model:
                 del self.__components[obj]
 
                 self._rebuild_trace_forest = True
+
+            elif isinstance(obj, (Space, Wire)):
+                # Remove any connections from this element
+                self.network.remove_edges_from(
+                    (
+                        (n[0].full_name, n[1].full_name)
+                        for n in obj.all_connections.values()
+                    )
+                )
+                # Remove any signal nodes too
+                self.network.remove_nodes_from(
+                    (n.full_name for n in obj.electrical_nodes)
+                )
+
+                if isinstance(obj, Space):
+                    if isinstance(obj.p1.i.component, Surface):
+                        obj.p1.i.component._resymbolise_ABCDs()
+                    if isinstance(obj.p2.o.component, Surface):
+                        obj.p2.o.component._resymbolise_ABCDs()
+
             elif obj in self.detectors:
                 del self.__detectors[obj]
             elif obj in self.__cavities or obj in self.__gausses.values():
@@ -1548,11 +1585,17 @@ class Model:
 
             if hasattr(obj, "_on_remove"):
                 obj._on_remove()
-
+            obj._set_model(None)
             del self.__elements[obj.name]
 
-            if hasattr(self, obj.name):
-                delattr(self, obj.name)
+            # Remove element from any namespaces
+            for namespace in obj._namespace:
+                parent = self
+                for _ in namespace.split("."):
+                    if len(_) > 0:
+                        if hasattr(parent, _):
+                            parent = getattr(parent, _)
+                delattr(parent, obj.name)
         else:
             raise TypeError(
                 "Object {} not recongised as a Finesse ModelElement.".format(obj)
@@ -1608,7 +1651,7 @@ class Model:
         raise ModelAttributeError(self, attrs)
 
     @locked_when_built
-    def add(self, obj):
+    def add(self, obj, *, unremovable=False):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
 
@@ -1620,7 +1663,8 @@ class Model:
         ----------
         obj : Sub-class of :class:`.ModelElement` (or sequence of)
             The object(s) to add to the model.
-
+        unremovable : bool, optional
+            When True, this object will not be able to be removed from this model
         Raises
         ------
         Exception
@@ -1649,6 +1693,12 @@ class Model:
                 f" in the model ({self.__elements[obj.name]})"
             )
 
+        if obj._unique_element:
+            if len(tuple(self.get_elements_of_type(type(obj)))) > 0:
+                raise FinesseException(
+                    f"An element with type {type(obj)} has already been added to the model"
+                )
+
         assert isinstance(obj, ModelElement)
 
         obj._set_model(self)
@@ -1671,14 +1721,6 @@ class Model:
                     obj.p1.i.component._resymbolise_ABCDs()
                 if isinstance(obj.p2.o.component, Surface):
                     obj.p2.o.component._resymbolise_ABCDs()
-
-            # self.__spaces._unfreeze()
-            #
-            # if hasattr(self.__spaces, obj.name):
-            #     raise Exception(f"Space name {obj.name} already added")
-            #
-            # setattr(self.__spaces, obj.name, obj)
-            # self.__spaces._freeze()
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
@@ -1815,6 +1857,8 @@ class Model:
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements[obj.name] = obj
+        if unremovable:
+            self.__not_removable.add(obj)
 
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
@@ -2921,7 +2965,7 @@ class Model:
                     el._re_eval_abcds()
                     done.add(el)
 
-    def detect_mismatches(self, **kwargs):
+    def detect_mismatches(self, ignore_AR=True, **kwargs):
         """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
@@ -2929,6 +2973,8 @@ class Model:
 
         Parameters
         ----------
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
 
@@ -2952,6 +2998,15 @@ class Model:
             return mismatches
 
         for node1, node2 in sorted(couplings, key=lambda npair: npair[0].full_name):
+            component = node1.component
+            if (
+                ignore_AR
+                and component.interaction_type(node1, node2)
+                == InteractionType.REFLECTION
+            ):
+                if hasattr(component, "R") and component.R.value == 0:
+                    continue
+
             qx1, qy1 = trace[node1]
             qx2, qy2 = trace[node2]
 
@@ -2977,7 +3032,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
+    def print_mismatches(self, table_fmt="fancy_grid", ignore_AR=True, **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 
@@ -2985,7 +3040,8 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
-
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
         """
@@ -2994,7 +3050,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches(**kwargs)
+        mismatches = self.detect_mismatches(ignore_AR=ignore_AR, **kwargs)
         for (n1, n2), mm_values in mismatches.items():
             mmx = mm_values.get("x", 0)
             mmy = mm_values.get("y", 0)
@@ -3629,7 +3685,8 @@ class Model:
         if unstable_cavities:
             warn(
                 f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "
-                f"and will not be planted in the model trace forest."
+                f"and will not be used for beam tracing.",
+                CavityUnstableWarning,
             )
 
         # Save the planet! Here we only clear and re-plant the forest if:

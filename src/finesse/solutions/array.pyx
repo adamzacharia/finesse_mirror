@@ -243,6 +243,8 @@ cdef class ArraySolution(BaseSolution):
                 return out
 
         except (ValueError, IndexError, TypeError):
+            # If no item for the given key can be found try the
+            # base class get item to look for outputs
             return super().__getitem__(key)
 
     @cython.boundscheck(False)

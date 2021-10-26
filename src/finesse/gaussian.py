@@ -77,6 +77,9 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         will be returned (dependent upon whether `q1` contains symbolic or numeric
         beam parameters).
     """
+    if not isinstance(q1, (BeamParam, Symbol, np.ndarray)):
+        raise ValueError("q1 should be of a type BeamParam, Symbol, or np.ndarray")
+
     make_bp = isinstance(q1, BeamParam)
     if make_bp:
         q1_symbolic = q1.symbolic

@@ -1041,8 +1041,8 @@ class Plotter:
                     blit=self.blit,
                 )
 
-            Plotter.plt.xlabel("$x$ " + "[$w_0$]" if w0_scaled else "[m]")
-            Plotter.plt.ylabel("$y$ " + "[$w_0$]" if w0_scaled else "[m]")
+            Plotter.plt.xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+            Plotter.plt.ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
 
             if fd.CCD in figures:
                 figures[fd.CCD].append(fig)
@@ -1120,8 +1120,8 @@ class Plotter:
                 )
 
             for ax in (mag_ax, phase_ax):
-                ax.set_xlabel("$x$ " + "[$w_0$]" if w0_scaled else "[m]")
-                ax.set_ylabel("$y$ " + "[$w_0$]" if w0_scaled else "[m]")
+                ax.set_xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+                ax.set_ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
 
             if fd.FieldCamera in figures:
                 figures[fd.FieldCamera].append(fig)
@@ -1207,7 +1207,9 @@ class Plotter:
                 Plotter._set_fig_at_detname(figures, det, fig)
 
             Plotter.plt.xlabel(
-                f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]"
+                r"$\mathrm{" + det.direction + r"}$ [$\mathrm{w}_0$]"
+                if w0_scaled
+                else "[m]"
             )
 
         if not self.out.axes:
@@ -1322,7 +1324,11 @@ class Plotter:
                 Plotter._set_fig_at_detname(figures, det, fig)
 
             for ax in (mag_ax, phase_ax):
-                ax.set_xlabel(f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]")
+                ax.set_xlabel(
+                    r"$\mathrm{" + det.direction + r"}$ " + r"[$\mathrm{w}_0$]"
+                    if w0_scaled
+                    else "[m]"
+                )
 
         if not self.out.axes:
             figures[fd.FieldScanLine] = fig
