@@ -706,6 +706,15 @@ cdef class MatrixSystemSolver:
         """
         raise NotImplementedError()
 
+    cdef destruct(self):
+        """This is called when finishing and unbuilding the simulation.
+
+        Classes that override this call should mindful of what this method is doing
+        to and call it.
+        """
+        self._M = None
+        self.workspaces.clear_workspaces()
+
     cdef initial_run(self):
         """Once a solver has been constructed it will most likely need to be initially
         filled and ran. Some sparse solvers for example must do a full factor first, then
@@ -1007,7 +1016,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.setup_output_workspaces()
 
     def unbuild(self):
-        pass
+        self.carrier.destruct()
+        if self.signal:
+            self.signal.destruct()
+
         # self._unbuild()
         # self._clear_workspace()
 
@@ -1955,6 +1967,14 @@ cdef class MatrixSystemWorkspaces:
             raise MemoryError()
         for i in range(self.num_to_noise_input_refill):
             self.ptr_to_noise_input_refill[i] = <PyObject*>self.to_noise_input_refill[i]
+
+    def clear_workspaces(self):
+        self.to_initial_fill.clear()
+        self.to_refill.clear()
+        self.to_rhs_refill.clear()
+        self.to_noise_refill.clear()
+        self.to_noise_input_refill.clear()
+        self.noise_detectors.clear()
 
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)
