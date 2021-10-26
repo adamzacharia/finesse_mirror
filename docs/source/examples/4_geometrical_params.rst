@@ -115,8 +115,8 @@ The system can be modelled in |Finesse| using the following code,
         laser laser P=1.0 f=0 phase=0
 
         # Mirrors
-        mirror M1 R=(1-&M1.T) T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
-        mirror M2 R=(1-&M1.T) T=&M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
+        mirror M1 R=1-&M1.T T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
+        mirror M2 R=1-&M1.T T=&M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
 
         # Spaces
         space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1
@@ -278,17 +278,17 @@ Lastly, we can define a function to process these results and plot the output.
         ) = run_simulation(mirror, theta_low, theta_high, npoints)
 
         if ax is None:
-            fig, ax = plt.subplots(nrows=3, sharex=True, figsize=(4,6/3*4))
+            fig, ax = plt.subplots(nrows=3, sharex=True, figsize=(4, 6/3*4))
 
         xaxis = 1e6 * xaxis
 
         ax2col = "darkgreen"
 
         # Plot dx1
-        l3, = ax[0].plot(xaxis,1e6*delta_x1, "-", label="Geometric")
+        l3, = ax[0].plot(xaxis, 1e6*delta_x1, "-", label="Geometric")
         l4, = ax[0].plot(xaxis, 1e6*dx_finesse_1, "--",label="Modal")
         ax[0].plot([], [], "--", color=ax2col, label="Difference")
-        ax[0].set_ylabel(r"$\Delta x_1$ [um]")
+        ax[0].set_ylabel(r"$\Delta x_1$ [µm]")
 
         # Plot dx1 err
         ax1_2 = ax[0].twinx()
@@ -300,7 +300,7 @@ Lastly, we can define a function to process these results and plot the output.
         ax[1].plot(xaxis, 1e6*delta_x2, "-", label="Geometric")
         ax[1].plot(xaxis, 1e6*dx_finesse_2, "--", label="Modal")
         ax[1].plot([], [], "--", color=ax2col, label="Difference")
-        ax[1].set_ylabel(r"$\Delta x_2$ [um]")
+        ax[1].set_ylabel(r"$\Delta x_2$ [µm]")
 
         # plot dx2 err
         ax2_2 = ax[1].twinx()
@@ -312,7 +312,7 @@ Lastly, we can define a function to process these results and plot the output.
         ax[2].plot(xaxis, 1e6*delta_theta, "-", label="Geometric")
         ax[2].plot(xaxis, 1e6*dtheta_1, "--", label="Modal")
         ax[2].plot([], [], "--", color=ax2col, label="Difference")
-        ax[2].set_ylabel(r"$\theta^x_0$ at M1 [urad]")
+        ax[2].set_ylabel(r"$\theta^x_0$ at M1 [µrad]")
 
         # plot dtheta1 err
         ax3_2 = ax[2].twinx()
@@ -321,9 +321,9 @@ Lastly, we can define a function to process these results and plot the output.
         ax3_2.set_ylabel("Diff. [prad]",color=ax2col)
 
         ax[0].legend()
-        ax[2].set_xlabel(f"M{mirror} Misalignment [urad]")
+        ax[2].set_xlabel(f"M{mirror} misalignment [µrad]")
 
-    fig, ax = plt.subplots(nrows=3, ncols=2, sharex=True, figsize=(8,6/3*4))
+    fig, ax = plt.subplots(nrows=3, ncols=2, sharex=True, figsize=(8, 6/3*4))
     comparison_plot(1, theta_low, theta_high, npoints, ax=ax[:,0])
     comparison_plot(2, theta_low, theta_high, npoints, ax=ax[:,1])
     ax[2,1].set_ylim([-1.1, +1.1])
@@ -377,11 +377,11 @@ model. We can see the effect of this by reducing the mirror reflectivity.
     fig, ax = plt.subplots(figsize=(8,8/3))
 
     ## Plot phases
-    ax.loglog(xaxis, 1e6*np.abs(delta_x1[-1] - dx_finesse_1), "-", label="Plane Mirror (M1)")
-    ax.loglog(xaxis, 1e6*np.abs(delta_x2[-1] - dx_finesse_2), "--", label="Hemispherical Mirror (M2)")
-    ax.set_ylabel("Difference in predicted\n spot position [um]")
-    ax.set_xlabel("Mirror Transmissivity")
-    ax.set_title(f"Mirror M2 Tuning {1e6*kat.M2.xbeta:.0f}urad")
+    ax.loglog(xaxis, 1e6*np.abs(delta_x1[-1] - dx_finesse_1), "-", label="Plane mirror (M1)")
+    ax.loglog(xaxis, 1e6*np.abs(delta_x2[-1] - dx_finesse_2), "--", label="Hemispherical mirror (M2)")
+    ax.set_ylabel("Difference in predicted\n spot position [µm]")
+    ax.set_xlabel("Mirror transmissivity")
+    ax.set_title(f"Mirror M2 tuning {1e6*kat.M2.xbeta:.0f}urad")
     ax.legend()
 
 As shown, when the mirror transmission is very low, the spot position is accurately
