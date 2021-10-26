@@ -207,8 +207,8 @@ test/coverage:
 docs/html:
   stage: docs
   needs:
-    - build/manylinux/3.9
-  image: python:3.9
+    - build/manylinux/3.8
+  image: python:3.8
   script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
