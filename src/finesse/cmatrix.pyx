@@ -605,6 +605,7 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
+        self.name = name
         self.M = weakref.ref(Matrix)
         self.A = None
         self._from  = _from

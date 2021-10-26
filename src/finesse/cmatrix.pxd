@@ -113,6 +113,7 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     cdef:
+        readonly str name
         readonly object M
         readonly Py_ssize_t _from, _to
         readonly bint conjugate_fill
