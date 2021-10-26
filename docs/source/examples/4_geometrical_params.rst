@@ -283,7 +283,7 @@ Lastly, we can define a function to process these results and plot the output.
         l3, = ax[0].plot(xaxis, 1e6*delta_x1, "-", label="Geometric")
         l4, = ax[0].plot(xaxis, 1e6*dx_finesse_1, "--",label="Modal")
         ax[0].plot([], [], "--", color=ax2col, label="Difference")
-        ax[0].set_ylabel(r"$\Delta x_1$ [µm]")
+        ax[0].set_ylabel(r"$\Delta \mathrm{x}_1$ [µm]")
 
         # Plot dx1 err
         ax1_2 = ax[0].twinx()
@@ -295,7 +295,7 @@ Lastly, we can define a function to process these results and plot the output.
         ax[1].plot(xaxis, 1e6*delta_x2, "-", label="Geometric")
         ax[1].plot(xaxis, 1e6*dx_finesse_2, "--", label="Modal")
         ax[1].plot([], [], "--", color=ax2col, label="Difference")
-        ax[1].set_ylabel(r"$\Delta x_2$ [µm]")
+        ax[1].set_ylabel(r"$\Delta \mathrm{x}_2$ [µm]")
 
         # plot dx2 err
         ax2_2 = ax[1].twinx()
@@ -307,7 +307,7 @@ Lastly, we can define a function to process these results and plot the output.
         ax[2].plot(xaxis, 1e6*delta_theta, "-", label="Geometric")
         ax[2].plot(xaxis, 1e6*dtheta_1, "--", label="Modal")
         ax[2].plot([], [], "--", color=ax2col, label="Difference")
-        ax[2].set_ylabel(r"$\theta^x_0$ at M1 [µrad]")
+        ax[2].set_ylabel(r"$\theta^\mathrm{x}_0$ at M1 [µrad]")
 
         # plot dtheta1 err
         ax3_2 = ax[2].twinx()

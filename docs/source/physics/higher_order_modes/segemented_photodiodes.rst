@@ -152,7 +152,7 @@ Lastly, we run and plot the outputs:
 
     w_ = model.n1.p1.i.qx.w/np.sqrt(2)
     plt.plot(delta_x / model.n1.p1.i.qx.w, -erf(2*delta_x/w_), c='k', ls='--', label='Analytic')
-    plt.xlabel(r"Displacement on QPD [$\Delta x/w$]")
+    plt.xlabel(r"Displacement on QPD [$\Delta \mathrm{x}/\mathrm{w}$]")
     plt.ylabel("QPD output [W/m]")
     plt.legend()
 
