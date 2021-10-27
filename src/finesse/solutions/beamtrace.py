@@ -583,7 +583,8 @@ class PropagationSolution(BaseSolution):
         return deltas
 
     def print_distances_matrix(
-        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None
+        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None,
+        colorfunc=None
     ):
         """Print the distances between each optic, relative to each other, in a table.
 
@@ -608,6 +609,11 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+        colorfunc : func, optional
+            A function to assign colors to all numbers displayed.
+            It will get called with an array `a` with all values to be displayed
+            and must return an array with shape `a.shape + (3,)` and type int.
+            The returned array will be interpreted as RGB color data.
         """
         from tabulate import tabulate
 
@@ -622,7 +628,7 @@ class PropagationSolution(BaseSolution):
                 entry.append(scale * dz)
             table.append(entry)
 
-        return Table(table, headers, tablefmt=tablefmt)
+        Table(table, headers, tablefmt=tablefmt, color=colorfunc).print()
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
