@@ -920,11 +920,43 @@ class KatUnbuilder:
         opening_delimiter, closing_delimiter = delimiters
         assert len(opening_delimiter) == len(closing_delimiter) == 1
 
+        def opening_delimiter_from_extras():
+            """Grab the opening delimiter for this group from the reference extras, if
+            found."""
+            nonlocal ref_extras
+
+            if not ref_extras:
+                return
+
+            # Get the opening delimiter.
+            if ref_extras[0].type == "EQUALS":
+                # This is a kwarg. Assume the opening delimiter is the next extra.
+                try:
+                    first_extra = ref_extras.pop(1)
+                except IndexError:
+                    # The value is a group of some sort, but its corresponding reference
+                    # value seems not to have been. This happens for example when the
+                    # parsed value gets transformed by the Python object, like setting
+                    # Rc=1 and having it stored as Rc=[1, 1].
+                    LOGGER.debug(
+                        f"Unexpected extra tokens contents: {repr(ref_extras)}; "
+                        f"Expected {repr(opening_delimiter)} to be in first position "
+                        f"(or second, if first is '='). This probably means the "
+                        f"originally parsed value has changed. Ignoring reference "
+                        f"graph for regeneration."
+                    )
+                    ref_extras = []
+                    return
+            else:
+                # Assume the opening delimiter is the first extra.
+                first_extra = ref_extras.pop(0)
+
+            assert first_extra.raw_value == opening_delimiter
+            return first_extra
+
         extra_tokens = []
 
-        if ref_extras:
-            first_extra = ref_extras.pop(0)
-            assert first_extra.raw_value == opening_delimiter
+        if first_extra := opening_delimiter_from_extras():
             extra_tokens.append(self._reuse_token(first_extra))
         else:
             extra_tokens.append(self._use_token(self._literal_token(opening_delimiter)))
