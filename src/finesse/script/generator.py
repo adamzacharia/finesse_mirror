@@ -613,10 +613,7 @@ class KatUnbuilder:
     @_do_fill.register(np.floating)
     def _(self, value, path, ref_node, ref_extras):
         value = float(value)
-        if value.is_integer():
-            # Avoid floating point rounding issues.
-            return self._fill(int(value), path, ref_node, ref_extras)
-        elif value < 0:
+        if value < 0:
             return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node, ref_extras)
 
         return {
