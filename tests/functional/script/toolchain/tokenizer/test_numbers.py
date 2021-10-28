@@ -47,6 +47,15 @@ from ..util import (
                 ENDMARKER(2),
             ],
         ),
+        # Separation using `_`.
+        ("1_000", [NUMBER(1, 1, "1_000"), IMPLICITLINEEND(1, 6), ENDMARKER(2)]),
+        ("1_0_00", [NUMBER(1, 1, "1_0_00"), IMPLICITLINEEND(1, 7), ENDMARKER(2)]),
+        ("1_0_0_0", [NUMBER(1, 1, "1_0_0_0"), IMPLICITLINEEND(1, 8), ENDMARKER(2)]),
+        ("1000_000", [NUMBER(1, 1, "1000_000"), IMPLICITLINEEND(1, 9), ENDMARKER(2)]),
+        (
+            "1_000_000",
+            [NUMBER(1, 1, "1_000_000"), IMPLICITLINEEND(1, 10), ENDMARKER(2)],
+        ),
     ),
 )
 def test_int(tokenizer, string, expected):
@@ -69,6 +78,22 @@ def test_int(tokenizer, string, expected):
         ("1.0", [NUMBER(1, 1, "1.0"), IMPLICITLINEEND(1, 4), ENDMARKER(2)]),
         ("2.00", [NUMBER(1, 1, "2.00"), IMPLICITLINEEND(1, 5), ENDMARKER(2)]),
         ("3.000", [NUMBER(1, 1, "3.000"), IMPLICITLINEEND(1, 6), ENDMARKER(2)]),
+        # Separation using `_`.
+        ("1_000.", [NUMBER(1, 1, "1_000."), IMPLICITLINEEND(1, 7), ENDMARKER(2)]),
+        ("1_0_00.", [NUMBER(1, 1, "1_0_00."), IMPLICITLINEEND(1, 8), ENDMARKER(2)]),
+        ("1_0_0_0.", [NUMBER(1, 1, "1_0_0_0."), IMPLICITLINEEND(1, 9), ENDMARKER(2)]),
+        (
+            "1000_000.",
+            [NUMBER(1, 1, "1000_000."), IMPLICITLINEEND(1, 10), ENDMARKER(2)],
+        ),
+        (
+            "1_000_000.",
+            [NUMBER(1, 1, "1_000_000."), IMPLICITLINEEND(1, 11), ENDMARKER(2)],
+        ),
+        (
+            "1_234.5_678",
+            [NUMBER(1, 1, "1_234.5_678"), IMPLICITLINEEND(1, 12), ENDMARKER(2)],
+        ),
     ),
 )
 def test_float(tokenizer, string, expected):
@@ -88,6 +113,8 @@ def test_float(tokenizer, string, expected):
             "3.14e159j",
             [NUMBER(1, 1, "3.14e159j"), IMPLICITLINEEND(1, 10), ENDMARKER(2)],
         ),
+        # Separation using `_`.
+        ("1_000j", [NUMBER(1, 1, "1_000j"), IMPLICITLINEEND(1, 7), ENDMARKER(2)]),
     ),
 )
 def test_imaginary(tokenizer, string, expected):
