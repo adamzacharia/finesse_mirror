@@ -1,5 +1,9 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
+import inspect
+import textwrap
+
+from finesse_numpydoc import ClassDoc
 from ..utilities import opened_file
 
 
@@ -209,23 +213,42 @@ def syntax(directive, spec=None, **kwargs):
 
         spec = KatSpec()
 
+    adapters = []
     if isinstance(directive, str):
-        adapter = spec.directives[directive]
+        adapters.append(spec.directives[directive])
+        doc = ClassDoc(adapters[0].factory.item_type)
+        directive = adapters[0].factory.item_type
+    else:
+        if not inspect.isclass(directive):
+            directive = type(directive)
+        for key in list(spec.directives.keys()):
+            adapter = spec.directives[key]
+            if (adapter is not None) and (adapter.factory is not None):
+                if directive == adapter.factory.item_type:
+                    adapters.append(adapter)
+        doc = ClassDoc(directive)
 
-        return adapter.documenter.syntax(spec, adapter, **kwargs)
-
-    text = ""
-    for key in list(spec.directives.keys()):
-        adapter = spec.directives[key]
-        if (
-            isinstance(directive, adapter.factory.item_type)
-            or directive == adapter.factory.item_type
-        ):
-            text += "\t" + adapter.documenter.syntax(spec, adapter, **kwargs) + "\n"
-    if text:
+    if adapters:
+        text = "Python:\n"
+        text += textwrap.indent(
+            str(directive).split("'")[1]
+            + str(inspect.signature(directive.__init__)).replace("self, name, ", "")
+            + "\n\n",
+            "\t",
+        )
+        text += "KatScript:\n"
+        for adapter in adapters:
+            text += textwrap.indent(
+                adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
+            )
+        text += "Parameters\n----------\n"
+        bkp = "\n"
+        tab = "\t"
+        for p in doc["Parameters"]:
+            text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
         return text
-
-    raise ValueError("There is no directive for this object.", directive)
+    else:
+        raise ValueError("There is no directive for this object.", directive)
 
 
 __all__ = (
