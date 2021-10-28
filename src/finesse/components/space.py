@@ -78,7 +78,7 @@ class Space(Connector):
         name,
         portA=None,
         portB=None,
-        L=0,
+        L=0.0,
         nr=1.0,
         user_gouy_x=None,
         user_gouy_y=None,

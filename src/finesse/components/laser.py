@@ -139,11 +139,11 @@ class Laser(Connector, FrequencyGenerator):
         n, m : int
             Mode indices.
 
-        factor : number
+        factor : float
             Relative power factor, modes with equal `factor` will
             have equivalent power distributed to them.
 
-        phase : number, optional; default = 0
+        phase : float, optional; default = 0.0
             Phase offset for the field, in degrees.
 
         Notes
@@ -151,7 +151,7 @@ class Laser(Connector, FrequencyGenerator):
         This does not change the total power of the laser, rather, it redistributes this
         power into / out of the specified mode.
         """
-        self.__power_coeffs[(n, m)] = factor, phase
+        self.__power_coeffs[(n, m)] = float(factor), float(phase)
 
     def __find_src_freq(self, sim):
         # If it's tunable we want to look for the symbol that is just this laser's
