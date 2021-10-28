@@ -17,8 +17,6 @@ from ..util import (
     "string,expected",
     (
         ("0", [NUMBER(1, 1, "0"), IMPLICITLINEEND(1, 2), ENDMARKER(2)]),
-        ("00", [NUMBER(1, 1, "00"), IMPLICITLINEEND(1, 3), ENDMARKER(2)]),
-        ("000", [NUMBER(1, 1, "000"), IMPLICITLINEEND(1, 4), ENDMARKER(2)]),
         ("1", [NUMBER(1, 1, "1"), IMPLICITLINEEND(1, 2), ENDMARKER(2)]),
         ("10", [NUMBER(1, 1, "10"), IMPLICITLINEEND(1, 3), ENDMARKER(2)]),
         ("100", [NUMBER(1, 1, "100"), IMPLICITLINEEND(1, 4), ENDMARKER(2)]),
