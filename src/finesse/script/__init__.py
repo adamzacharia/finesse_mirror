@@ -188,7 +188,8 @@ def syntax(directive, spec=None, **kwargs):
     Parameters
     ----------
     directive : str
-        The directive to retrieve syntax for.
+        Either the directive to retrieve syntax for as a string or a python
+        object that can be created by KatScript.
 
     spec : :class:`.KatSpec`, optional
         The kat script specification to use. Defaults to :class:`.KatSpec`.
@@ -208,9 +209,23 @@ def syntax(directive, spec=None, **kwargs):
 
         spec = KatSpec()
 
-    adapter = spec.directives[directive]
+    if isinstance(directive, str):
+        adapter = spec.directives[directive]
 
-    return adapter.documenter.syntax(spec, adapter, **kwargs)
+        return adapter.documenter.syntax(spec, adapter, **kwargs)
+
+    text = ""
+    for key in list(spec.directives.keys()):
+        adapter = spec.directives[key]
+        if (
+            isinstance(directive, adapter.factory.item_type)
+            or directive == adapter.factory.item_type
+        ):
+            text += "\t" + adapter.documenter.syntax(spec, adapter, **kwargs) + "\n"
+    if text:
+        return text
+
+    raise ValueError("There is no directive for this object.", directive)
 
 
 __all__ = (
