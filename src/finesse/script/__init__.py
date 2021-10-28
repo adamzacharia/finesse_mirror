@@ -241,6 +241,7 @@ def syntax(directive, spec=None, **kwargs):
             text += textwrap.indent(
                 adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
             )
+        text += "\n".join(doc["Summary"])
         text += "Parameters\n----------\n"
         bkp = "\n"
         tab = "\t"
