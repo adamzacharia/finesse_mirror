@@ -3,7 +3,7 @@
 import inspect
 import textwrap
 
-from finesse_numpydoc import ClassDoc
+from finesse_numpydoc import ClassDoc, NumpyDocString
 from functools import reduce
 from ..utilities import opened_file
 
@@ -279,28 +279,33 @@ def syntax(directive, spec=None, **kwargs):
     adapters = []
     if isinstance(directive, str):
         adapters.append(spec.directives[directive])
-        if (adapters[0] is not None) and (adapters[0].factory is not None):
-            doc = ClassDoc(adapters[0].factory.item_type)
-            directive = adapters[0].factory.item_type
+        if adapters[0].documenter.docstring:
+            doc = NumpyDocString(adapters[0].documenter.docstring)
         else:
-            doc = None
+            doc = "(no documentation)"
+        if (adapters[0] is not None) and (adapters[0].factory is not None):
+            pyobj = adapters[0].factory.item_type
+        else:
+            pyobj = None
     else:
         if not inspect.isclass(directive):
-            directive = type(directive)
+            pyobj = type(directive)
+        else:
+            pyobj = directive
         for key in list(spec.directives.keys()):
             adapter = spec.directives[key]
             if (adapter is not None) and (adapter.factory is not None):
-                if directive == adapter.factory.item_type:
+                if pyobj == adapter.factory.item_type:
                     adapters.append(adapter)
-        doc = ClassDoc(directive)
+        doc = ClassDoc(pyobj)
 
     if adapters:
         text = ""
-        if doc is not None:
+        if pyobj is not None:
             text = "Python:\n"
             text += textwrap.indent(
-                str(directive).split("'")[1]
-                + str(inspect.signature(directive.__init__)).replace("self, name, ", "")
+                str(pyobj).split("'")[1]
+                + str(inspect.signature(pyobj.__init__)).replace("self, name, ", "")
                 + "\n\n",
                 "\t",
             )
@@ -309,13 +314,15 @@ def syntax(directive, spec=None, **kwargs):
             text += textwrap.indent(
                 adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
             )
-        if doc is not None:
+        if isinstance(doc, NumpyDocString):
             text += "\n".join(doc["Summary"])
-            text += "Parameters\n----------\n"
+            text += "\n\nParameters\n----------\n"
             bkp = "\n"
             tab = "\t"
             for p in doc["Parameters"]:
                 text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
+        elif isinstance(doc, str):
+            text += doc
         return text
     else:
         raise ValueError("There is no directive for this object.", directive)
