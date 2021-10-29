@@ -52,6 +52,7 @@ cdef class MatrixSystemSolver:
         readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices
+        readonly dict _diagonals
         readonly dict _noise_submatrices
         Py_ssize_t num_nodes
         readonly dict nodes

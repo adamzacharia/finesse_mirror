@@ -478,19 +478,11 @@ cdef class Parameter:
             handle = setting_fn(self.owner)
             if not handle.has_been_called:
                 oname = self.owner.name
-                warn(
-                    "Direct setting of %s.%s is not recommended. You should "
-                    "use %s.%s to set this parameter.",
-                    ModelParameterSettingWarning
-                )
-            #   warn(
-            #         "Direct setting of %s.%s is not recommended. You should "
-            #         "use %s.%s to set this parameter.",
-            #         oname,
-            #         self.name,
-            #         oname,
-            #         handle.__name__,
-            #     )
+                # warn(
+                #     "Direct setting of %s.%s is not recommended. You should "
+                #     "use %s.%s to set this parameter.",
+                #     ModelParameterSettingWarning
+                # )
 
         if self.locked:
             if self.state == ParameterState.Symbolic:

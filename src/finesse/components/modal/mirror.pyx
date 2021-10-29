@@ -742,11 +742,11 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
                 ws.total_losses[j] += ws.mv.R * ws.oconn_info[0].loss[j]
                 ws.total_losses[j] += ws.mv.T * ws.oconn_info[3].loss[j]
 
-            (<SubCCSView>noises[0][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.mv.R * ws.oconn_info[1].loss[j]
                 ws.total_losses[j] += ws.mv.T * ws.oconn_info[2].loss[j]
 
-            (<SubCCSView>noises[1][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)

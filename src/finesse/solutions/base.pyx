@@ -1,19 +1,25 @@
 #cython: unraisable_tracebacks=True
 """Base solution interface.
 
-Solution classes contain the output from a Finesse simulation, and convenience methods for
-accessing, plotting and serialising that output.
+Solution classes contain the output from a Finesse simulation, and convenience methods
+for accessing, plotting and serialising that output.
 
-Solutions intentionally do not contain references to the model that produced its results. This is so
-that the solution can be serialised without requiring the model that produced it itself be
-serialisable.
+Solutions intentionally do not contain references to the model that produced its
+results. This is so that the solution can be serialised without requiring the model that
+produced it itself be serialisable.
 """
-import numpy as np
+import logging
 from collections.abc import Set, Iterable
+from itertools import zip_longest
 from functools import reduce
+import numpy as np
 from finesse.tree cimport TreeNode
 from finesse.solutions.array import ArraySolutionSet
 from finesse.solutions.array import ArraySolution
+from finesse.exceptions import FinesseException
+
+LOGGER = logging.getLogger(__name__)
+
 
 cdef class ParameterChangingTreeNode(TreeNode):
     def __init__(self, name, parent=None):
@@ -140,31 +146,88 @@ cdef class BaseSolution(ParameterChangingTreeNode):
                 r = ""
             return child.name + r
 
-        # Override default show_max_children to 3 so large nested solutions do not print huge trees.
+        # Override default show_max_children to 3 so large nested solutions do not print
+        # huge trees.
         return self.draw_tree(fn_name, title="Solution Tree", show_max_children=3)
 
     def __getitem__(self, key):
-        if isinstance(key, (slice, int)):
-            return self.children[key]
-        elif isinstance(key, str) or not isinstance(key, Iterable):
-            rtn = tuple(child for child in self.children if child.name == str(key))
-            if len(rtn) == 1:
-                return rtn[0]
-            else:
-                # return specific set for certain solutions
-                if isinstance(rtn[0], ArraySolution):
-                    return ArraySolutionSet(rtn)
+        try:
+            if isinstance(key, (slice, int)):
+                return self.children[key]
+            elif isinstance(key, str) or not isinstance(key, Iterable):
+                rtn = tuple(child for child in self.children if child.name == str(key))
+                if len(rtn) == 1:
+                    return rtn[0]
                 else:
-                    return SolutionSet(rtn)
-        else:  # We're an iterable that isn't a string
-            if len(key) == 1:
-                return self[key[0]]
-            elif isinstance(key[0], slice):
-                raise NotImplementedError(
-                    "Solution indexing only supports slices at the end of a key"
-                )
-            else:
-                return self[key[0]][key[1:]]
+                    # return specific set for certain solutions
+                    if isinstance(rtn[0], ArraySolution):
+                        return ArraySolutionSet(rtn)
+                    else:
+                        return SolutionSet(rtn)
+            else:  # We're an iterable that isn't a string
+                if len(key) == 1:
+                    return self[key[0]]
+                elif isinstance(key[0], slice):
+                    raise NotImplementedError(
+                        "Solution indexing only supports slices at the end of a key"
+                    )
+                else:
+                    return self[key[0]][key[1:]]
+        except IndexError as ex:
+            raise FinesseException(f"Could not find an output `{key}` in the solution object {repr(self)}")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
+
+    # NOTE [ssl]: this exists to allow the CLI to plot any solution (so it doesn't need
+    # to know ahead of time if a given action is plottable). In general plotting across
+    # the solution classes should be made more consistent (see #191).
+    def plot(self, *args, show=True, **kwargs):
+        """Plot solution(s).
+
+        If the solution contains child solutions, they are plotted in order. Solutions
+        without plot arguments are skipped. Positional arguments passed to this method
+        are assumed to be :class:`dict` and are unpacked into calls to each child's plot
+        method. Global arguments to be passed to all plot methods can be specified
+        directly as keyword arguments. Duplicate arguments specified in a positional
+        argument :class:`dictionaries <dict>` take precendence over global arguments.
+
+        Parameters
+        ----------
+        show : :class:`bool`, optional
+            Show the figures.
+
+        Other Parameters
+        ----------------
+        *args
+            Sequence of :class:`dict` to use as parameters for the call to each child
+            solution's `plot` method.
+
+        **kwargs
+            Keyword arguments supported by the child solution(s).
+
+        Notes
+        -----
+        If the Nth solution contains no plot method, it still consumes the Nth
+        positional argument passed to this method.
+        """
+        import matplotlib.pyplot as plt
+
+        for child, child_kwargs in zip_longest(self.children, args, fillvalue={}):
+            if not hasattr(child, "plot"):
+                LOGGER.info(f"Skipping {child} as it is not plottable")
+                continue
+
+            # Merge child kwargs with global kwargs, overwriting duplicates in favour
+            # of the former.
+            child_kwargs = {**kwargs, **child_kwargs}
+
+            if "show" not in child_kwargs:
+                # Avoid blocking execution, only showing at the end, unless explicitly
+                # set in the child kwargs.
+                child_kwargs["show"] = False
+
+            child.plot(**child_kwargs)
+
+        if show:
+            plt.show()

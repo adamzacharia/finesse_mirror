@@ -63,7 +63,7 @@ def run(
         state.print("Solution:", fg="green", bold=True)
         state.print(solution, indent=1)
 
-        if plot:
+        if hasattr(solution, "plot") and plot:
             from .. import configure
 
             configure(plotting=True)

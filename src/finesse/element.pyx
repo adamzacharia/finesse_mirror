@@ -36,7 +36,7 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
     _default_parameter_name = dict()
-
+    _unique_element = False
     # Info parameters.
     _info_param_dict = defaultdict(dict)
 
@@ -45,6 +45,7 @@ class ModelElement:
         instance._params = []
         instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
+        instance._unique_element = bool(cls._unique_element)
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
@@ -288,10 +289,13 @@ class ModelElement:
         Exception
             If the model is already set for this element.
         """
-        if self.__model is not None:
+        if model is not None and self.__model is not None:
             raise Exception("Model is already set for this element")
-
-        self.__model = weakref.ref(model)
+        if model is None:
+            # The element has been removed from a model
+            self.__model = None
+        else:
+            self.__model = weakref.ref(model)
 
     def _reset_model(self, new_model):
         """Resets the model that this element is associated with. Note, this should

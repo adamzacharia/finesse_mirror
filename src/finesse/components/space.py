@@ -78,7 +78,7 @@ class Space(Connector):
         name,
         portA=None,
         portB=None,
-        L=0,
+        L=0.0,
         nr=1.0,
         user_gouy_x=None,
         user_gouy_y=None,
@@ -266,6 +266,8 @@ class Space(Connector):
         )
         carrier_refill |= len(is_changing)
         carrier_refill |= self in sim.trace_forest
+        carrier_refill |= self.user_gouy_x.is_changing
+        carrier_refill |= self.user_gouy_y.is_changing
 
         ws = SpaceWorkspace(self, sim)
 
@@ -287,6 +289,8 @@ class Space(Connector):
                 or self.L.is_changing
             )
             signal_refill |= self in sim.trace_forest
+            signal_refill |= self.user_gouy_x.is_changing
+            signal_refill |= self.user_gouy_y.is_changing
             ws.signal.add_fill_function(space_signal_fill, signal_refill)
 
             ws.signal.connection_settings["P1i_P2o"] = ConnectionSetting.DIAGONAL

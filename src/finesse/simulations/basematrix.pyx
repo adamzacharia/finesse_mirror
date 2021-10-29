@@ -27,6 +27,7 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace
+from finesse.symbols import Constant
 from finesse.exceptions import BeamTraceException
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -229,6 +230,8 @@ cdef class MatrixSystemSolver:
 
     @contextlib.contextmanager
     def component_edge_fill3(self, owner_idx, conn_idx, f1_index, f2_index):
+        if conn_idx < 0:
+            raise IndexError(f"This connection was not included in the simulation. {owner_idx, conn_idx, f1_index, f2_index}")
         mat = self._submatrices[(owner_idx, conn_idx, f1_index, f2_index)]
         yield mat
         return
@@ -248,6 +251,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self._diagonals = {}
         self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
@@ -260,9 +264,10 @@ cdef class MatrixSystemSolver:
 
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self._M.add_diagonal_elements(
+                diagonal = self._M.declare_equations(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
+                self._diagonals[fidx] = diagonal
 
         id_owner = -1
         # for everything that needs to fill the matrix...
@@ -439,10 +444,10 @@ cdef class MatrixSystemSolver:
 
                             if setting == ConnectionSetting.DIAGONAL:
                                 #print("!!!D", owner, name, self.is_signal_matrix)
-                                SM = self._M.get_sub_diagonal_view(*iodx, smname, conjugate_fill)
+                                SM = self._M.declare_subdiagonal_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.MATRIX:
                                 #print("!!!M", owner, name, self.is_signal_matrix)
-                                SM = self._M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                                SM = self._M.declare_submatrix_view(*iodx, smname, conjugate_fill)
                             elif setting == ConnectionSetting.DISABLED:
                                 #print("!!!DIS", owner, name, self.is_signal_matrix)
                                 SM = None
@@ -495,7 +500,7 @@ cdef class MatrixSystemSolver:
                 Neq = node_inf.nhoms
                 for freq in range(Nsm):
                     fidx = self.findex(n, freq)  # Get index for this submatrix
-                    mat = M.add_diagonal_elements(
+                    mat = M.declare_equations(
                         Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                     )
                     self._noise_submatrices[noise_type][fidx] = mat
@@ -551,7 +556,7 @@ cdef class MatrixSystemSolver:
                             if ifreq == ofreq:
                                 SM = self._noise_submatrices[noise_type][self.findex(node, ifreq.index)]
                             else:
-                                SM = M.get_sub_matrix_view(*iodx, smname, conjugate_fill)
+                                SM = M.declare_submatrix_view(*iodx, smname, conjugate_fill)
                             getattr(ws.signal.noise_sources, name)[ifreq.index, ofreq.index] = SM
 
                             self._noise_submatrices[noise_type][tuple(key)] = SM
@@ -1682,7 +1687,13 @@ cdef class CarrierSignalMatrixSimulation:
     def generate_carrier_frequencies(self):
         """Returns a list of Frequency objects that the model has requested"""
         from finesse.frequency import Frequency, generate_frequency_list
-        frequencies_to_use = generate_frequency_list(self.model)
+        if len(self.model._frequency_generators) == 0:
+            # Nothing in the model is generating a carrier frequency. Typical
+            # situation is when no laser is included for signal modelling.
+            # Simple solution, just use a default 0Hz
+            frequencies_to_use = [Constant(0.0)]
+        else:
+            frequencies_to_use = generate_frequency_list(self.model)
 
         carrier_frequencies = []
 

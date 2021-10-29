@@ -1053,22 +1053,22 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[1].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[6].loss[j]
-            (<SubCCSView>noises[0][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[0].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[7].loss[j]
-            (<SubCCSView>noises[1][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[3].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[4].loss[j]
-            (<SubCCSView>noises[2][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[2][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[2].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[5].loss[j]
-            (<SubCCSView>noises[3][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[3][freq.index]).fill_za_dv(factor, ws.total_losses)

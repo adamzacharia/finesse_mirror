@@ -37,7 +37,7 @@ Steady state substrate temperature
     T_rh_per_W = ring_heater.substrate_temperature(r, z, a, b, c, h, material)
 
     plt.pcolormesh(r, z, T_rh_per_W, rasterized=True, shading='auto')
-    plt.colorbar(label='T-$T_{\mathrm{ext}}$ [K/W]')
+    plt.colorbar(label='T-$\mathrm{T}_{\mathrm{ext}}$ [K/W]')
     plt.xlabel("Radius [m]")
     plt.ylabel("Depth [m]")
 
