@@ -249,7 +249,7 @@ def help_(directive, spec=None):
     pydoc.pager(adapter.documenter.docstring)
 
 
-def syntax(directive, spec=None, **kwargs):
+def syntax(directive, spec=None, verbose=True, **kwargs):
     """Get the syntax for `directive`.
 
     Parameters
@@ -260,6 +260,9 @@ def syntax(directive, spec=None, **kwargs):
 
     spec : :class:`.KatSpec`, optional
         The KatScript specification to use. Defaults to :class:`.KatSpec`.
+
+    verbose : bool
+        Show documentation for the directive.
 
     Other Parameters
     ----------------
@@ -314,15 +317,16 @@ def syntax(directive, spec=None, **kwargs):
             text += textwrap.indent(
                 adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
             )
-        if isinstance(doc, NumpyDocString):
-            text += "\n".join(doc["Summary"])
-            text += "\n\nParameters\n----------\n"
-            bkp = "\n"
-            tab = "\t"
-            for p in doc["Parameters"]:
-                text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
-        elif isinstance(doc, str):
-            text += doc
+        if verbose:
+            if isinstance(doc, NumpyDocString):
+                text += "\n".join(doc["Summary"])
+                text += "\n\nParameters\n----------\n"
+                bkp = "\n"
+                tab = "\t"
+                for p in doc["Parameters"]:
+                    text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
+            elif isinstance(doc, str):
+                text += doc
         return text
     else:
         raise ValueError("There is no directive for this object.", directive)

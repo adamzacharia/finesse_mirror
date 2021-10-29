@@ -110,7 +110,11 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
     order = list(directives)
     for adapter in sorted(adapters, key=lambda adapter: order.index(adapter.full_name)):
         syntax_form = click.style(
-            syntax(adapter.full_name, optional_as_positional=not keyword_arguments)
+            syntax(
+                adapter.full_name,
+                verbose=False,
+                optional_as_positional=not keyword_arguments,
+            )
         )
         directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
 
@@ -135,7 +139,7 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
             state.print(syntax_form)
             state.print()
         else:
-            state.print(f"{click.style(directive, fg=fg)}: {syntax_form}")
+            state.print(f"{click.style(directive, fg=fg)}:\n{syntax_form}")
 
 
 if __name__ == "__main__":
