@@ -11,6 +11,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     KatState,
 )
@@ -29,6 +30,7 @@ __all__ = (
     "verbose_option",
     "quiet_option",
     "debug_option",
+    "log_display_level_option",
     "log_exclude_option",
     "KatState",
 )
