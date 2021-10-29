@@ -279,8 +279,11 @@ def syntax(directive, spec=None, **kwargs):
     adapters = []
     if isinstance(directive, str):
         adapters.append(spec.directives[directive])
-        doc = ClassDoc(adapters[0].factory.item_type)
-        directive = adapters[0].factory.item_type
+        if (adapters[0] is not None) and (adapters[0].factory is not None):
+            doc = ClassDoc(adapters[0].factory.item_type)
+            directive = adapters[0].factory.item_type
+        else:
+            doc = None
     else:
         if not inspect.isclass(directive):
             directive = type(directive)
@@ -292,24 +295,27 @@ def syntax(directive, spec=None, **kwargs):
         doc = ClassDoc(directive)
 
     if adapters:
-        text = "Python:\n"
-        text += textwrap.indent(
-            str(directive).split("'")[1]
-            + str(inspect.signature(directive.__init__)).replace("self, name, ", "")
-            + "\n\n",
-            "\t",
-        )
+        text = ""
+        if doc is not None:
+            text = "Python:\n"
+            text += textwrap.indent(
+                str(directive).split("'")[1]
+                + str(inspect.signature(directive.__init__)).replace("self, name, ", "")
+                + "\n\n",
+                "\t",
+            )
         text += "KatScript:\n"
         for adapter in adapters:
             text += textwrap.indent(
                 adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
             )
-        text += "\n".join(doc["Summary"])
-        text += "Parameters\n----------\n"
-        bkp = "\n"
-        tab = "\t"
-        for p in doc["Parameters"]:
-            text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
+        if doc is not None:
+            text += "\n".join(doc["Summary"])
+            text += "Parameters\n----------\n"
+            bkp = "\n"
+            tab = "\t"
+            for p in doc["Parameters"]:
+                text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
         return text
     else:
         raise ValueError("There is no directive for this object.", directive)
