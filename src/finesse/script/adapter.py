@@ -723,14 +723,37 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
             Object containing a mapping of keyword argument names to
             :class:`.ArgumentDump` objects and whether they are all default values.
         """
-        # Only yield something if the analysis is an exact type match.
-        if model.analysis is None or type(model.analysis) is not self.item_type:
+        # Only yield something if there is an analysis to dump.
+        if model.analysis is None:
             return
 
-        parameters = self.dump_parameters(adapter, model.analysis)
+        yield from self.dump(adapter, model.analysis)
+
+    def dump(self, adapter, analysis):
+        """Get analysis dump object(s) for `analysis`.
+
+        Parameters
+        ----------
+        adapter : :class:`.ItemAdapter`
+            The adapter corresponding to this getter.
+
+        analysis : :class:`.Action`
+            The action to dump.
+
+        Yields
+        ------
+        :class:`.AnalysisDump`
+            Object containing a mapping of keyword argument names to
+            :class:`.ArgumentDump` objects and whether they are all default values.
+        """
+        # Only yield something if the analysis is an exact type match.
+        if type(analysis) is not self.item_type:
+            return
+
+        parameters = self.dump_parameters(adapter, analysis)
 
         yield AnalysisDump(
-            analysis=model.analysis,
+            analysis=analysis,
             adapter=adapter,
             parameters=parameters,
             is_default=False,  # There is no default analysis in models.

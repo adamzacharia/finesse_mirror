@@ -65,7 +65,6 @@ def spec(
         (["1.23", "4.56"], {}),
         (["1.23"], {"b": "4.56"}),
         ([], {"a": "1.23", "b": "4.56"}),
-        ([], {"a": "(1+2j)"}),
     ),
 )
 def test_element(compiler, regenerate, katdelim, katargs, katkwargs):
@@ -73,5 +72,4 @@ def test_element(compiler, regenerate, katdelim, katargs, katkwargs):
     kwargs = " ".join([f"{k}={v}" for k, v in katkwargs.items()])
     script = f"fake_element{katdelim}myelement{katdelim}{args}{katdelim}{kwargs}"
     model = compiler.compile(script)
-    regenerated = regenerate(model)
-    assert regenerated == script
+    assert regenerate(model) == script
