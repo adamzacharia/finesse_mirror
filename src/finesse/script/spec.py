@@ -550,6 +550,14 @@ class KatSpec(BaseSpec):
         _make_element(mechanical.FreeMass, "free_mass"),
         _make_element(mechanical.Pendulum, "pendulum"),
         _make_element(mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"),
+        _make_element(
+            mechanical.SuspensionYawZPK, "suspension_yaw_zpk", short_name="sus_yaw_zpk"
+        ),
+        _make_element(
+            mechanical.SuspensionPitchZPK,
+            "suspension_pitch_zpk",
+            short_name="sus_pitch_zpk",
+        ),
         _make_element(mechanical.OpticalLever, "optical_lever", short_name="oplev"),
         _make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
         _make_element(ligo.LIGOQuadSuspension, "ligo_quad"),

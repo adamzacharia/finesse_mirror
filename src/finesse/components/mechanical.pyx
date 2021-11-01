@@ -597,6 +597,186 @@ class SuspensionZPK(Connector):
             ) as mat:
                 mat[:] = H
 
+@info_parameter("z", "Zeros")
+@info_parameter("p", "Poles")
+@float_parameter("k", "Gain")
+@bool_parameter("enabled", "Enabled")
+class SuspensionYawZPK(Connector):
+    """ See SuspensionZPK. """
+
+    def __init__(self, name, connected_to, z, p, k, enabled=True):
+        super().__init__(name)
+        self.__connected_to = connected_to
+        mech_port = get_mechanical_port(connected_to)
+        self.z = z if z is not None else []
+        self.p = p if p is not None else []
+        self.k = k
+        self.enabled = enabled
+
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("yaw", None, mech_port.yaw)
+        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
+        # We just have direct coupling between DOF, no cross-couplings
+        self._register_node_coupling(
+            "F_to_YAW", self.mech.F_yaw, self.mech.yaw
+        )
+
+    @property
+    def connected_to(self):
+        return self.__connected_to
+
+    def _get_workspace(self, sim):
+        if sim.signal and (self.enabled or self.enabled.is_changing):
+            refill = (
+                sim.model.fsig.f.is_changing or self.enabled.is_changing
+            )
+            ws = SuspensionZPKWorkspace(self, sim)
+            ws.signal.add_fill_function(self.fill, refill)
+            ws.z = np.array(self.z, copy=True)
+            ws.p = np.array(self.p, copy=True)
+            return ws
+        else:
+            return None
+
+    def bode_plot(self, f=None, Hz=True, *args, **kwargs):
+        """Plot bode function for this suspensions force to displacement
+        transfer function. When Hz is True the plot will be shown in units
+        of Hertz. The input frequency f is always in units of Hertz.
+
+        *args and **kwargs are passed to the Maptlotlib plotting function.
+        """
+        from scipy import signal
+        import matplotlib.pyplot as plt
+
+        fig = plt.gcf()
+        Nax = len(fig.axes)
+        axs = fig.axes
+
+        if Nax == 0:
+            fig.subplots(2, 1)
+            axs = fig.axes
+        elif Nax != 2:
+            raise RuntimeError("Figure does not have two axes to plot magnitude and phase on")
+
+        w, mag, phase = signal.bode((self.z, self.p, self.k), w=2*np.pi*f if f is not None else None)
+        if Hz:
+            w /= 2*np.pi
+
+        axs[0].semilogx(w, mag, *args, **kwargs)
+        axs[1].semilogx(w, phase, *args, **kwargs)
+        if Hz:
+            axs[1].set_xlabel("Frequency [Hz]")
+        else:
+            axs[1].set_xlabel("Frequency [Radians]")
+        axs[1].set_ylabel("Phase [Hz]")
+        axs[0].set_ylabel("Magnitude [m/N (dB)]")
+
+    def fill(self, ws):
+        s = 2j* np.pi * ws.sim.model_data.fsig
+        if ws.values.enabled:
+            H = ws.values.k * np.prod(s - ws.z)/np.prod(s - ws.p)
+        else:
+            H = 0
+
+        if ws.signal.connections.F_to_YAW_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_YAW_idx, 0, 0,
+            ) as mat:
+                mat[:] = H
+
+@info_parameter("z", "Zeros")
+@info_parameter("p", "Poles")
+@float_parameter("k", "Gain")
+@bool_parameter("enabled", "Enabled")
+class SuspensionPitchZPK(Connector):
+    """ See SuspensionZPK. """
+
+    def __init__(self, name, connected_to, z, p, k, enabled=True):
+        super().__init__(name)
+        self.__connected_to = connected_to
+        mech_port = get_mechanical_port(connected_to)
+        self.z = z if z is not None else []
+        self.p = p if p is not None else []
+        self.k = k
+        self.enabled = enabled
+
+        # Add motion and force nodes to mech port.
+        # Here we duplicate the already created mechanical
+        # nodes in some other connector element
+        self._add_port("mech", NodeType.MECHANICAL)
+        self.mech._add_node("pitch", None, mech_port.pitch)
+        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
+        # We just have direct coupling between DOF, no cross-couplings
+        self._register_node_coupling(
+            "F_to_PITCH", self.mech.F_pitch, self.mech.pitch
+        )
+
+    @property
+    def connected_to(self):
+        return self.__connected_to
+
+    def _get_workspace(self, sim):
+        if sim.signal and (self.enabled or self.enabled.is_changing):
+            refill = (
+                sim.model.fsig.f.is_changing or self.enabled.is_changing
+            )
+            ws = SuspensionZPKWorkspace(self, sim)
+            ws.signal.add_fill_function(self.fill, refill)
+            ws.z = np.array(self.z, copy=True)
+            ws.p = np.array(self.p, copy=True)
+            return ws
+        else:
+            return None
+
+    def bode_plot(self, f=None, Hz=True, *args, **kwargs):
+        """Plot bode function for this suspensions force to displacement
+        transfer function. When Hz is True the plot will be shown in units
+        of Hertz. The input frequency f is always in units of Hertz.
+
+        *args and **kwargs are passed to the Maptlotlib plotting function.
+        """
+        from scipy import signal
+        import matplotlib.pyplot as plt
+
+        fig = plt.gcf()
+        Nax = len(fig.axes)
+        axs = fig.axes
+
+        if Nax == 0:
+            fig.subplots(2, 1)
+            axs = fig.axes
+        elif Nax != 2:
+            raise RuntimeError("Figure does not have two axes to plot magnitude and phase on")
+
+        w, mag, phase = signal.bode((self.z, self.p, self.k), w=2*np.pi*f if f is not None else None)
+        if Hz:
+            w /= 2*np.pi
+
+        axs[0].semilogx(w, mag, *args, **kwargs)
+        axs[1].semilogx(w, phase, *args, **kwargs)
+        if Hz:
+            axs[1].set_xlabel("Frequency [Hz]")
+        else:
+            axs[1].set_xlabel("Frequency [Radians]")
+        axs[1].set_ylabel("Phase [Hz]")
+        axs[0].set_ylabel("Magnitude [m/N (dB)]")
+
+    def fill(self, ws):
+        s = 2j* np.pi * ws.sim.model_data.fsig
+        if ws.values.enabled:
+            H = ws.values.k * np.prod(s - ws.z)/np.prod(s - ws.p)
+        else:
+            H = 0
+
+        if ws.signal.connections.F_to_PITCH_idx >= 0:
+            with ws.sim.signal.component_edge_fill3(
+                ws.owner_id, ws.signal.connections.F_to_PITCH_idx, 0, 0,
+            ) as mat:
+                mat[:] = H
+
 
 class OpticalLeverWorkspace(ConnectorWorkspace):
     pass
