@@ -48,31 +48,34 @@ by executing the following commands from the |Finesse| repository directory:
 .. code-block:: console
 
     git pull
-    make realclean
+    make clean
     make
 
-This should completely rebuild |Finesse| and can take some time. For small changes to
-the source you can omit ``make realclean``.
+This should rebuild |Finesse| and can take some time. For small changes to the source
+you can omit ``make clean``.
+
+Occasionally changes to the build tooling will require a complete reset of the local
+clone of the |Finesse| repository. To do this, the command ``make realclean`` can be
+used. Note that after running this, you will have to rerun setup.
 
 .. _source-change-version:
 
 Changing |Finesse| versions after installing from source
 --------------------------------------------------------
 
-Switching versions in |Finesse| involves checking out a different git branch or commit
-id. The process is similar to above when rebuilding, except you use ``git checkout``
-beforehand. It is always recommended to use `make realclean` when switching branches or
-commits.
+Switching versions in |Finesse| involves checking out a different git branch. The
+process is similar to above when rebuilding, except you use ``git checkout`` beforehand.
+It is recommended to use ``make clean`` when switching branches or commits.
 
 .. code-block:: console
 
     cd finesse3
-    git checkout [version]
+    git checkout [ref]
     git pull
-    make realclean
+    make clean
     make
 
-You can replace ``[version]`` with one of:
+You can replace ``[ref]`` with one of:
 
 ``master``
     The latest stable release.
