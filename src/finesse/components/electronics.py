@@ -40,7 +40,7 @@ class ZPKNodeActuator(Connector):
             )
             ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
-            ws.frequencies = sim.electrical_frequencies[self.p1.i].frequencies
+            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
@@ -50,7 +50,10 @@ class ZPKNodeActuator(Connector):
             for _ in ws.frequencies:
                 # Assumes only couples to first mech frequency
                 with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id, ws.signal.connections.P1_ACT_idx, _.index, 0,
+                    ws.owner_id,
+                    ws.signal.connections.P1_ACT_idx,
+                    _.index,
+                    0,
                 ) as mat:
                     mat[:] = ws.values.gain
 
@@ -87,7 +90,10 @@ class Amplifier(Connector):
         if ws.signal.connections.P1_P2_idx > -1:
             for _ in ws.frequencies:
                 with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                    ws.owner_id,
+                    ws.signal.connections.P1_P2_idx,
+                    0,
+                    0,
                 ) as mat:
                     mat[:] = ws.values.gain
 
@@ -126,7 +132,10 @@ class Filter(Connector):
         if ws.signal.connections.P1_P2_idx > -1:
             for _ in ws.frequencies:
                 with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id, ws.signal.connections.P1_P2_idx, 0, 0,
+                    ws.owner_id,
+                    ws.signal.connections.P1_P2_idx,
+                    0,
+                    0,
                 ) as mat:
                     mat[:] = Hz
 
