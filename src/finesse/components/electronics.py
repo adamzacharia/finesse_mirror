@@ -35,11 +35,14 @@ class ZPKNodeActuator(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            if self.p1.i.full_name not in sim.signal.nodes:
+                return
             refill = sim.model.fsig.f.is_changing or any(
                 p.is_changing for p in self.parameters
             )
             ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
+            print(sim.signal.electrical_frequencies)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
