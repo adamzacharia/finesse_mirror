@@ -7,3 +7,6 @@ cdef class ParameterChangingTreeNode(TreeNode):
 cdef class BaseSolution(ParameterChangingTreeNode):
     cdef public:
         double time # time taken to generate this solution
+
+    cpdef serialize(self)
+    cpdef deserialize(self)

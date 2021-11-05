@@ -148,11 +148,11 @@ class Sweep(Action):
         sol = ArraySolution(
             self.name,
             None,
-            state.sim.detector_workspaces,
             self.out_shape,
             self.axes,
             params,
         )
+        sol.enable_update(state.sim.detector_workspaces)
         offsets = np.array(params, dtype=np.float64) * self.offsets
         # Make new folder structure in solution if we have any actions
         # that branch off.

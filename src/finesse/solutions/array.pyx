@@ -9,6 +9,7 @@ from finesse.env import warn
 from finesse.plotting import Plotter
 from finesse.detectors.workspace cimport DetectorWorkspace
 from finesse.solutions.base cimport BaseSolution
+from finesse.exceptions import FinesseException
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport calloc, free
@@ -84,24 +85,23 @@ cdef class ArraySolution(BaseSolution):
     name : str
         Name to give to this analysis
 
+    parent : :class:`.BaseSolution`
+        Parent solutions that have preceeded this solution being calculated.
+        Can be `None`.
+
     x : tuple(ndarray)
         Array of axes that have been scanned over
 
-    x1, x2, x3, ..., xN : ndarray
-        Individual axes
-
-    parents : :class:`.BaseSolution`
-        Parent solutions that have preceeded this solution being calculated. Can be
-        `None`.
-
-    model : :class:`.Model`
-        Model object to get simulation data from
 
     shape : :class:`numpy.ndarray`
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
+
+    params : [array_like(objects)|array_like(str)]
+        Parameters associtated with each dimension of the data
     """
+
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
         self.masked = False
@@ -111,38 +111,53 @@ cdef class ArraySolution(BaseSolution):
             for i in range(self.num_workspaces):
                 if self.workspaces[i] != NULL:
                     Py_XDECREF(self.workspaces[i])
-
             free(self.workspaces)
             self.workspaces = NULL
 
-    def __init__(self, name, parents, detector_workspaces, shape, xs, params):
+    def __init__(self, name, parent, shape, xs, params):
         cdef Py_ssize_t i
-
-        super().__init__(name, parents)
+        super().__init__(name, parent)
         self._num = -1
         self._units = []
         self.empty = False  # tree drawing fill circle
         self.x = tuple(xs)
-        self.params = tuple(params)
-        self.detectors = tuple(ws.owner for ws in detector_workspaces)
+        self.params = tuple((p if isinstance(p, str) else p.full_name for p in params))
+        self._initial_trace = None
+        self.shape = shape
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
         else:
             self._axes = 1
 
+    cpdef enable_update(self, detector_workspaces):
+        """This method will setup this solution to allow for fast C access for
+        updating the solution in simulations. It must be called before any update
+        calls are made. This will allocate memory for the workspaces to write
+        data too.
+
+        Parameters
+        ----------
+        detector_workspaces : iterable[:class:`DetectorWorkspaces`]
+            A collection of detector workspaces that should be called and the
+            output saved into this solution.
+        """
+        if self.workspaces:
+            raise FinesseException("Solution has already enabled updates")
+
+        names = []
         dtypes = []
 
         for ws in detector_workspaces:
             oinfo = ws.oinfo
+            names.append(oinfo.name)
             dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
-        LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
+        self.detectors = tuple(names)
+        self.dtype = np.dtype(dtypes)
+        self._outputs = np.zeros(self.shape, dtype=self.dtype)
 
-        self._dtype = np.dtype(dtypes)
-        self._outputs = np.zeros(shape, dtype=self._dtype)
-
-        self._initial_trace = None
+        #print("Outputting shape=%s dtype=%s", self.shape, self.dtype)
 
         # Setup the workspace pointers
         self.num_workspaces = len(detector_workspaces)
@@ -192,10 +207,6 @@ cdef class ArraySolution(BaseSolution):
         return self._num + 1
 
     @property
-    def shape(self):
-        return self.data.shape
-
-    @property
     def outputs(self):
         """
         Returns all the outputs that have been stored.
@@ -222,7 +233,7 @@ cdef class ArraySolution(BaseSolution):
         shape
             Shape of new array to make
         """
-        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
+        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self.dtype))
 
     def __getitem__(self, key):
         try:
@@ -256,9 +267,11 @@ cdef class ArraySolution(BaseSolution):
         the outputs stored. Calling it multiple times without re-running
         the simulation will result in duplicate entries.
 
+        `enable_update` must be called to setup which detectors will be
+        written to this solution object.
+
         Parameters
         ----------
-
         index : (int, ...)
            Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
@@ -269,6 +282,9 @@ cdef class ArraySolution(BaseSolution):
             in the scan of a parameter of a simulation - e.g. invalid beam
             tracing due to instabilities.
         """
+        if not self.workspaces:
+            raise FinesseException("Update cannot be called on an ArraySolution which is not associated with a running simulation.")
+
         cdef:
             Py_ssize_t i
             DetectorWorkspace dws

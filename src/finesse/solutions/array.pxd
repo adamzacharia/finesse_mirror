@@ -10,9 +10,10 @@ cimport numpy as np
 cdef class ArraySolution(BaseSolution):
     cdef:
         readonly np.ndarray _outputs
-        readonly np.dtype _dtype
+        readonly np.dtype dtype
         readonly int _axes
         readonly int _num
+        readonly tuple shape
         public list _units
         readonly tuple x
         readonly tuple params
@@ -25,3 +26,4 @@ cdef class ArraySolution(BaseSolution):
     cdef void _set_initial_trace_solution(self, trace_sol)
 
     cpdef int update(self, int index, bint mask)
+    cpdef enable_update(self, detector_workspaces)

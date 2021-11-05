@@ -138,6 +138,12 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         super().__init__(name, parent)
         self.time = 0
 
+    cpdef serialize(self):
+        pass
+
+    cpdef deserialize(self):
+        pass
+
     def __str__(self):
         def fn_name(child):
             if type(child) is not BaseSolution:
