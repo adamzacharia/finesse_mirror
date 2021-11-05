@@ -42,7 +42,6 @@ class ZPKNodeActuator(Connector):
             )
             ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
-            print(sim.signal.electrical_frequencies)
             ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
             return ws
         else:
