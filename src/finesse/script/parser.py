@@ -342,7 +342,7 @@ class KatParser:
             and (NAME := self.expect_token("NAME")) is not None
         ):
             return KatElement(
-                directive=DIRECTIVE, name=NAME, arguments=[], extra=[WHITESPACE],
+                directive=DIRECTIVE, name=NAME, arguments=[], extra=[WHITESPACE]
             )
 
         self.reset(pos)
@@ -801,7 +801,7 @@ class KatParser:
                 is not None
             ):
                 return KatFunction(
-                    directive=unary_operator, arguments=[expr2], extra=[],
+                    directive=unary_operator, arguments=[expr2], extra=[]
                 )
 
             self.reset(pos)
@@ -885,12 +885,29 @@ class KatParser:
 
         self.reset(pos)
 
-        # expr4 -> NUMBER / NAME / REFERENCE
-        for token_type in ("NUMBER", "NAME", "REFERENCE"):
+        # expr4 -> NUMBER
+        # Disallow matching of subsequent numbers, which indicates the tokenizer failed
+        # to group two numbers together, and therefore a syntax error (handled later).
+        if (
+            True
+            and (TOKEN := self.expect_token("NUMBER")) is not None
+            and self.negative_lookahead("NUMBER")
+        ):
+            return TOKEN
+
+        self.reset(pos)
+
+        # expr4 -> NAME / REFERENCE
+        for token_type in ("NAME", "REFERENCE"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
 
             self.reset(pos)
+
+        if (error := self.expect_production("invalid_expr4", multiline)) is not None:
+            raise error
+
+        self.reset(pos)
 
     @memoize
     def array(self, multiline):
@@ -909,7 +926,7 @@ class KatParser:
             values, value_extra = array_values
             return KatArray(
                 arguments=values,
-                extra=[LBRACKET, *empty1, *value_extra, *empty1, *empty2, RBRACKET],
+                extra=[LBRACKET, *empty1, *value_extra, *empty2, RBRACKET],
             )
 
         self.reset(pos)
@@ -1007,7 +1024,7 @@ class KatParser:
             values, _ = element_value_list
 
             return KatSyntaxError(
-                "positional argument follows keyword argument", self.script, values[0],
+                "positional argument follows keyword argument", self.script, values[0]
             )
 
         self.reset(pos)
@@ -1066,6 +1083,30 @@ class KatParser:
             and self.expect_token("RPAREN") is not None
         ):
             return KatSyntaxError("space not allowed here", self.script, WHITESPACE)
+
+        self.reset(pos)
+
+    @memoize
+    def invalid_expr4(self, multiline):
+        pos = self.mark()
+
+        # Invalid number: two numbers tokenized in a row, indicating a failure to match
+        # the number with the tokenizer's regex.
+        if (
+            True
+            and (NUMBER1 := self.expect_token("NUMBER"))
+            and (NUMBER2 := self.expect_token("NUMBER"))
+        ):
+            if isinstance(NUMBER1.value, int) and isinstance(NUMBER2.value, int):
+                # Leading zeros (as per the to-number operation of the IBM
+                # specification; same behaviour as Python itself, see
+                # https://docs.python.org/3/library/decimal.html).
+                return KatSyntaxError(
+                    "leading zeros in integers are not permitted", self.script, NUMBER1
+                )
+
+            # Some other run-together, e.g. `0.1.1`.
+            return KatSyntaxError("invalid number syntax", self.script, NUMBER2)
 
         self.reset(pos)
 

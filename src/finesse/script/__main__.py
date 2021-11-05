@@ -12,6 +12,7 @@ from ..cli import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
 )
 from .exceptions import KatScriptError
@@ -33,6 +34,7 @@ def kat_script(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def tokenize(ctx, input_file, raw):
@@ -65,6 +67,7 @@ def tokenize(ctx, input_file, raw):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def parse(ctx, input_file, raw):
@@ -109,14 +112,20 @@ def parse(ctx, input_file, raw):
     help="Resolve model references.",
 )
 @click.option(
-    "--build/--no-build", is_flag=True, default=True, help="Build the model.",
+    "--build/--no-build",
+    is_flag=True,
+    default=True,
+    help="Build the model.",
 )
 @click.option("--graph", is_flag=True, default=False, help="Show graph.")
 @click.option(
     "--dump-graph", is_flag=True, default=False, help="Dump the graph to GML markup."
 )
 @click.option(
-    "--build-order", is_flag=True, default=False, help="Show only the build graph.",
+    "--build-order",
+    is_flag=True,
+    default=False,
+    help="Show only the build graph.",
 )
 @click.option("--node-labels", is_flag=True, default=True, help="Show node labels.")
 @click.option(
@@ -140,6 +149,7 @@ def parse(ctx, input_file, raw):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def compile(
@@ -230,6 +240,7 @@ def compile(
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def normalise(

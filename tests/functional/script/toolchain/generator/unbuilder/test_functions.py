@@ -5,7 +5,6 @@ from finesse.script.adapter import (
     SignatureAttributeParameterMixin,
     CommandDump,
 )
-from ......util import dedent_multiline
 
 
 @pytest.fixture
@@ -122,7 +121,13 @@ def spec(
     ),
 )
 def test_function(
-    unbuilder, spec, args, kwargs, argument_defaults, prefer_keywords, expected,
+    unbuilder,
+    spec,
+    args,
+    kwargs,
+    argument_defaults,
+    prefer_keywords,
+    expected,
 ):
     adapter = spec.commands["fake_command"]
     adapter.setter(None, (args, kwargs))
@@ -132,61 +137,6 @@ def test_function(
         prefer_keywords=prefer_keywords,
     )
     assert script == f"fake_command({expected})"
-
-
-@pytest.mark.parametrize(
-    "script",
-    (
-        # Aliases and whitespace.
-        ("fake_command(1)"),
-        ("fake_command(  1   )"),
-        ("fake_cmd(1)"),
-        ("fake_cmd(  1)"),
-        # Optional-as-positional arguments.
-        ("fake_command(1, 2)"),
-        ("fake_command(1.,  2.)"),
-        ("fake_command(  1.,  2. , c=3)"),
-        # Optional-as-keyword arguments.
-        ("fake_command(1, b=2)"),
-        ("fake_command(1.1, b=2)"),
-        ("fake_command(1.,  b=2.)"),
-        ("fake_command(1.,      b=2.)"),
-        # Multi-line.
-        (
-            dedent_multiline(
-                """
-                fake_command(
-                    1.,
-                    b=2.
-                )
-                """
-            )
-        ),
-        (
-            dedent_multiline(
-                """
-                fake_command(
-                    1.,  # comment
-                      # another comment
-                        b=2.
-                )
-                """
-            )
-        ),
-    ),
-)
-def test_function__existing_syntax_graph(
-    unbuilder, spec, compiler, fake_command_datastore_dumper, script
-):
-    model = compiler.compile(script)
-    dumper = fake_command_datastore_dumper()
-    dump = next(iter(dumper(spec.commands["fake_command"])))
-    new_script = unbuilder.unbuild(
-        dump,
-        ref_graph=model.syntax_graph,
-        ref_node="kat.0",  # Assume provided script contains exactly 1 element.
-    )
-    assert script == new_script
 
 
 @pytest.mark.parametrize(

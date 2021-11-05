@@ -52,6 +52,23 @@ from .....util import escape_full
             ),
         ),
         (
+            "[ [ [ ]]]",
+            KatArray(
+                arguments=[
+                    KatArray(
+                        arguments=[
+                            KatArray(
+                                arguments=[],
+                                extra=[LBRACKET(1, 22), SPACE(1, 23), RBRACKET(1, 24)],
+                            )
+                        ],
+                        extra=[LBRACKET(1, 20), SPACE(1, 21), RBRACKET(1, 25)],
+                    )
+                ],
+                extra=[LBRACKET(1, 18), SPACE(1, 19), RBRACKET(1, 26)],
+            ),
+        ),
+        (
             "[1, [[]]]",
             KatArray(
                 arguments=[
