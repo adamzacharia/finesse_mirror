@@ -54,6 +54,26 @@ class ArraySolutionSet(Set):
         return self.solutions[0].outputs
 
 
+cpdef object deserialize(args, dtype, masked, _outputs, detectors, units, _axes, _num):
+    sol = ArraySolution(
+        args[0],
+        None,
+        args[2],
+        args[3],
+        args[4],
+    )
+    sol.dtype = dtype
+    sol.masked =  masked
+    sol._outputs = _outputs
+    sol.detectors = detectors
+    sol._units = units
+    sol._axes = _axes
+    sol._num = _num
+    sol.workspaces = NULL
+    sol.num_workspaces = 0
+    return sol
+
+
 cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
 
@@ -105,6 +125,25 @@ cdef class ArraySolution(BaseSolution):
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
         self.masked = False
+
+    def __reduce__(self):
+        return deserialize, (
+                (
+                    self.name,
+                    None,
+                    self.shape,
+                    self.x,
+                    self.params,
+                ),
+                self.dtype,
+                self.masked,
+                self._outputs,
+                self.detectors,
+                self.units,
+                self._axes,
+                self._num
+            )
+
 
     def __dealloc__(self):
         if self.workspaces != NULL:
