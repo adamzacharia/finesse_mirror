@@ -319,9 +319,8 @@ class ReadoutRF(_Readout):
             # using for outputs
             oinfo = OutputInformation(
                 self.name + "_" + quadrature,
-                PowerDetectorDemod1(
-                    self.p1.i,
-                ),
+                PowerDetectorDemod1,
+                (self.p1.i,),
                 np.float64,
                 "W",
                 None,
@@ -344,9 +343,8 @@ class ReadoutRF(_Readout):
         if sim.signal:
             oinfo = OutputInformation(
                 self.name + "_shot_noise",
-                QuantumShotNoiseDetectorDemod1(
-                    self.p1.i,
-                ),
+                QuantumShotNoiseDetectorDemod1,
+                (self.p1.i,),
                 np.float64,
                 "W/rtHz",
                 None,
