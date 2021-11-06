@@ -212,6 +212,11 @@ cdef class ArraySolution(BaseSolution):
             names.append(oinfo.name)
             dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
+            # Some detectors need extra information about what they are plotting
+            # it seems so here we call back to the object and get them
+            if hasattr(ws.owner, "_set_plotting_variables"):
+                ws.owner._set_plotting_variables(self.trace_info[oinfo.name])
+
         self.detectors = tuple(names)
         self.dtype = np.dtype(dtypes)
         self._data = np.zeros(self.shape, dtype=self.dtype)

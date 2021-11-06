@@ -1421,14 +1421,14 @@ class Plotter:
         for info in plot_infos:
             if info.detector_type is fd.BeamPropertyDetector:
                 if info.detecting in bp_detector_map:
-                    bp_detector_map[info.detecting].append(info)
+                    bp_detector_map[info.detecting].append(info.name)
                 else:
-                    bp_detector_map[info.detecting] = [info]
+                    bp_detector_map[info.detecting] = [info.name]
             elif info.detector_type is fd.CavityPropertyDetector:
                 if info.detecting in cp_detector_map:
-                    cp_detector_map[info.detecting].append(info)
+                    cp_detector_map[info.detecting].append(info.name)
                 else:
-                    cp_detector_map[info.detecting] = [info]
+                    cp_detector_map[info.detecting] = [info.name]
             else:
                 if separate:
                     key = info.detector_type
