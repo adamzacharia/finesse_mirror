@@ -82,7 +82,9 @@ class Eigenmodes(Action):
             )
 
         sol = EigenmodesSolution(self.name)
-        sol.connections = tuple(pairwise(nodes))
+        sol.connections = tuple(
+            (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
+        )
         sol.roundtrip_matrix = None
         sol.matrices = []
         for _ in sol.connections:
@@ -164,7 +166,9 @@ class Operator(Action):
         model = state.model
         nodes = model.path(self.start_node, self.end_node, via_node=self.via).nodes_only
         sol = OperatorSolution(self.name)
-        sol.connections = tuple(pairwise(nodes))
+        sol.connections = tuple(
+            (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
+        )
         sol.operator = np.eye(sim.model_data.num_HOMs)
 
         f_idx = None
@@ -185,7 +189,7 @@ class Operator(Action):
                 f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
             )
 
-        for _ in sol.connections:
+        for _ in pairwise(nodes):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
             # later
