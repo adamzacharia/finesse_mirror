@@ -166,6 +166,7 @@ class ReadoutDC(_Readout):
             return None
 
     def _get_output_workspaces(self, sim):
+        from finesse.detectors import PowerDetector, QuantumShotNoiseDetector
         from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import PD0Workspace
 
@@ -174,7 +175,15 @@ class ReadoutDC(_Readout):
         # Setup a DC output photodiode detector for
         # using for outputs
         oinfo = OutputInformation(
-            self.name + "_DC", (self.p1.i,), np.float64, "W", None, "W", True, False
+            self.name + "_DC",
+            PowerDetector,
+            (self.p1.i,),
+            np.float64,
+            "W",
+            None,
+            "W",
+            True,
+            False,
         )
         ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
         wss.append(ws)
@@ -182,6 +191,7 @@ class ReadoutDC(_Readout):
         if sim.signal:
             oinfo = OutputInformation(
                 self.name + "_shot_noise",
+                QuantumShotNoiseDetector,
                 (self.p1.i,),
                 np.float64,
                 "W/rtHz",
@@ -296,6 +306,10 @@ class ReadoutRF(_Readout):
             return None
 
     def _get_output_workspaces(self, sim):
+        from finesse.detectors import (
+            PowerDetectorDemod1,
+            QuantumShotNoiseDetectorDemod1,
+        )
         from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import PD1Workspace
 
@@ -305,7 +319,9 @@ class ReadoutRF(_Readout):
             # using for outputs
             oinfo = OutputInformation(
                 self.name + "_" + quadrature,
-                (self.p1.i,),
+                PowerDetectorDemod1(
+                    self.p1.i,
+                ),
                 np.float64,
                 "W",
                 None,
@@ -328,7 +344,9 @@ class ReadoutRF(_Readout):
         if sim.signal:
             oinfo = OutputInformation(
                 self.name + "_shot_noise",
-                (self.p1.i,),
+                QuantumShotNoiseDetectorDemod1(
+                    self.p1.i,
+                ),
                 np.float64,
                 "W/rtHz",
                 None,

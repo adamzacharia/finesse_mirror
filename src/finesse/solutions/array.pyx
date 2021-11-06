@@ -19,6 +19,27 @@ LOGGER = logging.getLogger(__name__)
 from collections.abc import Set, Iterable
 
 
+class PlotTraceInformation:
+    """A collection of information that is used by the ArraySolution plot method
+    """
+    def __init__(self, name, detector_type, dtype, unit, label, **kwargs):
+        self.name = name
+        self.detector_type = detector_type
+        self.dtype = dtype
+        self.unit = unit
+        self.label = label
+        self.__dict__.update(kwargs)
+
+
+class PlotAxisInformation:
+    """A collection of information that is used by the ArraySolution plot method
+    """
+    def __init__(self, name, component, unit):
+        self.name = name
+        self.component = component
+        self.unit = unit
+
+
 class ArraySolutionSet(Set):
     """
     A set of Arraysolution. Outputs from mutliple similar ArraySolutions
@@ -117,11 +138,12 @@ cdef class ArraySolution(BaseSolution):
                 ),
                 self.dtype,
                 self.masked,
-                self._outputs,
+                self._data,
                 self.detectors,
-                self.units,
                 self._axes,
-                self._num
+                self._num,
+                self.trace_info,
+                self.axis_info,
             )
 
 
@@ -137,12 +159,23 @@ cdef class ArraySolution(BaseSolution):
         cdef Py_ssize_t i
         super().__init__(name, parent)
         self._num = -1
-        self._units = []
         self.empty = False  # tree drawing fill circle
+        self.shape = shape
+        self.trace_info = {}
+        self.axis_info = {}
         self.x = tuple(xs)
         self.params = tuple((p if isinstance(p, str) else p.full_name for p in params))
-        self._initial_trace = None
-        self.shape = shape
+
+        # A quirk of the serialisation of these objects means the first time we
+        # create the solution we need to compute the axis info for plotting
+        # but when we are loading this solution then just use the existing data
+        if len(params) > 0 and not isinstance(params[0], str):
+            for p in params:
+                self.axis_info[p.full_name] = PlotAxisInformation(
+                    p.full_name,
+                    p.component.name,
+                    p.units
+                )
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
@@ -169,15 +202,19 @@ cdef class ArraySolution(BaseSolution):
 
         for ws in detector_workspaces:
             oinfo = ws.oinfo
+            self.trace_info[oinfo.name] = PlotTraceInformation(
+                oinfo.name,
+                oinfo.detector_type,
+                oinfo.dtype,
+                oinfo.unit,
+                oinfo.label,
+            )
             names.append(oinfo.name)
             dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
         self.detectors = tuple(names)
         self.dtype = np.dtype(dtypes)
-        self._outputs = np.zeros(self.shape, dtype=self.dtype)
-
-        #print("Outputting shape=%s dtype=%s", self.shape, self.dtype)
-
+        self._data = np.zeros(self.shape, dtype=self.dtype)
         # Setup the workspace pointers
         self.num_workspaces = len(detector_workspaces)
 
@@ -190,10 +227,7 @@ cdef class ArraySolution(BaseSolution):
                 oinfo = detector_workspaces[i].oinfo
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
-                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[oinfo.name].flat
-
-    cdef void _set_initial_trace_solution(self, trace_sol):
-        self._initial_trace = trace_sol
+                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._data[oinfo.name].flat
 
     def __getattr__(self, key):
         try:
@@ -212,7 +246,7 @@ cdef class ArraySolution(BaseSolution):
 
     @property
     def data(self):
-        return self._outputs
+        return self._data
 
     @property
     def axes(self):
@@ -230,16 +264,7 @@ cdef class ArraySolution(BaseSolution):
         """
         Returns all the outputs that have been stored.
         """
-        return self._outputs.dtype.names
-
-    @property
-    def initial_trace(self):
-        """The :class:`.BeamTraceSolution` representing the initial beam trace
-        performed by the simulation.
-
-        This will be ``None`` for non-modal simulations.
-        """
-        return self._initial_trace
+        return self._data.dtype.names
 
     def expand(self, shape):
         """
@@ -252,7 +277,7 @@ cdef class ArraySolution(BaseSolution):
         shape
             Shape of new array to make
         """
-        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self.dtype))
+        self._data = np.append(self._data, np.empty(shape, dtype=self.dtype))
 
     def __getitem__(self, key):
         try:
@@ -263,7 +288,7 @@ cdef class ArraySolution(BaseSolution):
                 key = key.name
 
             # NOTE: indexing with empty tuple here to handle noxaxis type outputs
-            out = self._outputs[key][()]
+            out = self._data[key][()]
             if self.masked:
                 if out.dtype == object:
                     return np.ma.masked_object(out, np.nan)[()]
@@ -339,7 +364,7 @@ cdef class ArraySolution(BaseSolution):
 
     def plot(
         self,
-        detectors=None,
+        *detectors,
         log=False,
         logx=None,
         logy=None,
@@ -358,7 +383,7 @@ cdef class ArraySolution(BaseSolution):
         plotter.scale = figsize_scale
         plotter.tight_layout = tight_layout
 
-        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, separate, _test_fig_handles)
+        return plotter.plot(*detectors, log=log, logx=logx, logy=logy, degrees=degrees, cmap=cmap, show=show, separate=separate, _test_fig_handles=_test_fig_handles)
 
     def get_legacy_data(self, model):
         """Get legacy style data
@@ -580,7 +605,9 @@ cdef class ArraySolution(BaseSolution):
 #---------------------------------------------------------------------------------------
 # Deserialisation methods
 #---------------------------------------------------------------------------------------
-cpdef object deserialize(args, dtype, masked, _outputs, detectors, units, _axes, _num):
+cpdef object deserialize(
+    args, dtype, masked, _data, detectors, _axes, _num, trace_info, axis_info
+):
     """Generic deserialiser that maps a bunch of data back into an ArraySolution"""
     sol = ArraySolution(
         args[0],
@@ -591,9 +618,10 @@ cpdef object deserialize(args, dtype, masked, _outputs, detectors, units, _axes,
     )
     sol.dtype = dtype
     sol.masked =  masked
-    sol._outputs = _outputs
+    sol._data = _data
     sol.detectors = detectors
-    sol._units = units
+    sol.trace_info = trace_info
+    sol.axis_info = axis_info
     sol._axes = _axes
     sol._num = _num
     sol.workspaces = NULL

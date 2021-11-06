@@ -7,10 +7,11 @@ from finesse.detectors.general import Detector
 
 
 cdef class OutputInformation:
-    def __init__(self, name, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
+    def __init__(self, name, detector_type, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
         if shape is None:
             shape = ()
         self.name = name
+        self.__detector_type = detector_type
         self.__nodes = nodes
         self.__dtype = dtype
         self.__dtype_shape = shape
@@ -21,6 +22,12 @@ cdef class OutputInformation:
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
+
+    @property
+    def detector_type(self):
+        """The type of the detector that has generated this output information.
+        """
+        return self.__detector_type
 
     @property
     def needs_fields(self):

@@ -189,9 +189,6 @@ def run_axes_scan(
 
         Ntot = np.prod(out_shape)
 
-        if sim.is_modal:
-            solution._set_initial_trace_solution(sim.initial_trace_sol)
-
         if progress_bar:
             pbar = tqdm(range(Ntot), leave=False, desc=progress_bar_desc, disable=not finesse.config.show_progress_bars)
         else:
