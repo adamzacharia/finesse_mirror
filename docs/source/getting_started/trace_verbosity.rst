@@ -308,7 +308,7 @@ intersecting trace trees from ``cavXARM`` and ``cavYARM`` at this component):
     """)
 
     out = model.run()
-    out.plot(detectors=["mm_bs_x", "mm_bs_y"]);
+    out.plot("mm_bs_x", "mm_bs_y");
 
 The resulting plot shows the requested mode mismatch quantity as a function of the swept
 parameter. One can specify the plane to detect in via the ``direction`` argument of this

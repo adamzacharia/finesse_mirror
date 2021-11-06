@@ -228,4 +228,4 @@ quadrature signals and plot the error signal.
     xaxis(m1.phi, lin, -50, 50, 200)
     """)
     sol = model.run()
-    sol.plot(detectors=['pdh_I', 'pdh_Q']);
+    sol.plot('pdh_I', 'pdh_Q');

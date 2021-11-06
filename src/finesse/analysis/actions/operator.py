@@ -87,7 +87,7 @@ class Eigenmodes(Action):
         )
         sol.roundtrip_matrix = None
         sol.matrices = []
-        for _ in sol.connections:
+        for _ in pairwise(nodes):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
             # later
