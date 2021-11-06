@@ -43,3 +43,5 @@ from .script import syntax
 
 # Set up the user session.
 session = _session_instance()
+
+from .utilities.storage import save, load
