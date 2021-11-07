@@ -6,8 +6,7 @@ import pickle
 
 
 def save(obj, filename):
-
-    pickle.dump(obj, open(filename, "wb"))
+    pickle.dump(obj, open(filename, "wb"), protocol=5)
 
 
 def load(filename):

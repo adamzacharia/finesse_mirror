@@ -222,4 +222,4 @@ class CavityPropertyDetector(Detector):
 
     def _set_plotting_variables(self, trace_info):
         # Can't pickle enum so cast to int, which works the same
-        trace_info.detecting = self.detecting
+        trace_info["detecting"] = self.detecting

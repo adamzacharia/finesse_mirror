@@ -19,27 +19,6 @@ LOGGER = logging.getLogger(__name__)
 from collections.abc import Set, Iterable
 
 
-class PlotTraceInformation:
-    """A collection of information that is used by the ArraySolution plot method
-    """
-    def __init__(self, name, detector_type, dtype, unit, label, **kwargs):
-        self.name = name
-        self.detector_type = detector_type
-        self.dtype = dtype
-        self.unit = unit
-        self.label = label
-        self.__dict__.update(kwargs)
-
-
-class PlotAxisInformation:
-    """A collection of information that is used by the ArraySolution plot method
-    """
-    def __init__(self, name, component, unit):
-        self.name = name
-        self.component = component
-        self.unit = unit
-
-
 class ArraySolutionSet(Set):
     """
     A set of Arraysolution. Outputs from mutliple similar ArraySolutions
@@ -171,11 +150,11 @@ cdef class ArraySolution(BaseSolution):
         # but when we are loading this solution then just use the existing data
         if len(params) > 0 and not isinstance(params[0], str):
             for p in params:
-                self.axis_info[p.full_name] = PlotAxisInformation(
-                    p.full_name,
-                    p.component.name,
-                    p.units
-                )
+                self.axis_info[p.full_name] = {
+                    "name" : p.full_name,
+                    "component" : p.component.name,
+                    "unit" : p.units
+                }
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
@@ -202,13 +181,13 @@ cdef class ArraySolution(BaseSolution):
 
         for ws in detector_workspaces:
             oinfo = ws.oinfo
-            self.trace_info[oinfo.name] = PlotTraceInformation(
-                oinfo.name,
-                oinfo.detector_type,
-                oinfo.dtype,
-                oinfo.unit,
-                oinfo.label,
-            )
+            self.trace_info[oinfo.name] = {
+                "name": oinfo.name,
+                "detector_type": oinfo.detector_type,
+                "dtype": oinfo.dtype,
+                "unit": oinfo.unit,
+                "label": oinfo.label,
+            }
             names.append(oinfo.name)
             dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
