@@ -633,6 +633,10 @@ def from_array_solution_hdf(data, parent):
         x,
         tuple(json.loads(data.attrs['params']))
     )
+    trace_info = json.loads(data.attrs['trace_info'])
+    for det in trace_info:
+        trace_info[det]['detector_type'] = type_from_json(trace_info[det]['detector_type'])
+        trace_info[det]['dtype'] = type_from_json(trace_info[det]['dtype'])
     dtype = np_dtype_from_json(data.attrs['dtype'])
     return deserialize(
         args,
@@ -642,7 +646,7 @@ def from_array_solution_hdf(data, parent):
         json.loads(data.attrs['detectors']),
         _axes,
         data.attrs['_num'],
-        json.loads(data.attrs['trace_info']),
+        trace_info,
         json.loads(data.attrs['axis_info']),
     )
 

@@ -10,6 +10,12 @@ import warnings
 import json
 from collections import defaultdict
 import importlib
+import os.path
+
+HDF_EXTENSIONS = [".h5", ".hdf5", ".hdf"]
+PICKLE_EXTENSIONS = [".pkl", ".pickle"]
+EXTENSIONS = HDF_EXTENSIONS + PICKLE_EXTENSIONS
+FORMAT_OPTIONS = ["hdf", "pickle"]
 
 
 def type_to_json(_type):
@@ -165,6 +171,8 @@ def load_solution_hdf(filename):
                 # and dataset reading from the group
                 # into the new object
                 new_sol = load_mapping[stype](data, parent)
+                if new_sol not in parent.children:
+                    parent.add(new_sol)
                 if type(new_sol) is not stype:
                     raise TypeError(
                         f"Excepted {load_mapping[stype]} to return an object of type {stype} not {new_sol}"
@@ -196,14 +204,55 @@ def load_solution_hdf(filename):
         return _load_group(groups[0][1], None)
 
 
-def save(obj, filename):
-    pickle.dump(obj, open(filename, "wb"), protocol=5)
+def save(obj, filename, format=None):
+    if format is None:
+        _, ext = os.path.splitext(filename)
+        if ext in HDF_EXTENSIONS:
+            format = "hdf"
+        elif ext in PICKLE_EXTENSIONS:
+            format = "pickle"
+        elif ext is None:
+            raise ValueError(
+                "No file extension was provided, could not automatically choose format to use."
+            )
+        else:
+            raise ValueError(
+                f"{ext} not a supported file extension. Valid extensions are {EXTENSIONS}"
+            )
+    elif format not in FORMAT_OPTIONS:
+        raise ValueError(f"format options are {FORMAT_OPTIONS}")
+
+    if format == "pickle":
+        pickle.dump(obj, open(filename, "wb"), protocol=5)
+    elif format == "hdf":
+        dump_solution_hdf(obj, filename)
 
 
-def load(filename):
-    return pickle.load(open(filename, "rb"))
+def load(filename, format=None):
+    if format is None:
+        _, ext = os.path.splitext(filename)
+        if ext in HDF_EXTENSIONS:
+            format = "hdf"
+        elif ext in PICKLE_EXTENSIONS:
+            format = "pickle"
+        elif ext is None:
+            raise ValueError(
+                "No file extension was provided, could not automatically choose format to use."
+            )
+        else:
+            raise ValueError(
+                f"{ext} not a supported file extension. Valid extensions are {EXTENSIONS}"
+            )
+    elif format not in FORMAT_OPTIONS:
+        raise ValueError(f"format options are {FORMAT_OPTIONS}")
+
+    if format == "pickle":
+        return pickle.load(open(filename, "rb"))
+    elif format == "hdf":
+        return load_solution_hdf(filename)
 
 
+# object type to HDF data map
 dump_mapping = {}
-
+# HDF data to object type map
 load_mapping = {}

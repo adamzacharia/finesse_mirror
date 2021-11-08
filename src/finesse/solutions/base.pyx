@@ -231,13 +231,3 @@ cdef class BaseSolution(ParameterChangingTreeNode):
 
         if show:
             plt.show()
-
-
-#---------------------------------------------------------------------------------------
-# Deserialisation methods
-#---------------------------------------------------------------------------------------
-from finesse.utilities.storage import dump_mapping, load_mapping
-
-# Set that this type should use these load/dump methods
-load_mapping[BaseSolution] = None
-#---------------------------------------------------------------------------------------
