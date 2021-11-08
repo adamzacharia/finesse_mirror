@@ -589,10 +589,20 @@ cdef class ArraySolution(BaseSolution):
 #---------------------------------------------------------------------------------------
 # Deserialisation methods
 #---------------------------------------------------------------------------------------
-cpdef object deserialize(
+from finesse.utilities.storage import (
+    np_dtype_from_json, np_dtype_to_json,
+    type_from_json, type_to_json,
+    dict_to_json
+)
+from copy import deepcopy
+import json
+from finesse.utilities.storage import dump_mapping, load_mapping
+
+def deserialize(
     args, dtype, masked, _data, detectors, _axes, _num, trace_info, axis_info
 ):
     """Generic deserialiser that maps a bunch of data back into an ArraySolution"""
+    assert(isinstance(dtype, np.dtype))
     sol = ArraySolution(
         args[0],
         None,
@@ -601,9 +611,9 @@ cpdef object deserialize(
         args[4],
     )
     sol.dtype = dtype
-    sol.masked =  masked
+    sol.masked =  bool(masked)
     sol._data = _data
-    sol.detectors = detectors
+    sol.detectors = tuple(detectors)
     sol.trace_info = trace_info
     sol.axis_info = axis_info
     sol._axes = _axes
@@ -611,4 +621,55 @@ cpdef object deserialize(
     sol.workspaces = NULL
     sol.num_workspaces = 0
     return sol
+
+
+def from_array_solution_hdf(data, parent):
+    _axes = data.attrs['_axes']
+    x = tuple(data.attrs[f'x{i}'] for i in range(_axes))
+    args = ( # __init__ args for ArraySolution
+        data.attrs['__solution__.name'],
+        parent,
+        tuple(data.attrs['shape'].tolist()),
+        x,
+        tuple(json.loads(data.attrs['params']))
+    )
+    dtype = np_dtype_from_json(data.attrs['dtype'])
+    return deserialize(
+        args,
+        dtype,
+        data.attrs['masked'],
+        np.asarray(data['data'], dtype=dtype),
+        json.loads(data.attrs['detectors']),
+        _axes,
+        data.attrs['_num'],
+        json.loads(data.attrs['trace_info']),
+        json.loads(data.attrs['axis_info']),
+    )
+
+
+def to_array_solution_hdf(sol, grp):
+    def plot_info_to_json(info):
+        info = deepcopy(info)
+        for key in info:
+            # Replace objects with string representation
+            info[key]['detector_type'] = type_to_json(info[key]['detector_type'])
+            info[key]['dtype'] = type_to_json(info[key]['dtype'])
+        return json.dumps(info)
+
+    grp.attrs['axis_info'] = dict_to_json(sol.axis_info)
+    grp.attrs['trace_info'] = plot_info_to_json(sol.trace_info)
+    grp.attrs['dtype'] = np_dtype_to_json(sol.dtype)
+    grp.attrs['masked'] = sol.masked
+    grp.attrs['shape'] = sol.shape
+    grp.attrs['detectors'] = json.dumps(sol.detectors)
+    grp.attrs['params'] = json.dumps(sol.params)
+    for i in range(sol._axes):
+        grp.attrs[f'x{i}'] = sol.x[i]
+    grp.attrs['_num'] = sol._num
+    grp.attrs['_axes'] = sol._axes
+    grp.create_dataset('data', data=sol.data)
+
+# Set that this type should use these load/dump methods
+dump_mapping[ArraySolution] = to_array_solution_hdf
+load_mapping[ArraySolution] = from_array_solution_hdf
 #---------------------------------------------------------------------------------------

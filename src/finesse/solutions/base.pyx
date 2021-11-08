@@ -138,12 +138,6 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         super().__init__(name, parent)
         self.time = 0
 
-    cpdef serialize(self):
-        pass
-
-    cpdef deserialize(self):
-        pass
-
     def __str__(self):
         def fn_name(child):
             if type(child) is not BaseSolution:
@@ -237,3 +231,13 @@ cdef class BaseSolution(ParameterChangingTreeNode):
 
         if show:
             plt.show()
+
+
+#---------------------------------------------------------------------------------------
+# Deserialisation methods
+#---------------------------------------------------------------------------------------
+from finesse.utilities.storage import dump_mapping, load_mapping
+
+# Set that this type should use these load/dump methods
+load_mapping[BaseSolution] = None
+#---------------------------------------------------------------------------------------
