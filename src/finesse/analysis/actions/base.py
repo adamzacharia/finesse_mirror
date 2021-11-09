@@ -91,14 +91,14 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def _build_model(self, changing_params, keep_nodes):
+    def build_model(self, changing_params, keep_nodes):
         if not self.model_finished_with:
             raise Exception(
                 "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
             )
 
         if self.model.is_built:
-            self._finished()
+            self.finished()
 
         LOGGER.info(
             f"Building simulation for model {repr(self.model)}"
@@ -121,7 +121,7 @@ class AnalysisState(TreeNode):
         self.__sim.__enter__()
         self.model_finished_with = False
 
-    def _finished(self):
+    def finished(self):
         if self.__sim:
             LOGGER.info(
                 f"Finishing simulation {repr(self.sim)} for model {repr(self.model)}"
@@ -200,7 +200,7 @@ class Action(metaclass=abc.ABCMeta):
             if type(sol) is BaseSolution and len(sol.children) == 1:
                 sol = sol[0]
         finally:
-            state._finished()
+            state.finished()
             finesse.config.show_progress_bars = before
 
         if return_state:

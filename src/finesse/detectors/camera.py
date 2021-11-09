@@ -105,6 +105,9 @@ class Camera(MaskedDetector, ABC):
         qy = self._model.beam_trace()[self.node].qy
         return y * qy.w0
 
+    def _set_plotting_variables(self, trace_info):
+        trace_info["w0_scaled"] = self.w0_scaled
+
 
 class Image:
     r"""Data structure representation of an image.
@@ -278,6 +281,11 @@ class Image:
         )
         values = self._out[nearest_indices]
         return values.copy()
+
+    def _set_plotting_variables(self, trace_info):
+        super()._set_plotting_variables(self, trace_info)
+        trace_info["xlim"] = self.xlim
+        trace_info["ylim"] = self.ylim
 
 
 class ScanLine:
@@ -520,6 +528,14 @@ class ScanLine:
         self.__set_ax_space(value)
         self.__set_out_line()
 
+    def _set_plotting_variables(self, trace_info):
+        super()._set_plotting_variables(self, trace_info)
+        trace_info["xlim"] = self.xlim
+        trace_info["ylim"] = self.ylim
+        trace_info["xdata"] = self.xdata
+        trace_info["ydata"] = self.ydata
+        trace_info["direction"] = self.direction
+
 
 class Pixel:
     r"""Data structure representation of a pixel of an image.
@@ -586,6 +602,11 @@ class Pixel:
         :getter: Returns the y coordinate of the pixel. Read-only version.
         """
         return self._y
+
+    def _set_plotting_variables(self, trace_info):
+        super()._set_plotting_variables(self, trace_info)
+        trace_info["xdata"] = self.xdata
+        trace_info["ydata"] = self.ydata
 
 
 class CCDCamera(Camera, ABC):

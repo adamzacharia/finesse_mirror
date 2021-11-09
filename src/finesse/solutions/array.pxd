@@ -21,6 +21,7 @@ cdef class ArraySolution(BaseSolution):
         readonly bint masked
         PyObject** workspaces
         Py_ssize_t num_workspaces
+        bint enabled
 
     cpdef int update(self, int index, bint mask)
     cpdef enable_update(self, detector_workspaces)

@@ -105,6 +105,7 @@ cdef class ArraySolution(BaseSolution):
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
         self.masked = False
+        self.enabled = False
 
     def __reduce__(self):
         return deserialize, (
@@ -173,7 +174,7 @@ cdef class ArraySolution(BaseSolution):
             A collection of detector workspaces that should be called and the
             output saved into this solution.
         """
-        if self.workspaces:
+        if self.enabled:
             raise FinesseException("Solution has already enabled updates")
 
         names = []
@@ -212,6 +213,7 @@ cdef class ArraySolution(BaseSolution):
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
                 (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._data[oinfo.name].flat
+        self.enabled = True
 
     def __getattr__(self, key):
         try:
@@ -309,9 +311,18 @@ cdef class ArraySolution(BaseSolution):
             be used when a recoverable invalidity has occurred at some point
             in the scan of a parameter of a simulation - e.g. invalid beam
             tracing due to instabilities.
+
+        Returns
+        -------
+        num : int
+            Number of entries updated so far.
         """
-        if not self.workspaces:
+        if not self.enabled:
             raise FinesseException("Update cannot be called on an ArraySolution which is not associated with a running simulation.")
+        if self.num_workspaces > 0 and self.workspaces == NULL:
+            raise MemoryError("workspaces NULL")
+        if self.num_workspaces == 0:
+            return 0
 
         cdef:
             Py_ssize_t i
@@ -345,6 +356,7 @@ cdef class ArraySolution(BaseSolution):
                     dws.flatiter[index] = dws.get_output()
 
         self._num += 1
+        return self._num
 
     def plot(
         self,
