@@ -127,7 +127,7 @@ Simulations using Pykat and |Finesse| 2 often follow a similar pattern:
         return _kat.run()
 
     out = get_QNLS(base)
-    out.plot(["NSR"])
+    out.plot("NSR")
 
 .. figure:: images/migration_finesse2.*
     :align: center
@@ -276,4 +276,4 @@ Performing the simulation is also very similar, with some more noticeable change
         return xaxis(_kat.fsig.f, "log", *_xaxis)
 
     out = get_QNLS(base)
-    out.plot(["NSR"], log=True);
+    out.plot("NSR", log=True);

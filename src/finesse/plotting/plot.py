@@ -1,3 +1,4 @@
+import collections
 import logging
 
 import numpy as np
@@ -502,9 +503,13 @@ class Plotter:
         add_colorbar(initial_im, label=cbar_label)
 
         def form_txt(idx):
-            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+            cname = self.out.axis_info[p]["component"]
+            name = self.out.axis_info[p]["name"]
+            return f"{cname} {name} = {x[idx]:.3g}"
 
-        txt_handle = Plotter.make_text_handle(form_txt, p.units, x=0.8, y=0.9, fig=fig)
+        txt_handle = Plotter.make_text_handle(
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, fig=fig
+        )
 
         images = [[initial_im, txt_handle]]
         for i in np.arange(1, x.size):
@@ -523,7 +528,7 @@ class Plotter:
             )
             txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -534,8 +539,8 @@ class Plotter:
 
         return images
 
-    @staticmethod
     def make_amp_phase_images(
+        self,
         ax1,
         ax2,
         extent,
@@ -585,13 +590,15 @@ class Plotter:
         )
 
         def form_txt(idx):
-            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+            cname = self.out.axis_info[p]["component"]
+            name = self.out.axis_info[p]["name"]
+            return f"{cname} {name} = {x[idx]:.3g}"
 
         amp_txt_handle = Plotter.make_text_handle(
-            form_txt, p.units, x=0.8, y=0.9, ax=ax1
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, ax=ax1
         )
         phase_txt_handle = Plotter.make_text_handle(
-            form_txt, p.units, x=0.8, y=0.9, ax=ax2
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, ax=ax2
         )
 
         images = [[initial_amp_im, initial_phase_im, amp_txt_handle, phase_txt_handle]]
@@ -622,7 +629,7 @@ class Plotter:
 
             amp_txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -631,7 +638,7 @@ class Plotter:
 
             phase_txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -886,7 +893,7 @@ class Plotter:
                 amplitude = np.abs(data)
                 phase = np.angle(data, degrees)
 
-                images = Plotter.make_amp_phase_images(
+                images = self.make_amp_phase_images(
                     mag_ax,
                     phase_ax,
                     extent,
@@ -904,7 +911,7 @@ class Plotter:
                     self.parameter_axis_label(self.out.p1, ax=ax)
                     self.parameter_axis_label(self.out.p2, axis="y", ax=ax)
             else:
-                images = Plotter.make_images(
+                images = self.make_images(
                     fig,
                     extent,
                     data,
@@ -971,7 +978,7 @@ class Plotter:
                 add_colorbar(im, label=cb_label)
 
             else:
-                images = Plotter.make_images(
+                images = self.make_images(
                     fig,
                     extent,
                     data,
@@ -1050,7 +1057,7 @@ class Plotter:
                 )
 
             else:
-                images = Plotter.make_amp_phase_images(
+                images = self.make_amp_phase_images(
                     mag_ax,
                     phase_ax,
                     extent,
@@ -1135,7 +1142,7 @@ class Plotter:
                         label=f"{self.out.trace_info[det]['label']} [{self.out.trace_info[det]['unit']}] ({det})",
                     )
                 else:
-                    images = Plotter.make_images(
+                    images = self.make_images(
                         fig,
                         extent,
                         data,
@@ -1173,7 +1180,7 @@ class Plotter:
             )
 
         if not self.out.axes:
-            Plotter.output_axis_label(dets[0])
+            self.output_axis_label(dets[0])
             Plotter.plt.legend()
 
             figures[fd.FieldScanLine] = fig
@@ -1249,7 +1256,7 @@ class Plotter:
                     )
 
                 else:
-                    images = Plotter.make_amp_phase_images(
+                    images = self.make_amp_phase_images(
                         mag_ax,
                         phase_ax,
                         extent,
@@ -1407,6 +1414,10 @@ class Plotter:
         animations : dict
             A dictionary of `detector.name : animation` mappings.
         """
+        # handle case where detectors are given as some iterable list/tuple
+        if len(detectors) == 1 and isinstance(detectors[0], collections.Iterable):
+            detectors = detectors[0]
+
         if logx is None:
             logx = log
         if logy is None:
