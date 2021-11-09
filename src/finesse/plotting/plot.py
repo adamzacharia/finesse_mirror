@@ -1415,7 +1415,11 @@ class Plotter:
             A dictionary of `detector.name : animation` mappings.
         """
         # handle case where detectors are given as some iterable list/tuple
-        if len(detectors) == 1 and isinstance(detectors[0], collections.Iterable):
+        if (
+            len(detectors) == 1
+            and isinstance(detectors[0], collections.Iterable)
+            and not isinstance(detectors[0], str)
+        ):
             detectors = detectors[0]
 
         if logx is None:
