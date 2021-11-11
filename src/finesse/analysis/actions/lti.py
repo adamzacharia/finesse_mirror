@@ -2,6 +2,7 @@
 
 from ..runners import run_fsig_sweep
 from ...solutions import BaseSolution
+from ...components import DegreeOfFreedom
 from .base import Action, names_to_nodes
 import numpy as np
 import logging
@@ -153,13 +154,19 @@ class FrequencyResponse(Action):
             # If the f is a symbol...
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
 
-        def process(x):
-            if not isinstance(x, (str, np.str_)):
+        def process(x, input):
+            if isinstance(x, DegreeOfFreedom):
+                if input:
+                    return x.AC.i.full_name
+                else:
+                    return x.AC.o.full_name
+            elif isinstance(x, (str, np.str_)):
+                return x
+            else:  # Try and get full_name
                 return x.full_name
-            return x
 
-        self.inputs = list(process(i) for i in inputs)
-        self.outputs = list(process(o) for o in outputs)
+        self.inputs = list(process(i, True) for i in inputs)
+        self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
