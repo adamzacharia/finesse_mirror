@@ -208,7 +208,7 @@ class Operator(Action):
             # frequencies or signal/carrier at some point
             Mview = sim.carrier.connections[_]
 
-            if Mview.dimensions == 2:
+            if Mview.ndim == 2:
                 # We have a frequency scattering matrix
                 # TODO : not sure on user interface for getting
                 # different frequency couplings yet, for now it's

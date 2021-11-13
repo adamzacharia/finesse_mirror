@@ -14,7 +14,7 @@ cimport cython
 
 from finesse import BeamParam
 from finesse.env import warn
-from finesse.cmatrix cimport CCSMatrix, SubCCSView
+from finesse.cmatrix cimport CCSMatrix, SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
@@ -370,12 +370,15 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
-                    #print("DEFINED")
+                    #print("DEFINED", name, ws_conn)
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
-                    dim = getattr(ws_conn, name).dimensions
+                    dim = getattr(ws_conn, name).ndim
 
                 # keep references for the matrices for each connection
+                _conn = getattr(ws_conn, name)
+                if not isinstance(_conn, (SubCCSView1DArray, SubCCSView2DArray, np.ndarray)):
+                    raise ValueError(f"{ws_conn}.{name} should be a SubCCSView1DArray, SubCCSView2DArray, or np.ndarray not {type(_conn)}")
                 self.connections[nio] = getattr(ws_conn, name)
 
                 # Loop over all the frequencies we can couple between and add

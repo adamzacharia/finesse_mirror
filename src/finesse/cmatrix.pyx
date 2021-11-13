@@ -1286,7 +1286,8 @@ cdef class SubCCSView1DArray:
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 1
 
     def __getitem__(self, key):
@@ -1362,7 +1363,8 @@ cdef class SubCCSView2DArray:
             self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 2
 
     def __getitem__(self, key):
