@@ -62,10 +62,17 @@ class AnalysisState(TreeNode):
         self.__sim = None
         self.__previous_solution = None
         self.model_finished_with = True
+        self.__action_workspaces = {}
 
     @property
     def model(self):
         return self.__model
+
+    @property
+    def action_workspaces(self):
+        """Actions can use their id, `id(self)`, to generate a key to store simulation
+        specific data and reuse it each time run is called."""
+        return self.__action_workspaces
 
     @property
     def sim(self):

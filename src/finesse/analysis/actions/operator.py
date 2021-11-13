@@ -123,8 +123,6 @@ class OperatorSolution(BaseSolution):
         to end node.
     """
 
-    pass
-
 
 class Operator(Action):
     """This action can be used to extract operators out from a simulation for external
@@ -164,31 +162,44 @@ class Operator(Action):
     def _do(self, state):
         sim = state.sim
         model = state.model
-        nodes = model.path(self.start_node, self.end_node, via_node=self.via).nodes_only
-        sol = OperatorSolution(self.name)
-        sol.connections = tuple(
-            (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
-        )
-        sol.operator = np.eye(sim.model_data.num_HOMs)
-
+        key = id(self)
         f_idx = None
-
-        try:
-            frequency = float(self.frequency)
-        except TypeError:
-            frequency = float(self.frequency.value)
-
-        # find the right frequency index
-        for freq in state.sim.carrier.optical_frequencies.frequencies:
-            if freq.f == frequency:
-                f_idx = freq.index
-                break
-
-        if f_idx is None:
-            raise RuntimeError(
-                f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
+        sol = OperatorSolution(self.name)
+        # Try and get data already computed for this action
+        ws = state.action_workspaces.get(key, None)
+        if ws:
+            nodes = ws["nodes"]
+            connections = ws["connections"]
+            f_idx = ws["f_idx"]
+        else:
+            try:
+                frequency = float(self.frequency)
+            except TypeError:
+                frequency = float(self.frequency.value)
+            # find the right frequency index
+            for freq in state.sim.carrier.optical_frequencies.frequencies:
+                if freq.f == frequency:
+                    f_idx = freq.index
+                    break
+            if f_idx is None:
+                raise RuntimeError(
+                    f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
+                )
+            nodes = model.path(
+                self.start_node, self.end_node, via_node=self.via
+            ).nodes_only
+            connections = tuple(
+                (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
             )
+            ws = {
+                "nodes": nodes,
+                "connections": connections,
+                "f_idx": f_idx,
+            }
+            state.action_workspaces[key] = ws
 
+        sol.connections = connections
+        sol.operator = np.eye(sim.model_data.num_HOMs)
         for _ in pairwise(nodes):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
