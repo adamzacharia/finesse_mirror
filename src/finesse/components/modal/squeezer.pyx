@@ -145,7 +145,7 @@ cdef object c_squeezer_fill_signal(ConnectorWorkspace cws):
         Py_ssize_t i
         SqueezerWorkspace ws = <SqueezerWorkspace>cws
         squeezer_connections conns = <squeezer_connections>ws.conns.ptrs
-        complex_t factor = crotate(np.sqrt(2), radians(ws.v.angle))
+        complex_t factor = crotate(1/np.sqrt(2), radians(ws.v.angle))
         complex_t phs_sig
         frequency_info_t *f = NULL
 
