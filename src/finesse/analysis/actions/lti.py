@@ -106,7 +106,8 @@ class FrequencyResponse(Action):
     or mechanical nodes. It does this in an efficient way by using the same model and
     solving for multiple RHS input vectors.
 
-    This action does not alter the model state.
+    This action does not alter the model state. This action will ignore any currently
+    definied signal generator elements in the model.
 
     Currently you cannot use optical nodes as either inputs or outputs. This is because
     optical nodes can have a range of signal frequencies which there is no interface
