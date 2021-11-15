@@ -6,7 +6,8 @@ from ...components import DegreeOfFreedom
 from .base import Action, names_to_nodes
 import numpy as np
 import logging
-
+from finesse.components.node import NodeType
+from finesse.exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -107,6 +108,10 @@ class FrequencyResponse(Action):
 
     This action does not alter the model state.
 
+    Currently you cannot use optical nodes as either inputs or outputs. This is because
+    optical nodes can have a range of signal frequencies which there is no interface
+    for. This feature will be added at some point in the future.
+
     Parameters
     ----------
     f : array, double
@@ -143,7 +148,9 @@ class FrequencyResponse(Action):
     >>> sol['AS.DC'] # All inputs to AS.DC readout
     """
 
-    def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
+    def __init__(
+        self, f, inputs, outputs, *, open_loop=False, name="frequency_response"
+    ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
         outputs = np.atleast_1d(outputs)
@@ -176,11 +183,21 @@ class FrequencyResponse(Action):
         for i, node in enumerate(
             names_to_nodes(state.model, self.inputs, default_hints=("input",))
         ):
-            input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            if node.type is NodeType.OPTICAL:
+                raise FinesseException(
+                    f"Optical nodes ({node}) cannot be used with the frequency response action"
+                )
+            else:
+                input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
         ):
-            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            if node.type is NodeType.OPTICAL:
+                raise FinesseException(
+                    f"Optical nodes ({node}) cannot be used with the frequency response action"
+                )
+            else:
+                output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
