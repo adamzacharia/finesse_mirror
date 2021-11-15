@@ -45,7 +45,7 @@ class FrequencyResponseSolution(BaseSolution):
             axs = np.atleast_2d(fig.axes)
         else:
             axs = np.atleast_2d(axs)
-            fig = axs[0, 0].get_figure()
+            fig = axs[0, 0].figure()
 
         dofs = np.atleast_1d(dofs)
         N = len(dofs)
@@ -155,12 +155,20 @@ class FrequencyResponse(Action):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
         outputs = np.atleast_1d(outputs)
+        if f is None:
+            raise FinesseException("A frequency vector must be provided")
 
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
         except Exception:
             # If the f is a symbol...
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
+        if self.f.size == 0:
+            raise FinesseException("Frequency vector has size 0")
+        if any(self.f <= 0):
+            raise FinesseException(
+                "Frequency vector must contain values greater than 0"
+            )
 
         def process(x, input):
             if isinstance(x, DegreeOfFreedom):
