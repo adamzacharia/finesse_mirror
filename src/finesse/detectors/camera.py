@@ -105,6 +105,9 @@ class Camera(MaskedDetector, ABC):
         qy = self._model.beam_trace()[self.node].qy
         return y * qy.w0
 
+    def _set_plotting_variables(self, trace_info):
+        trace_info["w0_scaled"] = self.w0_scaled
+
 
 class Image:
     r"""Data structure representation of an image.
@@ -278,6 +281,10 @@ class Image:
         )
         values = self._out[nearest_indices]
         return values.copy()
+
+    def _set_plotting_variables(self, trace_info):
+        trace_info["xlim"] = self.xlim
+        trace_info["ylim"] = self.ylim
 
 
 class ScanLine:
@@ -520,6 +527,13 @@ class ScanLine:
         self.__set_ax_space(value)
         self.__set_out_line()
 
+    def _set_plotting_variables(self, trace_info):
+        trace_info["xlim"] = self.xlim
+        trace_info["ylim"] = self.ylim
+        trace_info["xdata"] = self.xdata
+        trace_info["ydata"] = self.ydata
+        trace_info["direction"] = self.direction
+
 
 class Pixel:
     r"""Data structure representation of a pixel of an image.
@@ -586,6 +600,10 @@ class Pixel:
         :getter: Returns the y coordinate of the pixel. Read-only version.
         """
         return self._y
+
+    def _set_plotting_variables(self, trace_info):
+        trace_info["xdata"] = self.xdata
+        trace_info["ydata"] = self.ydata
 
 
 class CCDCamera(Camera, ABC):
@@ -673,6 +691,10 @@ class CCD(CCDCamera, Image):
         ws.set_output_fn(ccd_output)
         return ws
 
+    def _set_plotting_variables(self, trace_info):
+        CCDCamera._set_plotting_variables(self, trace_info)
+        Image._set_plotting_variables(self, trace_info)
+
 
 class CCDScanLine(CCDCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of the intensity.
@@ -745,6 +767,10 @@ class CCDScanLine(CCDCamera, ScanLine):
         ws.set_output_fn(ccd_line_output)
         return ws
 
+    def _set_plotting_variables(self, trace_info):
+        CCDCamera._set_plotting_variables(self, trace_info)
+        ScanLine._set_plotting_variables(self, trace_info)
+
 
 class CCDPixel(CCDCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the intensity.
@@ -782,6 +808,10 @@ class CCDPixel(CCDCamera, Pixel):
         ws = CameraWorkspace(self, sim)
         ws.set_output_fn(ccd_pixel_output)
         return ws
+
+    def _set_plotting_variables(self, trace_info):
+        CCDCamera._set_plotting_variables(self, trace_info)
+        Pixel._set_plotting_variables(self, trace_info)
 
 
 @float_parameter("f", "Frequency", units="Hz")
@@ -880,6 +910,10 @@ class FieldCamera(ComplexCamera, Image):
         ws.set_output_fn(field_camera_output)
         return ws
 
+    def _set_plotting_variables(self, trace_info):
+        Image._set_plotting_variables(self, trace_info)
+        ComplexCamera._set_plotting_variables(self, trace_info)
+
 
 @float_parameter("f", "Frequency", units="Hz")
 class FieldScanLine(ComplexCamera, ScanLine):
@@ -962,6 +996,10 @@ class FieldScanLine(ComplexCamera, ScanLine):
         ws.set_output_fn(field_line_output)
         return ws
 
+    def _set_plotting_variables(self, trace_info):
+        ComplexCamera._set_plotting_variables(self, trace_info)
+        ScanLine._set_plotting_variables(self, trace_info)
+
 
 @float_parameter("f", "Frequency", units="Hz")
 class FieldPixel(ComplexCamera, Pixel):
@@ -1002,6 +1040,10 @@ class FieldPixel(ComplexCamera, Pixel):
         ws = FieldPixelWorkspace(self, sim)
         ws.set_output_fn(field_pixel_output)
         return ws
+
+    def _set_plotting_variables(self, trace_info):
+        ComplexCamera._set_plotting_variables(self, trace_info)
+        Pixel._set_plotting_variables(self, trace_info)
 
 
 def _check_limits(value):

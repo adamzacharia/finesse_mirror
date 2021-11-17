@@ -83,6 +83,7 @@ cdef class MatrixSystemSolver:
     cdef solve(self)
     cdef solve_noises(self)
     cdef construct(self)
+    cdef destruct(self)
     cdef initial_run(self)
     cpdef run(self)
 

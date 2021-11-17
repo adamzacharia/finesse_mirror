@@ -10,6 +10,7 @@ ctypedef object (*fptr_c_output)(DetectorWorkspace)
 cdef class OutputInformation:
     cdef:
         readonly unicode name
+        object __detector_type
         object __nodes
         object __dtype
         object __dtype_shape

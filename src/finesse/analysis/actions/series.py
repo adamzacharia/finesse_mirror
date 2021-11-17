@@ -20,7 +20,7 @@ class Series(Action):
             convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
         )
         if state.sim is None:
-            state._build_model(params, rq["keep_nodes"])
+            state.build_model(params, rq["keep_nodes"])
 
         if self.flatten:
             first = BaseSolution(self.name)

@@ -514,8 +514,8 @@ class DragLocks(Action):
 
                 # Incomplete work around to issue #378
                 #   corrects values for DragLocks but breaks Series action
-                # state._finished()
-                # state._build_model(changing_params, rq["keep_nodes"])
+                # state.finished()
+                # state.build_model(changing_params, rq["keep_nodes"])
 
                 # Run locks at this step.
                 try:

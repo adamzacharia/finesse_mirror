@@ -66,7 +66,7 @@ ifo = model.model
 ifo.add(finesse.locks.Lock("z", ifo.pdh, ifo.m1.phi, -10e3, 100e-9, True))
 
 out = model.run()
-out.plot(detectors="circ")
+out.plot("circ")
 
 
 # import pykat

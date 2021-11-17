@@ -605,6 +605,7 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
+        self.name = name
         self.M = weakref.ref(Matrix)
         self.A = None
         self._from  = _from
@@ -1285,7 +1286,8 @@ cdef class SubCCSView1DArray:
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 1
 
     def __getitem__(self, key):
@@ -1361,7 +1363,8 @@ cdef class SubCCSView2DArray:
             self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 2
 
     def __getitem__(self, key):

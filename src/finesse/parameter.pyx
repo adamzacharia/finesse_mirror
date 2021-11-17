@@ -787,7 +787,7 @@ class parameterproperty(property):
 
     def __set__(self, obj, value):
         if self.flocked(obj):
-            raise ParameterLocked()
+            raise ParameterLocked(f"{obj} is locked during this simulation")
         else:
             self.fset(obj, value)
 

@@ -14,7 +14,7 @@ cimport cython
 
 from finesse import BeamParam
 from finesse.env import warn
-from finesse.cmatrix cimport CCSMatrix, SubCCSView
+from finesse.cmatrix cimport CCSMatrix, SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
@@ -370,12 +370,15 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
-                    #print("DEFINED")
+                    #print("DEFINED", name, ws_conn)
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
-                    dim = getattr(ws_conn, name).dimensions
+                    dim = getattr(ws_conn, name).ndim
 
                 # keep references for the matrices for each connection
+                _conn = getattr(ws_conn, name)
+                if not isinstance(_conn, (SubCCSView1DArray, SubCCSView2DArray, np.ndarray)):
+                    raise ValueError(f"{ws_conn}.{name} should be a SubCCSView1DArray, SubCCSView2DArray, or np.ndarray not {type(_conn)}")
                 self.connections[nio] = getattr(ws_conn, name)
 
                 # Loop over all the frequencies we can couple between and add
@@ -708,6 +711,15 @@ cdef class MatrixSystemSolver:
         """
         raise NotImplementedError()
 
+    cdef destruct(self):
+        """This is called when finishing and unbuilding the simulation.
+
+        Classes that override this call should mindful of what this method is doing
+        to and call it.
+        """
+        self._M = None
+        self.workspaces.clear_workspaces()
+
     cdef initial_run(self):
         """Once a solver has been constructed it will most likely need to be initially
         filled and ran. Some sparse solvers for example must do a full factor first, then
@@ -1009,7 +1021,10 @@ cdef class CarrierSignalMatrixSimulation:
         self.setup_output_workspaces()
 
     def unbuild(self):
-        pass
+        self.carrier.destruct()
+        if self.signal:
+            self.signal.destruct()
+
         # self._unbuild()
         # self._clear_workspace()
 
@@ -1957,6 +1972,14 @@ cdef class MatrixSystemWorkspaces:
             raise MemoryError()
         for i in range(self.num_to_noise_input_refill):
             self.ptr_to_noise_input_refill[i] = <PyObject*>self.to_noise_input_refill[i]
+
+    def clear_workspaces(self):
+        self.to_initial_fill.clear()
+        self.to_refill.clear()
+        self.to_rhs_refill.clear()
+        self.to_noise_refill.clear()
+        self.to_noise_input_refill.clear()
+        self.noise_detectors.clear()
 
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)
