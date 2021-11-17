@@ -238,17 +238,19 @@ def help_(directive, spec=None):
                 str(inspect.signature(directive.__init__)).replace("self, name, ", "")
                 + "\n"
             )
-            # look for KatScript directives producing this type
-            kat_directives = ""
+            # look for a KatScript directive producing this type
             for key in list(spec.directives.keys()):
                 adapter = spec.directives[key]
                 if (adapter is not None) and (adapter.factory is not None):
                     if directive == adapter.factory.item_type:
-                        kat_directives += (
-                            adapter.documenter.syntax(spec, adapter) + "\n"
+                        text += (
+                            "KatScript:\n"
+                            + textwrap.indent(
+                                adapter.documenter.syntax(spec, adapter) + "\n", "\t"
+                            )
+                            + "\n"
                         )
-            if kat_directives:
-                text += "KatScript:\n" + textwrap.indent(kat_directives, "\t") + "\n"
+                        break
         else:
             text = type(directive).__name__ + " object\n"
             text += repr(directive) + "\n"
