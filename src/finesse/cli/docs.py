@@ -1,6 +1,7 @@
 import fnmatch
 import re
 import click
+import textwrap
 from .util import KatState
 
 # Match fnmatch wildcards.
@@ -112,7 +113,7 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
         syntax_form = click.style(
             syntax(
                 adapter.full_name,
-                verbose=False,
+                verbose=verbose,
                 optional_as_positional=not keyword_arguments,
             )
         )
@@ -125,21 +126,10 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
         else:
             fg = "red"
 
-        if verbose:
-            if docstring := adapter.documenter.docstring:
-                # Grab only the first line of the docstring.
-                doc = docstring.splitlines()[0]
-            else:
-                doc = "(no documentation)"
-
-            state.print(directive, fg=fg)
-            state.print("=" * len(directive), fg=fg)
-            state.print(doc)
-            state.print()
-            state.print(syntax_form)
-            state.print()
-        else:
-            state.print(f"{click.style(directive, fg=fg)}:\n{syntax_form}")
+        tab = "\t"
+        state.print(
+            f"{click.style(directive, fg=fg)}:\n{textwrap.indent(syntax_form, tab)}"
+        )
 
 
 if __name__ == "__main__":

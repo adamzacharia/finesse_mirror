@@ -3,7 +3,7 @@
 import inspect
 import textwrap
 
-from finesse_numpydoc import ClassDoc, NumpyDocString
+from finesse_numpydoc import NumpyDocString
 from functools import reduce
 from ..utilities import opened_file
 
@@ -202,9 +202,6 @@ def help_(directive, spec=None):
     spec : :class:`.KatSpec`, optional
         The KatScript specification to use. Defaults to :class:`.KatSpec`.
 
-    render : :class:`bool`, optional
-        Render the docstring as text instead of opening a pager.
-
     Raises
     ------
     ValueError
@@ -234,8 +231,29 @@ def help_(directive, spec=None):
     try:
         adapter = spec.directives[directive]
     except KeyError:
-        # Fall back to built-in help.
-        return pydoc.help(directive)
+        # This seems to be a python object, use the docstring.
+        if inspect.isclass(directive):
+            text = directive.__name__
+            text += (
+                str(inspect.signature(directive.__init__)).replace("self, name, ", "")
+                + "\n"
+            )
+            # look for KatScript directives producing this type
+            kat_directives = ""
+            for key in list(spec.directives.keys()):
+                adapter = spec.directives[key]
+                if (adapter is not None) and (adapter.factory is not None):
+                    if directive == adapter.factory.item_type:
+                        kat_directives += (
+                            adapter.documenter.syntax(spec, adapter) + "\n"
+                        )
+            if kat_directives:
+                text += "KatScript:\n" + textwrap.indent(kat_directives, "\t") + "\n"
+        else:
+            text = type(directive).__name__ + " object\n"
+            text += repr(directive) + "\n"
+        text += directive.__doc__
+        return pydoc.pager(text)
 
     if extra:
         # Return help for the parameter/attribute.
@@ -255,8 +273,7 @@ def syntax(directive, spec=None, verbose=True, **kwargs):
     Parameters
     ----------
     directive : str
-        Either the directive to retrieve syntax for as a string or a python
-        object that can be created by KatScript.
+        The directive to retrieve syntax for.
 
     spec : :class:`.KatSpec`, optional
         The KatScript specification to use. Defaults to :class:`.KatSpec`.
@@ -273,63 +290,39 @@ def syntax(directive, spec=None, verbose=True, **kwargs):
     -------
     str
         The syntax for `directive`.
+
+    Raises
+    ------
+    ValueError
+        If `directive` cannot be recognised as a valid KatScript item.
     """
     if spec is None:
         from .spec import KatSpec
 
         spec = KatSpec()
 
-    adapters = []
-    if isinstance(directive, str):
-        adapters.append(spec.directives[directive])
-        if adapters[0].documenter.docstring:
-            doc = NumpyDocString(adapters[0].documenter.docstring)
-        else:
-            doc = "(no documentation)"
-        if (adapters[0] is not None) and (adapters[0].factory is not None):
-            pyobj = adapters[0].factory.item_type
-        else:
-            pyobj = None
-    else:
-        if not inspect.isclass(directive):
-            pyobj = type(directive)
-        else:
-            pyobj = directive
-        for key in list(spec.directives.keys()):
-            adapter = spec.directives[key]
-            if (adapter is not None) and (adapter.factory is not None):
-                if pyobj == adapter.factory.item_type:
-                    adapters.append(adapter)
-        doc = ClassDoc(pyobj)
+    try:
+        adapter = spec.directives[directive]
+    except KeyError:
+        raise ValueError(
+            f"Cannot interpret {repr(directive)} as a valid KatScript directive."
+        )
 
-    if adapters:
-        text = ""
-        if pyobj is not None:
-            text = "Python:\n"
-            text += textwrap.indent(
-                str(pyobj).split("'")[1]
-                + str(inspect.signature(pyobj.__init__)).replace("self, name, ", "")
-                + "\n\n",
-                "\t",
-            )
-        text += "KatScript:\n"
-        for adapter in adapters:
-            text += textwrap.indent(
-                adapter.documenter.syntax(spec, adapter, **kwargs) + "\n\n", "\t"
-            )
-        if verbose:
-            if isinstance(doc, NumpyDocString):
-                text += "\n".join(doc["Summary"])
-                text += "\n\nParameters\n----------\n"
-                bkp = "\n"
-                tab = "\t"
-                for p in doc["Parameters"]:
-                    text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
-            elif isinstance(doc, str):
-                text += doc
-        return text
-    else:
-        raise ValueError("There is no directive for this object.", directive)
+    text = adapter.documenter.syntax(spec, adapter, **kwargs)
+
+    if verbose:
+        tab = "\t"
+        text += "\n\n"
+        doc = NumpyDocString(adapter.documenter.docstring)
+        if isinstance(doc, NumpyDocString):
+            text += "\n".join(doc["Summary"])
+            text += "\n\nParameters\n----------\n"
+            bkp = "\n"
+            for p in doc["Parameters"]:
+                text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
+        elif isinstance(doc, str):
+            text += doc
+    return text
 
 
 __all__ = (
