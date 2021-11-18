@@ -4,7 +4,7 @@ get reset correctly after axis sweeps are performed."""
 import pytest
 import numpy as np
 
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 from finesse import Model
 
 
@@ -42,7 +42,7 @@ def test_non_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, chang
 
     initial_value = param.value
 
-    xaxis(param, "lin", start, stop, 2)
+    IFO.run(Xaxis(change_name, "lin", start, stop, 2))
 
     assert param.value == initial_value
 
@@ -66,7 +66,7 @@ def test_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, change):
     # Get the direct refs initial numeric ABCD matrices
     initial_numeric_abcds = [M_num for _, M_num in comp._abcd_matrices.values()]
 
-    xaxis(param, "lin", start, stop, 2)
+    IFO.run(Xaxis(change_name, "lin", start, stop, 2))
 
     # Again, get the refs to numeric ABCD matrices
     final_numeric_abcds = [M_num for _, M_num in comp._abcd_matrices.values()]

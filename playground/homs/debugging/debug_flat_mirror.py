@@ -28,7 +28,6 @@ def finesse2():
 
 def finesse3():
     import finesse
-    from finesse.utilities.xaxis import xaxis, noxaxis
 
     finesse.LOGGER.setLevel("INFO")
 
