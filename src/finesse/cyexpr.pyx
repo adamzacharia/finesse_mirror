@@ -1,6 +1,8 @@
 # distutils: sources = src/finesse/tinyexpr.c
 # distutils: include_dirs = src/finesse/
 
+import re
+
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
 """Compiled symbolic expressions used internally via parameters and element workspaces.
@@ -30,6 +32,25 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     cdef str op_str = str(operation)
     cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)
+    
+    ##### hack! ######
+    # convert all floats to x*10**-y
+    # 0.0 -> 0*10**-1
+
+    # find all floats
+    floats = re.findall("\d+\.\d+", op_str)
+
+    # replace each float with x*10^-y
+    for num in floats:
+        dec_pos = num.find('.')
+        new_num = num.replace('.', '') + '*10^-'+str(len(num)-1-dec_pos)
+
+        # replace it
+        op_str = re.sub("\d+\.\d+", new_num, op_str, count=1)
+
+        # hack-hack! also replace e- to avoid more parser errors
+        op_str = op_str.replace("e-", "*10^-")
+    ##################
 
     ex.variables = <te_variable*> malloc(Nparams * sizeof(te_variable))
     if not ex.variables:
@@ -45,19 +66,20 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
         op_str = op_str.replace(pref.name, pref.cyexpr_name.decode())
         # Also need to replace "quantity**n" with "quantity^n" as te expects powers in this form
         op_str = op_str.replace("**", "^")
-
+        
         p = pref.parameter
         ex.variables[i] = te_variable(pref.cyexpr_name, &p.__cvalue, 0, NULL)
 
     cdef int err # position of parsing error in operation expression
     # Make byte str of operation expression, and store it in
     # cy_expr instance for info / debugging purposes later
+    # op_str = "(1+100*10^-2)"
     byte_op_str = op_str.encode("UTF-8")
     ex.byte_op_str = <PyObject*>byte_op_str
     Py_XINCREF(ex.byte_op_str)
     ex.expression = byte_op_str
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
-
+    
     if not ex.expr:
         error_loc_str = "    {m: <{pos}}^".format(m='', pos=str(err - 1))
         raise RuntimeError(
