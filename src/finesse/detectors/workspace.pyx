@@ -218,28 +218,28 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         cdef np.ndarray[Py_ssize_t, ndim=1, mode="c"] unmasked
         if not self.has_mask: # no mask so just copy across all mode indices
-            self.num_unmasked_HOMs = self.sim.model_data.num_HOMs
+            self.num_unmasked_HOMs = self.sim.model_settings.num_HOMs
             unmasked = np.arange(self.num_unmasked_HOMs, dtype=np.intp)
             self.unmasked_indices_arr = unmasked
             self.unmasked_mode_indices = &unmasked[0]
         else:
             mask = self.owner.mask
             N_mask = mask.shape[0]
-            if N_mask >= self.sim.model_data.num_HOMs:
+            if N_mask >= self.sim.model_settings.num_HOMs:
                 raise RuntimeError(
                     f"Error in detector {self.owner} (Output `{self.oinfo.name}`):\n"
                     f"    Length of mask array ({N_mask}) greater than or equal to "
-                    f"number of modes ({self.sim.model_data.num_HOMs})"
+                    f"number of modes ({self.sim.model_settings.num_HOMs})"
                 )
 
-            self.num_unmasked_HOMs = self.sim.model_data.num_HOMs - N_mask
+            self.num_unmasked_HOMs = self.sim.model_settings.num_HOMs - N_mask
             unmasked = np.arange(self.num_unmasked_HOMs, dtype=np.intp)
             self.unmasked_indices_arr = unmasked
             self.unmasked_mode_indices = &unmasked[0]
 
-            for i in range(self.sim.model_data.num_HOMs):
-                n = self.sim.model_data.homs_view[i][0]
-                m = self.sim.model_data.homs_view[i][1]
+            for i in range(self.sim.model_settings.num_HOMs):
+                n = self.sim.model_settings.homs_view[i][0]
+                m = self.sim.model_settings.homs_view[i][1]
 
                 if not in_mask(n, m, mask):
                     if count >= self.num_unmasked_HOMs:

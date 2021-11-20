@@ -2,7 +2,7 @@ from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.tree cimport TraceTree
 from finesse.tracing.forest cimport TraceForest
-from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -166,12 +166,12 @@ cdef class CarrierSignalMatrixSimulation:
 
         # List of workspaces for components which scatter modes
         list to_scatter_matrix_compute
-        readonly ModelData model_data
+        readonly ModelSettings model_settings
         object __weakref__
 
         SimConfigData config_data
 
-    cdef initialise_model_data(self)
+    cdef initialise_model_settings(self)
     cdef initialise_sim_config_data(self)
 
     cpdef initialise_workspaces(self)

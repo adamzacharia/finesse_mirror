@@ -199,7 +199,7 @@ class Operator(Action):
             state.action_workspaces[key] = ws
 
         sol.connections = connections
-        sol.operator = np.eye(sim.model_data.num_HOMs)
+        sol.operator = np.eye(sim.model_settings.num_HOMs)
         for _ in pairwise(nodes):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying

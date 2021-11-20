@@ -106,9 +106,9 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                     self.set_output_fn(ad_multi_field_output)
 
         if owner.node.type == NodeType.OPTICAL:
-            self.scaling = sqrt(0.5 * self.sim.model_data.EPSILON0_C)
+            self.scaling = sqrt(0.5 * self.sim.model_settings.EPSILON0_C)
         elif owner.node.type == NodeType.MECHANICAL:
-            self.scaling = self.sim.model_data.x_scale
+            self.scaling = self.sim.model_settings.x_scale
         else:
             self.scaling = 1
 
@@ -138,7 +138,7 @@ cdef c_ad_multi_field_output(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.sim.model_data.num_HOMs):
+    for i in range(ws.sim.model_settings.num_HOMs):
         field_amp = ws.mtx.out_view[ws.idx + i]
         fields_sum += field_amp
         amp += cnorm(field_amp)
@@ -177,7 +177,7 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.sim.model_data.num_HOMs):
+    for i in range(ws.sim.model_settings.num_HOMs):
         field_amp = conj(ws.mtx.out_view[ws.idx + i])
         fields_sum += field_amp
         amp += cnorm(field_amp)

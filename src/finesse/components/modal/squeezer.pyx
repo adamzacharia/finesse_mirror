@@ -58,12 +58,12 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
         self.v = self.values
         self.conns = self.signal.connections if sim.signal else None
         self.ns = self.signal.noise_sources if sim.signal else None
-        self.qn_coeffs = np.zeros((sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
-        self.qn_coeffs_diag = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
-        self.hom_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
+        self.qn_coeffs = np.zeros((sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
+        self.qn_coeffs_diag = np.zeros(sim.model_settings.num_HOMs, dtype=np.complex128)
+        self.hom_vector = np.zeros(sim.model_settings.num_HOMs, dtype=complex)
         self.hom_vector[0] = 1 # TODO ddb - always HG00 for the squeezer for now
         # fixed definitions for vector
-        self.c_p1_o.size = sim.model_data.num_HOMs
+        self.c_p1_o.size = sim.model_settings.num_HOMs
         self.c_p1_o.stride = 1
         self.c_p1_o.ptr = &self.hom_vector[0]
 
@@ -78,7 +78,7 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
         SqueezerWorkspace ws = cws
 
         # Laser quantum noise injection
-        complex_t n = ws.sim.model_data.UNIT_VACUUM / 2
+        complex_t n = ws.sim.model_settings.UNIT_VACUUM / 2
         complex_t phs = crotate(1, 2 * radians(ws.v.angle))
         double r = ws.v.db * DB2R
         complex_t qn

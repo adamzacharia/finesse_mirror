@@ -2,7 +2,7 @@ from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
-from finesse.simulations.base cimport ModelData
+from finesse.simulations.base cimport ModelSettings
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
@@ -58,9 +58,9 @@ cdef class LaserWorkspace(ConnectorWorkspace):
     cdef public:
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
-        complex_t[::1] power_coeffs # length sim.model_data.num_HOMs
-        complex_t[::1] hom_vector   # length sim.model_data.num_HOMs
-        complex_t[::1] phase_vector # length sim.model_data.num_HOMs
+        complex_t[::1] power_coeffs # length sim.model_settings.num_HOMs
+        complex_t[::1] hom_vector   # length sim.model_settings.num_HOMs
+        complex_t[::1] phase_vector # length sim.model_settings.num_HOMs
         Py_ssize_t node_car_id, node_sig_id
         LaserValues cvalues
         LaserConnections lc

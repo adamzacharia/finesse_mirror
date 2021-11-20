@@ -134,7 +134,7 @@ class Filter(Connector):
             return None
 
     def fill(self, ws):
-        Hz = self.eval(ws.sim.model_data.fsig)
+        Hz = self.eval(ws.sim.model_settings.fsig)
         if ws.signal.connections.P1_P2_idx > -1:
             for _ in ws.frequencies:
                 with ws.sim.signal.component_edge_fill3(

@@ -268,7 +268,7 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
     for i in range(ws.rhs_index, ws.rhs_index + ws.size):
         tmp += cnorm(ws.sim.carrier.out_view[i])
 
-    return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+    return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
@@ -288,7 +288,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         const complex_t* E
         frequency_info_t *f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
 
     for i in range(Nf):
         f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
@@ -298,7 +298,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         zcsrgecmv(&ws.K.M, E, N, E, N, &z)
         res += z
     # Only select the real part of this
-    return res.real * ws.sim.model_data.EPSILON0_C * 0.5
+    return res.real * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
@@ -317,7 +317,7 @@ cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
             k = freq_idx + ws.unmasked_mode_indices[j]
             tmp += cnorm(ws.sim.carrier.out_view[k])
 
-    return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+    return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 ### PD1 workspace & output funcs ###
@@ -343,7 +343,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
-        self.homs = sim.model_data.homs_view
+        self.homs = sim.model_settings.homs_view
         # store the node information for faster accesses
         self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
         if sim.signal:
@@ -475,7 +475,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         complex_t *Ec
         complex_t *Es
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
     if ws.is_segmented:
@@ -511,9 +511,9 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
     # Factor of two to undo 0.5 demodulation gain
     if ws.output_real:
         tmp = ws.Aij*cexp(-1j * demod_phase)
-        return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return 2 * ws.Aij * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * ws.Aij * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
@@ -541,7 +541,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         frequency_info_t *f1
         frequency_info_t *f2
         Py_ssize_t i, j, k, n
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
         Py_ssize_t m # mode index
         complex_t tmp, z
         complex_t* E1
@@ -601,9 +601,9 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         tmp = ws.Aij
 
     if ws.output_real:
-        return tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+        return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 
@@ -625,7 +625,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
         self.cvalues = <PD2Values>self.values
         oinfo = self.oinfo
-        self.homs = sim.model_data.homs_view
+        self.homs = sim.model_settings.homs_view
         self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
         if sim.signal:
             self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
@@ -679,7 +679,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        int N = ws.sim.model_data.num_HOMs
+        int N = ws.sim.model_settings.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -718,9 +718,9 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
     # Factor 1/2 from demod gain
     # And a mystery factor of two to match up with v2
     if ws.output_real:
-        return tmp.real * ws.sim.model_data.EPSILON0_C * 0.5 * 0.5
+        return tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5 * 0.5
     else:
-        return tmp * ws.sim.model_data.EPSILON0_C * 0.5 * 0.5
+        return tmp * ws.sim.model_settings.EPSILON0_C * 0.5 * 0.5
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
@@ -737,7 +737,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         double f_plus = ws.cvalues.f1 + ws.cvalues.f2
         double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        int N = ws.sim.model_data.num_HOMs
+        int N = ws.sim.model_settings.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -811,9 +811,9 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 
     # Factor of two because of signal scaling
     if ws.output_real:
-        return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return 2 * tmp * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 # ### Generic (slower) PD workspace & output funcs ###

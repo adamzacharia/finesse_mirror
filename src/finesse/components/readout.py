@@ -153,7 +153,7 @@ class ReadoutDC(_Readout):
 
             ws = ReadoutWorkspace(self, sim)
             ws.prev_carrier_solve_num = -1
-            ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+            ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
             ws.signal.add_fill_function(self._fill_matrix, True)
             ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
             ws.is_segmented = self.pdtype is not None
@@ -219,7 +219,7 @@ class ReadoutDC(_Readout):
             rhs_idx = ws.sim.carrier.field(self.p1.i, cidx, 0)
             Ec = np.conjugate(
                 ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_data.num_HOMs)
+                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
                 ]
             )
             for efreq in ws.frequencies:
@@ -365,12 +365,12 @@ class ReadoutRF(_Readout):
         # signal scaling and 0.5 from second demod cancel out
         factorI = (
             0.5
-            * ws.sim.model_data.EPSILON0_C
+            * ws.sim.model_settings.EPSILON0_C
             * np.exp(-1j * ws.values.phase * finesse.constants.DEG2RAD)
         )
         factorQ = (
             0.5
-            * ws.sim.model_data.EPSILON0_C
+            * ws.sim.model_settings.EPSILON0_C
             * np.exp(-1j * (ws.values.phase + 90) * finesse.constants.DEG2RAD)
         )
         terms = defaultdict(list)
@@ -381,12 +381,12 @@ class ReadoutRF(_Readout):
                 # Get the carrier HOMs for this frequency
                 rhs_idx = ws.sim.carrier.field(self.p1.i, f1.index, 0)
                 E1 = ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_data.num_HOMs)
+                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
                 ]
                 E1c = np.conjugate(E1)
                 rhs_idx = ws.sim.carrier.field(self.p1.i, f2.index, 0)
                 E2 = ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_data.num_HOMs)
+                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
                 ]
                 E2c = np.conjugate(E2)
 

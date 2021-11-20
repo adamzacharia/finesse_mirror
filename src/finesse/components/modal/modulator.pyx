@@ -149,8 +149,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             if self.phs_signal_enabled:
                 raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
 
-        self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
-        self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
+        self.factors_12 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
+        self.factors_21 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
 
         self.carrier_frequency_couplings = {}
         self.signal_frequency_couplings = {}
@@ -171,7 +171,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.signal_frequency_couplings
             )
             self.increment_sig = <bint*>calloc(self.sim.signal.optical_frequencies.size, sizeof(bint))
-            self.eye = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+            self.eye = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
 
     def __dealloc__(self):
         if self.sig_coupling_orders:
@@ -311,7 +311,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
         mco = (ws.car_coupling_orders + i)
         # get audio sidebands
         f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
-        k = ws.sim.model_data.k0 * (1 + f.f_car[0]/ws.sim.model_data.f0)
+        k = ws.sim.model_settings.k0 * (1 + f.f_car[0]/ws.sim.model_settings.f0)
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
         factor = 1j * k * midx * 0.5 # two half factor from two cosine gains

@@ -85,7 +85,7 @@ class SignalGenerator(Connector):
             ws.signal.set_fill_rhs_fn(siggen_fill_rhs)
 
             if self.port.o.type is NodeType.MECHANICAL:
-                ws.scaling = 1 / sim.model_data.x_scale
+                ws.scaling = 1 / sim.model_settings.x_scale
             else:
                 ws.scaling = 1
 

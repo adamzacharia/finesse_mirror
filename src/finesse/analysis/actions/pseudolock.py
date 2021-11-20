@@ -109,7 +109,7 @@ class PseudoLockDRFPMI(Action):
         model = state.model
         key = id(self)
         f_idx = None
-        N = sim.model_data.num_HOMs
+        N = sim.model_settings.num_HOMs
         sol = PseudoLockDRFPMISolution(self.name)
         # Try and get data already computed for this action
         ws = state.action_workspaces.get(key, None)
@@ -158,7 +158,7 @@ class PseudoLockDRFPMI(Action):
         # each reduced operator
         sol.operators = {}
         for name, (nodes, connections, operators) in ws.items():
-            M = np.eye(sim.model_data.num_HOMs)
+            M = np.eye(sim.model_settings.num_HOMs)
             for op in operators:
                 if op.view.ndim == 1:
                     M = diags(op.view) @ M

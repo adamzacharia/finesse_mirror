@@ -3,7 +3,6 @@ used for building and manipulating interferometer systems."""
 
 from collections import OrderedDict, defaultdict
 from copy import copy, deepcopy
-from dataclasses import dataclass
 import inspect
 import math
 from numbers import Number
@@ -38,7 +37,6 @@ from .components.node import NodeType, OpticalNode
 from .components.trace_dependency import TraceDependency
 from . import detectors
 from .element import ModelElement
-from .enums import SpatialType
 from .env import warn
 from .exceptions import (
     FinesseException,
@@ -61,6 +59,7 @@ from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
+from .simulations.base import ModelSettings
 
 
 def locked_when_built(func):
@@ -76,13 +75,6 @@ def locked_when_built(func):
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-@dataclass
-class PhaseConfig:
-    ZERO_K00: bool
-    ZERO_TEM00_GOUY: bool
-    V2_TRANSMISSION_PHASE: bool
 
 
 class IOMatrix:
@@ -219,17 +211,30 @@ class Model:
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
-
-        # Higher order mode related attributes.
-        self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
-        self.__spatial_type = SpatialType.PLANE
+        # internal dict to store mode() call args for unparsing
         self.__mode_setting = {}
-
         self.alternate_name_map = {}
 
-        self.phase_config = PhaseConfig(
-            ZERO_K00=True, ZERO_TEM00_GOUY=True, V2_TRANSMISSION_PHASE=True
-        )
+        # Storage class for all the model settings that affects the output of a
+        # simulation.
+        self._settings = ModelSettings()
+
+        # Higher order mode related attributes.
+        self._settings.homs_view = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
+        self._settings.is_modal = False
+        self._settings.phase_config.zero_k00 = True
+        self._settings.phase_config.zero_tem00_gouy = True
+        self._settings.phase_config.v2_transmission_phase = True
+
+        # Constants.
+        config_consts = config_instance()["constants"]
+        self._settings.lambda0 = config_consts.getfloat("lambda0")
+        # Ratio of epsilon_0/c, used in converting between power and optical fields.
+        # Typically use just renormalise and use 1, putting optical fields in units of
+        # sqrt{W}.
+        self._settings.EPSILON0_C = 1
+        self._settings.UNIT_VACUUM = 1
+        self._settings.x_scale = config_consts.getfloat("x_scale")
 
         # Beam tracing attributes.
         self.__gausses = {}
@@ -251,19 +256,6 @@ class Model:
         self.__analysis = None
         self.__inmtx_dc = InputMatrix(self)
         self.yaxis = None
-
-        # Constants.
-        config_consts = config_instance()["constants"]
-        self.__lambda0 = config_consts.getfloat("lambda0")
-        # Arbitrary factor epsilon, for conversion between e.g. mechanical motion and
-        # modulation at a mirror's surface.
-        self.__epsilon = self.__lambda0 / (2 * np.pi)
-        # Ratio of epsilon_0/c, used in converting between power and optical fields.
-        # Typically use just renormalise and use 1, putting optical fields in units of
-        # sqrt{W}.
-        self._EPSILON0_C = 1
-        self._UNIT_VACUUM = 1
-        self._x_scale = config_consts.getfloat("x_scale")
 
         self.force_refill = False
 
@@ -402,7 +394,6 @@ class Model:
         new.__trace_forest = TraceForest(new, self.sim_trace_config["symmetric"])
         new._rebuild_trace_forest = True
         new.__last_trace = None
-
         if self.is_built:
             # If we deepcopy from a built state then make sure we clean up the model
             # state to get rid of any old data stored
@@ -593,39 +584,26 @@ class Model:
         :getter: Returns wavelength in meters
         :setter: Sets the wavelength in meters
         """
-        return self.__lambda0
+        return self._settings.lambda0
 
     @lambda0.setter
     @locked_when_built
     def lambda0(self, value):
-        self.__lambda0 = float(value)
+        self._settings.lambda0 = float(value)
 
         # Update the wavelengths of Gauss object beam parameters
         for gauss in self.__gausses.values():
-            gauss.qx.wavelength = self.__lambda0
-            gauss.qy.wavelength = self.__lambda0
+            gauss.qx.wavelength = self._settings.lambda0
+            gauss.qy.wavelength = self._settings.lambda0
 
     @property
     def f0(self):
-        """The default frequency to use for the model.
+        """The default frequency to use for the model. This is determinde by the value
+        of lambda0.
 
         :getter: Returns frequency in Hertz
         """
-        return constants.C_LIGHT / self.__lambda0
-
-    @property
-    def epsilon(self):
-        """Scaling factor for mechanical motion to optical modulation.
-
-        :getter: Returns epsilon.
-        :setter: Sets epsilon.
-        """
-        return self.__epsilon
-
-    @epsilon.setter
-    @locked_when_built
-    def epsilon(self, value):
-        self.__epsilon = value
+        return constants.C_LIGHT / self._settings.lambda0
 
     @property
     def spatial_type(self):
@@ -642,7 +620,7 @@ class Model:
 
         :getter: `True` if the modal is modal, `False` if it is plane-wave.
         """
-        return self.__spatial_type == SpatialType.MODAL
+        return self._settings.is_modal
 
     @property
     def hom_labels(self):
@@ -657,7 +635,9 @@ class Model:
         :setter: Sets the HOMs to be included in the model. See :meth:`Model.modes`
                  for the options available.
         """
-        return self.__homs.copy()
+        if self._settings.homs_view is None:
+            raise MemoryError()
+        return np.asarray(self._settings.homs_view.copy())
 
     @homs.setter
     @locked_when_built
@@ -675,7 +655,7 @@ class Model:
 
         :getter: Returns the map of modes to indices (read-only).
         """
-        return {(n, m): i for i, (n, m) in enumerate(self.__homs)}
+        return {(n, m): i for i, (n, m) in enumerate(self._settings.homs_view)}
 
     @locked_when_built
     def include_modes(self, modes):
@@ -688,10 +668,10 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self.__homs = insert_modes(self.__homs, modes)
+        self._settings.homs_view = insert_modes(self._settings.homs_view, modes)
 
-        if self.__spatial_type == SpatialType.PLANE:
-            self.__spatial_type = SpatialType.MODAL
+        if not self._settings.is_modal:
+            self._settings.is_modal = True
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
         self.__mode_setting["include"] = modes
@@ -706,15 +686,15 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self.__homs = remove_modes(self.__homs, modes)
+        self._settings.homs_view = remove_modes(self._settings.homs_view, modes)
         self.__mode_setting["remove"] = modes
 
     @locked_when_built
     def switch_off_homs(self):
         """Turns off HOMs, switching the model to a plane wave basis."""
         LOGGER.info("Turning off HOMs --> switching model to plane wave.")
-        self.__homs = np.zeros(1, dtype=(np.intc, 2))
-        self.__spatial_type = SpatialType.PLANE
+        self._settings.homs_view = np.zeros(1, dtype=(np.intc, 2))
+        self._settings.is_modal = False
 
     @locked_when_built
     def modes(self, modes=None, maxtem=None, include=None, remove=None):
@@ -761,13 +741,13 @@ class Model:
             and (include is None)
             and (remove is None)
         ):
-            if self.spatial_type == SpatialType.MODAL:
+            if self._settings.is_modal:
                 return self.homs
             else:
                 return None
 
-        if self.__spatial_type == SpatialType.PLANE:
-            self.__spatial_type = SpatialType.MODAL
+        if not self._settings.is_modal:
+            self._settings.is_modal = True
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
             # NOTE (sjr) Commenting this out for now as it can cause confusion when
@@ -796,7 +776,7 @@ class Model:
             if maxtem is None:
                 self.switch_off_homs()
             else:
-                self.__homs = do_make_modes(maxtem=maxtem)
+                self._settings.homs_view = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
@@ -808,9 +788,9 @@ class Model:
                         f"{modes}"
                     )
 
-                self.__homs = do_make_modes(modes, maxtem)
+                self._settings.homs_view = do_make_modes(modes, maxtem)
         else:  # iterable of mode indices
-            self.__homs = do_make_modes(modes)
+            self._settings.homs_view = do_make_modes(modes)
 
         if include is not None:
             self.include_modes(include)
@@ -847,7 +827,7 @@ class Model:
             node_name = node.full_name.replace(".", "_")
 
         ads = []
-        for n, m in self.__homs:
+        for n, m in self._settings.homs_view:
             ad = detectors.AmplitudeDetector(f"ad_{n}_{m}_{node_name}", node, f, n, m)
             self.add(ad)
             ads.append(ad)
@@ -892,7 +872,7 @@ class Model:
                  for the scaling of coupling coefficient and Gouy phases.
         """
         lvl = 0
-        if self.phase_config.ZERO_K00:
+        if self._settings.phase_config.zero_k00:
             lvl += 1
         if self.phase_config.ZERO_TEM00_GOUY:
             lvl += 2
@@ -902,16 +882,16 @@ class Model:
     @phase_level.setter
     def phase_level(self, value):
         if value == 0:
-            self.phase_config.ZERO_K00 = False
+            self._settings.phase_config.zero_k00 = False
             self.phase_config.ZERO_TEM00_GOUY = False
         elif value == 1:
-            self.phase_config.ZERO_K00 = True
+            self._settings.phase_config.zero_k00 = True
             self.phase_config.ZERO_TEM00_GOUY = False
         elif value == 2:
-            self.phase_config.ZERO_K00 = False
+            self._settings.phase_config.zero_k00 = False
             self.phase_config.ZERO_TEM00_GOUY = True
         elif value == 3:
-            self.phase_config.ZERO_K00 = True
+            self._settings.phase_config.zero_k00 = True
             self.phase_config.ZERO_TEM00_GOUY = True
 
     @property
@@ -920,7 +900,7 @@ class Model:
 
         :getter: Returns the number of HOMs in the model (read-only).
         """
-        return self.__homs.shape[0]
+        return self._settings.homs_view.shape[0]
 
     @property
     def frequencies(self):
@@ -2058,7 +2038,7 @@ class Model:
             Index of refraction of the connecting space.
         """
         self._unfreeze()
-        self.__homs += other.homs
+        self._settings.homs_view += other.homs
 
         # combine components/detectors
         for node in list(other.network.nodes):
@@ -2680,7 +2660,7 @@ class Model:
                 f"{', '.join(expect_unstable_handle)}; but got {unstable_handle}."
             )
 
-        if self.phase_config.ZERO_K00:
+        if self._settings.phase_config.zero_k00:
             if not np.all(self.homs[0] == [0, 0]):
                 raise RuntimeError(
                     "Model phase configuration is set up to zero HG00 -> HG00 "

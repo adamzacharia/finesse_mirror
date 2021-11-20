@@ -157,8 +157,8 @@ cdef object c_qnd0_output(DetectorWorkspace self):
     cdef:
         QND0Workspace ws = <QND0Workspace> self
         double rtn = 0
-        double f0 = ws.sim.model_data.f0
-        double unit_vacuum = ws.sim.model_data.UNIT_VACUUM
+        double f0 = ws.sim.model_settings.f0
+        double unit_vacuum = ws.sim.model_settings.UNIT_VACUUM
         double nf_factor = 0.25**1  # factor 0.25 per demodulation
         complex_t pdo
 
@@ -273,7 +273,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         if self.num_demod > 3:
             self.freqs[2] = self.v.f3
             self.phases[2] = self.v.phase3
-        self.freqs[self.num_demod - 1] = self.sim.model_data.fsig
+        self.freqs[self.num_demod - 1] = self.sim.model_settings.fsig
         self.phases[self.num_demod - 1] = 0  # fsig demod doesn't affect result, so assume 0
 
         self.demod_phi[:] = 0
@@ -407,8 +407,8 @@ cdef object c_qndN_output(DetectorWorkspace self):
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
         double f
-        double f0 = ws.sim.model_data.f0
-        double unit_vacuum = ws.sim.model_data.UNIT_VACUUM
+        double f0 = ws.sim.model_settings.f0
+        double unit_vacuum = ws.sim.model_settings.UNIT_VACUUM
         double nf_factor = 0.25**ws.num_demod  # factor 0.25 per demodulation
         complex_t pdo
         complex_t car_sum
@@ -488,7 +488,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
             Py_ssize_t i
             frequency_info_t f
             double freq
-            double fsig = self.sim.model_data.fsig
+            double fsig = self.sim.model_settings.fsig
 
         # Use NAN / -1 to signal empty entries
         self.demod_f[:] = NAN
@@ -526,8 +526,8 @@ cdef object c_qshot0_output(DetectorWorkspace self):
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
         double f
-        double f0 = ws.sim.model_data.f0
-        double unit_vacuum = ws.sim.model_data.UNIT_VACUUM
+        double f0 = ws.sim.model_settings.f0
+        double unit_vacuum = ws.sim.model_settings.UNIT_VACUUM
         double nf_factor = 0.25**1  # factor 0.25 per demodulation
         complex_t c1, c2
         complex_t pdo
@@ -638,7 +638,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         if self.num_demod > 3:
             self.freqs[2] = self.v.f3
             self.phases[2] = self.v.phase3
-        self.freqs[self.num_demod - 1] = self.sim.model_data.fsig
+        self.freqs[self.num_demod - 1] = self.sim.model_settings.fsig
         self.phases[self.num_demod - 1] = 0  # fsig demod doesn't affect result, so assume 0
 
         self.demod_phi[:] = 0
@@ -689,8 +689,8 @@ cdef object c_qshotN_output(DetectorWorkspace self):
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
         double f
-        double f0 = ws.sim.model_data.f0
-        double unit_vacuum = ws.sim.model_data.UNIT_VACUUM
+        double f0 = ws.sim.model_settings.f0
+        double unit_vacuum = ws.sim.model_settings.UNIT_VACUUM
         double nf_factor = 0.25**ws.num_demod  # factor 0.25 per demodulation
         complex_t car_sum
         complex_t pdo
@@ -899,8 +899,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         """
         cdef:
             double rtn = 0
-            double f0 = self.sim.model_data.f0
-            double unit_vacuum = self.sim.model_data.UNIT_VACUUM
+            double f0 = self.sim.model_settings.f0
+            double unit_vacuum = self.sim.model_settings.UNIT_VACUUM
             double nf_factor = 0.25**self.Nf
 
         if not self.owner.shot_only:

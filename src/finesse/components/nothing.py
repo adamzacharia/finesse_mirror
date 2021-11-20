@@ -1,13 +1,11 @@
-"""
-Contains the class :class:`.Nothing` which represents an empty/null
-point in a configuration.
-"""
+"""Contains the class :class:`.Nothing` which represents an empty/null point in a
+configuration."""
 
 import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
-from finesse.components.workspace import ConnectorWorkspace, Connections
+from finesse.components.workspace import ConnectorWorkspace
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -60,7 +58,7 @@ class Nothing(Connector):
 
     def _get_workspace(self, sim):
         ws = NothingWorkspace(self, sim)
-        ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+        ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
         ws.carrier.add_fill_function(self._fill_carrier, False)
         ws.signal.add_fill_function(self._fill_signal, False)
         return ws
@@ -68,12 +66,18 @@ class Nothing(Connector):
     def _fill_optical_matrix(self, ws, matrix, connections):
         for freq in matrix.optical_frequencies.frequencies:
             with matrix.component_edge_fill3(
-                ws.owner_id, connections.P1i_P2o_idx, freq.index, freq.index,
+                ws.owner_id,
+                connections.P1i_P2o_idx,
+                freq.index,
+                freq.index,
             ) as mat:
                 mat[:] = ws.I
 
             with matrix.component_edge_fill3(
-                ws.owner_id, connections.P2i_P1o_idx, freq.index, freq.index,
+                ws.owner_id,
+                connections.P2i_P1o_idx,
+                freq.index,
+                freq.index,
             ) as mat:
                 mat[:] = ws.I
 
@@ -82,4 +86,3 @@ class Nothing(Connector):
 
     def _fill_signal(self, ws):
         self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
-

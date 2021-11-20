@@ -44,11 +44,11 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
             self.signal_opt_conns = None
 
         if HOM_filter_index is not None:
-            self.M = np.zeros((sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=complex)
+            self.M = np.zeros((sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=complex)
             index = int(HOM_filter_index)
             self.M[index, index] = 1 # transmit a single HOM
         else:
-            self.M = np.eye(sim.model_data.num_HOMs, dtype=complex)
+            self.M = np.eye(sim.model_settings.num_HOMs, dtype=complex)
 
 
 cdef void fill_optical_matrix(

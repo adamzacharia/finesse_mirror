@@ -962,7 +962,7 @@ cdef class CarrierSignalMatrixSimulation:
         )
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
-        self.initialise_model_data()
+        self.initialise_model_settings()
         self.initialise_sim_config_data()
 
         # First we sort out the two matrix simulations as required by the model
@@ -970,13 +970,13 @@ cdef class CarrierSignalMatrixSimulation:
         onodes = self.model.optical_nodes
 
         if self.do_matrix_solving:
-            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
+            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_settings.num_HOMs, False, self.model.force_refill)
 
             if self.compute_signals:
                 nodes = onodes.copy()
                 nodes.extend(self.model.get_active_elec_mech_nodes())
                 sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
+                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_settings.num_HOMs, True, self.model.force_refill)
                 self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
@@ -1021,8 +1021,9 @@ cdef class CarrierSignalMatrixSimulation:
         self.setup_output_workspaces()
 
     def unbuild(self):
-        self.carrier.destruct()
-        if self.signal:
+        if self.carrier is not None:
+            self.carrier.destruct()
+        if self.signal is not None:
             self.signal.destruct()
 
         # self._unbuild()
@@ -1504,7 +1505,7 @@ cdef class CarrierSignalMatrixSimulation:
         """
         cdef:
             frequency_info_t freq
-        self.model_data.fsig = self.model.fsig.f.value
+        self.model_settings.fsig = self.model.fsig.f.value
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
@@ -1634,8 +1635,8 @@ cdef class CarrierSignalMatrixSimulation:
                 qx, qy = self.initial_trace_sol[n]
                 nr = qx.nr
                 self.trace[i] = NodeBeamParam(
-                    beam_param(qx.q, nr, self.model_data.lambda0),
-                    beam_param(qy.q, nr, self.model_data.lambda0),
+                    beam_param(qx.q, nr, self.model_settings.lambda0),
+                    beam_param(qy.q, nr, self.model_settings.lambda0),
                     n in self.nodes_with_changing_q
                 )
 
@@ -1671,31 +1672,22 @@ cdef class CarrierSignalMatrixSimulation:
             # just make an empty TraceForest
             self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
 
-    cdef initialise_model_data(self):
-        self.model_data = ModelData()
-        self.model_data.EPSILON0_C = self.model._EPSILON0_C
-        self.model_data.UNIT_VACUUM = self.model._UNIT_VACUUM
-        self.model_data.lambda0 = self.model.lambda0
-        self.model_data.f0 = C_LIGHT / self.model_data.lambda0
-        self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
-        self.model_data.homs_view = self.model.homs
-        self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
-        self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
-        self.model_data.max_n = np.max(self.model.homs[:,0])
-        self.model_data.max_m = np.max(self.model.homs[:,1])
-        self.model_data.num_HOMs = len(self.model.homs)
-        self.model_data.x_scale = self.model._x_scale
+    cdef initialise_model_settings(self):
+        self.model_settings = self.model._settings
+        self.model_settings.lambda0 = self.model.lambda0
+        self.model_settings.f0 = C_LIGHT / self.model_settings.lambda0
+        self.model_settings.k0 = 2.0 * PI / self.model_settings.lambda0
+        self.model_settings.max_n = np.max(self.model.homs[:,0])
+        self.model_settings.max_m = np.max(self.model.homs[:,1])
+        self.model_settings.num_HOMs = len(self.model.homs)
         if self.model.fsig.f.value is None:
-            self.model_data.fsig = 0
+            self.model_settings.fsig = 0
         else:
-            self.model_data.fsig = self.model.fsig.f.value
-        self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
-        self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
-        self.model_data.v2_transmission_phase = self.model.phase_config.V2_TRANSMISSION_PHASE
+            self.model_settings.fsig = self.model.fsig.f.value
 
     cdef initialise_sim_config_data(self):
         # Nominal number of threads will be Nhoms / 10
-        self.config_data.nthreads_homs = determine_nthreads_even(self.model_data.num_HOMs, 10)
+        self.config_data.nthreads_homs = determine_nthreads_even(self.model_settings.num_HOMs, 10)
 
         LOGGER.info("Using %d threads for HOM parallel loops.", self.config_data.nthreads_homs)
 

@@ -50,7 +50,9 @@ class OptimalQWorkspace(DetectorWorkspace):
         self.astigmatic = bool(owner.astigmatic.value)
 
     def __output(self, ws):
-        E = np.asarray(ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)])
+        E = np.asarray(
+            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
+        )
         # Directly accessing the node q doesn't work during
         # a simulation as they are not updated
         # qx = ws.oinfo.nodes[0].qx

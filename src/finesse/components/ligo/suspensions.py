@@ -141,7 +141,12 @@ class LIGOQuadSuspension(Connector):
             ss = pickle.loads(
                 bz2.decompress(pkg_resources.read_binary(data, "quad_damped_ss.pbz2"))
             )
-            tfs = control.ss2tf(ss["A"], ss["B"], ss["C"], ss["D"],)
+            tfs = control.ss2tf(
+                ss["A"],
+                ss["B"],
+                ss["C"],
+                ss["D"],
+            )
             QUAD_DATA = (
                 tfs,
                 ss["inputs"],
@@ -263,7 +268,7 @@ class LIGOQuadSuspension(Connector):
             state-of-the-art methods. We also provide a backward stability analysis
             of the proposed algorithm.
         """
-        s = 2j * np.pi * ws.sim.model_data.fsig
+        s = 2j * np.pi * ws.sim.model_settings.fsig
         H = ws.ss(s)
 
         for i in range(ws.N):
@@ -334,7 +339,12 @@ class LIGOTripleSuspension(Connector):
                     pkg_resources.read_binary(data, "ligo_triple_suspension_ss.pbz2")
                 )
             )
-            tfs = control.ss2tf(ss["A"], ss["B"], ss["C"], ss["D"],)
+            tfs = control.ss2tf(
+                ss["A"],
+                ss["B"],
+                ss["C"],
+                ss["D"],
+            )
             TRIPLE_DATA = (tfs, ss["inputs"], ss["outputs"])
 
         self.tfs, self.inputs, self.outputs = TRIPLE_DATA

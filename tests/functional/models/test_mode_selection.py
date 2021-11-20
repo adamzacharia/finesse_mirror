@@ -154,7 +154,6 @@ def test_warns_when_enabling(caplog):
     displayed once.
     """
     import finesse
-    from finesse.enums import SpatialType
     import logging
 
     ifo = finesse.Model()
@@ -171,7 +170,6 @@ def test_warns_when_enabling(caplog):
     """
     )
 
-    assert ifo.spatial_type == SpatialType.PLANE
     assert not ifo.is_modal
     with caplog.at_level(logging.WARNING):
         ifo.parse(
@@ -181,7 +179,6 @@ def test_warns_when_enabling(caplog):
         )
         assert "enabled with only HG00" in caplog.text
 
-    assert ifo.spatial_type == SpatialType.MODAL
     assert ifo.is_modal
 
     # Check that this is only displayed once

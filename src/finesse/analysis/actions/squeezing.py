@@ -68,11 +68,12 @@ class AntiSqueezing(Action):
         # Power scaling needed here 1/sqrt(2)
         E_LO = state.sim.carrier.M().rhs_view[0, rhs_idx] / np.sqrt(2)
         P_carrier = abs(E_LO) ** 2
-        f = 299792458.0 / float(state.sim.model_data.lambda0)
+        f = 299792458.0 / float(state.sim.model_settings.lambda0)
         h = 6.62607015e-34
         shotASD = np.sqrt(2 * P_carrier * h * f)  # pure shot noise at output
 
         sol = AntiSqueezingSolution(self.name)
+        sol.f = self.f
         sol_rot = state.apply(self.frequency_response)
 
         sol.Hu = sol_rot[f"{self.squeezer}.upper"]

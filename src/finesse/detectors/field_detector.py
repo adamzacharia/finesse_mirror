@@ -46,7 +46,7 @@ class FDWorkspace(DetectorWorkspace):
 
     def __output(self, ws):
         return np.asarray(
-            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)]
+            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
         ) / np.sqrt(2)
 
 
@@ -101,5 +101,5 @@ class FieldDetector(Detector):
                 f"FieldDetector {self} needs higher order modes to be enabled."
             )
         # Need to update the shape of this output depending on how many HOMs there are
-        self._update_dtype_shape((sim.model_data.num_HOMs,))
+        self._update_dtype_shape((sim.model_settings.num_HOMs,))
         return FDWorkspace(self, sim)
