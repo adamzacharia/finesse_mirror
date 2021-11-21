@@ -5,7 +5,7 @@ Simple detuned cavity testing end mirror shaking
 import pytest
 from finesse import Model
 import numpy as np
-from finesse.analysis import x2axis
+from finesse.analysis.actions import X2axis
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +28,7 @@ def detuned_model_out():
         """
     )
 
-    return x2axis(kat.REFL_I.phase, "lin", -180, 180, 5, kat.ETM.phi, "lin", -10, 10, 5)
+    return kat.run(X2axis("REFL_I.phase", "lin", -180, 180, 5, kat.ETM.phi, "lin", -10, 10, 5))
 
 
 def test_output(detuned_model_out):

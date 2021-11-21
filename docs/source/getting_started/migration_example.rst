@@ -261,7 +261,7 @@ Performing the simulation is also very similar, with some more noticeable change
 
 .. jupyter-execute::
 
-    from finesse.analysis import xaxis
+    from finesse.analysis.actions import Xaxis
 
     def get_QNLS(kat, _xaxis=[0.1, 100, 100]):
         _kat = kat.deepcopy()
@@ -273,7 +273,7 @@ Performing the simulation is also very similar, with some more noticeable change
 
         _kat.modes("off")
 
-        return xaxis(_kat.fsig.f, "log", *_xaxis)
+        return _kat.run(Xaxis("fsig.f", "log", *_xaxis))
 
     out = get_QNLS(base)
     out.plot("NSR", log=True);

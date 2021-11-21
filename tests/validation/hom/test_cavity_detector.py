@@ -4,7 +4,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 from finesse import constants
 
 
@@ -40,7 +40,7 @@ def test_symm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc):
 
     gcav_analytic = lambda L, Rc: (1 - L / Rc) ** 2
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["gx"] - out["gy"]) == pytest.approx(0)
     assert out["gx"] == pytest.approx(gcav_analytic(L, Rc))
@@ -72,7 +72,7 @@ def test_asymm_fp_cav_stability(model: Model, fp_cavity_script, L, Rc1, Rc2):
 
     gcav_analytic = lambda L, Rc1, Rc2: (1 - L / Rc1) * (1 - L / Rc2)
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["gx"] - out["gy"]) == pytest.approx(0)
     assert out["gx"] == pytest.approx(gcav_analytic(L, Rc1, Rc2))
@@ -116,7 +116,7 @@ def test_asymm_fp_cav_round_trip_abcd(model: Model, fp_cavity_script, L, Rc1, Rc
         ]
     )
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert np.all(np.abs(out["abcdx"] - out["abcdy"]) == pytest.approx(0))
     assert_allclose(out["abcdx"], expected)
@@ -141,7 +141,7 @@ def test_symm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc):
     # For symm cav, psi_rt = 2 acos(g)
     gouy_analytic = lambda L, Rc: np.degrees(2 * np.arccos(1 - L / Rc))
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["xgouy"] - out["ygouy"]) == pytest.approx(0)
     assert out["xgouy"] == pytest.approx(gouy_analytic(L, Rc))
@@ -177,7 +177,7 @@ def test_asymm_fp_cav_rtgouy(model: Model, fp_cavity_script, L, Rc1, Rc2):
     # psi_rt = 2 acos(sgn(B) sqrt(g1 g2)); where B = 2L(1 - L/Rc2) --- i.e. sgn(B) = sgn(g2)
     gouy_analytic = np.degrees(2 * np.arccos(np.sign(g2) * np.sqrt(g1 * g2)))
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["xgouy"] - out["ygouy"]) == pytest.approx(0)
     assert out["xgouy"] == pytest.approx(gouy_analytic)
@@ -213,7 +213,7 @@ def test_symm_fp_cav_modeseparation(model: Model, fp_cavity_script, L, Rc):
 
         return 0.5 * fsr_analytic(L) * gouy / np.pi
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["dfx"] - out["dfy"]) == pytest.approx(0)
     assert out["dfx"] == pytest.approx(df_analytic(L, Rc))
@@ -237,7 +237,7 @@ def test_symm_fp_cav_beamsize(model: Model, fp_cavity_script, L, Rc):
     # in terms of the length L and mirror radii of curvature Rc
     w_analytic = lambda L, Rc: np.sqrt((wl / np.pi) * np.sqrt(Rc * L / (2 - L / Rc)))
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["wx"] - out["wy"]) == pytest.approx(0)
     assert out["wx"] == pytest.approx(w_analytic(L, Rc))
@@ -278,7 +278,7 @@ def test_asymm_fp_cav_beamsizes(model: Model, fp_cavity_script, L, Rc1, Rc2):
     # Beam size at end mirror is sqrt(g1 / g2) * w1
     w2_analytic = lambda L: w1_analytic(L) * np.sqrt(g1 / g2)
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["wx1"] - out["wy1"]) == pytest.approx(0)
     assert abs(out["wx2"] - out["wy2"]) == pytest.approx(0)
@@ -307,7 +307,7 @@ def test_symm_fp_cav_waistsize(model: Model, fp_cavity_script, L, Rc):
         (L * wl / (2 * np.pi)) * np.sqrt(2 * Rc / L - 1)
     )
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["w0x"] - out["w0y"]) == pytest.approx(0)
     assert out["w0x"] == pytest.approx(w0_analytic(L, Rc))
@@ -345,7 +345,7 @@ def test_asymm_fp_cav_waistsize(model: Model, fp_cavity_script, L, Rc1, Rc2):
         * np.sqrt(g1 * g2 * (1 - g1 * g2) / (g1 + g2 - 2 * g1 * g2) ** 2)
     )
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["w0x"] - out["w0y"]) == pytest.approx(0)
     assert out["w0x"] == pytest.approx(w0_analytic(L))
@@ -364,7 +364,7 @@ def test_symm_fp_cav_waistpos(model: Model, fp_cavity_script, L, Rc):
     model.ETM.Rc = Rc
     model.elements["sc"].L = L
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     assert abs(out["zx"] - out["zy"]) == pytest.approx(0)
     # Factor of -1 because Finesse uses +z towards beam waist so
@@ -393,7 +393,7 @@ def test_asymm_fp_cav_waistpos(model: Model, fp_cavity_script, L, Rc1, Rc2):
     model.ETM.Rc = Rc2
     model.elements["sc"].L = L
 
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     gs_analytic = lambda L, Rc: 1 - L / Rc
     g1 = gs_analytic(L, Rc1)

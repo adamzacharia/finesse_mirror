@@ -2,7 +2,7 @@
 
 import math
 import pytest
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 from finesse.components import Laser, Space, Mirror
 import finesse.detectors as detectors
 
@@ -21,7 +21,7 @@ def test_fully_reflective(laser_and_mirror):
     laser_and_mirror.M.set_RTL(R=1, T=0)
     assert float(laser_and_mirror.M.T) == 0
 
-    out = noxaxis(laser_and_mirror)
+    out = laser_and_mirror.run(Noxaxis())
     assert math.isclose(out["refl"], float(laser_and_mirror.L0.P))
     assert out["trns"] == 0
 
@@ -31,7 +31,7 @@ def test_fully_transmissive(laser_and_mirror):
     laser_and_mirror.M.set_RTL(T=1, R=0)
     assert float(laser_and_mirror.M.R) == 0
 
-    out = noxaxis(laser_and_mirror)
+    out = laser_and_mirror.run(Noxaxis())
 
     assert math.isclose(out["trns"], float(laser_and_mirror.L0.P))
     assert out["refl"] == 0
@@ -43,7 +43,7 @@ def test_half_reflective(laser_and_mirror):
 
     assert math.isclose(float(laser_and_mirror.M.T), 0.5)
 
-    out = noxaxis(laser_and_mirror)
+    out = laser_and_mirror.run(Noxaxis())
 
     assert math.isclose(out["refl"], 0.5 * float(laser_and_mirror.L0.P))
     assert math.isclose(out["trns"], 0.5 * float(laser_and_mirror.L0.P))

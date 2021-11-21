@@ -5,7 +5,7 @@ the model."""
 import numpy as np
 import pytest
 from finesse import Model
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 from finesse.components import Gauss
 from finesse.gaussian import BeamParam
 
@@ -52,7 +52,7 @@ def test_critically_stable_fp(fp_cavity_model_with_gauss: Model):
     IFO = fp_cavity_model_with_gauss
 
     # Scan lengths [1.9, 2.0, 2.1] -> 2 should give g = 0
-    out = xaxis(IFO.elements["sc"].L, "lin", 1.9, 2.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 1.9, 2.1, 2))
     q_modes = out["cav_q"]
     qs = out["fp_q"]
     ws = out["in_w"]
@@ -83,7 +83,7 @@ def test_unstable_fp(fp_cavity_model_with_gauss: Model):
     IFO = fp_cavity_model_with_gauss
 
     # Scan lengths [3.9, 4.0, 4.1] -> 4 should give g = 1, 4.1 should give g > 1
-    out = xaxis(IFO.elements["sc"].L, "lin", 3.9, 4.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 3.9, 4.1, 2))
     q_modes = out["cav_q"]
     qs = out["fp_q"]
     ws = out["in_w"]

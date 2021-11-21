@@ -2,7 +2,7 @@
 
 import pytest
 from finesse import Model
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 from finesse.components import Gauss
 from finesse.detectors import BeamPropertyDetector
 from finesse.gaussian import transform_beam_param, BeamParam
@@ -41,7 +41,7 @@ def matched_input_to_cavity_model():
 def test_eigenmode_scan_with_etm_roc_changing(matched_input_to_cavity_model):
     """Test sweeping of ETM RoC gives mode mismatch with input beam."""
     IFO = matched_input_to_cavity_model
-    out = xaxis(IFO.ETM.Rcx, "lin", 2.5, 10, 100)
+    out = IFO.run(Xaxis("ETM.Rcx", "lin", 2.5, 10, 100))
     mmt1 = out["mmt1"]
     mmt2 = out["mmt2"]
 
@@ -60,7 +60,7 @@ def test_eigenmode_scan_with_etm_roc_changing(matched_input_to_cavity_model):
 def test_eigenmode_scan_with_itm_roc_changing(matched_input_to_cavity_model):
     """Test sweeping of ITM RoC gives mode mismatch with input beam."""
     IFO = matched_input_to_cavity_model
-    out = xaxis(IFO.ITM.Rcx, "lin", 2.5, 10, 100)
+    out = IFO.run(Xaxis("ITM.Rcx", "lin", 2.5, 10, 100))
     mmt1 = out["mmt1"]
     mmt2 = out["mmt2"]
 
@@ -80,7 +80,7 @@ def test_input_beam_waist_size_x_scan(matched_input_to_cavity_model):
     """Test sweeping of input beam waist size gives mode mismatch to cavity."""
     IFO = matched_input_to_cavity_model
     IFO.add(BeamPropertyDetector("q1", IFO.ITM.p1.i, "q"))
-    out = xaxis(IFO.gL0.w0x, "lin", IFO.gL0.w0x.value, 2 * IFO.gL0.w0x.value, 100)
+    out = IFO.run(Xaxis("gL0.w0x", "lin", IFO.gL0.w0x.value, 2 * IFO.gL0.w0x.value, 100))
     mmt1 = out["mmt1"]
     mmt2 = out["mmt2"]
 
@@ -103,7 +103,7 @@ def test_input_beam_waist_size_y_scan(matched_input_to_cavity_model):
     """Test that sweeping input beam waist size in sagittal plane results in zeroes for
     mismatch detectors (as they should be detecting in tangential plane)"""
     IFO = matched_input_to_cavity_model
-    out = xaxis(IFO.gL0.w0y, "lin", IFO.gL0.w0y.value, 2 * IFO.gL0.w0y.value, 100)
+    out = IFO.run(Xaxis("gL0.w0y", "lin", IFO.gL0.w0y.value, 2 * IFO.gL0.w0y.value, 100))
     mmt1 = out["mmt1"]
     mmt2 = out["mmt2"]
 

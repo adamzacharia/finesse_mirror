@@ -4,7 +4,7 @@ stable cavities nor gauss objects are present."""
 import numpy as np
 import pytest
 from finesse import Model
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def test_masked_critically_stable_fp(fp_cavity_model: Model):
     IFO = fp_cavity_model
 
     # Scan lengths [1.9, 2.0, 2.1] -> 2 should give g = 0
-    out = xaxis(IFO.elements["sc"].L, "lin", 1.9, 2.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 1.9, 2.1, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -65,7 +65,7 @@ def test_masked_unstable_fp(fp_cavity_model: Model):
     IFO = fp_cavity_model
 
     # Scan lengths [3.9, 4.0, 4.1] -> 4 should give g = 1, 4.1 should give g > 1
-    out = xaxis(IFO.elements["sc"].L, "lin", 3.9, 4.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 3.9, 4.1, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -87,7 +87,7 @@ def test_allpoints_masked_unstable_fp(fp_cavity_model: Model):
     IFO = fp_cavity_model
 
     # Scan lengths in [5, 6] -> all should give g > 1
-    out = xaxis(IFO.elements["sc"].L, "lin", 5, 6, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 5, 6, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -147,7 +147,7 @@ def test_masked_critically_stable_fp_disabled_gauss(
     IFO = fp_cavity_model_with_disabled_gauss
 
     # Scan lengths [1.9, 2.0, 2.1] -> 2 should give g = 0
-    out = xaxis(IFO.elements["sc"].L, "lin", 1.9, 2.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 1.9, 2.1, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -170,7 +170,7 @@ def test_masked_unstable_fp_disabled_gauss(fp_cavity_model_with_disabled_gauss: 
     IFO = fp_cavity_model_with_disabled_gauss
 
     # Scan lengths [3.9, 4.0, 4.1] -> 4 should give g = 1, 4.1 should give g > 1
-    out = xaxis(IFO.elements["sc"].L, "lin", 3.9, 4.1, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 3.9, 4.1, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]
@@ -195,7 +195,7 @@ def test_allpoints_masked_unstable_fp_disabled_gauss(
     IFO = fp_cavity_model_with_disabled_gauss
 
     # Scan lengths in [5, 6] -> all should give g > 1
-    out = xaxis(IFO.elements["sc"].L, "lin", 5, 6, 2)
+    out = IFO.run(Xaxis("sc.L", "lin", 5, 6, 2))
     qs = out["fp_q"]
     ws = out["in_w"]
     gs = out["fp_g"]

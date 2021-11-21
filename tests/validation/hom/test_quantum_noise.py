@@ -3,7 +3,7 @@
 import finesse
 import pytest
 import numpy as np
-from finesse.analysis import x2axis
+from finesse.analysis.actions import X2axis
 from scipy import constants
 from numpy.testing import assert_allclose
 
@@ -168,11 +168,11 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
 def test_vacuum_quantum_noise_mismatch(mismatch_model, axis, maxtem):
     """Test quantum noise generation with a mismatch across various components."""
     model = mismatch_model
-    model.select_modes(maxtem=maxtem)
+    model.modes(maxtem=maxtem)
 
-    out = x2axis(
-        model.l1.f, "lin", -3e6, 3e6, 6, getattr(model, axis).value, "lin", 0.5, 2, 5
-    )
+    out = model.run(X2axis(
+        "l1.f", "lin", -3e6, 3e6, 6, getattr(model, axis).value, "lin", 0.5, 2, 5
+    ))
 
     # Should just see Schottky noise, 2Phf
     qn = 2 * model.l1.P.value * constants.h * (model.f0 + out.x[0])

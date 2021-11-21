@@ -6,7 +6,7 @@ import pytest
 from finesse import Model
 from finesse.components import Laser, Modulator
 from finesse.detectors import AmplitudeDetector
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 
 MAX_MODULATION_ORDER = 5
@@ -29,7 +29,7 @@ def modulator_model_out():
         f = 40e3 * order
         model.add(AmplitudeDetector(f"bessel{order}", model.eom1.p2.o, f=f))
 
-    return xaxis(model.eom1.midx, "lin", 0, 10, 100)
+    return model.run(Xaxis("eom1.midx", "lin", 0, 10, 100))
 
 
 def test_bessel(modulator_model_out):

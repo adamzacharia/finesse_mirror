@@ -14,7 +14,7 @@ import pytest
 
 from finesse import Model
 import finesse.detectors as detectors
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 from matplotlib.testing.decorators import check_figures_equal
 
@@ -111,7 +111,7 @@ def test_scan_single_param__one_subplot(
     cname, pname = change_name.split(".")
     param = getattr(IFO.elements[cname], pname)
 
-    out = xaxis(param, "lin", start, stop, 100)
+    out = IFO.run(Xaxis(change_name, "lin", start, stop, 100))
     figures = out.plot(
         show=False,
         tight_layout=False,
@@ -151,7 +151,7 @@ def test_scan_single_param__amplitude_phase_subplots(
     cname, pname = change_name.split(".")
     param = getattr(IFO.elements[cname], pname)
 
-    out = xaxis(param, "lin", start, stop, 100)
+    out = IFO.run(Xaxis(change_name, "lin", start, stop, 100))
     figures = out.plot(
         show=False,
         tight_layout=False,
