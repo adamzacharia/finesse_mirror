@@ -220,7 +220,7 @@ class Model:
         self._settings = ModelSettings()
 
         # Higher order mode related attributes.
-        self._settings.homs_view = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
+        self._settings.homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self._settings.is_modal = False
         self._settings.phase_config.zero_k00 = True
         self._settings.phase_config.zero_tem00_gouy = True
@@ -228,7 +228,7 @@ class Model:
 
         # Constants.
         config_consts = config_instance()["constants"]
-        self._settings.lambda0 = config_consts.getfloat("lambda0")
+        self._settings.set_lambda0(config_consts.getfloat("lambda0"))
         # Ratio of epsilon_0/c, used in converting between power and optical fields.
         # Typically use just renormalise and use 1, putting optical fields in units of
         # sqrt{W}.
@@ -589,7 +589,7 @@ class Model:
     @lambda0.setter
     @locked_when_built
     def lambda0(self, value):
-        self._settings.lambda0 = float(value)
+        self._settings.set_lambda0(float(value))
 
         # Update the wavelengths of Gauss object beam parameters
         for gauss in self.__gausses.values():
@@ -635,9 +635,7 @@ class Model:
         :setter: Sets the HOMs to be included in the model. See :meth:`Model.modes`
                  for the options available.
         """
-        if self._settings.homs_view is None:
-            raise MemoryError()
-        return np.asarray(self._settings.homs_view.copy())
+        return self._settings.homs
 
     @homs.setter
     @locked_when_built
@@ -655,7 +653,7 @@ class Model:
 
         :getter: Returns the map of modes to indices (read-only).
         """
-        return {(n, m): i for i, (n, m) in enumerate(self._settings.homs_view)}
+        return {(n, m): i for i, (n, m) in enumerate(self._settings.homs)}
 
     @locked_when_built
     def include_modes(self, modes):
@@ -668,7 +666,7 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self._settings.homs_view = insert_modes(self._settings.homs_view, modes)
+        self._settings.homs = insert_modes(self._settings.homs, modes)
 
         if not self._settings.is_modal:
             self._settings.is_modal = True
@@ -686,14 +684,14 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self._settings.homs_view = remove_modes(self._settings.homs_view, modes)
+        self._settings.homs = remove_modes(self._settings.homs, modes)
         self.__mode_setting["remove"] = modes
 
     @locked_when_built
     def switch_off_homs(self):
         """Turns off HOMs, switching the model to a plane wave basis."""
         LOGGER.info("Turning off HOMs --> switching model to plane wave.")
-        self._settings.homs_view = np.zeros(1, dtype=(np.intc, 2))
+        self._settings.homs = np.zeros(1, dtype=(np.intc, 2))
         self._settings.is_modal = False
 
     @locked_when_built
@@ -776,7 +774,7 @@ class Model:
             if maxtem is None:
                 self.switch_off_homs()
             else:
-                self._settings.homs_view = do_make_modes(maxtem=maxtem)
+                self._settings.homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
@@ -788,9 +786,9 @@ class Model:
                         f"{modes}"
                     )
 
-                self._settings.homs_view = do_make_modes(modes, maxtem)
+                self._settings.homs = do_make_modes(modes, maxtem)
         else:  # iterable of mode indices
-            self._settings.homs_view = do_make_modes(modes)
+            self._settings.homs = do_make_modes(modes)
 
         if include is not None:
             self.include_modes(include)
@@ -827,7 +825,7 @@ class Model:
             node_name = node.full_name.replace(".", "_")
 
         ads = []
-        for n, m in self._settings.homs_view:
+        for n, m in self._settings.homs:
             ad = detectors.AmplitudeDetector(f"ad_{n}_{m}_{node_name}", node, f, n, m)
             self.add(ad)
             ads.append(ad)
@@ -874,7 +872,7 @@ class Model:
         lvl = 0
         if self._settings.phase_config.zero_k00:
             lvl += 1
-        if self.phase_config.ZERO_TEM00_GOUY:
+        if self._settings.phase_config.zero_tem00_gouy:
             lvl += 2
         return lvl
 
@@ -883,16 +881,16 @@ class Model:
     def phase_level(self, value):
         if value == 0:
             self._settings.phase_config.zero_k00 = False
-            self.phase_config.ZERO_TEM00_GOUY = False
+            self._settings.phase_config.zero_tem00_gouy = False
         elif value == 1:
             self._settings.phase_config.zero_k00 = True
-            self.phase_config.ZERO_TEM00_GOUY = False
+            self._settings.phase_config.zero_tem00_gouy = False
         elif value == 2:
             self._settings.phase_config.zero_k00 = False
-            self.phase_config.ZERO_TEM00_GOUY = True
+            self._settings.phase_config.zero_tem00_gouy = True
         elif value == 3:
             self._settings.phase_config.zero_k00 = True
-            self.phase_config.ZERO_TEM00_GOUY = True
+            self._settings.phase_config.zero_tem00_gouy = True
 
     @property
     def Nhoms(self):
@@ -900,7 +898,7 @@ class Model:
 
         :getter: Returns the number of HOMs in the model (read-only).
         """
-        return self._settings.homs_view.shape[0]
+        return self._settings.num_HOMs
 
     @property
     def frequencies(self):
@@ -1382,6 +1380,7 @@ class Model:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
+            initial_settings = deepcopy(self._settings)
             yield
         except Exception as ex:
             raise ex
@@ -1392,6 +1391,8 @@ class Model:
                 for p in params:
                     if p.value != initial_values[p]:
                         p.value = initial_values[p]
+
+            self._settings = initial_settings
             self.__lock_model_change = False
 
     @locked_when_built
@@ -2038,6 +2039,7 @@ class Model:
             Index of refraction of the connecting space.
         """
         self._unfreeze()
+        raise NotImplementedError()
         self._settings.homs_view += other.homs
 
         # combine components/detectors

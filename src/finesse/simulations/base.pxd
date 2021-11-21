@@ -17,15 +17,16 @@ cdef class PhaseConfig:
 cdef class ModelSettings:
     cdef public:
         double fsig
-        double EPSILON0_C, UNIT_VACUUM, lambda0
-        double f0, k0
+        double EPSILON0_C
+        double UNIT_VACUUM
+        double x_scale
         bint is_modal
-        int num_HOMs
         int[:, ::1] homs_view
+        PhaseConfig phase_config
+        double lambda0, f0, k0
+        int num_HOMs
         int max_n # Maximum mode index in tangential plane
         int max_m # Maximum mode index in sagittal plane
-        double x_scale
-        PhaseConfig phase_config
 
 
 # Contains non-physical configuration data, as low-level values, to be
