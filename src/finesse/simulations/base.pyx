@@ -19,10 +19,10 @@ cdef class ModelSettings:
         d = {'homs_view': np.asarray(self.homs_view)}
         d.update(
             {
-                _: deepcopy(getattr(self, _)) for _ in dir(self) if not _.startswith('__') and _ not in d
+                _: deepcopy(getattr(self, _))
+                for _ in dir(self) if not _.startswith('__') and _ not in d
             }
         )
-
         return rebuild_model_settings, (d,)
 
 

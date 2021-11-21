@@ -22,7 +22,6 @@ cdef class ModelSettings:
         bint is_modal
         int num_HOMs
         int[:, ::1] homs_view
-        int maxtem
         int max_n # Maximum mode index in tangential plane
         int max_m # Maximum mode index in sagittal plane
         double x_scale

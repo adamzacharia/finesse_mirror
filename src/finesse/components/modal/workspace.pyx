@@ -259,7 +259,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             complex_t qx_from_trns, qy_from_trns
 
             double lambda0 = self.sim.model_settings.lambda0
-            int maxtem = self.sim.model_settings.maxtem
+            int maxtem = max(self.sim.model_settings.max_n, self.sim.model_settings.max_m)
             int i = 0
             double beta_x, beta_y
 
@@ -477,7 +477,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
                     info.K_ws_y,
-                    &self.sim.model_settings.homs_view[0,0],
+                    &(self.sim.model_settings.homs_view[0,0]),
                     info.bh_mtx.ptr,
                     self.sim.model_settings.num_HOMs,
                     self.sim.config_data.nthreads_homs,

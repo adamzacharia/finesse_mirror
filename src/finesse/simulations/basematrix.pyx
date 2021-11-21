@@ -1674,12 +1674,19 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef initialise_model_settings(self):
         self.model_settings = self.model._settings
+        # homs should have already been set
+        if self.model_settings.homs_view is None:
+            raise MemoryError()
+        if len(self.model_settings.homs_view) == 0:
+            raise MemoryError()
+
         self.model_settings.lambda0 = self.model.lambda0
         self.model_settings.f0 = C_LIGHT / self.model_settings.lambda0
         self.model_settings.k0 = 2.0 * PI / self.model_settings.lambda0
         self.model_settings.max_n = np.max(self.model.homs[:,0])
         self.model_settings.max_m = np.max(self.model.homs[:,1])
         self.model_settings.num_HOMs = len(self.model.homs)
+
         if self.model.fsig.f.value is None:
             self.model_settings.fsig = 0
         else:

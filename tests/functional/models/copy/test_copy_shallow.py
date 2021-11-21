@@ -42,7 +42,6 @@ def test_deep_copied_model_have_same_properties(shallow_copied_model):
     assert original._settings.k0 == copied._settings.k0
     assert original._settings.is_modal == copied._settings.is_modal
     assert original._settings.num_HOMs == copied._settings.num_HOMs
-    assert original._settings.maxtem == copied._settings.maxtem
     assert original._settings.max_n == copied._settings.max_n
     assert original._settings.max_m == copied._settings.max_m
     assert original._settings.x_scale == copied._settings.x_scale
