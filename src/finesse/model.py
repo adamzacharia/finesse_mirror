@@ -606,15 +606,6 @@ class Model:
         return constants.C_LIGHT / self._settings.lambda0
 
     @property
-    def spatial_type(self):
-        """The spatial type of the model - i.e. either plane wave or
-        modal based.
-
-        :getter: The model spatial type (read-only).
-        """
-        return self.__spatial_type
-
-    @property
     def is_modal(self):
         """Flag indicating whether the model is modal or plane-wave.
 
