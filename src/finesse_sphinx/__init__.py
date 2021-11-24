@@ -20,7 +20,6 @@ from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
 from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
-from numpydoc.docscrape_sphinx import get_doc_object
 from finesse.script.spec import KatSpec
 
 __version__ = "0.8.1"
@@ -130,11 +129,6 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
                 f"directive {directive} doesn't exist in KatScript language spec"
             )
 
-    @property
-    def doc_obj(self):
-        """The numpydoc object."""
-        return get_doc_object(self.adapter.documenter.doc_type)
-
     def _description_slug(self):
         """Description type, usable as HTML attribute."""
         return nodes.fully_normalize_name(self.description)
@@ -143,7 +137,10 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         return nodes.make_id(f"kat-{self._description_slug()}-{alias}")
 
     def _format_summary(self):
-        yield from _lines(" ".join(self.doc_obj["Summary"]))
+        summary = self.adapter.documenter.summary()
+        if summary is None:
+            summary = ""
+        yield from _lines(summary)
         yield ""
 
     def _format_syntax(self):
@@ -232,15 +229,9 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         required_params = []
         optional_params = []
 
-        for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
-            # Join together lines of pdoc.
-            if param_doc:
-                param_doc = " ".join(param_doc)
-            else:
-                param_doc = None
-
+        descriptions = self.adapter.documenter.argument_descriptions()
+        for param_name, (param_type, param_doc) in descriptions.items():
             param = param_name, param_doc
-
             if "optional" in param_type:
                 optional_params.append(param)
             else:

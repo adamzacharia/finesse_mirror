@@ -256,6 +256,28 @@ class TEMSetter(CommandMethodSetter):
         self.item_type(laser, *args, **kwargs)
 
 
+class TEMDocumenter(CommandMethodDocumenter):
+    def __init__(self):
+        super().__init__(item_type=components.Laser.tem)
+
+    ##
+    # Override some inherited methods to add the laser argument, which is not part of
+    # :meth:`.Laser.tem` (well, technically it's `self`, but we want to call it
+    # "laser").
+
+    def arguments(self):
+        return {
+            "laser": Argument(name="laser", kind=ArgumentType.ANY),
+            **super().arguments(),
+        }
+
+    def argument_descriptions(self):
+        return {
+            "laser": (":class:`.Laser`", "The laser to set mode power for."),
+            **super().argument_descriptions(),
+        }
+
+
 class BaseSpec(metaclass=abc.ABCMeta):
     """Empty language specification."""
 
@@ -601,7 +623,7 @@ class KatSpec(BaseSpec):
             full_name="tem",
             getter=TEMDumper(),
             setter=TEMSetter(),
-            documenter=CommandMethodDocumenter(item_type=components.Laser.tem),
+            documenter=TEMDocumenter(),
         ),
     ]
 
