@@ -58,6 +58,10 @@ For log = natural log uncomment the next line. */
 #include <limits.h>
 #include <locale.h>
 
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
+
 #ifndef NAN
 #define NAN (0.0/0.0)
 #endif
