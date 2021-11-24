@@ -55,6 +55,7 @@ For log = natural log uncomment the next line. */
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
+#include <locale.h>
 
 #ifndef NAN
 #define NAN (0.0/0.0)
@@ -269,7 +270,19 @@ void next_token(state *s) {
 
         /* Try reading a number. */
         if ((s->next[0] >= '0' && s->next[0] <= '9') || s->next[0] == '.') {
+            // temporarily force 'C' numeric locale to always parse as ',.'
+            locale_t loc;
+            loc = newlocale(LC_NUMERIC, "C", (locale_t) 0);
+            uselocale(loc);
+
+            // make call to strtod (which is locale dependent)
             s->value = strtod(s->next, (char**)&s->next);
+
+            // revert the locale
+            uselocale(LC_GLOBAL_LOCALE);
+            freelocale(loc);
+
+            // continue
             s->type = TOK_NUMBER;
         } else {
             /* Look for a variable or builtin function call. */
