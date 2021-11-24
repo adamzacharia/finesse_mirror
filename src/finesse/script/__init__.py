@@ -1,5 +1,9 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
+import inspect
+import textwrap
+
+from finesse_numpydoc import NumpyDocString
 from functools import reduce
 from ..utilities import opened_file
 
@@ -198,9 +202,6 @@ def help_(directive, spec=None):
     spec : :class:`.KatSpec`, optional
         The KatScript specification to use. Defaults to :class:`.KatSpec`.
 
-    render : :class:`bool`, optional
-        Render the docstring as text instead of opening a pager.
-
     Raises
     ------
     ValueError
@@ -230,8 +231,31 @@ def help_(directive, spec=None):
     try:
         adapter = spec.directives[directive]
     except KeyError:
-        # Fall back to built-in help.
-        return pydoc.help(directive)
+        # This seems to be a python object, use the docstring.
+        if inspect.isclass(directive):
+            text = directive.__name__
+            text += (
+                str(inspect.signature(directive.__init__)).replace("self, name, ", "")
+                + "\n"
+            )
+            # look for a KatScript directive producing this type
+            for key in list(spec.directives.keys()):
+                adapter = spec.directives[key]
+                if (adapter is not None) and (adapter.factory is not None):
+                    if directive == adapter.factory.item_type:
+                        text += (
+                            "KatScript:\n"
+                            + textwrap.indent(
+                                adapter.documenter.syntax(spec, adapter) + "\n", "\t"
+                            )
+                            + "\n"
+                        )
+                        break
+        else:
+            text = type(directive).__name__ + " object\n"
+            text += repr(directive) + "\n"
+        text += directive.__doc__
+        return pydoc.pager(text)
 
     if extra:
         # Return help for the parameter/attribute.
@@ -245,7 +269,7 @@ def help_(directive, spec=None):
     pydoc.pager(adapter.documenter.docstring)
 
 
-def syntax(directive, spec=None, **kwargs):
+def syntax(directive, spec=None, verbose=True, **kwargs):
     """Get the syntax for `directive`.
 
     Parameters
@@ -256,6 +280,9 @@ def syntax(directive, spec=None, **kwargs):
     spec : :class:`.KatSpec`, optional
         The KatScript specification to use. Defaults to :class:`.KatSpec`.
 
+    verbose : bool
+        Show documentation for the directive.
+
     Other Parameters
     ----------------
     kwargs : dict, optional
@@ -265,15 +292,39 @@ def syntax(directive, spec=None, **kwargs):
     -------
     str
         The syntax for `directive`.
+
+    Raises
+    ------
+    ValueError
+        If `directive` cannot be recognised as a valid KatScript item.
     """
     if spec is None:
         from .spec import KatSpec
 
         spec = KatSpec()
 
-    adapter = spec.directives[directive]
+    try:
+        adapter = spec.directives[directive]
+    except KeyError:
+        raise ValueError(
+            f"Cannot interpret {repr(directive)} as a valid KatScript directive."
+        )
 
-    return adapter.documenter.syntax(spec, adapter, **kwargs)
+    text = adapter.documenter.syntax(spec, adapter, **kwargs)
+
+    if verbose:
+        tab = "\t"
+        text += "\n\n"
+        doc = NumpyDocString(adapter.documenter.docstring)
+        if isinstance(doc, NumpyDocString):
+            text += "\n".join(doc["Summary"])
+            text += "\n\nParameters\n----------\n"
+            bkp = "\n"
+            for p in doc["Parameters"]:
+                text += f"""{p.name} : {p.type}{bkp}{textwrap.indent(bkp.join(p.desc), tab)}\n\n"""
+        elif isinstance(doc, str):
+            text += doc
+    return text
 
 
 __all__ = (
