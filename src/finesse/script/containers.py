@@ -9,6 +9,7 @@ from functools import total_ordering
 import re
 import abc
 from dataclasses import dataclass
+from ..env import INDENT
 
 
 @total_ordering
@@ -497,14 +498,11 @@ class BaseCustomToken(KatToken, metaclass=abc.ABCMeta):
 class KatWhitespaceToken(BaseCustomToken):
     """A whitespace token."""
 
-    # Tab size, used for displaying parsed script.
-    TAB_SIZE = 4
-
     @property
     def display_value(self):
         # Convert tabs into the same number of spaces assumed by the tokenizer. This
         # avoids issues when displaying script inside error messaages.
-        return self.raw_value.replace("\t", "~" * self.TAB_SIZE)
+        return self.raw_value.replace("\t", "~" * len(INDENT))
 
 
 @dataclass(eq=True)

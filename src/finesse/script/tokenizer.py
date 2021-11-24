@@ -11,6 +11,7 @@ Sean Leavey <sean.leavey@ligo.org>
 """
 import re
 from io import StringIO
+from ..env import INDENT
 from .tokens import (
     WHITESPACE,
     NEWLINE,
@@ -72,6 +73,8 @@ class KatTokenizer:
         "NUMBER": KatNumberToken,
         "STRING": KatStringToken,
     }
+
+    _TAB_SIZE = len(INDENT)
 
     def __init__(self):
         self.done = None
@@ -167,9 +170,7 @@ class KatTokenizer:
                     # Compensate for tabs. Tabs only take up one character but when
                     # displayed take up whatever we decide here.
                     start_index = self._index + self._taboffset + 1
-                    self._taboffset += (
-                        KatWhitespaceToken.TAB_SIZE - 1
-                    ) * raw_value.count("\t")
+                    self._taboffset += (self._TAB_SIZE - 1) * raw_value.count("\t")
                     stop_index = matches.end() + self._taboffset + 1
 
                     token_type = matches.lastgroup

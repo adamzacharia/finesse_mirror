@@ -654,23 +654,18 @@ class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
 
     @property
     def docstring(self):
+        """The Python API item's docstring."""
         return inspect.getdoc(self.doc_type)
 
     @cached_property
     def _parsed_docstring_obj(self):
-        # This function is typically only called from development/CI environments where
-        # numpydoc is available.
-        try:
-            from numpydoc.docscrape_sphinx import get_doc_object
-        except ImportError as e:
-            raise RuntimeError("numpydoc must be installed to parse docstrings") from e
+        from finesse_numpydoc import NumpyDocString
 
-        return get_doc_object(
-            self.doc_type,
-            # Provide the docstring to numpydoc to allow the documenter object to
-            # control what it uses. (Used for e.g. `tem`.)
-            doc=self.docstring,
-        )
+        docstring = self.docstring
+        if docstring is None:
+            docstring = ""
+
+        return NumpyDocString(docstring)
 
     def summary(self):
         """The item's summary, parsed from the docstring."""
