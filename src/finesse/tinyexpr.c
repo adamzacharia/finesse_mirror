@@ -34,6 +34,7 @@
  *  - "arccos" lookup added, corresponding exactly to acos
  *  - "arcsin" lookup added, corresponding exactly to asin
  *  - "arctan2" lookup added, corresponding exactly to atan2
+ *  - 'C' numeric locale temporarily set prior to using `strtod`
  *
  */
 
