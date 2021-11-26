@@ -277,14 +277,29 @@ void next_token(state *s) {
         if ((s->next[0] >= '0' && s->next[0] <= '9') || s->next[0] == '.') {
             // temporarily force 'C' numeric locale to always parse as ',.'
             locale_t loc;
-            loc = newlocale(LC_NUMERIC, "C", (locale_t) 0);
-            uselocale(loc);
+            locale_t prev_loc;
+
+            loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
+
+            // ensure creation of new locale
+            if (loc == (locale_t) 0) {
+                // print an error
+                fprintf(stderr, "RuntimeError! Failed to create new locale with:\n\tnewlocale(LC_NUMERIC_MASK, \"C\", (locale_t) 0)\n");
+
+                // set state to fail
+                s->type = TOK_ERROR;
+
+                return;
+            }
+
+            // use new locale, keeping the previous
+            prev_loc = uselocale(loc);
 
             // make call to strtod (which is locale dependent)
             s->value = strtod(s->next, (char**)&s->next);
 
             // revert the locale
-            uselocale(LC_GLOBAL_LOCALE);
+            uselocale(prev_loc);
             freelocale(loc);
 
             // continue
