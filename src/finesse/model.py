@@ -16,7 +16,6 @@ import numpy as np
 import networkx as nx
 
 from .config import config_instance
-from .constants import values as constants
 from .components import (
     Port,
     NodeDirection,
@@ -603,7 +602,7 @@ class Model:
 
         :getter: Returns frequency in Hertz
         """
-        return constants.C_LIGHT / self._settings.lambda0
+        return self._settings.f0
 
     @property
     def is_modal(self):
