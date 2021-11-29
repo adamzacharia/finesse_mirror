@@ -256,7 +256,7 @@ class Minimize(Optimize):
         minimize(P, l1.P)
         ''')
         sol = model.run()
-        print(sol.solution)
+        print(sol.result)
     """
     )
 
@@ -289,7 +289,7 @@ class Maximize(Optimize):
 
         maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
         ''')
-        print(sol.solution)
+        print(sol.result)
     """
     )
 
