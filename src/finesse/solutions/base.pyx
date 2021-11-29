@@ -56,7 +56,7 @@ class SolutionSet(Set):
     ...     )
     ... )
     ... ''')
-    >>> 
+    >>>
     >>> sol = model.run()
     >>> print(sol)
     - Solution Tree
@@ -73,15 +73,21 @@ class SolutionSet(Set):
     axis. We can get them all by simply calling:
 
     >>> sol['pre_step', 'series', 'minimize']
-    <finesse.solutions.base.SolutionSet object at 0x7f04e1a27d30>
+    <finesse.solutions.base.SolutionSet object at ...>
 
-    We can select a common attribute from these solutions by just acting on the
-    SolutionSet, the attribute request is evaluated on each Solution present in
-    the set and returned:
+    You can see which solutions you have selected using:
 
-    .. todo:: next code does not work, sol has no attribute `solution`
+    >>> sol['pre_step', 'series', 'minimize'].solutions
+    [<OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>,
+     <OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>,
+     <OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>]
 
-    >>> sol['pre_step', 'series', 'minimize'].solution
+    We can select a common attribute from these similar solutions by just acting
+    on the SolutionSet, the attribute request is evaluated on each Solution present in
+    the set and returned. For example, we can get the `result` attribute from each
+    `OptimisationSolution` using:
+
+    >>> sol['pre_step', 'series', 'minimize'].result
     ( final_simplex: (array([[0.00e+00],
         [6.25e-05]]), array([0.00e+00, 6.25e-05]))
             fun: 0.0
@@ -103,7 +109,7 @@ class SolutionSet(Set):
     SolutionSet:
 
     >>> sol['pre_step', 'series', 'minimize'][::2]
-    <finesse.solutions.base.SolutionSet object at 0x7f04e1de89a0>
+    <finesse.solutions.base.SolutionSet object at ...>
 
     Each individual solution can be extracted using the `SolutionSet.solutions`
     attribute which returns a list of solution you can iterate over.
