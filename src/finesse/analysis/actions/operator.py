@@ -221,8 +221,8 @@ class Operator(Action):
             if M.view.ndim == 1:
                 # TODO can probably write something faster
                 # than making a sparse diagonal matrix here
-                sol.operator = diags(M.view) @ sol.operator
+                sol.operator = diags(M.view) @ (-sol.operator)
             else:
-                sol.operator = M.view @ sol.operator
+                sol.operator = M.view @ (-sol.operator)
 
         return sol
