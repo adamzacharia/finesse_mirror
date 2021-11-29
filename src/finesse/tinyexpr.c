@@ -57,6 +57,7 @@ For log = natural log uncomment the next line. */
 #include <stdio.h>
 #include <limits.h>
 #include <locale.h>
+#include <errno.h>
 
 #ifdef __APPLE__
 #include <xlocale.h>
@@ -275,32 +276,44 @@ void next_token(state *s) {
 
         /* Try reading a number. */
         if ((s->next[0] >= '0' && s->next[0] <= '9') || s->next[0] == '.') {
-            // temporarily force 'C' numeric locale to always parse as ',.'
-            locale_t loc;
-            locale_t prev_loc;
+            //  to always parse as ',.' we need to temporarily set the numeric locale
+            static locale_t loc = NULL;
+            static int loc_needs_init = 1;
 
-            loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
+            locale_t prev_loc = NULL;
 
-            // ensure creation of new locale
-            if (loc == (locale_t) 0) {
-                // print an error
-                fprintf(stderr, "RuntimeError! Failed to create new locale with:\n\tnewlocale(LC_NUMERIC_MASK, \"C\", (locale_t) 0)\n");
+            // attempt to initialize the new locale
+            if (loc_needs_init) {
+                loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
+                if (loc == NULL) {
+                    fprintf(stderr, "newlocale() failed: %s\n", strerror(errno));
+                    s->type = TOK_ERROR;
+                    return;
+                }
 
-                // set state to fail
-                s->type = TOK_ERROR;
-
-                return;
+                loc_needs_init = 0;
             }
 
-            // use new locale, keeping the previous
+            // temporarily use the new locale, keeping the previous
             prev_loc = uselocale(loc);
+            if (prev_loc == NULL) {
+                fprintf(stderr, "uselocale(loc) failed: %s\n", strerror(errno));
+                s->type = TOK_ERROR;
+                return;
+            }
 
             // make call to strtod (which is locale dependent)
             s->value = strtod(s->next, (char**)&s->next);
 
             // revert the locale
-            uselocale(prev_loc);
-            freelocale(loc);
+            prev_loc = uselocale(prev_loc);
+            if (prev_loc != loc) {
+                fprintf(stderr, "uselocale(prev_loc) failed: %s\n", strerror(errno));
+                s->type = TOK_ERROR;
+                return;
+            }
+
+            // freelocale(loc);
 
             // continue
             s->type = TOK_NUMBER;
