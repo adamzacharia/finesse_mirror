@@ -486,7 +486,7 @@ class SuspensionZPK(Connector):
 
     Examples
     --------
-    Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass:
+    Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass::
 
         import matplotlib.pyplot as plt
         model = finesse.Model()

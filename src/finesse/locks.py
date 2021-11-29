@@ -17,11 +17,11 @@ class Lock(ModelElement):
     name : str
         Name of newly created lock.
 
-    errsig : Any
+    error_signal : Any
         An error signal parameter or an object capable of producing a real-type error signal. This
         is typically a demodulated :class:`.PowerDetector` instance (or the name of the instance).
 
-    feedback_to : :class:`.Parameter`
+    feedback : :class:`.Parameter`
         A parameter of the model to apply the locks' feedback signal to.
 
     gain : float

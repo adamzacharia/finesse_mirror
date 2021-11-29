@@ -1216,7 +1216,7 @@ class Model:
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
 
-        Access to this node can then be performed with:
+        Access to this node can then be performed with::
 
             node = model.<tag_name>
 
@@ -1335,35 +1335,37 @@ class Model:
 
         Examples
         --------
-        import finesse
-        model = finesse.Model()
-        model.parse('''
-        l l1 P=1
-        m m1 R=0.99 T=0.01 Rc=-1934
-        m m2 R=1 T=0 Rc=2245
-        m m3 R=1 T=0 Rc=10000
-        '''
-        )
-        with model.temporary_parameters():
-            model.m1.Rc = 100
+        .. code-block::
+
+            import finesse
+            model = finesse.Model()
+            model.parse('''
+            l l1 P=1
+            m m1 R=0.99 T=0.01 Rc=-1934
+            m m2 R=1 T=0 Rc=2245
+            m m3 R=1 T=0 Rc=10000
+            '''
+            )
+            with model.temporary_parameters():
+                model.m1.Rc = 100
+                print(model.m1.Rc)
             print(model.m1.Rc)
-        print(model.m1.Rc)
 
-        # Only reset m2 parameters
-        with model.temporary_parameters(include="m2.*"):
-            ...
+            # Only reset m2 parameters
+            with model.temporary_parameters(include="m2.*"):
+                ...
 
-        # Only reset m2.phi and m1.phi parameters
-        with model.temporary_parameters(include=("m2.phi", "m1.phi")):
-            ...
+            # Only reset m2.phi and m1.phi parameters
+            with model.temporary_parameters(include=("m2.phi", "m1.phi")):
+                ...
 
-        # Reset everything apart from all phi parameters
-        with model.temporary_parameters(exclude="*.phi"):
-            ...
+            # Reset everything apart from all phi parameters
+            with model.temporary_parameters(exclude="*.phi"):
+                ...
 
-        # Reset everything apart from all phi parameters
-        with model.temporary_parameters(exclude="m[13].phi"):
-            ...
+            # Reset everything apart from all phi parameters
+            with model.temporary_parameters(exclude="m[13].phi"):
+                ...
         """
         params = self.get_parameters(include=include, exclude=exclude)
         try:

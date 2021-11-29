@@ -1,12 +1,21 @@
 """Interface between script and Finesse.
 
-Adapters provide various useful information to the script compiler about Finesse
-objects, and vice versa for the script generator.
+Adapters provide a programmatic way to retrieve useful information about KatScript
+directives using their corresponding Python objects, and vice versa. This is primarily
+used for the compiler and generator, but is also used to improve syntax suggestions and
+error messages.
+
+The adapter class hierarchy is intentionally very generic. By default, an ordinary
+KatScript directive corresponding to an ordinary Finesse object is quite simple to
+specify and should "just work". When special behaviour is required, e.g. in cases where
+the KatScript directive has different arguments than the corresponding Python object
+(e.g. `tem`) or where there is no corresponding Python object (e.g. `modes`), the
+methods and members of the adapter can be overridden.
 """
 
 import abc
 import inspect
-from functools import partial
+from functools import partial, cached_property
 from enum import unique, Enum
 import logging
 from typing import get_type_hints, Any, Union, List
@@ -631,7 +640,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         setattr(item, field, value)
 
 
-class DocstringGetterMixin(metaclass=abc.ABCMeta):
+class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
     def __init__(self, *, doc_type=None, **kwargs):
         super().__init__(**kwargs)
         self._doc_type = doc_type
@@ -645,7 +654,44 @@ class DocstringGetterMixin(metaclass=abc.ABCMeta):
 
     @property
     def docstring(self):
+        """The Python API item's docstring."""
         return inspect.getdoc(self.doc_type)
+
+    @cached_property
+    def _parsed_docstring_obj(self):
+        from finesse_numpydoc import NumpyDocString
+
+        docstring = self.docstring
+        if docstring is None:
+            docstring = ""
+
+        return NumpyDocString(docstring)
+
+    def summary(self):
+        """The item's summary, parsed from the docstring."""
+        return self._docutils_implode(self._parsed_docstring_obj["Summary"])
+
+    def argument_descriptions(self):
+        """The types and descriptions for each argument as parsed from the docstring.
+
+        Returns
+        -------
+        :class:`dict`
+            Mapping of arguments to their type and docstrings as listed in the object's
+            docstring. Note that the arguments may not correspond to signature argument
+            names; numpydoc allows arguments to share docstrings so some keys may be
+            e.g. `n, m`.
+        """
+        return {
+            name: (type_, self._docutils_implode(description))
+            for name, type_, description in self._parsed_docstring_obj["Parameters"]
+        }
+
+    def _docutils_implode(self, pieces):
+        """Join docutils list of strings into a single string."""
+        if not pieces:
+            return None
+        return " ".join(pieces)
 
 
 class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
@@ -869,7 +915,9 @@ class FunctionalSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
         return f"{item_name}({argstr})"
 
 
-class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter):
+class ElementDocumenter(
+    NumpyStyleDocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter
+):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -879,7 +927,9 @@ class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter
         )
 
 
-class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter):
+class AnalysisDocumenter(
+    NumpyStyleDocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
+):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -903,7 +953,7 @@ class CommandMethodSetter(SignatureAttributeParameterMixin, ItemSetter):
 
 
 class CommandMethodDocumenter(
-    DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
+    NumpyStyleDocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
 ):
     def __init__(self, *, sig_ignore=("self",), **kwargs):
         super().__init__(sig_ignore=sig_ignore, **kwargs)

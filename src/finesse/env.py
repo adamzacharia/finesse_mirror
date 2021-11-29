@@ -2,6 +2,7 @@
 
 import sys
 import warnings
+import shutil
 
 try:
     from IPython.core.ultratb import AutoFormattedTB
@@ -12,6 +13,11 @@ from . import datastore
 
 # Platform detection.
 IS_WINDOWS = sys.platform.startswith("win")
+
+# Sizing for wrapping and indenting console output.
+# Terminal width code copied from :class:`click.formatting.HelpFormatter`.
+TERMINAL_WIDTH = max(min(shutil.get_terminal_size().columns, 80) - 2, 50)
+INDENT = " " * 4
 
 
 def traceback_handler_instance():

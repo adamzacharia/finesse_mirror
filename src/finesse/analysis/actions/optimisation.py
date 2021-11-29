@@ -247,16 +247,16 @@ class Minimize(Optimize):
     Examples
     --------
     Simple example that minimizes some measured power by feeding back to the laser
-    power.
+    power::
 
-    model = finesse.Model()
-    model.parse('''
-    l l1 P=1
-    pd P l1.p1.o
-    minimize(P, l1.P)
-    ''')
-    sol = model.run()
-    print(sol.solution)
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        pd P l1.p1.o
+        minimize(P, l1.P)
+        ''')
+        sol = model.run()
+        print(sol.solution)
     """
     )
 
@@ -276,20 +276,20 @@ class Maximize(Optimize):
     Examples
     --------
     Simple example that maximizes the power in a coupled cavity solution by
-    moving multilpe mirrors.
+    moving multilpe mirrors::
 
-    model = finesse.Model()
-    model.parse('''
-    l l1 P=1
-    m m1 R=0.98 T=0.02 phi=10
-    m m2 R=0.99 T=0.01
-    m m3 R=1 T=0 phi=-20
-    link(l1, m1, m2, m3)
-    pd P m3.p1.i
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        m m1 R=0.98 T=0.02 phi=10
+        m m2 R=0.99 T=0.01
+        m m3 R=1 T=0 phi=-20
+        link(l1, m1, m2, m3)
+        pd P m3.p1.i
 
-    maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
-    ''')
-    print(sol.solution)
+        maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
+        ''')
+        print(sol.solution)
     """
     )
 

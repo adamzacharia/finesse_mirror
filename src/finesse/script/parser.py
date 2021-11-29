@@ -13,6 +13,8 @@ can be found in `this series of blog posts
 Sean Leavey <sean.leavey@ligo.org>
 """
 
+# NOTE: do not run black on this file!
+
 import logging
 from io import StringIO
 from .containers import (
@@ -23,7 +25,7 @@ from .containers import (
     KatExpression,
     KatGroupedExpression,
     KatArray,
-    KatNumericalArray,
+    KatNumericalArray
 )
 from .tokenizer import KatTokenizer
 from .memoize import memoize, memoize_left_rec
@@ -224,11 +226,9 @@ class KatParser:
         # script_line -> script_line_empty* statement script_line_empty* NEWLINE
         if (
             True
-            and (script_line_empty1 := self.loop("script_line_empty", False))
-            is not None
+            and (script_line_empty1 := self.loop("script_line_empty", False)) is not None
             and (statement := self.expect_production("statement")) is not None
-            and (script_line_empty2 := self.loop("script_line_empty", False))
-            is not None
+            and (script_line_empty2 := self.loop("script_line_empty", False)) is not None
             and (NEWLINE := self.expect_token("NEWLINE")) is not None
         ):
             extra = [*script_line_empty1, *script_line_empty2]
@@ -329,7 +329,7 @@ class KatParser:
                 directive=DIRECTIVE,
                 name=NAME,
                 arguments=arguments,
-                extra=[WHITESPACE1, WHITESPACE2, *params_extra],
+                extra=[WHITESPACE1, WHITESPACE2, *params_extra]
             )
 
         self.reset(pos)
@@ -354,15 +354,9 @@ class KatParser:
         # element_params -> element_value_list empty+ element_key_value_list
         if (
             True
-            and (element_value_list := self.expect_production("element_value_list"))
-            is not None
+            and (element_value_list := self.expect_production("element_value_list")) is not None
             and (empty := self.loop("empty", True, False)) is not None
-            and (
-                element_key_value_list := self.expect_production(
-                    "element_key_value_list"
-                )
-            )
-            is not None
+            and (element_key_value_list := self.expect_production("element_key_value_list")) is not None
         ):
             values, value_extra = element_value_list
             key_values, key_value_extra = element_key_value_list
@@ -371,17 +365,13 @@ class KatParser:
         self.reset(pos)
 
         # element_params -> element_value_list
-        if (
-            element_value_list := self.expect_production("element_value_list")
-        ) is not None:
+        if (element_value_list := self.expect_production("element_value_list")) is not None:
             return element_value_list
 
         self.reset(pos)
 
         # element_params -> element_key_value_list
-        if (
-            element_key_value_list := self.expect_production("element_key_value_list")
-        ) is not None:
+        if (element_key_value_list := self.expect_production("element_key_value_list")) is not None:
             return element_key_value_list
 
         self.reset(pos)
@@ -393,15 +383,9 @@ class KatParser:
         # element_value_list -> positional_value empty+ element_value_list
         if (
             True
-            and (
-                positional_value := self.expect_production(
-                    "positional_value", False, False
-                )
-            )
-            is not None
+            and (positional_value := self.expect_production("positional_value", False, False)) is not None
             and (empty := self.loop("empty", True, False)) is not None
-            and (element_value_list := self.expect_production("element_value_list"))
-            is not None
+            and (element_value_list := self.expect_production("element_value_list")) is not None
         ):
             values, value_extra = element_value_list
             return ([positional_value, *values], [*empty, *value_extra])
@@ -409,9 +393,7 @@ class KatParser:
         self.reset(pos)
 
         # element_value_list -> positional_value
-        if (
-            positional_value := self.expect_production("positional_value", False, False)
-        ) is not None:
+        if (positional_value := self.expect_production("positional_value", False, False)) is not None:
             return [positional_value], []
 
         self.reset(pos)
@@ -423,25 +405,15 @@ class KatParser:
         # element_key_value_list -> element_key_value_list empty+ element_key_value_list
         if (
             True
-            and (
-                element_key_value_list1 := self.expect_production(
-                    "element_key_value_list"
-                )
-            )
-            is not None
+            and (element_key_value_list1 := self.expect_production("element_key_value_list")) is not None
             and (empty := self.loop("empty", True, False)) is not None
-            and (
-                element_key_value_list2 := self.expect_production(
-                    "element_key_value_list"
-                )
-            )
-            is not None
+            and (element_key_value_list2 := self.expect_production("element_key_value_list")) is not None
         ):
             key_values1, key_value_extra1 = element_key_value_list1
             key_values2, key_value_extra2 = element_key_value_list2
             return (
                 [*key_values1, *key_values2],
-                [*key_value_extra1, *empty, *key_value_extra2],
+                [*key_value_extra1, *empty, *key_value_extra2]
             )
 
         self.reset(pos)
@@ -462,10 +434,7 @@ class KatParser:
             and (FUNCTION := self.expect_token("NAME")) is not None
             and (LPAREN := self.expect_token("LPAREN")) is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
-            and (
-                function_params := self.expect_production("function_params", multiline)
-            )
-            is not None
+            and (function_params := self.expect_production("function_params", multiline)) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
             and (RPAREN := self.expect_token("RPAREN")) is not None
         ):
@@ -473,7 +442,7 @@ class KatParser:
             return KatFunction(
                 directive=FUNCTION,
                 arguments=args,
-                extra=[LPAREN, *empty1, *extra, *empty2, RPAREN],
+                extra=[LPAREN, *empty1, *extra, *empty2, RPAREN]
             )
 
         self.reset(pos)
@@ -499,21 +468,11 @@ class KatParser:
         # function_params -> function_value_list empty* ',' empty* function_key_value_list (empty* ',')?
         if (
             True
-            and (
-                function_value_list := self.expect_production(
-                    "function_value_list", multiline
-                )
-            )
-            is not None
+            and (function_value_list := self.expect_production("function_value_list", multiline)) is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
             and (COMMA := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
-            and (
-                function_key_value_list := self.expect_production(
-                    "function_key_value_list", multiline
-                )
-            )
-            is not None
+            and (function_key_value_list := self.expect_production("function_key_value_list", multiline)) is not None
             and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             values, value_extra = function_value_list
@@ -526,8 +485,8 @@ class KatParser:
                     COMMA,
                     *empty2,
                     *key_value_extra,
-                    *trailing_comma,
-                ],
+                    *trailing_comma
+                ]
             )
 
         self.reset(pos)
@@ -535,12 +494,7 @@ class KatParser:
         # function_params -> function_value_list (empty* ',')?
         if (
             True
-            and (
-                function_value_list := self.expect_production(
-                    "function_value_list", multiline
-                )
-            )
-            is not None
+            and (function_value_list := self.expect_production("function_value_list", multiline)) is not None
             and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             values, value_extra = function_value_list
@@ -551,12 +505,7 @@ class KatParser:
         # function_params -> function_key_value_list (empty* ',')?
         if (
             True
-            and (
-                function_key_value_list := self.expect_production(
-                    "function_key_value_list", multiline
-                )
-            )
-            is not None
+            and (function_key_value_list := self.expect_production("function_key_value_list", multiline)) is not None
             and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             key_values, key_value_extra = function_key_value_list
@@ -571,36 +520,22 @@ class KatParser:
         # function_value_list -> positional_value empty* ',' empty* function_value_list
         if (
             True
-            and (
-                positional_value := self.expect_production(
-                    "positional_value", multiline, True
-                )
-            )
-            is not None
+            and (positional_value := self.expect_production("positional_value", multiline, True)) is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
             and (COMMA1 := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
-            and (
-                function_value_list := self.expect_production(
-                    "function_value_list", multiline
-                )
-            )
-            is not None
+            and (function_value_list := self.expect_production("function_value_list", multiline)) is not None
         ):
             values, value_extra = function_value_list
             return (
                 [positional_value, *values],
-                [*empty1, COMMA1, *empty2, *value_extra],
+                [*empty1, COMMA1, *empty2, *value_extra]
             )
 
         self.reset(pos)
 
         # function_value_list -> positional_value
-        if (
-            positional_value := self.expect_production(
-                "positional_value", multiline, True
-            )
-        ) is not None:
+        if (positional_value := self.expect_production("positional_value", multiline, True)) is not None:
             return [positional_value], []
 
         self.reset(pos)
@@ -612,35 +547,23 @@ class KatParser:
         # function_key_value_list -> function_key_value_list empty* ',' empty* function_key_value_list
         if (
             True
-            and (
-                function_key_value_list1 := self.expect_production(
-                    "function_key_value_list", multiline
-                )
-            )
-            is not None
+            and (function_key_value_list1 := self.expect_production("function_key_value_list", multiline)) is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
             and (COMMA := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
-            and (
-                function_key_value_list2 := self.expect_production(
-                    "function_key_value_list", multiline
-                )
-            )
-            is not None
+            and (function_key_value_list2 := self.expect_production("function_key_value_list", multiline)) is not None
         ):
             key_values1, key_value_extra1 = function_key_value_list1
             key_values2, key_value_extra2 = function_key_value_list2
             return (
                 [*key_values1, *key_values2],
-                [*key_value_extra1, *empty1, COMMA, *empty2, *key_value_extra2],
+                [*key_value_extra1, *empty1, COMMA, *empty2, *key_value_extra2]
             )
 
         self.reset(pos)
 
         # function_key_value_list -> key_value
-        if (
-            key_value := self.expect_production("key_value", multiline, True)
-        ) is not None:
+        if (key_value := self.expect_production("key_value", multiline, True)) is not None:
             return [key_value], []
 
         self.reset(pos)
@@ -652,8 +575,7 @@ class KatParser:
         # Don't match values followed by '=', which are kwarg keys.
         if (
             True
-            and (value := self.expect_production("value", multiline, whitespace))
-            is not None
+            and (value := self.expect_production("value", multiline, whitespace)) is not None
             and self.negative_lookahead("EQUALS")
         ):
             return value
@@ -726,28 +648,22 @@ class KatParser:
         for operator in ("PLUS", "MINUS"):
             if (
                 True
-                and (lhs := self.expect_production("expr", multiline, whitespace))
-                is not None
-                and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
-                is not None
+                and (lhs := self.expect_production("expr", multiline, whitespace)) is not None
+                and (whitespace1 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (operator := self.expect_token(operator)) is not None
-                and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
-                is not None
-                and (rhs := self.expect_production("expr1", multiline, whitespace))
-                is not None
+                and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
+                and (rhs := self.expect_production("expr1", multiline, whitespace)) is not None
             ):
                 return KatExpression(
                     operator=operator,
                     arguments=[lhs, rhs],
-                    extra=[*whitespace1, *whitespace2],
+                    extra=[*whitespace1, *whitespace2]
                 )
 
             self.reset(pos)
 
         # expr -> expr1
-        if (
-            expr1 := self.expect_production("expr1", multiline, whitespace)
-        ) is not None:
+        if (expr1 := self.expect_production("expr1", multiline, whitespace)) is not None:
             return expr1
 
         self.reset(pos)
@@ -761,28 +677,22 @@ class KatParser:
         for operator in ("TIMES", "DIVIDE", "FLOORDIVIDE"):
             if (
                 True
-                and (lhs := self.expect_production("expr1", multiline, whitespace))
-                is not None
-                and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
-                is not None
+                and (lhs := self.expect_production("expr1", multiline, whitespace)) is not None
+                and (whitespace1 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (operator := self.expect_token(operator)) is not None
-                and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
-                is not None
-                and (rhs := self.expect_production("expr2", multiline, whitespace))
-                is not None
+                and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
+                and (rhs := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
                 return KatExpression(
                     operator=operator,
                     arguments=[lhs, rhs],
-                    extra=[*whitespace1, *whitespace2],
+                    extra=[*whitespace1, *whitespace2]
                 )
 
             self.reset(pos)
 
         # expr1 -> expr2
-        if (
-            expr2 := self.expect_production("expr2", multiline, whitespace)
-        ) is not None:
+        if (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None:
             return expr2
 
         self.reset(pos)
@@ -797,8 +707,7 @@ class KatParser:
             if (
                 True
                 and (unary_operator := self.expect_token(unary_operator)) is not None
-                and (expr2 := self.expect_production("expr2", multiline, whitespace))
-                is not None
+                and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
                 return KatFunction(
                     directive=unary_operator, arguments=[expr2], extra=[]
@@ -807,9 +716,7 @@ class KatParser:
             self.reset(pos)
 
         # expr2 -> expr3
-        if (
-            expr3 := self.expect_production("expr3", multiline, whitespace)
-        ) is not None:
+        if (expr3 := self.expect_production("expr3", multiline, whitespace)) is not None:
             return expr3
 
         self.reset(pos)
@@ -822,28 +729,22 @@ class KatParser:
         # expr3 -> expr4 '**' expr2
         if (
             True
-            and (expr4 := self.expect_production("expr4", multiline, whitespace))
-            is not None
-            and (whitespace1 := self.maybe_whitespace(multiline, whitespace))
-            is not None
+            and (expr4 := self.expect_production("expr4", multiline, whitespace)) is not None
+            and (whitespace1 := self.maybe_whitespace(multiline, whitespace)) is not None
             and (power := self.expect_token("POWER")) is not None
-            and (whitespace2 := self.maybe_whitespace(multiline, whitespace))
-            is not None
-            and (expr2 := self.expect_production("expr2", multiline, whitespace))
-            is not None
+            and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
+            and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
         ):
             return KatExpression(
                 operator=power,
                 arguments=[expr4, expr2],
-                extra=[*whitespace1, *whitespace2],
+                extra=[*whitespace1, *whitespace2]
             )
 
         self.reset(pos)
 
         # expr3 -> expr4
-        if (
-            expr4 := self.expect_production("expr4", multiline, whitespace)
-        ) is not None:
+        if (expr4 := self.expect_production("expr4", multiline, whitespace)) is not None:
             return expr4
 
         self.reset(pos)
@@ -918,15 +819,14 @@ class KatParser:
             True
             and (LBRACKET := self.expect_token("LBRACKET")) is not None
             and (empty1 := self.loop("empty", False, False)) is not None
-            and (array_values := self.expect_production("array_values", multiline))
-            is not None
+            and (array_values := self.expect_production("array_values", multiline)) is not None
             and (empty2 := self.loop("empty", False, False)) is not None
             and (RBRACKET := self.expect_token("RBRACKET")) is not None
         ):
             values, value_extra = array_values
             return KatArray(
                 arguments=values,
-                extra=[LBRACKET, *empty1, *value_extra, *empty2, RBRACKET],
+                extra=[LBRACKET, *empty1, *value_extra, *empty2, RBRACKET]
             )
 
         self.reset(pos)
@@ -954,19 +854,17 @@ class KatParser:
         # array_values -> array_value empty* ',' empty* array_values (empty* ',')?
         if (
             True
-            and (array_value := self.expect_production("array_value", multiline))
-            is not None
+            and (array_value := self.expect_production("array_value", multiline)) is not None
             and (empty1 := self.loop("empty", False, multiline)) is not None
             and (COMMA := self.expect_token("COMMA")) is not None
             and (empty2 := self.loop("empty", False, multiline)) is not None
-            and (array_values := self.expect_production("array_values", multiline))
-            is not None
+            and (array_values := self.expect_production("array_values", multiline)) is not None
             and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             values, value_extra = array_values
             return (
                 [array_value, *values],
-                [*empty1, COMMA, *empty2, *value_extra, *trailing_comma],
+                [*empty1, COMMA, *empty2, *value_extra, *trailing_comma]
             )
 
         self.reset(pos)
@@ -974,8 +872,7 @@ class KatParser:
         # array_values -> array_value (empty* ',')?
         if (
             True
-            and (array_value := self.expect_production("array_value", multiline))
-            is not None
+            and (array_value := self.expect_production("array_value", multiline)) is not None
             and (trailing_comma := self.maybe_trailing_comma(multiline)) is not None
         ):
             return [array_value], trailing_comma
@@ -1018,8 +915,7 @@ class KatParser:
             and self.loop("script_line_empty", False) is not None
             and self.expect_production("statement") is not None
             and self.loop("script_line_empty", True) is not None
-            and (element_value_list := self.expect_production("element_value_list"))
-            is not None
+            and (element_value_list := self.expect_production("element_value_list")) is not None
         ):
             values, _ = element_value_list
 
