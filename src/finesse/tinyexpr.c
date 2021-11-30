@@ -307,7 +307,7 @@ void next_token(state *s) {
 
             // revert the locale
             prev_loc = uselocale(prev_loc);
-            if (prev_loc != loc) {
+            if (prev_loc == NULL) {
                 fprintf(stderr, "uselocale(prev_loc) failed: %s\n", strerror(errno));
                 s->type = TOK_ERROR;
                 return;
