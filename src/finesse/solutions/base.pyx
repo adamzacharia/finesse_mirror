@@ -87,18 +87,18 @@ class SolutionSet(Set):
     the set and returned. For example, we can get the `result` attribute from each
     `OptimisationSolution` using:
 
-    >>> sol['pre_step', 'series', 'minimize'].result
-    ( final_simplex: (array([[0.00e+00],
-        [6.25e-05]]), array([0.00e+00, 6.25e-05]))
-            fun: 0.0
-        message: 'Optimization terminated successfully.'
-        nfev: 6
-            nit: 3
-        status: 0
-        success: True
-            x: array([0.]),
-        ...
-    )
+    >>> print(sol['pre_step', 'series', 'minimize'].result)
+    [ final_simplex: (array([[0.00e+00],
+            [6.25e-05]]), array([0.00e+00, 6.25e-05]))
+                fun: 0.0
+            message: 'Optimization terminated successfully.'
+               nfev: 6
+                nit: 3
+             status: 0
+            success: True
+                  x: array([0.])
+      ...
+    ]
 
     The returned attribute request will be a numpy array of objects or numerical
     values. This means it is possible to easily extract an array of values from
