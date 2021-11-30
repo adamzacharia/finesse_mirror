@@ -282,7 +282,7 @@ void next_token(state *s) {
 
             locale_t prev_loc = NULL;
 
-            // attempt to initialize the new locale
+            // if needed, initialize the new locale
             if (loc_needs_init) {
                 loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
                 if (loc == NULL) {
@@ -312,8 +312,6 @@ void next_token(state *s) {
                 s->type = TOK_ERROR;
                 return;
             }
-
-            // freelocale(loc);
 
             // continue
             s->type = TOK_NUMBER;
