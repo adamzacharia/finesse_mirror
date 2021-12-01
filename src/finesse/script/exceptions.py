@@ -38,19 +38,20 @@ class KatScriptError(KatParsingError):
         The last item is considered to be where the error occurred, but the start and
         end lines (plus optional buffer) of each of the other items are also shown.
 
-    extra : sequence of :class:`str`, optional
-        Extra lines to append to the end of the error, after the printed syntax error.
+    syntax : :class:`str`, optional
+        Syntax suggestion to display to the user.
     """
 
     # Maximum number of unrelated lines to show before and after show items.
+    # TODO: expose this as a user setting somehow.
     MAX_BUFFER_LINES = 1
 
-    def __init__(self, error, container, error_items, extra=None):
+    def __init__(self, error, container, error_items, syntax=None):
         # Store passed data as attributes in case another exception wants to grab it.
         self.error_msg = error
         self.container = container
         self.error_items = error_items
-        self.extra = extra
+        self.syntax = syntax
         super().__init__(self.message())
 
     def _dedup_bounds(self, bounds):
@@ -203,8 +204,8 @@ class KatScriptError(KatParsingError):
 
         lines.insert(0, self.rubric())
 
-        if self.extra:
-            lines.extend(self.extra)
+        if self.syntax:
+            lines.append(f"Syntax: {self.syntax}")
 
         return "\n".join(lines)
 
@@ -264,14 +265,16 @@ class KatScriptError(KatParsingError):
                 laststart = bound.start
                 for lineno in range(bound.start.lineno, bound.stop.lineno):
                     newstop = KatCoordinate(laststart.lineno + 1, 0)
-                    linebounds[laststart.lineno].append(
-                        (KatBounds(laststart, newstop), flag)
-                    )
+                    chunk = (KatBounds(laststart, newstop), flag)
+                    linebounds[laststart.lineno].append(chunk)
                     laststart = newstop
-                # Last line.
-                linebounds[bound.stop.lineno].append(
-                    (KatBounds(KatCoordinate(bound.stop.lineno, 0), bound.stop), flag)
-                )
+
+                # Last line, if not empty.
+                last_start = KatCoordinate(bound.stop.lineno, 0)
+                last_stop = bound.stop
+                if last_start != last_stop:
+                    chunk = (KatBounds(last_start, last_stop), flag)
+                    linebounds[bound.stop.lineno].append(chunk)
 
         return linebounds
 

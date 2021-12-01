@@ -916,13 +916,12 @@ class KatDirectiveError(KatScriptError):
     def __init__(
         self, error, directive, script, error_items, spec, add_syntax_hint=False
     ):
-        extra = None
+        syntax = None
         if add_syntax_hint:
             adapter = spec.directives[directive]
-            form = adapter.documenter.syntax(spec, adapter)
-            extra = [f"Syntax: {form}"]
+            syntax = adapter.documenter.syntax(spec, adapter)
 
-        super().__init__(error, script, error_items, extra=extra)
+        super().__init__(error, script, error_items, syntax=syntax)
 
 
 class KatDirectiveBuildError(KatDirectiveError):
