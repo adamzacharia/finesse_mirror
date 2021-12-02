@@ -1144,6 +1144,8 @@ a .rst-content tt {
 }
 */
 
+/* ssl: add custom keyboard shortcuts for use in VSCode guide in developer docs */
+
 kbd {
     background-color: #eee;
     border-radius: 3px;
@@ -1156,4 +1158,11 @@ kbd {
     line-height: 1;
     padding: 2px 4px;
     white-space: nowrap;
+}
+
+/* ssl: KatScript autodoc code block padding fix to make it look nicer when embedded
+        in <dd> */
+
+.kat-instruction-syntax pre {
+    padding: 0.4em !important;
 }
