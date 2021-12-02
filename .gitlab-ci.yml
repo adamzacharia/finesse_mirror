@@ -205,7 +205,7 @@ docs/pdf:
   allow_failure: true
   script:
     - apt update
-    - apt install -y texlive-latex-base librsvg2-bin
+    - apt install -y texlive-latex-base librsvg2-bin git
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
