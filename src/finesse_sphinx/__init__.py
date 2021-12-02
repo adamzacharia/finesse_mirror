@@ -46,7 +46,7 @@ from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
 from finesse.script.spec import KatSpec
 
-__version__ = "0.8.1"
+__version__ = "0.9.0"
 
 _SPEC = KatSpec()
 _lines = partial(string2lines, tab_width=4, convert_whitespace=True)
