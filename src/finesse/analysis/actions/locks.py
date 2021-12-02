@@ -3,11 +3,13 @@
 import logging
 from finesse.components.readout import ReadoutRF
 
+import finesse
 import numpy as np
+from tqdm.auto import tqdm
 
 from ...solutions import BaseSolution
 from ...parameter import Parameter
-from ...env import warn
+from ...env import warn, is_interactive
 from .random import Change
 from .base import Action, convert_str_to_parameter
 from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
@@ -187,6 +189,7 @@ class RunLocks(Action):
         d_dof_gain=1e-9,
         exception_on_fail=True,
         no_warning=False,
+        progress_bar=True,
         name="run locks",
     ):
         super().__init__(name)
@@ -202,6 +205,7 @@ class RunLocks(Action):
         self.d_dof_gain = d_dof_gain
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
+        self.progress_bar = progress_bar
 
     def _do(self, state):
         # we need a carrier signal simulation to run the locks
@@ -247,19 +251,20 @@ class RunLocks(Action):
         sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
 
-        # if self.display_progress:
-        #     GREEN = "\033[92m"
-        #     RED = "\033[91m"
-        #     # BOLD = "\033[1m" not used
-        #     END = "\033[0m"
-        #     print("Error Signal Residuals at Each Iteration (W):")
-        #     print(format("", "23s"), end="")
-        #     for lck in locks:
-        #         lck_name = lck.name
-        #         print(format(lck_name, "^15s"), end="")
-        #     print("\n" + format("", "23s"), end="")
-        #     for idx in range(len(locks)):
-        #         print(format(err_sig_names[idx], "^15s"), end="")
+        # if self.progress_bar:
+        #     pbar = tqdm(range(self.max_iterations), desc='Running locks', leave=False, disable=not finesse.config.show_progress_bars)
+        # else:
+        #     pbar = None
+
+        if self.display_progress:
+            GREEN = "\033[92m" if is_interactive() else ""
+            RED = "\033[91m" if is_interactive() else ""
+            # BOLD = "\033[1m" not used
+            END = "\033[0m" if is_interactive() else ""
+            print("Error Signal Residuals at Each Iteration (W):")
+            print(format("", "23s"), end="")
+            for lock in locks:
+                print(format(lock.name, "^15s"), end="")
 
         # ----------------------------------------------------------------------
         # Proportional method
@@ -268,13 +273,16 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
+                # if self.progress_bar:
+                #     pbar.update()
+                
                 sol.iters += 1
-                # if self.display_progress:
-                #     print()
-                #     print(
-                #         format("Iteration Number ", "<20s") + format(sol.iters, "<3d"),
-                #         end="",
-                #     )
+
+                if self.display_progress:
+                    print(
+                        format("\nIteration Number ", "<20s") + format(sol.iters, "<3d"),
+                        end="",
+                    )
 
                 # calculate the readout values
                 state.sim.run_carrier()
@@ -287,7 +295,8 @@ class RunLocks(Action):
                     sol.results[i, 0, sol.iters] = err
 
                     # recompute if the error is too large
-                    if abs(err) >= locks[i].accuracy:
+                    acc = locks[i].accuracy
+                    if abs(err) >= acc:
                         # adjust the feedback
                         feedback = locks[i].gain * err * self.scale_factor
                         locks[i].feedback.value += feedback
@@ -298,9 +307,13 @@ class RunLocks(Action):
                         # and go again
                         recompute = True
 
-                        # if self.display_progress:
-                        #     str_color = GREEN if abs(err) < acc else RED
-                        #     print(str_color + format(err, "^ 15.2e") + END, end="")
+                    if self.display_progress:
+                        str_color = GREEN if abs(err) < acc else RED
+                        print(str_color + format(err, "^ 15.2e") + END, end="")
+                
+                # if self.progress_bar:
+                #     pbar.refresh()
+                #     pbar.close()
 
         # ----------------------------------------------------------------------
         # Newton method
@@ -312,6 +325,11 @@ class RunLocks(Action):
             err_sig_names = [sig.name for sig in err_sigs]
             lock_dof_names = [lock.feedback.component.name for lock in locks]
             readout_names = [sig.readout.name for sig in err_sigs] # fails if pd
+
+            if self.display_progress:
+                print("\n" + format("", "23s"), end="")
+                for idx in range(len(locks)):
+                    print(format(err_sig_names[idx]+'1', "^15s"), end="")
 
             # a sensing matrix is required
             if self.sensing_matrix is not None:
@@ -378,16 +396,19 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
+                # if self.progress_bar:
+                #     pbar.update()
+                
                 # set up the run
                 sol.iters += 1
                 recompute = False
 
-                # if self.display_progress:
-                #     print()
-                #     print(
-                #         format("Iteration Number ", "<20s") + format(sol.iters, "<3d"),
-                #         end="",
-                #     )
+                if self.display_progress:
+                    print()
+                    print(
+                        format("Iteration Number ", "<20s") + format(sol.iters, "<3d"),
+                        end="",
+                    )
 
                 # recalculate the readout values
                 state.sim.run_carrier()
@@ -417,16 +438,20 @@ class RunLocks(Action):
                         # let's do it again
                         recompute = True
 
-                    # if self.display_progress:
-                    #     str_color = GREEN if abs(res) < acc_vect[i] else RED
-                    #     print(str_color + format(res, "^ 15.2e") + END, end="")
+                    if self.display_progress:
+                        str_color = GREEN if abs(err_vect[i]) < acc_vect[i] else RED
+                        print(str_color + format(err_vect[i], "^ 15.2e") + END, end="")
+                
+                # if self.progress_bar:
+                #     pbar.refresh()
+                #     pbar.close()
 
         # method not found!
         else:
             raise Exception("Locks failed: invalid method provided")
 
-        # if self.display_progress:
-        #     print()
+        if self.display_progress:
+            print()
 
         # the locks still need to be recomputed then we've failed...
         if recompute:
