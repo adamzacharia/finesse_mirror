@@ -22,6 +22,7 @@ from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
 from ..parameter import Parameter
 from ..element import ModelElement
+from ..env import TERMINAL_WIDTH, INDENT
 
 LOGGER = logging.getLogger(__name__)
 
@@ -417,7 +418,14 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
     def docstring(self):
         raise NotImplementedError
 
-    def syntax(self, spec, adapter, short_names=True, optional_as_positional=False):
+    def syntax(
+        self,
+        spec,
+        adapter,
+        short_names=True,
+        optional_as_positional=False,
+        multiline=None,
+    ):
         from .generator import KatUnbuilder
 
         unbuilder = KatUnbuilder(spec=spec)
@@ -427,9 +435,23 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
         else:
             item_name = adapter.full_name
 
-        return self._syntax(
-            item_name, unbuilder, optional_as_positional=optional_as_positional
+        syntaxcall = partial(
+            self._syntax,
+            item_name,
+            unbuilder,
+            optional_as_positional=optional_as_positional,
         )
+
+        if multiline is None:
+            # Return appropriate syntax suggestion based on the console width.
+            oneline_syntax = syntaxcall(multiline=False)
+
+            if len(oneline_syntax) > TERMINAL_WIDTH:
+                return syntaxcall(multiline=True)
+            else:
+                return oneline_syntax
+
+        return syntaxcall(multiline=multiline)
 
     def syntax_correction(self, user_directive, spec, optional_as_positional=False):
         """Suggest syntax using the user's directive."""
@@ -442,7 +464,7 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
         )
 
     @abc.abstractmethod
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
+    def _syntax(self, item_name, unbuilder, optional_as_positional, multiline):
         """Generate syntax for `item_name`."""
         raise NotImplementedError
 
@@ -654,8 +676,21 @@ class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
 
     @property
     def docstring(self):
-        """The Python API item's docstring."""
-        return inspect.getdoc(self.doc_type)
+        """The Python API item's docstring.
+
+        Note: unlike :func:`inspect.getdoc`, this method returns only the docstring
+        directly defined in `doc_type`, rather than taking the inherited docstring if
+        not found. If no docstring is defined, `None` is returned.
+        """
+        try:
+            doc = self.doc_type.__doc__
+        except AttributeError:
+            return None
+
+        if doc is not None:
+            doc = inspect.cleandoc(doc)
+
+        return doc
 
     @cached_property
     def _parsed_docstring_obj(self):
@@ -902,17 +937,28 @@ class SyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
 
 
 class ElementSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, **kwargs):
+    def _syntax(self, item_name, unbuilder, multiline, **kwargs):
+        # Multiline is ignored.
         args = self._argument_syntax(unbuilder, **kwargs)
         argstr = " " + " ".join(args) if args else " "
         return f"{item_name} name{argstr}"
 
 
 class FunctionalSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, **kwargs):
+    def _syntax(self, item_name, unbuilder, multiline, **kwargs):
         args = self._argument_syntax(unbuilder, **kwargs)
-        argstr = ", ".join(args) if args else ""
-        return f"{item_name}({argstr})"
+
+        if multiline:
+            mlargs = []
+            for arg in args:
+                mlargs.append(f"{INDENT}{arg}")
+            mlargstr = ",\n".join(mlargs)
+            syntax = f"{item_name}(\n{mlargstr}\n)"
+        else:
+            argstr = ", ".join(args) if args else ""
+            syntax = f"{item_name}({argstr})"
+
+        return syntax
 
 
 class ElementDocumenter(
