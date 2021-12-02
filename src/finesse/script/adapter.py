@@ -453,14 +453,19 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
 
         return syntaxcall(multiline=multiline)
 
-    def syntax_correction(self, user_directive, spec, optional_as_positional=False):
+    def syntax_correction(
+        self, user_directive, spec, optional_as_positional=False, multiline=False
+    ):
         """Suggest syntax using the user's directive."""
         from .generator import KatUnbuilder
 
         unbuilder = KatUnbuilder(spec=spec)
 
         return self._syntax(
-            user_directive, unbuilder, optional_as_positional=optional_as_positional
+            user_directive,
+            unbuilder,
+            optional_as_positional=optional_as_positional,
+            multiline=multiline,
         )
 
     @abc.abstractmethod
