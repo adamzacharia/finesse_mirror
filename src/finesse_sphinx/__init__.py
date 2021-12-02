@@ -34,11 +34,10 @@ Author: Sean Leavey
 """
 
 import abc
-from functools import partial
 from collections import defaultdict
 from inspect import getabsfile
 from docutils import nodes
-from docutils.statemachine import string2lines, ViewList
+from docutils.statemachine import ViewList
 from sphinx import addnodes
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
@@ -49,7 +48,6 @@ from finesse.script.spec import KatSpec
 __version__ = "0.9.0"
 
 _SPEC = KatSpec()
-_lines = partial(string2lines, tab_width=4, convert_whitespace=True)
 
 
 def kat_syntax(adapter):
