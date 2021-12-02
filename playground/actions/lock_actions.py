@@ -1,5 +1,5 @@
 import finesse
-from finesse.analysis.actions import GetErrorSignals, CheckLinearity, RunLocksAdvanced, DragLocks
+from finesse.analysis.actions import GetErrorSignals, CheckLinearity, RunLocks, DragLocks
 from finesse.analysis.actions import SensingMatrixDC, OptimiseRFReadoutPhaseDC
 from finesse.analysis.actions.locks import SetLockGains
 finesse.configure(plotting=True)
@@ -61,20 +61,19 @@ sol_errs = kat.run(GetErrorSignals("cav1_lock", "DF_lock"))
 print("Initial Error Signals:", sol_errs.results, end="\n\n")
 
 # Use OptimiseRFReadoutPhaseDC to determine and set the optimal demodulation
-# phase for particular pairs of DOFs and RF readouts. This is done within
-# RunLocksAdvanced, so it's usually not necessary to run on its own.
+# phase for particular pairs of DOFs and RF readouts. This is automatically 
+# done within RunLocks when using the Newton method.
 sol_phases = kat.run(OptimiseRFReadoutPhaseDC("NEz", "rd_pdh1",
                                               "EEz", "rd_pdh2"))
 print("Optimal Readout Phases:", sol_phases.phases, end="\n\n")
 
 # Use SetLockGains to determine and set the gains for particular locks.
 # It also by default sets the optimal demodulation phase for these locks.
-# Gains are automatically calculated in RunLocksAdvanced, so this action 
-# is also rarely necessary.
+# Gains are automatically calculated in RunLocks when using Newton's method.
 kat.run(SetLockGains(optimize_phase=True))
 
 # Use SensingMatrixDC to calculate the entire sensing matrix. This action
-# is also called within RunLocksAdvanced.
+# is also called within RunLocks when using Newton's method.
 sol_matrix = kat.run(SensingMatrixDC(["NEz", "EEz", "NIz"],
                                      ["rd_pdh1", "rd_pdh2", "rd_DF"]))
 print("Sensing Matrix:", sol_matrix, end="\n\n", sep="\n")
@@ -84,17 +83,21 @@ print("Sensing Matrix:", sol_matrix, end="\n\n", sep="\n")
 # or of very small slope (like, in this case, the bottom middle plot).
 sol_linear = kat.run(CheckLinearity(plot_results=True))
 
-# Use RunLocksAdvanced to adjust the lock DOFs until the error signals
-# are within tolerances or until max iterations are reached. This is by
-# default done with Newton's method (see locking documentation for more
-# information).
-sol_runlocks = kat.run(RunLocksAdvanced(display_progress=True,
-                                        max_iterations=100,
-                                        scale_factor=1))
+# Use RunLocks to adjust the lock DOFs until the error signals
+# are within tolerances or until max iterations are reached. This can be done 
+# with either the `proportional` method or the more advanced `newton` method
+# (see locking documentation for more information).
+sol_runlocks = kat.run(RunLocks(method="newton",
+                                display_progress=True,
+                                max_iterations=100,
+                                scale_factor=1))
 print()
 
 # Use DragLocks to gradually introduce a substantial defect in your
 # model, which you might not be able to lock to immediately.
 print("Results of dragging locks:")
-sol_draglocks = kat.run(DragLocks(parameters=["NE.Rcx"], stop_points=[1.8],
-                                  relative=True, max_iterations=100))
+sol_draglocks = kat.run(DragLocks(method="newton",
+                                    parameters=["NE.Rcx"], 
+                                    stop_points=[1.8],
+                                    relative=True, 
+                                    max_iterations=100))

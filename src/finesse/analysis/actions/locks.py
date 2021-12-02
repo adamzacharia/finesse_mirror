@@ -25,8 +25,8 @@ class RunLocksSolution(BaseSolution):
         self.results = None
         self.lock_names = ()
 
-
-class RunLocksAdvanced(Action):
+# TODO: Remove me.
+class RunLocksOld(Action):
     def __init__(
         self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"
     ):
@@ -189,7 +189,7 @@ class RunLocks(Action):
         d_dof_gain=1e-9,
         exception_on_fail=True,
         no_warning=False,
-        progress_bar=True,
+        # progress_bar=True,
         name="run locks",
     ):
         super().__init__(name)
@@ -205,7 +205,7 @@ class RunLocks(Action):
         self.d_dof_gain = d_dof_gain
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
-        self.progress_bar = progress_bar
+        # self.progress_bar = progress_bar
 
     def _do(self, state):
         # we need a carrier signal simulation to run the locks
@@ -591,11 +591,6 @@ class DragLocks(Action):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
                     state.apply(Change({self.parameters[p_ind]: param_val}))
-
-                # Incomplete work around to issue #378
-                #   corrects values for DragLocks but breaks Series action
-                # state.finished()
-                # state.build_model(changing_params, rq["keep_nodes"])
 
                 # Run locks at this step.
                 try:
