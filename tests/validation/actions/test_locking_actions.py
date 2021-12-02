@@ -1,5 +1,6 @@
 import finesse
 from finesse.analysis.actions import (
+    RunLocks,
     RunLocksAdvanced,
     DragLocks,
 )
@@ -49,18 +50,18 @@ def locks_model():
     return kat
 
 
-def test_RunLocksAdvanced(locks_model):
-    sol = locks_model.run(RunLocksAdvanced(display_progress=False))
+def test_RunLocksNewton(locks_model):
+    sol = locks_model.run(RunLocks(method="newton", display_progress=False))
     assert sol.iters < 10
 
 
-def test_DragLocks(locks_model):
-    sol = locks_model.run(
-        DragLocks(
-            parameters=["BS.xbeta"],
-            stop_points=[2e-6],
-            display_progress=False,
-            relative=True,
-        )
-    )
-    assert sol.iters < 10
+# def test_DragLocks(locks_model):
+#     sol = locks_model.run(
+#         DragLocks(
+#             parameters=["BS.xbeta"],
+#             stop_points=[2e-6],
+#             display_progress=False,
+#             relative=True,
+#         )
+#     )
+#     assert sol.iters < 10
