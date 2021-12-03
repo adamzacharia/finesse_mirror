@@ -88,6 +88,8 @@ def test_overlapping_all_recycling_cavs_forest(aligo_model: Model, order):
     cav PRY PRM.p2 ITMY.p1.i
     """
     )
+    IFO.remove("cavXARM")
+    IFO.remove("cavYARM")
 
     IFO.beam_trace(order=order)
 
