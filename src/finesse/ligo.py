@@ -303,7 +303,7 @@ s LY ITMY.p2 ETMY.p1 L=&Larm
 m ETMY T=5u L=&Mloss Rc=2245
 s ETMYsub ETMY.p2 ETMYAR.p1 L=0.2 nr=&nsilica
 m ETMYAR 0 500u xbeta=&ETMY.xbeta ybeta=&ETMY.ybeta phi=&ETMY.phi
-cav cav_YARM ETMY.p1.o
+cav cavYARM ETMY.p1.o
 ###############################################################################
 ###   Xarm
 ###############################################################################
@@ -318,7 +318,7 @@ s LX ITMX.p2 ETMX.p1 L=&Larm
 m ETMX T=5u L=&Mloss Rc=2245
 s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=&nsilica
 m ETMXAR 0 500u xbeta=&ETMX.xbeta ybeta=&ETMX.ybeta phi=&ETMX.phi
-cav cav_XARM ETMX.p1.o
+cav cavXARM ETMX.p1.o
 ###############################################################################
 ###   SRC
 ###############################################################################
@@ -342,7 +342,7 @@ link(sqz, OFI.p2)
 link(SRMAR.p2, OFI.p1)
 link(OFI.p3, OMC)
 
-###############################################################################
+    ###############################################################################
 ### Length sensing and control
 ###############################################################################
 dof XARM ETMX.dofs.z
