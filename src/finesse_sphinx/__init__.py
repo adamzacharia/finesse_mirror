@@ -1,34 +1,35 @@
 """Finesse Sphinx extension.
 
 This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices
-for use in the documentation to document and cross-reference KatScript instructions.
+to provide a means to automatically document and cross-reference KatScript instructions.
 
 Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html
 and https://github.com/click-contrib/sphinx-click/blob/master/sphinx_click/ext.py.
 
-Short description of how this works
------------------------------------
+Short description of how Sphinx, Docutils and this module works:
 
-Sphinx ultimately relies upon the Python library `docutils` to generate the final
-HTML/PDF/etc. documentation. This provides a way to define the document structure
-independently from the target final format. By defining the document in this way, Sphinx
-can generate the various output formats (HTML, PDF, etc.) as required. The docutils
-library provides most of the low-level elements for building the document such as those
-that represent paragraphs, section headers, lists, etc. Sphinx adds some higher order
-classes that represent more complex structures such as class definitions, as well as
-providing support for generating indices, contents lists, cross-references, etc.
+Sphinx ultimately relies upon the Python library `docutils` to generate the Finesse
+documentation. This provides a way to define the document structure independently from
+the target final format. By defining the document in this way, Sphinx (via docutils) can
+generate the various output formats (HTML, PDF, etc.) as required. The docutils library
+provides most of the low-level elements for building the document such as those that
+represent paragraphs, section headers, lists, etc. Sphinx adds some higher order classes
+that represent more complex structures such as class definitions, as well as providing
+support for generating indices, contents lists, cross-references, etc.
 
-Documents are a tree of "nodes", similar to HTML DOM nodes. The node types that
-represent various types of textual, structural and decorative elements are defined in
-:mod:`docutils.nodes` and :mod:`sphinx.addnodes`.
+Docutils documents are a tree of "nodes", similar to an HTML document. The node types
+that represent various types of textual, structural and decorative elements are defined
+in :mod:`docutils.nodes` and :mod:`sphinx.addnodes`.
 
-The `finesse_sphinx` package registers several Sphinx *roles* for representing things
-like KatScript elements. These are special classes that interact with Sphinx while the
-Finesse documentation is being generated to inject some special structured content,
-wherever the role is specified in the restructuredText document using `:role:`, where
-*role* is some specific type. Arguments can be specified after `:role:` and these are
-passed in to the Python classes defined below. These roles implement a `run` method that
-returns docutils elements, which Sphinx injects into the final document.
+The `finesse_sphinx` package registers several new Sphinx objects for referencing and
+generating documentation for items such as KatScript elements. These are special classes
+that interact with Sphinx while the Finesse documentation is being generated to inject
+additional content and references and to create additional index entries.
+
+Documentation for building custom Sphinx extensions such as those in this module is
+unfortunately very limited. The main reference is the Sphinx source code itself,
+particularly the `autodoc` extension, which implements similar behaviours to those of
+the extensions here.
 
 Author: Sean Leavey
 """
@@ -45,7 +46,7 @@ from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
 from finesse.script.spec import KatSpec
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 
 _SPEC = KatSpec()
 
@@ -172,28 +173,11 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         return required_params, optional_params
 
-    def _format_param_text(self, name, params):
-        yield f":{name}:"
-        yield ""
-
-        for pnames, pdoc in params:
-            pnames = [f"``{pname.strip()}``" for pname in pnames.split(",")]
-            # Indent the line so we get an inner definition list.
-            line = f"  {', '.join(pnames)}"
-
-            if pdoc:
-                line += f": {pdoc}"
-
-            yield line
-            yield ""
-
-        yield ""
-
     def run(self):
-        """Main entry function, called by docutils upon encountering the directive.
+        """Generate the nodes that represent this directive.
 
-        This generates the signature line (directive aliases), description, parameter
-        lists and any other content specified in the restructuredText document.
+        This generates the signature line (directive aliases), summary, parameter lists
+        and any other content specified in the restructuredText document.
         """
         doc_type = self.adapter.documenter.doc_type
 
@@ -212,7 +196,8 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         self.domain, self.objtype = self.name.split(":", 1)
 
-        # Index entry for the instruction.
+        # Create the index target for the instruction, just before the signature in the
+        # document.
         index_node = addnodes.index(entries=[])
 
         node = addnodes.desc()
@@ -223,11 +208,10 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         node["classes"].append(self.domain)
         node["classes"].append(node["objtype"])
 
-        # Add each alias to the signature.
+        # Create the signature and index entries for each alias.
         signature_node = addnodes.desc_signature("", "", is_multiline=True)
         self.set_source_info(signature_node)
         node += signature_node
-
         for alias in self.adapter.aliases:
             is_primary = alias == self.adapter.full_name
 
@@ -247,27 +231,37 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
                 kat.add_instruction(anchor, self, alias)
 
                 if "noindexentry" not in self.options:
+                    # Add an index entry for this alias.
                     index_text = f"{alias} (KatScript {self.description})"
                     entry = ("single", index_text, anchor, "", None)
                     index_node["entries"].append(entry)
 
-        # The content for this instruction.
+        # Create a node to contain this instruction's documentation.
         content_node = addnodes.desc_content()
         self.set_source_info(content_node)
         node += content_node
 
+        ##
         # The summary.
+        ##
+
         summary = self.adapter.documenter.summary()
         if summary is None:
             summary = ""
-        summary_node = nodes.paragraph("", summary)
-        content_node += summary_node
+        # Parse the docstring summary.
+        summary_rst = ViewList()
+        for line in summary.splitlines():
+            summary_rst.append(line, source)
+        self.state.nested_parse(summary_rst, 0, content_node)
 
         # Field list (mapping of entries like "Syntax" to corresponding content).
         fields = nodes.field_list()
         content_node += fields
 
+        ##
         # The syntax.
+        ##
+
         syntax = kat_syntax(self.adapter)
         syntax_code_block = nodes.literal_block("", syntax)
         # syntax_code_block["language"] = "KatScript"  # Doesn't work with variadic args.
@@ -277,7 +271,10 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         syntax_node += nodes.field_body("", syntax_code_block)
         fields += syntax_node
 
+        ##
         # The parameters.
+        ##
+
         required_params, optional_params = self._params()
 
         def param_field(desc, params):
@@ -286,18 +283,21 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
             field_body = nodes.field_body()
             params_node += field_body
 
-            for pnames, pdoc in params:
-                paragraph = nodes.paragraph()
-
-                # If there are multiple parameters, add them as literals separated by
-                # commas.
+            for pnames, description in params:
+                # Make the parameter(s) appear as literal text.
+                param_names = ""
                 for i, pname in enumerate(pnames.split(",")):
                     if i > 0:
-                        paragraph += nodes.Text(", ")
-                    paragraph += nodes.literal("", pname.strip())
+                        param_names += ", "
+                    param_names += f"``{pname.strip()}``"
 
-                paragraph += nodes.Text(f": {pdoc}")
-                field_body += paragraph
+                description = f"{param_names}: {description}"
+
+                # Parse the description rsT.
+                param_rst = ViewList()
+                for line in description.strip().splitlines():
+                    param_rst.append(line, source)
+                self.state.nested_parse(param_rst, 0, field_body)
 
             return params_node
 
@@ -306,7 +306,10 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         if optional_params:
             fields += param_field("Optional", optional_params)
 
+        ##
         # Any extra rST specified in the rST file.
+        ##
+
         content = ViewList()
         for line in self.content:
             content.append(line, source)
