@@ -198,7 +198,7 @@ class Optimize(Action):
         res = minimize(
             opfunc,
             np.array([_.value for _ in params]),
-            bounds=[self.bounds] if self.bounds else None,
+            bounds=np.atleast_2d(self.bounds) if self.bounds else None,
             tol=[self.tol] if self.tol else None,
             options={"maxiter": self.max_iterations, **self.kwargs},
             method=self.method,
