@@ -36,7 +36,7 @@ Pytest provides a command-line interface (CLI) for executing tests. To run all o
 tests, simply run Pytest (you must have installed |Finesse| in :ref:`developer mode
 <how_to_contribute>`):
 
-.. code:: bash
+.. code-block:: bash
 
     $ pytest
 
@@ -140,14 +140,14 @@ Test IDs
 
 Particular tests can be run using the pytest CLI:
 
-.. code:: bash
+.. code-block:: bash
 
     $ pytest /path/to/test.py::test_function
 
 If the test is parametrised, you can even run a particular input to the test by
 referring to its parameters:
 
-.. code:: bash
+.. code-block:: bash
 
     # Assume test_function is parametrised with a "cos(pi)" input...
     $ pytest /path/to/test.py::test_function[cos(pi)]
@@ -169,6 +169,6 @@ a descriptive string::
 This string is then shown in the CLI by the test runner if that particular test input
 fails, and can be referred to to run only that particular test:
 
-.. code:: bash
+.. code-block:: bash
 
     $ pytest /path/to/test.py::test_function[a-and-b]
