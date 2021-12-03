@@ -881,6 +881,8 @@ class Model:
         elif value == 3:
             self._settings.phase_config.zero_k00 = True
             self._settings.phase_config.zero_tem00_gouy = True
+        else:
+            raise ValueError(f"Value is not valid {value}")
 
     @property
     def Nhoms(self):
