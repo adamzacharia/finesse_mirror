@@ -17,7 +17,7 @@ from finesse.utilities.components import names_to_nodes
 LOGGER = logging.getLogger(__name__)
 
 
-def convert_str_to_parameter(model, attr: str):
+def convert_str_to_parameter(model, attr):
     """Converts names `component.parameter` or `component` to a parameter object. Will
     return default parameter when component name is given.
 
@@ -25,25 +25,30 @@ def convert_str_to_parameter(model, attr: str):
     ----------
     model : Model
         Model object to look for parameter in
-    attr : str
-        String value for the name of an element or a parameters full name
+    attr : [str | Parameter]
+        String value for the name of an element or a parameters full name. If
+        a Parameter is given its full name will be used to grab the equivalent
+        parameter in this Model.
 
     Returns
     -------
     parameter
         The equivalent Parameter object for the attr provided
     """
-    obj = model.reduce_get_attr(attr)
-    # If this attr string has no period in it, assume it is an element name
-    # and try and get it
-    if "." in attr:
-        return obj
+    if hasattr(attr, "full_name"):
+        return model.reduce_get_attr(attr.full_name)
     else:
-        if obj.default_parameter_name is None:
-            raise ValueError(
-                f"{repr(obj)} does not have a default parameter, please specify one to use"
-            )
-        return getattr(obj, obj.default_parameter_name)
+        obj = model.reduce_get_attr(attr)
+        # If this attr string has no period in it, assume it is an element name
+        # and try and get it
+        if "." in attr:
+            return obj
+        else:
+            if obj.default_parameter_name is None:
+                raise ValueError(
+                    f"{repr(obj)} does not have a default parameter, please specify one to use"
+                )
+            return getattr(obj, obj.default_parameter_name)
 
 
 def request_dict_reduction(A, B):
