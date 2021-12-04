@@ -35,6 +35,9 @@ class FrequencyResponseSolution(BaseSolution):
         import matplotlib.pyplot as plt
         import numpy as np
 
+        if "show" in kwargs:
+            del kwargs["show"]
+
         if len(dofs) == 0:
             dofs = self.inputs
 
