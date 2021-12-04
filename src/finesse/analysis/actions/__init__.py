@@ -1,5 +1,5 @@
 from .base import Action
-from .series import Series
+from .series import Series, For
 from .parallel import Parallel
 from .sweep import Sweep
 from .beam import ABCD, BeamTrace, PropagateAstigmaticBeam, PropagateBeam
@@ -32,6 +32,7 @@ from .temporary import Temporary, TemporaryParameters
 __all__ = (
     "Action",
     "Series",
+    "For",
     "Parallel",
     "Folder",
     "Sweep",

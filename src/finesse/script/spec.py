@@ -631,6 +631,7 @@ class KatSpec(BaseSpec):
         ## Group actions.
         _make_analysis(actions.Parallel, "parallel"),
         _make_analysis(actions.Series, "series"),
+        _make_analysis(actions.For, "for"),
         ## Axes.
         _make_analysis(actions.Noxaxis, "noxaxis"),
         _make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
