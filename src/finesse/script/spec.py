@@ -662,6 +662,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.Plot, "plot"),
         _make_analysis(actions.Printer, "print"),
         _make_analysis(actions.RunLocks, "run_locks"),
+        _make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity"),
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),
