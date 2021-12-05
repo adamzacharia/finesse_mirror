@@ -58,11 +58,14 @@ class FrequencyResponseSolution(BaseSolution):
                 1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
             )
 
+        if "label" not in kwargs:
+            kwargs["label"] = self.outputs
+
         for i, dof in enumerate(dofs):
             axs[0, i].loglog(self.f, abs(self[dof]), **kwargs)
-            axs[0, i].legend(self.outputs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(dof)
+            axs[0, i].legend()
             if show_unity:
                 axs[0, i].hlines(
                     1, min(self.f), max(self.f), color="k", ls=":", zorder=-10
@@ -75,7 +78,7 @@ class FrequencyResponseSolution(BaseSolution):
 
     plot = plot_dofs  # Default plot option
 
-    def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
+    def plot_readouts(self, *readouts, axs=None, max_width=12, **kwargs):
         import matplotlib.pyplot as plt
 
         if len(readouts) == 0:
@@ -91,11 +94,14 @@ class FrequencyResponseSolution(BaseSolution):
         else:
             fig = plt.gcf()
 
+        if "label" not in kwargs:
+            kwargs["label"] = self.inputs
+
         for i, rd in enumerate(readouts):
-            axs[0, i].loglog(self.f, abs(self[rd]), ls=ls)
-            axs[0, i].legend(self.inputs)
+            axs[0, i].loglog(self.f, abs(self[rd]), **kwargs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(rd)
+            axs[0, i].legend()
 
         axs[0, 0].set_ylabel("OUTPUT/DOF")
         plt.tight_layout()
