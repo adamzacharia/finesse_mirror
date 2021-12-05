@@ -221,7 +221,7 @@ class FrequencyResponse(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.carrier.run()
+        state.sim.run_carrier()
         rtn = run_fsig_sweep(
             state.sim,
             self.f,
