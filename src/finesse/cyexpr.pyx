@@ -84,3 +84,29 @@ cdef void cy_expr_free(cy_expr* ex):
 cdef double cy_expr_eval(cy_expr* ex) nogil:
     """Evaluate the cythonised symbolic expression."""
     return te_eval(ex.expr)
+
+def test_expr(op_str):
+    """Python accessible function to test the parsing of strings.
+    
+    Parameters
+    ----------
+    op_str : str
+        String containing operation, e.g., 0.0+1
+
+    Returns
+    -------
+    ex.expr : boolean
+        False on parse fail
+    """
+    cdef int err
+
+    ex = cy_expr_new()
+
+    byte_op_str = op_str.encode("UTF-8")
+
+    ex.expr = te_compile(byte_op_str, ex.variables, 0, &err)
+
+    if not ex.expr:
+        return False
+    else:
+        return True
