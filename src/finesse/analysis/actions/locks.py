@@ -1,11 +1,8 @@
 """Lock Actions."""
 
 import logging
-from finesse.components.readout import ReadoutRF
 
-import finesse
 import numpy as np
-from tqdm.auto import tqdm
 
 from ...solutions import BaseSolution
 from ...parameter import Parameter
@@ -24,6 +21,7 @@ class RunLocksSolution(BaseSolution):
         self.iters = 0
         self.results = None
         self.lock_names = ()
+
 
 # TODO: Remove me.
 class RunLocksOld(Action):
@@ -54,8 +52,7 @@ class RunLocksOld(Action):
                     lambda x: x.oinfo.name == lock.error_signal.name,
                     set(
                         # workspaces can be in both lists
-                        (*state.sim.readout_workspaces, 
-                        *state.sim.detector_workspaces)
+                        (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
                     ),
                 ),
                 None,
@@ -231,10 +228,9 @@ class RunLocks(Action):
             next(
                 filter(
                     lambda x: x.oinfo.name == lock.error_signal.name,
-                    set(  
+                    set(
                         # workspaces can be in both lists
-                        (*state.sim.readout_workspaces, 
-                        *state.sim.detector_workspaces)
+                        (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
                     ),
                 ),
                 None,
@@ -270,17 +266,27 @@ class RunLocks(Action):
         # Proportional method
         # ----------------------------------------------------------------------
         if self.method in "proportional":
+            # use the sensing matrix to set the gains?
+            # TODO: allow this method to set gains from the sensing matrix
+            # if self.set_gains:
+            #     for idx, _ in enumerate(lock_dof_names):
+            #         if "_Q" in err_sig_names[idx]:
+            #             locks[idx].gain = -1 / sensing_matrix.out[idx, idx].imag
+            #         else:
+            #             locks[idx].gain = -1 / sensing_matrix.out[idx, idx].real
+
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
                 # if self.progress_bar:
                 #     pbar.update()
-                
+
                 sol.iters += 1
 
                 if self.display_progress:
                     print(
-                        format("\nIteration Number ", "<20s") + format(sol.iters, "<3d"),
+                        format("\nIteration Number ", "<20s")
+                        + format(sol.iters, "<3d"),
                         end="",
                     )
 
@@ -310,7 +316,7 @@ class RunLocks(Action):
                     if self.display_progress:
                         str_color = GREEN if abs(err) < acc else RED
                         print(str_color + format(err, "^ 15.2e") + END, end="")
-                
+
                 # if self.progress_bar:
                 #     pbar.refresh()
                 #     pbar.close()
@@ -323,13 +329,29 @@ class RunLocks(Action):
             # TODO: make sure this can only be done with readouts (not pds)
             err_sigs = [lock.error_signal for lock in locks]
             err_sig_names = [sig.name for sig in err_sigs]
+            readout_names = [sig.readout.name for sig in err_sigs]  # fails if pd
             lock_dof_names = [lock.feedback.component.name for lock in locks]
-            readout_names = [sig.readout.name for sig in err_sigs] # fails if pd
 
             if self.display_progress:
                 print("\n" + format("", "23s"), end="")
                 for idx in range(len(locks)):
-                    print(format(err_sig_names[idx]+'1', "^15s"), end="")
+                    print(format(err_sig_names[idx] + "1", "^15s"), end="")
+
+            # optimize the phases?
+            if self.optimize_phase:
+                readout_names_I = [
+                    [lock_dof_names[i], readout_names[i]]
+                    for i in range(len(readout_names))
+                    if "_I" in err_sig_names[i]
+                ]
+
+                lock_rd_pairs = []
+                for i in readout_names_I:
+                    lock_rd_pairs.extend(i)
+
+                state.apply(
+                    OptimiseRFReadoutPhaseDC(*lock_rd_pairs, d_dof=self.d_dof_phase)
+                )
 
             # a sensing matrix is required
             if self.sensing_matrix is not None:
@@ -347,33 +369,8 @@ class RunLocks(Action):
             # store the sensing maxtrix
             sol.sensing_matrix = sensing_matrix
 
-            # use the sensing matrix to set the gains?
-            if self.set_gains:
-                for idx, _ in enumerate(lock_dof_names):
-                    if "_Q" in err_sig_names[idx]:
-                        locks[idx].gain = -1 / sensing_matrix.out[idx, idx].imag
-                    else:
-                        locks[idx].gain = -1 / sensing_matrix.out[idx, idx].real
-            
-            # optimize the phases?
-            if self.optimize_phase:
-                readout_names_I = [
-                    [lock_dof_names[i], readout_names[i]]
-                    for i in range(len(readout_names))
-                    if "_I" in err_sig_names[i]
-                ]
-
-                lock_rd_pairs = []
-                for i in readout_names_I:
-                    lock_rd_pairs.extend(i)
-
-                state.apply(OptimiseRFReadoutPhaseDC(
-                    *lock_rd_pairs, 
-                    d_dof=self.d_dof_phase
-                ))
-
             # Matrix of gains only for readout phases that are actually used in
-            # locks. Also transposes the sensing matrix, so that rows rather 
+            # locks. Also transposes the sensing matrix, so that rows rather
             # than columns correspond to error signals.
             N = len(locks)
             gain_matrix = np.zeros((N, N))
@@ -381,7 +378,7 @@ class RunLocks(Action):
                 for rd_idx, _ in enumerate(readout_names):
                     # get the sensing matrix value
                     val = sensing_matrix.out[dof_idx, rd_idx]
-                    
+
                     # take imag or real depending on the type of signal
                     if "_Q" in err_sig_names[rd_idx]:
                         gain_matrix[rd_idx, dof_idx] = val.imag
@@ -398,7 +395,7 @@ class RunLocks(Action):
             while recompute and sol.iters < self.max_iterations:
                 # if self.progress_bar:
                 #     pbar.update()
-                
+
                 # set up the run
                 sol.iters += 1
                 recompute = False
@@ -420,7 +417,7 @@ class RunLocks(Action):
                 )
 
                 # calculate the new feedbacks using the inverted jacobian
-                feedback_vect = -1*np.matmul(jacobian_inv, err_vect)
+                feedback_vect = -1 * np.matmul(jacobian_inv, err_vect)
 
                 # for each lock
                 for i in range(N):
@@ -441,7 +438,7 @@ class RunLocks(Action):
                     if self.display_progress:
                         str_color = GREEN if abs(err_vect[i]) < acc_vect[i] else RED
                         print(str_color + format(err_vect[i], "^ 15.2e") + END, end="")
-                
+
                 # if self.progress_bar:
                 #     pbar.refresh()
                 #     pbar.close()
@@ -462,11 +459,11 @@ class RunLocks(Action):
             # throw an exception?
             if self.exception_on_fail:
                 raise Exception("Locks failed: max iterations reached")
-            
+
             # display a warning?
             if not self.no_warning:
                 warn("Locks failed")
-        
+
         return sol
 
     def _requests(self, model, memo, first=True):
@@ -487,9 +484,11 @@ class RunLocks(Action):
             memo["changing_parameters"].append(lock.feedback.full_name)
 
             # readouts might also be changing their phase
-            if self.optimize_phase \
-            and hasattr(lock.error_signal, 'readout') \
-            and hasattr(lock.error_signal.readout, 'phase'):
+            if (
+                self.optimize_phase
+                and hasattr(lock.error_signal, "readout")
+                and hasattr(lock.error_signal.readout, "phase")
+            ):
                 memo["changing_parameters"].append(
                     lock.error_signal.readout.name + ".phase"
                 )
