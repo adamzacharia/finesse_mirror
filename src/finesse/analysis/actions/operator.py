@@ -87,6 +87,10 @@ class Eigenmodes(Action):
         )
         sol.roundtrip_matrix = None
         sol.matrices = []
+        # update sim
+        if sim.is_modal:
+            sim.modal_update()
+        sim.carrier.refill()
         for _ in pairwise(nodes):
             # if we have a 1D array it's just a diagonal matrix
             # so convert it to a sparse array for easy multiplying
@@ -197,6 +201,11 @@ class Operator(Action):
                 "f_idx": f_idx,
             }
             state.action_workspaces[key] = ws
+
+        # update sim
+        if sim.is_modal:
+            sim.modal_update()
+        sim.carrier.refill()
 
         sol.connections = connections
         sol.operator = np.eye(sim.model_settings.num_HOMs)
