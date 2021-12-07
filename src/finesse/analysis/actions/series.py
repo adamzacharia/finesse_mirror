@@ -120,6 +120,7 @@ class For(Action):
             leave=False,
         )
         for for_param.value in self.values:
+            state.sim.update_all_parameter_values()
             for action in pbar:
                 pbar.set_description_str(self.name)
                 next_sol = state.apply(action)
