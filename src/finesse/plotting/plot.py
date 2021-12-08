@@ -1,4 +1,4 @@
-import collections
+import collections.abc
 import logging
 
 import numpy as np
@@ -1417,7 +1417,7 @@ class Plotter:
         # handle case where detectors are given as some iterable list/tuple
         if (
             len(detectors) == 1
-            and isinstance(detectors[0], collections.Iterable)
+            and isinstance(detectors[0], collections.abc.Iterable)
             and not isinstance(detectors[0], str)
         ):
             detectors = detectors[0]

@@ -956,9 +956,9 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(TypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        # Replace the called Finesse Python API function name, if present, with the
-        # directive name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
+        # Replace the called Finesse Python API function, if present, with the directive
+        # name. Replaces whatever appears before the first "()" in the error.
+        msg = re.sub(r".+\(\)", f"'{directive}'", str(error))
 
         # Match specific error messages.
         if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
