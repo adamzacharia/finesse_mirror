@@ -14,6 +14,40 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 
+def set_thermal_state(model, state="cold"):
+    """Sets parameter values dependent upon if the ifo is warm or cold.
+
+    TODO: Source for values?
+    """
+
+    if state == "warm":
+        model.PR.Rc = -1430
+        model.SR.Rc = -1430
+        model.f_CPN_TL.value = -338008.0
+        model.f_CPW_TL.value = -353134.0
+    elif state == "cold":
+        model.PR.Rc = -1477
+        model.SR.Rc = -1443
+        model.f_CPN_TL.value = -338003.0
+        model.f_CPW_TL.value = -353138.0
+
+
+def print_thermal_values(ifo):
+    print(
+        f"""
+┌───────────────────────────┐
+│ Parameter     Value       │
+├───────────────────────────┤
+│ PR.Rcx     :  {ifo.PR.Rc[0]:<11.2f} │
+│ PR.Rcy     :  {ifo.PR.Rc[1]:<11.2f} │
+│ SR.Rcx     :  {ifo.SR.Rc[0]:<11.2f} │
+│ SR.Rcy     :  {ifo.SR.Rc[1]:<11.2f} │
+│ f_CPN_TL   :  {ifo.f_CPN_TL.value.value:<11.2f} │
+│ f_CPW_TL   :  {ifo.f_CPW_TL.value.value:<11.2f} │
+└───────────────────────────┘"""
+    )
+
+
 def get_QNLS(model, axis=[5, 5000, 100]):
     kat = model.deepcopy()
     kat.parse(
