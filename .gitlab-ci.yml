@@ -44,6 +44,13 @@ build/manylinux/3.9:
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
+# Various Linux flavours on Python 3.10.
+build/manylinux/3.10:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp310-cp310/bin
+
 # Check the project builds with Conda on Linux, since it's a common way to develop
 # Finesse (currently no tests get run).
 build/linux/conda:
@@ -80,7 +87,7 @@ build/macosx/conda:
 # A build with special flags set on Cython extensions to enable debugging.
 build/linux/debug:
   stage: build
-  image: python:3.9
+  image: python:3.8
   needs: []
   script:
     - apt update
@@ -119,6 +126,17 @@ test/debian/3.9:
     - pip3 install -f wheelhouse finesse
     - pytest tests
 
+test/debian/3.10:
+  stage: test
+  needs:
+    - build/manylinux/3.10
+  image: python:3.10
+  script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip3 install -r requirements-test.txt
+    - pip3 install -f wheelhouse finesse
+    - pytest tests
+
 # Test on OSX on x86 arch.
 test/macosx/conda:
   stage: test
@@ -146,7 +164,7 @@ test/coverage:
   stage: test
   needs:
     - build/linux/debug
-  image: python:3.9
+  image: python:3.8
   script:
     - apt update
     - apt install -y libsuitesparse-dev
@@ -196,16 +214,18 @@ docs/html:
 # This is allowed to fail because we don't want to force people to fix random LaTeX
 # issues that appear from time to time (we can periodically fix them all at once
 # instead, probably before a release).
-# Also see: #234.
+# NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
+# updated to the latest Python release, requiring the `needs` below to be periodically
+# updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
   stage: docs
   needs:
-    - build/manylinux/3.9
+    - build/manylinux/3.10  # See note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true
   script:
     - apt update
-    - apt install -y texlive-latex-base librsvg2-bin
+    - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
@@ -214,6 +234,7 @@ docs/pdf:
     - make latexpdf
     - cd ..
   artifacts:
+    when: always
     paths:
       - docs/build/latex/Finesse3.*
 
