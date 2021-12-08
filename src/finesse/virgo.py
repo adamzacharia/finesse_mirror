@@ -7,6 +7,9 @@ from finesse.analysis.actions import (
     Noxaxis,
 )
 
+from finesse.knm import Map
+from finesse.utilities.maps import circular_aperture
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -203,3 +206,34 @@ class DARM_RF_to_DC(Action):
         self.__lock_rf._requests(model, memo)
         self.__lock_dc._requests(model, memo)
         return memo
+
+
+def create_aperture_map(diam=32.6e-2):
+    """Creates a circular aperture map with specified diameter."""
+
+    radius = diam / 2
+    x = y = np.linspace(-radius, radius, 100)
+
+    return Map(
+        x,
+        y,
+        amplitude=circular_aperture(x, y, radius, x_offset=0.0, y_offset=0.0),
+    )
+
+
+def apply_surface_maps(model, smap):
+    """Applies the provided surface map to each optic."""
+
+    for m in ("NI", "NE", "WI", "WE", "PR", "SR"):
+        s = model.elements.get(m)
+        s.surface_map = smap
+
+
+def use_apertures(model):
+    """Convenience function to use apertures."""
+
+    # create the aperture map
+    cmap = create_aperture_map()
+
+    # apply to relevant surfaces
+    apply_surface_maps(model, cmap)
