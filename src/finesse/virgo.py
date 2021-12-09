@@ -22,14 +22,14 @@ def set_thermal_state(model, state="cold"):
 
     if state == "warm":
         model.PR.Rc = -1430
-        model.SR.Rc = -1430
+        model.SR.Rc = 1430
         model.f_CPN_TL.value = -338008.0
         model.f_CPW_TL.value = -353134.0
     elif state == "cold":
         model.PR.Rc = -1477
-        model.SR.Rc = -1443
-        model.f_CPN_TL.value = -338003.0
-        model.f_CPW_TL.value = -353138.0
+        model.SR.Rc = 1443
+        model.f_CPN_TL.value = float("inf")
+        model.f_CPW_TL.value = float("inf")
 
 
 def print_thermal_values(ifo):
