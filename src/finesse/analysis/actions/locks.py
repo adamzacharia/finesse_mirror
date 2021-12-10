@@ -92,6 +92,9 @@ class RunLocks(Action):
                 warn("Locks failed")
                 for lock, value in zip(locks, initial_parameters):
                     lock.feedback.value = value
+
+        sol.final = np.array(tuple(lock.feedback.value for lock in locks), dtype=float)
+
         return sol
 
     def _requests(self, model, memo, first=True):
