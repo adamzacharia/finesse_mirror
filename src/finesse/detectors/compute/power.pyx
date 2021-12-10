@@ -49,14 +49,14 @@ cdef:
     double NAN = 0.0/0.0
 
 
-def check_is_fsig(ws, f: Parameter):
+def check_is_fsig(model, f: Parameter):
     """Checks if a frequency parameter `f` is dependant or the same value as
     the current model signal frequency.
     """
     if f.state == ParameterState.Symbolic:
-        return any(p.owner is ws.sim.model.fsig for p in f.value.parameters())
+        return any(p.owner is model.fsig for p in f.value.parameters())
     else:
-        return f.value is ws.sim.model.fsig.f.value
+        return f.value is model.fsig.f.value
 
 
 cdef inline void do_zcsrgecmv(
@@ -234,7 +234,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
             oinfo=None,
             pdtype : dict = None
         ):
-        super().__init__(owner, sim, values, oinfo=oinfo)
+        super().__init__(owner, sim, values, oinfo=oinfo, needs_carrier=True)
         oinfo = self.oinfo
         ni = sim.carrier.get_node_info(oinfo.nodes[0])
         self.rhs_index = ni["rhs_index"]
@@ -337,23 +337,26 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
     def __init__(self, owner, sim, frequency : Parameter, phase : Parameter, *, phase_offset=0, oinfo=None, pdtype=None):
         assert(frequency is not None)
-        super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
-        oinfo = self.oinfo
+        if sim.signal:
+            self.is_audio_mixing = check_is_fsig(sim.model, frequency)
+        else:
+            if check_is_fsig(sim.model, frequency):
+                raise Exception(
+                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
+                )
+        if self.is_audio_mixing:
+            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_signal=True, needs_carrier=True)
+        else:
+            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_carrier=True)
         self.v = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
         self.homs = sim.model_settings.homs_view
         # store the node information for faster accesses
-        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+        self.dc_node_id = sim.carrier.node_id(self.oinfo.nodes[0])
         if sim.signal:
-            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
-            self.is_audio_mixing = check_is_fsig(self, frequency)
-        else:
-            if check_is_fsig(self, frequency):
-                raise Exception(
-                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
-                )
+            self.ac_node_id = sim.signal.node_id(self.oinfo.nodes[0])
         # depeding on what the phase value is determines whether we
         # are doing a real or complex demodulation
         if self.is_phase_changing or (phase is not None and phase.value is not None):
@@ -622,26 +625,30 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         assert(phase1 is not None)
         assert(f1 is not None)
         assert(f2 is not None)
-        super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
-        self.cvalues = <PD2Values>self.values
-        oinfo = self.oinfo
-        self.homs = sim.model_settings.homs_view
-        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
         if sim.signal:
-            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
-            if check_is_fsig(self, f1):
+            if check_is_fsig(sim.model, f1):
                 raise Exception(
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
                 )
-            self.is_audio_mixing = check_is_fsig(self, f2)
+            self.is_audio_mixing = check_is_fsig(sim.model, f2)
+        if self.is_audio_mixing:
+            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True, needs_signal=True)
+        else:
+            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True)
+        self.cvalues = <PD2Values>self.values
+        self.homs = sim.model_settings.homs_view
+        self.dc_node_id = sim.carrier.node_id(self.oinfo.nodes[0])
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(self.oinfo.nodes[0])
+
         if self.is_phase2_changing or (phase2 is not None and phase2.value is not None):
             # We might change from None to some actual value
             self.output_real = True
-            oinfo._set_dtype(np.float64)
+            self.oinfo._set_dtype(np.float64)
         else:
             # If no phase defined output complex power
             self.output_real = False
-            oinfo._set_dtype(np.complex128)
+            self.oinfo._set_dtype(np.complex128)
         # Determine if we are setting this workspace to be computing
         # some segmented photodiode
         self.is_segmented = pdtype is not None

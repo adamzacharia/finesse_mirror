@@ -68,11 +68,10 @@ cdef class QND0Workspace(DetectorWorkspace):
         bint nsr
 
     def __init__(self, owner, sim, nsr, sources, exclude_sources):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_noise=True)
 
         self.dc_node_id = sim.carrier.node_id(owner.node)
         self.ac_node_id = sim.signal.node_id(owner.node)
-
         self.neq = sim.signal.M().num_equations
         self.s = np.zeros(self.neq, dtype=np.complex128)
         self.source_s = np.empty(self.neq, dtype=np.complex128)
@@ -161,10 +160,8 @@ cdef object c_qnd0_output(DetectorWorkspace self):
         double unit_vacuum = ws.sim.model_settings.UNIT_VACUUM
         double nf_factor = 0.25**1  # factor 0.25 per demodulation
         complex_t pdo
-
     for i in range(ws.neq):
         rtn += creal(ws.cov[i] * conj(ws.s[i]))
-
     # Compensate for demod 0.5 factor when demodulating a signal
     # frequency as this is what a network analyser would do.
     rtn *= 2
@@ -211,7 +208,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
             values = QND1Values()
         else:
             values = QNDNValues()
-        super().__init__(owner, sim, values)
+        super().__init__(owner, sim, values, needs_noise=True)
         self.v = <QNDNValues>self.values
 
         self.dc_node_id = self.sim.carrier.node_id(owner.node)
@@ -466,7 +463,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
 
     def __init__(self, owner, sim, nsr, *, output_info=None):
         assert(sim.signal is not None)
-        super().__init__(owner, sim, oinfo=output_info)
+        super().__init__(owner, sim, oinfo=output_info, needs_noise=True)
 
         self.dc_node_id = self.sim.carrier.node_id(self.oinfo.nodes[0])
         self.ac_node_id = self.sim.signal.node_id(self.oinfo.nodes[0])
@@ -591,7 +588,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
             values = QND1Values()
         else:
             values = QNDNValues()
-        super().__init__(owner, sim, values, oinfo=output_info)
+        super().__init__(owner, sim, values, oinfo=output_info, needs_noise=True)
         self.v = <QNDNValues>self.values
 
         self.dc_node_id = self.sim.carrier.node_id(output_info.nodes[0])
