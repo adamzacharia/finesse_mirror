@@ -44,6 +44,8 @@ class RunLocks(Action):
             locks = state.model.locks
         else:
             locks = tuple(state.model.elements[name] for name in self.locks)
+        # Don't do anything with disabled locks
+        locks = tuple(_ for _ in locks if not _.disabled)
 
         out_wss = set(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
@@ -68,6 +70,7 @@ class RunLocks(Action):
         sol.iters = -1
         sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
+        sol.feedback_names = tuple(lock.feedback.full_name for lock in locks)
 
         while recompute and sol.iters < self.max_iterations:
             sol.iters += 1
