@@ -16,7 +16,7 @@ Defining a simple interferometer.
 .. jupyter-execute::
 
     import finesse
-    from finesse.analysis.actions import GetErrorSignals, CheckLinearity, RunLocksAdvanced, DragLocks
+    from finesse.analysis.actions import GetErrorSignals, CheckLinearity, RunLocks, DragLocks
     from finesse.analysis.actions import SensingMatrixDC, OptimiseRFReadoutPhaseDC
     from finesse.analysis.actions.locks import SetLockGains
     finesse.configure(plotting=True)
@@ -86,8 +86,8 @@ signals for all of them will be given.
     print("Initial Error Signals:", sol_errs.results, end="\n\n")
 
 Use :class:`.OptimiseRFReadoutPhaseDC` to determine and set the optimal demodulation
-phase for particular pairs of DOFs and RF readouts. This is done within
-:class:`.RunLocksAdvanced`, so it's usually not necessary to run on its own.
+phase for particular pairs of DOFs and RF readouts. This is automatically done 
+within :class:`.RunLocks` when using the Newton method.
 
 .. jupyter-execute::
 
@@ -97,15 +97,15 @@ phase for particular pairs of DOFs and RF readouts. This is done within
 
 Use :class:`.SetLockGains` to determine and set the gains for particular locks.
 It also by default sets the optimal demodulation phase for these locks.
-Gains are automatically calculated in :class:`.RunLocksAdvanced`, so this action 
-is also rarely necessary.
+Gains are automatically calculated in :class:`.RunLocks` when using the Newton
+method.
 
 .. jupyter-execute::
 
     kat.run(SetLockGains(optimize_phase=True))
 
 Use :class:`.SensingMatrixDC` to calculate the entire sensing matrix. This action
-is also called within :class:`.RunLocksAdvanced`.
+is also called within :class:`.RunLocks` when using the Newton method.
 
 .. jupyter-execute::
 
@@ -121,14 +121,15 @@ or of very small slope (like, in this case, the bottom middle plot).
 
     sol_linear = kat.run(CheckLinearity(plot_results=True))
 
-Use :class:`.RunLocksAdvanced` to adjust the lock DOFs until the error signals
-are within tolerances or until max iterations are reached. This is by
-default done with Newton's method
-(see :class:`locking documentation<.RunLocksAdvanced>` for more information).
+Use :class:`.RunLocks` to adjust the lock DOFs until the error signals
+are within tolerances or until max iterations are reached. This can be done with
+either the `proportional` method or the more advanced `newton` method
+(see :class:`locking documentation<.RunLocks>` for more information).
 
 .. jupyter-execute::
 
-    sol_runlocks = kat.run(RunLocksAdvanced(display_progress=True,
+    sol_runlocks = kat.run(RunLocks(method="newton",
+						display_progress=True,
 					    max_iterations=100,
 					    scale_factor=1))
     print()
@@ -139,5 +140,8 @@ model, which you might not be able to lock to immediately.
 .. jupyter-execute::
 
     print("Results of dragging locks:")
-    sol_draglocks = kat.run(DragLocks(parameters=["NE.Rcx"], stop_points=[1.8],
-				      relative=True, max_iterations=100))
+    sol_draglocks = kat.run(DragLocks(method="newton", 
+						parameters=["NE.Rcx"], 
+						stop_points=[1.8],
+				      	relative=True, 
+						max_iterations=100))

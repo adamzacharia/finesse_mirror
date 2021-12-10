@@ -25,7 +25,7 @@ def traceback_handler_instance():
 
 
 def session_instance():
-    return datastore.init_singleton(FinesseSession)
+    return datastore.init_singleton(_FinesseSession)
 
 
 def is_interactive():
@@ -163,7 +163,7 @@ class _TracebackHandler:
         print(self.text)
 
 
-class FinesseSession:
+class _FinesseSession:
     """Environment-aware session handler.
 
     This is a wrapper around Python print and warning functions that obeys the user's

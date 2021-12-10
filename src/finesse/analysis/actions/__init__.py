@@ -23,7 +23,7 @@ from .sensing import (
     CheckLinearity,
 )
 from .operator import Operator, Eigenmodes
-from .locks import RunLocks, RunLocksAdvanced, DragLocks
+from .locks import RunLocks, DragLocks
 from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize
 from .temporary import Temporary, TemporaryParameters
@@ -62,7 +62,6 @@ __all__ = (
     "Eigenmodes",
     "RunLocks",
     "NoiseProjection",
-    "RunLocksAdvanced",
     "DragLocks",
     "Minimize",
     "Maximize",

@@ -199,3 +199,30 @@ class Scale(Action):
         sol = state.previous_solution
         for det, fac in self.scales.items():
             sol._outputs[det][()] *= fac
+
+
+class MakeTransparent(Action):
+    """Action to make all provided surfaces transparent. Simply sets the reflectivity to
+    zero and transmitivity to one.
+
+    Parameters
+    ----------
+    surfaces : list
+        A list of surface component names to be made transparent.
+    """
+
+    def __init__(self, surfaces, name="make transparent"):
+        super().__init__(name)
+        self.surfaces = surfaces
+
+    def _do(self, state):
+        for name, el in state.sim.model.elements.items():
+            if name in self.surfaces:
+                el.set_RTL(R=0, T=1)
+
+    def _requests(self, model, memo, first=True):
+        for name, el in model.elements.items():
+            if name in self.surfaces:
+                memo["changing_parameters"].extend(
+                    [el.R.full_name, el.T.full_name, el.L.full_name]
+                )
