@@ -33,7 +33,7 @@ def convert_str_to_parameter(model, attr: str):
     parameter
         The equivalent Parameter object for the attr provided
     """
-    obj = model.reduce_get_attr(attr)
+    obj = model.get(attr)
     # If this attr string has no period in it, assume it is an element name
     # and try and get it
     if "." in attr:

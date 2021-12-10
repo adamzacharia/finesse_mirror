@@ -66,7 +66,7 @@ class StoreModelAttr(Action):
         sol = SaveModelAttrSolution(self.name)
         sol.values = {}
         for _ in self.args:
-            p = state.model.reduce_get_attr(_)
+            p = state.model.get(_)
             if hasattr(p, "eval"):
                 sol.values[_] = p.eval()
             else:
@@ -83,7 +83,7 @@ class PrintModelAttr(Action):
         pass
 
     def _do(self, state):
-        print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
+        print(*(f"{_}={state.model.get(_)}" for _ in self.args))
 
 
 class Change(Action):
@@ -173,7 +173,7 @@ class LogModelAttribute(Action):
         pass
 
     def _do(self, state):
-        LOGGER.info(*(f"{_}={state.model.reduce_get_attr(str(_))}" for _ in self.attrs))
+        LOGGER.info(*(f"{_}={state.model.get(str(_))}" for _ in self.attrs))
 
 
 class Scale(Action):

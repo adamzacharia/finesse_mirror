@@ -87,7 +87,8 @@ class KatShell(cmd.Cmd):
         def wrapper(*args):
             shell = args[0]
             print(
-                adapter.call_signature_type.__doc__, file=shell.stdout,
+                adapter.call_signature_type.__doc__,
+                file=shell.stdout,
             )
 
         return wrapper
@@ -97,7 +98,8 @@ class KatShell(cmd.Cmd):
         def wrapper(*args):
             shell = args[0]
             print(
-                getattr(cls, method).__doc__, file=shell.stdout,
+                getattr(cls, method).__doc__,
+                file=shell.stdout,
             )
 
         return wrapper
@@ -127,18 +129,18 @@ class KatShell(cmd.Cmd):
                 print(e, file=self.stdout)
 
     def _magic_model_info(self, arg):
-        """Show information about the current model (if no argument is specified) or a particular \
-        model element (if its name is specified as an argument)."""
-        item = self.model.reduce_get_attr(arg) if arg else self.model
+        """Show information about the current model (if no argument is specified) or a
+        particular model element (if its name is specified as an argument)."""
+        item = self.model.get(arg) if arg else self.model
         print(f"{item.info()}", file=self.stdout)
 
     def _magic_model_get(self, arg):
         """Get a model element attribute."""
-        print(self.model.reduce_get_attr(arg), file=self.stdout)
+        print(self.model.get(arg), file=self.stdout)
 
     def _magic_model_set(self, arg):
         """Set an attribute of the model or a model element."""
-        self.model.reduce_set_attr(*arg.split())
+        self.model.set(*arg.split())
 
     def _magic_model_run(self, arg):
         """Run the analysis."""

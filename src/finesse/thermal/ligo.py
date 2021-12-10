@@ -135,8 +135,8 @@ def make_LIGO_thermal_surface_map(
     # Make function that update_map will call to recompute itself
     def surface_model(smap, model):
         # get current floating point values for powers
-        P_abs = float(model.reduce_get_attr(P_coat_abs_name))
-        P_rh = float(model.reduce_get_attr(P_RH_name))
+        P_abs = float(model.get(P_coat_abs_name))
+        P_rh = float(model.get(P_RH_name))
         spot_size = (HR_port.i.qx.w + HR_port.i.qy.w) / 2  # average spot size
         # Inter polate axisymmetric thermal equations to 2D grid
         thermal = np.interp(
@@ -243,9 +243,9 @@ def make_LIGO_thermal_substrate_map(
     # Make function that update_map will call to recompute itself
     def surface_model(smap, model):
         # get current floating point values for powers
-        P_abs_coat = float(model.reduce_get_attr(P_coat_abs_name))
-        P_abs_bulk = float(model.reduce_get_attr(P_bulk_abs_name))
-        P_rh = float(model.reduce_get_attr(P_RH_name))
+        P_abs_coat = float(model.get(P_coat_abs_name))
+        P_abs_bulk = float(model.get(P_bulk_abs_name))
+        P_rh = float(model.get(P_RH_name))
         spot_size = port.i.qx.w
         W_z_coat_per_W, W_z_bulk_per_W = hv.thermal_lenses_HG00(
             r, R_ap, h, spot_size, material

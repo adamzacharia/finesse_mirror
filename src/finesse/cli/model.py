@@ -310,7 +310,7 @@ def trace_animation(
     def parse_param_sweep(param, scale, start, stop, step):
         import numpy as np
 
-        param = model.reduce_get_attr(param)
+        param = model.get(param)
         func = np.linspace if scale == "lin" else np.logspace
         return param, func(start, stop, step)
 

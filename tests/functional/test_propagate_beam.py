@@ -104,8 +104,8 @@ def test_start_end_nodes(aligo_prx_model: Model, start_end, use_path):
     if end.count(".") == 1:
         end += ".i"
 
-    start = IFO.reduce_get_attr(start)
-    end = IFO.reduce_get_attr(end)
+    start = IFO.get(start)
+    end = IFO.get(end)
 
     assert beam.start_node is start
     assert beam.end_node is end
@@ -126,7 +126,11 @@ def test_same_start_end_node_raises_exception(aligo_prx_model: Model, use_path):
 
 @pytest.mark.parametrize(
     "start_end",
-    [("PRM.p2.o", "ITMX.p1.i"), ("ITMX.p2.i", "PRM.p2"), ("L0.p1", "ITMXlens.p2.o"),],
+    [
+        ("PRM.p2.o", "ITMX.p1.i"),
+        ("ITMX.p2.i", "PRM.p2"),
+        ("L0.p1", "ITMXlens.p2.o"),
+    ],
 )
 @pytest.mark.parametrize(
     "enable_only", [("cavXARM", "cavPRX"), ("cavXARM",), ("cavPRX",)]
@@ -145,7 +149,7 @@ def test_default_qin(aligo_prx_model: Model, start_end, enable_only, direction):
     if start.count(".") == 1:
         start += ".o"
 
-    start = IFO.reduce_get_attr(start)
+    start = IFO.get(start)
 
     assert getattr(trace[start], f"q{direction}") == beam.q(beam.start_node)
 
@@ -218,7 +222,9 @@ def test_accumulated_gouy_phases(
 )
 @pytest.mark.parametrize("direction", ("x", "y"))
 def test_accumulated_gouy_phases__cut_off(
-    aligo_prx_model: Model, cutoff, direction,
+    aligo_prx_model: Model,
+    cutoff,
+    direction,
 ):
     """Test Gouy phases accumulated over specified paths computed via propagate_beam, up
     to a specific cut-off component, against result from simulation using Gouy
@@ -271,7 +277,11 @@ def test_all_node_qs__same_cav(aligo_prx_model: Model, start_end, direction):
 
 
 @pytest.mark.parametrize(
-    "start_end", [("PRM.p2.o", "ETMX.p1.i"), ("ITMX.p2.i", "PRM.p2"),],
+    "start_end",
+    [
+        ("PRM.p2.o", "ETMX.p1.i"),
+        ("ITMX.p2.i", "PRM.p2"),
+    ],
 )
 @pytest.mark.parametrize("direction", ("x", "y"))
 def test_all_node_qs__diff_cav(aligo_prx_model: Model, start_end, direction):
@@ -284,7 +294,7 @@ def test_all_node_qs__diff_cav(aligo_prx_model: Model, start_end, direction):
     beam = IFO.propagate_beam(start, end, direction=direction)
     qs = beam.qs
 
-    start_node = IFO.reduce_get_attr(start)
+    start_node = IFO.get(start)
     # Get the cavity associated with the start node and only
     # enable this for the beam trace
     cav = None

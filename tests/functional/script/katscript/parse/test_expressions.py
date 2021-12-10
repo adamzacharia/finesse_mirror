@@ -66,4 +66,4 @@ def test_expressions_with_info_parameter_arguments(script, attr, expected):
     See #130 and !57.
     """
     model = parse(script)
-    assert model.reduce_get_attr(attr).eval() == expected
+    assert model.get(attr).eval() == expected

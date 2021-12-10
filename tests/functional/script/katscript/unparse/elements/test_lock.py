@@ -121,16 +121,16 @@ def test_lock(
     expected,
 ):
     if "error_signal" in kwargs:
-        kwargs["error_signal"] = lock_model.reduce_get_attr(kwargs["error_signal"])
+        kwargs["error_signal"] = lock_model.get(kwargs["error_signal"])
     else:
         # Assume error_signal is first arg.
-        args[0] = lock_model.reduce_get_attr(args[0])
+        args[0] = lock_model.get(args[0])
 
     if "feedback" in kwargs:
-        kwargs["feedback"] = lock_model.reduce_get_attr(kwargs["feedback"])
+        kwargs["feedback"] = lock_model.get(kwargs["feedback"])
     else:
         # Assume feedback is second arg.
-        args[1] = lock_model.reduce_get_attr(args[1])
+        args[1] = lock_model.get(args[1])
 
     adapter = spec.elements["lock"]
     lock_model.add(Lock(name, *args, **kwargs))

@@ -14,6 +14,7 @@ import warnings
 
 import numpy as np
 import networkx as nx
+from deprecated import deprecated
 
 from .config import config_instance
 from .components import (
@@ -1576,39 +1577,51 @@ class Model:
                 "Object {} not recongised as a Finesse ModelElement.".format(obj)
             )
 
-    def reduce_get_attr(self, attr):
+    def get(self, attr):
         """Get an attribute of the model using a string path representation like
         `l1.p1.o.q`.
 
         Examples
         --------
+        Parse a simple model and extract the laser power model parameter:
+
         >>> import finesse
         >>> kat = finesse.Model()
-        >>> kat.parse_legacy(\"\"\"
-        >>> l l1 1 0 n0
-        >>> s s1 1 n0 n1
-        >>> m m1 0.5 0.5 0 n1 n2
-        >>> pd Pr n1
-        >>> pd Pt n2s
-        >>> \"\"\")
-        >>> kat.reduce_get_attr('l1.P')
-        <l1.P=1 @ 0x11aa56588>
+        >>> kat.parse(\"\"\"
+        ... l l1 P=2
+        ... s s1 l1.p1 m1.p1
+        ... m m1 R=0.5 T=0.5
+        ... pd Pr m1.p1
+        ... pd Pt m1.p2
+        ... \"\"\")
+        >>> kat.get("l1.P")
+        <l1.P=2.0 @ 0x11aa56588>
         """
-        return self._do_reduce_attr(attr.strip().split("."))
+        return self._reduce_attr(attr.strip().split("."))
 
-    def reduce_set_attr(self, attr, value):
+    @deprecated(reason="Use `Model.get`.")
+    def reduce_get_attr(self, attr):
+        return self.get(attr)
+
+    def set(self, attr, value):
         """Set an attribute of the model using a string path representation like
         `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
         setattr(
-            self._do_reduce_attr(attrs[:-1]),
+            self._reduce_attr(attrs[:-1]),
             attrs[-1],
             value,
         )
 
-    def _do_reduce_attr(self, attrs):
+    @deprecated(reason="Use `Model.set`.")
+    def reduce_set_attr(self, attr, value):
+        return self.set(attr, value)
+
+    def _reduce_attr(self, attrs):
+        """Get the final attribute found by following the sequence in `attrs` in order
+        starting at this model."""
         from functools import reduce
 
         # First try direct attributes (for components etc.).
@@ -2245,7 +2258,7 @@ class Model:
             items = []
             between = []
 
-            for i, x in enumerate(args):
+            for x in args:
                 if type(x) is str:
                     x = self.elements[x]
 
@@ -2259,9 +2272,8 @@ class Model:
                     items.pop(0)
                     between.clear()
 
-        for i, (ports, details) in enumerate(
-            grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
-        ):
+        items = grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
+        for ports, details in items:
             self.connect(*ports, *details)
 
     @locked_when_built
