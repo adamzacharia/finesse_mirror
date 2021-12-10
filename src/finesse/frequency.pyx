@@ -180,7 +180,7 @@ def generate_frequency_list(model):
 
 
 @unique_element() # only one fsig per model
-@float_parameter("f", "Frequency", units="Hz", validate="_validate_fsig", is_default=True)
+@float_parameter("f", "Signal frequency", units="Hz", validate="_validate_fsig", is_default=True)
 class Fsig(ModelElement):
     """This element represents the signal frequency (``fsig``) used in a model. It is
     a unique element, which means only one can be added to any given model. This is done
