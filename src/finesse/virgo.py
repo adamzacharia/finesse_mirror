@@ -242,8 +242,14 @@ class DARM_RF_to_DC(Action):
         return memo
 
 
-def create_aperture_map(diam=32.6e-2):
-    """Creates a circular aperture map with specified diameter."""
+def create_aperture_map(diam):
+    """Creates a circular aperture map with specified diameter.
+
+    Parameters
+    ----------
+    diam : float
+        Diameter of the aperture in meters.
+    """
 
     radius = diam / 2
     x = y = np.linspace(-radius, radius, 100)
@@ -255,19 +261,49 @@ def create_aperture_map(diam=32.6e-2):
     )
 
 
-def apply_surface_maps(model, smap):
-    """Applies the provided surface map to each optic."""
+def apply_surface_map(model, surface, smap):
+    """Applies the provided surface map to each optic.
 
-    for m in ("NI", "NE", "WI", "WE", "PR", "SR"):
-        s = model.elements.get(m)
-        s.surface_map = smap
+    Parameters
+    ----------
+    model : Model
+        Finesse model containing the surface.
+    surface : str
+        Name of the surface to apply the map to.
+    smap : Map
+        Surface map to apply.
+    """
+    s = model.elements.get(surface)
+    s.surface_map = smap
 
 
-def use_apertures(model):
-    """Convenience function to use apertures."""
+def use_apertures(model, substrate=False):
+    """Convenience function to use apertures. Creates surface maps for each major
+    surface in Virgo. See TDR table 5.2.
 
-    # create the aperture map
-    cmap = create_aperture_map()
+    Parameters
+    ----------
+    model : Model
+        Finesse Virgo model containing all surfaces.
+    substrate : bool
+        Option to use the coating diameter (False) or the substrate diameter (True).
+    """
 
-    # apply to relevant surfaces
-    apply_surface_maps(model, cmap)
+    # (surface name, coating diameter, substrate diameter) values in meters
+    for s in [
+        ("NI", 0.340, 0.350),
+        ("NE", 0.340, 0.350),
+        ("WI", 0.340, 0.350),
+        ("WE", 0.340, 0.350),
+        ("PR", 0.340, 0.350),
+        ("SR", 0.340, 0.350),
+        # ("BS", 0.530, 0.550)
+    ]:
+        # select coating or substrate
+        diameter = s[1 + int(substrate)]
+
+        # create the aperture map
+        smap = create_aperture_map(diam=diameter)
+
+        # apply to relevant surface
+        apply_surface_map(model, s[0], smap)
