@@ -36,9 +36,9 @@ def convert_str_to_parameter(model, attr):
         The equivalent Parameter object for the attr provided
     """
     if hasattr(attr, "full_name"):
-        return model.reduce_get_attr(attr.full_name)
+        return model.get(attr.full_name)
     else:
-        obj = model.reduce_get_attr(attr)
+        obj = model.get(attr)
         # If this attr string has no period in it, assume it is an element name
         # and try and get it
         if "." in attr:

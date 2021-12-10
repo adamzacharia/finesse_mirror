@@ -578,7 +578,7 @@ class KatCompiler:
         elif nodetype == KatNodeType.PARAMETER:
             # Copy existing model parameter by value.
             target = data["token"].value
-            value = model.reduce_get_attr(target)
+            value = model.get(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
             source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
@@ -594,7 +594,7 @@ class KatCompiler:
             # Copy existing model parameter by reference.
             target = data["token"].value
             try:
-                value = model.reduce_get_attr(target).ref
+                value = model.get(target).ref
             except FinesseException as e:
                 # There was an error getting a reference to the target.
                 raise KatParameterBuildError(e, self.script, node, self.graph) from e

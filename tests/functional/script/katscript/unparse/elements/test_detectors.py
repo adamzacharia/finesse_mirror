@@ -182,14 +182,16 @@ def test_power_detector(
     adapter = spec.elements["power_detector_dc"]
 
     if "node" in kwargs:
-        kwargs["node"] = detector_model.reduce_get_attr(kwargs["node"])
+        kwargs["node"] = detector_model.get(kwargs["node"])
     else:
         # Assume node is first arg.
-        args[0] = detector_model.reduce_get_attr(args[0])
+        args[0] = detector_model.get(args[0])
 
     detector_model.add(PowerDetector(name, *args, **kwargs))
     dump = next(iter(adapter.getter(adapter, detector_model)))
     script = unparse(
-        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected

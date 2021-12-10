@@ -46,7 +46,7 @@ def test_astig_detector(simple_laser_model: Model, scan):
     IFO = simple_laser_model
 
     sparam, lower, upper = scan
-    param = IFO.reduce_get_attr(sparam)
+    param = IFO.get(sparam)
 
     N = 100
     x = np.linspace(lower, upper, N)

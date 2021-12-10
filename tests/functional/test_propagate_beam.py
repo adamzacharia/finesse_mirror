@@ -102,8 +102,8 @@ def test_start_end_nodes(aligo_prx_model: Model, start, end, use_path):
     if end.count(".") == 1:
         end += ".i"
 
-    start = ifo.reduce_get_attr(start)
-    end = ifo.reduce_get_attr(end)
+    start = ifo.get(start)
+    end = ifo.get(end)
 
     assert beam.start_node is start
     assert beam.end_node is end
@@ -141,7 +141,7 @@ def test_default_qin(aligo_prx_model: Model, start, end, enable_only, direction)
     if start.count(".") == 1:
         start += ".o"
 
-    start = ifo.reduce_get_attr(start)
+    start = ifo.get(start)
 
     assert getattr(trace[start], f"q{direction}") == beam.q(beam.start_node)
 
@@ -266,7 +266,8 @@ def test_all_node_qs__diff_cav(aligo_prx_model: Model, start, end, direction):
     ifo = aligo_prx_model
     beam = ifo.propagate_beam(start, end, direction=direction)
     qs = beam.qs
-    start_node = ifo.reduce_get_attr(start)
+
+    start_node = ifo.get(start)
     # Get the cavity associated with the start node and only
     # enable this for the beam trace
     cav = None

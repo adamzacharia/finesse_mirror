@@ -3,9 +3,8 @@
 from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
-import numpy as np
 from ..utilities import graph_layouts, option_list
-from ..utilities.graph import remove_orphans, copy_graph, default_key
+from ..utilities.graph import remove_orphans
 from .tools import _in_ipython
 from matplotlib import cm
 from matplotlib.colors import rgb2hex
@@ -390,7 +389,7 @@ def graphviz_draw_beam_trace(
         for k in node.attr.keys():
             node.attr[k] = ""
         node.attr["fillcolor"] = node_colors[node]
-        node.attr["tooltip"] = model.reduce_get_attr(node).q
+        node.attr["tooltip"] = model.get(node).q
 
     for edge in A.edges():
         for k in edge.attr.keys():

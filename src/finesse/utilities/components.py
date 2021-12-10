@@ -102,7 +102,7 @@ def names_to_nodes(model, names, default_hints=()):
         except Exception:
             hints = default_hints
 
-        obj = model.reduce_get_attr(name)
+        obj = model.get(name)
         is_port = isinstance(obj, Port)
         is_node = isinstance(obj, Node)
         is_dof = isinstance(obj, DegreeOfFreedom)

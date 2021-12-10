@@ -22,9 +22,9 @@ def test_temporary_parameters(param, initial, value):
         m m2 R=0.991 T=0.009
     """
     )
-    kat.reduce_set_attr(param, initial)
+    kat.set(param, initial)
     sol = kat.run(
         TemporaryParameters(Series(Change({param: value}), StoreModelAttr(param)))
     )
     assert sol.values[param] == value
-    assert kat.reduce_get_attr(param) == initial
+    assert kat.get(param) == initial

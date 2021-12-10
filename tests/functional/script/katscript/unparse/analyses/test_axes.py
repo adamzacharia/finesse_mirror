@@ -84,7 +84,7 @@ def test_xaxis(
     prefer_keywords,
     expected,
 ):
-    parameter = sweep_model.reduce_get_attr(parameter)
+    parameter = sweep_model.get(parameter)
     adapter = spec.analyses["xaxis"]
     sweep_model.analysis = Xaxis(parameter, mode, start, stop, steps, **kwargs)
     dump = next(iter(adapter.getter(adapter, sweep_model)))
