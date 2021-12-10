@@ -182,14 +182,16 @@ class Optimize(Action):
                     state.sim.run_carrier()
                 if dws.needs_signal or dws.needs_noise:
                     state.sim.run_signal(dws.needs_noise)
-                error = np.abs(np.abs(dws.get_output()) + self.offset)
+
+                if self.kind == "max":
+                    error = -np.abs(np.abs(dws.get_output()) + self.offset)
+                else:
+                    error = np.abs(np.abs(dws.get_output()) - self.offset)
 
                 if self.verbose:
                     print(x, error)
-                if self.kind == "max":
-                    return -error
-                else:
-                    return error
+
+                return error
 
             opfunc = func
         else:
