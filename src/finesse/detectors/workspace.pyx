@@ -113,10 +113,54 @@ cdef class OutputFuncWrapper:
 
 
 cdef class DetectorWorkspace(ElementWorkspace):
-    def __init__(self, object owner, object sim, object values=None, *, OutputInformation oinfo=None):
+    """A base class that all detector workspaces should inherit from. Provides a
+    generic set of data needed to compute values and output them with metadata
+    needed for storing the outputs.
+
+    Parameters
+    ----------
+    owner : :class:`Element`
+        Detector `Element` that owns this workspace and will be setting it up
+    sim : Simulation object
+        Simulation object this workspace should be associated with
+    values :  [object, :class:`BaseCValues`], optional
+        The object containing the values that will be used by this workspace to
+        calculate some output. These should match the parameters offered by the
+        owner. A pure Python object can be used but will be slower to access.
+        A :class:`BaseCValues` object can also be used that offers cythonised
+        access to parameter values
+    oinfo : OutputInformation, optional
+        When provided this will set the output information of this detector, such
+        as units, datatype, shape/dimension of outputs.
+    needs_carrier : bool, optional
+        If the carrier simulation data is needed, this must be True
+    needs_signal : bool, optional
+        If the signal simulation data (transfer functions) is needed, this must be True
+    needs_noise : bool, optional
+        If this detector requires noise covariances to be calculated this must be True
+    needs_modal_update: bool, optional
+        If this detector outputs some modal or geometric property, this must be True.
+    """
+
+    def __init__(
+            self,
+            object owner,
+            object sim,
+            object values=None,
+            *,
+            OutputInformation oinfo=None,
+            bint needs_carrier=False,
+            bint needs_signal=False,
+            bint needs_noise=False,
+            bint needs_modal_update=False):
+        if not (needs_noise or needs_signal or needs_carrier or needs_modal_update):
+            raise Exception(f"Detector workspace {self} has needs_noise or needs_signal or needs_carrier or needs_modal_update == False, so no calculations will be done.")
         super().__init__(owner, values)
         self.sim = sim
-
+        self.needs_noise = needs_noise
+        self.needs_signal = needs_signal
+        self.needs_carrier = needs_carrier
+        self.needs_modal_update = needs_modal_update
         if oinfo is None and isinstance(owner, Detector):
             oinfo = owner.output_information
         elif oinfo is None:
@@ -192,8 +236,8 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         will simply be an array from ``[0, Nhoms)`` where ``Nhoms`` is the total
         number of modes in the simulation.
     """
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None, *, oinfo=None):
-        super().__init__(owner, sim, values, oinfo=oinfo)
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None, *, oinfo=None, **kwargs):
+        super().__init__(owner, sim, values, oinfo=oinfo, **kwargs)
 
         self.unmasked_mode_indices = NULL
         self.has_mask = False

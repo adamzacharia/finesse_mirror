@@ -172,24 +172,26 @@ class Optimize(Action):
         sol.iters = 0
 
         if self.opfunc is None:
-            if self.kind == "max":
 
-                def func(x, params, state, dws):
-                    for a, p in zip(x, params):
-                        p.value = a
+            def func(x, params, state, dws):
+                for a, p in zip(x, params):
+                    p.value = a
+                # Determine what the detector workspace needs to calculate
+                # an output.
+                if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
                     state.sim.run_carrier()
+                if dws.needs_signal or dws.needs_noise:
+                    state.sim.run_signal(dws.needs_noise)
+
+                if self.kind == "max":
                     error = -np.abs(np.abs(dws.get_output()) + self.offset)
-                    if self.verbose:
-                        print(x, error)
-                    return error
+                else:
+                    error = np.abs(np.abs(dws.get_output()) - self.offset)
 
-            else:
+                if self.verbose:
+                    print(x, error)
 
-                def func(x, params, state, dws):
-                    for a, p in zip(x, params):
-                        p.value = a
-                    state.sim.run_carrier()
-                    return np.abs(np.abs(dws.get_output()) - self.offset)
+                return error
 
             opfunc = func
         else:

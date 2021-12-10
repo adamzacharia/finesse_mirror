@@ -36,7 +36,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         MatrixSystemSolver mtx
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
         if owner.f.eval() is None:
             raise ValueError(f"{owner.f}: frequency value is `None`, check values have been set correctly.")
@@ -48,7 +47,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f = mtx.get_frequency_object(fval, owner.node)
                 if f is not None:
                     fs.append((f, mtx))
-
         if len(fs) == 0:
             raise Exception(
                 f"Error in amplitude detector {owner.name}:\n"
@@ -61,6 +59,11 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
             )
 
         freq, self.mtx = fs[0]
+
+        if self.mtx is sim.carrier:
+            super().__init__(owner, sim, needs_carrier=True)
+        else:
+            super().__init__(owner, sim, needs_signal=True)
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0
@@ -216,7 +219,7 @@ cdef class KnmDetectorWorkspace(DetectorWorkspace):
         KnmMatrix knm_matrix
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
 knm_detector_scalar_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_scalar_output)
 cdef c_knm_detector_scalar_output(DetectorWorkspace dws):

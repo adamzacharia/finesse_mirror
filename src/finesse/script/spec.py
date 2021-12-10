@@ -631,6 +631,7 @@ class KatSpec(BaseSpec):
         ## Group actions.
         _make_analysis(actions.Parallel, "parallel"),
         _make_analysis(actions.Series, "series"),
+        _make_analysis(actions.For, "for"),
         ## Axes.
         _make_analysis(actions.Noxaxis, "noxaxis"),
         _make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
@@ -661,6 +662,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.Plot, "plot"),
         _make_analysis(actions.Printer, "print"),
         _make_analysis(actions.RunLocks, "run_locks"),
+        _make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity"),
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),

@@ -75,7 +75,7 @@ cdef class MatrixSystemSolver:
     cpdef setup_nodes(self, list nodes)
     cpdef clear_rhs(self)
     cdef initial_fill(self)
-    cdef refill(self)
+    cpdef refill(self)
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
     cdef refactor(self)
@@ -179,7 +179,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_noise_sources(self)
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
-    cdef void update_all_parameter_values(self)
+    cpdef update_all_parameter_values(self)
     cpdef update_map_data(self)
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
@@ -187,7 +187,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef modal_update(self)
 
     cpdef run_carrier(self)
-    cpdef run_signal(self)
+    cpdef run_signal(self, solve_noises=?)
 
     # Methods to construct the changing TraceForest for the simulation
     cdef void _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)

@@ -74,7 +74,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     """Workspace class for cameras."""
 
     def __init__(self, owner, sim, values=None):
-        super().__init__(owner, sim, values)
+        super().__init__(owner, sim, values, needs_carrier=True)
 
         self.node_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[self.node_id]

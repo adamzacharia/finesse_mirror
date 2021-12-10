@@ -31,6 +31,15 @@ def model_reference_expression():
     return kat
 
 
+def test_get_element(model_reference_expression):
+    assert model_reference_expression.get_element("L0").name == "L0"
+    assert model_reference_expression.get_element("ITM").name == "ITM"
+    copy = model_reference_expression.deepcopy()
+    assert copy.get_element("L0").name == "L0"
+    assert copy.get_element("L0") is not model_reference_expression.get_element("L0")
+    assert copy.get_element("ITM") is not model_reference_expression.get_element("ITM")
+
+
 def test_deepcopy_ref_expr(model_reference_expression):
     model_reference_expression.deepcopy()
 

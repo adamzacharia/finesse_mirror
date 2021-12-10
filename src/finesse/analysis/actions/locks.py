@@ -21,91 +21,8 @@ class RunLocksSolution(BaseSolution):
         self.iters = 0
         self.results = None
         self.lock_names = ()
-
-
-# TODO: Remove me.
-class RunLocksOld(Action):
-    def __init__(
-        self, *locks, exception_on_fail=True, max_iterations=10000, name="run locks"
-    ):
-        super().__init__(name)
-        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
-        self.max_iterations = max_iterations
-        self.exception_on_fail = exception_on_fail
-
-    def _do(self, state):
-        if state.sim is None:
-            raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
-            raise NotImplementedError()
-
-        recompute = True
-
-        if len(self.locks) == 0:
-            locks = state.model.locks
-        else:
-            locks = tuple(state.model.elements[name] for name in self.locks)
-
-        dws = tuple(
-            next(
-                filter(
-                    lambda x: x.oinfo.name == lock.error_signal.name,
-                    set(
-                        # workspaces can be in both lists
-                        (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
-                    ),
-                ),
-                None,
-            )
-            for lock in locks
-        )
-
-        N = len(locks)
-        # Store initial parameters incase of failure so we can reset the model
-        initial_parameters = tuple(float(lock.feedback) for lock in locks)
-
-        sol = RunLocksSolution(self.name)
-        sol.iters = -1
-        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
-        sol.lock_names = tuple(lock.name for lock in locks)
-
-        while recompute and sol.iters < self.max_iterations:
-            sol.iters += 1
-            state.sim.run_carrier()
-            recompute = False
-            for i in range(N):
-                if not locks[i].disabled:
-                    acc = locks[i].accuracy
-                    res = dws[i].get_output() - locks[i].offset
-                    sol.results[i, 0, sol.iters] = res
-                    if not (-acc <= res <= acc):
-                        # We'll need to recompute the carrier sim
-                        recompute = True
-                        feedback = locks[i].gain * res
-                        locks[i].feedback.value += feedback
-                        sol.results[i, 1, sol.iters] = feedback
-
-        if recompute is True:
-            if self.exception_on_fail:
-                raise Exception("Locks failed: max iterations reached")
-            else:
-                warn("Locks failed")
-                for lock, value in zip(locks, initial_parameters):
-                    lock.feedback.value = value
-        return sol
-
-    def _requests(self, model, memo, first=True):
-        if len(self.locks) == 0:
-            # If none given lock everything
-            for lock in model.locks:
-                memo["changing_parameters"].append(lock.feedback.full_name)
-        else:
-            for name in self.locks:
-                if name not in model.elements:
-                    raise Exception(f"Model {model} does not have a lock called {name}")
-                memo["changing_parameters"].append(
-                    model.elements[name].feedback.full_name
-                )
+        self.feedback_names = ()
+        self.final = None
 
 
 class RunLocks(Action):
@@ -246,6 +163,7 @@ class RunLocks(Action):
         sol.iters = -1
         sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
+        sol.feedback_names = tuple(lock.feedback.full_name for lock in locks)
 
         # if self.progress_bar:
         #     pbar = tqdm(range(self.max_iterations), desc='Running locks', leave=False, disable=not finesse.config.show_progress_bars)
@@ -463,6 +381,9 @@ class RunLocks(Action):
             # display a warning?
             if not self.no_warning:
                 warn("Locks failed")
+
+        # store the final feedback values in the solution
+        sol.final = np.array(tuple(lock.feedback.value for lock in locks), dtype=float)
 
         return sol
 
