@@ -1248,7 +1248,8 @@ cdef class CarrierSignalMatrixSimulation:
         if not order:
             warn(
                 "Cannot build a contingent trace forest as the simulation "
-                "is in a regime with no stable cavities nor Gauss objects."
+                "is in a regime with no stable cavities nor Gauss objects.",
+                CavityUnstableWarning
             )
             return None
 

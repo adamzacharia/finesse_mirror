@@ -13,9 +13,9 @@ l L0 P=1
 s s0 L0.p1 EOM1.p1
 mod EOM1 f=100M midx=0.1 order=1 mod_type=pm
 s s1 EOM1.p2 ITM.p1 L=1
-m ITM R=0.99 T=0.01
+m ITM R=0.99 T=0.01 Rc=-0.9
 s sCAV ITM.p2 ETM.p1 L=1
-m ETM R=0.99 T=0.01 phi=123
+m ETM R=0.99 T=0.01 phi=123 Rc=0.9
 pd1 REFL_I ITM.p1.o 100M 0
 cav FP ITM.p2.o
 """

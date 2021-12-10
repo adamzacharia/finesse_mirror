@@ -13,18 +13,18 @@ def fp_cavity_model():
     IFO = Model()
     IFO.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
 
-    m ITM R=0.9 T=0.1 Rc=-2
-    s sc ITM.p2 ETM.p1 L=1
-    m ETM R=0.9 T=0.1 Rc=2
+        m ITM R=0.9 T=0.1 Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM R=0.9 T=0.1 Rc=2
 
-    pd P_total ETM.p2.o
-    pd P_masked ETM.p2.o
+        pd P_total ETM.p2.o
+        pd P_masked ETM.p2.o
 
-    cav FP ITM.p2
-    """
+        cav FP ITM.p2
+        """
     )
     IFO.ITM.Rcy = IFO.ITM.Rcx.ref
     IFO.ETM.Rcy = IFO.ETM.Rcx.ref

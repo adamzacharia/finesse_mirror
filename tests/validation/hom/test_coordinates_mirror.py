@@ -61,30 +61,30 @@ def test_mirror_z_pitch_yaw_forces_side1():
 
     IFO.parse(
         f"""
-    l l1 P=1
-    s s1 l1.p1 m1.p1 L=0
-    m m1 R=1 T=0
-    s s2 l2.p1 m1.p2 L=0
-    l l2 P=1
+        l l1 P=1
+        s s1 l1.p1 m1.p1 L=0
+        m m1 R=1 T=0
+        s s2 l2.p1 m1.p2 L=0
+        l l2 P=1
 
-    gauss g1 m1.p1.o z=0 w0=1e-3
-    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+        gauss g1 m1.p1.o z=0 w0=1e-3
+        free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
 
-    ad u100 m1.p1.i 0 n=0 m=0
-    ad u200 m1.p2.i 0 n=0 m=0
-    ad u110 m1.p1.i 0 n=1 m=0
-    ad u210 m1.p2.i 0 n=1 m=0
-    ad u101 m1.p1.i 0 n=0 m=1
-    ad u201 m1.p2.i 0 n=0 m=1
+        ad u100 m1.p1.i 0 n=0 m=0
+        ad u200 m1.p2.i 0 n=0 m=0
+        ad u110 m1.p1.i 0 n=1 m=0
+        ad u210 m1.p2.i 0 n=1 m=0
+        ad u101 m1.p1.i 0 n=0 m=1
+        ad u201 m1.p2.i 0 n=0 m=1
 
-    ad Fz m1.mech.F_z &fsig.f
-    ad Fyaw m1.mech.F_yaw &fsig.f
-    ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z &fsig.f
+        ad Fyaw m1.mech.F_yaw &fsig.f
+        ad Fpitch m1.mech.F_pitch &fsig.f
 
-    sgen s l1.amp
+        sgen signal l1.amp
 
-    fsig({1/(2*np.pi)})
-    modes(maxtem=1)
+        fsig({1/(2*np.pi)})
+        modes(maxtem=1)
     """
     )
     IFO.l1.tem(1, 0, 1e-3, 0)
@@ -117,31 +117,31 @@ def test_mirror_z_pitch_yaw_forces_side2():
 
     IFO.parse(
         f"""
-    l l1 P=1
-    s s1 l1.p1 m1.p1 L=0
-    m m1 R=1 T=0
-    s s2 l2.p1 m1.p2 L=0
-    l l2 P=1
+        l l1 P=1
+        s s1 l1.p1 m1.p1 L=0
+        m m1 R=1 T=0
+        s s2 l2.p1 m1.p2 L=0
+        l l2 P=1
 
-    gauss g1 m1.p1.o z=0 w0=1e-3
-    free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
+        gauss g1 m1.p1.o z=0 w0=1e-3
+        free_mass m1_sus m1.mech mass=inf I_yaw=inf I_pitch=inf
 
-    ad u100 m1.p1.i 0 n=0 m=0
-    ad u200 m1.p2.i 0 n=0 m=0
-    ad u110 m1.p1.i 0 n=1 m=0
-    ad u210 m1.p2.i 0 n=1 m=0
-    ad u101 m1.p1.i 0 n=0 m=1
-    ad u201 m1.p2.i 0 n=0 m=1
+        ad u100 m1.p1.i 0 n=0 m=0
+        ad u200 m1.p2.i 0 n=0 m=0
+        ad u110 m1.p1.i 0 n=1 m=0
+        ad u210 m1.p2.i 0 n=1 m=0
+        ad u101 m1.p1.i 0 n=0 m=1
+        ad u201 m1.p2.i 0 n=0 m=1
 
-    ad Fz m1.mech.F_z &fsig.f
-    ad Fyaw m1.mech.F_yaw &fsig.f
-    ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z &fsig.f
+        ad Fyaw m1.mech.F_yaw &fsig.f
+        ad Fpitch m1.mech.F_pitch &fsig.f
 
-    sgen s l2.amp
+        sgen signal l2.amp
 
-    fsig({1/(2*np.pi)})
-    modes(maxtem=1)
-    """
+        fsig({1/(2*np.pi)})
+        modes(maxtem=1)
+        """
     )
     IFO.l1.tem(1, 0, 1e-3, 0)
     IFO.l1.tem(0, 1, 1e-3, 0)
@@ -171,18 +171,18 @@ def test_mirror_xybeta_curved_mirror():
     IFO = finesse.Model()
     IFO.parse(
         f"""
-    l l1 P=1
-    s s1 l1.p1 m1.p1 L={q.z}
-    m m1 R=1 T=0 Rc={q.Rc} xbeta=1e-9 ybeta=1e-9
+        l l1 P=1
+        s s1 l1.p1 m1.p1 L={q.z}
+        m m1 R=1 T=0 Rc={q.Rc} xbeta=1e-9 ybeta=1e-9
 
-    gauss g1 l1.p1.o z=0 w0=1e-3
+        gauss g1 l1.p1.o z=0 w0=1e-3
 
-    ad u100 l1.p1.i n=0 m=0 f=0
-    ad u110 l1.p1.i n=1 m=0 f=0
-    ad u101 l1.p1.i n=0 m=1 f=0
+        ad u100 l1.p1.i n=0 m=0 f=0
+        ad u110 l1.p1.i n=1 m=0 f=0
+        ad u101 l1.p1.i n=0 m=1 f=0
 
-    modes(maxtem=1)
-    """
+        modes(maxtem=1)
+        """
     )
 
     q = finesse.BeamParam(w0=1e-3, z=0)
@@ -236,7 +236,7 @@ def test_tilted_plate_offset_12_yaw(tilted_plate):
         ad c 0 0 0 n5
 
         yaxis abs:deg
-    """
+        """
     )
 
     out = IFO.run()
@@ -264,7 +264,7 @@ def test_tilted_plate_offset_21_yaw(tilted_plate):
         ad c 0 0 0 n0
 
         yaxis abs:deg
-    """
+        """
     )
 
     out = IFO.run()
@@ -292,7 +292,7 @@ def test_tilted_plate_offset_12_pitch(tilted_plate):
         ad c 0 0 0 n5
 
         yaxis abs:deg
-    """
+        """
     )
 
     out = IFO.run()
@@ -320,7 +320,7 @@ def test_tilted_plate_offset_21_pitch(tilted_plate):
         ad c 0 0 0 n0
 
         yaxis abs:deg
-    """
+        """
     )
 
     out = IFO.run()
@@ -364,6 +364,8 @@ def test_tilted_beam_incident_on_normal_plate():
         """
     )
 
+    # Perform a beam trace to allow us to grab the divergence below.
+    IFO.beam_trace()
     IFO.l1.tem(0, 1, (4.2222222222e-13 / IFO.l1.p1.o.qx.divergence) ** 2, 90)
     out = IFO.run()
 
@@ -400,17 +402,17 @@ def test_misaligned_input_beam_x_flip_coord():
     model = finesse.Model()
     model.parse(
         """
-    l l1 P=1
-    m m1 R=1 T=0
-    l l2 P=1
-    link(l1, 1000, m1, 1000, l2)
-    fd Ei1 m1.p1.i 0
-    fd Er1 m1.p1.o 0
-    fd Ei2 m1.p2.i 0
-    fd Er2 m1.p2.o 0
-    modes(x, maxtem=1)
-    gauss g1 m1.p1.i w0=1e-3 z=0
-    """
+        l l1 P=1
+        m m1 R=1 T=0
+        l l2 P=1
+        link(l1, 1000, m1, 1000, l2)
+        fd Ei1 m1.p1.i 0
+        fd Er1 m1.p1.o 0
+        fd Ei2 m1.p2.i 0
+        fd Er2 m1.p2.o 0
+        modes(x, maxtem=1)
+        gauss g1 m1.p1.i w0=1e-3 z=0
+        """
     )
     model.beam_trace()
     model.m1.Rc = model.m1.p1.i.qx.Rc
@@ -441,17 +443,17 @@ def test_misalgined_input_beam_correction():
     model = finesse.Model()
     model.parse(
         """
-    l l1 P=1
-    m m1 R=1 T=0
-    l l2 P=1
-    link(l1, 1000, m1, 1000, l2)
-    fd Ei1 m1.p1.i 0
-    fd Er1 m1.p1.o 0
-    fd Ei2 m1.p2.i 0
-    fd Er2 m1.p2.o 0
-    modes(x, maxtem=2)
-    gauss g1 m1.p1.i w0=1e-3 z=0
-    """
+        l l1 P=1
+        m m1 R=1 T=0
+        l l2 P=1
+        link(l1, 1000, m1, 1000, l2)
+        fd Ei1 m1.p1.i 0
+        fd Er1 m1.p1.o 0
+        fd Ei2 m1.p2.i 0
+        fd Er2 m1.p2.o 0
+        modes(x, maxtem=2)
+        gauss g1 m1.p1.i w0=1e-3 z=0
+        """
     )
     model.beam_trace()
     model.m1.Rc = model.m1.p1.i.qx.Rc

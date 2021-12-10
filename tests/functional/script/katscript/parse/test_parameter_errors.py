@@ -139,12 +139,12 @@ def test_call_value_error(model, script, error):
                 """
                 m m1
                 m m2
-                s m1.p1 m2.mech
+                s m1.p1 m2.p1
                 """
             ),
             "\nline 3: invalid value for 's' argument 'name': can only contain alphanumeric and underscore characters\n"
             "   2: m m2\n"
-            "-->3: s m1.p1 m2.mech\n"
+            "-->3: s m1.p1 m2.p1\n"
             "        ^^^^^\n"
             "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="element-name",

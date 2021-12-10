@@ -1,10 +1,12 @@
 import finesse
 import pytest
 
+
 @pytest.fixture
 def siso_laser_amplitude():
     model = finesse.Model()
-    model.parse("""
+    model.parse(
+        """
     l l1 P=0.1
     bs bs1 R=0.01 T=0.99
     readout_dc pd1
@@ -24,13 +26,18 @@ def siso_laser_amplitude():
         geomspace(1m, 10M, 1000),
         witness.DC
     )
-    """)
+
+    fsig(1)
+    """
+    )
 
     return model
-    
+
+
 def test_siso_laser_amplitude(siso_laser_amplitude):
     siso_laser_amplitude.run()
-    
+
+
 def test_siso_laser_amplitude_plot(siso_laser_amplitude):
     siso_laser_amplitude.run().plot()
     siso_laser_amplitude.run().plot("witness.DC")

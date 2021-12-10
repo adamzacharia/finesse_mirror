@@ -695,11 +695,11 @@ class Model:
         modes : sequence, str, optional; default: None
             Identifier for the mode indices to generate. This can be:
 
-            - An iterable of mode indices, where each element in the iterable must unpack to two
-              integer convertible values.
+            - An iterable of mode indices, where each element in the iterable must
+              unpack to two integer convertible values.
 
-            - A string identifying the type of modes to include, must be one of "off", "even",
-              "odd", "tangential" (or "x") or "sagittal" (or "y").
+            - A string identifying the type of modes to include, must be one of "off",
+              "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
@@ -1735,7 +1735,10 @@ class Model:
             self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
-                warn(f"cavity {repr(obj.name)} added to the model is unstable")
+                warn(
+                    f"cavity {repr(obj.name)} added to the model is unstable",
+                    CavityUnstableWarning,
+                )
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
