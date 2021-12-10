@@ -36,7 +36,7 @@ from finesse.gaussian import BeamParam
 cdef class BPDetectorWorkspace(DetectorWorkspace):
     """Workspace for beam property calculations used by :class:`.BeamPropertyDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
         if owner.direction == "x":
@@ -100,7 +100,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
     """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
     for scalar properties which do not rely on the cavity eigenmode."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
         self.detecting = owner.detecting
@@ -165,7 +165,7 @@ cdef class CPDetectorABCDWorkspace(DetectorWorkspace):
     """Workspace for obtaining cavity round-trip ABCD matrix, used
     by :class:`.CavityPropertyDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
         if owner.direction == "x":
@@ -188,7 +188,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
     """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
     for properties which rely on the cavity eigenmode."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         self.detecting = owner.detecting
 
@@ -264,7 +264,7 @@ cdef c_cp_detector_mode_output(DetectorWorkspace dws):
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     """Workspace for node astigmatism calculations used by :class:`.AstigmatismDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[n_id]
@@ -290,7 +290,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
     """Workspace for mode mismatch (at a node coupling) calculations
     used by :class:`.ModeMismatchDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         node1, node2 = owner.in_node, owner.out_node
         comp = node1.component
@@ -366,7 +366,7 @@ cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
 cdef class GouyDetectorWorkspace(DetectorWorkspace):
     """Workspace for accumulated Gouy phase calculations used by :class:`.Gouy`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef list spaces = owner.spaces
         self.Nspaces = len(spaces)

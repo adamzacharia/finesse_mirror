@@ -4,13 +4,12 @@ import numpy as np
 
 
 def test_bs_pitch_yaw_mode_content():
-    """
-    This reflects a perfectly aligned beam from a bs.
-    The beam has a waist at the bs. The bs is misaligned
-    by a positive pitch/yaw. As we have right-handed coordinates
-    for the components, this means the beam is deflected in a
-    negative direction in x/y. Or this means that the 10/01 mode
-    content has a negative sign.
+    """This reflects a perfectly aligned beam from a bs.
+
+    The beam has a waist at the bs. The bs is misaligned by a positive pitch/yaw. As we
+    have right-handed coordinates for the components, this means the beam is deflected
+    in a negative direction in x/y. Or this means that the 10/01 mode content has a
+    negative sign.
     """
     IFO = finesse.Model()
 
@@ -95,7 +94,7 @@ def test_z_pitch_yaw_forces_side1(port):
         ad Fyaw m1.mech.F_yaw &fsig.f
         ad Fpitch m1.mech.F_pitch &fsig.f
 
-        sgen s l1.amp
+        sgen signal l1.amp
 
         fsig({1/(2*np.pi)})
         modes(maxtem=1)

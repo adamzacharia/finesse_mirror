@@ -187,6 +187,7 @@ static const te_variable functions[] = {
     {"acos", acos,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arccos", acos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arcsin", asin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arctan", atan,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arctan2", atan2,    TE_FUNCTION2 | TE_FLAG_PURE, 0},
     {"asin", asin,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"atan", atan,        TE_FUNCTION1 | TE_FLAG_PURE, 0},

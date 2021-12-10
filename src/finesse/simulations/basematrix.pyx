@@ -641,7 +641,7 @@ cdef class MatrixSystemSolver:
                 elif fill_list.infos[i].fn_py:
                     (<object>fill_list.infos[i].fn_py).__call__(ws)
 
-    cdef refill(self):
+    cpdef refill(self):
         cdef Py_ssize_t i, j
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo cmsinfo
@@ -1248,7 +1248,8 @@ cdef class CarrierSignalMatrixSimulation:
         if not order:
             warn(
                 "Cannot build a contingent trace forest as the simulation "
-                "is in a regime with no stable cavities nor Gauss objects."
+                "is in a regime with no stable cavities nor Gauss objects.",
+                CavityUnstableWarning
             )
             return None
 
@@ -1498,7 +1499,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return True
 
-    cpdef run_signal(self):
+    cpdef run_signal(self, solve_noises=True):
         """Runs the signal matrix solver for the current state. This function should assume that
         a call to the `run_carrier` method has preceeded it. Many modal and parameter updates
         should happen in there already, so do not need to be repeated here.
@@ -1511,7 +1512,7 @@ cdef class CarrierSignalMatrixSimulation:
             self.signal.run()
 
             # Then ask components for their noise contributions
-            if self.signal.noise_sources:
+            if solve_noises and self.signal.noise_sources:
                 self.signal.fill_noise_inputs()
                 self.signal.solve_noises()
 
@@ -1556,7 +1557,7 @@ cdef class CarrierSignalMatrixSimulation:
     def __exit__(self, type_, value, traceback):
         self.unbuild()
 
-    cdef void update_all_parameter_values(self):
+    cpdef update_all_parameter_values(self):
         """Loops through all workspaces to update the C structs so they
         represent the current model element parameter values.
         """

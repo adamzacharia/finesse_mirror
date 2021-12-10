@@ -11,7 +11,7 @@ from finesse.detectors import PowerDetector
 @pytest.fixture
 def fabry_perot(model):
     """Fixture for constructing a Fabry-Perot cavity."""
-    model.add([Laser("L0"), Mirror("ITM"), Mirror("ETM")])
+    model.add([Laser("L0"), Mirror("ITM", Rc=-0.6), Mirror("ETM", Rc=0.6)])
     model.connect(model.L0.p1, model.ITM.p1)
     model.connect(model.ITM.p2, model.ETM.p1, L=1)
     model.add(Cavity("cav", model.ITM.p2.o, model.ITM.p2.i))
@@ -91,7 +91,8 @@ def test_fullpath_fabry_perot(fabry_perot):
 
 
 def test_fullpath_fabry_perot_with_via_nodes(fabry_perot):
-    """Test path finding from a single laser to a Fabry-Perot cavity via specified nodes."""
+    """Test path finding from a single laser to a Fabry-Perot cavity via specified
+    nodes."""
     # Full roundtrip.
     result_roundtrip = fabry_perot.path(
         fabry_perot.L0.p1.o, fabry_perot.ETM.p2.o, via_node=fabry_perot.ITM.p2.i

@@ -82,7 +82,7 @@ FUNCTIONS = {
     "cos": lambda x: Operation("cos", np.cos, x),
     "arccos": lambda x: Operation("arccos", np.arccos, x),
     "tan": lambda x: Operation("tan", np.tan, x),
-    "arctan": lambda y, x: Operation("arctan", np.arctan, x),
+    "arctan": lambda x: Operation("arctan", np.arctan, x),
     "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
     "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
     "radians": lambda x: Operation("radians", np.radians, x),
