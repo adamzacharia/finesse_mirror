@@ -41,8 +41,7 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     # ------------------------------------------------------------------------------
     m PRM T=0.03 L=40u phi=0
     s PRC PRM.p2 BS.p1 L=53.0
-    # Beamsplitter
-    bs BS R=0.5-&BS.L/2 T=0.5-&BS.L/2 L=0
+    bs BS R=0.5 T=0.5
     # ------------------------------------------------------------------------------
     # X-arm
     # ------------------------------------------------------------------------------
@@ -64,17 +63,13 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     # Output optics
     # ------------------------------------------------------------------------------
     dbs OFI
-    m PD_QE R=0.0 L=0.0
-    obp OMC fc=0 bandwidth=1M filter_hom=[0,0]
-    readout_dc AS PD_QE.p2.o
     link(SRM.p2, OFI.p1)
-    link(OFI.p3, OMC, PD_QE.p1)
+    readout_dc AS OFI.p3.o
     # ------------------------------------------------------------------------------
     # Squeezer
     # ------------------------------------------------------------------------------
     sq sqz db=10
-    m SQZ_LOSS R=0.0 L=0.0
-    link(sqz, SQZ_LOSS, OFI.p2)
+    link(sqz, OFI.p2)
     # ------------------------------------------------------------------------------
     # suspensions
     # ------------------------------------------------------------------------------
@@ -90,7 +85,7 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     # signal generator
     sgen sig STRAIN
 
-    qnoised NSR PD_QE.p2.o nsr=True
+    qnoised NSR AS.p1.i nsr=True
 
     fsig(1)
     """)
@@ -108,11 +103,11 @@ quantum noise shape changes.
         sol_no_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
         # Squeezing
         base.sqz.db = 10
-        base.sqz.angle = 0
+        base.sqz.angle = 90
         sol_shot_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
         # Squeezing
         base.sqz.db = 10
-        base.sqz.angle = 90
+        base.sqz.angle = 0
         sol_rp_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
 
     plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
@@ -160,7 +155,7 @@ done we just simply run the model.
         delta_f = base.FC_detune.ref
         # set the squeezing angle to be a symbolic function
         base.sqz.angle = (
-            -45 + 180/np.pi * np.arctan((fsig**2-delta_f**2)/(fsig**2 + delta_f**2))
+            45 + 180/np.pi * np.arctan((fsig**2-delta_f**2)/(fsig**2 + delta_f**2))
         )
         print(base.sqz.angle) # print to see how it turned out
         sol_fc_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
@@ -171,12 +166,78 @@ done we just simply run the model.
     plt.loglog(sol_fc_sqz.x1, abs(sol_fc_sqz['NSR']), label='Filter cavity')
     plt.legend()
     plt.xlabel("Frequency [Hz]")
-    plt.ylabel("Sensitivity [h/sqrt{Hz}]")
+    plt.ylabel("Sensitivity [h/sqrt{Hz}]");
 
-Some experimentation will be needing in choosing :math:`\phi_0` and the detuning frequency
+Some experimentation will be needing in choosing :math:`\phi_0` and :math:`\Delta`
 correctly and once that is done we should see we reduce the noise across the whole
 frequency range.
 
+An alternative method is to use a minimization routine at each signal frequency
+and optimise the noise with respect to the squeezing angle. We can easily add this
+using the `minimize` action on the `xaxis` `pre_step` event.
+
+.. jupyter-execute::
+
+    # Run an optimiser to find ideal rotation
+    sol_opt_sqz = base.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
+
+    plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
+    plt.loglog(sol_fc_sqz.x1, abs(sol_fc_sqz['NSR']), label='Filter cavity (symbolic)')
+    plt.loglog(sol_opt_sqz.x1, abs(sol_opt_sqz['NSR']), label='Filter cavity (optimized)', ls='--')
+    plt.legend()
+    plt.xlabel("Frequency [Hz]")
+    plt.ylabel("Sensitivity [h/sqrt{Hz}]");
+
+As can be seen the symbolic and optimised version give the same improvements. The optimal
+squeezing angle can be extracted from the minimizsation solutions using
+
+.. jupyter-execute::
+
+    # Extract every optimisisation solution (`x`) from all the pre-step minimize actions
+    opt_angle = sol_opt_sqz["pre_step", "minimize"].x
+    plt.semilogx(sol_opt_sqz.x1, opt_angle)
+    plt.xlabel("Frequency [Hz]")
+    plt.ylabel("Optimal squeezing angle [deg]");
+
+The optimization method can be used to determine the ideal rotation. Consider a case
+where we have a detuned SRC:
+
+.. jupyter-execute::
+
+    with base.temporary_parameters():
+        base.FC_detune.value = 7.2
+        base.SRM.phi += 0.1 # Detune slightly
+        base.sqz.db = 10
+        # Give the variable references shorter names
+        fsig = base.fsig.f.ref
+        delta_f = base.FC_detune.ref
+        # set the squeezing angle to be a symbolic function
+        base.sqz.angle = (
+            45 + 180/np.pi * np.arctan((fsig**2-delta_f**2)/(fsig**2 + delta_f**2))
+        )
+        sol_fc_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        # Run an optimiser to find ideal rotation
+        base.sqz.angle = 0
+        sol_opt_sqz = base.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
+
+        plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
+        plt.loglog(sol_fc_sqz.x1, abs(sol_fc_sqz['NSR']), label='Filter cavity (symbolic)')
+        plt.loglog(sol_opt_sqz.x1, abs(sol_opt_sqz['NSR']), label='Filter cavity (optimized)')
+        plt.legend()
+        plt.xlabel("Frequency [Hz]")
+        plt.ylabel("Sensitivity [h/sqrt{Hz}]");
+        plt.title("Detuned SRC");
+        plt.figure()
+        # Extract every optimisisation solution (`x`) from all the pre-step minimize actions
+        opt_angle = sol_opt_sqz["pre_step", "minimize"].x
+        plt.semilogx(sol_opt_sqz.x1, opt_angle)
+        plt.xlabel("Frequency [Hz]")
+        plt.ylabel("Squeezing angle [deg]")
+        plt.title("Optimised squeezing angle")
+
+We can see that the optimised version still maintains a perfect reduction in quantum noise.
+The symbolic case shows how much a filer cavity would be affected by such a detuning. In
+such a case a single filter cavity cannot correct this squeezing misrotation.
 
 A more realistic model
 ======================
