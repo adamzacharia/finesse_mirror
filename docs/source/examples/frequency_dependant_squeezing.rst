@@ -18,7 +18,7 @@ In this example we will describe the multiple ways in which you can simulate a f
 cavity. This can be done in a rigorous way or in a more approximate manner. Depending on
 what you want to achieve either option can be used.
 
-To begin with we will need a model of a detector. For this example we will use a base
+To begin with we will need a model of a detector. For this example we will use a model
 model that is similar to Cosmic Explorer, a proposed 40km long detector.
 
 .. jupyter-execute::
@@ -66,11 +66,6 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     link(SRM.p2, OFI.p1)
     readout_dc AS OFI.p3.o
     # ------------------------------------------------------------------------------
-    # Squeezer
-    # ------------------------------------------------------------------------------
-    sq sqz db=10
-    link(sqz, OFI.p2)
-    # ------------------------------------------------------------------------------
     # suspensions
     # ------------------------------------------------------------------------------
     free_mass ITMX_sus ITMX mass=320
@@ -90,25 +85,35 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     fsig(1)
     """)
 
+First we make a model which just has a squeezer
+
+.. jupyter-execute::
+
+    model = base.deepcopy()
+    model.parse("""
+    sq sqz db=10
+    link(sqz, OFI.p2)
+    """)
+
 We can plot the quantum noise limited sensitivity using the code below. In this code
 we switch the squeezer on and off and also rotate the squeezing angle to see how the
 quantum noise shape changes.
 
 .. jupyter-execute::
 
-    with base.temporary_parameters():
+    with model.temporary_parameters():
         # No squeezing
-        base.sqz.db = 0
-        base.sqz.angle = 0
-        sol_no_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        model.sqz.db = 0
+        model.sqz.angle = 0
+        sol_no_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
         # Squeezing
-        base.sqz.db = 10
-        base.sqz.angle = 90
-        sol_shot_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        model.sqz.db = 10
+        model.sqz.angle = 90
+        sol_shot_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
         # Squeezing
-        base.sqz.db = 10
-        base.sqz.angle = 0
-        sol_rp_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        model.sqz.db = 10
+        model.sqz.angle = 0
+        sol_rp_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
 
     plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
     plt.loglog(sol_shot_sqz.x1, abs(sol_shot_sqz['NSR']), label='Shot-noise squeezing')
@@ -147,18 +152,18 @@ done we just simply run the model.
 
 .. jupyter-execute::
 
-    with base.temporary_parameters():
-        base.FC_detune.value = 7.2
-        base.sqz.db = 10
+    with model.temporary_parameters():
+        model.FC_detune.value = 7.2
+        model.sqz.db = 10
         # Give the variable references shorter names
-        fsig = base.fsig.f.ref
-        delta_f = base.FC_detune.ref
+        fsig = model.fsig.f.ref
+        delta_f = model.FC_detune.ref
         # set the squeezing angle to be a symbolic function
-        base.sqz.angle = (
+        model.sqz.angle = (
             45 + 180/np.pi * np.arctan((fsig**2-delta_f**2)/(fsig**2 + delta_f**2))
         )
-        print(base.sqz.angle) # print to see how it turned out
-        sol_fc_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        print(model.sqz.angle) # print to see how it turned out
+        sol_fc_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
 
     plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
     plt.loglog(sol_shot_sqz.x1, abs(sol_shot_sqz['NSR']), label='Shot-noise squeezing')
@@ -179,7 +184,7 @@ using the `minimize` action on the `xaxis` `pre_step` event.
 .. jupyter-execute::
 
     # Run an optimiser to find ideal rotation
-    sol_opt_sqz = base.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
+    sol_opt_sqz = model.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
 
     plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
     plt.loglog(sol_fc_sqz.x1, abs(sol_fc_sqz['NSR']), label='Filter cavity (symbolic)')
@@ -204,21 +209,21 @@ where we have a detuned SRC:
 
 .. jupyter-execute::
 
-    with base.temporary_parameters():
-        base.FC_detune.value = 7.2
-        base.SRM.phi += 0.1 # Detune slightly
-        base.sqz.db = 10
+    with model.temporary_parameters():
+        model.FC_detune.value = 7.2
+        model.SRM.phi += 0.1 # Detune slightly
+        model.sqz.db = 10
         # Give the variable references shorter names
-        fsig = base.fsig.f.ref
-        delta_f = base.FC_detune.ref
+        fsig = model.fsig.f.ref
+        delta_f = model.FC_detune.ref
         # set the squeezing angle to be a symbolic function
-        base.sqz.angle = (
+        model.sqz.angle = (
             45 + 180/np.pi * np.arctan((fsig**2-delta_f**2)/(fsig**2 + delta_f**2))
         )
-        sol_fc_sqz = base.run("xaxis(fsig, log, 1, 5k, 100)")
+        sol_fc_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
         # Run an optimiser to find ideal rotation
-        base.sqz.angle = 0
-        sol_opt_sqz = base.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
+        model.sqz.angle = 0
+        sol_opt_sqz = model.run("xaxis(fsig, log, 1, 5k, 100, pre_step=minimize(NSR, sqz.angle))")
 
         plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
         plt.loglog(sol_fc_sqz.x1, abs(sol_fc_sqz['NSR']), label='Filter cavity (symbolic)')
@@ -242,4 +247,66 @@ such a case a single filter cavity cannot correct this squeezing misrotation.
 A more realistic model
 ======================
 
-To do...
+In some models we are also interested in the details of the filter cavity itself and
+the propagation between it and the rest of the interferometer. This requires actually
+specifying the filter cavity in KatScript and optimising its parameters. Here we add
+a squeezer, an isolator, followed by a linear cavity to a new model building on our
+`base` model
+
+.. jupyter-execute::
+
+    model = base.deepcopy() # make a copy so we can add extra features
+    model.parse("""
+    sq sqz db=10
+    dbs FI
+    m FC1 L=0 T=0.0015
+    s sFC FC1.p2 FC2.p1 L=4e3
+    m FC2 L=0 T=0 phi=-0.022
+
+    link(sqz, FI.p1)
+    link(FI.p3, FC1)
+    link(FI.p4, OFI.p2)
+    """)
+
+Some experimentation and calculations are needed to determine the filter cavity
+finesse, detuning, and length. All these parameters combine to give the correct
+frequency dependent rotation to the squeezed light. Once these are found we can
+run a quick optimisation at the corner frequency a few times to fine tune the
+aforementioned parameters. More detailed optimisation could also be performed
+here if necessary over the full frequency range. Below we also compare to the
+previous results using `minimize` in the `pre_step` event.
+
+.. jupyter-execute ::
+
+    model.sqz.db = 10
+    model.sqz.angle = 90
+    model.FC1.T = 0.0015
+    model.FC1.R = 1-model.FC1.T.ref # Make sure we update the R correctly when we change T
+    model.FC2.phi = -0.022
+    # Optimise the NSR at the corner frequency
+    model.fsig.f = 7.2
+    # Run the optimisation a few times to reach a better level
+    for n in range(5):
+        model.run("minimize(NSR, [FC1.T, FC2.phi, sFC.L])")
+    # finally compute the NSR
+    sol_fc2_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
+
+    plt.loglog(sol_no_sqz.x1, abs(sol_no_sqz['NSR']), label='No squeezing')
+    plt.loglog(sol_fc2_sqz.x1, abs(sol_fc2_sqz['NSR']), label='Filter cavity model')
+    plt.loglog(sol_opt_sqz.x1, abs(sol_opt_sqz['NSR']), label='Filter cavity (ideal)', ls='--')
+    plt.legend()
+    plt.xlabel("Frequency [Hz]")
+    plt.ylabel("Sensitivity [h/sqrt{Hz}]");
+    print("FC1.T =", model.FC1.T)
+    print("FC2.phi =", model.FC2.phi)
+    print("FC L =", model.sFC.L)
+
+As we can see from the final plot and parameter optimisation results a more detailed model of
+a filter cavity can be created and added to a model. This is nearly reaching the ideal
+filter cavity response but a more careful selection of parameters is needed.
+
+Including geometric effects would
+require specifying curvatures of the filter cavity mirrors as well as a mode matching
+telescope to the rest of the interferometer. If these details are not of interest
+then we would recommend using the symbolic filter cavity method, as this reduces the
+computational complexity and setup time.
