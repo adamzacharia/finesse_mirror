@@ -13,7 +13,7 @@ from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
 from ..utilities.misc import is_iterable, pairwise
-from ..utilities.tables import Table
+from ..utilities.tables import NumberTable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -583,8 +583,13 @@ class PropagationSolution(BaseSolution):
         return deltas
 
     def print_distances_matrix(
-        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None,
-        colorfunc=None
+        self,
+        scale=1,
+        ztype="geometric",
+        subs=None,
+        colorfunc=None,
+        backgroundcolorfunc=None,
+        number_format=None,
     ):
         """Print the distances between each optic, relative to each other, in a table.
 
@@ -610,25 +615,35 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
         colorfunc : func, optional
-            A function to assign colors to all numbers displayed.
-            It will get called with an array `a` with all values to be displayed
-            and must return an array with shape `a.shape + (3,)` and type int.
-            The returned array will be interpreted as RGB color data.
+            A function to assign colors to all values displayed. It will get
+            called with the numbers `table` as argument and must return an
+            array with shape `table.shape + (3,)` and type int. The returned
+            array will be interpreted as RGB color data. If any value in a RGB
+            triple is negative, no color will be applied to the corresponding
+            cell.
+        backgroundcolorfunc : func, optional
+            A function to set the backgroundcolors of the cells, works like
+            `colorfunc`.
+        number_format : func, optional
+            A function to format numbers. It gets applied to all numbers in
+            `table` (identified as objects inheriting from `numbers.Number`)
+            and must return a string.
         """
-        from tabulate import tabulate
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
         table = []
-        headers = [comp.name for comp in self.components]
+        colnames = [comp.name for comp in self.components]
+        rownames = [comp.name for comp in deltas]
 
-        for comp1 in deltas:
-            entry = [comp1.name]
-            for dz in deltas[comp1].values():
+        for comp in deltas:
+            entry = []
+            for dz in deltas[comp].values():
                 entry.append(scale * dz)
             table.append(entry)
-
-        Table(table, headers, tablefmt=tablefmt, color=colorfunc).print()
+        NumberTable(
+            table, colnames, rownames, colorfunc, backgroundcolorfunc, number_format
+        ).print()
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
