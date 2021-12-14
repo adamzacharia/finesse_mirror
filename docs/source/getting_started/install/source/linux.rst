@@ -13,7 +13,7 @@ Debian based systems need the following packages:
 
 .. code-block:: console
 
-    apt install make gcc python3 python3-pip git libsuitesparse-dev
+    apt install make gcc python3 python3-dev python3-pip git libsuitesparse-dev
 
 Once the relevant system packages are installed simply clone the repository and build
 |Finesse| as described below. By default the above will install the latest `stable`
