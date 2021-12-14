@@ -9,7 +9,7 @@ Linux
 Debian based systems
 --------------------
 
-Debian based systems need the following packages:
+Debian-based systems need the following packages:
 
 .. code-block:: console
 
@@ -27,7 +27,7 @@ the most current development release.
     pip3 install -e .
     python3 -c 'import finesse; print(finesse.__version__)'
 
-Installing |Finesse| can take some time as it needs to compile many extensions before it
+Installing |Finesse| can take some time as it needs to compile some extensions before it
 can run. You should see no errors and the version number installed should be printed.
 
 See :ref:`source-rebuild` for details on how to rebuild |Finesse| after pulling latest

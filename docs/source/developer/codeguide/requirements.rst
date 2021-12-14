@@ -6,19 +6,23 @@ Requirements for building, running and developing Finesse
 =========================================================
 
 |Finesse| requires Python 3.8 or higher. Python 3.8 is a hard requirement due to the use
-of positional-only arguments, walrus operators, the use of
+of positional-only arguments, so-called walrus operators, the use of
 :class:`functools.singledispatchmethod` and the requirement for ``dict`` to be
 reversible in the code.
 
-|Finesse| additionally requires one system requirement:
+|Finesse| additionally requires some system dependencies:
 
+- Python development header files
 - SuiteSparse 4.0 or higher
+- A C compiler (typically ``gcc``)
 
-SuiteSparse is only required to build |Finesse|, not to run it. That means users using a
-built |Finesse| distribution (e.g. a Conda package or bdist wheel) do not need to
-install it manually, but if someone tries to install a source distribution they will.
+.. note::
 
-Finally, |Finesse| depends on various other Python packages to be able to build and run,
+  These packages are only required to build |Finesse|, not to run it. Users who merely
+  wish to use |Finesse|, not develop it, do not need to install them and can instead
+  rely on the various pre-built |Finesse| packages that are available.
+
+|Finesse| also depends on various Python packages to be able to build and run, as
 discussed in the next section.
 
 Python requirements in Finesse
