@@ -64,3 +64,33 @@ def test_wildcard_exclude(model):
     assert model.m2.phi == 12
     assert model.m3.phi == 14
     assert model.m2.misaligned is not True
+
+
+def test_symbolic():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    l l2 P=&l1.P
+    """
+    )
+    with model.temporary_parameters():
+        model.l1.P = 10
+        model.l2.P = 20
+    assert model.l1.P.value == 1
+    assert model.l2.P.value == model.l1.P
+
+
+def test_symbolic_increment():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    l l2 P=&l1.P
+    """
+    )
+    with model.temporary_parameters():
+        model.l1.P = 10
+        model.l2.P += 1
+    assert model.l1.P.value == 1
+    assert model.l2.P.value == model.l1.P

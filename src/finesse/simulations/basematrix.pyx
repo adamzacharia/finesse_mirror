@@ -14,7 +14,7 @@ cimport cython
 
 from finesse import BeamParam
 from finesse.env import warn
-from finesse.cmatrix cimport CCSMatrix, SubCCSView
+from finesse.cmatrix cimport CCSMatrix, SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
@@ -251,6 +251,7 @@ cdef class MatrixSystemSolver:
             raise Exception("Submatrices already assigned")
 
         self._submatrices  = {}
+        self._diagonals = {}
         self.connections  = {}
 
         from finesse.components import FrequencyGenerator, Space
@@ -263,9 +264,10 @@ cdef class MatrixSystemSolver:
 
             for freq in range(Nsm):
                 fidx = self.findex(n, freq)  # Get index for this submatrix
-                self._M.declare_equations(
+                diagonal = self._M.declare_equations(
                     Neq, fidx, f"I,node={n},f={freq},fidx={fidx},Neq={Neq}"
                 )
+                self._diagonals[fidx] = diagonal
 
         id_owner = -1
         # for everything that needs to fill the matrix...
@@ -368,12 +370,15 @@ cdef class MatrixSystemSolver:
                         setattr(ws_conn, name, np.empty(Nfi, dtype=object))
                         dim = 1
                 else:
-                    #print("DEFINED")
+                    #print("DEFINED", name, ws_conn)
                     # If a specialist object already exists lets probe it's shape
                     # as that will describe what can actually be coupled or not
-                    dim = getattr(ws_conn, name).dimensions
+                    dim = getattr(ws_conn, name).ndim
 
                 # keep references for the matrices for each connection
+                _conn = getattr(ws_conn, name)
+                if not isinstance(_conn, (SubCCSView1DArray, SubCCSView2DArray, np.ndarray)):
+                    raise ValueError(f"{ws_conn}.{name} should be a SubCCSView1DArray, SubCCSView2DArray, or np.ndarray not {type(_conn)}")
                 self.connections[nio] = getattr(ws_conn, name)
 
                 # Loop over all the frequencies we can couple between and add
@@ -636,7 +641,7 @@ cdef class MatrixSystemSolver:
                 elif fill_list.infos[i].fn_py:
                     (<object>fill_list.infos[i].fn_py).__call__(ws)
 
-    cdef refill(self):
+    cpdef refill(self):
         cdef Py_ssize_t i, j
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo cmsinfo
@@ -705,6 +710,15 @@ cdef class MatrixSystemSolver:
         specfics of the solving technique.
         """
         raise NotImplementedError()
+
+    cdef destruct(self):
+        """This is called when finishing and unbuilding the simulation.
+
+        Classes that override this call should mindful of what this method is doing
+        to and call it.
+        """
+        self._M = None
+        self.workspaces.clear_workspaces()
 
     cdef initial_run(self):
         """Once a solver has been constructed it will most likely need to be initially
@@ -948,7 +962,7 @@ cdef class CarrierSignalMatrixSimulation:
         )
         self.compute_signals = self.model.fsig.f.value is not None
         self.is_modal = self.model.is_modal
-        self.initialise_model_data()
+        self.initialise_model_settings()
         self.initialise_sim_config_data()
 
         # First we sort out the two matrix simulations as required by the model
@@ -956,13 +970,13 @@ cdef class CarrierSignalMatrixSimulation:
         onodes = self.model.optical_nodes
 
         if self.do_matrix_solving:
-            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_data.num_HOMs, False, self.model.force_refill)
+            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_settings.num_HOMs, False, self.model.force_refill)
 
             if self.compute_signals:
                 nodes = onodes.copy()
                 nodes.extend(self.model.get_active_elec_mech_nodes())
                 sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_data.num_HOMs, True, self.model.force_refill)
+                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_settings.num_HOMs, True, self.model.force_refill)
                 self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
@@ -1007,7 +1021,11 @@ cdef class CarrierSignalMatrixSimulation:
         self.setup_output_workspaces()
 
     def unbuild(self):
-        pass
+        if self.carrier is not None:
+            self.carrier.destruct()
+        if self.signal is not None:
+            self.signal.destruct()
+
         # self._unbuild()
         # self._clear_workspace()
 
@@ -1230,7 +1248,8 @@ cdef class CarrierSignalMatrixSimulation:
         if not order:
             warn(
                 "Cannot build a contingent trace forest as the simulation "
-                "is in a regime with no stable cavities nor Gauss objects."
+                "is in a regime with no stable cavities nor Gauss objects.",
+                CavityUnstableWarning
             )
             return None
 
@@ -1480,20 +1499,20 @@ cdef class CarrierSignalMatrixSimulation:
 
         return True
 
-    cpdef run_signal(self):
+    cpdef run_signal(self, solve_noises=True):
         """Runs the signal matrix solver for the current state. This function should assume that
         a call to the `run_carrier` method has preceeded it. Many modal and parameter updates
         should happen in there already, so do not need to be repeated here.
         """
         cdef:
             frequency_info_t freq
-        self.model_data.fsig = self.model.fsig.f.value
+        self.model_settings.fsig = self.model.fsig.f.value
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
 
             # Then ask components for their noise contributions
-            if self.signal.noise_sources:
+            if solve_noises and self.signal.noise_sources:
                 self.signal.fill_noise_inputs()
                 self.signal.solve_noises()
 
@@ -1538,7 +1557,7 @@ cdef class CarrierSignalMatrixSimulation:
     def __exit__(self, type_, value, traceback):
         self.unbuild()
 
-    cdef void update_all_parameter_values(self):
+    cpdef update_all_parameter_values(self):
         """Loops through all workspaces to update the C structs so they
         represent the current model element parameter values.
         """
@@ -1617,8 +1636,8 @@ cdef class CarrierSignalMatrixSimulation:
                 qx, qy = self.initial_trace_sol[n]
                 nr = qx.nr
                 self.trace[i] = NodeBeamParam(
-                    beam_param(qx.q, nr, self.model_data.lambda0),
-                    beam_param(qy.q, nr, self.model_data.lambda0),
+                    beam_param(qx.q, nr, self.model_settings.lambda0),
+                    beam_param(qy.q, nr, self.model_settings.lambda0),
                     n in self.nodes_with_changing_q
                 )
 
@@ -1654,31 +1673,17 @@ cdef class CarrierSignalMatrixSimulation:
             # just make an empty TraceForest
             self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
 
-    cdef initialise_model_data(self):
-        self.model_data = ModelData()
-        self.model_data.EPSILON0_C = self.model._EPSILON0_C
-        self.model_data.UNIT_VACUUM = self.model._UNIT_VACUUM
-        self.model_data.lambda0 = self.model.lambda0
-        self.model_data.f0 = C_LIGHT / self.model_data.lambda0
-        self.model_data.k0 = 2.0 * PI / self.model_data.lambda0
-        self.model_data.homs_view = self.model.homs
-        self.model_data.homs_ptr = <int*>&self.model_data.homs_view[0, 0]
-        self.model_data.maxtem = np.max(self.model.homs[:, 0] + self.model.homs[:, 1])
-        self.model_data.max_n = np.max(self.model.homs[:,0])
-        self.model_data.max_m = np.max(self.model.homs[:,1])
-        self.model_data.num_HOMs = len(self.model.homs)
-        self.model_data.x_scale = self.model._x_scale
+    cdef initialise_model_settings(self):
+        self.model_settings = self.model._settings
+
         if self.model.fsig.f.value is None:
-            self.model_data.fsig = 0
+            self.model_settings.fsig = 0
         else:
-            self.model_data.fsig = self.model.fsig.f.value
-        self.model_data.zero_K00 = self.model.phase_config.ZERO_K00
-        self.model_data.zero_tem00_gouy = self.model.phase_config.ZERO_TEM00_GOUY
-        self.model_data.v2_transmission_phase = self.model.phase_config.V2_TRANSMISSION_PHASE
+            self.model_settings.fsig = self.model.fsig.f.value
 
     cdef initialise_sim_config_data(self):
         # Nominal number of threads will be Nhoms / 10
-        self.config_data.nthreads_homs = determine_nthreads_even(self.model_data.num_HOMs, 10)
+        self.config_data.nthreads_homs = determine_nthreads_even(self.model_settings.num_HOMs, 10)
 
         LOGGER.info("Using %d threads for HOM parallel loops.", self.config_data.nthreads_homs)
 
@@ -1955,6 +1960,14 @@ cdef class MatrixSystemWorkspaces:
             raise MemoryError()
         for i in range(self.num_to_noise_input_refill):
             self.ptr_to_noise_input_refill[i] = <PyObject*>self.to_noise_input_refill[i]
+
+    def clear_workspaces(self):
+        self.to_initial_fill.clear()
+        self.to_refill.clear()
+        self.to_rhs_refill.clear()
+        self.to_noise_refill.clear()
+        self.to_noise_input_refill.clear()
+        self.noise_detectors.clear()
 
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)

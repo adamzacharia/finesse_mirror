@@ -6,7 +6,7 @@ from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.symbols import Symbol
@@ -103,7 +103,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.phase_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
             self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
 
-        self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
+        self.couplings = <complex_t*> calloc(sim.model_settings.num_HOMs, sizeof(complex_t))
         self.sym_abcd_B = NULL
 
     def __dealloc__(self):
@@ -178,10 +178,10 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *conns = <space_optical_connections*>&ws.sco.opt_ptrs
-        double f0 = ws.sim.model_data.f0
+        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
         double f_car
         double fs
         double phi
@@ -208,8 +208,8 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         space_fill_optical_2_optical(
             conns, ws, freq, pre_factor,
             gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
+            ws.sim.model_settings.phase_config.zero_tem00_gouy,
+            ws.sim.model_settings.homs_view
         )
 
 @cython.boundscheck(False)
@@ -261,10 +261,10 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
         space_signal_connections *sconns = <space_signal_connections*>&ws.scs.sig_ptrs
-        double f0 = ws.sim.model_data.f0
+        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
         double f_car
         double fs
         double phi
@@ -289,8 +289,8 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         space_fill_optical_2_optical(
             oconns, ws, &frequencies[i], pre_factor,
             gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
+            ws.sim.model_settings.phase_config.zero_tem00_gouy,
+            ws.sim.model_settings.homs_view
         )
 
     if ws.strain_signal_enabled:
@@ -415,10 +415,10 @@ cdef void strain_signal_fill(
     # Charlotte Bond, Daniel Brown and Andreas Freise
     # LIGO DCC: T1300190
     # https://arxiv.org/pdf/1306.6752.pdf
-    w_g = 2 * PI * ws.sim.model_data.fsig  # GW frequency [rad/s]
+    w_g = 2 * PI * ws.sim.model_settings.fsig  # GW frequency [rad/s]
     # What isn't really noted in the document is signals around multiple carrier
     # fields, but this is really just a scaling of w0
-    w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
+    w_0 = 2 * PI * (ws.sim.model_settings.f0 + freq.f_car[0])
     # 1/2 factor from Eq.7
     m_g = - 0.5 * w_0/w_g * sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
     phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15

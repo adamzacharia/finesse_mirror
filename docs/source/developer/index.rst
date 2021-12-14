@@ -12,4 +12,5 @@ Developer guide
     extensions
     code_style
     testing/index
+    ci
     debugging

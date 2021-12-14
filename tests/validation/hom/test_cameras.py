@@ -2,7 +2,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 from finesse.detectors import camera
 from finesse.gaussian import HGMode
 
@@ -44,7 +44,7 @@ def test_pixel_tem00_circ(fp_cavity_model: Model, ltype, x, y, w0_scaled):
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
@@ -103,7 +103,7 @@ def test_scanline_tem00_circ(
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
@@ -142,7 +142,7 @@ def test_image_tem00_circ(fp_cavity_model: Model, ltype, w0_scaled):
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)

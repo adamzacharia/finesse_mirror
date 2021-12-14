@@ -2,7 +2,7 @@ from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
 from finesse.tracing.tree cimport TraceTree
 from finesse.tracing.forest cimport TraceForest
-from finesse.simulations.base cimport ModelData, NodeBeamParam, SimConfigData
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -52,6 +52,7 @@ cdef class MatrixSystemSolver:
         readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices
+        readonly dict _diagonals
         readonly dict _noise_submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
@@ -74,7 +75,7 @@ cdef class MatrixSystemSolver:
     cpdef setup_nodes(self, list nodes)
     cpdef clear_rhs(self)
     cdef initial_fill(self)
-    cdef refill(self)
+    cpdef refill(self)
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
     cdef refactor(self)
@@ -82,6 +83,7 @@ cdef class MatrixSystemSolver:
     cdef solve(self)
     cdef solve_noises(self)
     cdef construct(self)
+    cdef destruct(self)
     cdef initial_run(self)
     cpdef run(self)
 
@@ -164,12 +166,12 @@ cdef class CarrierSignalMatrixSimulation:
 
         # List of workspaces for components which scatter modes
         list to_scatter_matrix_compute
-        readonly ModelData model_data
+        readonly ModelSettings model_settings
         object __weakref__
 
         SimConfigData config_data
 
-    cdef initialise_model_data(self)
+    cdef initialise_model_settings(self)
     cdef initialise_sim_config_data(self)
 
     cpdef initialise_workspaces(self)
@@ -177,7 +179,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_noise_sources(self)
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
-    cdef void update_all_parameter_values(self)
+    cpdef update_all_parameter_values(self)
     cpdef update_map_data(self)
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
@@ -185,7 +187,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef modal_update(self)
 
     cpdef run_carrier(self)
-    cpdef run_signal(self)
+    cpdef run_signal(self, solve_noises=?)
 
     # Methods to construct the changing TraceForest for the simulation
     cdef void _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)

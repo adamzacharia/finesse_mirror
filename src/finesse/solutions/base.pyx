@@ -16,6 +16,7 @@ import numpy as np
 from finesse.tree cimport TreeNode
 from finesse.solutions.array import ArraySolutionSet
 from finesse.solutions.array import ArraySolution
+from finesse.exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +35,8 @@ cdef class ParameterChangingTreeNode(TreeNode):
 
 
 class SolutionSet(Set):
-    """A SolutionSet is a collection of solution objects that have been generated
+    """
+    A SolutionSet is a collection of solution objects that have been generated
     from running a model. When nested analyses have been used then you must then
     extract each of the nested solutions. The SolutionSet object makes this easier
     by collecting a variety of Solutions together so you can select common nested
@@ -43,52 +45,60 @@ class SolutionSet(Set):
     Take some overly simplistic example here where we have swept some variable
     and performed some other analysis at each step.
 
-    import finesse
-    model = finesse.Model()
-    model.parse('''
-    l l1 P=1
-    pd P l1.p1.o
-    xaxis(l1.P, lin, 0, 1, 2,
-        pre_step=series(
-            minimize(P, l1.P)
-        )
-    )
-    ''')
-
-    sol = model.run()
-    print(sol)
-    >>> - Solution Tree
-        ● xaxis - ArraySolution
-        ╰──○ pre_step
-           ├──○ series
-           │  ╰──○ minimize - OptimizeSolution
-           ├──○ series
-           │  ╰──○ minimize - OptimizeSolution
-           ╰──○ series
-               ╰──○ minimize - OptimizeSolution
+    >>> import finesse
+    >>> model = finesse.Model()
+    >>> model.parse('''
+    ... l l1 P=1
+    ... pd P l1.p1.o
+    ... xaxis(l1.P, lin, 0, 1, 2,
+    ...     pre_step=series(
+    ...         minimize(P, l1.P)
+    ...     )
+    ... )
+    ... ''')
+    >>>
+    >>> sol = model.run()
+    >>> print(sol)
+    - Solution Tree
+    ● xaxis - ArraySolution
+    ╰──○ pre_step
+       ├──○ series
+       │  ╰──○ minimize - OptimizeSolution
+       ├──○ series
+       │  ╰──○ minimize - OptimizeSolution
+       ╰──○ series
+           ╰──○ minimize - OptimizeSolution
 
     Here we have an optimisation solution buried in the ``pre_step`` events of the
     axis. We can get them all by simply calling:
 
-    sol['pre_step', 'series', 'minimize']
-    >>> <finesse.solutions.base.SolutionSet at 0x10d8ed340>
+    >>> sol['pre_step', 'series', 'minimize']
+    <finesse.solutions.base.SolutionSet object at ...>
 
-    We can select a common attribute from these solutions by just acting on the
-    SolutionSet, the attribute request is evaluated on each Solution present in
-    the set and returned:
+    You can see which solutions you have selected using:
 
-    sol['pre_step', 'series', 'minimize'].solution
-    >>> ( final_simplex: (array([[0.00e+00],
+    >>> sol['pre_step', 'series', 'minimize'].solutions
+    [<OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>,
+     <OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>,
+     <OptimizeSolution of series/xaxis/pre_step/series/minimize @ ... children=0>]
+
+    We can select a common attribute from these similar solutions by just acting
+    on the SolutionSet, the attribute request is evaluated on each Solution present in
+    the set and returned. For example, we can get the `result` attribute from each
+    `OptimisationSolution` using:
+
+    >>> print(sol['pre_step', 'series', 'minimize'].result)
+    [ final_simplex: (array([[0.00e+00],
             [6.25e-05]]), array([0.00e+00, 6.25e-05]))
                 fun: 0.0
             message: 'Optimization terminated successfully.'
-            nfev: 6
+               nfev: 6
                 nit: 3
-            status: 0
+             status: 0
             success: True
-                x: array([0.]),
-            ...
-         )
+                  x: array([0.])
+      ...
+    ]
 
     The returned attribute request will be a numpy array of objects or numerical
     values. This means it is possible to easily extract an array of values from
@@ -98,7 +108,8 @@ class SolutionSet(Set):
     You can also slice the solution object, which will again returns a reduced
     SolutionSet:
 
-    sol['pre_step', 'series', 'minimize'][::2]
+    >>> sol['pre_step', 'series', 'minimize'][::2]
+    <finesse.solutions.base.SolutionSet object at ...>
 
     Each individual solution can be extracted using the `SolutionSet.solutions`
     attribute which returns a list of solution you can iterate over.
@@ -150,27 +161,30 @@ cdef class BaseSolution(ParameterChangingTreeNode):
         return self.draw_tree(fn_name, title="Solution Tree", show_max_children=3)
 
     def __getitem__(self, key):
-        if isinstance(key, (slice, int)):
-            return self.children[key]
-        elif isinstance(key, str) or not isinstance(key, Iterable):
-            rtn = tuple(child for child in self.children if child.name == str(key))
-            if len(rtn) == 1:
-                return rtn[0]
-            else:
-                # return specific set for certain solutions
-                if isinstance(rtn[0], ArraySolution):
-                    return ArraySolutionSet(rtn)
+        try:
+            if isinstance(key, (slice, int)):
+                return self.children[key]
+            elif isinstance(key, str) or not isinstance(key, Iterable):
+                rtn = tuple(child for child in self.children if child.name == str(key))
+                if len(rtn) == 1:
+                    return rtn[0]
                 else:
-                    return SolutionSet(rtn)
-        else:  # We're an iterable that isn't a string
-            if len(key) == 1:
-                return self[key[0]]
-            elif isinstance(key[0], slice):
-                raise NotImplementedError(
-                    "Solution indexing only supports slices at the end of a key"
-                )
-            else:
-                return self[key[0]][key[1:]]
+                    # return specific set for certain solutions
+                    if isinstance(rtn[0], ArraySolution):
+                        return ArraySolutionSet(rtn)
+                    else:
+                        return SolutionSet(rtn)
+            else:  # We're an iterable that isn't a string
+                if len(key) == 1:
+                    return self[key[0]]
+                elif isinstance(key[0], slice):
+                    raise NotImplementedError(
+                        "Solution indexing only supports slices at the end of a key"
+                    )
+                else:
+                    return self[key[0]][key[1:]]
+        except IndexError as ex:
+            raise FinesseException(f"Could not find an output `{key}` in the solution object {repr(self)}")
 
     def __repr__(self):
         return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"

@@ -2109,9 +2109,9 @@ class AstigmaticPropagationSolution(BaseSolution):
             "curvature": "Wavefront curvature [1/m]",
         }
         ylabel_diff_mappings = {
-            "beamsize": "$w_x - w_y$ [mm]",
-            "gouy": r"$\psi_x - \psi_y$ [deg]",
-            "curvature": "$S_x - S_y$ [1/m]",
+            "beamsize": r"$\mathrm{w}_\mathrm{x} - \mathrm{w}_\mathrm{y}$ [mm]",
+            "gouy": r"$\psi_\mathrm{x} - \psi_\mathrm{y}$ [deg]",
+            "curvature": r"$\mathrm{S}_\mathrm{x} - \mathrm{S}_\mathrm{y}$ [1/m]",
         }
         if ylims is None:
             ylims = {}

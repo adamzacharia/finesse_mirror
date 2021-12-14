@@ -1,6 +1,4 @@
-"""
-Motion amplitude and phase detector.
-"""
+"""Motion amplitude and phase detector."""
 
 import logging
 
@@ -14,11 +12,12 @@ LOGGER = logging.getLogger(__name__)
 
 class MotionDetectorWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_signal=True)
 
 
 class MotionDetector(Detector):
-    """Represents a motion detector which calculates the amplitude and phase of surface motion.
+    """Represents a motion detector which calculates the amplitude and phase of surface
+    motion.
 
     Parameters
     ----------
@@ -35,7 +34,10 @@ class MotionDetector(Detector):
     def _get_workspace(self, sim):
         def output_fn(ws):
             if ws.sim.signal:
-                return ws.sim.signal.get_out(self.node, 0, 0) * ws.sim.model._x_scale
+                return (
+                    ws.sim.signal.get_out(self.node, 0, 0)
+                    * ws.sim.model_settings.x_scale
+                )
 
         ws = MotionDetectorWorkspace(self, sim)
         ws.set_output_fn(output_fn)

@@ -15,17 +15,17 @@ def network_model_michelson():
         [
             Laser("L0"),
             Beamsplitter("BS"),
-            Mirror("IMX"),
-            Mirror("IMY"),
-            Mirror("EMX"),
-            Mirror("EMY"),
+            Mirror("IMX", Rc=-0.6),
+            Mirror("IMY", Rc=-0.6),
+            Mirror("EMX", Rc=0.6),
+            Mirror("EMY", Rc=0.6),
         ]
     )
-    model.connect(model.L0.p1, model.BS.p1)
-    model.connect(model.BS.p2, model.IMY.p1)
-    model.connect(model.IMY.p2, model.EMY.p1)
-    model.connect(model.BS.p3, model.IMX.p1)
-    model.connect(model.IMX.p2, model.EMX.p1)
+    model.connect(model.L0.p1, model.BS.p1, L=1)
+    model.connect(model.BS.p2, model.IMY.p1, L=1)
+    model.connect(model.IMY.p2, model.EMY.p1, L=1)
+    model.connect(model.BS.p3, model.IMX.p1, L=1)
+    model.connect(model.IMX.p2, model.EMX.p1, L=1)
 
     model.add(PowerDetector("refl", model.IMX.p1.o))
     model.add(Cavity("cav_x", model.IMX.p2.o, model.IMX.p2.i))
@@ -40,13 +40,19 @@ def network_model_sagnac():
     model = Model()
 
     model.add(
-        [Laser("L0"), Beamsplitter("BS"), Mirror("M1"), Mirror("M2"), Mirror("M3")]
+        [
+            Laser("L0"),
+            Beamsplitter("BS"),
+            Mirror("M1", Rc=-1.7),
+            Mirror("M2"),
+            Mirror("M3", Rc=1.7),
+        ]
     )
-    model.connect(model.L0.p1, model.BS.p1)
-    model.connect(model.BS.p2, model.M1.p1)
-    model.connect(model.M1.p2, model.M2.p1)
-    model.connect(model.M2.p2, model.M3.p1)
-    model.connect(model.M3.p2, model.BS.p3)
+    model.connect(model.L0.p1, model.BS.p1, L=1)
+    model.connect(model.BS.p2, model.M1.p1, L=1)
+    model.connect(model.M1.p2, model.M2.p1, L=1)
+    model.connect(model.M2.p2, model.M3.p1, L=1)
+    model.connect(model.M3.p2, model.BS.p3, L=1)
 
     model.add(PowerDetector("trns", model.BS.p4.o))
 

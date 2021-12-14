@@ -1,3 +1,4 @@
+import collections.abc
 import logging
 
 import numpy as np
@@ -334,56 +335,6 @@ class Plotter:
         self.interval = 50
         self.blit = True
 
-    def __get_detectors(self, detectors=None):
-        if detectors is None:
-            detectors = self.out.detectors
-            assert detectors is not None
-
-        elif isinstance(detectors, type) or (
-            hasattr(detectors, "__getitem__")
-            and all(isinstance(d, type) for d in detectors)
-        ):
-            if hasattr(detectors, "__getitem__"):
-                det_types = detectors
-            else:
-                det_types = [detectors]
-
-            detectors = list(filter(lambda x: type(x) in det_types, self.out.detectors))
-
-        elif isinstance(detectors, str) or isinstance(detectors, fd.Detector):
-            detectors = [detectors]
-
-        elif hasattr(detectors, "__getitem__") and all(
-            isinstance(d, (str, fd.Detector)) for d in detectors
-        ):
-            pass
-
-        else:
-            warn("Invalid 'detectors' argument passed to plotting.")
-            detectors = []
-
-        for i, detector in enumerate(detectors):
-            if isinstance(detector, str):
-                try:
-                    b = filter(lambda x: x.name == detector, self.out.detectors)
-                    element = tuple(b)[0]
-                except IndexError:
-                    element = None
-
-                msg = ""
-                if element is None:
-                    msg = "No object named %s found in the model."
-                if not isinstance(element, fd.Detector):
-                    msg = "Object %s is not a detector!"
-
-                if msg:
-                    warn(msg % (detector,))
-                    continue
-
-                detectors[i] = element
-
-        return detectors
-
     def __do_scaling_and_layout(self, figures):
         done = set()
         for figs_t in figures.values():
@@ -407,8 +358,8 @@ class Plotter:
 
                 done.add(fig)
 
-    @staticmethod
-    def parameter_axis_label(param, axis="x", ax=None):
+    def parameter_axis_label(self, param, axis="x", ax=None):
+        info = self.out.axis_info[param]
         if ax is not None:
             if axis == "x":
                 func = ax.set_xlabel
@@ -420,30 +371,30 @@ class Plotter:
             else:
                 func = Plotter.plt.ylabel
 
-        label = f"{param.component.name} {param.name}"
-        if param.units:
-            label += f" [{param.units}]"
+        label = f"{info['name']}"
+        if info["unit"]:
+            label += f" [{info['unit']}]"
 
         func(label)
 
-    @staticmethod
-    def output_axis_label(obj, ax=None):
+    def output_axis_label(self, obj, ax=None):
+        info = self.out.trace_info[obj]
         if ax is not None:
             func = ax.set_ylabel
         else:
             func = Plotter.plt.ylabel
 
-        if obj.label is None:
+        if info["label"] is None:
             label = ""
             warn(
-                f"Detector {repr(obj.name)} has no label, unable to set output "
+                f"Detector {repr(info['name'])} has no label, unable to set output "
                 f"axis label for this detector."
             )
 
-        label = f"{obj.label}"
+        label = f"{info['label']}"
 
-        if obj.unit:
-            label += f" [{obj.unit}]"
+        if info["unit"]:
+            label += f" [{info['unit']}]"
 
         func(label)
 
@@ -468,15 +419,15 @@ class Plotter:
         det_type = type(det)
 
         if isinstance(cmaps, dict):
-            if det.name in cmaps:
-                cmap = cmaps[det.name]
+            if det in cmaps:
+                cmap = cmaps[det]
             elif det_type in cmaps:
                 cmap = cmaps[det_type]
             else:
                 LOGGER.info(
                     "No entry for %s or %s in specified cmap dictionary, "
                     "using default colormap",
-                    det.name,
+                    det,
                     det_type,
                 )
                 cmap = Plotter.plt.get_cmap()
@@ -511,8 +462,8 @@ class Plotter:
             color=color,
         )
 
-    @staticmethod
     def make_images(
+        self,
         fig,
         extent,
         z,
@@ -544,17 +495,21 @@ class Plotter:
             animated=True,
         )
         if cbar_label is None:
-            cbar_label = f"{det.label}"
-            if det.unit:
-                cbar_label += f" [{det.unit}]"
-            cbar_label += f" ({det.name})"
+            cbar_label = f"{self.out.trace_info[det]['label']}"
+            if self.out.trace_info[det]["unit"]:
+                cbar_label += f" [{self.out.trace_info[det]['unit']}]"
+            cbar_label += f" ({det})"
 
         add_colorbar(initial_im, label=cbar_label)
 
         def form_txt(idx):
-            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+            cname = self.out.axis_info[p]["component"]
+            name = self.out.axis_info[p]["name"]
+            return f"{cname} {name} = {x[idx]:.3g}"
 
-        txt_handle = Plotter.make_text_handle(form_txt, p.units, x=0.8, y=0.9, fig=fig)
+        txt_handle = Plotter.make_text_handle(
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, fig=fig
+        )
 
         images = [[initial_im, txt_handle]]
         for i in np.arange(1, x.size):
@@ -573,7 +528,7 @@ class Plotter:
             )
             txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -584,8 +539,8 @@ class Plotter:
 
         return images
 
-    @staticmethod
     def make_amp_phase_images(
+        self,
         ax1,
         ax2,
         extent,
@@ -620,9 +575,7 @@ class Plotter:
             aspect=aspect,
             animated=True,
         )
-        add_colorbar(
-            initial_amp_im, label=r"Amplitude [$\sqrt{{W}}$" + f" ({det.name})"
-        )
+        add_colorbar(initial_amp_im, label=r"Amplitude [$\sqrt{{W}}$" + f" ({det})")
 
         initial_phase_im = ax2.imshow(
             z20,
@@ -633,17 +586,19 @@ class Plotter:
         )
         add_colorbar(
             initial_phase_im,
-            label=f"Phase [{'deg' if degrees else 'rad'}] ({det.name})",
+            label=f"Phase [{'deg' if degrees else 'rad'}] ({det})",
         )
 
         def form_txt(idx):
-            return f"{p.component.name} {p.name} = {x[idx]:.3g}"
+            cname = self.out.axis_info[p]["component"]
+            name = self.out.axis_info[p]["name"]
+            return f"{cname} {name} = {x[idx]:.3g}"
 
         amp_txt_handle = Plotter.make_text_handle(
-            form_txt, p.units, x=0.8, y=0.9, ax=ax1
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, ax=ax1
         )
         phase_txt_handle = Plotter.make_text_handle(
-            form_txt, p.units, x=0.8, y=0.9, ax=ax2
+            form_txt, self.out.axis_info[p]["unit"], x=0.8, y=0.9, ax=ax2
         )
 
         images = [[initial_amp_im, initial_phase_im, amp_txt_handle, phase_txt_handle]]
@@ -674,7 +629,7 @@ class Plotter:
 
             amp_txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -683,7 +638,7 @@ class Plotter:
 
             phase_txt_handle = Plotter.make_text_handle(
                 form_txt,
-                p.units,
+                self.out.axis_info[p]["unit"],
                 x=0.8,
                 y=0.9,
                 index=i,
@@ -699,7 +654,7 @@ class Plotter:
         if not hasattr(dets, "__getitem__"):
             dets = [dets]
 
-        figures.update(dict.fromkeys([det.name for det in dets], fig))
+        figures.update(dict.fromkeys(dets, fig))
 
     def __handle_beam_property_plotting(
         self, bp_detector_map, cmaps, figures, animations, logx, logy, log, degrees
@@ -794,7 +749,7 @@ class Plotter:
         mag_and_phase = (
             allfigs is None
             and issubclass(det_type, fd.Detector)
-            and any(det.dtype == np.complex128 for det in dets)
+            and any(self.out.trace_info[det]["dtype"] == np.complex128 for det in dets)
         )
         if mag_and_phase:
             mag_ax = fig.add_subplot(211)
@@ -809,22 +764,22 @@ class Plotter:
 
             if mag_and_phase:
                 amplitude = np.abs(data)
-                plot_func(self.out.x1, amplitude, label=det.name + " (abs)")
+                plot_func(self.out.x1, amplitude, label=det + " (abs)")
                 mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$]")
                 mag_ax.legend()
 
                 phase = np.angle(data, degrees)
 
-                phase_ax.plot(self.out.x1, phase, label=det.name + " (phase)")
+                phase_ax.plot(self.out.x1, phase, label=det + " (phase)")
                 phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
             else:
-                plot_func(self.out.x1, data, label=det.name)
+                plot_func(self.out.x1, data, label=det)
 
         if not mag_and_phase and dets:
-            Plotter.output_axis_label(dets[0])
+            self.output_axis_label(dets[0])
             Plotter.plt.legend()
 
-        Plotter.parameter_axis_label(self.out.p1)
+        self.parameter_axis_label(self.out.p1)
 
         figures[det_type] = fig
 
@@ -844,7 +799,7 @@ class Plotter:
             data = self.out[det].T
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            mag_and_phase = det.dtype == np.complex128
+            mag_and_phase = self.out.trace_info[det]["dtype"] == np.complex128
             if mag_and_phase:
                 mag_ax = fig.add_subplot(211)
                 phase_ax = fig.add_subplot(212)
@@ -862,9 +817,7 @@ class Plotter:
                     cmap=cmap,
                     aspect="auto",
                 )
-                add_colorbar(
-                    mag_im, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det.name})"
-                )
+                add_colorbar(mag_im, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det})")
 
                 phase = np.angle(data, degrees)
                 phase_im = phase_ax.imshow(
@@ -875,11 +828,11 @@ class Plotter:
                 )
                 add_colorbar(
                     phase_im,
-                    label=f"Phase [{'deg' if degrees else 'rad'}] ({det.name})",
+                    label=f"Phase [{'deg' if degrees else 'rad'}] ({det})",
                 )
                 for ax in (mag_ax, phase_ax):
-                    Plotter.parameter_axis_label(self.out.p1, ax=ax)
-                    Plotter.parameter_axis_label(self.out.p2, axis="y", ax=ax)
+                    self.parameter_axis_label(self.out.p1, ax=ax)
+                    self.parameter_axis_label(self.out.p2, axis="y", ax=ax)
 
             else:
                 norm = None
@@ -893,10 +846,13 @@ class Plotter:
                     cmap=cmap,
                     aspect="auto",
                 )
-                add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
+                add_colorbar(
+                    im,
+                    label=f"{self.out.trace_info[det]['label']} [{self.out.trace_info[det]['unit']}] ({det})",
+                )
 
-                Plotter.parameter_axis_label(self.out.p1)
-                Plotter.parameter_axis_label(self.out.p2, axis="y")
+                self.parameter_axis_label(self.out.p1)
+                self.parameter_axis_label(self.out.p2, axis="y")
 
             if det_type in figures:
                 figures[det_type].append(fig)
@@ -929,7 +885,7 @@ class Plotter:
             data = self.out[det]
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            mag_and_phase = det.dtype == np.complex128
+            mag_and_phase = self.out.trace_info[det]["dtype"] == np.complex128
             if mag_and_phase:
                 mag_ax = fig.add_subplot(211)
                 phase_ax = fig.add_subplot(212)
@@ -937,7 +893,7 @@ class Plotter:
                 amplitude = np.abs(data)
                 phase = np.angle(data, degrees)
 
-                images = Plotter.make_amp_phase_images(
+                images = self.make_amp_phase_images(
                     mag_ax,
                     phase_ax,
                     extent,
@@ -952,10 +908,10 @@ class Plotter:
                 )
 
                 for ax in (mag_ax, phase_ax):
-                    Plotter.parameter_axis_label(self.out.p1, ax=ax)
-                    Plotter.parameter_axis_label(self.out.p2, axis="y", ax=ax)
+                    self.parameter_axis_label(self.out.p1, ax=ax)
+                    self.parameter_axis_label(self.out.p2, axis="y", ax=ax)
             else:
-                images = Plotter.make_images(
+                images = self.make_images(
                     fig,
                     extent,
                     data,
@@ -966,10 +922,10 @@ class Plotter:
                     transpose=True,
                 )
 
-                Plotter.parameter_axis_label(self.out.p1)
-                Plotter.parameter_axis_label(self.out.p2, axis="y")
+                self.parameter_axis_label(self.out.p1)
+                self.parameter_axis_label(self.out.p2, axis="y")
 
-            animations[det.name] = Plotter.animation.ArtistAnimation(
+            animations[det] = Plotter.animation.ArtistAnimation(
                 fig,
                 images,
                 interval=self.interval,
@@ -1000,13 +956,16 @@ class Plotter:
             norm = None
             if log:
                 norm = Plotter.colors.LogNorm(data.min(), data.max())
-            w0_scaled = det.w0_scaled
+            w0_scaled = self.out.trace_info[det]["w0_scaled"]
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [*det.xlim, *det.ylim]
+            extent = [
+                *self.out.trace_info[det]["xlim"],
+                *self.out.trace_info[det]["ylim"],
+            ]
 
-            cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det.name})"
+            cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det})"
 
             if not self.out.axes:  # single image
                 im = Plotter.plt.imshow(
@@ -1019,7 +978,7 @@ class Plotter:
                 add_colorbar(im, label=cb_label)
 
             else:
-                images = Plotter.make_images(
+                images = self.make_images(
                     fig,
                     extent,
                     data,
@@ -1032,7 +991,7 @@ class Plotter:
                     transpose=True,
                 )
 
-                animations[det.name] = Plotter.animation.ArtistAnimation(
+                animations[det] = Plotter.animation.ArtistAnimation(
                     fig,
                     images,
                     interval=self.interval,
@@ -1041,8 +1000,8 @@ class Plotter:
                     blit=self.blit,
                 )
 
-            Plotter.plt.xlabel("$x$ " + "[$w_0$]" if w0_scaled else "[m]")
-            Plotter.plt.ylabel("$y$ " + "[$w_0$]" if w0_scaled else "[m]")
+            Plotter.plt.xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+            Plotter.plt.ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
 
             if fd.CCD in figures:
                 figures[fd.CCD].append(fig)
@@ -1063,11 +1022,14 @@ class Plotter:
             norm = None
             if log:
                 norm = Plotter.colors.LogNorm(data.min(), data.max())
-            w0_scaled = det.w0_scaled
+            w0_scaled = self.out.trace_info[det]["w0_scaled"]
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [*det.xlim, *det.ylim]
+            extent = [
+                *self.out.trace_info[det]["xlim"],
+                *self.out.trace_info[det]["ylim"],
+            ]
 
             mag_ax = fig.add_subplot(211)
             phase_ax = fig.add_subplot(212)
@@ -1082,7 +1044,7 @@ class Plotter:
                     cmap=cmap,
                     aspect="equal",
                 )
-                add_colorbar(mag_im, label=det.name + r" Amplitude [$\sqrt{W}$ px]")
+                add_colorbar(mag_im, label=det + r" Amplitude [$\sqrt{W}$ px]")
 
                 phase_im = phase_ax.imshow(
                     phase.T,
@@ -1091,11 +1053,11 @@ class Plotter:
                     aspect="equal",
                 )
                 add_colorbar(
-                    phase_im, label=det.name + f" Phase [{'deg' if degrees else 'rad'}]"
+                    phase_im, label=det + f" Phase [{'deg' if degrees else 'rad'}]"
                 )
 
             else:
-                images = Plotter.make_amp_phase_images(
+                images = self.make_amp_phase_images(
                     mag_ax,
                     phase_ax,
                     extent,
@@ -1110,7 +1072,7 @@ class Plotter:
                     transpose=True,
                 )
 
-                animations[det.name] = Plotter.animation.ArtistAnimation(
+                animations[det] = Plotter.animation.ArtistAnimation(
                     fig,
                     images,
                     interval=self.interval,
@@ -1120,8 +1082,8 @@ class Plotter:
                 )
 
             for ax in (mag_ax, phase_ax):
-                ax.set_xlabel("$x$ " + "[$w_0$]" if w0_scaled else "[m]")
-                ax.set_ylabel("$y$ " + "[$w_0$]" if w0_scaled else "[m]")
+                ax.set_xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+                ax.set_ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
 
             if fd.FieldCamera in figures:
                 figures[fd.FieldCamera].append(fig)
@@ -1150,16 +1112,16 @@ class Plotter:
                 fig = Plotter.plt.figure()
 
             data = self.out[det]
-            if det.direction == "x":
-                x = det.xdata
+            if self.out.trace_info[det]["direction"] == "x":
+                x = self.out.trace_info[det]["xdata"]
             else:
-                x = det.ydata
-            w0_scaled = det.w0_scaled
+                x = self.out.trace_info[det]["ydata"]
+            w0_scaled = self.out.trace_info[det]["w0_scaled"]
 
             if not self.out.axes:
                 plot_func = Plotter.choose_plot_func(log, log)
 
-                plot_func(x, data, label=det.name)
+                plot_func(x, data, label=det)
             else:
                 extent = [x.min(), x.max(), self.out.x1.min(), self.out.x1.max()]
 
@@ -1175,9 +1137,12 @@ class Plotter:
                         cmap=cmap,
                         aspect="auto",
                     )
-                    add_colorbar(im, label=f"{det.label} [{det.unit}] ({det.name})")
+                    add_colorbar(
+                        im,
+                        label=f"{self.out.trace_info[det]['label']} [{self.out.trace_info[det]['unit']}] ({det})",
+                    )
                 else:
-                    images = Plotter.make_images(
+                    images = self.make_images(
                         fig,
                         extent,
                         data,
@@ -1188,7 +1153,7 @@ class Plotter:
                         transpose=True,
                     )
 
-                    animations[det.name] = Plotter.animation.ArtistAnimation(
+                    animations[det] = Plotter.animation.ArtistAnimation(
                         fig,
                         images,
                         interval=self.interval,
@@ -1197,7 +1162,7 @@ class Plotter:
                         blit=self.blit,
                     )
 
-                Plotter.parameter_axis_label(self.out.p1, axis="y")
+                self.parameter_axis_label(self.out.p1, axis="y")
 
                 if fd.FieldScanLine in figures:
                     figures[fd.FieldScanLine].append(fig)
@@ -1207,11 +1172,15 @@ class Plotter:
                 Plotter._set_fig_at_detname(figures, det, fig)
 
             Plotter.plt.xlabel(
-                f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]"
+                r"$\mathrm{"
+                + self.out.trace_info[det]["direction"]
+                + r"}$ [$\mathrm{w}_0$]"
+                if w0_scaled
+                else "[m]"
             )
 
         if not self.out.axes:
-            Plotter.output_axis_label(dets[0])
+            self.output_axis_label(dets[0])
             Plotter.plt.legend()
 
             figures[fd.FieldScanLine] = fig
@@ -1240,11 +1209,11 @@ class Plotter:
             mag_ax = fig.add_subplot(211)
             phase_ax = fig.add_subplot(212)
 
-            if det.direction == "x":
-                x = det.xdata
+            if self.out.trace_info[det]["direction"] == "x":
+                x = self.out.trace_info[det]["xdata"]
             else:
-                x = det.ydata
-            w0_scaled = det.w0_scaled
+                x = self.out.trace_info[det]["ydata"]
+            w0_scaled = self.out.trace_info[det]["w0_scaled"]
 
             amplitude = np.abs(self.out[det])
             phase = np.angle(self.out[det], degrees)
@@ -1252,11 +1221,11 @@ class Plotter:
             if not self.out.axes:
                 plot_func = Plotter.choose_plot_func(log, log, mag_ax)
 
-                plot_func(x, amplitude, label=det.name)
+                plot_func(x, amplitude, label=det)
                 mag_ax.set_ylabel(r"Amplitude [$\sqrt{W}$ px]")
                 mag_ax.legend()
 
-                phase_ax.plot(x, phase, label=det.name)
+                phase_ax.plot(x, phase, label=det)
                 phase_ax.set_ylabel(f"Phase [{'deg' if degrees else 'rad'}]")
                 phase_ax.legend()
             else:
@@ -1287,7 +1256,7 @@ class Plotter:
                     )
 
                 else:
-                    images = Plotter.make_amp_phase_images(
+                    images = self.make_amp_phase_images(
                         mag_ax,
                         phase_ax,
                         extent,
@@ -1302,7 +1271,7 @@ class Plotter:
                         transpose=True,
                     )
 
-                    animations[det.name] = Plotter.animation.ArtistAnimation(
+                    animations[det] = Plotter.animation.ArtistAnimation(
                         fig,
                         images,
                         interval=self.interval,
@@ -1312,7 +1281,7 @@ class Plotter:
                     )
 
                 for ax in (mag_ax, phase_ax):
-                    Plotter.parameter_axis_label(self.out.p1, axis="y", ax=ax)
+                    self.parameter_axis_label(self.out.p1, axis="y", ax=ax)
 
                 if fd.FieldScanLine in figures:
                     figures[fd.FieldScanLine].append(fig)
@@ -1322,7 +1291,14 @@ class Plotter:
                 Plotter._set_fig_at_detname(figures, det, fig)
 
             for ax in (mag_ax, phase_ax):
-                ax.set_xlabel(f"${det.direction}$ " + "[$w_0$]" if w0_scaled else "[m]")
+                ax.set_xlabel(
+                    r"$\mathrm{"
+                    + self.out.trace_info[det]["direction"]
+                    + r"}$ "
+                    + r"[$\mathrm{w}_0$]"
+                    if w0_scaled
+                    else "[m]"
+                )
 
         if not self.out.axes:
             figures[fd.FieldScanLine] = fig
@@ -1330,7 +1306,7 @@ class Plotter:
 
     def plot(
         self,
-        detectors=None,
+        *detectors,
         log=False,
         logx=None,
         logy=None,
@@ -1438,36 +1414,51 @@ class Plotter:
         animations : dict
             A dictionary of `detector.name : animation` mappings.
         """
+        # handle case where detectors are given as some iterable list/tuple
+        if (
+            len(detectors) == 1
+            and isinstance(detectors[0], collections.abc.Iterable)
+            and not isinstance(detectors[0], str)
+        ):
+            detectors = detectors[0]
+
         if logx is None:
             logx = log
         if logy is None:
             logy = log
-        detectors = self.__get_detectors(detectors)
+
+        # Convert from any objects to names
+        if len(detectors) == 0:
+            detectors = self.out.detectors
+        else:
+            detectors = tuple(x if isinstance(x, str) else x.name for x in detectors)
 
         detector_type_map = {}
         bp_detector_map = {}
         cp_detector_map = {}
 
-        for detector in detectors:
-            if isinstance(detector, fd.BeamPropertyDetector):
-                if detector.detecting in bp_detector_map:
-                    bp_detector_map[detector.detecting].append(detector)
+        plot_infos = tuple(self.out.trace_info[det] for det in detectors)
+
+        for info in plot_infos:
+            if info["detector_type"] is fd.BeamPropertyDetector:
+                if info["detecting"] in bp_detector_map:
+                    bp_detector_map[info["detecting"]].append(info["name"])
                 else:
-                    bp_detector_map[detector.detecting] = [detector]
-            elif isinstance(detector, fd.CavityPropertyDetector):
-                if detector.detecting in cp_detector_map:
-                    cp_detector_map[detector.detecting].append(detector)
+                    bp_detector_map[info["detecting"]] = [info["name"]]
+            elif info["detector_type"] is fd.CavityPropertyDetector:
+                if info["detecting"] in cp_detector_map:
+                    cp_detector_map[info["detecting"]].append(info["name"])
                 else:
-                    cp_detector_map[detector.detecting] = [detector]
+                    cp_detector_map[info["detecting"]] = [info["name"]]
             else:
                 if separate:
-                    key = type(detector)
+                    key = info["detector_type"]
                 else:
                     key = type(fd.Detector)
                 if key in detector_type_map:
-                    detector_type_map[key].append(detector)
+                    detector_type_map[key].append(info["name"])
                 else:
-                    detector_type_map[key] = [detector]
+                    detector_type_map[key] = [info["name"]]
 
         if cmap is None:
             cmap = Plotter.plt.get_cmap()

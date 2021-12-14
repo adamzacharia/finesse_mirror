@@ -72,15 +72,15 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.PIj_2 = PI*0.5j
         # indexes for beam tracing
         self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_data.homs_view)
-        self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_data.homs_view)
-        self.hom_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
-        self.phase_vector = np.zeros(sim.model_data.num_HOMs, dtype=complex)
+        self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_settings.homs_view)
+        self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_settings.homs_view)
+        self.hom_vector = np.zeros(sim.model_settings.num_HOMs, dtype=complex)
+        self.phase_vector = np.zeros(sim.model_settings.num_HOMs, dtype=complex)
 
 
 cdef complex_t laser_scalar(LaserWorkspace ws):
     """Scalar value for laser output"""
-    return sqrt(2 * ws.cvalues.P / ws.sim.model_data.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
+    return sqrt(2 * ws.cvalues.P / ws.sim.model_settings.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
 
 
 cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
@@ -88,7 +88,7 @@ cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
     cdef Py_ssize_t i
 
     if ws.sim.is_modal:
-        for i in range(ws.sim.model_data.num_HOMs):
+        for i in range(ws.sim.model_settings.num_HOMs):
             ws.hom_vector[i] = E * ws.power_coeffs[i] * ws.phase_vector[i]
     else:
         ws.hom_vector[0] = E # planewave
@@ -136,7 +136,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
         )
     else:
         fill_hom_vector(Ein, ws)
-        for i in range(ws.sim.model_data.num_HOMs):
+        for i in range(ws.sim.model_settings.num_HOMs):
             ws.sim.carrier.set_source_fast(
                 ws.node_car_id, ws.fsrc_car_idx, i, ws.hom_vector[i],
             )
@@ -157,7 +157,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        qn = ws.sim.model_settings.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
         (<SubCCSView>noises[0][freq.index]).fill_za(qn)
 
 
@@ -167,7 +167,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs
         Py_ssize_t i, j
-        double factor = ws.sim.model_data.EPSILON0_C
+        double factor = ws.sim.model_settings.EPSILON0_C
 
         complex_t phs_sig
         complex_t frq_sig
@@ -176,7 +176,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
         DenseZVector c_p1_o
         NodeBeamParam *q_P1o
         double w
-        double k = ws.sim.model_data.k0
+        double k = ws.sim.model_settings.k0
 
         complex_t Ein
 
@@ -184,7 +184,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
     Ein = laser_scalar(ws)
     fill_hom_vector(Ein, ws)
     # fixed definitions for vector
-    c_p1_o.size = ws.sim.model_data.num_HOMs
+    c_p1_o.size = ws.sim.model_settings.num_HOMs
     c_p1_o.stride = 1
     c_p1_o.ptr = &ws.hom_vector[0]
 
@@ -195,7 +195,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws):
             (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5 * 0.5, &c_p1_o)
 
         if conns.SIGFRQ_P1o[0][f.index]:
-            frq_sig =  0.5 / ws.sim.model_data.fsig * sgn(f.audio_order)
+            frq_sig =  0.5 / ws.sim.model_settings.fsig * sgn(f.audio_order)
             (<SubCCSView>conns.SIGFRQ_P1o[0][f.index]).fill_negative_za_zv(factor * frq_sig, &c_p1_o)
 
         if conns.SIGPHS_P1o[0][f.index]:
@@ -239,13 +239,13 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
     gouy_x = bp_gouy(&q_p1o.qx)
     gouy_y = bp_gouy(&q_p1o.qy)
 
-    if ws.sim.model_data.zero_tem00_gouy:
+    if ws.sim.model_settings.phase_config.zero_tem00_gouy:
         phase00 = 0.5 * gouy_x + 0.5 * gouy_y
 
-    for i in range(ws.sim.model_data.num_HOMs):
+    for i in range(ws.sim.model_settings.num_HOMs):
         if ws.add_gouy_phase:
-            n = ws.sim.model_data.homs_view[i][0]
-            m = ws.sim.model_data.homs_view[i][1]
+            n = ws.sim.model_settings.homs_view[i][0]
+            m = ws.sim.model_settings.homs_view[i][1]
             ws.phase_vector[i] = cexp(1j*(((n + 0.5) * gouy_x + (m + 0.5) * gouy_y - phase00)))
         else:
             ws.phase_vector[i] = 1

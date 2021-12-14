@@ -7,24 +7,26 @@ cdef struct NodeBeamParam:
     bint is_fixed # Whether the q values will be changing during a simulation
 
 
-cdef class ModelData:
+cdef class PhaseConfig:
     cdef public:
-        double fsig
-    cdef readonly:
-        double EPSILON0_C, UNIT_VACUUM, lambda0
-        double f0, k0
-        int num_HOMs
-        int[:, ::1] homs_view
-        int maxtem
-        int max_n # Maximum mode index in tangential plane
-        int max_m # Maximum mode index in sagittal plane
-        double x_scale
-        bint zero_K00 # should phase of k0000 coefficients be zeroed
+        bint zero_k00 # should phase of k0000 coefficients be zeroed
         bint zero_tem00_gouy # should Gouy phase of TEM00 be zeroed
         bint v2_transmission_phase
-    cdef:
-        # Flat contiguous ptr to homs_view
-        int* homs_ptr
+
+
+cdef class ModelSettings:
+    cdef public:
+        double fsig
+        double EPSILON0_C
+        double UNIT_VACUUM
+        double x_scale
+        bint is_modal
+        int[:, ::1] homs_view
+        PhaseConfig phase_config
+        double lambda0, f0, k0
+        int num_HOMs
+        int max_n # Maximum mode index in tangential plane
+        int max_m # Maximum mode index in sagittal plane
 
 
 # Contains non-physical configuration data, as low-level values, to be

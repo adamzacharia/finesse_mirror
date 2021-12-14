@@ -51,7 +51,7 @@ Windows
 
 To create a virtual environment, open up a command prompt or powershell terminal and run:
 
-.. code:: doscon
+.. code-block:: doscon
 
     C:\> py -m venv finesse
 

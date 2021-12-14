@@ -154,7 +154,7 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
     cdef complex_t s = 0
     cdef tuple key
-    s.imag = 2 * PI * ws.sim.model_data.fsig
+    s.imag = 2 * PI * ws.sim.model_settings.fsig
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
     for i in range(ws.curr_num):
@@ -257,7 +257,7 @@ class Joint(Connector):
 
     def _on_init(self, sim):
         # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
-        self.__I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+        self.__I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
 
     def _fill_matrix(self, sim):
         for c in list(self._registered_connections):
@@ -334,7 +334,7 @@ class FreeMass(Connector):
             return None
 
     def fill(self, ws):
-        f = ws.sim.model_data.fsig
+        f = ws.sim.model_settings.fsig
         if ws.signal.connections.F_to_Z_idx >= 0:
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
@@ -427,7 +427,7 @@ class Pendulum(Connector):
 
     def fill(self, ws):
         cdef:
-            complex_t s = 2j* PI * ws.sim.model_data.fsig
+            complex_t s = 2j* PI * ws.sim.model_settings.fsig
             complex_t num = 1
             complex_t den = 1
             double omega0
@@ -486,7 +486,7 @@ class SuspensionZPK(Connector):
 
     Examples
     --------
-    Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass:
+    Free mass can be implemented using two poles at 0Hz and a gain of 1/Mass::
 
         import matplotlib.pyplot as plt
         model = finesse.Model()
@@ -585,7 +585,7 @@ class SuspensionZPK(Connector):
         axs[0].set_ylabel("Magnitude [m/N (dB)]")
 
     def fill(self, ws):
-        s = 2j* np.pi * ws.sim.model_data.fsig
+        s = 2j* np.pi * ws.sim.model_settings.fsig
         if ws.values.enabled:
             H = ws.values.k * np.prod(s - ws.z)/np.prod(s - ws.p)
         else:

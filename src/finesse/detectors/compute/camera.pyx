@@ -74,7 +74,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     """Workspace class for cameras."""
 
     def __init__(self, owner, sim, values=None):
-        super().__init__(owner, sim, values)
+        super().__init__(owner, sim, values, needs_carrier=True)
 
         self.node_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[self.node_id]
@@ -132,20 +132,20 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         unm_ws_recache_from_bp(&self.uws, &self.q.qx, &self.q.qy)
         if initial:
-            max_n = self.sim.model_data.max_n
-            max_m = self.sim.model_data.max_m
+            max_n = self.sim.model_settings.max_n
+            max_m = self.sim.model_settings.max_m
             unm_factor_store_init(&self.ufs, &self.uws, max_n, max_m, False, False)
         else:
             unm_factor_store_recache(&self.ufs, &self.uws, False, False)
 
-        if not self.sim.model_data.zero_tem00_gouy:
+        if not self.sim.model_settings.phase_config.zero_tem00_gouy:
             n0 = 0.5
             m0 = 0.5
 
         for i in range(self.num_unmasked_HOMs):
             p = self.unmasked_mode_indices[i]
-            n = self.sim.model_data.homs_view[p][0]
-            m = self.sim.model_data.homs_view[p][1]
+            n = self.sim.model_settings.homs_view[p][0]
+            m = self.sim.model_settings.homs_view[p][1]
 
             phase = (n + n0) * self.uws.gouyx + (m + m0) * self.uws.gouyy
 
@@ -213,8 +213,8 @@ cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) 
             at = COMPLEX_0
             for k in range(Nfields):
                 field_idx = cws.unmasked_mode_indices[k]
-                n = cws.sim.model_data.homs_view[field_idx][0]
-                m = cws.sim.model_data.homs_view[field_idx][1]
+                n = cws.sim.model_settings.homs_view[field_idx][0]
+                m = cws.sim.model_settings.homs_view[field_idx][1]
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]
@@ -259,8 +259,8 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) nogil:
 
             for k in range(Nfields):
                 field_idx = cws.unmasked_mode_indices[k]
-                n = cws.sim.model_data.homs_view[field_idx][0]
-                m = cws.sim.model_data.homs_view[field_idx][1]
+                n = cws.sim.model_settings.homs_view[field_idx][0]
+                m = cws.sim.model_settings.homs_view[field_idx][1]
 
                 cph = cws.phase_cache[k][0]
                 sph = cws.phase_cache[k][1]

@@ -41,7 +41,7 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
-def _make_element(element_type, full_name, build_last=False, **kwargs):
+def _make_element(element_type, full_name, build_last=False, ref_args=None, **kwargs):
     """Create a standard element adapter.
 
     Use this for elements that follow the normal behaviour: they are of type
@@ -50,7 +50,7 @@ def _make_element(element_type, full_name, build_last=False, **kwargs):
     """
     return ItemAdapter(
         full_name,
-        getter=ElementDumper(item_type=element_type),
+        getter=ElementDumper(item_type=element_type, ref_args=ref_args),
         factory=ElementFactory(item_type=element_type, last=build_last),
         setter=ElementSetter(item_type=element_type),
         documenter=ElementDocumenter(item_type=element_type),
@@ -254,6 +254,28 @@ class TEMSetter(CommandMethodSetter):
             laser, *args = args
 
         self.item_type(laser, *args, **kwargs)
+
+
+class TEMDocumenter(CommandMethodDocumenter):
+    def __init__(self):
+        super().__init__(item_type=components.Laser.tem)
+
+    ##
+    # Override some inherited methods to add the laser argument, which is not part of
+    # :meth:`.Laser.tem` (well, technically it's `self`, but we want to call it
+    # "laser").
+
+    def arguments(self):
+        return {
+            "laser": Argument(name="laser", kind=ArgumentType.ANY),
+            **super().arguments(),
+        }
+
+    def argument_descriptions(self):
+        return {
+            "laser": (":class:`.Laser`", "The laser to set mode power for."),
+            **super().argument_descriptions(),
+        }
 
 
 class BaseSpec(metaclass=abc.ABCMeta):
@@ -553,7 +575,7 @@ class KatSpec(BaseSpec):
         _make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
         _make_element(ligo.LIGOQuadSuspension, "ligo_quad"),
         ## Lock.
-        _make_element(locks.Lock, "lock"),
+        _make_element(locks.Lock, "lock", ref_args=("feedback",)),
         ## Noise.
         _make_element(noise.ClassicalNoise, "noise"),
         ## Gauss.
@@ -601,7 +623,7 @@ class KatSpec(BaseSpec):
             full_name="tem",
             getter=TEMDumper(),
             setter=TEMSetter(),
-            documenter=CommandMethodDocumenter(item_type=components.Laser.tem),
+            documenter=TEMDocumenter(),
         ),
     ]
 
@@ -609,6 +631,7 @@ class KatSpec(BaseSpec):
         ## Group actions.
         _make_analysis(actions.Parallel, "parallel"),
         _make_analysis(actions.Series, "series"),
+        _make_analysis(actions.For, "for"),
         ## Axes.
         _make_analysis(actions.Noxaxis, "noxaxis"),
         _make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
@@ -639,6 +662,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.Plot, "plot"),
         _make_analysis(actions.Printer, "print"),
         _make_analysis(actions.RunLocks, "run_locks"),
+        _make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity"),
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),

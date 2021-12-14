@@ -6,7 +6,18 @@ from ......util import recursive_expressions
 
 # Some expressions produce errors that are hard to detect before evaluating, so we
 # instead define some allowed failures.
-ALLOWED_ERRORS = ["can't take floor of complex number.", "complex exponentiation"]
+ALLOWED_ERRORS = [
+    # Invalid complex exponentiation.
+    "complex exponentiation",
+    # Invalid complex arithmetic, e.g. `1 // (1+2j)`, < Python 3.10.
+    "can't take floor of complex number.",
+    # Invalid complex arithmetic, e.g. `1 // (1+2j)`, Python 3.10+ (bpo-41974).
+    "unsupported operand type(s) for //: 'int' and 'complex'",
+    "unsupported operand type(s) for //: 'complex' and 'int'",
+    "unsupported operand type(s) for //: 'float' and 'complex'",
+    "unsupported operand type(s) for //: 'complex' and 'float'",
+    "unsupported operand type(s) for //: 'complex' and 'complex'",
+]
 
 
 @given(value=recursive_expressions())

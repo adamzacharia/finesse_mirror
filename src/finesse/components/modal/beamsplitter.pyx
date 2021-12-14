@@ -215,14 +215,14 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                 fcnt = sim.signal.mechanical_frequencies[owner.mech.yaw]
                 self.yaw_mech_freqs = fcnt.frequency_info
                 self.yaw_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.yaw].size
-                self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(self.sim.model_data.homs_view)
+                self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(self.sim.model_settings.homs_view)
 
             self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
             if self.pitch_signal_enabled:
                 fcnt = sim.signal.mechanical_frequencies[owner.mech.pitch]
                 self.pitch_mech_freqs = fcnt.frequency_info
                 self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
-                self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(self.sim.model_data.homs_view)
+                self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(self.sim.model_settings.homs_view)
 
         self.sym_abcd_elements[:] = [
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
@@ -332,12 +332,12 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         double phi_0,
         double alpha
     ):
-    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_data.f0)
+    cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
     cdef double phi_r1, phi_r2, phi_t
     cdef complex_t _r1, _r2, _t0
-    if ws.sim.model_data.v2_transmission_phase or ws.nr1 == ws.nr2:
+    if ws.sim.model_settings.phase_config.v2_transmission_phase or ws.nr1 == ws.nr2:
         # old v2 phase on transmission
         # The usual i on transmission and reflections
         # are opposite phase on each side
@@ -445,8 +445,8 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
     """
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
-        double f0 = ws.sim.model_data.f0
-        double k0 = ws.sim.model_data.k0
+        double f0 = ws.sim.model_settings.f0
+        double k0 = ws.sim.model_settings.k0
 
         double r = sqrt(ws.cvalues.R)
         double t = sqrt(ws.cvalues.T)
@@ -482,10 +482,10 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
         bs_optical_connections *conn = &ws.bsc.opt_conn_ptrs
         bs_signal_connections *sconn = &ws.bsc.sig_conn_ptrs
 
-    ws.z_to_field1 = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
-    ws.z_to_field2 = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale
-    ws.field1_to_F = ws.cos_alpha / (C_LIGHT * ws.sim.model_data.x_scale)
-    ws.field2_to_F = ws.cos_alpha_2 / (C_LIGHT * ws.sim.model_data.x_scale)
+    ws.z_to_field1 = 1j * ws.cos_alpha * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale
+    ws.z_to_field2 = 1j * ws.cos_alpha_2 * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale
+    ws.field1_to_F = ws.cos_alpha / (C_LIGHT * ws.sim.model_settings.x_scale)
+    ws.field2_to_F = ws.cos_alpha_2 / (C_LIGHT * ws.sim.model_settings.x_scale)
     size = ws.sim.signal.optical_frequencies.size
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
 
@@ -669,7 +669,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
     # the phase accumulated is slightly different, as frequency shift happens
     # at the mirror so it picks up a slightly different detuning phase coming
     # back from the mirror, here we correct that
-    phase_shift = phi * freq.f / ws.sim.model_data.f0
+    phase_shift = phi * freq.f / ws.sim.model_settings.f0
 
     # -----------------------------------------------------------------
     # Signal generation z->p1.o
@@ -727,7 +727,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P4o
         NodeBeamParam *q_P4i
         complex_t a1_2_o_factor, a2_2_o_factor
-        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
+        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_settings.f0)
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
 
@@ -742,8 +742,8 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
     # TODO ddb - these matrix multiplications would be more efficient with a sparse matrix
     # format, CSR maybe? As dense product scales badly with maxtem
     if ws.sim.is_modal: # ignore filling this if doing plane-wave
-        a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
-        a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
+        a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale * (1 + freq.f_car[0]/ws.sim.model_settings.f0)
+        a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale * (1 + freq.f_car[0]/ws.sim.model_settings.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
         q_P2o = &ws.sim.trace[ws.P2o_id]
         q_P3o = &ws.sim.trace[ws.P3o_id]
@@ -890,7 +890,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         NodeBeamParam *q_P4o
         NodeBeamParam *q_P4i
         complex_t a1_2_o_factor, a2_2_o_factor
-        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_data.f0)
+        complex_t phase_shift = cexp(1j*phi * freq.f / ws.sim.model_settings.f0)
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
 
@@ -900,8 +900,8 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
     )
 
     if ws.sim.is_modal: # ignore filling this if doing plane-wave
-        a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
-        a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_data.k0 * ws.sim.model_data.x_scale * (1 + freq.f_car[0]/ws.sim.model_data.f0)
+        a1_2_o_factor = 1j * ws.cos_alpha * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale * (1 + freq.f_car[0]/ws.sim.model_settings.f0)
+        a2_2_o_factor = 1j * ws.cos_alpha_2 * ws.sim.model_settings.k0 * ws.sim.model_settings.x_scale * (1 + freq.f_car[0]/ws.sim.model_settings.f0)
         q_P1o = &ws.sim.trace[ws.P1o_id]
         q_P2o = &ws.sim.trace[ws.P2o_id]
         q_P3o = &ws.sim.trace[ws.P3o_id]
@@ -1040,7 +1040,7 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
         qn_internal_loss = ws.cvalues.L
         if not ws.sim.is_modal:
             (<SubCCSView>noises[0][freq.index]).fill_za(factor * qn_internal_loss)
@@ -1053,22 +1053,22 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[1].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[6].loss[j]
-            (<SubCCSView>noises[0][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[0].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[7].loss[j]
-            (<SubCCSView>noises[1][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[3].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[4].loss[j]
-            (<SubCCSView>noises[2][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[2][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
                 ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[2].loss[j]
                 ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[5].loss[j]
-            (<SubCCSView>noises[3][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises[3][freq.index]).fill_za_dv(factor, ws.total_losses)

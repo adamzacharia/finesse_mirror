@@ -64,7 +64,7 @@ from .....util import dedent_multiline, escape_full
             "   2: m m2\n"
             "-->3: s s1 m1.p1 1 m2.p1\n"
             "                 ^\n"
-            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
+            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="space-int-as-port",
         ),
     ),
@@ -130,7 +130,7 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s s1 m1.p1 m2.mech\n"
             "                 ^^^^^^^\n"
-            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
+            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="mirror-mech-as-optical-port",
         ),
         # Invalid element name. See #342.
@@ -139,14 +139,14 @@ def test_call_value_error(model, script, error):
                 """
                 m m1
                 m m2
-                s m1.p1 m2.mech
+                s m1.p1 m2.p1
                 """
             ),
             "\nline 3: invalid value for 's' argument 'name': can only contain alphanumeric and underscore characters\n"
             "   2: m m2\n"
-            "-->3: s m1.p1 m2.mech\n"
+            "-->3: s m1.p1 m2.p1\n"
             "        ^^^^^\n"
-            "Syntax: s name portA=none portB=none L=0 nr=1 user_gouy_x=none user_gouy_y=none auto_generated=false",
+            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none auto_generated=false",
             id="element-name",
         ),
     ),

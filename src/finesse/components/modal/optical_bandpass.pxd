@@ -2,7 +2,7 @@ from finesse.frequency cimport frequency_info_t
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam
 from finesse.element cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
@@ -41,6 +41,7 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
         KnmMatrix K21
         double[::1] K12_loss
         double[::1] K21_loss
+        complex_t[:, ::1] M # HOM transmission matrix
         double nr1
         double nr2
     cdef:

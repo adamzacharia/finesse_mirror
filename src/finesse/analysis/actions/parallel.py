@@ -32,7 +32,7 @@ class Parallel(Action):
                     convert_str_to_parameter(newstate.model, _)
                     for _ in rq["changing_parameters"]
                 )
-                newstate._build_model(params, rq["keep_nodes"])
+                newstate.build_model(params, rq["keep_nodes"])
             sol = newstate.apply(action)
             if sol is not None:
                 sols.add(sol)

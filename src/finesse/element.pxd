@@ -22,6 +22,7 @@ cdef class BaseCValues:
 
 cdef class ElementWorkspace:
     cdef:
+        readonly bint _unique_element # Only a single element of this type can be added to a model
         readonly object owner # Model element that owns this workspace
         public int owner_id # Owner's id for this particular simualation
         readonly object values

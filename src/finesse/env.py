@@ -2,6 +2,7 @@
 
 import sys
 import warnings
+import shutil
 
 try:
     from IPython.core.ultratb import AutoFormattedTB
@@ -13,13 +14,18 @@ from . import datastore
 # Platform detection.
 IS_WINDOWS = sys.platform.startswith("win")
 
+# Sizing for wrapping and indenting console output.
+# Terminal width code copied from :class:`click.formatting.HelpFormatter`.
+TERMINAL_WIDTH = max(min(shutil.get_terminal_size().columns, 80) - 2, 50)
+INDENT = " " * 4
+
 
 def traceback_handler_instance():
     return datastore.init_singleton(_TracebackHandler)
 
 
 def session_instance():
-    return datastore.init_singleton(FinesseSession)
+    return datastore.init_singleton(_FinesseSession)
 
 
 def is_interactive():
@@ -157,7 +163,7 @@ class _TracebackHandler:
         print(self.text)
 
 
-class FinesseSession:
+class _FinesseSession:
     """Environment-aware session handler.
 
     This is a wrapper around Python print and warning functions that obeys the user's

@@ -66,7 +66,7 @@ class StoreModelAttr(Action):
         sol = SaveModelAttrSolution(self.name)
         sol.values = {}
         for _ in self.args:
-            p = state.model.reduce_get_attr(_)
+            p = state.model.get(_)
             if hasattr(p, "eval"):
                 sol.values[_] = p.eval()
             else:
@@ -83,7 +83,7 @@ class PrintModelAttr(Action):
         pass
 
     def _do(self, state):
-        print(*(f"{_}={state.model.reduce_get_attr(_)}" for _ in self.args))
+        print(*(f"{_}={state.model.get(_)}" for _ in self.args))
 
 
 class Change(Action):
@@ -173,7 +173,7 @@ class LogModelAttribute(Action):
         pass
 
     def _do(self, state):
-        LOGGER.info(*(f"{_}={state.model.reduce_get_attr(str(_))}" for _ in self.attrs))
+        LOGGER.info(*(f"{_}={state.model.get(str(_))}" for _ in self.attrs))
 
 
 class Scale(Action):
@@ -199,3 +199,30 @@ class Scale(Action):
         sol = state.previous_solution
         for det, fac in self.scales.items():
             sol._outputs[det][()] *= fac
+
+
+class MakeTransparent(Action):
+    """Action to make all provided surfaces transparent. Simply sets the reflectivity to
+    zero and transmitivity to one.
+
+    Parameters
+    ----------
+    surfaces : list
+        A list of surface component names to be made transparent.
+    """
+
+    def __init__(self, surfaces, name="make transparent"):
+        super().__init__(name)
+        self.surfaces = surfaces
+
+    def _do(self, state):
+        for name, el in state.sim.model.elements.items():
+            if name in self.surfaces:
+                el.set_RTL(R=0, T=1)
+
+    def _requests(self, model, memo, first=True):
+        for name, el in model.elements.items():
+            if name in self.surfaces:
+                memo["changing_parameters"].extend(
+                    [el.R.full_name, el.T.full_name, el.L.full_name]
+                )

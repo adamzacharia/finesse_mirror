@@ -142,7 +142,7 @@ class DegreeOfFreedom(Connector):
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
                 if ws.drives[idx].AC.type == NodeType.MECHANICAL:
-                    mat_views[0][:] = ws.amplitudes[idx] / ws.sim.model_data.x_scale
+                    mat_views[0][:] = ws.amplitudes[idx] / ws.sim.model_settings.x_scale
                 else:
                     mat_views[0][:] = ws.amplitudes[idx]
 
@@ -150,6 +150,6 @@ class DegreeOfFreedom(Connector):
             mat_views = getattr(ws.signal.connections, "out" + str(idx) + "_AC")
             if mat_views:
                 if ws.drives[idx].AC.type == NodeType.MECHANICAL:
-                    mat_views[0][:] = ws.amplitudes[idx] * ws.sim.model_data.x_scale
+                    mat_views[0][:] = ws.amplitudes[idx] * ws.sim.model_settings.x_scale
                 else:
                     mat_views[0][:] = ws.amplitudes[idx]

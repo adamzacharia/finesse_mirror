@@ -605,6 +605,7 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
+        self.name = name
         self.M = weakref.ref(Matrix)
         self.A = None
         self._from  = _from
@@ -664,10 +665,10 @@ cdef class SubCCSView:
     cdef void fill_zd(self, complex_t[::1] D):
         raise NotImplementedError()
 
-    cdef void fill_dd(self, double[::1] D):
+    cdef void fill_dv(self, double[::1] D):
         raise NotImplementedError()
 
-    cdef void fill_za_dd(self, complex_t a, double[::1] D):
+    cdef void fill_za_dv(self, complex_t a, double[::1] D):
         raise NotImplementedError()
 
     cdef void fill_zd_2(self, const complex_t* D, int s1) nogil:
@@ -1166,7 +1167,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_dd(self, double[::1] D):
+    cdef void fill_dv(self, double[::1] D):
         cdef int i
         for i in range(self.size1):
             self.ptr[i*self.stride1] = D[i]
@@ -1174,7 +1175,7 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void fill_za_dd(self, complex_t a, double[::1] D):
+    cdef void fill_za_dv(self, complex_t a, double[::1] D):
         cdef int i
         for i in range(self.size1):
             self.ptr[i*self.stride1] = a * D[i]
@@ -1222,13 +1223,13 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_negative_dd(self, double[::1] D):
-        self.fill_za_dd(-1, D)
+        self.fill_za_dv(-1, D)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_negative_za_dd(self, complex_t a, double[::1] D):
-        self.fill_za_dd(-a, D)
+        self.fill_za_dv(-a, D)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -1285,7 +1286,8 @@ cdef class SubCCSView1DArray:
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 1
 
     def __getitem__(self, key):
@@ -1361,7 +1363,8 @@ cdef class SubCCSView2DArray:
             self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
 
     @property
-    def dimensions(self):
+    def ndim(self):
+        """Number of dimensions of this collection of SubCCSViews"""
         return 2
 
     def __getitem__(self, key):

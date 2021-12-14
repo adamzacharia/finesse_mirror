@@ -17,8 +17,7 @@ def aligo_model():
 
 
 @pytest.mark.parametrize("order", list(permutations(["PRX", "PRY"])))
-@pytest.mark.parametrize("with_arm_cavs", (True, False))
-def test_overlapping_prx_pry_forest(aligo_model: Model, order, with_arm_cavs):
+def test_overlapping_prx_pry_forest(aligo_model: Model, order):
     """Test that overlapping power recycling cavities in X and Y arms are structured
     correctly in the model trace forest."""
     IFO = aligo_model
@@ -30,14 +29,6 @@ def test_overlapping_prx_pry_forest(aligo_model: Model, order, with_arm_cavs):
     """
     )
 
-    if with_arm_cavs:
-        IFO.parse(
-            """
-        cav cavXARM ITMX.p2
-        cav cavYARM ITMY.p2
-        """
-        )
-
     IFO.beam_trace(order=order)
 
     expect = [TraceTree.from_cavity(getattr(IFO, cav)) for cav in order]
@@ -45,9 +36,8 @@ def test_overlapping_prx_pry_forest(aligo_model: Model, order, with_arm_cavs):
 
     # Arm cavities don't overlap with anything so will constitute
     # the first block of internal trace trees
-    if with_arm_cavs:
-        expect.insert(0, TraceTree.from_cavity(IFO.cavXARM))
-        expect.insert(1, TraceTree.from_cavity(IFO.cavYARM))
+    expect.insert(0, TraceTree.from_cavity(IFO.cavXARM))
+    expect.insert(1, TraceTree.from_cavity(IFO.cavYARM))
 
     # Only really care about the internal trace trees, other
     # tests cover external forest structures
@@ -56,8 +46,7 @@ def test_overlapping_prx_pry_forest(aligo_model: Model, order, with_arm_cavs):
 
 
 @pytest.mark.parametrize("order", list(permutations(["SRX", "SRY"])))
-@pytest.mark.parametrize("with_arm_cavs", (True, False))
-def test_overlapping_srx_sry_forest(aligo_model: Model, order, with_arm_cavs):
+def test_overlapping_srx_sry_forest(aligo_model: Model, order):
     """Test that overlapping signal recycling cavities in X and Y arms are structured
     correctly in the model trace forest."""
     IFO = aligo_model
@@ -69,14 +58,6 @@ def test_overlapping_srx_sry_forest(aligo_model: Model, order, with_arm_cavs):
     """
     )
 
-    if with_arm_cavs:
-        IFO.parse(
-            """
-        cav cavXARM ITMX.p2
-        cav cavYARM ITMY.p2
-        """
-        )
-
     IFO.beam_trace(order=order)
 
     expect = [TraceTree.from_cavity(getattr(IFO, cav)) for cav in order]
@@ -84,9 +65,8 @@ def test_overlapping_srx_sry_forest(aligo_model: Model, order, with_arm_cavs):
 
     # Arm cavities don't overlap with anything so will constitute
     # the first block of internal trace trees
-    if with_arm_cavs:
-        expect.insert(0, TraceTree.from_cavity(IFO.cavXARM))
-        expect.insert(1, TraceTree.from_cavity(IFO.cavYARM))
+    expect.insert(0, TraceTree.from_cavity(IFO.cavXARM))
+    expect.insert(1, TraceTree.from_cavity(IFO.cavYARM))
 
     # Only really care about the internal trace trees, other
     # tests cover external forest structures
@@ -108,6 +88,8 @@ def test_overlapping_all_recycling_cavs_forest(aligo_model: Model, order):
     cav PRY PRM.p2 ITMY.p1.i
     """
     )
+    IFO.remove("cavXARM")
+    IFO.remove("cavYARM")
 
     IFO.beam_trace(order=order)
 

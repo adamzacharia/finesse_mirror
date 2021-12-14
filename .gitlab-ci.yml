@@ -1,5 +1,14 @@
 ## GitLab CI configuration.
 
+# Include IGWN computing templates. These set up common testing environments such as
+# conda.
+include:
+  - project: computing/gitlab-ci-templates
+    # Use a fixed git commit for forward compatibility. This can be periodically changed
+    # to pull in later enhancements to the templates.
+    ref: 14fb263ed46222360c964ab7201682b77d05c8ad
+    file: conda.yml
+
 stages:
   - build
   - test
@@ -35,70 +44,50 @@ build/manylinux/3.9:
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
-# Mac OSX Sierra on Python 3.8 (shell executor).
-# build/macosx/3.8:
-#   stage: build
-#   tags:
-#     - macos_sierra
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     # Replace Python requirement in conda environment file.
-#     # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
-#     - sed -i '' -e 's/python >= 3.8/python == 3.8/g' environment.yml
-#     - conda env create -f environment.yml -p .finesse-env
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install delocate
-#     - pip wheel . --no-deps -w wheelhouse
-#     - delocate-wheel -v wheelhouse/*.whl
-#   artifacts:
-#     paths:
-#       - wheelhouse
-
-# Mac OSX Sierra on Python 3.9 (shell executor).
-# build/macosx/3.9:
-#   stage: build
-#   tags:
-#     - macos_sierra
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     # Replace Python requirement in conda environment file.
-#     # OSX weirdness with sed: https://stackoverflow.com/a/19457213/2251982
-#     - sed -i '' -e 's/python >= 3.8/python == 3.9/g' environment.yml
-#     - conda env create -f environment.yml -p .finesse-env
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - pip install delocate
-#     - pip wheel . --no-deps -w wheelhouse
-#     - delocate-wheel -v wheelhouse/*.whl
-#   artifacts:
-#     paths:
-#       - wheelhouse
+# Various Linux flavours on Python 3.10.
+build/manylinux/3.10:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp310-cp310/bin
 
 # Check the project builds with Conda on Linux, since it's a common way to develop
 # Finesse (currently no tests get run).
 build/linux/conda:
   stage: build
-  image: igwn/base:conda
+  extends:
+    - .conda:base
   script:
-    # Create the environment using the definition file.
     - conda env create -f environment.yml -p .finesse-env
-    - source activate ./.finesse-env  # Needs to be "source", not "conda".
+    - conda activate ./.finesse-env
     - python --version
     # Simply check it can be imported.
     - python -c "import finesse"
 
+# Build for OSX on x86 arch.
+build/macosx/conda:
+  stage: build
+  extends:
+    - .conda:base
+  tags:
+    - macos_x86_64
+  script:
+    # On OSX conda is preconfigured in /opt/conda (mambaforge; only has conda-forge
+    # channel).
+    - conda env create -f environment.yml -p .finesse-env
+    - conda activate ./.finesse-env
+    - python --version
+    - pip install delocate
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
 
 # A build with special flags set on Cython extensions to enable debugging.
 build/linux/debug:
   stage: build
-  image: python:3.9
+  image: python:3.8
   needs: []
   script:
     - apt update
@@ -137,43 +126,36 @@ test/debian/3.9:
     - pip3 install -f wheelhouse finesse
     - pytest tests
 
-# test/macosx/3.8:
-#   stage: test
-#   tags:
-#     - macos_sierra
-#   needs:
-#     - build/macosx/3.8
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     - conda create -p .finesse-env python=3.8
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-#     - pip install -r requirements-test.txt
-#     - pip install -f wheelhouse finesse
-#     - pytest tests
+test/debian/3.10:
+  stage: test
+  needs:
+    - build/manylinux/3.10
+  image: python:3.10
+  script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip3 install -r requirements-test.txt
+    - pip3 install -f wheelhouse finesse
+    - pytest tests
 
-# test/macosx/3.9:
-#   stage: test
-#   tags:
-#     - macos_sierra
-#   needs:
-#     - build/macosx/3.9
-#   allow_failure: true  # Only while Mac builds are being tested...
-#   script:
-#     - curl https://repo.anaconda.com/miniconda/Miniconda3-latest-MacOSX-x86_64.sh -o miniconda.sh
-#     - bash miniconda.sh -b -p .miniconda
-#     - source .miniconda/bin/activate
-#     - conda create -p .finesse-env python=3.9
-#     - conda activate ./.finesse-env
-#     - python --version
-#     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-#     - pip install -r requirements-test.txt
-#     - pip install -f wheelhouse finesse
-#     - pytest tests
+# Test on OSX on x86 arch.
+test/macosx/conda:
+  stage: test
+  needs:
+    - build/macosx/conda
+  extends:
+    - .conda:base
+  tags:
+    - macos_x86_64
+  script:
+    # On OSX conda is preconfigured in /opt/conda (mambaforge; only has conda-forge
+    # channel).
+    - conda env create -p .finesse-env python=3.9
+    - conda activate ./.finesse-env
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install -f wheelhouse finesse
+    - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See
@@ -182,7 +164,7 @@ test/coverage:
   stage: test
   needs:
     - build/linux/debug
-  image: python:3.9
+  image: python:3.8
   script:
     - apt update
     - apt install -y libsuitesparse-dev
@@ -207,8 +189,8 @@ test/coverage:
 docs/html:
   stage: docs
   needs:
-    - build/manylinux/3.9
-  image: python:3.9
+    - build/manylinux/3.8
+  image: python:3.8
   script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
@@ -232,16 +214,18 @@ docs/html:
 # This is allowed to fail because we don't want to force people to fix random LaTeX
 # issues that appear from time to time (we can periodically fix them all at once
 # instead, probably before a release).
-# Also see: #234.
+# NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
+# updated to the latest Python release, requiring the `needs` below to be periodically
+# updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
   stage: docs
   needs:
-    - build/manylinux/3.9
+    - build/manylinux/3.10  # See note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true
   script:
     - apt update
-    - apt install -y texlive-latex-base librsvg2-bin
+    - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
@@ -250,6 +234,7 @@ docs/pdf:
     - make latexpdf
     - cd ..
   artifacts:
+    when: always
     paths:
       - docs/build/latex/Finesse3.*
 

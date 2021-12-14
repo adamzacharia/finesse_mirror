@@ -79,7 +79,7 @@ class DirectionalBeamsplitter(Connector):
                 super().__init__(owner, sim)
 
         ws = DBSWorkspace(self, sim)
-        ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+        ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
         ws.carrier.add_fill_function(self._fill_carrier, False)
         if sim.signal:
             ws.signal.add_fill_function(self._fill_signal, False)

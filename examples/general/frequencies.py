@@ -1,6 +1,5 @@
 import finesse
-from finesse.parse.legacy import KatParser
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 from copy import deepcopy
 
 kat = finesse.Model()
@@ -30,6 +29,6 @@ kat.circ_u.f = kat.circ_c.f + kat.fsig.f.ref
 kat.circ_l.f = kat.circ_c.f - kat.fsig.f.ref
 
 # scan the audio frequency
-out = xaxis(kat.fsig.f, 10, 10e3, 10)
+out = kat.run(Xaxis("fsig.f", "log", 10, 10e3, 10))
 
 print(out["circ_c"], out["circ_u"], out["circ_l"])

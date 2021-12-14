@@ -303,6 +303,7 @@ s LY ITMY.p2 ETMY.p1 L=&Larm
 m ETMY T=5u L=&Mloss Rc=2245
 s ETMYsub ETMY.p2 ETMYAR.p1 L=0.2 nr=&nsilica
 m ETMYAR 0 500u xbeta=&ETMY.xbeta ybeta=&ETMY.ybeta phi=&ETMY.phi
+cav cavYARM ETMY.p1.o
 ###############################################################################
 ###   Xarm
 ###############################################################################
@@ -317,6 +318,7 @@ s LX ITMX.p2 ETMX.p1 L=&Larm
 m ETMX T=5u L=&Mloss Rc=2245
 s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=&nsilica
 m ETMXAR 0 500u xbeta=&ETMX.xbeta ybeta=&ETMX.ybeta phi=&ETMX.phi
+cav cavXARM ETMX.p1.o
 ###############################################################################
 ###   SRC
 ###############################################################################
@@ -325,7 +327,7 @@ bs SR3 T=0 L=&Mloss alpha=0.785 Rc=35.972841
 s ls2 SR3.p2 SR2.p1 L=&LSR23
 bs SR2 T=0 L=&Mloss alpha=-0.87 Rc=-6.406
 s ls1 SR2.p2 SRM.p1 L=&lSRC-&LSR3BS-&LSR23-&BSsub2.L*&BSsub2.nr-&lmich
-m SRM T=0.32 L=8.7u Rc=-5.6938
+m SRM T=0.2 L=8.7u Rc=-5.6938
 s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilica
 m SRMAR R=0 L=50n
 ###############################################################################
@@ -333,9 +335,14 @@ m SRMAR R=0 L=50n
 ###############################################################################
 # Here we just use some simple filter to approximate an OMC for filtering
 # out RF fields, this doesn't filter HOMs!
-obp OMC fc=0 bandwidth=1M
-link(SRMAR.p2, OMC)
-###############################################################################
+dbs OFI
+sq sqz db=6 angle=90.0
+obp OMC fc=0 bandwidth=1M filter_hom=[0,0]
+link(sqz, OFI.p2)
+link(SRMAR.p2, OFI.p1)
+link(OFI.p3, OMC)
+
+    ###############################################################################
 ### Length sensing and control
 ###############################################################################
 dof XARM ETMX.dofs.z

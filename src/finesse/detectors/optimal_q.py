@@ -17,7 +17,8 @@ LOGGER = logging.getLogger(__name__)
 
 class OptimalQWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        needs_carrier = False
+        needs_signal = False
         self.is_f_changing = owner.f.is_changing
         if owner.f.eval() is None:
             raise ValueError(
@@ -26,11 +27,17 @@ class OptimalQWorkspace(DetectorWorkspace):
         fval = float(owner.f)
         fs = []
 
-        for mtx in (sim.carrier, sim.signal):
-            if mtx:
-                f = mtx.get_frequency_object(fval, owner.node)
-                if f is not None:
-                    fs.append((f, mtx))
+        if sim.carrier:
+            f = sim.carrier.get_frequency_object(fval, owner.node)
+            if f is not None:
+                needs_carrier = True
+                fs.append((f, sim.carrier))
+
+        if sim.signal:
+            f = sim.signal.get_frequency_object(fval, owner.node)
+            if f is not None:
+                needs_signal = True
+                fs.append((f, sim.signal))
 
         if len(fs) == 0:
             raise Exception(
@@ -43,6 +50,9 @@ class OptimalQWorkspace(DetectorWorkspace):
                 f"    Found multiple frequency bins at {owner.f}"
             )
 
+        super().__init__(
+            owner, sim, needs_carrier=needs_carrier, needs_signal=needs_signal
+        )
         freq, self.mtx = fs[0]
         self.idx = self.mtx.field(owner.node, freq.index, 0)
         self.set_output_fn(self.__output)
@@ -50,7 +60,9 @@ class OptimalQWorkspace(DetectorWorkspace):
         self.astigmatic = bool(owner.astigmatic.value)
 
     def __output(self, ws):
-        E = np.asarray(ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_data.num_HOMs)])
+        E = np.asarray(
+            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
+        )
         # Directly accessing the node q doesn't work during
         # a simulation as they are not updated
         # qx = ws.oinfo.nodes[0].qx

@@ -466,3 +466,62 @@ def test_token_error_inside_element(three_components, error_items, error):
 def test_errors_in_separate_locations(three_components, error_items, error):
     exception = KatScriptError("__error_msg__", three_components, error_items)
     assert exception.message() == error
+
+
+@pytest.mark.parametrize(
+    "error_items,error",
+    (
+        # Error on line 1: lines 1-3 shown.
+        (
+            [[NUMBER(1, 31, "1")]],
+            (
+                "line 1: __error_msg__\n"
+                "-->1: fake_component mycomponent1 A=1 B=2\n"
+                "                                    ^\n"
+                "   2: fake_component mycomponent2 A=3 B=4\n"
+                "   3: fake_component mycomponent3 A=5 B=6"
+            ),
+        ),
+        # Error on line 3: lines 1-5 shown.
+        (
+            [[NUMBER(3, 31, "1")]],
+            (
+                "line 3: __error_msg__\n"
+                "   1: fake_component mycomponent1 A=1 B=2\n"
+                "   2: fake_component mycomponent2 A=3 B=4\n"
+                "-->3: fake_component mycomponent3 A=5 B=6\n"
+                "                                    ^\n"
+                "   4: \n"
+                "   5: fake_component mycomponent4 A=7 B=8"
+            ),
+        ),
+        # Error on line 5: lines 3-6 shown.
+        (
+            [[NUMBER(5, 31, "1")]],
+            (
+                "line 5: __error_msg__\n"
+                "   3: fake_component mycomponent3 A=5 B=6\n"
+                "   4: \n"
+                "-->5: fake_component mycomponent4 A=7 B=8\n"
+                "                                    ^\n"
+                "   6: fake_component mycomponent5 A=9 B=10"
+            ),
+        ),
+        # Error on line 6: lines 4-6 shown.
+        (
+            [[NUMBER(6, 31, "1")]],
+            (
+                "line 6: __error_msg__\n"
+                "   4: \n"
+                "   5: fake_component mycomponent4 A=7 B=8\n"
+                "-->6: fake_component mycomponent5 A=9 B=10\n"
+                "                                    ^"
+            ),
+        ),
+    ),
+)
+def test_nondefault_max_buffer_lines(monkeypatch, three_components, error_items, error):
+    """Test setting to control extra lines shown before and after the error line."""
+    monkeypatch.setattr(KatScriptError, "MAX_BUFFER_LINES", 2, raising=True)
+    exception = KatScriptError("__error_msg__", three_components, error_items)
+    assert exception.message() == error

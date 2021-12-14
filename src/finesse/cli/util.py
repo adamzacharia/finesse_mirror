@@ -131,9 +131,7 @@ def _fancy_format_kat_error(exception):
     """Format each marked error in red."""
     assert isinstance(exception, KatScriptError)
 
-    error_msg = exception.rubric()
-
-    msg = f"{error_msg}\n"
+    error = f"{exception.rubric()}\n"
     errorlines = []
     linenos = []
     errorlinenos = set()
@@ -183,7 +181,13 @@ def _fancy_format_kat_error(exception):
         finallines.append(prefix + line)
         lastlineno = lineno
 
-    return msg + "\n".join(finallines)
+    syntax = ""
+    if exception.syntax is not None:
+        syntax = f"\n\nSyntax: {click.style(exception.syntax, fg='green')}"
+
+    message = error + "\n".join(finallines) + syntax
+
+    return message
 
 
 input_file_argument = click.argument("input_file", type=click.File("r"))

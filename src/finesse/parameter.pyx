@@ -8,7 +8,7 @@ import logging
 import numbers
 import weakref
 from collections import namedtuple
-
+from finesse_numpydoc import ClassDoc
 from .element import ModelElement
 from .exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
@@ -148,16 +148,11 @@ cdef class Parameter:
     # so that when the `help` is used
     @property
     def __doc__(self):
-        try:
-            # TODO : numpydoc needs to be changed to use something less heavy on requirements
-            from numpydoc.docscrape import ClassDoc
-            doc = ClassDoc(type(self.__component()))
-            bkp = '\n'
-            for p in doc['Parameters']:
-                if p.name == self.name:
-                    return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
-        except ImportError as ex:
-            return None
+        doc = ClassDoc(type(self.__component()))
+        bkp = '\n'
+        for p in doc['Parameters']:
+            if p.name == self.name:
+                return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
 
     def __init__(self, parameter_info, component):
         from finesse.element import ModelElement
@@ -792,7 +787,7 @@ class parameterproperty(property):
 
     def __set__(self, obj, value):
         if self.flocked(obj):
-            raise ParameterLocked()
+            raise ParameterLocked(f"{obj} is locked during this simulation")
         else:
             self.fset(obj, value)
 

@@ -68,11 +68,11 @@ cpdef run_fsig_sweep(
 
     # We'll be making our own RHS inputs for this simulation
     sim.signal.manual_rhs = True
-    cdef double ifsig = sim.model_data.fsig
+    cdef double ifsig = sim.model_settings.fsig
 
     for j in range(Na):
         f.set_double_value(axis[j])
-        sim.model_data.fsig = axis[j]
+        sim.model_settings.fsig = axis[j]
         sim.signal.refill()
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
@@ -104,7 +104,7 @@ cpdef run_fsig_sweep(
                             out[j][i][o] /= denom
 
     sim.signal.manual_rhs = False
-    sim.model_data.fsig = ifsig
+    sim.model_settings.fsig = ifsig
     f.set_double_value(ifsig)
 
     if other_outputs is not None:
@@ -188,9 +188,6 @@ def run_axes_scan(
             ptr_params[i] = <PyObject*>(<Parameter?>params[i])
 
         Ntot = np.prod(out_shape)
-
-        if sim.is_modal:
-            solution._set_initial_trace_solution(sim.initial_trace_sol)
 
         if progress_bar:
             pbar = tqdm(range(Ntot), leave=False, desc=progress_bar_desc, disable=not finesse.config.show_progress_bars)

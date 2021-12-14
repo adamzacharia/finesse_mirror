@@ -36,7 +36,7 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
     _default_parameter_name = dict()
-
+    _unique_element = False
     # Info parameters.
     _info_param_dict = defaultdict(dict)
 
@@ -45,6 +45,7 @@ class ModelElement:
         instance._params = []
         instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
+        instance._unique_element = bool(cls._unique_element)
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them

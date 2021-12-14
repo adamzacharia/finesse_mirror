@@ -14,6 +14,9 @@ specified once per model, others multiple times.
 
 .. kat:command:: modes
 
+    Note: at least one of ``modes``, ``maxtem``, ``include`` and ``exclude`` must be
+    specified.
+
 .. kat:command:: link
 
     :See Also:

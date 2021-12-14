@@ -93,23 +93,30 @@ def spec(
             True,
             "fake_element myel a=none b=none",
         ),
-        ("myel", [1.0], {}, False, False, "fake_element myel 1"),
-        ("myel", [1.0], {}, False, True, "fake_element myel a=1"),
-        ("myel", [1.0], {}, True, False, "fake_element myel 1 none"),
-        ("myel", [1.0], {}, True, True, "fake_element myel a=1 b=none"),
-        ("myel", [1.0, 2.0], {}, False, False, "fake_element myel 1 2"),
-        ("myel", [1.0, 2.0], {}, False, True, "fake_element myel a=1 b=2"),
-        ("myel", [1.0, 2.0], {}, True, False, "fake_element myel 1 2"),
-        ("myel", [1.0, 2.0], {}, True, True, "fake_element myel a=1 b=2"),
+        ("myel", [1], {}, False, False, "fake_element myel 1"),
+        ("myel", [1], {}, False, True, "fake_element myel a=1"),
+        ("myel", [1], {}, True, False, "fake_element myel 1 none"),
+        ("myel", [1], {}, True, True, "fake_element myel a=1 b=none"),
+        ("myel", [1, 2], {}, False, False, "fake_element myel 1 2"),
+        ("myel", [1, 2], {}, False, True, "fake_element myel a=1 b=2"),
+        ("myel", [1, 2], {}, True, False, "fake_element myel 1 2"),
+        ("myel", [1, 2], {}, True, True, "fake_element myel a=1 b=2"),
         # Optional arguments as keyword.
-        ("myel", [], {"a": 1.0}, False, False, "fake_element myel 1"),
-        ("myel", [], {"a": 1.0}, False, True, "fake_element myel a=1"),
-        ("myel", [], {"a": 1.0}, True, False, "fake_element myel 1 none"),
-        ("myel", [], {"a": 1.0}, True, True, "fake_element myel a=1 b=none"),
-        ("myel", [], {"a": 1.0, "b": 2.0}, False, False, "fake_element myel 1 2"),
-        ("myel", [], {"a": 1.0, "b": 2.0}, False, True, "fake_element myel a=1 b=2",),
-        ("myel", [], {"a": 1.0, "b": 2.0}, True, False, "fake_element myel 1 2"),
-        ("myel", [], {"a": 1.0, "b": 2.0}, True, True, "fake_element myel a=1 b=2"),
+        ("myel", [], {"a": 1}, False, False, "fake_element myel 1"),
+        ("myel", [], {"a": 1}, False, True, "fake_element myel a=1"),
+        ("myel", [], {"a": 1}, True, False, "fake_element myel 1 none"),
+        ("myel", [], {"a": 1}, True, True, "fake_element myel a=1 b=none"),
+        ("myel", [], {"a": 1, "b": 2}, False, False, "fake_element myel 1 2"),
+        (
+            "myel",
+            [],
+            {"a": 1, "b": 2},
+            False,
+            True,
+            "fake_element myel a=1 b=2",
+        ),
+        ("myel", [], {"a": 1, "b": 2}, True, False, "fake_element myel 1 2"),
+        ("myel", [], {"a": 1, "b": 2}, True, True, "fake_element myel a=1 b=2"),
     ),
 )
 def test_element(
@@ -128,7 +135,9 @@ def test_element(
     model.add(fake_element_cls(name, *args, **kwargs))
     dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(
-        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
 
@@ -252,23 +261,23 @@ def test_element(
             True,
             "fake_variadic_element myel a=none",
         ),
-        ("myel", [1.0], {}, False, False, "fake_variadic_element myel 1"),
-        ("myel", [1.0], {}, False, True, "fake_variadic_element myel a=1"),
-        ("myel", [1.0], {}, True, False, "fake_variadic_element myel 1 b=none"),
-        ("myel", [1.0], {}, True, True, "fake_variadic_element myel a=1 b=none"),
-        ("myel", [1.0, 2.0], {}, False, False, "fake_variadic_element myel 1 2"),
-        ("myel", [1.0, 2.0], {}, False, True, "fake_variadic_element myel 1 2"),
-        ("myel", [1.0, 2.0], {}, True, False, "fake_variadic_element myel 1 2 b=none"),
-        ("myel", [1.0, 2.0], {}, True, True, "fake_variadic_element myel 1 2 b=none"),
+        ("myel", [1], {}, False, False, "fake_variadic_element myel 1"),
+        ("myel", [1], {}, False, True, "fake_variadic_element myel a=1"),
+        ("myel", [1], {}, True, False, "fake_variadic_element myel 1 b=none"),
+        ("myel", [1], {}, True, True, "fake_variadic_element myel a=1 b=none"),
+        ("myel", [1, 2], {}, False, False, "fake_variadic_element myel 1 2"),
+        ("myel", [1, 2], {}, False, True, "fake_variadic_element myel 1 2"),
+        ("myel", [1, 2], {}, True, False, "fake_variadic_element myel 1 2 b=none"),
+        ("myel", [1, 2], {}, True, True, "fake_variadic_element myel 1 2 b=none"),
         # Optional arguments as keyword.
-        ("myel", [], {"a": 1.0}, False, False, "fake_variadic_element myel 1"),
-        ("myel", [], {"a": 1.0}, False, True, "fake_variadic_element myel a=1"),
-        ("myel", [], {"a": 1.0}, True, False, "fake_variadic_element myel 1 b=none"),
-        ("myel", [], {"a": 1.0}, True, True, "fake_variadic_element myel a=1 b=none"),
+        ("myel", [], {"a": 1}, False, False, "fake_variadic_element myel 1"),
+        ("myel", [], {"a": 1}, False, True, "fake_variadic_element myel a=1"),
+        ("myel", [], {"a": 1}, True, False, "fake_variadic_element myel 1 b=none"),
+        ("myel", [], {"a": 1}, True, True, "fake_variadic_element myel a=1 b=none"),
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0},
+            {"a": 1, "b": 2},
             False,
             False,
             "fake_variadic_element myel 1 b=2",
@@ -276,7 +285,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0},
+            {"a": 1, "b": 2},
             False,
             True,
             "fake_variadic_element myel a=1 b=2",
@@ -284,7 +293,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0},
+            {"a": 1, "b": 2},
             True,
             False,
             "fake_variadic_element myel 1 b=2",
@@ -292,7 +301,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0},
+            {"a": 1, "b": 2},
             True,
             True,
             "fake_variadic_element myel a=1 b=2",
@@ -301,7 +310,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0, "c": 3.0},
+            {"a": 1, "b": 2, "c": 3},
             False,
             False,
             "fake_variadic_element myel 1 b=2 c=3",
@@ -309,7 +318,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0, "c": 3.0},
+            {"a": 1, "b": 2, "c": 3},
             False,
             True,
             "fake_variadic_element myel a=1 b=2 c=3",
@@ -317,7 +326,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0, "c": 3.0},
+            {"a": 1, "b": 2, "c": 3},
             True,
             False,
             "fake_variadic_element myel 1 b=2 c=3",
@@ -325,7 +334,7 @@ def test_element(
         (
             "myel",
             [],
-            {"a": 1.0, "b": 2.0, "c": 3.0},
+            {"a": 1, "b": 2, "c": 3},
             True,
             True,
             "fake_variadic_element myel a=1 b=2 c=3",
@@ -333,32 +342,32 @@ def test_element(
         # Variadic positional and keyword arguments.
         (
             "myel",
-            [1.0, 2.0],
-            {"b": 3.0, "c": 4.0},
+            [1, 2],
+            {"b": 3, "c": 4},
             False,
             False,
             "fake_variadic_element myel 1 2 b=3 c=4",
         ),
         (
             "myel",
-            [1.0, 2.0],
-            {"b": 3.0, "c": 4.0},
+            [1, 2],
+            {"b": 3, "c": 4},
             False,
             True,
             "fake_variadic_element myel 1 2 b=3 c=4",
         ),
         (
             "myel",
-            [1.0, 2.0],
-            {"b": 3.0, "c": 4.0},
+            [1, 2],
+            {"b": 3, "c": 4},
             True,
             False,
             "fake_variadic_element myel 1 2 b=3 c=4",
         ),
         (
             "myel",
-            [1.0, 2.0],
-            {"b": 3.0, "c": 4.0},
+            [1, 2],
+            {"b": 3, "c": 4},
             True,
             True,
             "fake_variadic_element myel 1 2 b=3 c=4",
@@ -383,44 +392,8 @@ def test_variadic_element(
         iter(element_dump("fake_variadic_element", fake_variadic_element_cls, model))
     )
     script = unbuilder.unbuild(
-        dump, argument_defaults=argument_defaults, prefer_keywords=prefer_keywords,
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
-
-
-@pytest.mark.parametrize(
-    "script",
-    (
-        # Aliases and whitespace.
-        ("fake_element myel"),
-        ("fake_element  myel"),
-        ("fake myel"),
-        ("fake  myel"),
-        # Positional arguments.
-        ("fake_element myel 1 2"),
-        ("fake_element myel 1. 2"),
-        ("fake_element myel 1. 2."),
-        ("fake_element myel  1.  2."),
-        # Keyword arguments.
-        ("fake_element myel a=1 b=2"),
-        ("fake_element myel a=1.1 b=2"),
-        ("fake_element myel a=1. b=2."),
-        ("fake_element   myel    a=1.      b=2."),
-        # Mixed arguments.
-        ("fake_element myel 1 b=2"),
-        ("fake_element myel 1.1 b=2"),
-        ("fake_element myel 1. b=2."),
-        ("fake_element   myel    1.      b=2."),
-    ),
-)
-def test_element__existing_syntax_graph(
-    unbuilder, compiler, element_dump, fake_element_cls, script
-):
-    model = compiler.compile(script)
-    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
-    new_script = unbuilder.unbuild(
-        dump,
-        ref_graph=model.syntax_graph,
-        ref_node="kat.0",  # Assume provided script contains exactly 1 element.
-    )
-    assert script == new_script

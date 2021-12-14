@@ -139,11 +139,11 @@ class Laser(Connector, FrequencyGenerator):
         n, m : int
             Mode indices.
 
-        factor : number
+        factor : float
             Relative power factor, modes with equal `factor` will
             have equivalent power distributed to them.
 
-        phase : number, optional; default = 0
+        phase : float, optional; default = 0.0
             Phase offset for the field, in degrees.
 
         Notes
@@ -151,7 +151,7 @@ class Laser(Connector, FrequencyGenerator):
         This does not change the total power of the laser, rather, it redistributes this
         power into / out of the specified mode.
         """
-        self.__power_coeffs[(n, m)] = factor, phase
+        self.__power_coeffs[(n, m)] = float(factor), float(phase)
 
     def __find_src_freq(self, sim):
         # If it's tunable we want to look for the symbol that is just this laser's
@@ -198,11 +198,11 @@ class Laser(Connector, FrequencyGenerator):
 
         if sim.is_modal:
             scaling = 0
-            ws.power_coeffs = np.zeros(sim.model_data.num_HOMs, dtype=np.complex128)
+            ws.power_coeffs = np.zeros(sim.model_settings.num_HOMs, dtype=np.complex128)
             coeffs = self.power_coeffs
-            for i in range(sim.model_data.num_HOMs):
-                n = sim.model_data.homs_view[i][0]
-                m = sim.model_data.homs_view[i][1]
+            for i in range(sim.model_settings.num_HOMs):
+                n = sim.model_settings.homs_view[i][0]
+                m = sim.model_settings.homs_view[i][1]
 
                 try:
                     factor, phase = coeffs.pop((n, m))
@@ -220,7 +220,7 @@ class Laser(Connector, FrequencyGenerator):
                     f"have a non-zero power factor applied to it."
                 )
 
-            for i in range(sim.model_data.num_HOMs):
+            for i in range(sim.model_settings.num_HOMs):
                 ws.power_coeffs[i] /= np.sqrt(scaling)
 
             if coeffs:

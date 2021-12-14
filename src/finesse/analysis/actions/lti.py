@@ -2,10 +2,12 @@
 
 from ..runners import run_fsig_sweep
 from ...solutions import BaseSolution
+from ...components import DegreeOfFreedom
 from .base import Action, names_to_nodes
 import numpy as np
 import logging
-
+from finesse.components.node import NodeType
+from finesse.exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +35,9 @@ class FrequencyResponseSolution(BaseSolution):
         import matplotlib.pyplot as plt
         import numpy as np
 
+        if "show" in kwargs:
+            del kwargs["show"]
+
         if len(dofs) == 0:
             dofs = self.inputs
 
@@ -43,7 +48,7 @@ class FrequencyResponseSolution(BaseSolution):
             axs = np.atleast_2d(fig.axes)
         else:
             axs = np.atleast_2d(axs)
-            fig = axs[0, 0].get_figure()
+            fig = axs[0, 0].figure()
 
         dofs = np.atleast_1d(dofs)
         N = len(dofs)
@@ -53,11 +58,14 @@ class FrequencyResponseSolution(BaseSolution):
                 1, N, figsize=(W * N, 3.5), squeeze=False, sharey=True
             )
 
+        if "label" not in kwargs:
+            kwargs["label"] = self.outputs
+
         for i, dof in enumerate(dofs):
             axs[0, i].loglog(self.f, abs(self[dof]), **kwargs)
-            axs[0, i].legend(self.outputs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(dof)
+            axs[0, i].legend()
             if show_unity:
                 axs[0, i].hlines(
                     1, min(self.f), max(self.f), color="k", ls=":", zorder=-10
@@ -70,7 +78,7 @@ class FrequencyResponseSolution(BaseSolution):
 
     plot = plot_dofs  # Default plot option
 
-    def plot_readouts(self, *readouts, axs=None, ls=None, max_width=12):
+    def plot_readouts(self, *readouts, axs=None, max_width=12, **kwargs):
         import matplotlib.pyplot as plt
 
         if len(readouts) == 0:
@@ -86,11 +94,14 @@ class FrequencyResponseSolution(BaseSolution):
         else:
             fig = plt.gcf()
 
+        if "label" not in kwargs:
+            kwargs["label"] = self.inputs
+
         for i, rd in enumerate(readouts):
-            axs[0, i].loglog(self.f, abs(self[rd]), ls=ls)
-            axs[0, i].legend(self.inputs)
+            axs[0, i].loglog(self.f, abs(self[rd]), **kwargs)
             axs[0, i].set_xlabel("Frequency [Hz]")
             axs[0, i].set_title(rd)
+            axs[0, i].legend()
 
         axs[0, 0].set_ylabel("OUTPUT/DOF")
         plt.tight_layout()
@@ -104,7 +115,12 @@ class FrequencyResponse(Action):
     or mechanical nodes. It does this in an efficient way by using the same model and
     solving for multiple RHS input vectors.
 
-    This action does not alter the model state.
+    This action does not alter the model state. This action will ignore any currently
+    definied signal generator elements in the model.
+
+    Currently you cannot use optical nodes as either inputs or outputs. This is because
+    optical nodes can have a range of signal frequencies which there is no interface
+    for. This feature will be added at some point in the future.
 
     Parameters
     ----------
@@ -142,24 +158,40 @@ class FrequencyResponse(Action):
     >>> sol['AS.DC'] # All inputs to AS.DC readout
     """
 
-    def __init__(self, f, inputs, outputs, *, open_loop=False, name="inject"):
+    def __init__(
+        self, f, inputs, outputs, *, open_loop=False, name="frequency_response"
+    ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
         outputs = np.atleast_1d(outputs)
+        if f is None:
+            raise FinesseException("A frequency vector must be provided")
 
         try:
             self.f = np.array(f, dtype=np.float64, copy=True)
         except Exception:
             # If the f is a symbol...
             self.f = np.array(f.eval(), dtype=np.float64, copy=True)
+        if self.f.size == 0:
+            raise FinesseException("Frequency vector has size 0")
+        if any(self.f <= 0):
+            raise FinesseException(
+                "Frequency vector must contain values greater than 0"
+            )
 
-        def process(x):
-            if not isinstance(x, (str, np.str_)):
+        def process(x, input):
+            if isinstance(x, DegreeOfFreedom):
+                if input:
+                    return x.AC.i.full_name
+                else:
+                    return x.AC.o.full_name
+            elif isinstance(x, (str, np.str_)):
+                return x
+            else:  # Try and get full_name
                 return x.full_name
-            return x
 
-        self.inputs = list(process(i) for i in inputs)
-        self.outputs = list(process(o) for o in outputs)
+        self.inputs = list(process(i, True) for i in inputs)
+        self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
@@ -169,17 +201,27 @@ class FrequencyResponse(Action):
         for i, node in enumerate(
             names_to_nodes(state.model, self.inputs, default_hints=("input",))
         ):
-            input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            if node.type is NodeType.OPTICAL:
+                raise FinesseException(
+                    f"Optical nodes ({node}) cannot be used with the frequency response action"
+                )
+            else:
+                input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
         ):
-            output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+            if node.type is NodeType.OPTICAL:
+                raise FinesseException(
+                    f"Optical nodes ({node}) cannot be used with the frequency response action"
+                )
+            else:
+                output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.carrier.run()
+        state.sim.run_carrier()
         rtn = run_fsig_sweep(
             state.sim,
             self.f,

@@ -26,7 +26,8 @@ cdef class OpticalBandpassConnections:
 
 
 cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim, object HOM_filter_index):
+        cdef int index
         super().__init__(
             owner,
             sim,
@@ -42,6 +43,13 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
         else:
             self.signal_opt_conns = None
 
+        if HOM_filter_index is not None:
+            self.M = np.zeros((sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=complex)
+            index = int(HOM_filter_index)
+            self.M[index, index] = 1 # transmit a single HOM
+        else:
+            self.M = np.eye(sim.model_settings.num_HOMs, dtype=complex)
+
 
 cdef void fill_optical_matrix(
         OpticalBandpassWorkspace ws,
@@ -52,17 +60,18 @@ cdef void fill_optical_matrix(
     cdef complex_t H
     cdef frequency_info_t *frequencies = matrix.optical_frequencies.frequency_info
     cdef Py_ssize_t i
+    cdef complex_t[:, ::1] M = ws.K12.data @ ws.M
 
     for i in range(matrix.optical_frequencies.size):
         H = 1 / (1 + 1j*(2*np.pi*abs(frequencies[i].f-ws.cvalues.fc))/B)
         if connections.P1i_P2o:
-            (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, &ws.K12.mtx
+            (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm(
+                H, M
             )
 
         if connections.P2i_P1o:
-            (<SubCCSView>connections.P2i_P1o[frequencies[i].index]).fill_negative_za_zm_2(
-                H, &ws.K21.mtx
+            (<SubCCSView>connections.P2i_P1o[frequencies[i].index]).fill_negative_za_zm(
+                H, M
             )
 
 

@@ -290,7 +290,9 @@ def test_fp_single_cavity_unstable_raises_exception(model, fp_cavity_script):
     BeamTraceException."""
     model.parse(fp_cavity_script)
     model.elements["CAV"].L = 20
-    model.parse("cav FP ITM.p2")
+
+    with pytest.warns(CavityUnstableWarning):
+        model.parse("cav FP ITM.p2")
 
     with pytest.raises(BeamTraceException):
         model.beam_trace()
@@ -335,12 +337,14 @@ def test_fp_gauss_at_laser_and_unstable_cavity_forest(model, fp_cavity_script):
     Laser output, as dependency and an unstable cavity."""
     model.parse(fp_cavity_script)
     model.elements["CAV"].L = 20
-    model.parse(
-        """
-    cav FP ITM.p2
-    gauss gL0 L0.p1.o w0=1.2m z=-1.2
-    """
-    )
+
+    with pytest.warns(CavityUnstableWarning):
+        model.parse(
+            """
+            cav FP ITM.p2
+            gauss gL0 L0.p1.o w0=1.2m z=-1.2
+            """
+        )
 
     with pytest.warns(
         CavityUnstableWarning, match=r"The cavities \['FP'\] are unstable"

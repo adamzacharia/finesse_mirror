@@ -124,36 +124,3 @@ def test_analysis(
         argument_defaults=argument_defaults,
         prefer_keywords=prefer_keywords,
     )
-
-
-@pytest.mark.parametrize(
-    "script",
-    (
-        # Aliases and whitespace.
-        ("fake_analysis(None)"),
-        ("fake_analysis( None )"),
-        ("fake(None)"),
-        ("fake(  None   )"),
-        # Optional-as-positional arguments.
-        ("fake_analysis(1, 2)"),
-        ("fake_analysis(1., 2)"),
-        ("fake_analysis(1., 2.)"),
-        ("fake_analysis( 1.,  2. )"),
-        # Optional-as-keyword arguments.
-        ("fake_analysis(1, b=2)"),
-        ("fake_analysis(1.1 , b=2)"),
-        ("fake_analysis(1., b=2.)"),
-        ("fake_analysis(1.  ,    b=2.)"),
-    ),
-)
-def test_analysis__existing_syntax_graph(
-    unbuilder, compiler, analysis_dump, fake_analysis_cls, script
-):
-    model = compiler.compile(script)
-    dump = next(iter(analysis_dump("fake_analysis", fake_analysis_cls, model)))
-    new_script = unbuilder.unbuild(
-        dump,
-        ref_graph=model.syntax_graph,
-        ref_node="kat.0",  # Assume provided script contains exactly 1 element.
-    )
-    assert script == new_script

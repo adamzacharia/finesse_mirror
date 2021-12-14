@@ -4,7 +4,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 
 @pytest.fixture()
@@ -46,7 +46,7 @@ def test_astig_detector(simple_laser_model: Model, scan):
     IFO = simple_laser_model
 
     sparam, lower, upper = scan
-    param = IFO.reduce_get_attr(sparam)
+    param = IFO.get(sparam)
 
     N = 100
     x = np.linspace(lower, upper, N)
@@ -68,7 +68,7 @@ def test_astig_detector(simple_laser_model: Model, scan):
         # set a suitable abs tolerance here
         atol = 1e-12
     else:
-        out = xaxis(param, "lin", lower, upper, N - 1)
+        out = IFO.run(Xaxis(sparam, "lin", lower, upper, N - 1))
         atol = 0
 
     assert_allclose(out["astig"], expect, atol=atol)

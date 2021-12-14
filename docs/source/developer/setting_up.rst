@@ -272,19 +272,18 @@ requirements <requirements_guide>` are installed and available.
 
 .. code-block:: console
 
-   $ pip install -e .[test,docs,lint,inplacebuild]
+   $ make develop
 
 You may wish to install ``finesse`` inside a virtual environment; see the `standard
 installation guide <installation>`__ for more details. If on the other hand you wish to
 manage the |Finesse| requirements entirely yourself (e.g. using your system package
 manager or using the system Python environment), you can ask pip to install only the
-``finesse`` package itself and not its dependencies by adding the ``--no-deps`` flag.
+``finesse`` package itself and not its dependencies by running ``pip`` directly with the
+required extras, adding the ``--no-deps`` flag:
 
-.. note::
+.. code-block:: console
 
-   If you wish to install |Finesse| as an editable system package, you may need to wait
-   until changes suggested in :pep:`660` are implemented in the Python packaging
-   ecosystem.
+   $ pip install --no-deps -e .[test,docs,lint,inplacebuild]
 
 .. _rebuilding_extensions:
 
@@ -292,9 +291,8 @@ Rebuilding extensions
 ---------------------
 
 If you change (or pull changes from upstream) any files with names ending ``.pyx`` /
-``.pxd`` then you will need to re-build the Finesse C extensions. On Linux / OSX this
-means running ``make`` whereas on Windows it means executing ``make.bat``, both from the
-top level |Finesse| git directory.
+``.pxd`` then you will need to re-build the Finesse C extensions. This means running
+``make`` inside a terminal from the top level |Finesse| git directory.
 
 .. note::
 
@@ -310,8 +308,11 @@ top level |Finesse| git directory.
    taking many minutes on some machines. To mitigate this nuisance, the ``Makefile`` in
    the |Finesse| project root builds *in-place*, performing recompilation of extensions
    directly within the local directory without first setting up an isolated build
-   environment. This is far, far faster and only rebuilds files that have actually
-   changed, but, in order for this to work, the build requirements specified in
+   environment. This is much faster and only rebuilds files that have actually changed,
+   but, in order for this to work, the build requirements specified in
    ``pyproject.toml`` have to *also* be installed in the local development environment.
    These are available as an optional set of requirements in ``setup.cfg`` named
    "inplacebuild", installation of which is included in the instructions above.
+
+   Once :pep:`660` is widely supported by build frontends like pip, this step may not be
+   required.

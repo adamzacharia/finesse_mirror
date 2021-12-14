@@ -1,5 +1,5 @@
 from .base import Action
-from .series import Series
+from .series import Series, For
 from .parallel import Parallel
 from .sweep import Sweep
 from .beam import ABCD, BeamTrace, PropagateAstigmaticBeam, PropagateBeam
@@ -23,15 +23,17 @@ from .sensing import (
     CheckLinearity,
 )
 from .operator import Operator, Eigenmodes
-from .locks import RunLocks, RunLocksAdvanced, DragLocks
+from .locks import RunLocks, DragLocks
 from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize
 from .temporary import Temporary, TemporaryParameters
+from .pseudolock import PseudoLockCavity
 
 
 __all__ = (
     "Action",
     "Series",
+    "For",
     "Parallel",
     "Folder",
     "Sweep",
@@ -60,11 +62,11 @@ __all__ = (
     "Eigenmodes",
     "RunLocks",
     "NoiseProjection",
-    "RunLocksAdvanced",
     "DragLocks",
     "Minimize",
     "Maximize",
     "Temporary",
     "TemporaryParameters",
     "StoreModelAttr",
+    "PseudoLockCavity",
 )

@@ -29,9 +29,9 @@ def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy)
     if dummy:
         # use dummy variable to scan RoCs instead
         model_cavity.ETM.Rcx = model_cavity.dummy.value.ref
-        model_cavity.parse("xaxis(dummy.value, lin, 5000, 9000, 1)")
+        model_cavity.parse("xaxis(dummy.value, lin, 6000, 9000, 1)")
     else:
-        model_cavity.parse("xaxis(ETM.Rcx, lin, 5000, 9000, 1)")
+        model_cavity.parse("xaxis(ETM.Rcx, lin, 6000, 9000, 1)")
 
     model_cavity.ETM.Rcy = model_cavity.ETM.Rcx.ref
     model_cavity.ITM.Rcx = -1 * model_cavity.ETM.Rcx.ref

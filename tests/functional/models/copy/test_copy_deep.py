@@ -31,6 +31,15 @@ def model_reference_expression():
     return kat
 
 
+def test_get_element(model_reference_expression):
+    assert model_reference_expression.get_element("L0").name == "L0"
+    assert model_reference_expression.get_element("ITM").name == "ITM"
+    copy = model_reference_expression.deepcopy()
+    assert copy.get_element("L0").name == "L0"
+    assert copy.get_element("L0") is not model_reference_expression.get_element("L0")
+    assert copy.get_element("ITM") is not model_reference_expression.get_element("ITM")
+
+
 def test_deepcopy_ref_expr(model_reference_expression):
     model_reference_expression.deepcopy()
 
@@ -76,9 +85,18 @@ def test_deep_copied_model_have_same_properties(deep_copied_model):
     """Check that deep copied models have the same properties."""
     original, copied = deep_copied_model
     assert np.all(original.homs == copied.homs)
-    assert original.phase_config == copied.phase_config
+    assert original._settings.fsig == copied._settings.fsig
+    assert original._settings.EPSILON0_C == copied._settings.EPSILON0_C
+    assert original._settings.UNIT_VACUUM == copied._settings.UNIT_VACUUM
+    assert original._settings.lambda0 == copied._settings.lambda0
+    assert original._settings.f0 == copied._settings.f0
+    assert original._settings.k0 == copied._settings.k0
+    assert original._settings.is_modal == copied._settings.is_modal
+    assert original._settings.num_HOMs == copied._settings.num_HOMs
+    assert original._settings.max_n == copied._settings.max_n
+    assert original._settings.max_m == copied._settings.max_m
+    assert original._settings.x_scale == copied._settings.x_scale
     assert original.lambda0 == copied.lambda0
-    assert original.epsilon == copied.epsilon
 
 
 def test_deep_copied_model_network_objects_dont_match(deep_copied_model):

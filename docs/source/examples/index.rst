@@ -21,3 +21,5 @@ using |Finesse|.
     9_aligo_sensitivity
     10_shifted_beam
     cavity_eigenmodes
+    lock_actions
+    frequency_dependant_squeezing

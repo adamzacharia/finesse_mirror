@@ -7,6 +7,7 @@ import numpy as np
 from finesse.element import ModelElement
 from finesse.parameter import float_parameter
 from finesse.symbols import Symbol
+from finesse.components.general import unique_element
 
 from libc.stdlib cimport free, malloc
 
@@ -178,8 +179,25 @@ def generate_frequency_list(model):
     return final[srt_idx]
 
 
-@float_parameter("f", "Frequency", units="Hz", validate="_validate_fsig", is_default=True)
+@unique_element() # only one fsig per model
+@float_parameter("f", "Signal frequency", units="Hz", validate="_validate_fsig", is_default=True)
 class Fsig(ModelElement):
+    """This element represents the signal frequency (``fsig``) used in a model. It is
+    a unique element, which means only one can be added to any given model. This is done
+    automatically with the name ``fsig``. It has a single parameter ``f`` for the frequency
+    of the signal.
+
+    The signal frequency must be set by the user to enable transfer functions and noise
+    projections to be simulated.
+
+    Parameters
+    ----------
+    name : str
+        Name of this element
+    f : [float|None]
+        Signal frequency to use in a model [Hz]. If set to ``None`` then no signal
+        frequencies will be modelled in the simulation.
+    """
     def __init__(self, name, value):
         super().__init__(name)
         self.f = value

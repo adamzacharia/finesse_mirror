@@ -3,7 +3,7 @@
 import pytest
 import numpy as np
 
-from finesse.analysis import noxaxis, xaxis
+from finesse.analysis.actions import Noxaxis, Xaxis
 import finesse.constants as constants
 from finesse.components import Laser, Space, Mirror
 from finesse.detectors import AmplitudeDetector
@@ -24,7 +24,7 @@ def laser_and_mirror_with_ad(model):
 def test_propagation__carrier(laser_and_mirror_with_ad, L):
     """Test carrier amplitude doesn't change with 0-length propagation."""
     laser_and_mirror_with_ad.spaces.s0.L = L
-    out = noxaxis(laser_and_mirror_with_ad)
+    out = laser_and_mirror_with_ad.run(Noxaxis())
     assert out["ad_lsr"] == out["ad_in"]
     assert out["ad_lsr"] == out["ad_refl"]
     assert out["ad_lsr"] == out["ad_back"]
@@ -37,9 +37,9 @@ def test_propagation__frequency_offset(laser_and_mirror_with_ad, L):
 
     freqs = np.linspace(-1e3, 1e3, 100)
 
-    out = xaxis(
-        laser_and_mirror_with_ad.L0.f, "lin", freqs[0], freqs[-1], freqs.size - 1
-    )
+    out = laser_and_mirror_with_ad.run(Xaxis(
+        "L0.f", "lin", freqs[0], freqs[-1], freqs.size - 1
+    ))
 
     # Assert that field at L0.p1.o doesn't change.
     assert np.allclose(

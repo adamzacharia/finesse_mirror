@@ -4,7 +4,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
-from finesse.analysis import x2axis
+from finesse.analysis.actions import X2axis
 
 
 @pytest.fixture()
@@ -80,18 +80,18 @@ def test_beam_properties_with_gauss_scan(
     }
     expect = analytics[target](W0S, ZS, ZRS)
 
-    out = x2axis(
-        IFO.reduce_get_attr(f"gL0.w0{d}"),
+    out = IFO.run(X2axis(
+        f"gL0.w0{d}",
         "lin",
         w0s[0],
         w0s[-1],
         w0s.size - 1,
-        IFO.reduce_get_attr(f"gL0.z{d}"),
+        f"gL0.z{d}",
         "lin",
         zs[0],
         zs[-1],
         zs.size - 1,
-    )
+    ))
     if direction == "xy":
         psx = out[f"L0_{target}x"].T
         psy = out[f"L0_{target}x"].T

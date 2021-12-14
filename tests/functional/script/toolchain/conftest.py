@@ -4,6 +4,7 @@ from finesse.parameter import float_parameter
 from finesse.symbols import OPERATORS, FUNCTIONS
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
+from finesse.analysis.actions import Action
 from finesse.script.adapter import (
     ItemAdapter,
     ElementDumper,
@@ -96,8 +97,15 @@ def fake_analysis_cls():
     Test modules may override this to add more arguments.
     """
 
-    class FakeAnalysis:
+    # Needs to inherit Action so the generator matches nested analyses correctly.
+    class FakeAnalysis(Action):
         def __init__(self):
+            pass
+
+        def _requests(self, *args, **kwargs):
+            pass
+
+        def _do(self, state):
             pass
 
     return FakeAnalysis
@@ -174,7 +182,10 @@ def fake_command_adapter_factory(fake_adapter):
             )
 
         return fake_adapter(
-            full_name, setter=setter, documenter=documenter, **adapter_kwargs,
+            full_name,
+            setter=setter,
+            documenter=documenter,
+            **adapter_kwargs,
         )
 
     return _

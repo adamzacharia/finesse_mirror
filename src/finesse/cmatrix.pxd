@@ -79,7 +79,7 @@ cdef class CCSMatrix:
         SuiteSparse_long   *col_ptr
         complex_t *values
         complex_t *rhs
-        complex_t[:, ::1] rhs_view
+        readonly complex_t[:, ::1] rhs_view
 
         SuiteSparse_long   __nnz
         readonly dict sub_columns
@@ -113,6 +113,7 @@ cdef class CCSMatrix:
 
 cdef class SubCCSView:
     cdef:
+        readonly str name
         readonly object M
         readonly Py_ssize_t _from, _to
         readonly bint conjugate_fill
@@ -130,8 +131,8 @@ cdef class SubCCSView:
 
     cdef void fill_za(self, complex_t a)
     cdef void fill_zd(self, complex_t[::1] D)
-    cdef void fill_dd(self, double[::1] D)
-    cdef void fill_za_dd(self, complex_t a, double[::1] D)
+    cdef void fill_dv(self, double[::1] D)
+    cdef void fill_za_dv(self, complex_t a, double[::1] D)
     cdef void fill_zd_2(self, const complex_t* D, int s1) nogil
     cdef void fill_za_zd_2(self, complex_t a, const complex_t* D, int stride) nogil
     cdef void fill_za_zm(self, complex_t a, complex_t[:,::1] M)

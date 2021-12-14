@@ -30,10 +30,14 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls, finesse_binop_sub
     "script,element_def",
     (
         pytest.param(
-            "fake_element myelement 1", ("myelement", 1), id="element-with-arg",
+            "fake_element myelement 1",
+            ("myelement", 1),
+            id="element-with-arg",
         ),
         pytest.param(
-            "fake_element myelement a=1", ("myelement", 1), id="element-with-kwarg",
+            "fake_element myelement a=1",
+            ("myelement", 1),
+            id="element-with-kwarg",
         ),
     ),
 )
@@ -138,7 +142,7 @@ def test_directly_self_referencing_parameter_invalid(compiler, script, error):
 def test_same_element_referencing_element(compiler, script, element_values):
     model = compiler.compile(script)
     for key, value in element_values.items():
-        assert model.reduce_get_attr(f"myelement1.{key}").eval() == value
+        assert model.get(f"myelement1.{key}").eval() == value
 
 
 @pytest.mark.parametrize(
@@ -152,7 +156,11 @@ def test_same_element_referencing_element(compiler, script, element_values):
                 fake_element myelement3 3
                 """
             ),
-            [("myelement1", 1), ("myelement2", 2), ("myelement3", 3),],
+            [
+                ("myelement1", 1),
+                ("myelement2", 2),
+                ("myelement3", 3),
+            ],
             id="elements",
         ),
     ),

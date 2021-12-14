@@ -3,7 +3,6 @@ used for building and manipulating interferometer systems."""
 
 from collections import OrderedDict, defaultdict
 from copy import copy, deepcopy
-from dataclasses import dataclass
 import inspect
 import math
 from numbers import Number
@@ -15,9 +14,9 @@ import warnings
 
 import numpy as np
 import networkx as nx
+from deprecated import deprecated
 
 from .config import config_instance
-from .constants import values as constants
 from .components import (
     Port,
     NodeDirection,
@@ -30,6 +29,7 @@ from .components import (
     Joint,
     Gauss,
 )
+from .components.general import InteractionType
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
@@ -37,7 +37,6 @@ from .components.node import NodeType, OpticalNode
 from .components.trace_dependency import TraceDependency
 from . import detectors
 from .element import ModelElement
-from .enums import SpatialType
 from .env import warn
 from .exceptions import (
     FinesseException,
@@ -60,6 +59,7 @@ from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
+from .simulations.base import ModelSettings
 
 
 def locked_when_built(func):
@@ -75,13 +75,6 @@ def locked_when_built(func):
 
 
 LOGGER = logging.getLogger(__name__)
-
-
-@dataclass
-class PhaseConfig:
-    ZERO_K00: bool
-    ZERO_TEM00_GOUY: bool
-    V2_TRANSMISSION_PHASE: bool
 
 
 class IOMatrix:
@@ -211,23 +204,37 @@ class Model:
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
         self.__lock_model_change = False
+        self.__not_removable = set()
 
         # Frequency storage.
         self.__frequencies = set()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
-
-        # Higher order mode related attributes.
-        self.__homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
-        self.__spatial_type = SpatialType.PLANE
+        # internal dict to store mode() call args for unparsing
         self.__mode_setting = {}
-
         self.alternate_name_map = {}
 
-        self.phase_config = PhaseConfig(
-            ZERO_K00=True, ZERO_TEM00_GOUY=True, V2_TRANSMISSION_PHASE=True
-        )
+        # Storage class for all the model settings that affects the output of a
+        # simulation.
+        self._settings = ModelSettings()
+
+        # Higher order mode related attributes.
+        self._settings.homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
+        self._settings.is_modal = False
+        self._settings.phase_config.zero_k00 = True
+        self._settings.phase_config.zero_tem00_gouy = True
+        self._settings.phase_config.v2_transmission_phase = True
+
+        # Constants.
+        config_consts = config_instance()["constants"]
+        self._settings.set_lambda0(config_consts.getfloat("lambda0"))
+        # Ratio of epsilon_0/c, used in converting between power and optical fields.
+        # Typically use just renormalise and use 1, putting optical fields in units of
+        # sqrt{W}.
+        self._settings.EPSILON0_C = 1
+        self._settings.UNIT_VACUUM = 1
+        self._settings.x_scale = config_consts.getfloat("x_scale")
 
         # Beam tracing attributes.
         self.__gausses = {}
@@ -250,26 +257,13 @@ class Model:
         self.__inmtx_dc = InputMatrix(self)
         self.yaxis = None
 
-        # Constants.
-        config_consts = config_instance()["constants"]
-        self.__lambda0 = config_consts.getfloat("lambda0")
-        # Arbitrary factor epsilon, for conversion between e.g. mechanical motion and
-        # modulation at a mirror's surface.
-        self.__epsilon = self.__lambda0 / (2 * np.pi)
-        # Ratio of epsilon_0/c, used in converting between power and optical fields.
-        # Typically use just renormalise and use 1, putting optical fields in units of
-        # sqrt{W}.
-        self._EPSILON0_C = 1
-        self._UNIT_VACUUM = 1
-        self._x_scale = config_consts.getfloat("x_scale")
-
         self.force_refill = False
 
         # List of all model elements.
         self.__elements = OrderedDict()
 
         # Models always have a signal element.
-        self.add(Fsig("fsig", None))
+        self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
 
@@ -400,7 +394,6 @@ class Model:
         new.__trace_forest = TraceForest(new, self.sim_trace_config["symmetric"])
         new._rebuild_trace_forest = True
         new.__last_trace = None
-
         if self.is_built:
             # If we deepcopy from a built state then make sure we clean up the model
             # state to get rid of any old data stored
@@ -591,48 +584,26 @@ class Model:
         :getter: Returns wavelength in meters
         :setter: Sets the wavelength in meters
         """
-        return self.__lambda0
+        return self._settings.lambda0
 
     @lambda0.setter
     @locked_when_built
     def lambda0(self, value):
-        self.__lambda0 = float(value)
+        self._settings.set_lambda0(float(value))
 
         # Update the wavelengths of Gauss object beam parameters
         for gauss in self.__gausses.values():
-            gauss.qx.wavelength = self.__lambda0
-            gauss.qy.wavelength = self.__lambda0
+            gauss.qx.wavelength = self._settings.lambda0
+            gauss.qy.wavelength = self._settings.lambda0
 
     @property
     def f0(self):
-        """The default frequency to use for the model.
+        """The default frequency to use for the model. This is determinde by the value
+        of lambda0.
 
         :getter: Returns frequency in Hertz
         """
-        return constants.C_LIGHT / self.__lambda0
-
-    @property
-    def epsilon(self):
-        """Scaling factor for mechanical motion to optical modulation.
-
-        :getter: Returns epsilon.
-        :setter: Sets epsilon.
-        """
-        return self.__epsilon
-
-    @epsilon.setter
-    @locked_when_built
-    def epsilon(self, value):
-        self.__epsilon = value
-
-    @property
-    def spatial_type(self):
-        """The spatial type of the model - i.e. either plane wave or
-        modal based.
-
-        :getter: The model spatial type (read-only).
-        """
-        return self.__spatial_type
+        return self._settings.f0
 
     @property
     def is_modal(self):
@@ -640,7 +611,7 @@ class Model:
 
         :getter: `True` if the modal is modal, `False` if it is plane-wave.
         """
-        return self.__spatial_type == SpatialType.MODAL
+        return self._settings.is_modal
 
     @property
     def hom_labels(self):
@@ -655,7 +626,7 @@ class Model:
         :setter: Sets the HOMs to be included in the model. See :meth:`Model.modes`
                  for the options available.
         """
-        return self.__homs.copy()
+        return self._settings.homs
 
     @homs.setter
     @locked_when_built
@@ -673,7 +644,7 @@ class Model:
 
         :getter: Returns the map of modes to indices (read-only).
         """
-        return {(n, m): i for i, (n, m) in enumerate(self.__homs)}
+        return {(n, m): i for i, (n, m) in enumerate(self._settings.homs)}
 
     @locked_when_built
     def include_modes(self, modes):
@@ -686,10 +657,10 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self.__homs = insert_modes(self.__homs, modes)
+        self._settings.homs = insert_modes(self._settings.homs, modes)
 
-        if self.__spatial_type == SpatialType.PLANE:
-            self.__spatial_type = SpatialType.MODAL
+        if not self._settings.is_modal:
+            self._settings.is_modal = True
             LOGGER.info(f"Turning on HOMs --> switching model: {self!r} to modal.")
 
         self.__mode_setting["include"] = modes
@@ -704,15 +675,15 @@ class Model:
             A single mode index pair or an iterable of mode indices. Each
             element must unpack to two integer convertible values.
         """
-        self.__homs = remove_modes(self.__homs, modes)
+        self._settings.homs = remove_modes(self._settings.homs, modes)
         self.__mode_setting["remove"] = modes
 
     @locked_when_built
     def switch_off_homs(self):
         """Turns off HOMs, switching the model to a plane wave basis."""
         LOGGER.info("Turning off HOMs --> switching model to plane wave.")
-        self.__homs = np.zeros(1, dtype=(np.intc, 2))
-        self.__spatial_type = SpatialType.PLANE
+        self._settings.homs = np.zeros(1, dtype=(np.intc, 2))
+        self._settings.is_modal = False
 
     @locked_when_built
     def modes(self, modes=None, maxtem=None, include=None, remove=None):
@@ -725,11 +696,11 @@ class Model:
         modes : sequence, str, optional; default: None
             Identifier for the mode indices to generate. This can be:
 
-            - An iterable of mode indices, where each element in the iterable must unpack to two
-              integer convertible values.
+            - An iterable of mode indices, where each element in the iterable must
+              unpack to two integer convertible values.
 
-            - A string identifying the type of modes to include, must be one of "off", "even",
-              "odd", "tangential" (or "x") or "sagittal" (or "y").
+            - A string identifying the type of modes to include, must be one of "off",
+              "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
@@ -759,13 +730,13 @@ class Model:
             and (include is None)
             and (remove is None)
         ):
-            if self.spatial_type == SpatialType.MODAL:
+            if self._settings.is_modal:
                 return self.homs
             else:
                 return None
 
-        if self.__spatial_type == SpatialType.PLANE:
-            self.__spatial_type = SpatialType.MODAL
+        if not self._settings.is_modal:
+            self._settings.is_modal = True
             LOGGER.info("Turning on HOMs --> switching model to modal.")
 
             # NOTE (sjr) Commenting this out for now as it can cause confusion when
@@ -794,7 +765,7 @@ class Model:
             if maxtem is None:
                 self.switch_off_homs()
             else:
-                self.__homs = do_make_modes(maxtem=maxtem)
+                self._settings.homs = do_make_modes(maxtem=maxtem)
 
         elif isinstance(modes, str):  # identifier
             if modes.casefold() == "off":
@@ -806,9 +777,9 @@ class Model:
                         f"{modes}"
                     )
 
-                self.__homs = do_make_modes(modes, maxtem)
+                self._settings.homs = do_make_modes(modes, maxtem)
         else:  # iterable of mode indices
-            self.__homs = do_make_modes(modes)
+            self._settings.homs = do_make_modes(modes)
 
         if include is not None:
             self.include_modes(include)
@@ -845,7 +816,7 @@ class Model:
             node_name = node.full_name.replace(".", "_")
 
         ads = []
-        for n, m in self.__homs:
+        for n, m in self._settings.homs:
             ad = detectors.AmplitudeDetector(f"ad_{n}_{m}_{node_name}", node, f, n, m)
             self.add(ad)
             ads.append(ad)
@@ -890,9 +861,9 @@ class Model:
                  for the scaling of coupling coefficient and Gouy phases.
         """
         lvl = 0
-        if self.phase_config.ZERO_K00:
+        if self._settings.phase_config.zero_k00:
             lvl += 1
-        if self.phase_config.ZERO_TEM00_GOUY:
+        if self._settings.phase_config.zero_tem00_gouy:
             lvl += 2
         return lvl
 
@@ -900,17 +871,19 @@ class Model:
     @phase_level.setter
     def phase_level(self, value):
         if value == 0:
-            self.phase_config.ZERO_K00 = False
-            self.phase_config.ZERO_TEM00_GOUY = False
+            self._settings.phase_config.zero_k00 = False
+            self._settings.phase_config.zero_tem00_gouy = False
         elif value == 1:
-            self.phase_config.ZERO_K00 = True
-            self.phase_config.ZERO_TEM00_GOUY = False
+            self._settings.phase_config.zero_k00 = True
+            self._settings.phase_config.zero_tem00_gouy = False
         elif value == 2:
-            self.phase_config.ZERO_K00 = False
-            self.phase_config.ZERO_TEM00_GOUY = True
+            self._settings.phase_config.zero_k00 = False
+            self._settings.phase_config.zero_tem00_gouy = True
         elif value == 3:
-            self.phase_config.ZERO_K00 = True
-            self.phase_config.ZERO_TEM00_GOUY = True
+            self._settings.phase_config.zero_k00 = True
+            self._settings.phase_config.zero_tem00_gouy = True
+        else:
+            raise ValueError(f"Value is not valid {value}")
 
     @property
     def Nhoms(self):
@@ -918,7 +891,7 @@ class Model:
 
         :getter: Returns the number of HOMs in the model (read-only).
         """
-        return self.__homs.shape[0]
+        return self._settings.num_HOMs
 
     @property
     def frequencies(self):
@@ -1246,7 +1219,7 @@ class Model:
     def tag_node(self, node, tag):
         """Tag a node with a unique name.
 
-        Access to this node can then be performed with:
+        Access to this node can then be performed with::
 
             node = model.<tag_name>
 
@@ -1270,7 +1243,7 @@ class Model:
         self._freeze()
 
     def get_parameters(
-        self, *, include=None, exclude=None, are_changing=None, are_symbolic=False
+        self, *, include=None, exclude=None, are_changing=None, are_symbolic=None
     ):
         """Get all or a filtered list of parameters from all elements in the model.
 
@@ -1298,7 +1271,7 @@ class Model:
             are changing.
 
         are_symbolic : boolean, optional
-            Filter if Parameter has a symbolic value
+            Filter if Parameter has a symbolic value. If set to None, not filtering is done.
 
         Returns
         -------
@@ -1365,43 +1338,44 @@ class Model:
 
         Examples
         --------
-        import finesse
-        model = finesse.Model()
-        model.parse('''
-        l l1 P=1
-        m m1 R=0.99 T=0.01 Rc=-1934
-        m m2 R=1 T=0 Rc=2245
-        m m3 R=1 T=0 Rc=10000
-        '''
-        )
-        with model.temporary_parameters():
-            model.m1.Rc = 100
+        .. code-block::
+
+            import finesse
+            model = finesse.Model()
+            model.parse('''
+            l l1 P=1
+            m m1 R=0.99 T=0.01 Rc=-1934
+            m m2 R=1 T=0 Rc=2245
+            m m3 R=1 T=0 Rc=10000
+            '''
+            )
+            with model.temporary_parameters():
+                model.m1.Rc = 100
+                print(model.m1.Rc)
             print(model.m1.Rc)
-        print(model.m1.Rc)
 
-        # Only reset m2 parameters
-        with model.temporary_parameters(include="m2.*"):
-            ...
+            # Only reset m2 parameters
+            with model.temporary_parameters(include="m2.*"):
+                ...
 
-        # Only reset m2.phi and m1.phi parameters
-        with model.temporary_parameters(include=("m2.phi", "m1.phi")):
-            ...
+            # Only reset m2.phi and m1.phi parameters
+            with model.temporary_parameters(include=("m2.phi", "m1.phi")):
+                ...
 
-        # Reset everything apart from all phi parameters
-        with model.temporary_parameters(exclude="*.phi"):
-            ...
+            # Reset everything apart from all phi parameters
+            with model.temporary_parameters(exclude="*.phi"):
+                ...
 
-        # Reset everything apart from all phi parameters
-        with model.temporary_parameters(exclude="m[13].phi"):
-            ...
+            # Reset everything apart from all phi parameters
+            with model.temporary_parameters(exclude="m[13].phi"):
+                ...
         """
-        params = self.get_parameters(
-            include=include, exclude=exclude, are_symbolic=False
-        )
+        params = self.get_parameters(include=include, exclude=exclude)
         try:
             self.__lock_model_change = True  # stop any structural changes to model
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
+            initial_settings = deepcopy(self._settings)
             yield
         except Exception as ex:
             raise ex
@@ -1412,6 +1386,8 @@ class Model:
                 for p in params:
                     if p.value != initial_values[p]:
                         p.value = initial_values[p]
+
+            self._settings = initial_settings
             self.__lock_model_change = False
 
     @locked_when_built
@@ -1439,6 +1415,9 @@ class Model:
 
         if isinstance(obj, str):
             obj = self.elements[obj]
+
+        if obj in self.__not_removable:
+            raise FinesseException(f"{obj} cannot be removed from the model.")
 
         if isinstance(obj, ModelElement):
             # Check that any of this elements parameters are not being referenced by
@@ -1598,39 +1577,51 @@ class Model:
                 "Object {} not recongised as a Finesse ModelElement.".format(obj)
             )
 
-    def reduce_get_attr(self, attr):
+    def get(self, attr):
         """Get an attribute of the model using a string path representation like
         `l1.p1.o.q`.
 
         Examples
         --------
+        Parse a simple model and extract the laser power model parameter:
+
         >>> import finesse
         >>> kat = finesse.Model()
-        >>> kat.parse_legacy(\"\"\"
-        >>> l l1 1 0 n0
-        >>> s s1 1 n0 n1
-        >>> m m1 0.5 0.5 0 n1 n2
-        >>> pd Pr n1
-        >>> pd Pt n2s
-        >>> \"\"\")
-        >>> kat.reduce_get_attr('l1.P')
-        <l1.P=1 @ 0x11aa56588>
+        >>> kat.parse(\"\"\"
+        ... l l1 P=2
+        ... s s1 l1.p1 m1.p1
+        ... m m1 R=0.5 T=0.5
+        ... pd Pr m1.p1
+        ... pd Pt m1.p2
+        ... \"\"\")
+        >>> kat.get("l1.P")
+        <l1.P=2.0 @ 0x11aa56588>
         """
-        return self._do_reduce_attr(attr.strip().split("."))
+        return self._reduce_attr(attr.strip().split("."))
 
-    def reduce_set_attr(self, attr, value):
+    @deprecated(reason="Use `Model.get`.")
+    def reduce_get_attr(self, attr):
+        return self.get(attr)
+
+    def set(self, attr, value):
         """Set an attribute of the model using a string path representation like
         `l1.p1.o.q`."""
         attrs = attr.split(".")
 
         # Set the final attribute.
         setattr(
-            self._do_reduce_attr(attrs[:-1]),
+            self._reduce_attr(attrs[:-1]),
             attrs[-1],
             value,
         )
 
-    def _do_reduce_attr(self, attrs):
+    @deprecated(reason="Use `Model.set`.")
+    def reduce_set_attr(self, attr, value):
+        return self.set(attr, value)
+
+    def _reduce_attr(self, attrs):
+        """Get the final attribute found by following the sequence in `attrs` in order
+        starting at this model."""
         from functools import reduce
 
         # First try direct attributes (for components etc.).
@@ -1648,7 +1639,7 @@ class Model:
         raise ModelAttributeError(self, attrs)
 
     @locked_when_built
-    def add(self, obj):
+    def add(self, obj, *, unremovable=False):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.
 
@@ -1660,7 +1651,8 @@ class Model:
         ----------
         obj : Sub-class of :class:`.ModelElement` (or sequence of)
             The object(s) to add to the model.
-
+        unremovable : bool, optional
+            When True, this object will not be able to be removed from this model
         Raises
         ------
         Exception
@@ -1688,6 +1680,12 @@ class Model:
                 f"An element with the name {obj.name} is already present"
                 f" in the model ({self.__elements[obj.name]})"
             )
+
+        if obj._unique_element:
+            if len(tuple(self.get_elements_of_type(type(obj)))) > 0:
+                raise FinesseException(
+                    f"An element with type {type(obj)} has already been added to the model"
+                )
 
         assert isinstance(obj, ModelElement)
 
@@ -1750,7 +1748,10 @@ class Model:
             self.__insert_trace_dependency(obj)
 
             if not obj.is_stable:
-                warn(f"cavity {repr(obj.name)} added to the model is unstable")
+                warn(
+                    f"cavity {repr(obj.name)} added to the model is unstable",
+                    CavityUnstableWarning,
+                )
 
             # Turn on HOMs if model is still plane-wave
             if not self.is_modal:
@@ -1847,6 +1848,8 @@ class Model:
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
         self.__elements[obj.name] = obj
+        if unremovable:
+            self.__not_removable.add(obj)
 
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
@@ -2046,7 +2049,8 @@ class Model:
             Index of refraction of the connecting space.
         """
         self._unfreeze()
-        self.__homs += other.homs
+        raise NotImplementedError()
+        self._settings.homs_view += other.homs
 
         # combine components/detectors
         for node in list(other.network.nodes):
@@ -2257,7 +2261,7 @@ class Model:
             items = []
             between = []
 
-            for i, x in enumerate(args):
+            for x in args:
                 if type(x) is str:
                     x = self.elements[x]
 
@@ -2271,9 +2275,8 @@ class Model:
                     items.pop(0)
                     between.clear()
 
-        for i, (ports, details) in enumerate(
-            grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
-        ):
+        items = grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
+        for ports, details in items:
             self.connect(*ports, *details)
 
     @locked_when_built
@@ -2530,6 +2533,9 @@ class Model:
         the model and the ``analysis`` argument is None, then this will run a
         ``Noxaxis()`` on the current model.
 
+        If a separate analysis has been provided with the `analysis` argument then
+        this will be run instead of what has been set to `model.analysis`.
+
         Parameters
         ----------
         analysis : [str, Action], optional
@@ -2547,40 +2553,111 @@ class Model:
             Solution to the analysis being performed
         states : objects, only when return_state == True
             States generated by the analysis
+
+        Examples
+        --------
+        Run a model with the analysis specified in the original KatScript
+        >>> import finesse
+        >>> model = finesse.Model()
+        >>> model.parse('''
+        ... l l1
+        ... pd P l1.p1.o
+        ... # Analysis
+        ... for(l1.P, [0, 1, 2, 3], print(l1.P))
+        ... ''')
+        >>> model.run()
+
+        Or you can run a separate analysis
+        >>> model.run("noxaxis()")
         """
         from .analysis.actions import Noxaxis, Action
 
-        if analysis is None:
-            # nothing has been set so use what is in the model or noxaxis if nothing
-            _analysis = self.analysis or Noxaxis()
-        elif isinstance(analysis, str):
-            # Katscript analysis requested
-            self.parse(analysis)
-            _analysis = self.analysis
-        elif isinstance(analysis, Action):
-            _analysis = analysis
+        curr_analysis = self.analysis
+        try:
+            if analysis is None:
+                # nothing has been set so use what is in the model or noxaxis if nothing
+                _analysis = self.analysis or Noxaxis()
+            elif isinstance(analysis, str):
+                # Katscript analysis requested
+                self.parse(analysis)
+                _analysis = self.analysis
+            elif isinstance(analysis, Action):
+                _analysis = analysis
+            else:
+                raise ValueError(f"Cannot handle analysis input `{analysis}`")
+
+            rtn = _analysis._run(
+                self, return_state=return_state, progress_bar=progress_bar
+            )
+
+            if not return_state:
+                s = rtn
+            else:
+                s, states = rtn
+
+            # Return first actual solution for something rather than base
+            # unless there's multiple children
+            while type(s) is BaseSolution and len(s.children) == 1:
+                _s = s.children[0]
+                _s.parent = None
+                s.children.clear()
+                s = _s
+
+            if not return_state:
+                return s
+            else:
+                return s, states
+        finally:
+            self.analysis = curr_analysis
+
+    def get_element(self, value):
+        """Returns an element in this model that matches the requested value. This input
+        can be either a string name or an element that might be owned by another model.
+        In the latter case the `name` attribute will be extracted from the value and a
+        search done in this model for an equivalent element.
+
+        Parameters
+        ----------
+        value : [str|`Element`]
+            Name or equivalently named `Element` object to extract from this
+            model.
+
+        Raises
+        ------
+        `KeyError` when element cannot be found or `FinesseException` when the
+        input `value` cannot be used.
+
+        Examples
+        --------
+            >>> import finesse
+            >>> model = finesse.Model()
+            >>> model.parse('''
+            ... l l1 P=1
+            ... l l2 P=2
+            ... ''')
+            >>> model.get_element('l1'), model.get_element('l2')
+            (<'l1' @ 0x122cf9fa0 (Laser)>, <'l2' @ 0x122cf9f40 (Laser)>)
+
+        Creating a copy of the model and getting elements will return elements
+        with the same name but different `id`.
+
+            >>> model2 = model.deepcopy()
+            >>> model2.get_element('l1'), model2.get_element('l2')
+            (<'l1' @ 0x122d35c10 (Laser)>, <'l2' @ 0x122d35df0 (Laser)>)
+
+        Now if we try and select `l1` using an element from a different model we
+        should get the correct element with name `l1` from that model
+            >>> model.get_element(model2.l1)
+            <'l1' @ 0x122cf9fa0 (Laser)>
+            >>> model2.get_element(model.l1)
+            <'l1' @ 0x122d35c10 (Laser)>
+        """
+        if isinstance(value, str):
+            return self.elements[value]
+        elif hasattr(value, "name"):
+            return self.elements[value.name]
         else:
-            raise ValueError(f"Cannot handle analysis input `{analysis}`")
-
-        rtn = _analysis._run(self, return_state=return_state, progress_bar=progress_bar)
-
-        if not return_state:
-            s = rtn
-        else:
-            s, states = rtn
-
-        # Return first actual solution for something rather than base
-        # unless there's multiple children
-        while type(s) is BaseSolution and len(s.children) == 1:
-            _s = s.children[0]
-            _s.parent = None
-            s.children.clear()
-            s = _s
-
-        if not return_state:
-            return s
-        else:
-            return s, states
+            raise FinesseException(f"Cannot get an element using the input {value}")
 
     def get_elements_of_type(self, *element_type):
         """Extracts elements of a specific type from this model.
@@ -2668,7 +2745,7 @@ class Model:
                 f"{', '.join(expect_unstable_handle)}; but got {unstable_handle}."
             )
 
-        if self.phase_config.ZERO_K00:
+        if self._settings.phase_config.zero_k00:
             if not np.all(self.homs[0] == [0, 0]):
                 raise RuntimeError(
                     "Model phase configuration is set up to zero HG00 -> HG00 "
@@ -2803,7 +2880,7 @@ class Model:
         except NodeException:
             raise
 
-        if from_node is to_node:
+        if (from_node is to_node) and (via_node is None):
             return OpticalPath([])
 
         from_node = from_node.full_name
@@ -2953,7 +3030,7 @@ class Model:
                     el._re_eval_abcds()
                     done.add(el)
 
-    def detect_mismatches(self, **kwargs):
+    def detect_mismatches(self, ignore_AR=True, **kwargs):
         """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
@@ -2961,6 +3038,8 @@ class Model:
 
         Parameters
         ----------
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
 
@@ -2984,6 +3063,15 @@ class Model:
             return mismatches
 
         for node1, node2 in sorted(couplings, key=lambda npair: npair[0].full_name):
+            component = node1.component
+            if (
+                ignore_AR
+                and component.interaction_type(node1, node2)
+                == InteractionType.REFLECTION
+            ):
+                if hasattr(component, "R") and component.R.value == 0:
+                    continue
+
             qx1, qy1 = trace[node1]
             qx2, qy2 = trace[node2]
 
@@ -3009,7 +3097,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid", **kwargs):
+    def print_mismatches(self, table_fmt="fancy_grid", ignore_AR=True, **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 
@@ -3017,7 +3105,8 @@ class Model:
         ----------
         table_fmt : str, optional
             Table format option to pass to tabulate.
-
+        ignore_AR : bool, optional
+            When True, with surfaces with R=0 the reflection mismatch is ignored
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
         """
@@ -3026,7 +3115,7 @@ class Model:
         headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
         table = []
 
-        mismatches = self.detect_mismatches(**kwargs)
+        mismatches = self.detect_mismatches(ignore_AR=ignore_AR, **kwargs)
         for (n1, n2), mm_values in mismatches.items():
             mmx = mm_values.get("x", 0)
             mmy = mm_values.get("y", 0)

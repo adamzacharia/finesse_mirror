@@ -17,7 +17,7 @@ from finesse.utilities.components import names_to_nodes
 LOGGER = logging.getLogger(__name__)
 
 
-def convert_str_to_parameter(model, attr: str):
+def convert_str_to_parameter(model, attr):
     """Converts names `component.parameter` or `component` to a parameter object. Will
     return default parameter when component name is given.
 
@@ -25,25 +25,30 @@ def convert_str_to_parameter(model, attr: str):
     ----------
     model : Model
         Model object to look for parameter in
-    attr : str
-        String value for the name of an element or a parameters full name
+    attr : [str | Parameter]
+        String value for the name of an element or a parameters full name. If
+        a Parameter is given its full name will be used to grab the equivalent
+        parameter in this Model.
 
     Returns
     -------
     parameter
         The equivalent Parameter object for the attr provided
     """
-    obj = model.reduce_get_attr(attr)
-    # If this attr string has no period in it, assume it is an element name
-    # and try and get it
-    if "." in attr:
-        return obj
+    if hasattr(attr, "full_name"):
+        return model.get(attr.full_name)
     else:
-        if obj.default_parameter_name is None:
-            raise ValueError(
-                f"{repr(obj)} does not have a default parameter, please specify one to use"
-            )
-        return getattr(obj, obj.default_parameter_name)
+        obj = model.get(attr)
+        # If this attr string has no period in it, assume it is an element name
+        # and try and get it
+        if "." in attr:
+            return obj
+        else:
+            if obj.default_parameter_name is None:
+                raise ValueError(
+                    f"{repr(obj)} does not have a default parameter, please specify one to use"
+                )
+            return getattr(obj, obj.default_parameter_name)
 
 
 def request_dict_reduction(A, B):
@@ -62,10 +67,17 @@ class AnalysisState(TreeNode):
         self.__sim = None
         self.__previous_solution = None
         self.model_finished_with = True
+        self.__action_workspaces = {}
 
     @property
     def model(self):
         return self.__model
+
+    @property
+    def action_workspaces(self):
+        """Actions can use their id, `id(self)`, to generate a key to store simulation
+        specific data and reuse it each time run is called."""
+        return self.__action_workspaces
 
     @property
     def sim(self):
@@ -91,14 +103,14 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def _build_model(self, changing_params, keep_nodes):
+    def build_model(self, changing_params, keep_nodes):
         if not self.model_finished_with:
             raise Exception(
                 "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
             )
 
         if self.model.is_built:
-            self._finished()
+            self.finished()
 
         LOGGER.info(
             f"Building simulation for model {repr(self.model)}"
@@ -121,7 +133,7 @@ class AnalysisState(TreeNode):
         self.__sim.__enter__()
         self.model_finished_with = False
 
-    def _finished(self):
+    def finished(self):
         if self.__sim:
             LOGGER.info(
                 f"Finishing simulation {repr(self.sim)} for model {repr(self.model)}"
@@ -200,7 +212,7 @@ class Action(metaclass=abc.ABCMeta):
             if type(sol) is BaseSolution and len(sol.children) == 1:
                 sol = sol[0]
         finally:
-            state._finished()
+            state.finished()
             finesse.config.show_progress_bars = before
 
         if return_state:

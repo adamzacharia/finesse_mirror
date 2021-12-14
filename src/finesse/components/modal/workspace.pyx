@@ -108,18 +108,18 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.oconn_info[i].abcd_x = &abcd_unity[0,0]
             self.oconn_info[i].abcd_y = &abcd_unity[0,0]
             # The final matrix to be used for filling
-            knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling)
+            knm = KnmMatrix(self.sim.model_settings.homs_view, self.owner.name, coupling)
             self.oconn_info[i].knm_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # store these objects for access later if needed
             setattr(self, f"K{coupling}", knm)
             # Make the buffer of knm loss data
-            scatter_loss = np.zeros(self.sim.model_data.num_HOMs)
+            scatter_loss = np.zeros(self.sim.model_settings.num_HOMs)
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
 
 
-        self.total_losses = np.zeros(self.sim.model_data.num_HOMs)
+        self.total_losses = np.zeros(self.sim.model_settings.num_HOMs)
         if sim.signal:
             self.signal.set_fill_noise_function(NoiseType.QUANTUM, optical_quantum_noise_knm)
 
@@ -229,7 +229,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.bhelms_mtx_func = fast_compute_knm_matrix_bh
 
         if conn.use_map:
-            set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_data.k0, map_phase_factor)
+            set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_settings.k0, map_phase_factor)
             conn.map_fliplr = map_fliplr
 
         if beta_x:
@@ -258,8 +258,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             # From Beam parameters transformed by ABCD
             complex_t qx_from_trns, qy_from_trns
 
-            double lambda0 = self.sim.model_data.lambda0
-            int maxtem = self.sim.model_data.maxtem
+            double lambda0 = self.sim.model_settings.lambda0
+            int maxtem = max(self.sim.model_settings.max_n, self.sim.model_settings.max_m)
             int i = 0
             double beta_x, beta_y
 
@@ -336,7 +336,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
                 init_knm_map_workspace(
                     &info.map_ws,
-                    max(self.sim.model_data.max_m, self.sim.model_data.max_n)+1,
+                    max(self.sim.model_settings.max_m, self.sim.model_settings.max_n)+1,
                     q1, q2,
                     # BH already includes the reflection minus flip
                     not info.is_transmission and not info.use_bh
@@ -354,11 +354,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # if we have a map, then we will probably have both BH and map calcuations.
                 # in this case we need to compute multiple scattering matrices then
                 # multiply them together to get the matrix used for filling.
-                knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_bh")
+                knm = KnmMatrix(self.sim.model_settings.homs_view, self.owner.name, coupling + "_bh")
                 info.bh_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
                 # Same again for map matrix
-                knm = KnmMatrix(self.sim.model_data.homs_view, self.owner.name, coupling + "_map")
+                knm = KnmMatrix(self.sim.model_settings.homs_view, self.owner.name, coupling + "_map")
                 info.map_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
@@ -477,9 +477,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.bhelms_mtx_func(
                     info.K_ws_x,
                     info.K_ws_y,
-                    self.sim.model_data.homs_ptr,
+                    &(self.sim.model_settings.homs_view[0,0]),
                     info.bh_mtx.ptr,
-                    self.sim.model_data.num_HOMs,
+                    self.sim.model_settings.num_HOMs,
                     self.sim.config_data.nthreads_homs,
                 )
                 updated = True
@@ -553,7 +553,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     )
                     # convert the 4D scattering coefficients into the modal matrix for filling
                     c_scattering_coefficients_to_KnmMatrix(
-                        self.sim.model_data.homs_view,
+                        self.sim.model_settings.homs_view,
                         map_ws.Nm,
                         map_ws.K,
                         info.map_mtx
@@ -577,7 +577,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                         &beta, info.knm_mtx.ptr, &N
                     )
 
-                if self.sim.model_data.zero_K00:
+                if self.sim.model_settings.phase_config.zero_k00:
                     # final step zero 00->00 phase, which is just removing a plane
                     # wave phase from the entire scattering calculation
                     #  - arg of 00->00 term
@@ -593,7 +593,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     # parity operator
                     c_flip_odd_horizontal(
                         info.knm_mtx,
-                        self.sim.model_data.homs_view
+                        self.sim.model_settings.homs_view
                     )
 
                 # Note: no need for reversing gouy here compared to
@@ -613,7 +613,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                knm_loss(info.bh_mtx.ptr, info.loss, self.sim.model_data.num_HOMs)
+                knm_loss(info.bh_mtx.ptr, info.loss, self.sim.model_settings.num_HOMs)
 
 
 # N.B. This function depends on the order of ports / nodes being consistent between
@@ -639,7 +639,7 @@ cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
         return
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
         for j in range(noises.num_nodes):
             port_idx = -1
             for k in range(ws.N_opt_ports):
@@ -653,4 +653,4 @@ cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
                 if ws.oconn_info[k].to_port_idx == port_idx:
                     for h in range(ws.sim.signal.nhoms):
                         ws.total_losses[h] += ws.oconn_info[k].loss[h]
-            (<SubCCSView>noises.ptrs[j][freq.index]).fill_za_dd(factor, ws.total_losses)
+            (<SubCCSView>noises.ptrs[j][freq.index]).fill_za_dv(factor, ws.total_losses)

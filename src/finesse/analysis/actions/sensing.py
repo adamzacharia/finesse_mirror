@@ -71,7 +71,7 @@ class OptimiseRFReadoutPhaseDC(Action):
             )
             for rd in self.readouts
         )
-        dcs = tuple(state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs)
+        dcs = tuple(state.model.get(f"{dof}.DC") for dof in self.dofs)
 
         N = len(self.dofs)
         sol = OptimiseRFReadoutPhaseDCSolution(self.name)
@@ -98,7 +98,7 @@ class OptimiseRFReadoutPhaseDC(Action):
         sol.add_degrees = np.angle(sol.Igradients + 1j * sol.Qgradients, deg=True)
         sol.phases = {}
         for i in range(N):
-            param = state.model.reduce_get_attr(f"{self.readouts[i]}.phase")
+            param = state.model.get(f"{self.readouts[i]}.phase")
             param.value += sol.add_degrees[i]
             sol.phases[self.readouts[i]] = float(param.value)
 
@@ -379,7 +379,7 @@ class SensingMatrixDC(Action):
             )
             for rd in self.readouts
         )
-        dcs = tuple(state.model.reduce_get_attr(f"{dof}.DC") for dof in self.dofs)
+        dcs = tuple(state.model.get(f"{dof}.DC") for dof in self.dofs)
         Nd = len(self.dofs)
         Nr = len(self.readouts)
 

@@ -1,4 +1,8 @@
-"""Regular expressions for matching tokens of different types in kat script."""
+"""Regular expressions for matching tokens of different types in kat script.
+
+Any new token types added here should be added to `tokenizer.py` and `highlighter.py` as
+well.
+"""
 
 
 def group(*choices):

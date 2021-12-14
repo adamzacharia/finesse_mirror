@@ -34,6 +34,7 @@
  *  - "arccos" lookup added, corresponding exactly to acos
  *  - "arcsin" lookup added, corresponding exactly to asin
  *  - "arctan2" lookup added, corresponding exactly to atan2
+ *  - 'C' numeric locale temporarily set prior to using `strtod`
  *
  */
 
@@ -55,6 +56,12 @@ For log = natural log uncomment the next line. */
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
+#include <locale.h>
+#include <errno.h>
+
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 
 #ifndef NAN
 #define NAN (0.0/0.0)
@@ -180,6 +187,7 @@ static const te_variable functions[] = {
     {"acos", acos,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arccos", acos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arcsin", asin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arctan", atan,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arctan2", atan2,    TE_FUNCTION2 | TE_FLAG_PURE, 0},
     {"asin", asin,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"atan", atan,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
@@ -269,7 +277,44 @@ void next_token(state *s) {
 
         /* Try reading a number. */
         if ((s->next[0] >= '0' && s->next[0] <= '9') || s->next[0] == '.') {
+            //  to always parse as ',.' we need to temporarily set the numeric locale
+            static locale_t loc = NULL;
+            static int loc_needs_init = 1;
+
+            locale_t prev_loc = NULL;
+
+            // if needed, initialize the new locale
+            if (loc_needs_init) {
+                loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
+                if (loc == NULL) {
+                    fprintf(stderr, "newlocale() failed: %s\n", strerror(errno));
+                    s->type = TOK_ERROR;
+                    return;
+                }
+
+                loc_needs_init = 0;
+            }
+
+            // temporarily use the new locale, keeping the previous
+            prev_loc = uselocale(loc);
+            if (prev_loc == NULL) {
+                fprintf(stderr, "uselocale(loc) failed: %s\n", strerror(errno));
+                s->type = TOK_ERROR;
+                return;
+            }
+
+            // make call to strtod (which is locale dependent)
             s->value = strtod(s->next, (char**)&s->next);
+
+            // revert the locale
+            prev_loc = uselocale(prev_loc);
+            if (prev_loc == NULL) {
+                fprintf(stderr, "uselocale(prev_loc) failed: %s\n", strerror(errno));
+                s->type = TOK_ERROR;
+                return;
+            }
+
+            // continue
             s->type = TOK_NUMBER;
         } else {
             /* Look for a variable or builtin function call. */

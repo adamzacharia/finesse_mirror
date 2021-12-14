@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from finesse import Model
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 from finesse.utilities.homs import make_modes, remove_modes
 
 
@@ -13,18 +13,18 @@ def fp_cavity_model():
     IFO = Model()
     IFO.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
 
-    m ITM R=0.9 T=0.1 Rc=-2
-    s sc ITM.p2 ETM.p1 L=1
-    m ETM R=0.9 T=0.1 Rc=2
+        m ITM R=0.9 T=0.1 Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM R=0.9 T=0.1 Rc=2
 
-    pd P_total ETM.p2.o
-    pd P_masked ETM.p2.o
+        pd P_total ETM.p2.o
+        pd P_masked ETM.p2.o
 
-    cav FP ITM.p2
-    """
+        cav FP ITM.p2
+        """
     )
     IFO.ITM.Rcy = IFO.ITM.Rcx.ref
     IFO.ETM.Rcy = IFO.ETM.Rcx.ref
@@ -45,7 +45,7 @@ def test_masked_tem00_gives_null(fp_cavity_model: Model):
     # Check the mask itself has been interpreted correctly
     assert np.all(IFO.P_masked.mask == [[0, 0]])
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # No mismatches nor misalignments present so masking
     # HG00 should give a null response
@@ -70,7 +70,7 @@ def test_masked_tem00_gives_null_ccd_image(fp_cavity_model: Model):
     # Check the mask itself has been interpreted correctly
     assert np.all(IFO.CCD.mask == [[0, 0]])
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # No mismatches nor misalignments present so masking
     # HG00 should give an image of zeros
@@ -92,7 +92,7 @@ def test_masked_tem00_gives_null_field_image(fp_cavity_model: Model):
     # Check the mask itself has been interpreted correctly
     assert np.all(IFO.FCAM.mask == [[0, 0]])
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # No mismatches nor misalignments present so masking
     # HG00 should give an image of complex zeros
@@ -117,7 +117,7 @@ def test_masked_even_order_tem_mismatched_file_gives_null(fp_cavity_model: Model
 
     assert np.all(IFO.P_masked.mask == make_modes("even", maxtem=4))
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # Only mismatch present (no misalignment) so masking all
     # even order modes on P_masked should give a null response
@@ -142,7 +142,7 @@ def test_masked_x_modes_itmyaw_file_gives_null(fp_cavity_model: Model):
 
     assert np.all(IFO.P_masked.mask == make_modes("x", maxtem=4))
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # Only yaw misalignment present so masking all yaw modes
     # on P_masked should give a null response
@@ -167,7 +167,7 @@ def test_masked_y_modes_itmpitch_file_gives_null(fp_cavity_model: Model):
 
     assert np.all(IFO.P_masked.mask == make_modes("y", maxtem=4))
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # Only pitch misalignment present so masking all pitch modes
     # on P_masked should give a null response
@@ -193,7 +193,7 @@ def test_masked_tem00_mismatched_file(fp_cavity_model: Model):
     assert np.all(IFO.P_masked.mask == [[0, 0]])
     assert np.all(IFO.ad00.mask == [[0, 0]])
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
     hom_amp_sum = 0
     for n, m in IFO.homs:
         if not n and not m:
@@ -227,7 +227,7 @@ def test_masked_even_modes_mismatched_file_detect_tem00(fp_cavity_model: Model):
     mask = remove_modes(mask, "00")
     assert np.all(IFO.P_masked.mask == mask)
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     # Only mismatch present so masking even modes means
     # P_masked should equal abs sqd of 00 field
@@ -245,7 +245,7 @@ def test_masking_all_modes_raises_exception(fp_cavity_model: Model):
 
     # ... and check that this raises an error
     with pytest.raises(RuntimeError):
-        noxaxis(IFO)
+        IFO.run(Noxaxis())
 
 
 def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
@@ -260,7 +260,7 @@ def test_masking_non_existent_mode_raises_exception(fp_cavity_model: Model):
 
     # ... and check that this raises an error
     with pytest.raises(RuntimeError):
-        noxaxis(IFO)
+        IFO.run(Noxaxis())
 
 
 def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model):
@@ -276,7 +276,7 @@ def test_masking_ad_single_field_mode_logs_warning(fp_cavity_model: Model):
     with pytest.warns(
         UserWarning, match=r"This will always return values of complex zero"
     ):
-        out = noxaxis(IFO)
+        out = IFO.run(Noxaxis())
 
     assert out["ad00"] == complex(0, 0)
 
@@ -292,7 +292,7 @@ def test_masking_ad_single_field_mode_not_detected_logs_warning(fp_cavity_model:
     IFO.ad00.mask = ["01"]
 
     with pytest.warns(UserWarning, match=r"Mask applied to 'ad00' has no effect"):
-        noxaxis(IFO)
+        IFO.run(Noxaxis())
 
 
 # TODO (sjr) Above covers masks on pd0, CCD, ad single field. Need to

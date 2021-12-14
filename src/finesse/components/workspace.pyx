@@ -263,6 +263,6 @@ cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn  = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        qn  = ws.sim.model_settings.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
         for j in range(ws.input_noise.num_nodes):
             (<SubCCSView>ws.input_noise.ptrs[j][i]).fill_za(qn)

@@ -9,6 +9,7 @@ from functools import total_ordering
 import re
 import abc
 from dataclasses import dataclass
+from ..env import INDENT
 
 
 @total_ordering
@@ -487,24 +488,21 @@ class BaseCustomToken(KatToken, metaclass=abc.ABCMeta):
         # thrown on instantiation rather than when later read.
         try:
             self.value
-        except ValueError:
+        except ValueError as e:
             # NOTE: the actual syntax that's incorrect will be added by the tokenizer
             # when it catches this.
-            raise SyntaxError("syntax error")
+            raise SyntaxError("syntax error") from e
 
 
 @dataclass(eq=True)
 class KatWhitespaceToken(BaseCustomToken):
     """A whitespace token."""
 
-    # Tab size, used for displaying parsed script.
-    TAB_SIZE = 4
-
     @property
     def display_value(self):
         # Convert tabs into the same number of spaces assumed by the tokenizer. This
         # avoids issues when displaying script inside error messaages.
-        return self.raw_value.replace("\t", "~" * self.TAB_SIZE)
+        return self.raw_value.replace("\t", "~" * len(INDENT))
 
 
 @dataclass(eq=True)
@@ -548,16 +546,10 @@ class KatNumberToken(BaseCustomToken):
             value = value.replace("G", "e9")
             value = value.replace("T", "e12")
 
-        float_value = float(value)
-
-        if "e" not in value.lower() and float_value.is_integer():
-            # Only convert real integers
-            value = value.rstrip(".")
-            if value.endswith(".0"):
-                value = value[:-2]
+        try:
             return int(value)
-
-        return float_value
+        except ValueError:
+            return float(value)
 
 
 @dataclass(eq=True)

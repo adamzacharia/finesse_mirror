@@ -578,7 +578,7 @@ class KatCompiler:
         elif nodetype == KatNodeType.PARAMETER:
             # Copy existing model parameter by value.
             target = data["token"].value
-            value = model.reduce_get_attr(target)
+            value = model.get(target)
             LOGGER.debug(f"parameter {node} targets {target} by value")
         elif nodetype == KatNodeType.PARAMETER_REFERENCE:
             source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
@@ -594,7 +594,7 @@ class KatCompiler:
             # Copy existing model parameter by reference.
             target = data["token"].value
             try:
-                value = model.reduce_get_attr(target).ref
+                value = model.get(target).ref
             except FinesseException as e:
                 # There was an error getting a reference to the target.
                 raise KatParameterBuildError(e, self.script, node, self.graph) from e
@@ -916,13 +916,12 @@ class KatDirectiveError(KatScriptError):
     def __init__(
         self, error, directive, script, error_items, spec, add_syntax_hint=False
     ):
-        extra = None
+        syntax = None
         if add_syntax_hint:
             adapter = spec.directives[directive]
-            form = adapter.documenter.syntax(spec, adapter)
-            extra = [f"Syntax: {form}"]
+            syntax = adapter.documenter.syntax(spec, adapter)
 
-        super().__init__(error, script, error_items, extra=extra)
+        super().__init__(error, script, error_items, syntax=syntax)
 
 
 class KatDirectiveBuildError(KatDirectiveError):
@@ -957,9 +956,9 @@ class KatDirectiveBuildError(KatDirectiveError):
 
     @_rewrite.register(TypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
-        # Replace the called Finesse Python API function name, if present, with the
-        # directive name.
-        msg = re.sub(r"(\<lambda\>|\w+)\(\)", f"'{directive}'", str(error))
+        # Replace the called Finesse Python API function, if present, with the directive
+        # name. Replaces whatever appears before the first "()" in the error.
+        msg = re.sub(r".+\(\)", f"'{directive}'", str(error))
 
         # Match specific error messages.
         if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):

@@ -57,7 +57,15 @@ class Detector(ABC, ModelElement):
             node.used_in_detector_output.append(self)
 
         self.__output_information = OutputInformation(
-            name, (node,), dtype, unit, shape, label, needs_fields, needs_trace
+            name,
+            type(self),
+            (node,),
+            dtype,
+            unit,
+            shape,
+            label,
+            needs_fields,
+            needs_trace,
         )
 
     def _on_add(self, model):

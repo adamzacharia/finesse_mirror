@@ -4,7 +4,7 @@ import pytest
 from finesse import Model
 from finesse.components import Laser, Beamsplitter, Mirror, Cavity, Gauss
 from finesse.detectors import PowerDetector
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 
 # FIXME: this fixture should provide a very complicated model, ideally one with every type of
@@ -38,8 +38,8 @@ def complicated_ifo_for_copying():
     model.add(Cavity("cav_x", model.IMX.p2.o, model.IMX.p2.i))
     model.add(Gauss("g_L0", model.L0.p1.o, q=(-0.2 + 2.5j)))
 
-    # model.select_modes("even", 4)
+    # model.modes(modes="even", maxtem=4)
 
-    xaxis(model.EMX.phi, "lin", -180, 180, 400)
+    model.run(Xaxis("EMX.phi", "lin", -180, 180, 400))
 
     return model

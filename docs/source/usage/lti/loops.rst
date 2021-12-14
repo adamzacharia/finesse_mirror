@@ -11,22 +11,22 @@ DC control loops - 'lock'
 DC control loops are used to manually adjust the degrees of freedom (DOFs) in an
 optical system based on error signal measurements, until the error signals are
 within a specified tolerance. Several |Finesse| ``Actions`` have been developed
-to facilitate such locking. In particular, the ``Action`` ``RunLocksAdvanced`` can
+to facilitate such locking. In particular, the ``Action`` ``RunLocks`` can
 be used to move a system to lock. Below we describe how this ``Action`` works and
 show an example of its use.
 
 **Methods Used for DC Locking**
 
-``RunLocksAdvanced`` provides two methods that the user may choose from to attempt
+``RunLocks`` provides two methods that the user may choose from to attempt
 to achieve lock in a |Finesse| model. Such a model must include user-defined locks
 specified using the ``lock`` command. These locks specify the error signals that will
 be used in locking, the unique DOF associated with each error signal, and the gain
-relating each error signal/DOF pair. To describe how ``RunLocksAdvanced`` works, let us
+relating each error signal/DOF pair. To describe how ``RunLocks`` works, let us
 denote the set of values of the error signals as the vector :math:`\vec{E}`, the set
 of values of the DOFs as the vector :math:`\vec{F}`, and the set of gains as :math:`\vec{G}`.
 
-In the first method that a user may call when running ``RunLocksAdvanced``, henceforth
-named the 'paired method,' each DOF responds only to the error signal with which it
+In the first method that a user may call when running ``RunLocks``, henceforth
+named the 'proportional' method, each DOF responds proportionally to the error signal with which it
 was paired in the model. That is, it is assumed that each error signal :math:`E_i` depends
 only on the DOF :math:`F_i`:
 
@@ -40,15 +40,15 @@ iteration step:
 
 The iteration continues until all error signals are within tolerances or until
 a user-defined maximum number of iterations is reached. This method may be called within
-``RunLocksAdvanced`` by using the option ``method="paired"``.
+``RunLocks`` by using the option ``method="proportional"``.
 
-However, this method suffers because, in reality, all of the DOFs affect all of the
+However, this method has its limitations because, in general, DOFs tend to affect multiple
 error signals. This can be observed by constructing a 'gain matrix,' which shows the
 derivatives of all error signals with respect to all DOFs. This gain matrix should be
-diagonal if the paired method is to be used. For a real system, however, some off-diagonal
+diagonal if the proportional method is to be used. For a real system, however, some off-diagonal
 elements may be even larger than the diagonal elements. Note that when using
-``RunLocksAdvanced``, we assume that the model is close enough to lock that a change
-in any DOF induces either a linear or a negligible change in all of the error signals;
+``RunLocks``, we assume that the model is close enough to lock that a change
+in any DOF induces either a linear or a negligible change in the error signals;
 i.e., all gains are constant or near zero throughout the locking process. The ``Action``
 ``CheckLinearity`` may be used to check this assumption. If this assumption holds,
 we can write the sensing matrix as shown below:
@@ -67,21 +67,21 @@ we can write the sensing matrix as shown below:
         .
 
 In this way, the sensing matrix can be thought as a constant Jacobian matrix. Based on this
-intuition, the second method that ``RunLocksAdvanced`` may use applies Newton's method for
-multidimensional root-finding. This method is used by default, or explicitly with the
+intuition, the second method that ``RunLocks`` may use applies Newton's method for
+multidimensional root-finding. This method may be used with the
 option ``method="newton"``. At each iteration step, the DOFs are changed all together
 according to the following equation:
 
 :math:`\vec{F}_{j+1} = \vec{F}_{j} - \textbf{G}^{-1} \vec{E}_{j}.`
 
-Theoretically, this method should achieve lock for much faster and for a wider range of
-initial conditions than the paired method. Below, we show this to be true in practice.
+Theoretically, this method should achieve lock much faster and for a wider range of
+initial conditions than the proportional method. Below, we show this to be true in practice.
 
 **Example: Locking a Dual-Recycled Interferometer**
 
-Here, we present a simplified example for locking of a dual-recycled interferometer,
+Here, we present a simplified example for the locking of a dual-recycled interferometer,
 similar to Advanced Virgo. We compare the performance of the two locking methods of
-``RunLocksAdvanced`` by attempting to lock this interferometer to the dark fringe.
+``RunLocks`` by attempting to lock this interferometer to the dark fringe.
 We'll first set up the optical geometry. This geometry uses the same three
 modulation frequencies as used in Advanced Virgo for the construction of error
 signals.
@@ -91,7 +91,7 @@ signals.
     import numpy as np
     import matplotlib.pyplot as plt
     import finesse
-    from finesse.analysis.actions import RunLocksAdvanced
+    from finesse.analysis.actions import RunLocks
     finesse.configure(plotting=True)
 
     kat = finesse.Model()
@@ -171,7 +171,7 @@ Now we introduce the degrees of freedom (DOFs) that can be adjusted to
 reach lock, the error signals (measured via demodulation at the signal
 recycling and power recycling mirrors), and the locks relating the DOFs
 to the error signals. Gains are initially set at unity, but get set to
-appropriate values calculated with finite differences during ``RunLocksAdvanced``
+appropriate values calculated with finite differences during ``RunLocks``
 (in the case of Newton's method, the entire sensing matrix will be calculated).
 
 
@@ -238,8 +238,8 @@ it will not be achieved within 10,000.
             kat_newton.CARM.DC = val_C
             # Try to lock with the paired method
             sol_paired = kat_paired.run(
-                RunLocksAdvanced(
-                    method="paired", exception_on_fail=False,
+                RunLocks(
+                    method="proportional", exception_on_fail=False,
                     no_warning=True, max_iterations=100,
                     display_progress=False
                 )
@@ -251,7 +251,7 @@ it will not be achieved within 10,000.
 
             # Try to lock with Newton's method
             sol_newton = kat_newton.run(
-                RunLocksAdvanced(
+                RunLocks(
                     method="newton", exception_on_fail=False,
                     no_warning=True, max_iterations=100,
                     display_progress=False
@@ -282,7 +282,7 @@ indicates that the locking exceeded the maximum number of iterations.
     cbar_ax = fig.add_axes([0.1, 0.1, 0.7, 0.4])
     cbar_ax.axis('off')
     cbar = fig.colorbar(im1,ax=cbar_ax, location="bottom",
-                 label=r"log$_{10}$(Number of Iterations)")
+                 label=r"$\log_{10}$(Number of Iterations)")
 
 We observe that Newton's method converges for a much larger fraction of this parameter space
 than the paired method. Moreover, for pixels in which the paired method converges,

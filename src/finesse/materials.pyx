@@ -87,7 +87,7 @@ FusedSilica = Material(
 )
 
 # Taken from Voyager GWINC
-Silicon123K = Material(
+Silicon123K_sum = Material(
     1e-10,  # coefficient of linear expansion
     3.4,   # refractive Index @ 2um
     1e-4,  # dn/dt
@@ -98,4 +98,17 @@ Silicon123K = Material(
     2329,   # density
     300,    # Specific heat
     123,    # reference temperature
+)
+
+CaF2_300K_2um = Material(
+    18.5e-6,  # coefficient of linear expansion
+    1.4239,   # refractive Index @ 2um
+    -10e-6,   # dn/dt
+    9.71,     # Thermal Conductivity
+    0.88,     # Emissivity
+    0.26,     # Poisson ratio
+    75.8e9,   # Youngs Modulus
+    3180,     # density
+    854,      # Specific heat
+    300,      # reference temperature
 )

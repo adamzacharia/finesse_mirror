@@ -304,6 +304,10 @@ Do not use backtick-style (````thing````) or replacement (e.g. ``|Finesse|``) fo
 in titles as these do not render nicely in the sidebar. Instead you could consider using
 single quotes, e.g. "Logging via the Python 'logging' module".
 
+.. rubric:: Code examples
+
+Code examples should follow the `same style <code_style>` as |Finesse| itself.
+
 Grammar
 -------
 
@@ -347,6 +351,9 @@ Code examples
 Write code examples using the :ref:`same formatting rules <code_style>` as Finesse
 source code.
 
+Prefer the use of ``.. code-block::`` (provided by Sphinx) rather than ``.. code::``
+(provided by docutils).
+
 Building the documentation
 ==========================
 
@@ -377,7 +384,7 @@ check documentation. Running ``doc8`` from the project root directory will have 
 automatically pick up the line length setting defined in ``setup.cfg``. For instance,
 you can lint the whole documentation source with:
 
-.. code::
+.. code-block::
 
     $ cd /path/to/finesse/git/project/  # The directory that contains setup.cfg.
     $ doc8 docs/source

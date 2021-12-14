@@ -1,18 +1,28 @@
 """Interface between script and Finesse.
 
-Adapters provide various useful information to the script compiler about Finesse
-objects, and vice versa for the script generator.
+Adapters provide a programmatic way to retrieve useful information about KatScript
+directives using their corresponding Python objects, and vice versa. This is primarily
+used for the compiler and generator, but is also used to improve syntax suggestions and
+error messages.
+
+The adapter class hierarchy is intentionally very generic. By default, an ordinary
+KatScript directive corresponding to an ordinary Finesse object is quite simple to
+specify and should "just work". When special behaviour is required, e.g. in cases where
+the KatScript directive has different arguments than the corresponding Python object
+(e.g. `tem`) or where there is no corresponding Python object (e.g. `modes`), the
+methods and members of the adapter can be overridden.
 """
 
 import abc
 import inspect
-from functools import partial
+from functools import partial, cached_property
 from enum import unique, Enum
 import logging
 from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
 from ..parameter import Parameter
 from ..element import ModelElement
+from ..env import TERMINAL_WIDTH, INDENT
 
 LOGGER = logging.getLogger(__name__)
 
@@ -408,7 +418,14 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
     def docstring(self):
         raise NotImplementedError
 
-    def syntax(self, spec, adapter, short_names=True, optional_as_positional=False):
+    def syntax(
+        self,
+        spec,
+        adapter,
+        short_names=True,
+        optional_as_positional=False,
+        multiline=None,
+    ):
         from .generator import KatUnbuilder
 
         unbuilder = KatUnbuilder(spec=spec)
@@ -418,22 +435,41 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
         else:
             item_name = adapter.full_name
 
-        return self._syntax(
-            item_name, unbuilder, optional_as_positional=optional_as_positional
+        syntaxcall = partial(
+            self._syntax,
+            item_name,
+            unbuilder,
+            optional_as_positional=optional_as_positional,
         )
 
-    def syntax_correction(self, user_directive, spec, optional_as_positional=False):
+        if multiline is None:
+            # Return appropriate syntax suggestion based on the console width.
+            oneline_syntax = syntaxcall(multiline=False)
+
+            if len(oneline_syntax) > TERMINAL_WIDTH:
+                return syntaxcall(multiline=True)
+            else:
+                return oneline_syntax
+
+        return syntaxcall(multiline=multiline)
+
+    def syntax_correction(
+        self, user_directive, spec, optional_as_positional=False, multiline=False
+    ):
         """Suggest syntax using the user's directive."""
         from .generator import KatUnbuilder
 
         unbuilder = KatUnbuilder(spec=spec)
 
         return self._syntax(
-            user_directive, unbuilder, optional_as_positional=optional_as_positional
+            user_directive,
+            unbuilder,
+            optional_as_positional=optional_as_positional,
+            multiline=multiline,
         )
 
     @abc.abstractmethod
-    def _syntax(self, item_name, unbuilder, optional_as_positional):
+    def _syntax(self, item_name, unbuilder, optional_as_positional, multiline):
         """Generate syntax for `item_name`."""
         raise NotImplementedError
 
@@ -631,7 +667,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         setattr(item, field, value)
 
 
-class DocstringGetterMixin(metaclass=abc.ABCMeta):
+class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
     def __init__(self, *, doc_type=None, **kwargs):
         super().__init__(**kwargs)
         self._doc_type = doc_type
@@ -645,7 +681,57 @@ class DocstringGetterMixin(metaclass=abc.ABCMeta):
 
     @property
     def docstring(self):
-        return inspect.getdoc(self.doc_type)
+        """The Python API item's docstring.
+
+        Note: unlike :func:`inspect.getdoc`, this method returns only the docstring
+        directly defined in `doc_type`, rather than taking the inherited docstring if
+        not found. If no docstring is defined, `None` is returned.
+        """
+        try:
+            doc = self.doc_type.__doc__
+        except AttributeError:
+            return None
+
+        if doc is not None:
+            doc = inspect.cleandoc(doc)
+
+        return doc
+
+    @cached_property
+    def _parsed_docstring_obj(self):
+        from finesse_numpydoc import NumpyDocString
+
+        docstring = self.docstring
+        if docstring is None:
+            docstring = ""
+
+        return NumpyDocString(docstring)
+
+    def summary(self):
+        """The item's summary, parsed from the docstring."""
+        return self._docutils_implode(self._parsed_docstring_obj["Summary"])
+
+    def argument_descriptions(self):
+        """The types and descriptions for each argument as parsed from the docstring.
+
+        Returns
+        -------
+        :class:`dict`
+            Mapping of arguments to their type and docstrings as listed in the object's
+            docstring. Note that the arguments may not correspond to signature argument
+            names; numpydoc allows arguments to share docstrings so some keys may be
+            e.g. `n, m`.
+        """
+        return {
+            name: (type_, self._docutils_implode(description))
+            for name, type_, description in self._parsed_docstring_obj["Parameters"]
+        }
+
+    def _docutils_implode(self, pieces):
+        """Join docutils list of strings into a single string."""
+        if not pieces:
+            return None
+        return " ".join(pieces)
 
 
 class ElementDumper(SignatureAttributeParameterMixin, ItemDumper):
@@ -723,14 +809,37 @@ class AnalysisDumper(SignatureAttributeParameterMixin, ItemDumper):
             Object containing a mapping of keyword argument names to
             :class:`.ArgumentDump` objects and whether they are all default values.
         """
-        # Only yield something if the analysis is an exact type match.
-        if model.analysis is None or type(model.analysis) is not self.item_type:
+        # Only yield something if there is an analysis to dump.
+        if model.analysis is None:
             return
 
-        parameters = self.dump_parameters(adapter, model.analysis)
+        yield from self.dump(adapter, model.analysis)
+
+    def dump(self, adapter, analysis):
+        """Get analysis dump object(s) for `analysis`.
+
+        Parameters
+        ----------
+        adapter : :class:`.ItemAdapter`
+            The adapter corresponding to this getter.
+
+        analysis : :class:`.Action`
+            The action to dump.
+
+        Yields
+        ------
+        :class:`.AnalysisDump`
+            Object containing a mapping of keyword argument names to
+            :class:`.ArgumentDump` objects and whether they are all default values.
+        """
+        # Only yield something if the analysis is an exact type match.
+        if type(analysis) is not self.item_type:
+            return
+
+        parameters = self.dump_parameters(adapter, analysis)
 
         yield AnalysisDump(
-            analysis=model.analysis,
+            analysis=analysis,
             adapter=adapter,
             parameters=parameters,
             is_default=False,  # There is no default analysis in models.
@@ -833,20 +942,33 @@ class SyntaxMixin(SignatureArgumentMixin, metaclass=abc.ABCMeta):
 
 
 class ElementSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, **kwargs):
+    def _syntax(self, item_name, unbuilder, multiline, **kwargs):
+        # Multiline is ignored.
         args = self._argument_syntax(unbuilder, **kwargs)
         argstr = " " + " ".join(args) if args else " "
         return f"{item_name} name{argstr}"
 
 
 class FunctionalSyntaxMixin(SyntaxMixin, metaclass=abc.ABCMeta):
-    def _syntax(self, item_name, unbuilder, **kwargs):
+    def _syntax(self, item_name, unbuilder, multiline, **kwargs):
         args = self._argument_syntax(unbuilder, **kwargs)
-        argstr = ", ".join(args) if args else ""
-        return f"{item_name}({argstr})"
+
+        if multiline:
+            mlargs = []
+            for arg in args:
+                mlargs.append(f"{INDENT}{arg}")
+            mlargstr = ",\n".join(mlargs)
+            syntax = f"{item_name}(\n{mlargstr}\n)"
+        else:
+            argstr = ", ".join(args) if args else ""
+            syntax = f"{item_name}({argstr})"
+
+        return syntax
 
 
-class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter):
+class ElementDocumenter(
+    NumpyStyleDocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter
+):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -856,7 +978,9 @@ class ElementDocumenter(DocstringGetterMixin, ElementSyntaxMixin, ItemDocumenter
         )
 
 
-class AnalysisDocumenter(DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter):
+class AnalysisDocumenter(
+    NumpyStyleDocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
+):
     def __init__(self, *, item_type, **kwargs):
         super().__init__(
             item_type=item_type,
@@ -880,7 +1004,7 @@ class CommandMethodSetter(SignatureAttributeParameterMixin, ItemSetter):
 
 
 class CommandMethodDocumenter(
-    DocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
+    NumpyStyleDocstringGetterMixin, FunctionalSyntaxMixin, ItemDocumenter
 ):
     def __init__(self, *, sig_ignore=("self",), **kwargs):
         super().__init__(sig_ignore=sig_ignore, **kwargs)

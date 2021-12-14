@@ -2,7 +2,7 @@
 # See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html.
 # Numpy and Cython requirements should match that in setup.cfg install_requires and
 # extra_requires, respectively.
-requires = ["setuptools", "wheel", "setuptools_scm[toml]", "numpy >= 1.20", "cython", "scipy >= 1.4.0", "tqdm"]
+requires = ["setuptools", "wheel", "setuptools_scm[toml]", "numpy >= 1.20", "cython", "scipy >= 1.4", "tqdm", "h5py"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]

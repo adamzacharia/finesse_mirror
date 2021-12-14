@@ -45,9 +45,9 @@ From the :ref:`cli` you can also use:
 A quick example
 ===============
 
-KatScript allows you to build optical models by specifying components, detectors, commands
-and other types of statement with separate lines of code. This section outlines how in
-general to use KatScript and its various features.
+KatScript allows you to build optical models by specifying components, detectors,
+commands and other types of statement with separate lines of code. This section outlines
+how in general to use KatScript and its various features.
 
 .. code-block:: katscript
 
@@ -60,7 +60,8 @@ general to use KatScript and its various features.
     pd pd1 m2.p1.i
     modes(even, maxtem=10)
 
-To use KatScript in Python you will first need to `parse` it into a model object using :meth:`.Model.parse`.
+To use KatScript in Python you will first need to `parse` it into a model object using
+:meth:`.Model.parse`.
 
 .. jupyter-execute::
 
@@ -82,15 +83,15 @@ To use KatScript in Python you will first need to `parse` it into a model object
         """
     )
 
-Each line of KatScript above specifies a component, detector or command. Most of the statements are
-formed from a series of space-delimited values; these represent `elements` of the model.
-Elements always have unique names, which must be specified after the element type, which
-is often, but not always, represented by a short one or two character name. The last
-line is a `command` which sets some properties of the model or simulation. In this case,
-it's setting the higher order modes to simulate. The arguments following the
-element names are used to customise the element, such as to set the reflectivity and
-transmissivity in the case of the mirrors. The comma-delimited parameters inside the
-parentheses of the ``modes`` command serve a similar purpose.
+Each line of KatScript above specifies a component, detector or command. Most of the
+statements are formed from a series of space-delimited values; these represent
+`elements` of the model. Elements always have unique names, which must be specified
+after the element type, which is often, but not always, represented by a short one or
+two character name. The last line is a `command` which sets some properties of the model
+or simulation. In this case, it's setting the higher order modes to simulate. The
+arguments following the element names are used to customise the element, such as to set
+the reflectivity and transmissivity in the case of the mirrors. The comma-delimited
+parameters inside the parentheses of the ``modes`` command serve a similar purpose.
 
 Language fundamentals
 =====================
@@ -125,8 +126,11 @@ Numbers
 *******
 
 Numbers can use integer, floating point, scientific and complex notation. The imaginary
-unit is ``j``. SI prefices are also supported, but cannot be combined with scientific
-notation. For example::
+unit is ``j``. Numbers can include ``_`` between digits to assist clarity, e.g.
+``1_000_000``. SI prefices are supported, but cannot be combined with scientific
+notation. Integers with leading zeros, e.g. ``01``, are not allowed.
+
+Some valid number examples::
 
     # Typical number forms.
     1
@@ -136,12 +140,18 @@ notation. For example::
     6.5+2.0j
 
     # Scientific notation.
-    1.1e7
-    7.6e-2.1
+    1.1e7   # 11000000.0
+    7.6e-2  # 0.076
 
     # SI prefices. Any of p, n, u, m, k, M, G, and T are supported.
-    1m  # equivalent to 1e-3
-    1k  # equivalent to 1e3
+    1m  # 0.001
+    1k  # 1000.0
+
+    # Separation of digits using `_`.
+    1_234_567       # 1234567
+    1_234.5_678     # 1234.5678
+    1_234e6         # 1234000000.0
+    1_234j          # 1234j
 
 .. _element_definitions:
 

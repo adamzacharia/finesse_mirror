@@ -5,8 +5,9 @@ from .base import Action, convert_str_to_parameter
 import numpy as np
 import logging
 from finesse.simulations import CarrierSignalMatrixSimulation
-from finesse.components.readout import ReadoutDetectorOutput
 
+# from finesse.components.readout import ReadoutDetectorOutput
+from finesse.utilities.misc import is_iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ class Optimize(Action):
         tol=None,
         verbose=False,
         method="nelder-mead",
+        opfunc=None,
         name="optimize",
         **kwargs,
     ):
@@ -94,7 +96,10 @@ class Optimize(Action):
         try:
             self.detector = detector.name
         except AttributeError:
-            self.detector = str(detector)
+            if is_iterable(detector):
+                self.detector = tuple(str(_) for _ in detector)
+            else:
+                self.detector = str(detector)
 
         if isinstance(parameters, str):
             self.parameters = (parameters,)
@@ -112,6 +117,7 @@ class Optimize(Action):
         self.kwargs = kwargs
         self.verbose = verbose
         self.method = method
+        self.opfunc = opfunc
 
     @property
     def parameter_names(self):
@@ -131,17 +137,26 @@ class Optimize(Action):
         out_wss = set(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
-
-        dws = None
-        for ws in out_wss:
-            if ws.oinfo.name == self.detector:
-                dws = ws
-                break
-
-        if dws is None:
-            raise RuntimeError(
-                f"Could not find a detector with the name {self.detector}"
-            )
+        if not isinstance(self.detector, str):
+            dws = []
+            for det in self.detector:
+                for ws in out_wss:
+                    if ws.oinfo.name == det:
+                        dws.append(ws)
+            if len(dws) != len(self.detector):
+                raise RuntimeError(
+                    f"Could not find a detector with the name {self.detector}"
+                )
+        else:
+            dws = None
+            for ws in out_wss:
+                if ws.oinfo.name == self.detector:
+                    dws = ws
+                    break
+            if dws is None:
+                raise RuntimeError(
+                    f"Could not find a detector with the name {self.detector}"
+                )
 
         params = tuple(
             convert_str_to_parameter(state.model, param)
@@ -156,32 +171,40 @@ class Optimize(Action):
         sol = OptimizeSolution(self.name)
         sol.iters = 0
 
-        if self.kind == "max":
+        if self.opfunc is None:
 
-            def func(x):
+            def func(x, params, state, dws):
                 for a, p in zip(x, params):
                     p.value = a
-                state.sim.run_carrier()
-                error = -np.abs(np.abs(dws.get_output()) + self.offset)
+                # Determine what the detector workspace needs to calculate
+                # an output.
+                if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
+                    state.sim.run_carrier()
+                if dws.needs_signal or dws.needs_noise:
+                    state.sim.run_signal(dws.needs_noise)
+
+                if self.kind == "max":
+                    error = -np.abs(np.abs(dws.get_output()) + self.offset)
+                else:
+                    error = np.abs(np.abs(dws.get_output()) - self.offset)
+
                 if self.verbose:
                     print(x, error)
+
                 return error
 
+            opfunc = func
         else:
-
-            def func(x):
-                for a, p in zip(x, params):
-                    p.value = a
-                state.sim.run_carrier()
-                return np.abs(np.abs(dws.get_output()) - self.offset)
+            opfunc = self.opfunc
 
         res = minimize(
-            func,
+            opfunc,
             np.array([_.value for _ in params]),
-            bounds=[self.bounds] if self.bounds else None,
+            bounds=np.atleast_2d(self.bounds) if self.bounds else None,
             tol=[self.tol] if self.tol else None,
             options={"maxiter": self.max_iterations, **self.kwargs},
             method=self.method,
+            args=(params, state, dws),
         )
         if self.verbose:
             if self.offset == 0:
@@ -199,17 +222,19 @@ class Optimize(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend(self.parameter_names)
-        if self.detector not in model.elements:
-            raise RuntimeError(f"Could not find a detector called {self.detector}")
-        det = model.elements[self.detector]
-        if not (isinstance(det, ReadoutDetectorOutput)) and not (
-            np.issubdtype(det.dtype, np.integer)
-            or np.issubdtype(det.dtype, np.floating)
-            or np.issubdtype(det.dtype, np.complexfloating)
-        ):
-            raise RuntimeError(
-                f"Detector {self.detector} must output a single integer or floating point value not {det.dtype}"
-            )
+        # DDB temp comment out
+        # if self.detector not in model.elements:
+        #     raise RuntimeError(f"Could not find a detector called {self.detector}")
+
+        # det = model.elements[self.detector]
+        # if not (isinstance(det, ReadoutDetectorOutput)) and not (
+        #     np.issubdtype(det.dtype, np.integer)
+        #     or np.issubdtype(det.dtype, np.floating)
+        #     or np.issubdtype(det.dtype, np.complexfloating)
+        # ):
+        #     raise RuntimeError(
+        #         f"Detector {self.detector} must output a single integer or floating point value not {det.dtype}"
+        #     )
 
 
 class Minimize(Optimize):
@@ -224,16 +249,16 @@ class Minimize(Optimize):
     Examples
     --------
     Simple example that minimizes some measured power by feeding back to the laser
-    power.
+    power::
 
-    model = finesse.Model()
-    model.parse('''
-    l l1 P=1
-    pd P l1.p1.o
-    minimize(P, l1.P)
-    ''')
-    sol = model.run()
-    print(sol.solution)
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        pd P l1.p1.o
+        minimize(P, l1.P)
+        ''')
+        sol = model.run()
+        print(sol.result)
     """
     )
 
@@ -253,20 +278,20 @@ class Maximize(Optimize):
     Examples
     --------
     Simple example that maximizes the power in a coupled cavity solution by
-    moving multilpe mirrors.
+    moving multilpe mirrors::
 
-    model = finesse.Model()
-    model.parse('''
-    l l1 P=1
-    m m1 R=0.98 T=0.02 phi=10
-    m m2 R=0.99 T=0.01
-    m m3 R=1 T=0 phi=-20
-    link(l1, m1, m2, m3)
-    pd P m3.p1.i
+        model = finesse.Model()
+        model.parse('''
+        l l1 P=1
+        m m1 R=0.98 T=0.02 phi=10
+        m m2 R=0.99 T=0.01
+        m m3 R=1 T=0 phi=-20
+        link(l1, m1, m2, m3)
+        pd P m3.p1.i
 
-    maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
-    ''')
-    print(sol.solution)
+        maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
+        ''')
+        print(sol.result)
     """
     )
 

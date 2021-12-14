@@ -49,14 +49,14 @@ cdef:
     double NAN = 0.0/0.0
 
 
-def check_is_fsig(ws, f: Parameter):
+def check_is_fsig(model, f: Parameter):
     """Checks if a frequency parameter `f` is dependant or the same value as
     the current model signal frequency.
     """
     if f.state == ParameterState.Symbolic:
-        return any(p.owner is ws.sim.model.fsig for p in f.value.parameters())
+        return any(p.owner is model.fsig for p in f.value.parameters())
     else:
-        return f.value is ws.sim.model.fsig.f.value
+        return f.value is model.fsig.f.value
 
 
 cdef inline void do_zcsrgecmv(
@@ -234,7 +234,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
             oinfo=None,
             pdtype : dict = None
         ):
-        super().__init__(owner, sim, values, oinfo=oinfo)
+        super().__init__(owner, sim, values, oinfo=oinfo, needs_carrier=True)
         oinfo = self.oinfo
         ni = sim.carrier.get_node_info(oinfo.nodes[0])
         self.rhs_index = ni["rhs_index"]
@@ -268,7 +268,7 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
     for i in range(ws.rhs_index, ws.rhs_index + ws.size):
         tmp += cnorm(ws.sim.carrier.out_view[i])
 
-    return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+    return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
@@ -288,7 +288,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         const complex_t* E
         frequency_info_t *f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
 
     for i in range(Nf):
         f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
@@ -298,7 +298,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
         zcsrgecmv(&ws.K.M, E, N, E, N, &z)
         res += z
     # Only select the real part of this
-    return res.real * ws.sim.model_data.EPSILON0_C * 0.5
+    return res.real * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
@@ -317,7 +317,7 @@ cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
             k = freq_idx + ws.unmasked_mode_indices[j]
             tmp += cnorm(ws.sim.carrier.out_view[k])
 
-    return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+    return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 ### PD1 workspace & output funcs ###
@@ -337,23 +337,26 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
     def __init__(self, owner, sim, frequency : Parameter, phase : Parameter, *, phase_offset=0, oinfo=None, pdtype=None):
         assert(frequency is not None)
-        super().__init__(owner, sim, PD1Values(), oinfo=oinfo)
-        oinfo = self.oinfo
+        if sim.signal:
+            self.is_audio_mixing = check_is_fsig(sim.model, frequency)
+        else:
+            if check_is_fsig(sim.model, frequency):
+                raise Exception(
+                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
+                )
+        if self.is_audio_mixing:
+            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_signal=True, needs_carrier=True)
+        else:
+            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_carrier=True)
         self.v = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
-        self.homs = sim.model_data.homs_view
+        self.homs = sim.model_settings.homs_view
         # store the node information for faster accesses
-        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
+        self.dc_node_id = sim.carrier.node_id(self.oinfo.nodes[0])
         if sim.signal:
-            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
-            self.is_audio_mixing = check_is_fsig(self, frequency)
-        else:
-            if check_is_fsig(self, frequency):
-                raise Exception(
-                    f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
-                )
+            self.ac_node_id = sim.signal.node_id(self.oinfo.nodes[0])
         # depeding on what the phase value is determines whether we
         # are doing a real or complex demodulation
         if self.is_phase_changing or (phase is not None and phase.value is not None):
@@ -475,7 +478,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         complex_t *Ec
         complex_t *Es
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
         double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
     if ws.is_segmented:
@@ -511,9 +514,9 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
     # Factor of two to undo 0.5 demodulation gain
     if ws.output_real:
         tmp = ws.Aij*cexp(-1j * demod_phase)
-        return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return 2 * ws.Aij * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * ws.Aij * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
@@ -541,7 +544,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         frequency_info_t *f1
         frequency_info_t *f2
         Py_ssize_t i, j, k, n
-        Py_ssize_t N = ws.sim.model_data.num_HOMs
+        Py_ssize_t N = ws.sim.model_settings.num_HOMs
         Py_ssize_t m # mode index
         complex_t tmp, z
         complex_t* E1
@@ -601,9 +604,9 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         tmp = ws.Aij
 
     if ws.output_real:
-        return tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return tmp * ws.sim.model_data.EPSILON0_C * 0.5
+        return tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 
@@ -622,26 +625,30 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         assert(phase1 is not None)
         assert(f1 is not None)
         assert(f2 is not None)
-        super().__init__(owner, sim, PD2Values(), oinfo=oinfo)
-        self.cvalues = <PD2Values>self.values
-        oinfo = self.oinfo
-        self.homs = sim.model_data.homs_view
-        self.dc_node_id = sim.carrier.node_id(oinfo.nodes[0])
         if sim.signal:
-            self.ac_node_id = sim.signal.node_id(oinfo.nodes[0])
-            if check_is_fsig(self, f1):
+            if check_is_fsig(sim.model, f1):
                 raise Exception(
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
                 )
-            self.is_audio_mixing = check_is_fsig(self, f2)
+            self.is_audio_mixing = check_is_fsig(sim.model, f2)
+        if self.is_audio_mixing:
+            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True, needs_signal=True)
+        else:
+            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True)
+        self.cvalues = <PD2Values>self.values
+        self.homs = sim.model_settings.homs_view
+        self.dc_node_id = sim.carrier.node_id(self.oinfo.nodes[0])
+        if sim.signal:
+            self.ac_node_id = sim.signal.node_id(self.oinfo.nodes[0])
+
         if self.is_phase2_changing or (phase2 is not None and phase2.value is not None):
             # We might change from None to some actual value
             self.output_real = True
-            oinfo._set_dtype(np.float64)
+            self.oinfo._set_dtype(np.float64)
         else:
             # If no phase defined output complex power
             self.output_real = False
-            oinfo._set_dtype(np.complex128)
+            self.oinfo._set_dtype(np.complex128)
         # Determine if we are setting this workspace to be computing
         # some segmented photodiode
         self.is_segmented = pdtype is not None
@@ -679,7 +686,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         double f_plus = ws.v.f1 + ws.v.f2
         double f_minus = ws.v.f2 - ws.v.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        int N = ws.sim.model_data.num_HOMs
+        int N = ws.sim.model_settings.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -718,9 +725,9 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
     # Factor 1/2 from demod gain
     # And a mystery factor of two to match up with v2
     if ws.output_real:
-        return tmp.real * ws.sim.model_data.EPSILON0_C * 0.5 * 0.5
+        return tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5 * 0.5
     else:
-        return tmp * ws.sim.model_data.EPSILON0_C * 0.5 * 0.5
+        return tmp * ws.sim.model_settings.EPSILON0_C * 0.5 * 0.5
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
@@ -737,7 +744,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
         double f_plus = ws.cvalues.f1 + ws.cvalues.f2
         double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        int N = ws.sim.model_data.num_HOMs
+        int N = ws.sim.model_settings.num_HOMs
 
     ws.z1 = 0
     ws.z2 = 0
@@ -811,9 +818,9 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 
     # Factor of two because of signal scaling
     if ws.output_real:
-        return 2 * tmp.real * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp.real * ws.sim.model_settings.EPSILON0_C * 0.5
     else:
-        return 2 * tmp * ws.sim.model_data.EPSILON0_C * 0.5
+        return 2 * tmp * ws.sim.model_settings.EPSILON0_C * 0.5
 
 
 # ### Generic (slower) PD workspace & output funcs ###
