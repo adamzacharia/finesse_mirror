@@ -91,6 +91,7 @@ def test_expressions_as_action_arguments():
     model = parse(
         """
         var f_m 1e5
+        fsig(10)
 
         l pump P=1e3 f=-&f_m
         s s1 pump.p1 m1.p1
@@ -103,7 +104,6 @@ def test_expressions_as_action_arguments():
 
         sgen sig1 pump.amp.i 1 0
 
-        fsig(10)
         xaxis(
             parameter=fsig.f,
             mode=lin,

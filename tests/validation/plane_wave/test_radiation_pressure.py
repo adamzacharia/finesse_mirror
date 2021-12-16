@@ -1,5 +1,6 @@
-"""
-Plane wave radiation pressure tests. For derivations of the analytics used here, see
+"""Plane wave radiation pressure tests.
+
+For derivations of the analytics used here, see
 https://finesse.readthedocs.io/en/latest/developer/testing/analytics/radiation_pressure.html
 """
 
@@ -11,6 +12,7 @@ import numpy as np
 def mirror_radiation_pressure_single_side_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=0.5 T=0.4
@@ -21,7 +23,6 @@ def mirror_radiation_pressure_single_side_model(model):
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -33,6 +34,8 @@ def mirror_radiation_pressure_single_side_model(model):
 def mirror_radiation_pressure_two_sides_one_modulation_model(model):
     model.parse(
         """
+        fsig(0.1)
+
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=1 T=0
@@ -45,8 +48,6 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
         ad lower s2.p2.o -&fsig.f
 
         sgen sig l1.amp.i 0.1
-
-        fsig(0.1)
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -58,6 +59,8 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
 def mirror_radiation_pressure_two_sides_two_modulations_model(model):
     model.parse(
         """
+        fsig(0.1)
+
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=1 T=0
@@ -75,7 +78,6 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -86,9 +88,8 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
 def test_mirror_radiation_pressure_single_side(
     mirror_radiation_pressure_single_side_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on a mirror's front side.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on a mirror's
+    front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -129,10 +130,8 @@ def test_mirror_radiation_pressure_single_side(
 def test_mirror_radiation_pressure_two_sides_one_mod(
     mirror_radiation_pressure_two_sides_one_modulation_model,
 ):
-    """
-    Test creation of signal sidebands on a mirror's back side, by
-    radiation pressure forces on a mirror's front side.
-    """
+    """Test creation of signal sidebands on a mirror's back side, by radiation pressure
+    forces on a mirror's front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -173,9 +172,8 @@ def test_mirror_radiation_pressure_two_sides_one_mod(
 def test_mirror_radiation_pressure_two_sides_two_mod(
     mirror_radiation_pressure_two_sides_two_modulations_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on both sides of a mirror.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on both sides of
+    a mirror."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -266,6 +264,7 @@ def test_mirror_radiation_pressure_two_sides_two_mod(
 def beamsplitter_radiation_pressure_single_side_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
         bs bs1 R=0.5 T=0.4 alpha=37
@@ -279,7 +278,6 @@ def beamsplitter_radiation_pressure_single_side_model(model):
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
         """
     )
@@ -291,6 +289,7 @@ def beamsplitter_radiation_pressure_single_side_model(model):
 def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
 
@@ -308,7 +307,6 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -320,6 +318,7 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
 def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
 
@@ -345,7 +344,6 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -356,10 +354,8 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
 def test_beamsplitter_radiation_pressure_single_side(
     beamsplitter_radiation_pressure_single_side_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on a beamsplitter's front
-    side.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on a
+    beamsplitter's front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -409,10 +405,8 @@ def test_beamsplitter_radiation_pressure_single_side(
 def test_beamsplitter_radiation_pressure_two_sides_one_mod(
     beamsplitter_radiation_pressure_two_sides_one_modulation_model,
 ):
-    """
-    Test creation of signal sidebands on a beamsplitter's back side, by radiation pressure forces
-    on the front side.
-    """
+    """Test creation of signal sidebands on a beamsplitter's back side, by radiation
+    pressure forces on the front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -456,10 +450,8 @@ def test_beamsplitter_radiation_pressure_two_sides_one_mod(
 def test_beamsplitter_radiation_pressure_two_sides_two_mod(
     beamsplitter_radiation_pressure_two_sides_two_modulations_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on both sides of a
-    beamsplitter.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on both sides of
+    a beamsplitter."""
     import sympy as sy
     import scipy.constants as constants
 

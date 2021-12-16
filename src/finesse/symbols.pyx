@@ -625,7 +625,6 @@ class Operation(Symbol):
             args = tuple(_.eval(**kwargs) for _ in self.args)
             return self.op(*args)
         except TypeError as ex:
-            print(repr(ex))
             msg = f"Whilst evaluating {self.op}{self.args} this error was raised:\n`    {ex}`"
             for _ in self.args:
                 if _.value is None:
