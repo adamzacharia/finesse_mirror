@@ -220,15 +220,14 @@ class PseudoLockDRFPMI(Action):
             "R2X": ("ITMX.p2.i", "ITMX.p2.o", None),
             "T1X": ("ITMX.p1.i", "ITMX.p2.o", None),
             "T2X": ("ITMX.p2.i", "ITMX.p1.o", None),
-            "GX": ("ITMX.p2.i", "ITMX.p2.i", "ETMX.p1.i"),
-            "GY": ("ITMY.p2.i", "ITMY.p2.i", "ETMY.p1.i"),
+            "GX": ("ITMX.p2.o", "ITMX.p2.i", "ETMX.p1.i"),
+            "GY": ("ITMY.p2.o", "ITMY.p2.i", "ETMY.p1.i"),
             "R1Y": ("ITMY.p1.i", "ITMY.p1.o", None),
             "R2Y": ("ITMY.p2.i", "ITMY.p2.o", None),
             "T1Y": ("ITMY.p1.i", "ITMY.p2.o", None),
             "T2Y": ("ITMY.p2.i", "ITMY.p1.o", None),
             "SRC": ("BS.p4.o", "BS.p4.i", "SRM.p1.o"),
             "PRC": ("BS.p1.o", "BS.p1.i", "PRM.p2.o"),
-            "SQZ": ("sqz.p1.o", "SRM.p2.o", None),
             "SQZ": ("sqz.p1.o", "SRM.p2.o", None),
         }
 
@@ -313,10 +312,10 @@ class PseudoLockDRFPMI(Action):
         R1Y = sol.operators["R1Y"]
         R2X = sol.operators["R2X"]
         R2Y = sol.operators["R2Y"]
-        T1X = sol.operators["T1X"]
-        T1Y = sol.operators["T1Y"]
-        T2X = sol.operators["T2X"]
-        T2Y = sol.operators["T2Y"]
+        # T1X = sol.operators["T1X"]
+        # T1Y = sol.operators["T1Y"]
+        # T2X = sol.operators["T2X"]
+        # T2Y = sol.operators["T2Y"]
         BS12 = sol.operators["BS12"]
         BS21 = sol.operators["BS21"]
         BS13 = sol.operators["BS13"]
@@ -331,11 +330,11 @@ class PseudoLockDRFPMI(Action):
         MICHY2 = sol.operators["MICHY2"]
         # Now finally multiply the various operators together to compute
         # the different eigendecompositions
-        I = np.eye(N, dtype=np.complex128)
+        # I = np.eye(N, dtype=np.complex128)
         GRTX = GX @ R2X
         GRTY = GY @ R2Y
-        RX = R1X + T2X @ np.linalg.inv(I - GRTX) @ GX @ T1X
-        RY = R1Y + T2Y @ np.linalg.inv(I - GRTY) @ GY @ T1Y
+        RX = R1X  # + T2X @ np.linalg.inv(I - GRTX) @ GX @ T1X
+        RY = R1Y  # + T2Y @ np.linalg.inv(I - GRTY) @ GY @ T1Y
         MX = MICHX2 @ RX @ MICHX1
         MY = MICHY2 @ RY @ MICHY1
         MICHSS = BS34 @ MX @ BS43 + BS24 @ MY @ BS42
@@ -355,8 +354,8 @@ class PseudoLockDRFPMI(Action):
             abs(sol.X_evec[0, :]).argmax(),
             abs(sol.Y_evec[0, :]).argmax(),
         )
-        sol.xarm_phi = -np.angle(sol.X_eval, deg=True) / 2
-        sol.yarm_phi = -np.angle(sol.Y_eval, deg=True) / 2
+        sol.xarm_phi = -np.angle(sol.X_eval[sol.X_HG00_idx], deg=True) / 2
+        sol.yarm_phi = -np.angle(sol.Y_eval[sol.Y_HG00_idx], deg=True) / 2
         # Make a 2x2 block matrix for corner coupling between SRC and PRC
         sol.M = np.block([[sol.PRC, sol.PRC_SRC], [sol.SRC_PRC, sol.SRC]])
         sol.M_eval, sol.M_evec = np.linalg.eig(sol.M)
@@ -376,5 +375,5 @@ class PseudoLockDRFPMI(Action):
         sol.SRC_evec = sol.M_evec[N:, sol.SRC_HG00_idx]
         if self.apply_tunings:
             state.model.SRCL.DC += sol.src_phi
-            state.model.PRCL.DC += sol.prc_phi
+            state.model.PRCL.DC += 90 + sol.prc_phi
         return sol
