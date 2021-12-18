@@ -641,6 +641,7 @@ class PropagationSolution(BaseSolution):
             for dz in deltas[comp].values():
                 entry.append(scale * dz)
             table.append(entry)
+
         NumberTable(
             table, colnames, rownames, colorfunc, backgroundcolorfunc, number_format
         ).print()
