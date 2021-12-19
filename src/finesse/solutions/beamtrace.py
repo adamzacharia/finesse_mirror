@@ -589,6 +589,7 @@ class PropagationSolution(BaseSolution):
         subs=None,
         colorfunc=None,
         backgroundcolorfunc=None,
+        norm=None,
         number_format=None,
     ):
         """Print the distances between each optic, relative to each other, in a table.
@@ -616,14 +617,20 @@ class PropagationSolution(BaseSolution):
             is ignored.
         colorfunc : func, optional
             A function to assign colors to all values displayed. It will get
-            called with the numbers `table` as argument and must return an
-            array with shape `table.shape + (3,)` and type int. The returned
-            array will be interpreted as RGB color data. If any value in a RGB
-            triple is negative, no color will be applied to the corresponding
-            cell.
+            called with `table` as argument and must return an array with
+            shape `table.shape + (4,)` and type int. The returned array will be
+            interpreted as RGBA color data, but the the A value will be ignored.
+            If any value in a RGB triple is negative, no color will be applied
+            to the corresponding cell.
+            Accepts `matplotlib` colormaps.
         backgroundcolorfunc : func, optional
             A function to set the backgroundcolors of the cells, works like
             `colorfunc`.
+        norm : func, optional
+            This function is applied to the table data before passing it to the
+            color functions. This is intended for normalization functions from
+            `matplotlib.colors` when using `matplotlib` colormaps, but can be
+            useful with other functions like `numpy.gradient`.
         number_format : func, optional
             A function to format numbers. It gets applied to all numbers in
             `table` (identified as objects inheriting from `numbers.Number`)
@@ -643,7 +650,13 @@ class PropagationSolution(BaseSolution):
             table.append(entry)
 
         NumberTable(
-            table, colnames, rownames, colorfunc, backgroundcolorfunc, number_format
+            table,
+            colnames,
+            rownames,
+            colorfunc,
+            backgroundcolorfunc,
+            norm,
+            number_format,
         ).print()
 
     def position(self, point, ptype="geometric"):

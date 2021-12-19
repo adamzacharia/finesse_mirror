@@ -5,7 +5,8 @@ https://github.com/astanin/python-tabulate/ and on PyPI
 """
 
 from click import echo
-import numbers
+
+# import numbers
 import numpy as np
 
 
@@ -124,16 +125,17 @@ class BaseTable:
     def generate_row(self, i, start, headerdivision, division, end):
         """Create the `i`th row with the given elements."""
         row = start
-        width = self.get_max_column_width(0)
-        row += self.apply_ansi_colors(
-            self.expand_string(self.table[i, 0], width),
-            self.color[i, 0],
-            self.backgroundcolor[i, 0],
-        )
-        if self.headercolumn:
-            row += headerdivision
-        else:
-            row += division
+        if self.table.shape[1] > 1:
+            width = self.get_max_column_width(0)
+            row += self.apply_ansi_colors(
+                self.expand_string(self.table[i, 0], width),
+                self.color[i, 0],
+                self.backgroundcolor[i, 0],
+            )
+            if self.headercolumn:
+                row += headerdivision
+            else:
+                row += division
         for j in range(1, self.table.shape[1] - 1):
             width = self.get_max_column_width(j)
             row += self.apply_ansi_colors(
@@ -142,11 +144,11 @@ class BaseTable:
                 self.backgroundcolor[i, j],
             )
             row += division
-        width = self.get_max_column_width(j + 1)
+        width = self.get_max_column_width(-1)
         row += self.apply_ansi_colors(
-            self.expand_string(self.table[i, j + 1], width),
-            self.color[i, j + 1],
-            self.backgroundcolor[i, j + 1],
+            self.expand_string(self.table[i, -1], width),
+            self.color[i, -1],
+            self.backgroundcolor[i, -1],
         )
         row += end
         return row
@@ -156,17 +158,18 @@ class BaseTable:
     ):
         """Generate the string seperating two rows."""
         row = start
-        width = self.get_max_column_width(0)
-        row += width * line
-        if self.headercolumn:
-            row += headerintersection
-        else:
-            row += intersection
+        if self.table.shape[1] > 1:
+            width = self.get_max_column_width(0)
+            row += width * line
+            if self.headercolumn:
+                row += headerintersection
+            else:
+                row += intersection
         for j in range(1, self.table.shape[1] - 1):
             width = self.get_max_column_width(j)
             row += width * line
             row += intersection
-        width = self.get_max_column_width(j + 1)
+        width = self.get_max_column_width(-1)
         row += width * line
         row += end
         return row
@@ -183,28 +186,29 @@ class BaseTable:
                 table += self.generate_seperating_row(
                     "\u250C", "\u2500", "\u252C", "\u253C", "\u2510\n"
                 )
-        if self.headercolumn:
-            table += self.generate_row(0, "", "\u2551", "\u2502", "\u2502\n")
-        else:
-            table += self.generate_row(0, "\u2502", "\u2551", "\u2502", "\u2502\n")
-        if self.headerrow:
+        if self.table.shape[0] > 1:
             if self.headercolumn:
-                table += self.generate_seperating_row(
-                    "", "\u2550", "\u256A", "\u256C", "\u2561\n"
-                )
+                table += self.generate_row(0, "", "\u2551", "\u2502", "\u2502\n")
             else:
-                table += self.generate_seperating_row(
-                    "\u255E", "\u2550", "\u256A", "\u256C", "\u2561\n"
-                )
-        else:
-            if self.headercolumn:
-                table += self.generate_seperating_row(
-                    "", "\u2500", "\u253C", "\u256B", "\u2524\n"
-                )
+                table += self.generate_row(0, "\u2502", "\u2551", "\u2502", "\u2502\n")
+            if self.headerrow:
+                if self.headercolumn:
+                    table += self.generate_seperating_row(
+                        "", "\u2550", "\u256A", "\u256C", "\u2561\n"
+                    )
+                else:
+                    table += self.generate_seperating_row(
+                        "\u255E", "\u2550", "\u256A", "\u256C", "\u2561\n"
+                    )
             else:
-                table += self.generate_seperating_row(
-                    "\u251C", "\u2500", "\u253C", "\u256C", "\u2524\n"
-                )
+                if self.headercolumn:
+                    table += self.generate_seperating_row(
+                        "", "\u2500", "\u253C", "\u256B", "\u2524\n"
+                    )
+                else:
+                    table += self.generate_seperating_row(
+                        "\u251C", "\u2500", "\u253C", "\u256C", "\u2524\n"
+                    )
         for i in range(1, self.table.shape[0] - 1):
             if self.headercolumn:
                 table += self.generate_row(i, "", "\u2551", "\u2502", "\u2502\n")
@@ -217,12 +221,12 @@ class BaseTable:
                     "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
                 )
         if self.headercolumn:
-            table += self.generate_row(i + 1, "", "\u2551", "\u2502", "\u2502\n")
+            table += self.generate_row(-1, "", "\u2551", "\u2502", "\u2502\n")
             table += self.generate_seperating_row(
                 "", "\u2500", "\u2534", "\u2568", "\u2518\n"
             )
         else:
-            table += self.generate_row(i + 1, "\u2502", "\u2551", "\u2502", "\u2502\n")
+            table += self.generate_row(-1, "\u2502", "\u2551", "\u2502", "\u2502\n")
             table += self.generate_seperating_row(
                 "\u2514", "\u2500", "\u2534", "\u2568", "\u2518\n"
             )
@@ -232,6 +236,7 @@ class BaseTable:
         return self.generate_grid_table()
 
     def generate_html_cell(self, row, column, style=dict()):
+        style = style.copy()
         if (self.headerrow and row == 0) or (self.headercolumn and column == 0):
             c = '<th style="{}">{}</th>'
         else:
@@ -290,16 +295,22 @@ class NumberTable(BaseTable):
     colorfunc : func, optional
         A function to assign colors to all values displayed. It will get
         called with `table` as argument and must return an array with
-        shape `table.shape + (3,)` and type int. The returned array will be
-        interpreted as RGB color data. If any value in a RGB triple is
-        negative, no color will be applied to the corresponding cell.
+        shape `table.shape + (4,)` and type int. The returned array will be
+        interpreted as RGBA color data, but the the A value will be ignored.
+        If any value in a RGB triple is negative, no color will be applied to
+        the corresponding cell.
+        Accepts `matplotlib` colormaps.
     backgroundcolorfunc : func, optional
         A function to set the backgroundcolors of the cells, works like
         `colorfunc`.
-    number_format : func, optional
-        A function to format numbers. It gets applied to all numbers in `table`
-        (identified as objects inheriting from `numbers.Number`) and must return
-        a string.
+    norm : func, optional
+        This function is applied to the table data before passing it to the
+        color functions. This is intended for normalization functions from
+        `matplotlib.colors` when using `matplotlib` colormaps, but can be useful
+        with other functions like `numpy.gradient`.
+    number_format : str or func, optional
+        Either a function to format numbers or a formatting string. The
+        function must return a string.
 
     Notes
     -----
@@ -314,53 +325,66 @@ class NumberTable(BaseTable):
         rownames=None,
         colorfunc=None,
         backgroundcolorfunc=None,
+        norm=None,
         number_format=None,
     ):
-        table = np.array(table, dtype=object)
+        table = np.array(table)
 
         if number_format is None:
             self.number_format = str
+        elif isinstance(number_format, str):
+            self.number_format = lambda x: np.array(
+                [
+                    [number_format.format(x[i, j]) for i in range(x.shape[0])]
+                    for j in range(x.shape[1])
+                ]
+            )
         else:
             self.number_format = number_format
 
         if colnames:
-            rowoffset = 1
             self.headerrow = True
         else:
-            rowoffset = 0
             self.headerrow = False
         if rownames:
-            coloffset = 1
             self.headercolumn = True
         else:
-            coloffset = 0
             self.headercolumn = False
 
         self.table = np.full(
-            (table.shape[0] + rowoffset, table.shape[1] + coloffset), "", dtype=object
+            (table.shape[0] + self.headerrow, table.shape[1] + self.headercolumn),
+            "",
+            dtype=object,
         )
         for i in range(table.shape[0]):
             for j in range(table.shape[1]):
-                self.table[i + rowoffset, j + coloffset] = self.make_string(
-                    table[i, j], i, j
-                )
+                self.table[
+                    i + self.headerrow, j + self.headercolumn
+                ] = self.make_string(table[i, j], i, j)
         if colnames:
             for j in range(len(colnames)):
-                self.table[0, j + coloffset] = self.make_string(colnames[j], -1, j)
+                self.table[0, j + self.headercolumn] = self.make_string(
+                    colnames[j], -1, j
+                )
         if rownames:
             for i in range(len(rownames)):
-                self.table[i + rowoffset, 0] = self.make_string(rownames[i], i, -1)
+                self.table[i + self.headerrow, 0] = self.make_string(rownames[i], i, -1)
 
-        self.color = np.full(self.table.shape + (3,), np.nan, dtype=int)
-        if colorfunc:
-            self.color[rowoffset:, coloffset:] = colorfunc(table)
-        self.backgroundcolor = np.full(self.table.shape + (3,), np.nan, dtype=int)
-        if backgroundcolorfunc:
-            self.backgroundcolor[rowoffset:, coloffset:] = backgroundcolorfunc(table)
+        self.make_colors(table, colorfunc, backgroundcolorfunc, norm)
+
+    def make_colors(self, table, colorfunc, backgroundcolorfunc, norm):
+        if norm is None:
+            norm = lambda x: x
+        self.color = np.full(self.table.shape + (4,), -1, dtype=int)
+        if colorfunc is not None:
+            self.color[self.headerrow :, self.headercolumn :] = colorfunc(norm(table))
+        self.backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
+        if backgroundcolorfunc is not None:
+            self.backgroundcolor[
+                self.headerrow :, self.headercolumn :
+            ] = backgroundcolorfunc(norm(table))
 
     def make_string(self, obj, row, col):
-        if isinstance(obj, str):
-            return obj
-        if isinstance(obj, numbers.Number):
-            return self.number_format(obj)
-        return str(obj)
+        if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
+            return str(obj)
+        return self.number_format(obj)
