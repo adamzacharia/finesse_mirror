@@ -339,7 +339,9 @@ class Connector(ModelElement):
         return copy(self.__connections)
 
     @property
-    def all_optical_connections(self):
+    def all_internal_optical_connections(self):
+        """A dictionary of all the optical connections this element is making between
+        its nodes."""
         return {
             k: (self.nodes[v[0]], self.nodes[v[1]])
             for k, v in self.__connections.items()
@@ -350,8 +352,9 @@ class Connector(ModelElement):
         }
 
     @property
-    def all_connections(self):
-        """A dictionary of all the connections this element is making between nodes."""
+    def all_internal_connections(self):
+        """A dictionary of all the connections this element is making between its
+        nodes."""
         return {
             k: (self.nodes[v[0]], self.nodes[v[1]])
             for k, v in self.__connections.items()

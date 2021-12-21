@@ -68,7 +68,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         # TODO ddb could store index in port object perhaps, along with the
         # list of optical ports
-        self.o2o = owner.all_optical_connections
+        self.o2o = owner.all_internal_optical_connections
         oports = list(p for p in owner.ports if p.type == NodeType.OPTICAL)
 
         self.N_opt_ports = len(oports)

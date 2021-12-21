@@ -1517,7 +1517,7 @@ class Model:
                 self.network.remove_edges_from(
                     (
                         (n[0].full_name, n[1].full_name)
-                        for n in obj.all_connections.values()
+                        for n in obj.all_internal_connections.values()
                     )
                 )
                 # Remove any signal nodes too
@@ -2433,6 +2433,10 @@ class Model:
             connector.connect(*ports)
 
         self.add(connector)
+
+    @locked_when_built
+    def disconnect(self, A, B):
+        """Disconnects two elements `A` and `B`."""
 
     def get_network(self, network_type="full"):
         """Get specified network.
