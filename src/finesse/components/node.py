@@ -9,7 +9,7 @@ from copy import deepcopy
 from .gauss import Gauss
 from .. import components
 from ..env import warn
-from ..exceptions import ComponentNotConnected
+from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable
 
@@ -123,6 +123,28 @@ class Port(Freezable):
         self._unfreeze()
         assert not hasattr(self, name)
         setattr(self, name, node)
+        self._freeze()
+
+    def _replace_node(self, name, new_node):
+        """Replaces a node at this port with a new one.
+
+        This can be used to change connections between elements but care must be taken.
+        This does not update any states of the elements beyond simply changing the node.
+        This should only be used when an element is borrowing a node from another
+        element, and you want to change which node it is borrowing.
+        """
+        old_node = self.__nodes[name]
+        if name not in self.__nodes:
+            raise FinesseException(f"{self!r} does not have a node called `{name}`")
+        if new_node.type != self.type:
+            raise FinesseException("Node and port type must be the same")
+        self.__nodes[name] = new_node
+        # Update Elements node dict so it doesn't have to keep checking
+        # it's ports about what nodes it has
+        del self.__component()._Connector__nodes[old_node.full_name]
+        self.__component()._Connector__nodes[new_node.full_name] = new_node
+        self._unfreeze()
+        setattr(self, name, new_node)
         self._freeze()
 
     def __repr__(self):
