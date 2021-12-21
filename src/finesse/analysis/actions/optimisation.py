@@ -47,6 +47,19 @@ class Optimize(Action):
     method is used but can be overriden. The user should read the Scipy documentation
     to determine which options should be used which are method dependant.
 
+    Notes
+    -----
+    Default optimizer used is `nelder-mead`. To set the absolute and relative error
+    targets use (From the scipy documentation:
+    https://docs.scipy.org/doc/scipy/reference/optimize.minimize-neldermead.html)
+
+    xatol : float, optional
+        Absolute error in xopt between iterations that is acceptable for convergence.
+
+    fatol : float, optional
+        Absolute error in func(xopt) between iterations that is acceptable for convergence.
+
+    These can be set as keyword arguments to the action.
 
     Parameters
     ----------
@@ -75,6 +88,10 @@ class Optimize(Action):
 
     name : str, optional
         The name of this action, defaults to 'maximize'.
+
+    **kwargs
+        Optional parameters passed to the Scipy optimisation routine. See Scipy
+        method documentation to determine what is available.
     """
 
     def __init__(
