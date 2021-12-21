@@ -2279,6 +2279,30 @@ class Model:
         for ports, details in items:
             self.connect(*ports, *details)
 
+    def get_elements_connected_to(self, element):
+        """Returns a set of elements that `element` is connected to.
+
+        Parameters
+        ----------
+        element : str or :class:.`Element`
+            Element to query connections of
+        """
+        element = self.get_element(element)
+        edges = []
+        for node in element.nodes:
+            for edge in self.network.in_edges(node, data=True):
+                if edge[2]["owner"]() is not element:
+                    edges.append(edge)
+            for edge in self.network.out_edges(node, data=True):
+                if edge[2]["owner"]() is not element:
+                    edges.append(edge)
+
+        # spaces and wires connecting this element to something
+        connected_to = set()
+        for _ in edges:
+            connected_to.add(_[2]["owner"]())
+        return connected_to
+
     @locked_when_built
     def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
         """Connects two ports in a model together. The ports should be of the same type,
