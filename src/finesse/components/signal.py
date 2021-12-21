@@ -1,9 +1,10 @@
 """Signal-type electrical component for producing signal inputs."""
-from finesse.components.node import NodeType, Node, Port
+from finesse.components.node import NodeType, Node, Port, SignalNode
 from finesse.components.general import Connector
 from finesse.parameter import float_parameter, info_parameter
 from finesse.components.modal.signal import siggen_fill_rhs, SignalGeneratorWorkspace
 from finesse.components.dof import DegreeOfFreedom
+from finesse.exceptions import FinesseException
 
 
 @float_parameter("amplitude", "Amplitude", units="arb")
@@ -30,6 +31,17 @@ class SignalGenerator(Connector):
 
     def __init__(self, name, node, amplitude=1, phase=0):
         Connector.__init__(self, name)
+        node = self._input_to_node(node)
+        self._add_port("port", node.type)
+        self.port._add_node("o", None, node)
+        node.has_signal_injection = True
+
+        self.amplitude = amplitude
+        self.phase = phase
+
+    def _input_to_node(self, node):
+        if isinstance(node, str) and self._model is not None:
+            node = self._model.get(node)
 
         if isinstance(node, DegreeOfFreedom):
             node = node.AC.i
@@ -46,19 +58,17 @@ class SignalGenerator(Connector):
                     node = port.nodes[idx]
                 else:
                     raise Exception(
-                        f"Signal generator ({name}): Port `{port}` has more than 1 input node, please specify which to use."
+                        f"Signal generator ({self.name}): Port `{port}` has more than 1 input node, please specify which to use."
                     )
         elif not isinstance(node, Node):
             raise Exception(
-                f"Signal generator ({name}) input `{node}` should be a Node"
+                f"Signal generator ({self.name}) input `{node!r}` should be a SignalNode not {type(node)}"
             )
 
-        self._add_port("port", node.type)
-        self.port._add_node("o", None, node)
-        node.has_signal_injection = True
+        if not isinstance(node, SignalNode):
+            raise FinesseException(f"{node!r} is not a SignalNode")
 
-        self.amplitude = amplitude
-        self.phase = phase
+        return node
 
     def _on_add(self, model):
         if model is not self.node._model:
@@ -68,14 +78,25 @@ class SignalGenerator(Connector):
 
     @property
     def node(self):
-        """The node the signal generator injects into.
+        """Change the node the signal generator injects into.
 
-        :getter: Returns the node the signal generator injects into.
+        :setter: Change the node the signal generator injects into.
         """
         return self.port.o
 
+    @node.setter
+    def node(self, value):
+        """Set which signal node this generator should inject into."""
+        if self._model.is_built:
+            raise FinesseException("Cannot change whilst the model is being run.")
+        # Get new node object and change it over
+        new_node = self._input_to_node(value)
+        self.port._replace_node("o", new_node)
+        new_node.has_signal_injection = True
+
     @property
     def f(self):
+        """Signal frequency being injected, is always the `fsig` of the model."""
         return self._model.fsig.f
 
     def _get_workspace(self, sim):
