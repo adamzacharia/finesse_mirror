@@ -266,6 +266,15 @@ class Connector(ModelElement):
         return tuple([node for node in self.nodes.values() if node.type == node_type])
 
     @property
+    def borrows_nodes(self):
+        """Whether this element borrows node references from another.
+
+        When this is True the element may not create all of its own nodes and just link
+        into one that already exists and is owned by another element.
+        """
+        return self._borrows_nodes
+
+    @property
     def optical_nodes(self):
         """The optical nodes stored by the connector.
 
