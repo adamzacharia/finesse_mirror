@@ -80,11 +80,41 @@ cdef class FrequencyContainer:
         #             fcnt.frequency_info[j].index = <Py_ssize_t>fcnt.frequencies[j].index
 
     cdef update_frequency_info(self):
+        """Updates the values of all frequencies in the c-type frequency_info struct."""
         cdef Py_ssize_t i, j, cidx
         cdef FrequencyContainer fcnt
 
         for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
+
+    def get_frequency_index(self, value):
+        """For a given value (either float or symbolic) return the index of the
+        frequency with the same value.
+
+        Parameters
+        ----------
+        value : [number | symbolic]
+            Frequency value to test for
+
+        Returns
+        -------
+        index : int
+            Index for this frequency container
+        """
+        try:
+            frequency = float(value)
+        except TypeError:
+            frequency = float(value.value)
+        # find the right frequency index
+        for freq in self.frequencies:
+            if freq.f == frequency:
+                f_idx = freq.index
+                break
+        if f_idx is None:
+            raise RuntimeError(
+                f"Could not find a frequency with a value of {frequency} Hz ({value!r})"
+            )
+        return f_idx
 
 def generate_frequency_list(model):
     """
