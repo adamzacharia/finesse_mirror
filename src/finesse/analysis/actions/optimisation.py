@@ -90,8 +90,8 @@ class Optimize(Action):
         The name of this action, defaults to 'maximize'.
 
     **kwargs
-        Optional parameters passed to the Scipy optimisation routine. See Scipy
-        method documentation to determine what is available.
+        Optional parameters passed to the Scipy optimisation routine as the
+        `options` input. See Scipy method documentation to determine what is available.
     """
 
     def __init__(
