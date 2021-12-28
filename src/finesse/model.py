@@ -32,7 +32,7 @@ from .components.general import InteractionType
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
-from .components.node import NodeType, OpticalNode
+from .components.node import NodeType, OpticalNode, Node, SignalNode
 from .components.trace_dependency import TraceDependency
 from . import detectors
 from .element import ModelElement
@@ -2261,7 +2261,7 @@ class Model:
                     items.pop(0)
                     between.clear()
 
-        items = grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
+        items = grab_between(lambda x: isinstance(x, (ModelElement, Port, Node)), args)
         for ports, details in items:
             self.connect(*ports, *details)
 
@@ -2290,7 +2290,7 @@ class Model:
         return connected_to
 
     @locked_when_built
-    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
+    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
 
@@ -2306,10 +2306,6 @@ class Model:
         B : :class:`.Connector` or :class:`.Port`
             Second component to connect (target).
 
-        name : str, optional
-            Name of newly created :class:`.Space` or :class:`.Wire`
-            instance.
-
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
             instance. If connecting electronics, L will be treated as
@@ -2318,12 +2314,11 @@ class Model:
         nr : float, optional
             Index of refraction of newly created :class:`.Space`.
 
-        connector : :class:`.Space` or :class:`.Wire`, optional
-            Existing component to use for connection. If this is None, a
-            connecting :class:`.Space` or :class:`.Wire` will be created.
-
         delay : float, optional
             Delay time for Wires,
+
+        name : str, optional
+            Name of newly created :class:`.Space` or :class:`.Wire` instance.
 
         Raises
         ------
@@ -2333,9 +2328,6 @@ class Model:
             `portB` are already connected or either of `portA` or
             `portB` are not valid options at the specified component(s).
         """
-        if self.__lock_model_change:
-            raise FinesseException("Model is locked and cannot be added or removed to.")
-
         ports = [None, None]
 
         for item in [A, B]:
@@ -2351,19 +2343,20 @@ class Model:
                 else:
                     self.add(item)
 
-        get_input_port = (
-            lambda ports: ports[0]
-            if ports[0].nodes[0].direction == NodeDirection.INPUT
-            else ports[1]
-        )
-        get_output_port = (
-            lambda ports: ports[1]
-            if ports[0].nodes[0].direction == NodeDirection.INPUT
-            else ports[0]
-        )
-        is_electronic_component = lambda obj: all(
-            p.type == NodeType.ELECTRICAL for p in obj.ports
-        )
+        def get_input_port(ports):
+            if ports[0].nodes[0].direction == NodeDirection.INPUT:
+                return ports[0]
+            else:
+                return ports[1]
+
+        def get_output_port(ports):
+            if ports[0].nodes[0].direction == NodeDirection.INPUT:
+                return ports[1]
+            else:
+                return ports[0]
+
+        def is_electronic_component(obj):
+            return all(p.type == NodeType.ELECTRICAL for p in obj.ports)
 
         def get_next_optical_port(obj):
             for p in obj.ports:
@@ -2373,8 +2366,10 @@ class Model:
 
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
-        for i, obj in enumerate([A, B]):
+        for i, obj in enumerate((A, B)):
             if isinstance(obj, Port):  # User gave us a port so just use that
+                ports[i] = obj
+            elif isinstance(obj, SignalNode):
                 ports[i] = obj
             elif isinstance(obj, ModelElement):
                 Np = len(obj.ports)
@@ -2407,38 +2402,30 @@ class Model:
                     raise Exception("Model element {} has no ports".format(obj.name))
             else:
                 raise Exception(
-                    "Don't know how to handle object of type {}".format(obj.__class__)
+                    f"Don't know how to handle connecting objects of type {obj!r}"
                 )
 
-        if ports[0]._model is not ports[1]._model:
-            raise Exception("Port are connected to different models")
-
-        if ports[0].type != ports[1].type:
-            raise Exception(
-                f"Ports {ports[0]} and {ports[1]} are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
-            )
-
-        for p in ports:
-            if p.is_connected and p.type != NodeType.ELECTRICAL:
+        if all(p.type == NodeType.OPTICAL for p in ports):
+            if delay is not None:
+                raise Exception("Can't set delay for an optical space")
+            connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
+        elif all(isinstance(p, SignalNode) for p in ports):
+            # User specified signal nodes so just wire them up directly
+            connector = Wire(name, *ports, delay=(delay if delay is None else L))
+        elif (
+            ports[0].type == NodeType.ELECTRICAL or ports[0].type == NodeType.MECHANICAL
+        ):
+            if nr != 1:
                 raise Exception(
-                    f"Port {p} has already been connected to something else"
+                    "Can't set refractive index for an electronic connection"
                 )
-
-        if connector is None:
-            if ports[0].type == NodeType.OPTICAL:
-                if delay is not None:
-                    raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
-            elif ports[0].type == NodeType.ELECTRICAL:
-                if nr != 1:
-                    raise Exception(
-                        "Can't set refractive index for an electronic connection"
-                    )
-                if delay is None:
-                    delay = L
-                connector = Wire(name, *ports, delay=delay)
+            if delay is None:
+                delay = L
+            connector = Wire(name, *ports, delay=delay)
         else:
-            connector.connect(*ports)
+            raise FinesseException(
+                f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
+            )
 
         self.add(connector)
 
