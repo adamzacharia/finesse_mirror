@@ -140,3 +140,6 @@ tags
 .vscode
 
 .envrc
+
+playground/*
+examples/*
