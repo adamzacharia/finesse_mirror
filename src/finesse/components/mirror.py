@@ -142,12 +142,12 @@ class Mirror(Surface):
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT)
-        self.mech._add_node("F_z", NodeDirection.INPUT)
-        self.mech._add_node("F_yaw", NodeDirection.INPUT)
-        self.mech._add_node("F_pitch", NodeDirection.INPUT)
+        self.mech._add_node("z", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("yaw", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("pitch", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_z", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_yaw", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_pitch", NodeDirection.BIDIRECTIONAL)
 
         # Optic to motion couplings
         self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.F_z)

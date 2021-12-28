@@ -206,22 +206,22 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
             if self.z_signal_enabled:
                 # Get a reference to the mechanical node frequencies
-                fcnt = sim.signal.mechanical_frequencies[owner.mech.z]
+                fcnt = sim.signal.signal_frequencies[owner.mech.z]
                 self.z_mech_freqs = fcnt.frequency_info
-                self.z_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.z].size
+                self.z_mech_freqs_size = sim.signal.signal_frequencies[owner.mech.z].size
 
             self.yaw_signal_enabled = owner.mech.yaw.full_name in sim.signal.nodes
             if self.yaw_signal_enabled:
-                fcnt = sim.signal.mechanical_frequencies[owner.mech.yaw]
+                fcnt = sim.signal.signal_frequencies[owner.mech.yaw]
                 self.yaw_mech_freqs = fcnt.frequency_info
-                self.yaw_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.yaw].size
+                self.yaw_mech_freqs_size = sim.signal.signal_frequencies[owner.mech.yaw].size
                 self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(self.sim.model_settings.homs_view)
 
             self.pitch_signal_enabled = owner.mech.pitch.full_name in sim.signal.nodes
             if self.pitch_signal_enabled:
-                fcnt = sim.signal.mechanical_frequencies[owner.mech.pitch]
+                fcnt = sim.signal.signal_frequencies[owner.mech.pitch]
                 self.pitch_mech_freqs = fcnt.frequency_info
-                self.pitch_mech_freqs_size = sim.signal.mechanical_frequencies[owner.mech.pitch].size
+                self.pitch_mech_freqs_size = sim.signal.signal_frequencies[owner.mech.pitch].size
                 self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(self.sim.model_settings.homs_view)
 
         self.sym_abcd_elements[:] = [

@@ -5,7 +5,7 @@ import logging
 import numpy as np
 
 from .general import Connector, borrows_nodes
-from .node import NodeType, NodeDirection
+from .node import NodeType, NodeDirection, Node
 from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
@@ -34,14 +34,22 @@ class Wire(Connector):
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
         if (portA is None) != (portB is None):
-            warn("Can't construct a wire with only one port connected; ignoring ports.")
+            warn(
+                "Cannot construct a wire with only one port connected; ignoring ports."
+            )
             portA = None
             portB = None
 
-        if portA is not None and portA.type != NodeType.ELECTRICAL:
-            raise Exception("PortA argument is not an electrical port")
-        if portB is not None and portB.type != NodeType.ELECTRICAL:
-            raise Exception("PortB argument is not an electrical port")
+        if portA is not None and portA.type not in (
+            NodeType.ELECTRICAL,
+            NodeType.MECHANICAL,
+        ):
+            raise Exception("PortA argument is not a signal port")
+        if portB is not None and portB.type not in (
+            NodeType.ELECTRICAL,
+            NodeType.MECHANICAL,
+        ):
+            raise Exception("PortB argument is not a signal port")
 
         if name is None:
             if portA is not None and portB is not None:
@@ -91,18 +99,25 @@ class Wire(Connector):
         portB : :class:`.Port`, optional
             Port to connect
         """
-        if len(portA.nodes) == len(portB.nodes) == 1:
+        if isinstance(portA, Node) and isinstance(portB, Node):
+            nodeA = portA
+            nodeB = portB
+        elif len(portA.nodes) == len(portB.nodes) == 1:
             nodeA = portA.nodes[0]
             nodeB = portB.nodes[0]
-            if nodeA.direction == nodeB.direction:
-                raise Exception(
-                    f"Can not connect two {portA.nodes[0].direction} nodes, {portA.nodes[0]} to {portB.nodes[0]}."
-                )
         else:
             # Get unique output node from first port
             nodeA = portA.get_unique_node(lambda node: not node.is_input)
             # Get unique intput node from second port
             nodeB = portB.get_unique_node(lambda node: node.is_input)
+
+        if (
+            nodeA.direction == nodeB.direction
+            and nodeB.direction != NodeDirection.BIDIRECTIONAL
+        ):
+            raise Exception(
+                f"Can not connect two `{nodeA.direction}` nodes ({nodeA!r} -> {nodeB!r})"
+            )
 
         # From the Wire's perspective the input and output
         # nodes are swapped around for its ports
@@ -126,7 +141,7 @@ class Wire(Connector):
             )
 
             ws = WireWorkspace(self, sim)
-            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
+            ws.frequencies = sim.signal.signal_frequencies[self.p1.i].frequencies
             # Set the fill function for this simulation
             ws.signal.add_fill_function(self.fill, refill)
             return ws

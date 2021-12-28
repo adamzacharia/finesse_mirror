@@ -537,11 +537,11 @@ class Model:
 
         return cnetwork
 
-    def __nodes_of(self, node_type):
+    def __nodes_of(self, *node_types):
         return [
             attr["weakref"]()
             for _, attr in self.__network.nodes(data=True)
-            if attr["weakref"]().type == node_type
+            if attr["weakref"]().type in node_types
         ]
 
     @property
@@ -558,7 +558,7 @@ class Model:
 
         :getter: Returns a list of all the signal nodes in the model (read-only).
         """
-        return self.__nodes_of(NodeType.SIGNAL)
+        return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
     def gausses(self):

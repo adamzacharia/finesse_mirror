@@ -24,7 +24,6 @@ class NodeType(enum.Enum):
     OPTICAL = 0
     ELECTRICAL = 1
     MECHANICAL = 2
-    SIGNAL = 3
 
 
 @enum.unique
@@ -45,6 +44,7 @@ class NodeDirection(enum.Enum):
 
     INPUT = 0
     OUTPUT = 1
+    BIDIRECTIONAL = 2
 
 
 class Port(Freezable):
@@ -108,14 +108,17 @@ class Port(Freezable):
                 node = SignalNode(name, self, direction, self.__type, **kwargs)
             else:
                 raise Exception("Unexpected node type")
-
         elif len(kwargs) != 0:
-            raise Exception("Cannot use kwargs when node is not None")
+            raise Exception(f"Cannot use kwargs when node ({node!r}) is not None")
 
-        assert node is not None
+        if node is None:
+            raise RuntimeError("Node unexpectedly None")
 
-        if node.type != self.type:
-            raise Exception("Node and port type must be the same")
+        if node.type == NodeType.OPTICAL or self.type == NodeType.OPTICAL:
+            if node.type != self.type:
+                raise Exception(
+                    f"Node ({node.type}) and port type ({self.type}) must be the same ({node!r}, {self!r})"
+                )
 
         self.__nodes[name] = node
         # Update Elements node dict so it doesn't have to keep checking

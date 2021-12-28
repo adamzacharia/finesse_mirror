@@ -134,9 +134,9 @@ cdef class QND0Workspace(DetectorWorkspace):
                             self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
-                        frequencies = self.sim.signal.mechanical_frequencies[node]
+                        frequencies = self.sim.signal.signal_frequencies[node]
                     elif node.type == NodeType.ELECTRICAL:
-                        frequencies = self.sim.signal.electrical_frequencies[node]
+                        frequencies = self.sim.signal.signal_frequencies[node]
                     else:
                         continue
                     for i in range(frequencies.size):
@@ -378,9 +378,9 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                             self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
-                        frequencies = self.sim.signal.mechanical_frequencies[node]
+                        frequencies = self.sim.signal.signal_frequencies[node]
                     elif node.type == NodeType.ELECTRICAL:
-                        frequencies = self.sim.signal.electrical_frequencies[node]
+                        frequencies = self.sim.signal.signal_frequencies[node]
                     else:
                         continue
                     for i in range(frequencies.size):

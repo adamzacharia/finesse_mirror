@@ -567,6 +567,7 @@ class KatSpec(BaseSpec):
         ),
         ## Connectors.
         _make_element(components.Space, "space", short_name="s"),
+        _make_element(components.Wire, "wire", short_name="w"),
         _make_element(components.Nothing, "nothing"),
         ## Mechanics.
         _make_element(mechanical.FreeMass, "free_mass"),
