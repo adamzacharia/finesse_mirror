@@ -25,7 +25,6 @@ from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
 from .wire import Wire
-from .mechanical import Joint
 from .electronics import (
     ZPKNodeActuator,
     Amplifier,
@@ -62,7 +61,6 @@ __all__ = (
     "Space",
     "Squeezer",
     "Wire",
-    "Joint",
     "ZPKNodeActuator",
     "Amplifier",
     "Filter",

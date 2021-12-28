@@ -446,10 +446,10 @@ class Node:
 
     @property
     def connection(self):
-        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint` object
-        attached to this node.
+        """A reference to the :class:`.Space` or :class:`.Wire` object attached to this
+        node.
 
-        :getter: Returns a reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
+        :getter: Returns a reference to the :class:`.Space` or :class:`.Wire`
                 object attached to the node (read-only).
         """
         # if self.__connection is not None:
@@ -471,7 +471,6 @@ class Node:
                     (
                         components.Space,
                         components.Wire,
-                        components.Joint,
                         components.DegreeOfFreedom,
                     ),
                 ):

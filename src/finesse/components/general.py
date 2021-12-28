@@ -456,7 +456,7 @@ class Connector(ModelElement):
             The type of interaction between the nodes if applicable.
 
         forced_name : str, optional
-            Can force the name of a connection. Used by spaces/wires/joints for
+            Can force the name of a connection. Used by spaces/wires for
             using the correct name as it doesn't own the node
 
         enabled_check : function, optional

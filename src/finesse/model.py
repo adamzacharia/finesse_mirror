@@ -26,7 +26,6 @@ from .components import (
     FrequencyGenerator,
     Cavity,
     Wire,
-    Joint,
     Gauss,
 )
 from .components.general import InteractionType
@@ -497,8 +496,8 @@ class Model:
 
     def to_component_network(self):
         """Generate an undirected graph containing components as the nodes of the graph
-        and connections (spaces, wires, joints) between component nodes as the edges of
-        the graph.
+        and connections (spaces, wires) between component nodes as the edges of the
+        graph.
 
         Returns
         -------
@@ -512,12 +511,12 @@ class Model:
         for component in self.components:
             cnetwork.add_node(component.name)
 
-        # Add spaces, wires and joints as edges.
+        # Add spaces, wires as edges.
         for u, v, data in self.network.edges(data=True):
             # Resolve the owning object.
             owner = data["owner"]()
 
-            if not isinstance(owner, (Space, Wire, Joint)):
+            if not isinstance(owner, (Space, Wire)):
                 continue
 
             # Resolve the connected objects.
@@ -1691,7 +1690,7 @@ class Model:
 
         obj._set_model(self)
 
-        if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
+        if isinstance(obj, Space) or isinstance(obj, Wire):
             for node in obj.nodes.values():
                 self.__add_node_to_graph(node, obj)
 
@@ -2122,8 +2121,7 @@ class Model:
                 Mirror('HR')
             )
 
-        A pre-constructed :class:`.Space`, :class:`.Wire` or
-        :class:`.Joint` can also be used::
+        A pre-constructed :class:`.Space`, :class:`.Wire`:
 
             ifo.chain(
                 Laser('l1'),
@@ -2194,11 +2192,7 @@ class Model:
             was_prev_connector = True
 
         for i, item in enumerate(args):
-            if (
-                isinstance(item, Space)
-                or isinstance(item, Wire)
-                or isinstance(item, Joint)
-            ):
+            if isinstance(item, Space) or isinstance(item, Wire):
                 connections.append({"connector": item})
                 was_prev_connector = False
             elif isinstance(item, Connector):
@@ -2451,8 +2445,6 @@ class Model:
                 if delay is None:
                     delay = L
                 connector = Wire(name, *ports, delay=delay)
-            elif ports[0].type == NodeType.MECHANICAL:
-                connector = Joint(name, *ports)
         else:
             connector.connect(*ports)
 
