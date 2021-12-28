@@ -2389,13 +2389,15 @@ class Model:
                         else:
                             ports[i] = get_next_optical_port(obj)
                     else:
+                        # From the A object try and guess what to look for
+                        # on the second B object.
                         ptype = ports[0].type
 
                         if ptype == NodeType.OPTICAL:
                             # connecting from an optical port, so find the frst optical
                             # port that isn't connected to anything else
                             ports[i] = get_next_optical_port(obj)
-                        elif ptype == NodeType.ELECTRICAL:
+                        else:  # must be elec or mech signal node
                             # connecting from an elec port, now find an input port
                             ports[i] = get_input_port(obj.ports)
                 else:

@@ -5,7 +5,7 @@ import logging
 import numpy as np
 
 from .general import Connector, borrows_nodes
-from .node import NodeType, NodeDirection, Node
+from .node import NodeType, NodeDirection, SignalNode, Port
 from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
@@ -99,17 +99,21 @@ class Wire(Connector):
         portB : :class:`.Port`, optional
             Port to connect
         """
-        if isinstance(portA, Node) and isinstance(portB, Node):
+        if isinstance(portA, SignalNode):
             nodeA = portA
+        elif isinstance(portA, Port):
+            if len(portA.nodes) == 1:
+                nodeA = portA.nodes[0]
+            else:
+                nodeA = portA.get_unique_node(lambda node: not node.is_input)
+
+        if isinstance(portB, SignalNode):
             nodeB = portB
-        elif len(portA.nodes) == len(portB.nodes) == 1:
-            nodeA = portA.nodes[0]
-            nodeB = portB.nodes[0]
-        else:
-            # Get unique output node from first port
-            nodeA = portA.get_unique_node(lambda node: not node.is_input)
-            # Get unique intput node from second port
-            nodeB = portB.get_unique_node(lambda node: node.is_input)
+        elif isinstance(portB, Port):
+            if len(portB.nodes) == 1:
+                nodeB = portB.nodes[0]
+            else:
+                nodeB = portB.get_unique_node(lambda node: node.is_input)
 
         if (
             nodeA.direction == nodeB.direction
