@@ -185,9 +185,12 @@ class Filter(Connector):
 
 @float_parameter("gain", "Gain")
 class ZPKFilter(Filter):
-    def __init__(self, name, z, p, k, *, fQ=False, gain=1):
+    def __init__(self, name, z, p, k=None, *, fQ=False, gain=1):
         super().__init__(name, gain)
         import cmath
+
+        if k is None:
+            k = np.prod(np.abs(p)) / np.prod(np.abs(z))
 
         root = lambda f, Q: -2 * np.pi * f / (2 * Q) + cmath.sqrt(
             (2 * np.pi * f / (2 * Q)) ** 2 - (2 * np.pi * f) ** 2
