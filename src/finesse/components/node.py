@@ -24,6 +24,7 @@ class NodeType(enum.Enum):
     OPTICAL = 0
     ELECTRICAL = 1
     MECHANICAL = 2
+    SIGNAL = 3
 
 
 @enum.unique

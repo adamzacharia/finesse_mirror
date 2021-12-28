@@ -553,20 +553,12 @@ class Model:
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def mechanical_nodes(self):
-        """The mechanical nodes stored in the model.
+    def signal_nodes(self):
+        """The signal nodes stored in the model.
 
-        :getter: Returns a list of all the mechanical nodes in the model (read-only).
+        :getter: Returns a list of all the signal nodes in the model (read-only).
         """
-        return self.__nodes_of(NodeType.MECHANICAL)
-
-    @property
-    def electrical_nodes(self):
-        """The electrical nodes stored in the model.
-
-        :getter: Returns a list of all the electrical nodes in the model (read-only).
-        """
-        return self.__nodes_of(NodeType.ELECTRICAL)
+        return self.__nodes_of(NodeType.SIGNAL)
 
     @property
     def gausses(self):
@@ -2723,10 +2715,9 @@ class Model:
         -------
         tuple of nodes
         """
-        import itertools
 
         active = []
-        for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
+        for node in self.signal_nodes:
             iedges = self.network.in_edges(node.full_name)
             oedges = self.network.out_edges(node.full_name)
             # For a node to be potentially active it needs to have
