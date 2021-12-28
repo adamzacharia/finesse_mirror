@@ -113,7 +113,10 @@ class Filter(Connector):
         else:
             w = None
 
-        w, mag, phase = scipy.signal.bode(self.sys, n=n)
+        # Need to make sure we are converting any symbolics to numerics before
+        # handing over to scipy
+        sys = (np.array(_, dtype=complex) for _ in self.sys)
+        w, mag, phase = scipy.signal.bode(sys, n=n)
 
         fig, axs = plt.subplots(2, 1, sharex=True)
         axs[0].semilogx(w / 2 / np.pi, mag)
