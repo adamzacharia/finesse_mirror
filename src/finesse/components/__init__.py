@@ -26,7 +26,6 @@ from .space import Space
 from .squeezer import Squeezer
 from .wire import Wire
 from .electronics import (
-    ZPKNodeActuator,
     Amplifier,
     Filter,
     ZPKFilter,
@@ -61,7 +60,6 @@ __all__ = (
     "Space",
     "Squeezer",
     "Wire",
-    "ZPKNodeActuator",
     "Amplifier",
     "Filter",
     "ZPKFilter",

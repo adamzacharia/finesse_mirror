@@ -496,9 +496,6 @@ class KatSpec(BaseSpec):
         _make_element(
             components.SignalGenerator, "signal_generator", short_name="sgen"
         ),
-        _make_element(
-            electronics.ZPKNodeActuator, "zpk_actuator", short_name="actuator"
-        ),
         ## Detectors.
         _make_element(
             detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"

@@ -11,60 +11,6 @@ class FilterWorkspace(ConnectorWorkspace):
 
 
 @float_parameter("gain", "Gain")
-class ZPKNodeActuator(Connector):
-    def __init__(self, name, mechanical_node, gain=1, z=[], p=[], k=1):
-        super().__init__(name)
-
-        if mechanical_node.type is not NodeType.MECHANICAL:
-            raise Exception("Actuation must be on a mechanical node.")
-
-        self.gain = gain
-        self.z = z
-        self.p = p
-        self.k = k
-
-        self.__node = mechanical_node
-
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
-
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("actuation", None, mechanical_node)
-
-        self._register_node_coupling("P1_ACT", self.p1.i, mechanical_node)
-
-    def _get_workspace(self, sim):
-        if sim.signal:
-            # simply return if p1 is not connected
-            if self.p1.i.full_name not in sim.signal.nodes:
-                return
-
-            refill = sim.model.fsig.f.is_changing or any(
-                p.is_changing for p in self.parameters
-            )
-
-            ws = FilterWorkspace(self, sim)
-            ws.signal.add_fill_function(self.fill, refill)
-            ws.frequencies = sim.signal.signal_frequencies[self.p1.i].frequencies
-
-            return ws
-        else:
-            return None
-
-    def fill(self, ws):
-        if ws.signal.connections.P1_ACT_idx > -1:
-            for _ in ws.frequencies:
-                # Assumes only couples to first mech frequency
-                with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id,
-                    ws.signal.connections.P1_ACT_idx,
-                    _.index,
-                    0,
-                ) as mat:
-                    mat[:] = ws.values.gain
-
-
-@float_parameter("gain", "Gain")
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
