@@ -2264,9 +2264,22 @@ class Model:
                     items.pop(0)
                     between.clear()
 
+        def get_component(obj):
+            if isinstance(obj, ModelElement):
+                return obj
+            else:
+                return obj.component
+
         items = grab_between(lambda x: isinstance(x, (ModelElement, Port, Node)), args)
-        for ports, details in items:
-            self.connect(*ports, *details, verbose=verbose)
+        for objs, details in items:
+            comps = [get_component(_) for _ in objs]
+            if all(comps[0] is _ for _ in comps):
+                if verbose:
+                    print(
+                        f"{objs[0]!r} and {objs[1]!r} are of the same element so skipping this connection"
+                    )
+            else:
+                self.connect(*objs, *details, verbose=verbose)
 
     def get_elements_connected_to(self, element):
         """Returns a set of elements that `element` is connected to.
