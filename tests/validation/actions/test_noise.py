@@ -13,7 +13,7 @@ def siso_laser_amplitude():
     readout_dc pd1
     amplifier G -10M
     butter A 4 lowpass 70
-    link(l1, bs1, pd1, G, A, l1.amp)
+    link(l1, bs1, pd1, pd1.DC, G, A, l1.amp)
 
     # out of loop witness sensor
     readout_dc witness

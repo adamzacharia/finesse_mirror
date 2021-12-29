@@ -92,7 +92,7 @@ class NoiseProjection(Action):
                 # input node, which we can't inject a signal into for computing
                 # the noise propagation. Here we need to get the electrical outputs
                 # of the readout and just put the noise in there
-                for n in dws.owner.electrical_nodes:
+                for n in dws.owner.signal_nodes:
                     if n.full_name in state.sim.signal.nodes:
                         noise_node_map[n.full_name].append(dws.oinfo.name)
                         added += 1
