@@ -2249,7 +2249,10 @@ class Model:
 
             for x in args:
                 if type(x) is str:
-                    x = self.elements[x]
+                    try:
+                        x = self.get_element(x)
+                    except KeyError:
+                        x = self.get(x)
 
                 if predicate(x):
                     items.append(x)
