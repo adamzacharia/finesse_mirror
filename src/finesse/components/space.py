@@ -67,10 +67,6 @@ class Space(Connector):
 
     nr : float, optional
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
-
-    auto_generated : bool, optional
-        True if this has been auto-generated for connecting up elements. When True
-        this space will not be added to the main Model namespace, but just to ``.spaces``.
     """
 
     def __init__(
@@ -82,8 +78,8 @@ class Space(Connector):
         nr=1.0,
         user_gouy_x=None,
         user_gouy_y=None,
-        auto_generated=False,
     ):
+        given_name = name
         if (portA is None) != (portB is None):
             warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -120,7 +116,7 @@ class Space(Connector):
         self.__portA = portA
         self.__portB = portB
         self._add_to_model_namespace = True
-        if auto_generated:
+        if given_name is None:
             self._namespace = (".spaces",)
         else:
             # Also put into main namespace if it has a specific name
@@ -129,7 +125,6 @@ class Space(Connector):
         self.nr = nr
         self.user_gouy_x = user_gouy_x
         self.user_gouy_y = user_gouy_y
-        self.auto_generated = auto_generated
 
         self._add_port("p1", NodeType.OPTICAL)
         self._add_port("p2", NodeType.OPTICAL)

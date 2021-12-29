@@ -2340,6 +2340,11 @@ class Model:
         """
         ports = [None, None]
 
+        if isinstance(A, str):
+            A = self.get(A)
+        if isinstance(B, str):
+            B = self.get(B)
+
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
             # if item._model is None:
@@ -2353,26 +2358,47 @@ class Model:
                 else:
                     self.add(item)
 
+        def signal_ports(obj):
+            return tuple(
+                p
+                for p in obj.ports
+                if p.type in (NodeType.MECHANICAL, NodeType.ELECTRICAL)
+            )
+
         def get_input_port(ports):
             if ports[0].nodes[0].direction == NodeDirection.INPUT:
-                return ports[0]
+                rtn = ports[0]
             else:
-                return ports[1]
+                rtn = ports[1]
+            if verbose:
+                print(f"Selecting input port {rtn!r} from {ports}")
+            return rtn
 
         def get_output_port(ports):
             if ports[0].nodes[0].direction == NodeDirection.INPUT:
-                return ports[1]
+                rtn = ports[1]
             else:
-                return ports[0]
+                rtn = ports[0]
+            if verbose:
+                print(f"Selecting output port {rtn!r} from {ports}")
+            return rtn
 
         def is_electronic_component(obj):
             return all(p.type == NodeType.ELECTRICAL for p in obj.ports)
 
         def get_next_optical_port(obj):
+            rtn = None
             for p in obj.ports:
-                if not p.is_connected:
-                    return p
-            raise Exception("No unconnected ports left at {}".format(obj.name))
+                if not p.is_connected and p.type == NodeType.OPTICAL:
+                    rtn = p
+                    break
+            if rtn is None:
+                raise FinesseException(
+                    f"No unconnected optcial ports left at {obj.name} to automatically choose from. Please specify an electrical or mechanical one if that was your aim."
+                )
+            if verbose:
+                print(f"Selecting port {rtn!r} for {obj!r}")
+            return p
 
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
@@ -2384,9 +2410,12 @@ class Model:
             elif isinstance(obj, ModelElement):
                 Np = len(obj.ports)
                 if Np == 1:
+                    # just select the first port as that's our only option
                     ports[i] = obj.ports[0]
                 elif Np > 1:
+                    # multiple ports! So which one to choose?
                     if i == 0:
+                        # If we are the first argument...
                         if is_electronic_component(obj):
                             if Np == 2:
                                 # if the first component is a two port electronics
@@ -2394,7 +2423,7 @@ class Model:
                                 ports[i] = get_output_port(obj.ports)
                             else:
                                 raise Exception(
-                                    f"Must specify a port when connecting {A} as it has more than 1 port."
+                                    f"Must specify a port when connecting {A!r} as it has more than 1 port."
                                 )
                         else:
                             ports[i] = get_next_optical_port(obj)
@@ -2409,23 +2438,27 @@ class Model:
                             ports[i] = get_next_optical_port(obj)
                         else:  # must be elec or mech signal node
                             # connecting from an elec port, now find an input port
-                            ports[i] = get_input_port(obj.ports)
+                            sig_ports = signal_ports(obj)
+                            Nsp = len(sig_ports)
+                            if Nsp == 1:  # just select the only option we have
+                                ports[i] = sig_ports[0]
+                            elif Nsp == 2:
+                                ports[i] = get_input_port(sig_ports)
+                            else:
+                                raise FinesseException(
+                                    f"Too many signal ports to choose from at {obj!r} to automatically choose from. Specify one of {sig_ports}"
+                                )
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
             else:
                 raise Exception(
                     f"Don't know how to handle connecting objects of type {obj!r}"
                 )
-
-        if verbose:
-            print(
-                f"`link({A!r}, {B!r})` is trying to connect {ports[0]!r} to {ports[1]!r}"
-            )
         try:
             if all(p.type == NodeType.OPTICAL for p in ports):
                 if delay is not None:
                     raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
+                connector = Space(name, *ports, L=L, nr=nr)
             elif all(isinstance(p, SignalNode) for p in ports):
                 # User specified signal nodes so just wire them up directly
                 connector = Wire(name, *ports, delay=(delay if delay is None else L))

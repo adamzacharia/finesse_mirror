@@ -33,6 +33,7 @@ class Wire(Connector):
     """
 
     def __init__(self, name=None, portA=None, portB=None, delay=0):
+        given_name = name
         if (portA is None) != (portB is None):
             warn(
                 "Cannot construct a wire with only one port connected; ignoring ports."
@@ -67,7 +68,11 @@ class Wire(Connector):
 
         super().__init__(name)
         self.delay = delay
-        self._add_to_model_namespace = False
+        if given_name is None:
+            self._namespace = (".wires",)
+        else:
+            # Also put into main namespace if it has a specific name
+            self._namespace = (".", ".wires")
 
         self.__portA = portA
         self.__portB = portB
