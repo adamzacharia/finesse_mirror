@@ -44,12 +44,16 @@ class Wire(Connector):
             NodeType.ELECTRICAL,
             NodeType.MECHANICAL,
         ):
-            raise Exception("PortA argument is not a signal port")
+            raise RuntimeError(
+                f"{portA!r} is not an electrical or mechanical port or node"
+            )
         if portB is not None and portB.type not in (
             NodeType.ELECTRICAL,
             NodeType.MECHANICAL,
         ):
-            raise Exception("PortB argument is not a signal port")
+            raise RuntimeError(
+                f"{portB!r} is not an electrical or mechanical port or node"
+            )
 
         if name is None:
             if portA is not None and portB is not None:

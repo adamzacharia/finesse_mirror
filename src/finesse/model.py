@@ -2240,7 +2240,7 @@ class Model:
             return connectors[1:]
 
     @locked_when_built
-    def link(self, *args):
+    def link(self, *args, verbose=False):
         def grab_between(predicate, args):
             """Yields a pair of objects with any objects matching the predicate in
             between."""
@@ -2266,7 +2266,7 @@ class Model:
 
         items = grab_between(lambda x: isinstance(x, (ModelElement, Port, Node)), args)
         for ports, details in items:
-            self.connect(*ports, *details)
+            self.connect(*ports, *details, verbose=verbose)
 
     def get_elements_connected_to(self, element):
         """Returns a set of elements that `element` is connected to.
@@ -2293,13 +2293,17 @@ class Model:
         return connected_to
 
     @locked_when_built
-    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None):
+    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, verbose=False):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
 
         This method will also accept components from the user, in such cases it
         will loop through the ports and use the first one in `.ports` that is
         currently unconnected.
+
+        As `connect` will try to be somewhat smart in guessing what the user is
+        trying to connect, use `verbose=True` to print what is actually
+        getting connected.
 
         Parameters
         ----------
@@ -2322,6 +2326,9 @@ class Model:
 
         name : str, optional
             Name of newly created :class:`.Space` or :class:`.Wire` instance.
+
+        verbose : bool, optional
+            When True, the actual connections being made will be printed.
 
         Raises
         ------
@@ -2410,26 +2417,36 @@ class Model:
                     f"Don't know how to handle connecting objects of type {obj!r}"
                 )
 
-        if all(p.type == NodeType.OPTICAL for p in ports):
-            if delay is not None:
-                raise Exception("Can't set delay for an optical space")
-            connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
-        elif all(isinstance(p, SignalNode) for p in ports):
-            # User specified signal nodes so just wire them up directly
-            connector = Wire(name, *ports, delay=(delay if delay is None else L))
-        elif (
-            ports[0].type == NodeType.ELECTRICAL or ports[0].type == NodeType.MECHANICAL
-        ):
-            if nr != 1:
-                raise Exception(
-                    "Can't set refractive index for an electronic connection"
+        if verbose:
+            print(
+                f"`link({A!r}, {B!r})` is trying to connect {ports[0]!r} to {ports[1]!r}"
+            )
+        try:
+            if all(p.type == NodeType.OPTICAL for p in ports):
+                if delay is not None:
+                    raise Exception("Can't set delay for an optical space")
+                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
+            elif all(isinstance(p, SignalNode) for p in ports):
+                # User specified signal nodes so just wire them up directly
+                connector = Wire(name, *ports, delay=(delay if delay is None else L))
+            elif (
+                ports[0].type == NodeType.ELECTRICAL
+                or ports[0].type == NodeType.MECHANICAL
+            ):
+                if nr != 1:
+                    raise Exception(
+                        "Can't set refractive index for an electronic connection"
+                    )
+                if delay is None:
+                    delay = L
+                connector = Wire(name, *ports, delay=delay)
+            else:
+                raise FinesseException(
+                    f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
                 )
-            if delay is None:
-                delay = L
-            connector = Wire(name, *ports, delay=delay)
-        else:
+        except Exception as ex:
             raise FinesseException(
-                f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
+                f"Whilst `link` tried to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n\n{ex}"
             )
 
         self.add(connector)
