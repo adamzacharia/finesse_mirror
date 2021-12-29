@@ -262,8 +262,8 @@ class Connector(ModelElement):
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
 
-    def __nodes_of(self, node_type):
-        return tuple([node for node in self.nodes.values() if node.type == node_type])
+    def __nodes_of(self, *node_types):
+        return tuple([node for node in self.nodes.values() if node.type in node_types])
 
     @property
     def borrows_nodes(self):
@@ -288,7 +288,7 @@ class Connector(ModelElement):
 
         :getter: Returns a list of the stored signal nodes (read-only).
         """
-        return self.__nodes_of(NodeType.SIGNAL)
+        return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
     def ports(self):
