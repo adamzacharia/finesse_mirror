@@ -33,14 +33,23 @@ assigned during construction. For example, a :class:`.Mirror` has two ports (`p1
     print(M1.p1)
     print(M1.p2)
 
-You can also get a *read-only tuple* of all the ports available:
+You can also get a *read-only tuple* of all the ports available at an element using:
 
 .. jupyter-execute::
 
     print(M1.ports)
+
+or all of the optical nodes:
+
+.. jupyter-execute::
+
     print(M1.optical_nodes)
-    print(M1.electrical_nodes)
-    print(M1.mechanical_nodes)
+
+or all of the signal nodes:
+
+.. jupyter-execute::
+
+    print(M1.signal_nodes)
 
 
 What does a port contain?
