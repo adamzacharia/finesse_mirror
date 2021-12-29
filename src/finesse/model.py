@@ -1512,9 +1512,7 @@ class Model:
                     )
                 )
                 # Remove any signal nodes too
-                self.network.remove_nodes_from(
-                    (n.full_name for n in obj.electrical_nodes)
-                )
+                self.network.remove_nodes_from((n.full_name for n in obj.signal_nodes))
 
                 if isinstance(obj, Space):
                     if isinstance(obj.p1.i.component, Surface):
@@ -2306,7 +2304,9 @@ class Model:
         return connected_to
 
     @locked_when_built
-    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, verbose=False):
+    def connect(
+        self, A, B, L=0, nr=1, *, delay=None, name=None, verbose=False, connector=None
+    ):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
 
@@ -2467,33 +2467,38 @@ class Model:
                 raise Exception(
                     f"Don't know how to handle connecting objects of type {obj!r}"
                 )
-        try:
-            if all(p.type == NodeType.OPTICAL for p in ports):
-                if delay is not None:
-                    raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr)
-            elif all(isinstance(p, SignalNode) for p in ports):
-                # User specified signal nodes so just wire them up directly
-                connector = Wire(name, *ports, delay=(delay if delay is None else L))
-            elif (
-                ports[0].type == NodeType.ELECTRICAL
-                or ports[0].type == NodeType.MECHANICAL
-            ):
-                if nr != 1:
-                    raise Exception(
-                        "Can't set refractive index for an electronic connection"
+        if connector is None:
+            try:
+                if all(p.type == NodeType.OPTICAL for p in ports):
+                    if delay is not None:
+                        raise Exception("Can't set delay for an optical space")
+                    connector = Space(name, *ports, L=L, nr=nr)
+                elif all(isinstance(p, SignalNode) for p in ports):
+                    # User specified signal nodes so just wire them up directly
+                    connector = Wire(
+                        name, *ports, delay=(delay if delay is None else L)
                     )
-                if delay is None:
-                    delay = L
-                connector = Wire(name, *ports, delay=delay)
-            else:
+                elif (
+                    ports[0].type == NodeType.ELECTRICAL
+                    or ports[0].type == NodeType.MECHANICAL
+                ):
+                    if nr != 1:
+                        raise Exception(
+                            "Can't set refractive index for an electronic connection"
+                        )
+                    if delay is None:
+                        delay = L
+                    connector = Wire(name, *ports, delay=delay)
+                else:
+                    raise FinesseException(
+                        f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
+                    )
+            except Exception as ex:
                 raise FinesseException(
-                    f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
+                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n\n{ex}"
                 )
-        except Exception as ex:
-            raise FinesseException(
-                f"Whilst `link` tried to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n\n{ex}"
-            )
+        else:
+            connector.connect(*ports)
 
         self.add(connector)
 
