@@ -55,6 +55,17 @@ class Amplifier(Connector):
 
 @float_parameter("gain", "Gain")
 class Filter(Connector):
+    """This is a generic Filter element that encapsulates some of the Scipy signal
+    filter tools. The `sys` attribute is the filter object which can be ZPK, BA, or SOS.
+
+    Parameters
+    ----------
+    name : str
+        Name of element in the model
+    gain : Parameter
+        Overall floating point value gain to apply to the filter.
+    """
+
     def __init__(self, name, gain=1):
         super().__init__(name)
         self.gain = gain
@@ -100,6 +111,7 @@ class Filter(Connector):
             Frequencies to plot for in Hz (Not radians)
         n : int, optional
             number of points to plot
+
         Returns
         -------
         axis : Matplotlib axis for plot if return_axes=True
@@ -134,6 +146,86 @@ class Filter(Connector):
 
 @float_parameter("gain", "Gain")
 class ZPKFilter(Filter):
+    """A zero-pole-gain filter element that is used for shaping signals in simulations.
+    It is a two port element. `p1` is the input port and `p2` is the output port. Each
+    one has a single node: `p1.i` and `p2.o`.
+
+    Parameters
+    ----------
+    name : str
+        Name of element in the model
+    z : array_like[float | Symbols]
+        A 1D-array of zeros. Use `[]` if none are required. By default these are provided
+        in units of radians, not Hz.
+    p : array_like[float | Symbols]
+        A 1D-array of poles. Use `[]` if none are required. By default these are provided
+        in units of radians, not Hz.
+    k : [float | Symbol], optional
+        Gain factor for the zeros and poles. If `None` then its value is automatically
+        set to generate a unity gain at DC.
+    fQ : bool, optional
+        When True the zeros and poles can be specified in a tuple of
+        (frequency, quality factor) for each pole and zero. This automatically
+        adds the complex conjugate pair.
+    gain : Parameter
+        Overall gain for the filter. Differs from `k` as this is a `Parameter` so
+        can be easily switched on/off or varied during a simulation.
+
+    Examples
+    --------
+    Below are a few examples of using a ZPK filter in a simple simulation and
+    plotting the output.
+
+    >>> import finesse
+    >>> finesse.init_plotting()
+    >>> model = finesse.Model()
+    >>> model.parse(\"\"\"
+    ... # Finesse always expects some optics to be present
+    ... # so we make a laser incident on some photodiode
+    ... l l1 P=1
+    ... readout_dc PD l1.p1.o
+    ... # Amplitude modulate a laser
+    ... sgen sig l1.amp
+    ...
+    ... zpk ZPK_unity [] []
+    ... link(PD.DC, ZPK_unity)
+    ... ad unity ZPK_unity.p2.o f=&fsig
+    ...
+    ... zpk ZPK_1 [] [-10*2*pi]
+    ... link(PD.DC, ZPK_1)
+    ... ad zpk1 ZPK_1.p2.o f=&fsig
+    ...
+    ... zpk ZPK_2 [-10*2*pi] []
+    ... link(PD.DC, ZPK_2)
+    ... ad zpk2 ZPK_2.p2.o f=&fsig
+    ...
+    ... # Using symbolics
+    ... variable a 20*2*pi
+    ... zpk ZPK_symbol [] [-1j*&a, 1j*&a] -1
+    ... link(PD.DC, ZPK_symbol)
+    ... ad symbol ZPK_symbol.p2.o f=&fsig
+    ...
+    ... # Using gain parameter instead of k keeps the unity response at DC but
+    ... # just flips the sign
+    ... zpk ZPK_symbol2 [] [-1j*&a, 1j*&a] gain=-1
+    ... link(PD.DC, ZPK_symbol2)
+    ... ad symbol_gain ZPK_symbol2.p2.o f=&fsig
+    ...
+    ... # Symbolics for an RC low pass filter
+    ... variable R 100
+    ... variable C 10u
+    ... zpk ZPK_RC [] [-1/(&R*&C)]
+    ... link(PD.DC, ZPK_RC)
+    ... ad RC ZPK_RC.p2.o f=&fsig
+    ...
+    ... fsig(1)
+    ... xaxis(fsig, log, 0.1, 10k, 1000)
+    ... \"\"\")
+
+    >>> sol = model.run()
+    >>> sol.plot(log=True)
+    """
+
     def __init__(self, name, z, p, k=None, *, fQ=False, gain=1):
         super().__init__(name, gain)
         import cmath
@@ -164,15 +256,34 @@ class ZPKFilter(Filter):
 
     @property
     def sys(self):
-        return (self.z, self.p, self.k)
+        """The scipy `sys` object.
+
+        In this case it is a tuple of (zeros, poles, k). This does not convert any
+        symbolics used into numerics.
+        """
+        return (self.z, self.p, self.k * self.gain)
 
     def eval(self, f):
+        """Calculate the value of this filter over some frequencies.
+
+        Parameters
+        ----------
+        f : array_like
+            Frequencies in units of Hz
+
+        Returns
+        -------
+        H : array_like
+            Complex valued filter output
+        """
         import scipy.signal as signal
 
-        return (
-            float(self.gain)
-            * signal.freqs_zpk(self.z, self.p, float(self.k), 2 * np.pi * f)[1]
-        )
+        return float(self.gain) * signal.freqs_zpk(
+            np.array(self.z, dtype=complex),
+            np.array(self.p, dtype=complex),
+            float(self.k),
+            2 * np.pi * f,
+        )[1]
 
 
 @float_parameter("gain", "Gain")
