@@ -91,6 +91,10 @@ class Port(Freezable):
             Name of the new node
         dof_parameter : ModelParameter
             A model parameter to be associated with this node
+
+        Returns
+        -------
+        Node object added
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
@@ -128,6 +132,7 @@ class Port(Freezable):
         assert not hasattr(self, name)
         setattr(self, name, node)
         self._freeze()
+        return node
 
     def _replace_node(self, name, new_node):
         """Replaces a node at this port with a new one.
