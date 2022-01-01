@@ -51,7 +51,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         complex_t curr_denom
         complex_t s
 
-    def __cinit__(self, owner, sim, unsigned int N_numerators):
+    def __cinit__(self, owner, sim, bint refill, unsigned int N_numerators):
         self.N_num_allocd = N_numerators
         self.numerators = <double**>calloc(N_numerators, sizeof(double*))
         if not self.numerators:
