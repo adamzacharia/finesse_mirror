@@ -33,6 +33,7 @@ from .electronics import (
     Cheby1Filter,
 )
 from .dof import DegreeOfFreedom
+from .mechanical import CustomSuspension, FreeMass, Pendulum
 
 __all__ = (
     "Connector",
@@ -66,4 +67,7 @@ __all__ = (
     "ButterFilter",
     "Cheby1Filter",
     "DegreeOfFreedom",
+    "CustomSuspension",
+    "FreeMass",
+    "Pendulum",
 )

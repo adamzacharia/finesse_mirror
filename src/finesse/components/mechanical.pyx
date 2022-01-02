@@ -12,6 +12,7 @@ from ..cymath cimport complex_t
 from ..components import Connector, NodeType, NodeDirection
 from ..parameter import float_parameter, info_parameter, bool_parameter
 from ..components.general import DOFDefinition
+from finesse.exceptions import FinesseException
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -19,6 +20,9 @@ from libc.stdlib cimport free, calloc
 
 cimport numpy as np
 import numpy as np
+
+import itertools
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -494,3 +498,132 @@ class SuspensionZPK(Connector):
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
             ) as mat:
                 mat[:] = H
+
+
+class CustomSuspension(Connector):
+    """A customised suspension element that accepts arbitrary input and output
+    nodes and a 2D array of `control.TransferFunction` objects that define
+    a transfer function between each of them. See the Python Control package for
+    more details on these.
+
+    - Inputs and outputs must be named in the format `port.name`
+    - Inputs must be unique to outputs
+    - All plant transfer functions must have the same denominators
+
+    The plant, inputs, and outputs cannot be changed once initialised.
+
+    Parameters
+    ----------
+    name : str
+        Name of element
+    inputs : array_like, list
+        Sequence of inputs for this plant, should be strings of the format `port.node`
+    outputs : array_like, list
+        Sequence of outputs for this plant, should be strings of the format `port.node`
+    plant : array_like, list[list]
+        A 2D array of `control.TransferFunction` that describe the transfer function between
+        each input to every output. Shape should be `[len(outputs), len(inputs)]`. Elements
+        can also be `None` which means no coupling between each transfer function.
+    """
+
+    def __init__(self, name, inputs, outputs, plant):
+        super().__init__(name)
+        self.__inputs = np.atleast_1d(inputs).tolist()
+        self.__outputs = np.atleast_1d(outputs).tolist()
+        self.__plant = np.atleast_2d(plant).tolist()
+
+        Ni = len(inputs)
+        No = len(outputs)
+
+        if len(inputs) != len(set(inputs)):
+            raise ValueError("Inputs should all be unique")
+        if len(outputs) != len(set(outputs)):
+            raise ValueError("Outputs should all be unique")
+
+        if not all(len(_.split(".")) == 2 for _ in inputs):
+            raise ValueError("Inputs should all be in the format `port.node`")
+        if not all(len(_.split(".")) == 2 for _ in outputs):
+            raise ValueError("Outputs should all be in the format `port.node`")
+        if np.array(plant).shape != (No, Ni):
+            raise ValueError("Mechanical plant should be an N_outputs x N_inputs matrix of transfer functions")
+
+        split_inputs = tuple(_.split(".") for _ in inputs)
+        split_outputs = tuple(_.split(".") for _ in outputs)
+        # Get the unique ports
+        ports = list(set(port for port, _ in itertools.chain.from_iterable((split_inputs, split_outputs))))
+        # replace with actual port
+        ports = {port: self._add_port(port, NodeType.MECHANICAL) for port in ports}
+        nodes = {}
+
+        for port, node in itertools.chain.from_iterable((split_inputs, split_outputs)):
+            p = ports[port]
+            nodes[f"{port}.{node}"] = p._add_node(node, NodeDirection.BIDIRECTIONAL)
+
+        for i, I in enumerate(inputs):
+            for o, O in enumerate(outputs):
+                # If there is a connection between the nodes...
+                if plant[o][i] is not None and plant[o][i].dcgain():
+                    self._register_node_coupling(
+                        f"{I}__{O}".replace(".", "_"), nodes[I], nodes[O]
+                    )
+
+    def bode(self, f, input_node, output_node, **kwargs):
+        """Make a bode plot for a particular node coupling for this suspension.
+        See `finesse.plotting.bode` for the actual plotting method.
+        """
+
+        from finesse.plotting.plot import bode
+        try:
+            i = self.inputs.index(input_node)
+        except ValueError as ex:
+            i = self.inputs.index(input_node.port_name)
+        try:
+            o = self.outputs.index(output_node)
+        except ValueError as ex:
+            o = self.outputs.index(output_node.port_name)
+
+        if self.plant[o][i] is None:
+            raise FinesseException(f"No connection between {input_node!r} and  {output_node!r}")
+        Y = np.squeeze(self.plant[o][i].horner(2j*np.pi*f))
+        return bode(f, Y, **kwargs)
+
+    @property
+    def inputs(self):
+        return self.__inputs
+
+    @property
+    def outputs(self):
+        return self.__outputs
+
+    @property
+    def plant(self):
+        return self.__plant
+
+    def _get_workspace(self, sim):
+        if sim.signal:
+            refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
+            N = len(self._registered_connections)
+            ws = MIMOTFWorkspace(self, sim, refill, N)
+            den_set = False
+            # All TFs should have same denominators
+            for tf in itertools.chain.from_iterable(self.plant):
+                if tf is not None:
+                    den_set = True
+                    ws.set_denominator(tf.den[0][0])
+                    break
+            if not den_set :
+                raise FinesseException("No denominators for setting up MIMO workspace")
+            # Setup the TFs for filling
+            for j, (i, o) in enumerate(self._registered_connections.values()):
+                i = self.nodes[i]
+                o = self.nodes[o]
+                idx = self.inputs.index(i.port_name)
+                odx = self.outputs.index(o.port_name)
+                # Check if these nodes are actually being modelled or not, might have
+                # been removed if not needed.
+                if i.full_name in sim.signal.nodes and o.full_name in sim.signal.nodes:
+                    if self.plant[odx][idx] is not None:
+                        ws.add_numerator(self.plant[odx][idx].num[0][0])
+            return ws
+        else:
+            return None
