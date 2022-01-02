@@ -56,6 +56,7 @@ cdef class MatrixSystemSolver:
         readonly dict _noise_submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
+        readonly dict node_map
         readonly dict nodes_idx
         NodeInfoEntry* _c_node_info
         readonly FrequencyContainer optical_frequencies
@@ -71,7 +72,7 @@ cdef class MatrixSystemSolver:
         readonly MatrixSystemWorkspaces workspaces
         readonly unsigned int num_solves # number of times solve has been called
 
-    cpdef setup_nodes(self, list nodes)
+    cpdef setup_nodes(self, list nodes, dict node_map)
     cpdef clear_rhs(self)
     cdef initial_fill(self)
     cpdef refill(self)

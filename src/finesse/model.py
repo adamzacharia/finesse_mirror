@@ -213,6 +213,7 @@ class Model:
         # internal dict to store mode() call args for unparsing
         self.__mode_setting = {}
         self.alternate_name_map = {}
+        self.signal_node_map = {}
 
         # Storage class for all the model settings that affects the output of a
         # simulation.
