@@ -969,7 +969,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             if self.compute_signals:
                 nodes = onodes.copy()
-                nodes.extend(self.model.get_active_elec_mech_nodes())
+                nodes.extend(self.model.get_active_signal_nodes())
                 osf, sf, = self.generate_signal_frequencies(nodes, cf)
                 self.signal = KLUMatrixSystemSolver("signal", nodes, osf, sf, self.model_settings.num_HOMs, True, self.model.force_refill)
                 self.initialise_noise_matrices()

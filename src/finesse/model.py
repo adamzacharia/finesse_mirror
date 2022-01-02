@@ -1881,6 +1881,7 @@ class Model:
             owner=weakref.ref(owner),
             length=1,
             coupling_type=owner.coupling_type(From, To),
+            internal=From is To,  # if edge is to the same element
         )
 
     @locked_when_built
@@ -2755,7 +2756,7 @@ class Model:
         """
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
-    def get_active_elec_mech_nodes(self):
+    def get_active_signal_nodes(self):
         """Returns the electrical and mechanical nodes that are active in a model, i.e.
         ones that need to be solved for because:
 
@@ -2776,22 +2777,31 @@ class Model:
         tuple of nodes
         """
 
-        active = []
+        active = set()
         for node in self.signal_nodes:
-            iedges = self.network.in_edges(node.full_name)
-            oedges = self.network.out_edges(node.full_name)
-            # For a node to be potentially active it needs to have
-            # both input and output edges
-            is_active = len(iedges) > 0 and len(oedges) > 0
-            # or it can be some signal gen input
-            is_active |= node.has_signal_injection
+            # can be some signal gen input
             # or this node might be used as some output
-            is_active |= len(node.used_in_detector_output) > 0
-            # if this node has an optical input and an output edge
-            # TODO ddb
-            # is_active |= iedges
+            is_active = (
+                node.has_signal_injection or len(node.used_in_detector_output) > 0
+            )
+            if not is_active:
+                full_name = node.full_name
+                # For a node to be potentially active it needs to have
+                # both input and output edges. If not then there will
+                # not be any information flowinging through it, as we're
+                # not injecting, etc. into it either
+                is_active |= (
+                    self.network.in_degree(full_name) > 0
+                    and self.network.out_degree(full_name) > 0
+                )
             if is_active:
-                active.append(node)
+                active.add(node)
+        # add nodes that wires will need
+        if hasattr(self, "wires"):
+            for w in self.wires:
+                active.add(w.portA)
+                active.add(w.portB)
+
         return tuple(active)
 
     def __pre_build_checks(self):
