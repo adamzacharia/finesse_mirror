@@ -45,7 +45,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
     cdef:
         double[::1] denom
         Py_ssize_t N_num_allocd
-        Py_ssize_t curr_num
+        Py_ssize_t total_numerators
         double** numerators
         int* numerator_sizes
         complex_t curr_denom
@@ -59,7 +59,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         self.numerator_sizes = <int*>calloc(N_numerators, sizeof(int))
         if not self.numerator_sizes:
             raise MemoryError()
-        self.curr_num = 0
+        self.total_numerators = 0
         self.curr_denom = 0
 
     def __init__(self, owner, sim, bint refill, unsigned int N_numerators):
@@ -79,24 +79,24 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 
     @property
     def num_numerators(self):
-        return self.curr_num
+        return self.total_numerators
 
     def set_denominator(self, double[::1] denom):
         self.denom = denom
 
     def add_numerator(self, double[::1] num):
-        if self.curr_num == self.N_num_allocd:
+        if self.total_numerators == self.N_num_allocd:
             raise Exception("Added more numerators than were allocated for.")
-        self.numerators[self.curr_num] = &num[0]
-        self.numerator_sizes[self.curr_num] = len(num)
-        self.curr_num += 1
+        self.numerators[self.total_numerators] = &num[0]
+        self.numerator_sizes[self.total_numerators] = len(num)
+        self.total_numerators += 1
 
     cpdef void set_s(self, complex_t s):
         self.s = s
         self.curr_denom = eval_tf_term(s, &self.denom[0], len(self.denom))
 
     cpdef complex_t H(self, int numerator_idx):
-        if not (0 <= numerator_idx < self.curr_num):
+        if not (0 <= numerator_idx < self.total_numerators):
             raise Exception("Unexpected index")
 
         return eval_tf(
@@ -157,8 +157,8 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     s.imag = 2 * PI * ws.sim.model_settings.fsig
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
-    for i in range(ws.curr_num):
-        key = (ws.owner_id,i,0,0)
+    for i in range(ws.total_numerators):
+        key = (ws.owner_id, i, 0, 0)
         if key in ws.sim.signal._submatrices:
             (<SubCCSView>ws.sim.signal._submatrices[key]).fill_negative_za(ws.H(i))
 
