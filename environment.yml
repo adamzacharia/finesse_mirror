@@ -8,7 +8,7 @@ dependencies:
   - make
   - c-compiler
   - suitesparse
-  - python = 3.8
+  - python = 3.9
   - pip
   - pip:
     # Can run arbitrary pip commands here; see e.g.
