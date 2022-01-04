@@ -372,7 +372,7 @@ cdef class CCSMatrix:
         cdef:
             Py_ssize_t cdx = 0 # index where subcolumn starts in values array
             Py_ssize_t rowcount = 0 # number of non-zero rows in subcolumn
-            Py_ssize_t rows
+            Py_ssize_t rows = 0
             Py_ssize_t i
 
             str _type = ""

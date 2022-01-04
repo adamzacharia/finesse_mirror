@@ -65,6 +65,7 @@ cdef class MatrixSystemSolver:
                 int num_optical_homs,
                 bint is_signal_matrix,
                 bint forced_refill,
+                dict node_map
     ):
         if is_signal_matrix:
             if signal_frequencies is None:
@@ -101,7 +102,7 @@ cdef class MatrixSystemSolver:
                 self.any_frequencies_changing = True
                 break
 
-        self.setup_nodes(nodes)
+        self.setup_nodes(nodes, node_map)
 
     def __dealloc__(self):
         if self._c_node_info != NULL:
@@ -150,16 +151,16 @@ cdef class MatrixSystemSolver:
         else:
             raise ValueError()
 
-    cpdef setup_nodes(self, list nodes):
+    cpdef setup_nodes(self, list all_nodes, dict node_map):
         cdef:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
             NodeInfoEntry *info
             frequency_info_t *finfo_ptr = NULL
             FrequencyContainer ficnt
 
-        self.nodes = {n.full_name : n for n in nodes}
-        self.nodes_idx = {n.full_name : i for i, n in enumerate(nodes)}
+        self.nodes = {n.full_name : n for n in all_nodes}
         self.num_nodes = len(self.nodes)
+        self.node_map = {a.full_name: b.full_name for a, b, in node_map.items()}
 
         self._c_node_info = <NodeInfoEntry*> calloc(self.num_nodes, sizeof(NodeInfoEntry))
         if not self._c_node_info:
@@ -168,11 +169,18 @@ cdef class MatrixSystemSolver:
         Nhom = self.nhoms
         s_rhs_idx = 0 # total number of states in the matrix so far
         s_f_idx = 0 # Number of frequency submatrices so far
+        i = 0
+        self.nodes_idx = {}
 
-        for i, n in enumerate(self.nodes.values()):
+        for n in self.nodes.values():
+            if n in node_map:
+                continue
             self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
             info = &self._c_node_info[i]
-            info.index = i
+
+            info.index = self.nodes_idx[n.full_name] = i
+            i += 1
+
             info.rhs_index = s_rhs_idx
             info.freq_index = s_f_idx
             info.nfreqs = Nsm
@@ -181,6 +189,9 @@ cdef class MatrixSystemSolver:
 
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
+
+        for n, a in node_map.items():
+            self.nodes_idx[n.full_name] = self.nodes_idx[a.full_name]
 
     @contextlib.contextmanager
     def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
@@ -253,6 +264,8 @@ cdef class MatrixSystemSolver:
 
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
+            if n in self.node_map:
+                continue # node is being mapped so doesn't have any equations in matrix
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -397,8 +410,8 @@ cdef class MatrixSystemSolver:
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
-                        key_name = re.sub(r"^[^.]*\.", "", name)
-                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        #key_name = re.sub(r"^[^.]*\.", "", name)
+                        #key_name = re.sub(r">[^.]*\.", ">", key_name)
                         key = [id_owner, idx_connection]
 
                         # Get simulation unique indices for submatrix
@@ -493,6 +506,8 @@ cdef class MatrixSystemSolver:
 
             # Add in the diagonal elements of the matrices
             for n, node_info_idx in self.nodes_idx.items():
+                if n in self.node_map:
+                    continue # node is being mapped so doesn't have any equations in matrix
                 node_inf = self._c_node_info[node_info_idx]
                 Nsm = node_inf.nfreqs
                 Neq = node_inf.nhoms
@@ -965,13 +980,13 @@ cdef class CarrierSignalMatrixSimulation:
         onodes = self.model.optical_nodes
 
         if self.do_matrix_solving:
-            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, self.model_settings.num_HOMs, False, self.model.force_refill)
+            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, self.model_settings.num_HOMs, False, self.model.force_refill, {})
 
             if self.compute_signals:
                 nodes = onodes.copy()
-                nodes.extend(self.model.get_active_elec_mech_nodes())
+                nodes.extend(self.model.get_active_signal_nodes())
                 osf, sf, = self.generate_signal_frequencies(nodes, cf)
-                self.signal = KLUMatrixSystemSolver("signal", nodes, osf, sf, self.model_settings.num_HOMs, True, self.model.force_refill)
+                self.signal = KLUMatrixSystemSolver("signal", nodes, osf, sf, self.model_settings.num_HOMs, True, self.model.force_refill, {})
                 self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)

@@ -4,11 +4,16 @@ import logging
 
 import numpy as np
 
+from finesse.exceptions import FinesseException
+
 from .general import Connector, borrows_nodes
 from .node import NodeType, NodeDirection, SignalNode, Port
 from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
+
+# from ..exceptions import FinesseException
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -20,47 +25,66 @@ class WireWorkspace(ConnectorWorkspace):
 @float_parameter("delay", "Delay", validate="_check_delay", units="s")
 @borrows_nodes()
 class Wire(Connector):
-    """Represents a wire between two electrical components in the interferometer
-    configuration.
+    """A wire represents a flow of information between signal nodes. It connects two
+    specific signal nodes. Signal nodes have a direction associated with them: input,
+    output, or bidirectional. Depending on what direction each node has depends on what
+    the wire will setup when it is connected. The rules for node-to-node connections
+    are:
+
+    - input and output: a connection will be formed from the input to the output
+      node
+    - input to input or output to output: is not allowed.
+    - input to bidirectional: a connection will be made from the input node into
+      the bidirectional node
+    - output to bidirectional: a connection will be made from the bidirectional
+      node into the output node
+    - bidirectional to bidirectional: two connections will be made that lets
+      information flow in both directions between the two nodes.
+
+    When connecting ports the wire will look at the name of each node in the port
+    and connect nodes with the same name
 
     Parameters
     ----------
     name : str, optional
         Name of newly created wire.
 
-    portA, portB : :class:`.Port`, optional
-        Ports to connect.
+    nodeA, nodeB : :class:`.SignalNode`
+        Signal nodes to connect together.
+
+    delay : float, optional
+        A delay time for the signal to flow from A to B in seconds
     """
 
-    def __init__(self, name=None, portA=None, portB=None, delay=0):
+    def __init__(self, name=None, nodeA=None, nodeB=None, delay=0):
         given_name = name
-        if (portA is None) != (portB is None):
+        if (nodeA is None) != (nodeB is None):
             warn(
                 "Cannot construct a wire with only one port connected; ignoring ports."
             )
-            portA = None
-            portB = None
+            nodeA = None
+            nodeB = None
 
-        if portA is not None and portA.type not in (
+        if nodeA is not None and nodeA.type not in (
             NodeType.ELECTRICAL,
             NodeType.MECHANICAL,
         ):
             raise RuntimeError(
-                f"{portA!r} is not an electrical or mechanical port or node"
+                f"{nodeA!r} is not an electrical or mechanical port or node"
             )
-        if portB is not None and portB.type not in (
+        if nodeB is not None and nodeB.type not in (
             NodeType.ELECTRICAL,
             NodeType.MECHANICAL,
         ):
             raise RuntimeError(
-                f"{portB!r} is not an electrical or mechanical port or node"
+                f"{nodeB!r} is not an electrical or mechanical port or node"
             )
 
         if name is None:
-            if portA is not None and portB is not None:
-                compA = portA.component.name
-                compB = portB.component.name
-                name = f"{compA}_{portA.name}__{compB}_{portB.name}"
+            if nodeA is not None and nodeB is not None:
+                compA = nodeA.component.name
+                compB = nodeB.component.name
+                name = f"{compA}_{nodeA.name}__{compB}_{nodeB.name}"
             else:
                 raise ValueError(
                     "Cannot create an unconnected wire without " "providing a name"
@@ -74,22 +98,19 @@ class Wire(Connector):
             # Also put into main namespace if it has a specific name
             self._namespace = (".", ".wires")
 
-        self.__portA = portA
-        self.__portB = portB
+        self.__nodeA = None
+        self.__nodeB = None
 
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self._add_port("p2", NodeType.ELECTRICAL)
-
-        if portA is not None and portB is not None:
-            self.connect(portA, portB)
+        if nodeA is not None and nodeB is not None:
+            self.connect(nodeA, nodeB)
 
     @property
-    def portA(self):
-        return self.__portA
+    def nodeA(self):
+        return self.__nodeA
 
     @property
-    def portB(self):
-        return self.__portB
+    def nodeB(self):
+        return self.__nodeB
 
     def _check_delay(self, value):
         if value < 0:
@@ -97,77 +118,90 @@ class Wire(Connector):
 
         return value
 
-    def connect(self, portA, portB):
-        """Sets the ports of this `Wire`.
+    def connect(self, A, B):
+        """Connects two signal nodes together. One must be an INPUT and the other and
+        OUTPUT node. Or one or both might be BIDIRECTIONAL.
 
         Parameters
         ----------
-        portA : :class:`.Port`, optional
-            Port to connect
+        A : :class:`.SignalNode` or :class:`.Port`
+            First signal node or Electrical port with a single node
 
-        portB : :class:`.Port`, optional
-            Port to connect
+        B : :class:`.SignalNode` or :class:`.Port`
+            Second signal node or Electrical port with a single node
         """
-        if isinstance(portA, SignalNode):
-            nodeA = portA
-        elif isinstance(portA, Port):
-            if len(portA.nodes) == 1:
-                nodeA = portA.nodes[0]
-            else:
-                nodeA = portA.get_unique_node(lambda node: not node.is_input)
-
-        if isinstance(portB, SignalNode):
-            nodeB = portB
-        elif isinstance(portB, Port):
-            if len(portB.nodes) == 1:
-                nodeB = portB.nodes[0]
-            else:
-                nodeB = portB.get_unique_node(lambda node: node.is_input)
-
-        if (
-            nodeA.direction == nodeB.direction
-            and nodeB.direction != NodeDirection.BIDIRECTIONAL
-        ):
-            raise Exception(
-                f"Can not connect two `{nodeA.direction}` nodes ({nodeA!r} -> {nodeB!r})"
+        if self.nodeA is not None or self.nodeB is not None:
+            raise FinesseException(
+                f"{self!r} is already connecting {self.nodeA!r} to {self.nodeB!r}"
             )
 
-        # From the Wire's perspective the input and output
-        # nodes are swapped around for its ports
-        if nodeA.direction == NodeDirection.INPUT:
-            self.p1._add_node("i", None, nodeB)
-            self.p2._add_node("o", None, nodeA)
-        else:
-            self.p1._add_node("i", None, nodeA)
-            self.p2._add_node("o", None, nodeB)
+        if isinstance(A, Port) and A.type == NodeType.ELECTRICAL:
+            if len(A.nodes) != 1:
+                raise FinesseException(
+                    f"{A!r} has more than one port, please specify which to use"
+                )
+            else:
+                A = A.nodes[0]
 
-        self._register_node_coupling("P1i_P2o", self.p1.i, self.p2.o)
+        if isinstance(B, Port) and B.type == NodeType.ELECTRICAL:
+            if len(B.nodes) != 1:
+                raise FinesseException(
+                    f"{B!r} has more than one port, please specify which to use"
+                )
+            else:
+                B = B.nodes[0]
+
+        if not (isinstance(A, SignalNode) and isinstance(B, SignalNode)):
+            raise FinesseException(
+                f"Wires can only connect SignalNodes, not {A!r} to {B!r}"
+            )
+
+        self.__nodeA = A
+        self.__nodeB = B
+
+        pA = self._add_port("pA", self.nodeA.type)
+        A = pA._add_node("A", None, self.nodeA)
+        pB = self._add_port("pB", self.nodeB.type)
+        B = pB._add_node("B", None, self.nodeB)
+
+        if (
+            A.direction
+            in (
+                NodeDirection.OUTPUT,
+                NodeDirection.BIDIRECTIONAL,
+            )
+            and B.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
+        ):
+            self._register_node_coupling("WIRE", A, B)
+        elif (
+            B.direction
+            in (
+                NodeDirection.OUTPUT,
+                NodeDirection.BIDIRECTIONAL,
+            )
+            and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
+        ):
+            self._register_node_coupling("WIRE", B, A)
+        else:
+            raise FinesseException(f"Cannot connect signal nodes {A!r} to {B!r}")
 
     def _get_workspace(self, sim):
         if sim.signal:
-            _, is_changing = self._eval_parameters()
+            self._eval_parameters()
             # Most wires are zero delay, so don't bother refilling them all the time
             refill = (
                 (sim.model.fsig.f.is_changing or sim.signal.any_frequencies_changing)
                 and self.delay.is_changing
                 and self.delay != 0
             )
-
             ws = WireWorkspace(self, sim)
-            ws.frequencies = sim.signal.signal_frequencies[self.p1.i].frequencies
-            # Set the fill function for this simulation
             ws.signal.add_fill_function(self.fill, refill)
             return ws
         else:
             return None
 
     def fill(self, ws):
-        for _ in ws.frequencies:
-            if ws.signal.connections.P1i_P2o_idx > -1:
-                with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id,
-                    ws.signal.connections.P1i_P2o_idx,
-                    _.index,
-                    _.index,
-                ) as mat:
-                    mat[:] = np.exp(1j * ws.values.delay * _.f)
+        delay = np.exp(-1j * ws.values.delay * ws.sim.model_settings.fsig)
+        key = (ws.owner_id, 0, 0, 0)
+        if key in ws.sim.signal._submatrices:
+            ws.sim.signal._submatrices[key][:] = delay

@@ -312,6 +312,17 @@ class Connector(ModelElement):
 
         The port is added to the component object directly to be referenced at a later
         time when the users is connecting components or definining couplings in a component.
+
+        Parameters
+        ----------
+        name : str
+            Name of the port
+        type : NodeType
+            Type of nodes this port holds
+
+        Returns
+        -------
+        Port object added
         """
         check_name(name)
 
@@ -330,6 +341,7 @@ class Connector(ModelElement):
         assert not hasattr(self, name)
         setattr(self, name, p)
         # self._freeze()
+        return p
 
     @property
     def _enabled_checks(self):

@@ -1680,7 +1680,7 @@ class Model:
 
         obj._set_model(self)
 
-        if isinstance(obj, Space) or isinstance(obj, Wire):
+        if isinstance(obj, Space):
             for node in obj.nodes.values():
                 self.__add_node_to_graph(node, obj)
 
@@ -1693,11 +1693,14 @@ class Model:
 
             # Need to re-calculate symbolic ABCD matrices for connected
             # surfaces now that refractive index symbols are different
-            if isinstance(obj, Space):
-                if isinstance(obj.p1.i.component, Surface):
-                    obj.p1.i.component._resymbolise_ABCDs()
-                if isinstance(obj.p2.o.component, Surface):
-                    obj.p2.o.component._resymbolise_ABCDs()
+            if isinstance(obj.p1.i.component, Surface):
+                obj.p1.i.component._resymbolise_ABCDs()
+            if isinstance(obj.p2.o.component, Surface):
+                obj.p2.o.component._resymbolise_ABCDs()
+
+        elif isinstance(obj, Wire):
+            # Wires only have one connection each
+            self.__add_connection_to_graph("WIRE", obj.nodeA, obj.nodeB, obj)
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
@@ -1881,6 +1884,7 @@ class Model:
             owner=weakref.ref(owner),
             length=1,
             coupling_type=owner.coupling_type(From, To),
+            internal=From is To,  # if edge is to the same element
         )
 
     @locked_when_built
@@ -2321,10 +2325,10 @@ class Model:
         Parameters
         ----------
         A : :class:`.Connector` or :class:`.Port`
-            Index of `compA` port to connect from.
+            Component to connect
 
         B : :class:`.Connector` or :class:`.Port`
-            Second component to connect (target).
+            Other component to connect
 
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
@@ -2335,7 +2339,7 @@ class Model:
             Index of refraction of newly created :class:`.Space`.
 
         delay : float, optional
-            Delay time for Wires,
+            Delay time for electrical connections.
 
         name : str, optional
             Name of newly created :class:`.Space` or :class:`.Wire` instance.
@@ -2463,10 +2467,13 @@ class Model:
                                 )
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
-            else:
-                raise Exception(
-                    f"Don't know how to handle connecting objects of type {obj!r}"
+            elif isinstance(obj, OpticalNode):
+                raise FinesseException(
+                    f"Optical node {obj!r} cannot be explicitly connected to. Use its port instead `{obj.port.full_name}`."
                 )
+            else:
+                raise FinesseException(f"Input {obj!r} cannot be connected")
+
         if connector is None:
             try:
                 if all(p.type == NodeType.OPTICAL for p in ports):
@@ -2495,7 +2502,7 @@ class Model:
                     )
             except Exception as ex:
                 raise FinesseException(
-                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n\n{ex}"
+                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n{ex}"
                 )
         else:
             connector.connect(*ports)
@@ -2755,7 +2762,7 @@ class Model:
         """
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
-    def get_active_elec_mech_nodes(self):
+    def get_active_signal_nodes(self):
         """Returns the electrical and mechanical nodes that are active in a model, i.e.
         ones that need to be solved for because:
 
@@ -2776,22 +2783,31 @@ class Model:
         tuple of nodes
         """
 
-        active = []
+        active = set()
         for node in self.signal_nodes:
-            iedges = self.network.in_edges(node.full_name)
-            oedges = self.network.out_edges(node.full_name)
-            # For a node to be potentially active it needs to have
-            # both input and output edges
-            is_active = len(iedges) > 0 and len(oedges) > 0
-            # or it can be some signal gen input
-            is_active |= node.has_signal_injection
+            # can be some signal gen input
             # or this node might be used as some output
-            is_active |= len(node.used_in_detector_output) > 0
-            # if this node has an optical input and an output edge
-            # TODO ddb
-            # is_active |= iedges
+            is_active = (
+                node.has_signal_injection or len(node.used_in_detector_output) > 0
+            )
+            if not is_active:
+                full_name = node.full_name
+                # For a node to be potentially active it needs to have
+                # both input and output edges. If not then there will
+                # not be any information flowinging through it, as we're
+                # not injecting, etc. into it either
+                is_active |= (
+                    self.network.in_degree(full_name) > 0
+                    and self.network.out_degree(full_name) > 0
+                )
             if is_active:
-                active.append(node)
+                active.add(node)
+        # add nodes that wires will need
+        if hasattr(self, "wires"):
+            for w in self.wires:
+                active.add(w.nodeA)
+                active.add(w.nodeB)
+
         return tuple(active)
 
     def __pre_build_checks(self):

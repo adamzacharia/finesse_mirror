@@ -1,41 +1,3 @@
-# import finesse
-# finesse.init_plotting()
-# import matplotlib.pyplot as plt
-# import numpy as np
-#
-# model = finesse.Model()
-# model.parse("""
-# variable a -6.2831853072
-#
-# # A model with just a laser incident on a mirror
-# l l1 P=1
-# m m1 L=1 T=0
-# link(l1, m1)
-#
-# # Make m1 a free mass
-# free_mass sus m1.mech mass=1 I_yaw=1
-# # Make some longitudinal to yaw coupling
-# zpk Z2Y1 [] [&a, conj(&a)] gain=1
-# link(sus.mech.z, Z2Y1, sus.mech.F_yaw)
-#
-# #zpk Z2Y2 [] [-6.2831853072] gain=-1
-# #link(sus.mech.z, Z2Y2, sus.mech.F_yaw)
-#
-# # detect the longitudinal and yaw motion
-# xd Z sus.mech.z
-# xd Y sus.mech.yaw
-#
-# # Modulate the laser amplitude at the signal frequency
-# # to generate some radiation pressure force
-# fsig(1)
-# sgen sig l1.amp
-# """)
-#
-# #print(model.get_active_elec_mech_nodes())
-#
-# sol = model.run()
-# print(sol['Z'], abs(sol['Y']))
-
 import pytest
 import finesse
 from finesse.exceptions import FinesseException
@@ -100,8 +62,8 @@ def test_connect_elecrical(A, B, name):
     else:
         w = model.get(name)
 
-    assert w.portA == model.get(A)
-    assert w.portB == model.PD.DC
+    assert w.nodeA == model.get(A).i
+    assert w.nodeB == model.PD.DC.o
 
 
 @pytest.fixture

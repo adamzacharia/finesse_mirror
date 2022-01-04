@@ -1,4 +1,8 @@
-def test_angular_spring_phi_dependence(model):
+import finesse
+
+
+def test_angular_spring_phi_dependence():
+    model = finesse.Model()
     # This really just tests the model runs, I don't have an analytic solution
     # for the TF to test against.
     model.parse(
