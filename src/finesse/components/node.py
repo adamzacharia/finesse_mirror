@@ -247,6 +247,10 @@ class Port(Freezable):
         """
         return tuple(self.__nodes.values())
 
+    def node(self, name):
+        """Get a node at this port by its name."""
+        return self.__nodes[name]
+
     def get_unique_node(self, predicate: callable):
         """Returns the unique node at this port that satisfies the provided predicate.
         If multiple nodes satisfy this predicate then a RuntimeError is raised.

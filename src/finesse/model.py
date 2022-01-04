@@ -213,7 +213,6 @@ class Model:
         # internal dict to store mode() call args for unparsing
         self.__mode_setting = {}
         self.alternate_name_map = {}
-        self.signal_node_map = {}
 
         # Storage class for all the model settings that affects the output of a
         # simulation.
@@ -1681,7 +1680,7 @@ class Model:
 
         obj._set_model(self)
 
-        if isinstance(obj, Space) or isinstance(obj, Wire):
+        if isinstance(obj, Space):
             for node in obj.nodes.values():
                 self.__add_node_to_graph(node, obj)
 
@@ -1694,11 +1693,14 @@ class Model:
 
             # Need to re-calculate symbolic ABCD matrices for connected
             # surfaces now that refractive index symbols are different
-            if isinstance(obj, Space):
-                if isinstance(obj.p1.i.component, Surface):
-                    obj.p1.i.component._resymbolise_ABCDs()
-                if isinstance(obj.p2.o.component, Surface):
-                    obj.p2.o.component._resymbolise_ABCDs()
+            if isinstance(obj.p1.i.component, Surface):
+                obj.p1.i.component._resymbolise_ABCDs()
+            if isinstance(obj.p2.o.component, Surface):
+                obj.p2.o.component._resymbolise_ABCDs()
+
+        elif isinstance(obj, Wire):
+            # Wires only have one connection each
+            self.__add_connection_to_graph("A_B", obj.nodeA, obj.nodeB, obj)
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
@@ -2323,10 +2325,10 @@ class Model:
         Parameters
         ----------
         A : :class:`.Connector` or :class:`.Port`
-            Index of `compA` port to connect from.
+            Component to connect
 
         B : :class:`.Connector` or :class:`.Port`
-            Second component to connect (target).
+            Other component to connect
 
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
@@ -2337,7 +2339,7 @@ class Model:
             Index of refraction of newly created :class:`.Space`.
 
         delay : float, optional
-            Delay time for Wires,
+            Delay time for electrical connections.
 
         name : str, optional
             Name of newly created :class:`.Space` or :class:`.Wire` instance.
@@ -2465,10 +2467,13 @@ class Model:
                                 )
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
-            else:
-                raise Exception(
-                    f"Don't know how to handle connecting objects of type {obj!r}"
+            elif isinstance(obj, OpticalNode):
+                raise FinesseException(
+                    f"Optical node {obj!r} cannot be explicitly connected to. Use its port instead `{obj.port.full_name}`."
                 )
+            else:
+                raise FinesseException(f"Input {obj!r} cannot be connected")
+
         if connector is None:
             try:
                 if all(p.type == NodeType.OPTICAL for p in ports):
@@ -2497,7 +2502,7 @@ class Model:
                     )
             except Exception as ex:
                 raise FinesseException(
-                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n\n{ex}"
+                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n{ex}"
                 )
         else:
             connector.connect(*ports)
@@ -2800,8 +2805,8 @@ class Model:
         # add nodes that wires will need
         if hasattr(self, "wires"):
             for w in self.wires:
-                active.add(w.portA)
-                active.add(w.portB)
+                active.add(w.nodeA)
+                active.add(w.nodeB)
 
         return tuple(active)
 
