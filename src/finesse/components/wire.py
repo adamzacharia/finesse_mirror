@@ -7,7 +7,7 @@ import numpy as np
 from finesse.exceptions import FinesseException
 
 from .general import Connector, borrows_nodes
-from .node import NodeType, NodeDirection, SignalNode  # , Port
+from .node import NodeType, NodeDirection, SignalNode, Port
 from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
@@ -124,16 +124,33 @@ class Wire(Connector):
 
         Parameters
         ----------
-        A : :class:`.SignalNode`
-            First signal node
+        A : :class:`.SignalNode` or :class:`.Port`
+            First signal node or Electrical port with a single node
 
-        B : :class:`.SignalNode`
-            Second signal node
+        B : :class:`.SignalNode` or :class:`.Port`
+            Second signal node or Electrical port with a single node
         """
         if self.nodeA is not None or self.nodeB is not None:
             raise FinesseException(
                 f"{self!r} is already connecting {self.nodeA!r} to {self.nodeB!r}"
             )
+
+        if isinstance(A, Port) and A.type == NodeType.ELECTRICAL:
+            if len(A.nodes) != 1:
+                raise FinesseException(
+                    f"{A!r} has more than one port, please specify which to use"
+                )
+            else:
+                A = A.nodes[0]
+
+        if isinstance(B, Port) and B.type == NodeType.ELECTRICAL:
+            if len(B.nodes) != 1:
+                raise FinesseException(
+                    f"{B!r} has more than one port, please specify which to use"
+                )
+            else:
+                B = B.nodes[0]
+
         if not (isinstance(A, SignalNode) and isinstance(B, SignalNode)):
             raise FinesseException(
                 f"Wires can only connect SignalNodes, not {A!r} to {B!r}"
