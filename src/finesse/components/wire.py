@@ -156,34 +156,34 @@ class Wire(Connector):
                 f"Wires can only connect SignalNodes, not {A!r} to {B!r}"
             )
 
-        if (
-            A.direction
-            in (
-                NodeDirection.INPUT,
-                NodeDirection.BIDIRECTIONAL,
-            )
-            and B.direction in (NodeDirection.OUTPUT, NodeDirection.BIDIRECTIONAL)
-        ):
-            self.__nodeA = A
-            self.__nodeB = B
-        elif (
-            B.direction
-            in (
-                NodeDirection.INPUT,
-                NodeDirection.BIDIRECTIONAL,
-            )
-            and A.direction in (NodeDirection.OUTPUT, NodeDirection.BIDIRECTIONAL)
-        ):
-            self.__nodeA = B
-            self.__nodeB = A
-        else:
-            raise FinesseException(f"Cannot connect signal nodes {A!r} to {B!r}")
+        self.__nodeA = A
+        self.__nodeB = B
 
         pA = self._add_port("pA", self.nodeA.type)
         A = pA._add_node("A", None, self.nodeA)
         pB = self._add_port("pB", self.nodeB.type)
         B = pB._add_node("B", None, self.nodeB)
-        self._register_node_coupling("A_B", A, B)
+
+        if (
+            A.direction
+            in (
+                NodeDirection.OUTPUT,
+                NodeDirection.BIDIRECTIONAL,
+            )
+            and B.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
+        ):
+            self._register_node_coupling("WIRE", A, B)
+        elif (
+            B.direction
+            in (
+                NodeDirection.OUTPUT,
+                NodeDirection.BIDIRECTIONAL,
+            )
+            and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
+        ):
+            self._register_node_coupling("WIRE", B, A)
+        else:
+            raise FinesseException(f"Cannot connect signal nodes {A!r} to {B!r}")
 
     def _get_workspace(self, sim):
         if sim.signal:

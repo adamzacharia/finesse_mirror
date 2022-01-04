@@ -1700,7 +1700,7 @@ class Model:
 
         elif isinstance(obj, Wire):
             # Wires only have one connection each
-            self.__add_connection_to_graph("A_B", obj.nodeA, obj.nodeB, obj)
+            self.__add_connection_to_graph("WIRE", obj.nodeA, obj.nodeB, obj)
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
