@@ -500,7 +500,7 @@ class SuspensionZPK(Connector):
                 mat[:] = H
 
 
-class CustomSuspension(Connector):
+class SuspensionTFPlant(Connector):
     """A customised suspension element that accepts arbitrary input and output
     nodes and a 2D array of `control.TransferFunction` objects that define
     a transfer function between each of them. See the Python Control package for
@@ -510,7 +510,12 @@ class CustomSuspension(Connector):
     - Inputs must be unique to outputs
     - All plant transfer functions must have the same denominators
 
-    The plant, inputs, and outputs cannot be changed once initialised.
+    The mechanical port of other optical elements can be connected to this suspension
+    by using the `connections_to` dictionary input. This takes the name of a port
+    defined in this suspension and maps it to the mechanical port of another element.
+
+    The plant, inputs, and outputs cannot be changed once initialised. There is no
+    KatScript interface for this component.
 
     Parameters
     ----------
@@ -524,13 +529,19 @@ class CustomSuspension(Connector):
         A 2D array of `control.TransferFunction` that describe the transfer function between
         each input to every output. Shape should be `[len(outputs), len(inputs)]`. Elements
         can also be `None` which means no coupling between each transfer function.
+    connections_to : dict[str: SignalNode], optional
+        Dict of port names at this suspension component and a mechanical port of some
+        other element. Names of nodes at in each port should be identical. Keys of the
+        dict should be in the format `port.node`. Values should be mechanical nodes of
+        other elements.
     """
 
-    def __init__(self, name, inputs, outputs, plant):
+    def __init__(self, name, inputs, outputs, plant, connections_to={}):
         super().__init__(name)
         self.__inputs = np.atleast_1d(inputs).tolist()
         self.__outputs = np.atleast_1d(outputs).tolist()
         self.__plant = np.atleast_2d(plant).tolist()
+        self.__connections_to = connections_to
 
         Ni = len(inputs)
         No = len(outputs)
@@ -547,6 +558,9 @@ class CustomSuspension(Connector):
         if np.array(plant).shape != (No, Ni):
             raise ValueError("Mechanical plant should be an N_outputs x N_inputs matrix of transfer functions")
 
+        self.__input_indices = {n:i for i,n in enumerate(inputs)}
+        self.__output_indices = {n:i for i,n in enumerate(outputs)}
+
         split_inputs = tuple(_.split(".") for _ in inputs)
         split_outputs = tuple(_.split(".") for _ in outputs)
         # Get the unique ports
@@ -557,7 +571,21 @@ class CustomSuspension(Connector):
 
         for port, node in itertools.chain.from_iterable((split_inputs, split_outputs)):
             p = ports[port]
-            nodes[f"{port}.{node}"] = p._add_node(node, NodeDirection.BIDIRECTIONAL)
+            port_name = f"{port}.{node}"
+
+            if port in connections_to:
+
+                other_port = connections_to[port]
+                if other_port.type != NodeType.MECHANICAL:
+                    raise FinesseException(f"{other_port!r} is not a mechanical port")
+                other_node = other_port.node(node)
+                if port_name in self.__input_indices:
+                    self.__input_indices[other_node.port_name] = self.__input_indices[port_name]
+                else:
+                    self.__output_indices[other_node.port_name] = self.__output_indices[port_name]
+                nodes[port_name] = p._add_node(node, None, other_node)
+            else:
+                nodes[port_name] = p._add_node(node, NodeDirection.BIDIRECTIONAL)
 
         for i, I in enumerate(inputs):
             for o, O in enumerate(outputs):
@@ -574,18 +602,22 @@ class CustomSuspension(Connector):
 
         from finesse.plotting.plot import bode
         try:
-            i = self.inputs.index(input_node)
-        except ValueError as ex:
-            i = self.inputs.index(input_node.port_name)
+            i = self.__input_indices[input_node]
+        except KeyError as ex:
+            i = self.__input_indices[input_node.port_name]
         try:
-            o = self.outputs.index(output_node)
-        except ValueError as ex:
-            o = self.outputs.index(output_node.port_name)
+            o = self.__output_indices[output_node]
+        except KeyError as ex:
+            o = self.__output_indices[output_node.port_name]
 
         if self.plant[o][i] is None:
             raise FinesseException(f"No connection between {input_node!r} and  {output_node!r}")
         Y = np.squeeze(self.plant[o][i].horner(2j*np.pi*f))
         return bode(f, Y, **kwargs)
+
+    @ property
+    def connections_to(self):
+        return self.__connections_to.copy()
 
     @property
     def inputs(self):
@@ -617,8 +649,8 @@ class CustomSuspension(Connector):
             for j, (i, o) in enumerate(self._registered_connections.values()):
                 i = self.nodes[i]
                 o = self.nodes[o]
-                idx = self.inputs.index(i.port_name)
-                odx = self.outputs.index(o.port_name)
+                idx = self.__input_indices[i.port_name]
+                odx = self.__output_indices[o.port_name]
                 # Check if these nodes are actually being modelled or not, might have
                 # been removed if not needed.
                 if i.full_name in sim.signal.nodes and o.full_name in sim.signal.nodes:
