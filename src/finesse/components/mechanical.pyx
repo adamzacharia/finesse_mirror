@@ -578,7 +578,10 @@ class SuspensionTFPlant(Connector):
                 other_port = connections_to[port]
                 if other_port.type != NodeType.MECHANICAL:
                     raise FinesseException(f"{other_port!r} is not a mechanical port")
-                other_node = other_port.node(node)
+                try:
+                    other_node = other_port.node(node)
+                except KeyError as ex:
+                    raise FinesseException(f"Problem mapping `{port}.{node}` to {port!r}. It does not have a node called `{node}`.")
                 if port_name in self.__input_indices:
                     self.__input_indices[other_node.port_name] = self.__input_indices[port_name]
                 else:
