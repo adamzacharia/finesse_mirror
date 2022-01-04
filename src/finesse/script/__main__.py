@@ -132,16 +132,16 @@ def parse(ctx, input_file, raw):
     "--node-attr",
     multiple=True,
     help=(
-        "Show node attribute. Can be specified multiple times. If not specified, all attributes "
-        "are shown."
+        "Show node attribute. Can be specified multiple times. If not specified, all "
+        "attributes are shown."
     ),
 )
 @click.option(
     "--edge-attr",
     multiple=True,
     help=(
-        "Show edge attribute. Can be specified multiple times. If not specified, all attributes "
-        "are shown."
+        "Show edge attribute. Can be specified multiple times. If not specified, all "
+        "attributes are shown."
     ),
 )
 @graph_layout_argument
@@ -196,20 +196,18 @@ def compile(
         kwargs = {}
 
         if not graphviz:
-            # Apply colours to the nodes and edges.
-            kwargs["node_color_key"] = lambda node, data: data["type"]
-            kwargs["edge_color_key"] = lambda edge, data: data["type"]
+            kwargs = {
+                **kwargs,
+                # Apply colours to the nodes and edges.
+                "node_color_key": lambda node, data: data["type"],
+                "edge_color_key": lambda edge, data: data["type"],
+                # Other attributes.
+                "node_labels": node_labels,
+                "node_attrs": node_attr,
+                "edge_attrs": edge_attr,
+            }
 
-        plot_graph(
-            state,
-            view_graph,
-            layout,
-            node_labels=node_labels,
-            node_attrs=node_attr,
-            edge_attrs=edge_attr,
-            graphviz=graphviz,
-            **kwargs,
-        )
+        plot_graph(state, view_graph, layout, graphviz=graphviz, **kwargs)
 
 
 @kat_script.command()

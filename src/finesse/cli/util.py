@@ -223,7 +223,7 @@ list_graph_layouts_option = click.option(
 graph_layout_argument = click.option(
     "--layout",
     type=str,
-    default="spring",
+    default="neato",
     help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
