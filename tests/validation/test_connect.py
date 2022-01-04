@@ -62,8 +62,8 @@ def test_connect_elecrical(A, B, name):
     else:
         w = model.get(name)
 
-    assert w.portA == model.get(A)
-    assert w.portB == model.PD.DC
+    assert w.nodeA == model.get(A).i
+    assert w.nodeB == model.PD.DC.o
 
 
 @pytest.fixture
