@@ -582,16 +582,7 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(
-        self,
-        scale=1,
-        ztype="geometric",
-        subs=None,
-        colorfunc=None,
-        backgroundcolorfunc=None,
-        norm=None,
-        number_format=None,
-    ):
+    def print_distances_matrix(self, scale=1, ztype="geometric", subs=None, **kwargs):
         """Print the distances between each optic, relative to each other, in a table.
 
         Note that all distances are in metres by default. You can apply a scaling factor,
@@ -599,15 +590,12 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
-        ztype : str, optional; default: "geometric:
-            See :meth:`.PropagationSolution.compute_distances_matrix`.
-
         scale : float, optional
             Scaling factor to apply to distances. Defaults to unity such
             that all distances are in metres.
 
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
+        ztype : str, optional; default: "geometric:
+            See :meth:`.PropagationSolution.compute_distances_matrix`.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -615,26 +603,12 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
-        colorfunc : func, optional
-            A function to assign colors to all values displayed. It will get
-            called with `table` as argument and must return an array with
-            shape `table.shape + (4,)` and type int. The returned array will be
-            interpreted as RGBA color data, but the the A value will be ignored.
-            If any value in a RGB triple is negative, no color will be applied
-            to the corresponding cell.
-            Accepts `matplotlib` colormaps.
-        backgroundcolorfunc : func, optional
-            A function to set the backgroundcolors of the cells, works like
-            `colorfunc`.
-        norm : func, optional
-            This function is applied to the table data before passing it to the
-            color functions. This is intended for normalization functions from
-            `matplotlib.colors` when using `matplotlib` colormaps, but can be
-            useful with other functions like `numpy.gradient`.
-        number_format : func, optional
-            A function to format numbers. It gets applied to all numbers in
-            `table` (identified as objects inheriting from `numbers.Number`)
-            and must return a string.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
@@ -649,15 +623,7 @@ class PropagationSolution(BaseSolution):
                 entry.append(scale * dz)
             table.append(entry)
 
-        NumberTable(
-            table,
-            colnames,
-            rownames,
-            colorfunc,
-            backgroundcolorfunc,
-            norm,
-            number_format,
-        ).print()
+        NumberTable(table, colnames, rownames, **kwargs).print()
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.

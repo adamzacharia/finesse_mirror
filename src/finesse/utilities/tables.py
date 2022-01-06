@@ -56,19 +56,19 @@ class BaseTable:
     # "backgroundcolor": "\033[48;2;{};{};{}m{}\033[0m",
     # }
 
-    html = {
-        "row_start": "<tr><td>",
-        "row_end": "</td></tr>\n",
-        "column_seperator": "</td><td>",
-        "row_seperator_start": "",
-        "row_seperator": "",
-        "row_seperator_end": "",
-        "intersection": "",
-        "table_start": "<table>\n<tbody>\n",
-        "table_end": "</tbody>\n</table>",
-        "color": '<p style="color:#{:02x}{:02x}{:02x}">{}</p>',
-        "backgroundcolor": '<p style="background-color:#{:02x}{:02x}{:02x}">{}</p>',
-    }
+    # html = {
+    # "row_start": "<tr><td>",
+    # "row_end": "</td></tr>\n",
+    # "column_seperator": "</td><td>",
+    # "row_seperator_start": "",
+    # "row_seperator": "",
+    # "row_seperator_end": "",
+    # "intersection": "",
+    # "table_start": "<table>\n<tbody>\n",
+    # "table_end": "</tbody>\n</table>",
+    # "color": '<p style="color:#{:02x}{:02x}{:02x}">{}</p>',
+    # "backgroundcolor": '<p style="background-color:#{:02x}{:02x}{:02x}">{}</p>',
+    # }
 
     def get_max_column_width(self, j):
         """Determine the maximum width of an entry in this column."""
@@ -80,7 +80,7 @@ class BaseTable:
     def apply_ansi_colors(self, text, color, backgroundcolor):
         """Add the color codes to the string if necessary."""
         if not np.any(color < 0):
-            text = "\033[38;2;{};{};{}m{}\033[0m".format(*color, text)
+            text = "\033[38;2;{};{};{}m{t}\033[0m".format(*color, t=text)
         if not np.any(backgroundcolor < 0):
             text = "\033[48;2;{};{};{}m{}\033[0m".format(*backgroundcolor, text)
         return text
@@ -295,10 +295,10 @@ class NumberTable(BaseTable):
     colorfunc : func, optional
         A function to assign colors to all values displayed. It will get
         called with `table` as argument and must return an array with
-        shape `table.shape + (4,)` and type int. The returned array will be
-        interpreted as RGBA color data, but the the A value will be ignored.
-        If any value in a RGB triple is negative, no color will be applied to
-        the corresponding cell.
+        shape `table.shape + (4,)` and type float with color values ranging from
+        0 to 1. The returned array will be interpreted as RGBA color data, but
+        the the A value will be ignored. If any value in a RGB triple is negative,
+        no color will be applied to the corresponding cell.
         Accepts `matplotlib` colormaps.
     backgroundcolorfunc : func, optional
         A function to set the backgroundcolors of the cells, works like
@@ -377,12 +377,14 @@ class NumberTable(BaseTable):
             norm = lambda x: x
         self.color = np.full(self.table.shape + (4,), -1, dtype=int)
         if colorfunc is not None:
-            self.color[self.headerrow :, self.headercolumn :] = colorfunc(norm(table))
+            self.color[self.headerrow :, self.headercolumn :] = np.round(
+                255 * colorfunc(norm(table), 0)
+            )
         self.backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
         if backgroundcolorfunc is not None:
-            self.backgroundcolor[
-                self.headerrow :, self.headercolumn :
-            ] = backgroundcolorfunc(norm(table))
+            self.backgroundcolor[self.headerrow :, self.headercolumn :] = np.round(
+                255 * backgroundcolorfunc(norm(table))
+            )
 
     def make_string(self, obj, row, col):
         if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
