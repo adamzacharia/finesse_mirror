@@ -5,8 +5,6 @@ https://github.com/astanin/python-tabulate/ and on PyPI
 """
 
 from click import echo
-
-# import numbers
 import numpy as np
 
 
@@ -41,34 +39,6 @@ class BaseTable:
         self.headercolumn = headercolumn
         self.color = color
         self.backgroundcolor = backgroundcolor
-
-    # grid = {
-    # "row_start": "|",
-    # "row_end": "+\n",
-    # "column_seperator": "|",
-    # "row_seperator_start": "+",
-    # "row_seperator": "-",
-    # "row_seperator_end": "+\n",
-    # "intersection": "+",
-    # "table_start": "",
-    # "table_end": "",
-    # "color": "\033[38;2;{};{};{}m{}\033[0m",
-    # "backgroundcolor": "\033[48;2;{};{};{}m{}\033[0m",
-    # }
-
-    # html = {
-    # "row_start": "<tr><td>",
-    # "row_end": "</td></tr>\n",
-    # "column_seperator": "</td><td>",
-    # "row_seperator_start": "",
-    # "row_seperator": "",
-    # "row_seperator_end": "",
-    # "intersection": "",
-    # "table_start": "<table>\n<tbody>\n",
-    # "table_end": "</tbody>\n</table>",
-    # "color": '<p style="color:#{:02x}{:02x}{:02x}">{}</p>',
-    # "backgroundcolor": '<p style="background-color:#{:02x}{:02x}{:02x}">{}</p>',
-    # }
 
     def get_max_column_width(self, j):
         """Determine the maximum width of an entry in this column."""

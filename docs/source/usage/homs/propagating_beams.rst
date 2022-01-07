@@ -178,10 +178,10 @@ printed:
 
 .. jupyter-execute::
 
-    ps.print_distances_matrix()
+    ps.tabled_distances_matrix().print()
 
 These values can all be scaled to change the units, as described in
-:meth:`.PropagationSolution.print_distances_matrix`.
+:meth:`.PropagationSolution.tabulated_distances_matrix`.
 
 .. rubric:: Accessing beam properties
 

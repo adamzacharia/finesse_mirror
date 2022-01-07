@@ -532,8 +532,8 @@ class PropagationSolution(BaseSolution):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
-        in metres. Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
-        string representation of this dict.
+        in metres. Use :meth:`PropagationSolution.tabulated_distances_matrix` to create a
+        tabulated representation of this dict.
 
         Parameters
         ----------
@@ -582,8 +582,10 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(self, scale=1, ztype="geometric", subs=None, **kwargs):
-        """Print the distances between each optic, relative to each other, in a table.
+    def tabulated_distances_matrix(
+        self, scale=1, ztype="geometric", subs=None, number_format="{:.4f}", **kwargs
+    ):
+        """Returns the distances between each optic, relative to each other, in a table.
 
         Note that all distances are in metres by default. You can apply a scaling factor,
         via the `scale` argument, to all values to change the units accordingly.
@@ -604,6 +606,10 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
+        number_format : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.4f}".
+
         **kwargs : dict, optional
             Additional arguments to create the table.
             See `finesse.utilities.tables.NumberTable` for further documentation.
@@ -623,7 +629,7 @@ class PropagationSolution(BaseSolution):
                 entry.append(scale * dz)
             table.append(entry)
 
-        NumberTable(table, colnames, rownames, **kwargs).print()
+        return NumberTable(table, colnames, rownames, **kwargs)
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
