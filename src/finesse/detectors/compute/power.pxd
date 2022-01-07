@@ -23,7 +23,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         bint is_phase_changing
         bint is_audio_mixing
         complex_t Aij
-        PD1Values v
+        PD1Values cvalues
         bint is_segmented
         CSRMatrix K # segmentation scatter matrix
     cdef:
