@@ -5,6 +5,7 @@ https://github.com/astanin/python-tabulate/ and on PyPI
 """
 
 from click import echo
+from html import escape as htmlescape
 import numpy as np
 
 
@@ -147,59 +148,38 @@ class BaseTable:
     def generate_grid_table(self):
         """Create the whole table."""
         table = ""
-        if not self.headerrow:
-            if self.headercolumn:
-                table += self.generate_seperating_row(
-                    "", "\u2500", "\u252C", "\u2565", "\u2510\n"
-                )
-            else:
-                table += self.generate_seperating_row(
-                    "\u250C", "\u2500", "\u252C", "\u253C", "\u2510\n"
-                )
+        if self.headercolumn:
+            table += self.generate_seperating_row(
+                "\u250C", "\u2500", "\u252C", "\u2565", "\u2510\n"
+            )
+        else:
+            table += self.generate_seperating_row(
+                "\u250C", "\u2500", "\u252C", "\u253C", "\u2510\n"
+            )
         if self.table.shape[0] > 1:
-            if self.headercolumn:
-                table += self.generate_row(0, "", "\u2551", "\u2502", "\u2502\n")
-            else:
-                table += self.generate_row(0, "\u2502", "\u2551", "\u2502", "\u2502\n")
+            table += self.generate_row(0, "\u2502", "\u2551", "\u2502", "\u2502\n")
             if self.headerrow:
-                if self.headercolumn:
-                    table += self.generate_seperating_row(
-                        "", "\u2550", "\u256A", "\u256C", "\u2561\n"
-                    )
-                else:
-                    table += self.generate_seperating_row(
-                        "\u255E", "\u2550", "\u256A", "\u256C", "\u2561\n"
-                    )
+                table += self.generate_seperating_row(
+                    "\u255E", "\u2550", "\u256A", "\u256C", "\u2561\n"
+                )
             else:
                 if self.headercolumn:
                     table += self.generate_seperating_row(
-                        "", "\u2500", "\u253C", "\u256B", "\u2524\n"
+                        "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
                     )
                 else:
                     table += self.generate_seperating_row(
                         "\u251C", "\u2500", "\u253C", "\u256C", "\u2524\n"
                     )
         for i in range(1, self.table.shape[0] - 1):
-            if self.headercolumn:
-                table += self.generate_row(i, "", "\u2551", "\u2502", "\u2502\n")
-                table += self.generate_seperating_row(
-                    "", "\u2500", "\u253C", "\u256B", "\u2524\n"
-                )
-            else:
-                table += self.generate_row(i, "\u2502", "\u2551", "\u2502", "\u2502\n")
-                table += self.generate_seperating_row(
-                    "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
-                )
-        if self.headercolumn:
-            table += self.generate_row(-1, "", "\u2551", "\u2502", "\u2502\n")
+            table += self.generate_row(i, "\u2502", "\u2551", "\u2502", "\u2502\n")
             table += self.generate_seperating_row(
-                "", "\u2500", "\u2534", "\u2568", "\u2518\n"
+                "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
             )
-        else:
-            table += self.generate_row(-1, "\u2502", "\u2551", "\u2502", "\u2502\n")
-            table += self.generate_seperating_row(
-                "\u2514", "\u2500", "\u2534", "\u2568", "\u2518\n"
-            )
+        table += self.generate_row(-1, "\u2502", "\u2551", "\u2502", "\u2502\n")
+        table += self.generate_seperating_row(
+            "\u2514", "\u2500", "\u2534", "\u2568", "\u2518\n"
+        )
         return table
 
     def __str__(self):
@@ -221,7 +201,7 @@ class BaseTable:
         style_str = ""
         for key in style.keys():
             style_str += key + ":" + style[key] + ";"
-        return c.format(style_str, self.table[row, column])
+        return c.format(style_str, htmlescape(self.table[row, column]))
 
     def generate_html_table(self):
         table = "<table><tbody>\n"
@@ -353,12 +333,12 @@ class NumberTable(BaseTable):
         self.color = np.full(self.table.shape + (4,), -1, dtype=int)
         if colorfunc is not None:
             self.color[self.headerrow :, self.headercolumn :] = np.round(
-                255 * colorfunc(norm(table), 0)
+                255 * colorfunc(norm(table)), 0
             )
         self.backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
         if backgroundcolorfunc is not None:
             self.backgroundcolor[self.headerrow :, self.headercolumn :] = np.round(
-                255 * backgroundcolorfunc(norm(table))
+                255 * backgroundcolorfunc(norm(table)), 0
             )
 
     def make_string(self, obj, row, col):
