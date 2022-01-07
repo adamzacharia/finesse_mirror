@@ -216,6 +216,17 @@ class BaseTable:
     def _repr_html_(self):
         return self.generate_html_table()
 
+    def generate_csv(self):
+        csv = ""
+        for i in range(self.table.shape[0]):
+            for j in range(self.table.shape[1]):
+                csv += self.table[i, j]
+                if j + 1 < self.table.shape[1]:
+                    csv += ";"
+            if i + 1 < self.table.shape[0]:
+                csv += "\n"
+        return csv
+
     def print(self):
         """Show the table.
 
