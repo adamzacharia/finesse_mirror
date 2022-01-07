@@ -348,7 +348,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_signal=True, needs_carrier=True)
         else:
             super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_carrier=True)
-        self.v = <PD1Values>self.values
+        self.cvalues = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
