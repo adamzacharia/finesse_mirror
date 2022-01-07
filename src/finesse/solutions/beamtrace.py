@@ -629,7 +629,13 @@ class PropagationSolution(BaseSolution):
                 entry.append(scale * dz)
             table.append(entry)
 
-        return NumberTable(table, colnames, rownames, number_format, **kwargs)
+        return NumberTable(
+            table,
+            colnames=colnames,
+            rownames=rownames,
+            number_format=number_format,
+            **kwargs,
+        )
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
