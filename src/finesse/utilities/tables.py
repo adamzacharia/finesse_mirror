@@ -303,12 +303,13 @@ class NumberTable(BaseTable):
         if number_format is None:
             self.number_format = str
         elif isinstance(number_format, str):
-            self.number_format = lambda x: np.array(
-                [
-                    [number_format.format(x[i, j]) for i in range(x.shape[0])]
-                    for j in range(x.shape[1])
-                ]
-            )
+            self.number_format = lambda x: number_format.format(x)
+            # self.number_format = lambda x: np.array(
+            # [
+            # [number_format.format(x[i, j]) for i in range(x.shape[0])]
+            # for j in range(x.shape[1])
+            # ]
+            # )
         else:
             self.number_format = number_format
 
@@ -330,15 +331,19 @@ class NumberTable(BaseTable):
             for j in range(table.shape[1]):
                 self.table[
                     i + self.headerrow, j + self.headercolumn
-                ] = self.make_string(table[i, j], i, j)
+                ] = self.make_string(
+                    table[i, j], i + self.headerrow, j + self.headercolumn
+                )
         if colnames:
             for j in range(len(colnames)):
                 self.table[0, j + self.headercolumn] = self.make_string(
-                    colnames[j], -1, j
+                    colnames[j], 0, j + self.headercolumn
                 )
         if rownames:
             for i in range(len(rownames)):
-                self.table[i + self.headerrow, 0] = self.make_string(rownames[i], i, -1)
+                self.table[i + self.headerrow, 0] = self.make_string(
+                    rownames[i], i + self.headerrow, 0
+                )
 
         self.make_colors(table, colorfunc, backgroundcolorfunc, norm)
 
