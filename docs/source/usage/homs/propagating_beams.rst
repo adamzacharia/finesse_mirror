@@ -178,7 +178,7 @@ printed:
 
 .. jupyter-execute::
 
-    ps.tabled_distances_matrix().print()
+    ps.tabulated_distances_matrix().print()
 
 These values can all be scaled to change the units, as described in
 :meth:`.PropagationSolution.tabulated_distances_matrix`.
