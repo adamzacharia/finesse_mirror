@@ -9,7 +9,7 @@ from copy import deepcopy
 from .gauss import Gauss
 from .. import components
 from ..env import warn
-from ..exceptions import ComponentNotConnected
+from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable
 
@@ -44,6 +44,7 @@ class NodeDirection(enum.Enum):
 
     INPUT = 0
     OUTPUT = 1
+    BIDIRECTIONAL = 2
 
 
 class Port(Freezable):
@@ -90,6 +91,10 @@ class Port(Freezable):
             Name of the new node
         dof_parameter : ModelParameter
             A model parameter to be associated with this node
+
+        Returns
+        -------
+        Node object added
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
@@ -107,14 +112,17 @@ class Port(Freezable):
                 node = SignalNode(name, self, direction, self.__type, **kwargs)
             else:
                 raise Exception("Unexpected node type")
-
         elif len(kwargs) != 0:
-            raise Exception("Cannot use kwargs when node is not None")
+            raise Exception(f"Cannot use kwargs when node ({node!r}) is not None")
 
-        assert node is not None
+        if node is None:
+            raise RuntimeError("Node unexpectedly None")
 
-        if node.type != self.type:
-            raise Exception("Node and port type must be the same")
+        if node.type == NodeType.OPTICAL or self.type == NodeType.OPTICAL:
+            if node.type != self.type:
+                raise Exception(
+                    f"Node ({node.type}) and port type ({self.type}) must be the same ({node!r}, {self!r})"
+                )
 
         self.__nodes[name] = node
         # Update Elements node dict so it doesn't have to keep checking
@@ -123,6 +131,29 @@ class Port(Freezable):
         self._unfreeze()
         assert not hasattr(self, name)
         setattr(self, name, node)
+        self._freeze()
+        return node
+
+    def _replace_node(self, name, new_node):
+        """Replaces a node at this port with a new one.
+
+        This can be used to change connections between elements but care must be taken.
+        This does not update any states of the elements beyond simply changing the node.
+        This should only be used when an element is borrowing a node from another
+        element, and you want to change which node it is borrowing.
+        """
+        old_node = self.__nodes[name]
+        if name not in self.__nodes:
+            raise FinesseException(f"{self!r} does not have a node called `{name}`")
+        if new_node.type != self.type:
+            raise FinesseException("Node and port type must be the same")
+        self.__nodes[name] = new_node
+        # Update Elements node dict so it doesn't have to keep checking
+        # it's ports about what nodes it has
+        del self.__component()._Connector__nodes[old_node.full_name]
+        self.__component()._Connector__nodes[new_node.full_name] = new_node
+        self._unfreeze()
+        setattr(self, name, new_node)
         self._freeze()
 
     def __repr__(self):
@@ -215,6 +246,10 @@ class Port(Freezable):
         :getter: Returns a tuple of the associated nodes at this port (read-only).
         """
         return tuple(self.__nodes.values())
+
+    def node(self, name):
+        """Get a node at this port by its name."""
+        return self.__nodes[name]
 
     def get_unique_node(self, predicate: callable):
         """Returns the unique node at this port that satisfies the provided predicate.
@@ -424,10 +459,10 @@ class Node:
 
     @property
     def connection(self):
-        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint` object
-        attached to this node.
+        """A reference to the :class:`.Space` or :class:`.Wire` object attached to this
+        node.
 
-        :getter: Returns a reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
+        :getter: Returns a reference to the :class:`.Space` or :class:`.Wire`
                 object attached to the node (read-only).
         """
         # if self.__connection is not None:
@@ -449,7 +484,6 @@ class Node:
                     (
                         components.Space,
                         components.Wire,
-                        components.Joint,
                         components.DegreeOfFreedom,
                     ),
                 ):

@@ -11,60 +11,6 @@ class FilterWorkspace(ConnectorWorkspace):
 
 
 @float_parameter("gain", "Gain")
-class ZPKNodeActuator(Connector):
-    def __init__(self, name, mechanical_node, gain=1, z=[], p=[], k=1):
-        super().__init__(name)
-
-        if mechanical_node.type is not NodeType.MECHANICAL:
-            raise Exception("Actuation must be on a mechanical node.")
-
-        self.gain = gain
-        self.z = z
-        self.p = p
-        self.k = k
-
-        self.__node = mechanical_node
-
-        self._add_port("p1", NodeType.ELECTRICAL)
-        self.p1._add_node("i", NodeDirection.INPUT)
-
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("actuation", None, mechanical_node)
-
-        self._register_node_coupling("P1_ACT", self.p1.i, mechanical_node)
-
-    def _get_workspace(self, sim):
-        if sim.signal:
-            # simply return if p1 is not connected
-            if self.p1.i.full_name not in sim.signal.nodes:
-                return
-
-            refill = sim.model.fsig.f.is_changing or any(
-                p.is_changing for p in self.parameters
-            )
-
-            ws = FilterWorkspace(self, sim)
-            ws.signal.add_fill_function(self.fill, refill)
-            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
-
-            return ws
-        else:
-            return None
-
-    def fill(self, ws):
-        if ws.signal.connections.P1_ACT_idx > -1:
-            for _ in ws.frequencies:
-                # Assumes only couples to first mech frequency
-                with ws.sim.signal.component_edge_fill3(
-                    ws.owner_id,
-                    ws.signal.connections.P1_ACT_idx,
-                    _.index,
-                    0,
-                ) as mat:
-                    mat[:] = ws.values.gain
-
-
-@float_parameter("gain", "Gain")
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -87,7 +33,7 @@ class Amplifier(Connector):
             )
             ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
-            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
+            ws.frequencies = sim.signal.signal_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
@@ -109,6 +55,17 @@ class Amplifier(Connector):
 
 @float_parameter("gain", "Gain")
 class Filter(Connector):
+    """This is a generic Filter element that encapsulates some of the Scipy signal
+    filter tools. The `sys` attribute is the filter object which can be ZPK, BA, or SOS.
+
+    Parameters
+    ----------
+    name : str
+        Name of element in the model
+    gain : Parameter
+        Overall floating point value gain to apply to the filter.
+    """
+
     def __init__(self, name, gain=1):
         super().__init__(name)
         self.gain = gain
@@ -128,7 +85,7 @@ class Filter(Connector):
             )
             ws = FilterWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
-            ws.frequencies = sim.signal.electrical_frequencies[self.p1.i].frequencies
+            ws.frequencies = sim.signal.signal_frequencies[self.p1.i].frequencies
             return ws
         else:
             return None
@@ -154,6 +111,7 @@ class Filter(Connector):
             Frequencies to plot for in Hz (Not radians)
         n : int, optional
             number of points to plot
+
         Returns
         -------
         axis : Matplotlib axis for plot if return_axes=True
@@ -167,7 +125,10 @@ class Filter(Connector):
         else:
             w = None
 
-        w, mag, phase = scipy.signal.bode(self.sys, n=n)
+        # Need to make sure we are converting any symbolics to numerics before
+        # handing over to scipy
+        sys = (np.array(_, dtype=complex) for _ in self.sys)
+        w, mag, phase = scipy.signal.bode(sys, n=n)
 
         fig, axs = plt.subplots(2, 1, sharex=True)
         axs[0].semilogx(w / 2 / np.pi, mag)
@@ -185,9 +146,92 @@ class Filter(Connector):
 
 @float_parameter("gain", "Gain")
 class ZPKFilter(Filter):
-    def __init__(self, name, z, p, k, *, fQ=False, gain=1):
+    """A zero-pole-gain filter element that is used for shaping signals in simulations.
+    It is a two port element. `p1` is the input port and `p2` is the output port. Each
+    one has a single node: `p1.i` and `p2.o`.
+
+    Parameters
+    ----------
+    name : str
+        Name of element in the model
+    z : array_like[float | Symbols]
+        A 1D-array of zeros. Use `[]` if none are required. By default these are provided
+        in units of radians, not Hz.
+    p : array_like[float | Symbols]
+        A 1D-array of poles. Use `[]` if none are required. By default these are provided
+        in units of radians, not Hz.
+    k : [float | Symbol], optional
+        Gain factor for the zeros and poles. If `None` then its value is automatically
+        set to generate a unity gain at DC.
+    fQ : bool, optional
+        When True the zeros and poles can be specified in a tuple of
+        (frequency, quality factor) for each pole and zero. This automatically
+        adds the complex conjugate pair.
+    gain : Parameter
+        Overall gain for the filter. Differs from `k` as this is a `Parameter` so
+        can be easily switched on/off or varied during a simulation.
+
+    Examples
+    --------
+    Below are a few examples of using a ZPK filter in a simple simulation and
+    plotting the output.
+
+    >>> import finesse
+    >>> finesse.init_plotting()
+    >>> model = finesse.Model()
+    >>> model.parse(\"\"\"
+    ... # Finesse always expects some optics to be present
+    ... # so we make a laser incident on some photodiode
+    ... l l1 P=1
+    ... readout_dc PD l1.p1.o
+    ... # Amplitude modulate a laser
+    ... sgen sig l1.amp
+    ...
+    ... zpk ZPK_unity [] []
+    ... link(PD.DC, ZPK_unity)
+    ... ad unity ZPK_unity.p2.o f=&fsig
+    ...
+    ... zpk ZPK_1 [] [-10*2*pi]
+    ... link(PD.DC, ZPK_1)
+    ... ad zpk1 ZPK_1.p2.o f=&fsig
+    ...
+    ... zpk ZPK_2 [-10*2*pi] []
+    ... link(PD.DC, ZPK_2)
+    ... ad zpk2 ZPK_2.p2.o f=&fsig
+    ...
+    ... # Using symbolics
+    ... variable a 20*2*pi
+    ... zpk ZPK_symbol [] [-1j*&a, 1j*&a] -1
+    ... link(PD.DC, ZPK_symbol)
+    ... ad symbol ZPK_symbol.p2.o f=&fsig
+    ...
+    ... # Using gain parameter instead of k keeps the unity response at DC but
+    ... # just flips the sign
+    ... zpk ZPK_symbol2 [] [-1j*&a, 1j*&a] gain=-1
+    ... link(PD.DC, ZPK_symbol2)
+    ... ad symbol_gain ZPK_symbol2.p2.o f=&fsig
+    ...
+    ... # Symbolics for an RC low pass filter
+    ... variable R 100
+    ... variable C 10u
+    ... zpk ZPK_RC [] [-1/(&R*&C)]
+    ... link(PD.DC, ZPK_RC)
+    ... ad RC ZPK_RC.p2.o f=&fsig
+    ...
+    ... fsig(1)
+    ... xaxis(fsig, log, 0.1, 10k, 1000)
+    ... \"\"\")
+
+    >>> sol = model.run()
+    >>> sol.plot(log=True)
+    """
+
+    def __init__(self, name, z, p, k=None, *, fQ=False, gain=1):
         super().__init__(name, gain)
         import cmath
+
+        if k is None:
+            k = np.prod(np.abs(p)) / np.prod(np.abs(z))
 
         root = lambda f, Q: -2 * np.pi * f / (2 * Q) + cmath.sqrt(
             (2 * np.pi * f / (2 * Q)) ** 2 - (2 * np.pi * f) ** 2
@@ -212,15 +256,34 @@ class ZPKFilter(Filter):
 
     @property
     def sys(self):
-        return (self.z, self.p, self.k)
+        """The scipy `sys` object.
+
+        In this case it is a tuple of (zeros, poles, k). This does not convert any
+        symbolics used into numerics.
+        """
+        return (self.z, self.p, self.k * self.gain)
 
     def eval(self, f):
+        """Calculate the value of this filter over some frequencies.
+
+        Parameters
+        ----------
+        f : array_like
+            Frequencies in units of Hz
+
+        Returns
+        -------
+        H : array_like
+            Complex valued filter output
+        """
         import scipy.signal as signal
 
-        return (
-            float(self.gain)
-            * signal.freqs_zpk(self.z, self.p, float(self.k), 2 * np.pi * f)[1]
-        )
+        return float(self.gain) * signal.freqs_zpk(
+            np.array(self.z, dtype=complex),
+            np.array(self.p, dtype=complex),
+            float(self.k),
+            2 * np.pi * f,
+        )[1]
 
 
 @float_parameter("gain", "Gain")

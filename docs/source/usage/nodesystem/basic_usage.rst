@@ -5,15 +5,31 @@ Basic usage of ports and nodes
 
 All components in |Finesse| 3 that can be connected together have various :class:`ports
 <finesse.components.node.Port>` associated with them, which in turn contain
-:class:`.Node` objects representing some optical, electrical, or mechanical state. Each
-state has a directionality associated with it: input, output, or bidirectional. Input
+:class:`.Node` objects representing some optical, or small signal (electrical, or mechanical)
+state. A port can only contain one type of node.
+
+Each node has a directionality associated with it for the purposes of builing a
+model and desrcibing the flow of information: input, output, or bidirectional. Input
 nodes can only be connected to another output node, whereas bidirectional do not care.
 Every optical port has an input and output node, usually called `i` and `o`. Electrical
-ports usually just have a single input or output node.
+ports usually just have a single input or output node. Mechanical ports are bidirectional nodes.
 
-Mechanical ports have bidirectional nodes, but you cannot directly connect multiple
-mechanical components together as of |Finesse| 3 alpha. Additional mechanical features
-may be added in a later version.
+Ports and nodes have a standard naming and access convention: `component.port.node`.
+
+*Optical Ports* are nearly always called something like `p1`, `p2`, ..., `pN`. Each optical
+port always has one input node `i` and one output node `o`. These describe the optical field
+going into and out of the component. Optical ports between two different elements can
+only be connected to other optical ports via a `Space` element.
+
+*Electrical and Mechanical Ports* contain *Signal Nodes*. These nodes represent electronic,
+mechanical, or other small linearised states in the model.
+Signal nodes can all be connected together via `Wires` which allow you to form feedback
+loops. For example, you can use a `Readout` to convert some optical signal into an electronic
+one, which is then filtered, amplified, and fed back to some mechanical state. These signal
+states are all small linearised oscillatory states, they do not represent a static effect
+in the model. These signal nodes can then be used to inject in signals and then measure
+the corresponding response at another signal node.
+
 
 Accessing ports
 ```````````````
@@ -33,14 +49,23 @@ assigned during construction. For example, a :class:`.Mirror` has two ports (`p1
     print(M1.p1)
     print(M1.p2)
 
-You can also get a *read-only tuple* of all the ports available:
+You can also get a *read-only tuple* of all the ports available at an element using:
 
 .. jupyter-execute::
 
     print(M1.ports)
+
+or all of the optical nodes:
+
+.. jupyter-execute::
+
     print(M1.optical_nodes)
-    print(M1.electrical_nodes)
-    print(M1.mechanical_nodes)
+
+or all of the signal nodes:
+
+.. jupyter-execute::
+
+    print(M1.signal_nodes)
 
 
 What does a port contain?

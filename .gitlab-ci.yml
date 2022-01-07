@@ -1,4 +1,15 @@
 ## GitLab CI configuration.
+#
+# Some general advice:
+#
+#   - The idea here is to build and test Finesse on a minimal subset of common
+#     platforms. A good strategy is typically to test the earliest and latest supported
+#     Python release across the various platforms and distribution channels.
+#   - Documentation should be built using the earliest supported Python release.
+#   - Documentation for the syntax here can be found at
+#     https://docs.gitlab.com/ee/ci/yaml/gitlab_ci_yaml.html.
+#   - IGWN CI templates are used here for convenience. More information can be found at
+#     https://computing.docs.ligo.org/gitlab-ci-templates/.
 
 # Include IGWN computing templates. These set up common testing environments such as
 # conda.
@@ -22,8 +33,9 @@ stages:
 .template/build/manylinux: &template-build-manylinux
   stage: build
   image: quay.io/pypa/manylinux2014_x86_64
-  script:
+  before_script:
     - yum install -y suitesparse-devel
+  script:
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     - auditwheel repair wheelhouse/*.whl
   artifacts:
@@ -36,13 +48,6 @@ build/manylinux/3.8:
   needs: []
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
-
-# Various Linux flavours on Python 3.9.
-build/manylinux/3.9:
-  <<: *template-build-manylinux
-  needs: []
-  variables:
-    PYBIN: /opt/python/cp39-cp39/bin
 
 # Various Linux flavours on Python 3.10.
 build/manylinux/3.10:
@@ -57,10 +62,17 @@ build/linux/conda:
   stage: build
   extends:
     - .conda:base
-  script:
-    - conda env create -f environment.yml -p .finesse-env
-    - conda activate ./.finesse-env
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On Linux this uses the `continuumio/miniconda3` Docker
+    # image.
+    - conda env create -n finesse -f environment.yml
+    - conda list -n finesse
+    - conda activate finesse
     - python --version
+    - pip install auditwheel
+  script:
     # Simply check it can be imported.
     - python -c "import finesse"
 
@@ -71,13 +83,17 @@ build/macosx/conda:
     - .conda:base
   tags:
     - macos_x86_64
-  script:
-    # On OSX conda is preconfigured in /opt/conda (mambaforge; only has conda-forge
-    # channel).
-    - conda env create -f environment.yml -p .finesse-env
-    - conda activate ./.finesse-env
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - conda env create -n finesse -f environment.yml
+    - conda list -n finesse
+    - conda activate finesse
     - python --version
     - pip install delocate
+  script:
     - pip wheel . --no-deps -w wheelhouse
     - delocate-wheel -v wheelhouse/*.whl
   artifacts:
@@ -89,11 +105,12 @@ build/linux/debug:
   stage: build
   image: python:3.8
   needs: []
-  script:
+  before_script:
     - apt update
     - apt install -y libsuitesparse-dev
     # Install editable mode so in-place pyx files are picked up by coverage.
     - pip3 install -e .
+  script:
     # Make a platform-specific wheel (with Cython coverage support)
     - CYTHON_COVERAGE=1 CYTHON_DEBUG=1 pip3 wheel . --no-deps -w wheelhouse
   artifacts:
@@ -109,21 +126,11 @@ test/debian/3.8:
   needs:
     - build/manylinux/3.8
   image: python:3.8
-  script:
+  before_script:
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
-    - pytest tests
-
-test/debian/3.9:
-  stage: test
-  needs:
-    - build/manylinux/3.9
-  image: python:3.9
   script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip3 install -r requirements-test.txt
-    - pip3 install -f wheelhouse finesse
     - pytest tests
 
 test/debian/3.10:
@@ -131,13 +138,15 @@ test/debian/3.10:
   needs:
     - build/manylinux/3.10
   image: python:3.10
-  script:
+  before_script:
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
+  script:
     - pytest tests
 
 # Test on OSX on x86 arch.
+# The Python version used here should match that of build/macosx/conda.
 test/macosx/conda:
   stage: test
   needs:
@@ -146,15 +155,18 @@ test/macosx/conda:
     - .conda:base
   tags:
     - macos_x86_64
-  script:
-    # On OSX conda is preconfigured in /opt/conda (mambaforge; only has conda-forge
-    # channel).
-    - conda env create -p .finesse-env python=3.9
-    - conda activate ./.finesse-env
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - conda env create -n finesse python=3.9  # See note above.
+    - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install -f wheelhouse finesse
+  script:
     - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
@@ -165,13 +177,14 @@ test/coverage:
   needs:
     - build/linux/debug
   image: python:3.8
-  script:
+  before_script:
     - apt update
     - apt install -y libsuitesparse-dev
     # Dependencies for running the tests.
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
     - pip3 install -f wheelhouse finesse
+  script:
     # Run all tests and generate Cobertura XML formatted coverage report.
     - pytest --cov=finesse --cov-config=pyproject.toml --cov-report=xml tests
     # Generate human readable coverage report.
@@ -191,11 +204,12 @@ docs/html:
   needs:
     - build/manylinux/3.8
   image: python:3.8
-  script:
+  before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install -f wheelhouse finesse
+  script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
     # EOFError is fixed in Sphinx. See #270.
@@ -223,13 +237,14 @@ docs/pdf:
     - build/manylinux/3.10  # See note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true
-  script:
+  before_script:
     - apt update
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install -f wheelhouse finesse
+  script:
     - cd docs
     - make latexpdf
     - cd ..
@@ -242,7 +257,8 @@ docs/pdf:
 # Deploy stage #
 ################
 
-# Publish the documentation only for changes to develop, and only when all tests pass.
+# Publish the documentation only for changes to the develop branch, and only when all
+# tests pass.
 #
 # Useful reading:
 #   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation

@@ -159,6 +159,20 @@ def plot_field(
 def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     """Create a Bode plot for a complex array.
 
+    Parameters
+    ----------
+    f : array_like
+        Frequencies
+    *Y : array_like
+        Complex valued transfer functions evaluated at frequencies `f`
+    axs : Axes, optional
+        Axes to use to plot transfer functions on. Magnitude plotted on axs[0]
+        and phase on axs[1].
+    figsize : tuple
+        Figure size
+    **kwargs
+        Additional arguments are passed to the semilog calls
+
     Examples
     --------
     >>> axs = bode(f, CLG, label='CLG')
@@ -170,7 +184,7 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     if axs is None:
         fig, axs = plt.subplots(2, 1, sharex=True, figsize=figsize)
 
-    axs[0].set_ylabel("Amplitude [dB]")
+    axs[0].set_ylabel("Magnitude [dB]")
     axs[1].set_xlabel("Frequency [Hz]")
     axs[1].set_ylabel("Phase [Deg]")
 

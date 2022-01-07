@@ -155,7 +155,7 @@ class ReadoutDC(_Readout):
             ws.prev_carrier_solve_num = -1
             ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
             ws.signal.add_fill_function(self._fill_matrix, True)
-            ws.frequencies = sim.signal.electrical_frequencies[self.DC.o].frequencies
+            ws.frequencies = sim.signal.signal_frequencies[self.DC.o].frequencies
             ws.is_segmented = self.pdtype is not None
             if ws.is_segmented:
                 ws.K = pdtypes.construct_segment_beat_matrix(
@@ -292,7 +292,7 @@ class ReadoutRF(_Readout):
             ws = ReadoutWorkspace(self, sim)
             ws.prev_carrier_solve_num = -1
             ws.signal.add_fill_function(self._fill_matrix, True)
-            ws.frequencies = sim.signal.electrical_frequencies[
+            ws.frequencies = sim.signal.signal_frequencies[
                 self.I.o if has_I_node else self.Q.o
             ].frequencies
             ws.dc_node_id = sim.carrier.node_id(self.p1.i)

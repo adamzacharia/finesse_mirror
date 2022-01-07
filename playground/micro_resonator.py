@@ -61,10 +61,10 @@ class MicroResonator(Connector):
             )
             ws = MicroResonatorWorkspace(self, sim, refill, refill)
             ws.signal.add_fill_function(self.fill)
-            ws.Fz_frequencies = sim.signal.mechanical_frequencies[self.mech.F_z]
-            ws.z_frequencies = sim.signal.mechanical_frequencies[self.mech.z]
+            ws.Fz_frequencies = sim.signal.signal_frequencies[self.mech.F_z]
+            ws.z_frequencies = sim.signal.signal_frequencies[self.mech.z]
             return ws
-        
+
         return None
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
@@ -72,7 +72,7 @@ class MicroResonator(Connector):
 
     @property
     def frequencies(self):
-        "Mechanical frequencies this microresonant should model"
+        """Mechanical frequencies this microresonant should model."""
         return (
             self._model.fsig.f.ref,
             self.f.ref + self._model.fsig.f.ref,

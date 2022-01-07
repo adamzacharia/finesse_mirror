@@ -15,5 +15,3 @@ Control and filtering
 .. kat:element:: filter_butter
 
 .. kat:element:: filter_cheby1
-
-.. kat:element:: zpk_actuator

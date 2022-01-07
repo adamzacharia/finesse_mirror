@@ -25,9 +25,9 @@ def dfs_edges_to_paths(a, b):
 
 
 def get_loops_network(model):
-    """ Reduces a Model network down to an electronic loop network.
-    This can be used for drawing diagrams or computing loops if
-    needed.
+    """Reduces a Model network down to an electronic loop network.
+
+    This can be used for drawing diagrams or computing loops if needed.
     """
     net = networkx.digraph.DiGraph()
 
@@ -58,27 +58,27 @@ def get_loops_network(model):
                         port_B=el.node.port.full_name,
                     )
                 elif isinstance(el, Wire):
-                    A_electric = is_electric(el.portA.component)
-                    B_electric = is_electric(el.portB.component)
+                    A_electric = is_electric(el.nodeA.component)
+                    B_electric = is_electric(el.nodeA.component)
 
                     if A_electric:
-                        IN = el.portA.component.name
+                        IN = el.nodeA.component.name
                     else:
-                        IN = "__out_optics_" + el.portA.full_name
+                        IN = "__out_optics_" + el.nodeA.port_name
                         out_optics.add(IN)
 
                     if B_electric:
-                        OUT = el.portB.component.name
+                        OUT = el.nodeB.component.name
                     else:
-                        OUT = "__in_optics_" + el.portB.full_name
+                        OUT = "__in_optics_" + el.nodeB.port_name
                         in_optics.add(OUT)
 
                     net.add_edge(
                         IN,
                         OUT,
                         owner=el,
-                        port_A=el.portA.full_name,
-                        port_B=el.portB.full_name,
+                        port_A=el.nodeA.port_name,
+                        port_B=el.nodeB.port_name,
                     )
                 else:
                     net.add_node(el.name, owner=el)
@@ -149,7 +149,7 @@ def get_loops_blockdiag_code(kat, f=sys.stdout):
     print("}", file=f)
 
 
-def display_blockdiag_output(cell, output_format="svg", return_svg=False):
+def display_blockdiag_output(cell, output_format="png", return_svg=False):
     import tempfile
     import blockdiag.command
     from IPython.core.displaypub import publish_display_data

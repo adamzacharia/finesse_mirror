@@ -348,7 +348,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_signal=True, needs_carrier=True)
         else:
             super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_carrier=True)
-        self.v = <PD1Values>self.values
+        self.cvalues = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
         self.phase_offset = phase_offset
@@ -406,7 +406,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             f1 = &self.sim.carrier.optical_frequencies.frequency_info[i]
             for j in range(Nf):
                 f2 = &self.sim.carrier.optical_frequencies.frequency_info[j]
-                if f1.f - f2.f == self.v.f:
+                if f1.f - f2.f == self.cvalues.f:
                     beats.append((
                         self.sim.carrier.field_fast(self.dc_node_id, f1.index, 0),
                         self.sim.carrier.field_fast(self.dc_node_id, f2.index, 0),
@@ -479,7 +479,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
         complex_t *Es
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         Py_ssize_t N = ws.sim.model_settings.num_HOMs
-        double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
+        double demod_phase = (ws.phase_offset + ws.cvalues.phase) * finesse.constants._DEG2RAD
     ws.Aij = 0
     if ws.is_segmented:
         for i in range(Nf):
@@ -550,7 +550,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
         complex_t* E1
         complex_t* E2
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
-        double demod_phase = (ws.phase_offset + ws.v.phase) * finesse.constants._DEG2RAD
+        double demod_phase = (ws.phase_offset + ws.cvalues.phase) * finesse.constants._DEG2RAD
 
     ws.Aij = 0
 
@@ -580,7 +580,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws):
             f1 = &ws.sim.carrier.optical_frequencies.frequency_info[i]
             for j in range(ws.sim.carrier.optical_frequencies.size):
                 f2 = &ws.sim.carrier.optical_frequencies.frequency_info[j]
-                if float_eq(f1.f - f2.f, ws.v.f):
+                if float_eq(f1.f - f2.f, ws.cvalues.f):
                     if ws.is_segmented:
                         # get indicies pointing to start of particular frequency
                         i = ws.sim.carrier.field_fast(ws.dc_node_id, f1.index, 0)
@@ -683,8 +683,8 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
         Py_ssize_t i, j, k, n
         Py_ssize_t m # mode index
         complex_t tmp, phs
-        double f_plus = ws.v.f1 + ws.v.f2
-        double f_minus = ws.v.f2 - ws.v.f1
+        double f_plus = ws.cvalues.f1 + ws.cvalues.f2
+        double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         int N = ws.sim.model_settings.num_HOMs
 
@@ -713,14 +713,14 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
                         ws.z2 += (ws.sim.carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                             conj(ws.sim.carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
-    if ws.v.phase1:
-        phs = cexp(-1j * ws.v.phase1 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase1:
+        phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
         tmp = ws.z1 * phs + ws.z2 * conj(phs)
     else:
         tmp = ws.z1 + ws.z2
 
-    if ws.v.phase2:
-        tmp *= cexp(-1j * ws.v.phase2 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase2:
+        tmp *= cexp(-1j * ws.cvalues.phase2 * finesse.constants._DEG2RAD)
 
     # Factor 1/2 from demod gain
     # And a mystery factor of two to match up with v2

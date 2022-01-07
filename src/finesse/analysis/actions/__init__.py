@@ -27,7 +27,7 @@ from .locks import RunLocks, DragLocks
 from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize
 from .temporary import Temporary, TemporaryParameters
-from .pseudolock import PseudoLockCavity
+from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
 
 
 __all__ = (
@@ -69,4 +69,5 @@ __all__ = (
     "TemporaryParameters",
     "StoreModelAttr",
     "PseudoLockCavity",
+    "PseudoLockDRFPMI",
 )

@@ -59,20 +59,21 @@ class AntiSqueezing(Action):
     def _do(self, state):
         # Here we grab the readout element and from that the optical
         # port for getting the LO used
+
         signal_node = names_to_nodes(
             state.model, (self.readout,), default_hints=("output",)
         )[0]
         readout = signal_node.component
         opt_node = readout.p1.i
         rhs_idx = state.sim.carrier.field(opt_node, 0, 0)
+
+        sol = AntiSqueezingSolution(self.name)
         # Power scaling needed here 1/sqrt(2)
         E_LO = state.sim.carrier.M().rhs_view[0, rhs_idx] / np.sqrt(2)
         P_carrier = abs(E_LO) ** 2
         f = 299792458.0 / float(state.sim.model_settings.lambda0)
         h = 6.62607015e-34
-        shotASD = np.sqrt(2 * P_carrier * h * f)  # pure shot noise at output
-
-        sol = AntiSqueezingSolution(self.name)
+        sol.shotASD = np.sqrt(2 * P_carrier * h * f)  # pure shot noise at output
         sol.f = self.f
         sol_rot = state.apply(self.frequency_response)
 
@@ -89,12 +90,18 @@ class AntiSqueezing(Action):
         r = db / 8.685889638065037
         # rotation of squeezed state
         sol.angle = (np.angle(sol.Hu) - np.angle(sol.Hl)) / 2
-        ASD = shotASD * np.sqrt(cosh(2 * r) + sinh(2 * r) * cos(2 * sol.angle))
+        ASD = sol.shotASD * np.sqrt(cosh(2 * r) + sinh(2 * r) * cos(2 * sol.angle))
         # Noise if pure squeezing at all frequencies
-        sol.ideal_noise = shotASD * np.exp(-r)
+        sol.ideal_noise = sol.shotASD * np.exp(-r)
         # Take into account any sideband loss rotation
         sol.scale = (abs(sol.Hu) + abs(sol.Hl)) / 2 / np.sqrt(P_carrier)
         sol.anti_squeezing_noise = sol.scale * np.sqrt(
             np.abs(ASD ** 2 - sol.ideal_noise ** 2)
         )
+        # Equations from https://doi.org/10.1103/PhysRevD.104.062006
+        sol.nu = (abs(sol.Hu) ** 2 + abs(sol.Hl) ** 2) / 2  # Efficiency Eq 52
+        sol.Xi = (abs(sol.Hu) - abs(sol.Hl)) ** 2 / (
+            4 * sol.nu
+        )  # Intrinsic dephasing Eq 53
+
         return sol

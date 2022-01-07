@@ -25,9 +25,7 @@ from .signal import SignalGenerator
 from .space import Space
 from .squeezer import Squeezer
 from .wire import Wire
-from .mechanical import Joint
 from .electronics import (
-    ZPKNodeActuator,
     Amplifier,
     Filter,
     ZPKFilter,
@@ -35,6 +33,7 @@ from .electronics import (
     Cheby1Filter,
 )
 from .dof import DegreeOfFreedom
+from .mechanical import SuspensionTFPlant, FreeMass, Pendulum
 
 __all__ = (
     "Connector",
@@ -62,12 +61,13 @@ __all__ = (
     "Space",
     "Squeezer",
     "Wire",
-    "Joint",
-    "ZPKNodeActuator",
     "Amplifier",
     "Filter",
     "ZPKFilter",
     "ButterFilter",
     "Cheby1Filter",
     "DegreeOfFreedom",
+    "SuspensionTFPlant",
+    "FreeMass",
+    "Pendulum",
 )

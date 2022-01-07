@@ -7,6 +7,7 @@ import numpy as np
 
 from finesse import constants
 from finesse.utilities import is_iterable
+from finesse.exceptions import FinesseException
 
 import operator
 import logging
@@ -624,9 +625,13 @@ class Operation(Symbol):
             args = tuple(_.eval(**kwargs) for _ in self.args)
             return self.op(*args)
         except TypeError as ex:
-            print("OPERATION:", self.op)
-            print("ARGS:", self.args)
-            raise ex
+            msg = f"Whilst evaluating {self.op}{self.args} this error was raised:\n`    {ex}`"
+            for _ in self.args:
+                if _.value is None:
+                    msg += f"\nHint: {_} is `None` make sure it is defined before being used."
+                    if _.parameter.full_name == "fsig.f":
+                        msg += f" if using KatScript use `fsig(f)` before this line."
+            raise FinesseException(msg)
 
     @property
     def contains_unresolved_symbol(self):

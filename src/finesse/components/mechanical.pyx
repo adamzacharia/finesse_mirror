@@ -12,6 +12,7 @@ from ..cymath cimport complex_t
 from ..components import Connector, NodeType, NodeDirection
 from ..parameter import float_parameter, info_parameter, bool_parameter
 from ..components.general import DOFDefinition
+from finesse.exceptions import FinesseException
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.string cimport strcmp, memcpy
@@ -19,6 +20,9 @@ from libc.stdlib cimport free, calloc
 
 cimport numpy as np
 import numpy as np
+
+import itertools
+
 
 LOGGER = logging.getLogger(__name__)
 
@@ -45,13 +49,13 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
     cdef:
         double[::1] denom
         Py_ssize_t N_num_allocd
-        Py_ssize_t curr_num
+        Py_ssize_t total_numerators
         double** numerators
         int* numerator_sizes
         complex_t curr_denom
         complex_t s
 
-    def __cinit__(self, owner, sim, unsigned int N_numerators):
+    def __cinit__(self, owner, sim, bint refill, unsigned int N_numerators):
         self.N_num_allocd = N_numerators
         self.numerators = <double**>calloc(N_numerators, sizeof(double*))
         if not self.numerators:
@@ -59,7 +63,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         self.numerator_sizes = <int*>calloc(N_numerators, sizeof(int))
         if not self.numerator_sizes:
             raise MemoryError()
-        self.curr_num = 0
+        self.total_numerators = 0
         self.curr_denom = 0
 
     def __init__(self, owner, sim, bint refill, unsigned int N_numerators):
@@ -79,24 +83,24 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 
     @property
     def num_numerators(self):
-        return self.curr_num
+        return self.total_numerators
 
     def set_denominator(self, double[::1] denom):
         self.denom = denom
 
     def add_numerator(self, double[::1] num):
-        if self.curr_num == self.N_num_allocd:
+        if self.total_numerators == self.N_num_allocd:
             raise Exception("Added more numerators than were allocated for.")
-        self.numerators[self.curr_num] = &num[0]
-        self.numerator_sizes[self.curr_num] = len(num)
-        self.curr_num += 1
+        self.numerators[self.total_numerators] = &num[0]
+        self.numerator_sizes[self.total_numerators] = len(num)
+        self.total_numerators += 1
 
     cpdef void set_s(self, complex_t s):
         self.s = s
         self.curr_denom = eval_tf_term(s, &self.denom[0], len(self.denom))
 
     cpdef complex_t H(self, int numerator_idx):
-        if not (0 <= numerator_idx < self.curr_num):
+        if not (0 <= numerator_idx < self.total_numerators):
             raise Exception("Unexpected index")
 
         return eval_tf(
@@ -157,112 +161,10 @@ cdef c_mimo_fill(ConnectorWorkspace cws):
     s.imag = 2 * PI * ws.sim.model_settings.fsig
     # Sets the complex s value for this step and precomputes the denominator
     ws.set_s(s)
-    for i in range(ws.curr_num):
-        key = (ws.owner_id,i,0,0)
+    for i in range(ws.total_numerators):
+        key = (ws.owner_id, i, 0, 0)
         if key in ws.sim.signal._submatrices:
             (<SubCCSView>ws.sim.signal._submatrices[key]).fill_negative_za(ws.H(i))
-
-
-class Joint(Connector):
-    """Represents a mechanical joint between two mechanical ports in the model.
-
-    TODO:
-        - Need some way of specifying transfer functions for coupling
-          between the two ports in question.
-
-    Parameters
-    ----------
-    name : str, optional
-        Name of newly created joint.
-
-    portA, portB : :class:`.Port`, optional
-        Ports to connect.
-
-    connections : ?
-    """
-
-    def __init__(self, name=None, portA=None, portB=None, connections=None):
-        if (portA is None) != (portB is None):
-            warn(
-                "Can't construct a joint with only one port connected; ignoring ports."
-            )
-            portA = None
-            portB = None
-
-        if portA is not None and portA.type != NodeType.MECHANICAL:
-            raise Exception("PortA argument is not a mechanical port")
-        if portB is not None and portB.type != NodeType.MECHANICAL:
-            raise Exception("PortB argument is not a mechanical port")
-
-        if name is None:
-            if portA is not None and portB is not None:
-                compA = portA.component.name
-                compB = portB.component.name
-                name = f"{compA}_{portA.name}__{compB}_{portB.name}"
-            else:
-                raise ValueError(
-                    "Cannot create an unconnected wire without " "providing a name"
-                )
-
-        super().__init__(name)
-        self._add_to_model_namespace = False
-
-        self.portA = portA
-        self.portB = portB
-
-        """
-        The mechanical ports have nodes that are the motion degrees of
-        freedom, so there can potentially be many, but the usual are z,
-        yaw, pitch. We just make copies of the nodes here that are in
-        each mechanical port.
-        """
-        self._add_port("n1", NodeType.MECHANICAL)
-        self._add_port("n2", NodeType.MECHANICAL)
-
-        if portA is not None and portB is not None:
-            self.connect(portA, portB)
-
-    def connect(self, portA, portB):
-        """
-        Sets the ports of this `Joint`.
-
-        Parameters
-        ----------
-        portA : :class:`.Port`, optional
-            Port to connect
-
-        portB : :class:`.Port`, optional
-            Port to connect
-        """
-        for n in portA.nodes:
-            self.n1._add_node(n.name, None, n)
-
-        for n in portB.nodes:
-            self.n2._add_node(n.name, None, n)
-        """
-        I'm not sure of the perfect way to link up two mechanical ports.
-        For now I'm going to link up matching names. So z motion of one
-        mech port is linked to the z node of the other.
-
-        If there is only one node in a port in both then just connect
-        them up.
-        """
-        if len(portA.nodes) == len(portB.nodes) == 1:
-            self._register_node_coupling(portA.nodes[0], portB.nodes[0])
-        else:
-            for na in portA.nodes:
-                for nb in portB.nodes:
-                    if na.name == nb.name:
-                        self._register_node_coupling(na, nb)
-
-    def _on_init(self, sim):
-        # TODO: (sjr) does this need to have rows > 1 for HOM simulations?
-        self.__I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
-
-    def _fill_matrix(self, sim):
-        for c in list(self._registered_connections):
-            with sim.signal.component_edge_fill(self, c, None, None) as mat:
-                mat[:] = self.__I
 
 
 class FreeMassWorkspace(ConnectorWorkspace):
@@ -596,3 +498,167 @@ class SuspensionZPK(Connector):
                 ws.owner_id, ws.signal.connections.F_to_Z_idx, 0, 0,
             ) as mat:
                 mat[:] = H
+
+
+class SuspensionTFPlant(Connector):
+    """A customised suspension element that accepts arbitrary input and output
+    nodes and a 2D array of `control.TransferFunction` objects that define
+    a transfer function between each of them. See the Python Control package for
+    more details on these.
+
+    - Inputs and outputs must be named in the format `port.name`
+    - Inputs must be unique to outputs
+    - All plant transfer functions must have the same denominators
+
+    The mechanical port of other optical elements can be connected to this suspension
+    by using the `connections_to` dictionary input. This takes the name of a port
+    defined in this suspension and maps it to the mechanical port of another element.
+
+    The plant, inputs, and outputs cannot be changed once initialised. There is no
+    KatScript interface for this component.
+
+    Parameters
+    ----------
+    name : str
+        Name of element
+    inputs : array_like, list
+        Sequence of inputs for this plant, should be strings of the format `port.node`
+    outputs : array_like, list
+        Sequence of outputs for this plant, should be strings of the format `port.node`
+    plant : array_like, list[list]
+        A 2D array of `control.TransferFunction` that describe the transfer function between
+        each input to every output. Shape should be `[len(outputs), len(inputs)]`. Elements
+        can also be `None` which means no coupling between each transfer function.
+    connections_to : dict[str: SignalNode], optional
+        Dict of port names at this suspension component and a mechanical port of some
+        other element. Names of nodes at in each port should be identical. Keys of the
+        dict should be in the format `port.node`. Values should be mechanical nodes of
+        other elements.
+    """
+
+    def __init__(self, name, inputs, outputs, plant, connections_to={}):
+        super().__init__(name)
+        self.__inputs = np.atleast_1d(inputs).tolist()
+        self.__outputs = np.atleast_1d(outputs).tolist()
+        self.__plant = np.atleast_2d(plant).tolist()
+        self.__connections_to = connections_to
+
+        Ni = len(inputs)
+        No = len(outputs)
+
+        if len(inputs) != len(set(inputs)):
+            raise ValueError("Inputs should all be unique")
+        if len(outputs) != len(set(outputs)):
+            raise ValueError("Outputs should all be unique")
+
+        if not all(len(_.split(".")) == 2 for _ in inputs):
+            raise ValueError("Inputs should all be in the format `port.node`")
+        if not all(len(_.split(".")) == 2 for _ in outputs):
+            raise ValueError("Outputs should all be in the format `port.node`")
+        if np.array(plant).shape != (No, Ni):
+            raise ValueError("Mechanical plant should be an N_outputs x N_inputs matrix of transfer functions")
+
+        self.__input_indices = {n:i for i,n in enumerate(inputs)}
+        self.__output_indices = {n:i for i,n in enumerate(outputs)}
+
+        split_inputs = tuple(_.split(".") for _ in inputs)
+        split_outputs = tuple(_.split(".") for _ in outputs)
+        # Get the unique ports
+        ports = list(set(port for port, _ in itertools.chain.from_iterable((split_inputs, split_outputs))))
+        # replace with actual port
+        ports = {port: self._add_port(port, NodeType.MECHANICAL) for port in ports}
+        nodes = {}
+
+        for port, node in itertools.chain.from_iterable((split_inputs, split_outputs)):
+            p = ports[port]
+            port_name = f"{port}.{node}"
+
+            if port in connections_to:
+
+                other_port = connections_to[port]
+                if other_port.type != NodeType.MECHANICAL:
+                    raise FinesseException(f"{other_port!r} is not a mechanical port")
+                try:
+                    other_node = other_port.node(node)
+                except KeyError as ex:
+                    raise FinesseException(f"Problem mapping `{port}.{node}` to {port!r}. It does not have a node called `{node}`.")
+                if port_name in self.__input_indices:
+                    self.__input_indices[other_node.port_name] = self.__input_indices[port_name]
+                else:
+                    self.__output_indices[other_node.port_name] = self.__output_indices[port_name]
+                nodes[port_name] = p._add_node(node, None, other_node)
+            else:
+                nodes[port_name] = p._add_node(node, NodeDirection.BIDIRECTIONAL)
+
+        for i, I in enumerate(inputs):
+            for o, O in enumerate(outputs):
+                # If there is a connection between the nodes...
+                if plant[o][i] is not None and plant[o][i].dcgain():
+                    self._register_node_coupling(
+                        f"{I}__{O}".replace(".", "_"), nodes[I], nodes[O]
+                    )
+
+    def bode(self, f, input_node, output_node, **kwargs):
+        """Make a bode plot for a particular node coupling for this suspension.
+        See `finesse.plotting.bode` for the actual plotting method.
+        """
+
+        from finesse.plotting.plot import bode
+        try:
+            i = self.__input_indices[input_node]
+        except KeyError as ex:
+            i = self.__input_indices[input_node.port_name]
+        try:
+            o = self.__output_indices[output_node]
+        except KeyError as ex:
+            o = self.__output_indices[output_node.port_name]
+
+        if self.plant[o][i] is None:
+            raise FinesseException(f"No connection between {input_node!r} and  {output_node!r}")
+        Y = np.squeeze(self.plant[o][i].horner(2j*np.pi*f))
+        return bode(f, Y, **kwargs)
+
+    @ property
+    def connections_to(self):
+        return self.__connections_to.copy()
+
+    @property
+    def inputs(self):
+        return self.__inputs
+
+    @property
+    def outputs(self):
+        return self.__outputs
+
+    @property
+    def plant(self):
+        return self.__plant
+
+    def _get_workspace(self, sim):
+        if sim.signal:
+            refill = sim.model.fsig.f.is_changing  # Need to recompute H(f)
+            N = len(self._registered_connections)
+            ws = MIMOTFWorkspace(self, sim, refill, N)
+            den_set = False
+            # All TFs should have same denominators
+            for tf in itertools.chain.from_iterable(self.plant):
+                if tf is not None:
+                    den_set = True
+                    ws.set_denominator(tf.den[0][0])
+                    break
+            if not den_set :
+                raise FinesseException("No denominators for setting up MIMO workspace")
+            # Setup the TFs for filling
+            for j, (i, o) in enumerate(self._registered_connections.values()):
+                i = self.nodes[i]
+                o = self.nodes[o]
+                idx = self.__input_indices[i.port_name]
+                odx = self.__output_indices[o.port_name]
+                # Check if these nodes are actually being modelled or not, might have
+                # been removed if not needed.
+                if i.full_name in sim.signal.nodes and o.full_name in sim.signal.nodes:
+                    if self.plant[odx][idx] is not None:
+                        ws.add_numerator(self.plant[odx][idx].num[0][0])
+            return ws
+        else:
+            return None

@@ -496,9 +496,6 @@ class KatSpec(BaseSpec):
         _make_element(
             components.SignalGenerator, "signal_generator", short_name="sgen"
         ),
-        _make_element(
-            electronics.ZPKNodeActuator, "zpk_actuator", short_name="actuator"
-        ),
         ## Detectors.
         _make_element(
             detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
@@ -567,6 +564,7 @@ class KatSpec(BaseSpec):
         ),
         ## Connectors.
         _make_element(components.Space, "space", short_name="s"),
+        _make_element(components.Wire, "wire", short_name="w"),
         _make_element(components.Nothing, "nothing"),
         ## Mechanics.
         _make_element(mechanical.FreeMass, "free_mass"),
@@ -663,6 +661,7 @@ class KatSpec(BaseSpec):
         _make_analysis(actions.Printer, "print"),
         _make_analysis(actions.RunLocks, "run_locks"),
         _make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity"),
+        _make_analysis(actions.PseudoLockDRFPMI, "pseudo_lock_drfpmi"),
         _make_analysis(actions.NoiseProjection, "noise_projection"),
         _make_analysis(actions.PrintModel, "print_model"),
         _make_analysis(actions.PrintModelAttr, "print_model_attr"),

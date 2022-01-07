@@ -116,19 +116,19 @@ class LIGOQuadSuspension(Connector):
         self.tst._add_node("F_pitch", None, mech_port.F_pitch)
         # Suspension point ground port
         self._add_port("gnd", NodeType.MECHANICAL)
-        self.gnd._add_node("z", NodeDirection.OUTPUT)
-        self.gnd._add_node("yaw", NodeDirection.OUTPUT)
-        self.gnd._add_node("pitch", NodeDirection.OUTPUT)
+        self.gnd._add_node("z", NodeDirection.BIDIRECTIONAL)
+        self.gnd._add_node("yaw", NodeDirection.BIDIRECTIONAL)
+        self.gnd._add_node("pitch", NodeDirection.BIDIRECTIONAL)
         # Penultimate mass port
         self._add_port("pum", NodeType.MECHANICAL)
-        self.pum._add_node("F_z", NodeDirection.INPUT)
-        self.pum._add_node("F_yaw", NodeDirection.INPUT)
-        self.pum._add_node("F_pitch", NodeDirection.INPUT)
+        self.pum._add_node("F_z", NodeDirection.BIDIRECTIONAL)
+        self.pum._add_node("F_yaw", NodeDirection.BIDIRECTIONAL)
+        self.pum._add_node("F_pitch", NodeDirection.BIDIRECTIONAL)
         # Intermediate mass port
         self._add_port("uim", NodeType.MECHANICAL)
-        self.uim._add_node("F_z", NodeDirection.INPUT)
-        self.uim._add_node("F_yaw", NodeDirection.INPUT)
-        self.uim._add_node("F_pitch", NodeDirection.INPUT)
+        self.uim._add_node("F_z", NodeDirection.BIDIRECTIONAL)
+        self.uim._add_node("F_yaw", NodeDirection.BIDIRECTIONAL)
+        self.uim._add_node("F_pitch", NodeDirection.BIDIRECTIONAL)
 
         global QUAD_DATA
         if QUAD_DATA is None:
@@ -317,14 +317,14 @@ class LIGOTripleSuspension(Connector):
         self.tst._add_node("F_pitch", None, mech_port.F_pitch)
         # Suspension point ground port
         self._add_port("gnd", NodeType.MECHANICAL)
-        self.gnd._add_node("z", NodeDirection.OUTPUT)
-        self.gnd._add_node("yaw", NodeDirection.OUTPUT)
-        self.gnd._add_node("pitch", NodeDirection.OUTPUT)
+        self.gnd._add_node("z", NodeDirection.BIDIRECTIONAL)
+        self.gnd._add_node("yaw", NodeDirection.BIDIRECTIONAL)
+        self.gnd._add_node("pitch", NodeDirection.BIDIRECTIONAL)
         # Penultimate mass port
         self._add_port("pum", NodeType.MECHANICAL)
-        self.pum._add_node("F_z", NodeDirection.INPUT)
-        self.pum._add_node("F_yaw", NodeDirection.INPUT)
-        self.pum._add_node("F_pitch", NodeDirection.INPUT)
+        self.pum._add_node("F_z", NodeDirection.BIDIRECTIONAL)
+        self.pum._add_node("F_yaw", NodeDirection.BIDIRECTIONAL)
+        self.pum._add_node("F_pitch", NodeDirection.BIDIRECTIONAL)
 
         global TRIPLE_DATA
         if TRIPLE_DATA is None:

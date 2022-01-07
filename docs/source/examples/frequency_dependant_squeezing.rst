@@ -286,7 +286,7 @@ previous results using `minimize` in the `pre_step` event.
     # Optimise the NSR at the corner frequency
     model.fsig.f = 7.2
     # Run the optimisation a few times to reach a better level
-    for n in range(5):
+    for n in range(3):
         model.run("minimize(NSR, [FC1.T, FC2.phi, sFC.L])")
     # finally compute the NSR
     sol_fc2_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")

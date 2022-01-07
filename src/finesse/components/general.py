@@ -262,8 +262,17 @@ class Connector(ModelElement):
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
 
-    def __nodes_of(self, node_type):
-        return tuple([node for node in self.nodes.values() if node.type == node_type])
+    def __nodes_of(self, *node_types):
+        return tuple([node for node in self.nodes.values() if node.type in node_types])
+
+    @property
+    def borrows_nodes(self):
+        """Whether this element borrows node references from another.
+
+        When this is True the element may not create all of its own nodes and just link
+        into one that already exists and is owned by another element.
+        """
+        return self._borrows_nodes
 
     @property
     def optical_nodes(self):
@@ -274,20 +283,12 @@ class Connector(ModelElement):
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def mechanical_nodes(self):
-        """The mechanical nodes stored by the connector.
+    def signal_nodes(self):
+        """The signal nodes stored by the connector.
 
-        :getter: Returns a list of the stored mechanical nodes (read-only).
+        :getter: Returns a list of the stored signal nodes (read-only).
         """
-        return self.__nodes_of(NodeType.MECHANICAL)
-
-    @property
-    def electrical_nodes(self):
-        """The electrical nodes stored by the connector.
-
-        :getter: Returns a list of the stored electric nodes (read-only).
-        """
-        return self.__nodes_of(NodeType.ELECTRICAL)
+        return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
     def ports(self):
@@ -311,6 +312,17 @@ class Connector(ModelElement):
 
         The port is added to the component object directly to be referenced at a later
         time when the users is connecting components or definining couplings in a component.
+
+        Parameters
+        ----------
+        name : str
+            Name of the port
+        type : NodeType
+            Type of nodes this port holds
+
+        Returns
+        -------
+        Port object added
         """
         check_name(name)
 
@@ -329,6 +341,7 @@ class Connector(ModelElement):
         assert not hasattr(self, name)
         setattr(self, name, p)
         # self._freeze()
+        return p
 
     @property
     def _enabled_checks(self):
@@ -339,7 +352,9 @@ class Connector(ModelElement):
         return copy(self.__connections)
 
     @property
-    def all_optical_connections(self):
+    def all_internal_optical_connections(self):
+        """A dictionary of all the optical connections this element is making between
+        its nodes."""
         return {
             k: (self.nodes[v[0]], self.nodes[v[1]])
             for k, v in self.__connections.items()
@@ -350,8 +365,9 @@ class Connector(ModelElement):
         }
 
     @property
-    def all_connections(self):
-        """A dictionary of all the connections this element is making between nodes."""
+    def all_internal_connections(self):
+        """A dictionary of all the connections this element is making between its
+        nodes."""
         return {
             k: (self.nodes[v[0]], self.nodes[v[1]])
             for k, v in self.__connections.items()
@@ -444,7 +460,7 @@ class Connector(ModelElement):
             The type of interaction between the nodes if applicable.
 
         forced_name : str, optional
-            Can force the name of a connection. Used by spaces/wires/joints for
+            Can force the name of a connection. Used by spaces/wires for
             using the correct name as it doesn't own the node
 
         enabled_check : function, optional

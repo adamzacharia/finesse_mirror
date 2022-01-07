@@ -26,14 +26,13 @@ from .components import (
     FrequencyGenerator,
     Cavity,
     Wire,
-    Joint,
     Gauss,
 )
 from .components.general import InteractionType
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
-from .components.node import NodeType, OpticalNode
+from .components.node import NodeType, OpticalNode, Node, SignalNode
 from .components.trace_dependency import TraceDependency
 from . import detectors
 from .element import ModelElement
@@ -497,8 +496,8 @@ class Model:
 
     def to_component_network(self):
         """Generate an undirected graph containing components as the nodes of the graph
-        and connections (spaces, wires, joints) between component nodes as the edges of
-        the graph.
+        and connections (spaces, wires) between component nodes as the edges of the
+        graph.
 
         Returns
         -------
@@ -512,12 +511,12 @@ class Model:
         for component in self.components:
             cnetwork.add_node(component.name)
 
-        # Add spaces, wires and joints as edges.
+        # Add spaces, wires as edges.
         for u, v, data in self.network.edges(data=True):
             # Resolve the owning object.
             owner = data["owner"]()
 
-            if not isinstance(owner, (Space, Wire, Joint)):
+            if not isinstance(owner, (Space, Wire)):
                 continue
 
             # Resolve the connected objects.
@@ -538,11 +537,11 @@ class Model:
 
         return cnetwork
 
-    def __nodes_of(self, node_type):
+    def __nodes_of(self, *node_types):
         return [
             attr["weakref"]()
             for _, attr in self.__network.nodes(data=True)
-            if attr["weakref"]().type == node_type
+            if attr["weakref"]().type in node_types
         ]
 
     @property
@@ -554,20 +553,12 @@ class Model:
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def mechanical_nodes(self):
-        """The mechanical nodes stored in the model.
+    def signal_nodes(self):
+        """The signal nodes stored in the model.
 
-        :getter: Returns a list of all the mechanical nodes in the model (read-only).
+        :getter: Returns a list of all the signal nodes in the model (read-only).
         """
-        return self.__nodes_of(NodeType.MECHANICAL)
-
-    @property
-    def electrical_nodes(self):
-        """The electrical nodes stored in the model.
-
-        :getter: Returns a list of all the electrical nodes in the model (read-only).
-        """
-        return self.__nodes_of(NodeType.ELECTRICAL)
+        return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
     def gausses(self):
@@ -1517,13 +1508,11 @@ class Model:
                 self.network.remove_edges_from(
                     (
                         (n[0].full_name, n[1].full_name)
-                        for n in obj.all_connections.values()
+                        for n in obj.all_internal_connections.values()
                     )
                 )
                 # Remove any signal nodes too
-                self.network.remove_nodes_from(
-                    (n.full_name for n in obj.electrical_nodes)
-                )
+                self.network.remove_nodes_from((n.full_name for n in obj.signal_nodes))
 
                 if isinstance(obj, Space):
                     if isinstance(obj.p1.i.component, Surface):
@@ -1691,7 +1680,7 @@ class Model:
 
         obj._set_model(self)
 
-        if isinstance(obj, Space) or isinstance(obj, Wire) or isinstance(obj, Joint):
+        if isinstance(obj, Space):
             for node in obj.nodes.values():
                 self.__add_node_to_graph(node, obj)
 
@@ -1704,11 +1693,14 @@ class Model:
 
             # Need to re-calculate symbolic ABCD matrices for connected
             # surfaces now that refractive index symbols are different
-            if isinstance(obj, Space):
-                if isinstance(obj.p1.i.component, Surface):
-                    obj.p1.i.component._resymbolise_ABCDs()
-                if isinstance(obj.p2.o.component, Surface):
-                    obj.p2.o.component._resymbolise_ABCDs()
+            if isinstance(obj.p1.i.component, Surface):
+                obj.p1.i.component._resymbolise_ABCDs()
+            if isinstance(obj.p2.o.component, Surface):
+                obj.p2.o.component._resymbolise_ABCDs()
+
+        elif isinstance(obj, Wire):
+            # Wires only have one connection each
+            self.__add_connection_to_graph("WIRE", obj.nodeA, obj.nodeB, obj)
 
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
@@ -1892,6 +1884,7 @@ class Model:
             owner=weakref.ref(owner),
             length=1,
             coupling_type=owner.coupling_type(From, To),
+            internal=From is To,  # if edge is to the same element
         )
 
     @locked_when_built
@@ -2122,8 +2115,7 @@ class Model:
                 Mirror('HR')
             )
 
-        A pre-constructed :class:`.Space`, :class:`.Wire` or
-        :class:`.Joint` can also be used::
+        A pre-constructed :class:`.Space`, :class:`.Wire`:
 
             ifo.chain(
                 Laser('l1'),
@@ -2194,11 +2186,7 @@ class Model:
             was_prev_connector = True
 
         for i, item in enumerate(args):
-            if (
-                isinstance(item, Space)
-                or isinstance(item, Wire)
-                or isinstance(item, Joint)
-            ):
+            if isinstance(item, Space) or isinstance(item, Wire):
                 connections.append({"connector": item})
                 was_prev_connector = False
             elif isinstance(item, Connector):
@@ -2254,7 +2242,7 @@ class Model:
             return connectors[1:]
 
     @locked_when_built
-    def link(self, *args):
+    def link(self, *args, verbose=False):
         def grab_between(predicate, args):
             """Yields a pair of objects with any objects matching the predicate in
             between."""
@@ -2263,7 +2251,10 @@ class Model:
 
             for x in args:
                 if type(x) is str:
-                    x = self.elements[x]
+                    try:
+                        x = self.get_element(x)
+                    except KeyError:
+                        x = self.get(x)
 
                 if predicate(x):
                     items.append(x)
@@ -2275,12 +2266,51 @@ class Model:
                     items.pop(0)
                     between.clear()
 
-        items = grab_between(lambda x: isinstance(x, (ModelElement, Port)), args)
-        for ports, details in items:
-            self.connect(*ports, *details)
+        def get_component(obj):
+            if isinstance(obj, ModelElement):
+                return obj
+            else:
+                return obj.component
+
+        items = grab_between(lambda x: isinstance(x, (ModelElement, Port, Node)), args)
+        for objs, details in items:
+            comps = [get_component(_) for _ in objs]
+            if all(comps[0] is _ for _ in comps):
+                if verbose:
+                    print(
+                        f"{objs[0]!r} and {objs[1]!r} are of the same element so skipping this connection"
+                    )
+            else:
+                self.connect(*objs, *details, verbose=verbose)
+
+    def get_elements_connected_to(self, element):
+        """Returns a set of elements that `element` is connected to.
+
+        Parameters
+        ----------
+        element : str or :class:.`Element`
+            Element to query connections of
+        """
+        element = self.get_element(element)
+        edges = []
+        for node in element.nodes:
+            for edge in self.network.in_edges(node, data=True):
+                if edge[2]["owner"]() is not element:
+                    edges.append(edge)
+            for edge in self.network.out_edges(node, data=True):
+                if edge[2]["owner"]() is not element:
+                    edges.append(edge)
+
+        # spaces and wires connecting this element to something
+        connected_to = set()
+        for _ in edges:
+            connected_to.add(_[2]["owner"]())
+        return connected_to
 
     @locked_when_built
-    def connect(self, A, B, L=0, nr=1, *, delay=None, name=None, connector=None):
+    def connect(
+        self, A, B, L=0, nr=1, *, delay=None, name=None, verbose=False, connector=None
+    ):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
 
@@ -2288,17 +2318,17 @@ class Model:
         will loop through the ports and use the first one in `.ports` that is
         currently unconnected.
 
+        As `connect` will try to be somewhat smart in guessing what the user is
+        trying to connect, use `verbose=True` to print what is actually
+        getting connected.
+
         Parameters
         ----------
         A : :class:`.Connector` or :class:`.Port`
-            Index of `compA` port to connect from.
+            Component to connect
 
         B : :class:`.Connector` or :class:`.Port`
-            Second component to connect (target).
-
-        name : str, optional
-            Name of newly created :class:`.Space` or :class:`.Wire`
-            instance.
+            Other component to connect
 
         L : float, optional
             Length of newly created :class:`.Space` or :class:`.Wire`
@@ -2308,12 +2338,14 @@ class Model:
         nr : float, optional
             Index of refraction of newly created :class:`.Space`.
 
-        connector : :class:`.Space` or :class:`.Wire`, optional
-            Existing component to use for connection. If this is None, a
-            connecting :class:`.Space` or :class:`.Wire` will be created.
-
         delay : float, optional
-            Delay time for Wires,
+            Delay time for electrical connections.
+
+        name : str, optional
+            Name of newly created :class:`.Space` or :class:`.Wire` instance.
+
+        verbose : bool, optional
+            When True, the actual connections being made will be printed.
 
         Raises
         ------
@@ -2323,10 +2355,12 @@ class Model:
             `portB` are already connected or either of `portA` or
             `portB` are not valid options at the specified component(s).
         """
-        if self.__lock_model_change:
-            raise FinesseException("Model is locked and cannot be added or removed to.")
-
         ports = [None, None]
+
+        if isinstance(A, str):
+            A = self.get(A)
+        if isinstance(B, str):
+            B = self.get(B)
 
         for item in [A, B]:
             # Check if these have been added to a model, if not add to this
@@ -2341,37 +2375,64 @@ class Model:
                 else:
                     self.add(item)
 
-        get_input_port = (
-            lambda ports: ports[0]
-            if ports[0].nodes[0].direction == NodeDirection.INPUT
-            else ports[1]
-        )
-        get_output_port = (
-            lambda ports: ports[1]
-            if ports[0].nodes[0].direction == NodeDirection.INPUT
-            else ports[0]
-        )
-        is_electronic_component = lambda obj: all(
-            p.type == NodeType.ELECTRICAL for p in obj.ports
-        )
+        def signal_ports(obj):
+            return tuple(
+                p
+                for p in obj.ports
+                if p.type in (NodeType.MECHANICAL, NodeType.ELECTRICAL)
+            )
+
+        def get_input_port(ports):
+            if ports[0].nodes[0].direction == NodeDirection.INPUT:
+                rtn = ports[0]
+            else:
+                rtn = ports[1]
+            if verbose:
+                print(f"Selecting input port {rtn!r} from {ports}")
+            return rtn
+
+        def get_output_port(ports):
+            if ports[0].nodes[0].direction == NodeDirection.INPUT:
+                rtn = ports[1]
+            else:
+                rtn = ports[0]
+            if verbose:
+                print(f"Selecting output port {rtn!r} from {ports}")
+            return rtn
+
+        def is_electronic_component(obj):
+            return all(p.type == NodeType.ELECTRICAL for p in obj.ports)
 
         def get_next_optical_port(obj):
+            rtn = None
             for p in obj.ports:
-                if not p.is_connected:
-                    return p
-            raise Exception("No unconnected ports left at {}".format(obj.name))
+                if not p.is_connected and p.type == NodeType.OPTICAL:
+                    rtn = p
+                    break
+            if rtn is None:
+                raise FinesseException(
+                    f"No unconnected optcial ports left at {obj.name} to automatically choose from. Please specify an electrical or mechanical one if that was your aim."
+                )
+            if verbose:
+                print(f"Selecting port {rtn!r} for {obj!r}")
+            return p
 
         # Aim here is to try and be smart and accept some more user friendly
         # inputs rather than always specifying the port name.
-        for i, obj in enumerate([A, B]):
+        for i, obj in enumerate((A, B)):
             if isinstance(obj, Port):  # User gave us a port so just use that
+                ports[i] = obj
+            elif isinstance(obj, SignalNode):
                 ports[i] = obj
             elif isinstance(obj, ModelElement):
                 Np = len(obj.ports)
                 if Np == 1:
+                    # just select the first port as that's our only option
                     ports[i] = obj.ports[0]
                 elif Np > 1:
+                    # multiple ports! So which one to choose?
                     if i == 0:
+                        # If we are the first argument...
                         if is_electronic_component(obj):
                             if Np == 2:
                                 # if the first component is a two port electronics
@@ -2379,60 +2440,78 @@ class Model:
                                 ports[i] = get_output_port(obj.ports)
                             else:
                                 raise Exception(
-                                    f"Must specify a port when connecting {A} as it has more than 1 port."
+                                    f"Must specify a port when connecting {A!r} as it has more than 1 port."
                                 )
                         else:
                             ports[i] = get_next_optical_port(obj)
                     else:
+                        # From the A object try and guess what to look for
+                        # on the second B object.
                         ptype = ports[0].type
 
                         if ptype == NodeType.OPTICAL:
                             # connecting from an optical port, so find the frst optical
                             # port that isn't connected to anything else
                             ports[i] = get_next_optical_port(obj)
-                        elif ptype == NodeType.ELECTRICAL:
+                        else:  # must be elec or mech signal node
                             # connecting from an elec port, now find an input port
-                            ports[i] = get_input_port(obj.ports)
+                            sig_ports = signal_ports(obj)
+                            Nsp = len(sig_ports)
+                            if Nsp == 1:  # just select the only option we have
+                                ports[i] = sig_ports[0]
+                            elif Nsp == 2:
+                                ports[i] = get_input_port(sig_ports)
+                            else:
+                                raise FinesseException(
+                                    f"Too many signal ports to choose from at {obj!r} to automatically choose from. Specify one of {sig_ports}"
+                                )
                 else:
                     raise Exception("Model element {} has no ports".format(obj.name))
+            elif isinstance(obj, OpticalNode):
+                raise FinesseException(
+                    f"Optical node {obj!r} cannot be explicitly connected to. Use its port instead `{obj.port.full_name}`."
+                )
             else:
-                raise Exception(
-                    "Don't know how to handle object of type {}".format(obj.__class__)
-                )
-
-        if ports[0]._model is not ports[1]._model:
-            raise Exception("Port are connected to different models")
-
-        if ports[0].type != ports[1].type:
-            raise Exception(
-                f"Ports {ports[0]} and {ports[1]} are not of the same type, {ports[0].type} cannot connect to {ports[1].type}"
-            )
-
-        for p in ports:
-            if p.is_connected and p.type != NodeType.ELECTRICAL:
-                raise Exception(
-                    f"Port {p} has already been connected to something else"
-                )
+                raise FinesseException(f"Input {obj!r} cannot be connected")
 
         if connector is None:
-            if ports[0].type == NodeType.OPTICAL:
-                if delay is not None:
-                    raise Exception("Can't set delay for an optical space")
-                connector = Space(name, *ports, L=L, nr=nr, auto_generated=True)
-            elif ports[0].type == NodeType.ELECTRICAL:
-                if nr != 1:
-                    raise Exception(
-                        "Can't set refractive index for an electronic connection"
+            try:
+                if all(p.type == NodeType.OPTICAL for p in ports):
+                    if delay is not None:
+                        raise Exception("Can't set delay for an optical space")
+                    connector = Space(name, *ports, L=L, nr=nr)
+                elif all(isinstance(p, SignalNode) for p in ports):
+                    # User specified signal nodes so just wire them up directly
+                    connector = Wire(
+                        name, *ports, delay=(delay if delay is None else L)
                     )
-                if delay is None:
-                    delay = L
-                connector = Wire(name, *ports, delay=delay)
-            elif ports[0].type == NodeType.MECHANICAL:
-                connector = Joint(name, *ports)
+                elif (
+                    ports[0].type == NodeType.ELECTRICAL
+                    or ports[0].type == NodeType.MECHANICAL
+                ):
+                    if nr != 1:
+                        raise Exception(
+                            "Can't set refractive index for an electronic connection"
+                        )
+                    if delay is None:
+                        delay = L
+                    connector = Wire(name, *ports, delay=delay)
+                else:
+                    raise FinesseException(
+                        f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
+                    )
+            except Exception as ex:
+                raise FinesseException(
+                    f"Whilst trying to connect {ports[0]!r} to {ports[1]!r}, the following exception occurred:\n{ex}"
+                )
         else:
             connector.connect(*ports)
 
         self.add(connector)
+
+    @locked_when_built
+    def disconnect(self, A, B):
+        """Disconnects two elements `A` and `B`."""
 
     def get_network(self, network_type="full"):
         """Get specified network.
@@ -2683,7 +2762,7 @@ class Model:
         """
         return filter(lambda x: isinstance(x, element_type), self.elements.values())
 
-    def get_active_elec_mech_nodes(self):
+    def get_active_signal_nodes(self):
         """Returns the electrical and mechanical nodes that are active in a model, i.e.
         ones that need to be solved for because:
 
@@ -2703,24 +2782,32 @@ class Model:
         -------
         tuple of nodes
         """
-        import itertools
 
-        active = []
-        for node in itertools.chain(self.mechanical_nodes, self.electrical_nodes):
-            iedges = self.network.in_edges(node.full_name)
-            oedges = self.network.out_edges(node.full_name)
-            # For a node to be potentially active it needs to have
-            # both input and output edges
-            is_active = len(iedges) > 0 and len(oedges) > 0
-            # or it can be some signal gen input
-            is_active |= node.has_signal_injection
+        active = set()
+        for node in self.signal_nodes:
+            # can be some signal gen input
             # or this node might be used as some output
-            is_active |= len(node.used_in_detector_output) > 0
-            # if this node has an optical input and an output edge
-            # TODO ddb
-            # is_active |= iedges
+            is_active = (
+                node.has_signal_injection or len(node.used_in_detector_output) > 0
+            )
+            if not is_active:
+                full_name = node.full_name
+                # For a node to be potentially active it needs to have
+                # both input and output edges. If not then there will
+                # not be any information flowinging through it, as we're
+                # not injecting, etc. into it either
+                is_active |= (
+                    self.network.in_degree(full_name) > 0
+                    and self.network.out_degree(full_name) > 0
+                )
             if is_active:
-                active.append(node)
+                active.add(node)
+        # add nodes that wires will need
+        if hasattr(self, "wires"):
+            for w in self.wires:
+                active.add(w.nodeA)
+                active.add(w.nodeB)
+
         return tuple(active)
 
     def __pre_build_checks(self):

@@ -61,18 +61,18 @@ cdef class MatrixSystemSolver:
                 str name,
                 list nodes,
                 FrequencyContainer optical_frequencies,
-                dict mechanical_frequencies,
-                dict electrical_frequencies,
+                dict signal_frequencies,
                 int num_optical_homs,
                 bint is_signal_matrix,
                 bint forced_refill,
+                dict node_map
     ):
         if is_signal_matrix:
-            if (mechanical_frequencies is None or electrical_frequencies is None):
-                raise Exception("Mechanical and electrical frequency containers not provided")
+            if signal_frequencies is None:
+                raise Exception("Signal frequency containers not provided")
         else:
-            if mechanical_frequencies is not None or electrical_frequencies is not None:
-                raise Exception("Mechanical and electrical frequency containers incorrectly provided for carrier simulation")
+            if signal_frequencies is not None:
+                raise Exception("Signal frequency container incorrectly provided for carrier simulation")
         assert(num_optical_homs >= 1)
 
         self.is_signal_matrix = is_signal_matrix
@@ -83,8 +83,7 @@ cdef class MatrixSystemSolver:
         self.out_view = None
         self.nhoms = num_optical_homs
         self.optical_frequencies = optical_frequencies
-        self.mechanical_frequencies = mechanical_frequencies
-        self.electrical_frequencies = electrical_frequencies
+        self.signal_frequencies = signal_frequencies
 
         if is_signal_matrix:
             # Get the unique FrequencyContainer objects for filling the info of.
@@ -92,10 +91,7 @@ cdef class MatrixSystemSolver:
             # frequency containers are actually unique, but this mostly just stops
             # there being 100s of fsig containers from each node
             # TODO - optimise this away from a tuple
-            self.unique_elec_mech_fcnts = tuple(
-                set(mechanical_frequencies.values()) |
-                set(electrical_frequencies.values())
-            )
+            self.unique_elec_mech_fcnts = tuple(set(signal_frequencies.values()))
             self.noise_sources = dict()
             self._noise_matrices = dict()
 
@@ -106,7 +102,7 @@ cdef class MatrixSystemSolver:
                 self.any_frequencies_changing = True
                 break
 
-        self.setup_nodes(nodes)
+        self.setup_nodes(nodes, node_map)
 
     def __dealloc__(self):
         if self._c_node_info != NULL:
@@ -133,12 +129,12 @@ cdef class MatrixSystemSolver:
             # Higher order mechanical modes at a particular frequency. This should probably
             # be kept as 1 mode per frequency, additional mechanical degrees of freedom should
             # be defined as a separate node in a port.
-            ficnt = <FrequencyContainer>(self.mechanical_frequencies[node])
+            ficnt = <FrequencyContainer>(self.signal_frequencies[node])
             Ns[0] = 1
             Nf[0] = ficnt.size
             fptr[0] = &(ficnt.frequency_info[0])
         elif node.type is NodeType.ELECTRICAL:
-            ficnt = <FrequencyContainer>(self.electrical_frequencies[node])
+            ficnt = <FrequencyContainer>(self.signal_frequencies[node])
             Ns[0] = 1 # no higher order modes of electronics as far as I'm aware...
             Nf[0] = ficnt.size
             fptr[0] = &(ficnt.frequency_info[0])
@@ -149,22 +145,22 @@ cdef class MatrixSystemSolver:
         if node.type == NodeType.OPTICAL:
             return self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
-            return self.mechanical_frequencies[node].frequencies
+            return self.signal_frequencies[node].frequencies
         elif node.type == NodeType.ELECTRICAL:
-            return self.electrical_frequencies[node].frequencies
+            return self.signal_frequencies[node].frequencies
         else:
             raise ValueError()
 
-    cpdef setup_nodes(self, list nodes):
+    cpdef setup_nodes(self, list all_nodes, dict node_map):
         cdef:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
             NodeInfoEntry *info
             frequency_info_t *finfo_ptr = NULL
             FrequencyContainer ficnt
 
-        self.nodes = {n.full_name : n for n in nodes}
-        self.nodes_idx = {n.full_name : i for i, n in enumerate(nodes)}
+        self.nodes = {n.full_name : n for n in all_nodes}
         self.num_nodes = len(self.nodes)
+        self.node_map = {a.full_name: b.full_name for a, b, in node_map.items()}
 
         self._c_node_info = <NodeInfoEntry*> calloc(self.num_nodes, sizeof(NodeInfoEntry))
         if not self._c_node_info:
@@ -173,11 +169,18 @@ cdef class MatrixSystemSolver:
         Nhom = self.nhoms
         s_rhs_idx = 0 # total number of states in the matrix so far
         s_f_idx = 0 # Number of frequency submatrices so far
+        i = 0
+        self.nodes_idx = {}
 
-        for i, n in enumerate(self.nodes.values()):
+        for n in self.nodes.values():
+            if n in node_map:
+                continue
             self.get_node_matrix_params(n, &Neq, &Nsm, &finfo_ptr)
             info = &self._c_node_info[i]
-            info.index = i
+
+            info.index = self.nodes_idx[n.full_name] = i
+            i += 1
+
             info.rhs_index = s_rhs_idx
             info.freq_index = s_f_idx
             info.nfreqs = Nsm
@@ -186,6 +189,9 @@ cdef class MatrixSystemSolver:
 
             s_rhs_idx += Neq * Nsm  # Track how many equations we are going through
             s_f_idx   += Nsm        # keep track of how many frequencies*nodes
+
+        for n, a in node_map.items():
+            self.nodes_idx[n.full_name] = self.nodes_idx[a.full_name]
 
     @contextlib.contextmanager
     def component_edge_fill(self, comp, edgestr, f1, f2, conjugate = False):
@@ -258,6 +264,8 @@ cdef class MatrixSystemSolver:
 
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
+            if n in self.node_map:
+                continue # node is being mapped so doesn't have any equations in matrix
             node_inf = self._c_node_info[node_info_idx]
             Nsm = node_inf.nfreqs
             Neq = node_inf.nhoms
@@ -402,8 +410,8 @@ cdef class MatrixSystemSolver:
 
                         iodx = []  # submatrix indices
                         tags = []  # descriptive naming tags for submatrix key
-                        key_name = re.sub(r"^[^.]*\.", "", name)
-                        key_name = re.sub(r">[^.]*\.", ">", key_name)
+                        #key_name = re.sub(r"^[^.]*\.", "", name)
+                        #key_name = re.sub(r">[^.]*\.", ">", key_name)
                         key = [id_owner, idx_connection]
 
                         # Get simulation unique indices for submatrix
@@ -498,6 +506,8 @@ cdef class MatrixSystemSolver:
 
             # Add in the diagonal elements of the matrices
             for n, node_info_idx in self.nodes_idx.items():
+                if n in self.node_map:
+                    continue # node is being mapped so doesn't have any equations in matrix
                 node_inf = self._c_node_info[node_info_idx]
                 Nsm = node_inf.nfreqs
                 Neq = node_inf.nhoms
@@ -896,11 +906,11 @@ cdef class MatrixSystemSolver:
         elif node.type == NodeType.MECHANICAL:
             if not self.is_signal_matrix:
                 return None
-            frequencies = self.mechanical_frequencies[node].frequencies
+            frequencies = self.signal_frequencies[node].frequencies
         elif node.type == NodeType.ELECTRICAL:
             if not self.is_signal_matrix:
                 return None
-            frequencies = self.electrical_frequencies[node].frequencies
+            frequencies = self.signal_frequencies[node].frequencies
 
         if isinstance(frequency, Symbol):
             if frequency.is_changing:
@@ -970,13 +980,13 @@ cdef class CarrierSignalMatrixSimulation:
         onodes = self.model.optical_nodes
 
         if self.do_matrix_solving:
-            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, None, self.model_settings.num_HOMs, False, self.model.force_refill)
+            self.carrier = KLUMatrixSystemSolver("carrier", onodes, cf, None, self.model_settings.num_HOMs, False, self.model.force_refill, {})
 
             if self.compute_signals:
                 nodes = onodes.copy()
-                nodes.extend(self.model.get_active_elec_mech_nodes())
-                sf, mf, ef = self.generate_signal_frequencies(nodes, cf)
-                self.signal = KLUMatrixSystemSolver("signal", nodes, sf, mf, ef, self.model_settings.num_HOMs, True, self.model.force_refill)
+                nodes.extend(self.model.get_active_signal_nodes())
+                osf, sf, = self.generate_signal_frequencies(nodes, cf)
+                self.signal = KLUMatrixSystemSolver("signal", nodes, osf, sf, self.model_settings.num_HOMs, True, self.model.force_refill, {})
                 self.initialise_noise_matrices()
 
         self.initialise_trace_forest(onodes)
@@ -1713,33 +1723,31 @@ cdef class CarrierSignalMatrixSimulation:
         """Generates the optical, mechanical, and electrical frequencies that should be
         modelled by the signal simulation.
         """
-        signal_frequencies = [] # All optical frequencies are present at all nodes
+        optical_frequencies = [] # All optical frequencies are present at all nodes
         # elec and mech can have different frequencies on a per node basis
-        mechanical_frequencies = {}
-        electrical_frequencies = {}
+        signal_frequencies = {}
 
         for i, f in enumerate(carrier_optical_frequencies.frequencies):
             fp = f.f + self.model.fsig.f.ref
             fm = f.f - self.model.fsig.f.ref
-            signal_frequencies.append(
+            optical_frequencies.append(
                 Frequency(str(fp.eval(keep_changing_symbols=True)),
                             self, fp, index=2*i, audio_order=1,
                             audio=True, audio_carrier_index=i)
             )
-            signal_frequencies.append(
+            optical_frequencies.append(
                 Frequency(str(fm.eval(keep_changing_symbols=True)),
                             self, fm, index=2*i+1, audio_order=-1,
                             audio=True, audio_carrier_index=i)
             )
 
-        fcnt = FrequencyContainer(signal_frequencies, carrier_cnt=carrier_optical_frequencies)
+        fcnt = FrequencyContainer(optical_frequencies, carrier_cnt=carrier_optical_frequencies)
 
         # Audio matrix frequencies are more complicated as they can have multiple frequencies
         # in mechanical and electrical, on a per-node basis...
         fsig = FrequencyContainer(
             (Frequency("fsig", self, self.model.fsig.f.ref, index=0), )
         )
-
 
         for node in nodes:
             if node.type == NodeType.OPTICAL:
@@ -1756,7 +1764,7 @@ cdef class CarrierSignalMatrixSimulation:
                 if len(freqs) == 1 and freqs[0] == self.model.fsig.f.ref:
                     # Most components will just use a single fsig so reuse same object
                     # for efficient filling later
-                    mechanical_frequencies[node] = fsig
+                    signal_frequencies[node] = fsig
                 else:
                     for i, sym in enumerate(node.frequencies):
                         fs.append(
@@ -1767,17 +1775,17 @@ cdef class CarrierSignalMatrixSimulation:
                                 index=i,
                             )
                         )
-                    mechanical_frequencies[node] = FrequencyContainer(tuple(fs))
+                    signal_frequencies[node] = FrequencyContainer(tuple(fs))
 
             #-----------------------------------------------------------------------------------
             # Electrical frequencies
             #-----------------------------------------------------------------------------------
             elif node.type == NodeType.ELECTRICAL:
-                electrical_frequencies[node] = fsig
+                signal_frequencies[node] = fsig
             else:
                 raise ValueError("Unexpected")
 
-        return fcnt, mechanical_frequencies, electrical_frequencies
+        return fcnt, signal_frequencies
 
     cpdef initialise_workspaces(self):
         cdef ConnectorMatrixSimulationInfo info
