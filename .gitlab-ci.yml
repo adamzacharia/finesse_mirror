@@ -133,7 +133,7 @@ test/debian/3.8:
   script:
     - pytest tests
   artifacts:
-    when: on_failure
+    when: always
     paths:
       - debug
 
@@ -149,7 +149,7 @@ test/debian/3.10:
   script:
     - pytest tests
   artifacts:
-    when: on_failure
+    when: always
     paths:
       - debug
 
