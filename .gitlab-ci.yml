@@ -132,10 +132,10 @@ test/debian/3.8:
     - pip3 install -f wheelhouse finesse
   script:
     - pytest tests
-  artifacts:
-    when: always
-    paths:
-      - debug
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
 
 test/debian/3.10:
   stage: test
@@ -148,10 +148,10 @@ test/debian/3.10:
     - pip3 install -f wheelhouse finesse
   script:
     - pytest tests
-  artifacts:
-    when: always
-    paths:
-      - debug
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
 
 # Test on OSX on x86 arch.
 # The Python version used here should match that of build/macosx/conda.
@@ -176,10 +176,10 @@ test/macosx/conda:
     - pip install -f wheelhouse finesse
   script:
     - pytest tests
-  artifacts:
-    when: always
-    paths:
-      - debug
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See
@@ -207,8 +207,8 @@ test/coverage:
     reports:
       # Displays coverage in MR diffs.
       cobertura: coverage.xml
-    paths:
-      - debug
+    # paths:
+    #   - debug
 
 ##############
 # Docs stage #
