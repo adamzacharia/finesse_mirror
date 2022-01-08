@@ -37,7 +37,8 @@ def test_angular_spring_phi_dependence():
     model.m1.phi = 90
     model.m2.phi = 90
     out2 = model.run()
-    finesse.save(out2, "debug/test_angular_spring_phi_dependence.pkl")
+    finesse.save(out1, "debug/test_angular_spring_phi_dependence_1.pkl")
+    finesse.save(out2, "debug/test_angular_spring_phi_dependence_2.pkl")
     # if this isn't true then the signal sidebands are not
     # picking up the correct tuning phase
     assert all(abs(out1["y1"] - out2["y1"]) / abs(out1["y1"]) < 1e-11)
