@@ -132,6 +132,10 @@ test/debian/3.8:
     - pip3 install -f wheelhouse finesse
   script:
     - pytest tests
+  artifacts:
+    when: on_failure
+    paths:
+      - debug
 
 test/debian/3.10:
   stage: test
@@ -144,6 +148,10 @@ test/debian/3.10:
     - pip3 install -f wheelhouse finesse
   script:
     - pytest tests
+  artifacts:
+    when: on_failure
+    paths:
+      - debug
 
 # Test on OSX on x86 arch.
 # The Python version used here should match that of build/macosx/conda.
