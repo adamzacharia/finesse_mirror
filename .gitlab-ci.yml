@@ -199,9 +199,12 @@ test/coverage:
     - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
   coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
   artifacts:
+    when: always
     reports:
       # Displays coverage in MR diffs.
       cobertura: coverage.xml
+    paths:
+      - debug
 
 ##############
 # Docs stage #
