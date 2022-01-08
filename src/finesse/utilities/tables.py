@@ -275,11 +275,79 @@ class BaseTable:
                 csv += "\n"
         return csv
 
-    # def generate_latex(self):
-    # latex = r"\begin{table}\n\begin{tabular{"
-    # for j in range(self.table.shape[0]):
-    # latex += "|"
-    # if
+    def escape_latex(self, text):
+        latex_special = {
+            "&": r"\&",
+            "%": r"\%",
+            "$": r"\$",
+            "#": r"\#",
+            "_": r"\_",
+            "{": r"\{",
+            "}": r"\}",
+            "~": r"\textasciitilde",
+            "^": r"\textasciicircum",
+            "\\": r"\textbackslash",
+        }
+        return "".join(map(lambda c: latex_special.get(c, c), text))
+
+    def make_latex_str(self, row, column):
+        text = self.escape_latex(self.table[row, column])
+        if not np.any(self.color[row, column] < 0):
+            text = (
+                r"\textcolor{colorredgreenblue}{TEXT}".replace(
+                    "red", "{:03.0f}".format(self.color[row, column][0])
+                )
+                .replace("green", "{:03.0f}".format(self.color[row, column][1]))
+                .replace("blue", "{:03.0f}".format(self.color[row, column][2]))
+                .replace("TEXT", text)
+            )
+        if self.alignment[row, column] != self.alignment[0, column]:
+            if self.alignment[row, column] == "left":
+                align = r"\multicolumn{1}{|l|}{text}"
+            elif self.alignment[row, column] == "right":
+                align = r"\multicolumn{1}{|r|}{text}"
+            elif self.alignment[row, column] == "center":
+                align = r"\multicolumn{1}{|c|}{text}"
+            text = align.replace("text", text)
+        return text
+
+    def make_latex_colors(self):
+        colors = np.concatenate((self.color, self.backgroundcolor))
+        colors = np.unique(colors.reshape(-1, colors.shape[-1]), axis=0)
+        define = "\\definecolor{colorredgreenblue}{RGB}{red, green, blue}\n"
+        text = ""
+        for color in colors:
+            if not np.any(color < 0):
+                text += (
+                    define.replace("red", "{:03.0f}".format(color[0]))
+                    .replace("green", "{:03.0f}".format(color[1]))
+                    .replace("blue", "{:03.0f}".format(color[2]))
+                )
+        return text
+
+    def generate_latex(self):
+        latex = "\\begin{table}\n"
+        latex += self.make_latex_colors()
+        latex += "\\begin{tabular}{"
+        for j in range(self.table.shape[0]):
+            latex += "|"
+            if self.alignment[0, j] == "left":
+                latex += "l"
+            elif self.alignment[0, j] == "right":
+                latex += "r"
+            elif self.alignment[0, j] == "center":
+                latex += "c"
+        latex += "|}\n"
+        for i in range(self.table.shape[0]):
+            latex += "\\hline\n"
+            latex += self.make_latex_str(i, 0)
+            for j in range(1, self.table.shape[1]):
+                latex += " & "
+                latex += self.make_latex_str(i, j)
+            latex += "\\\\\n"
+        latex += "\\hline\n"
+        latex += "\\end{tabular}\n\\end{table}"
+        return latex
 
     def print(self):
         """Show the table.
