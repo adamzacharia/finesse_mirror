@@ -39,5 +39,5 @@ def test_angular_spring_phi_dependence():
     out2 = model.run()
     # if this isn't true then the signal sidebands are not
     # picking up the correct tuning phase
-    assert all(abs(out1["y1"] - out2["y1"]) / abs(out1["y1"]) < 1e-11)
-    assert all((abs(out1["y2"] - out2["y2"]) / abs(out1["y2"])) < 1e-11)
+    assert all(abs(out1["y1"] - out2["y1"]) / abs(out1["y1"]) < 1e-10)
+    assert all((abs(out1["y2"] - out2["y2"]) / abs(out1["y2"])) < 1e-10)
