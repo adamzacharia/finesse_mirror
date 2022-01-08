@@ -19,12 +19,24 @@ class BaseTable:
     ----------
     table : array or list
         A two dimensional array or list-of-lists containing strings.
+    headerrow : bool, default=True
+        Whether the first row is a header.
+    headercolumns : bool, default=True
+        Whether the first column is a header.
     color : array, optional
         An array with shape `table.shape + (3,)` of type int containing RGB
         color data to control the textcolor. If any value in a RGB triple is
         negative, no color will be applied to the corresponding cell.
     backgroundcolor : array, optional
         An array to set the backgroundcolors of the cells, works like `color`.
+    alignment : array, optional
+        An array with on of ("left", "center", "right) for each cell.
+
+    Notes
+    -----
+    Instead of arrays, color, backgroundcolor and alignment can be given only
+    one option per row, column or total. This will be expanded for the whole
+    table.
     """
 
     def __init__(
@@ -34,12 +46,45 @@ class BaseTable:
         headercolumn=True,
         color=None,
         backgroundcolor=None,
+        alignment="left",
     ):
         self.table = np.array(table, dtype=object)
         self.headerrow = headerrow
         self.headercolumn = headercolumn
-        self.color = color
-        self.backgroundcolor = backgroundcolor
+        self.color = self.make_option_array(color)
+        self.backgroundcolor = self.make_option_array(backgroundcolor)
+        self.alignment = self.make_option_array(alignment)
+
+    def make_option_array(self, option, dtype=object):
+        isarray = False
+        if isinstance(option, np.ndarray):
+            a = option
+            isarray = True
+        else:
+            try:
+                a = np.array(option, dtype=dtype)
+            except Exception:
+                pass
+            else:
+                isarray = True
+        if isarray:
+            if a.shape[:2] == self.table.shape:
+                return a
+            elif a.shape[:2] == (1, self.table.shape[1]):
+                # expand to all rows
+                return np.array(
+                    [a[0, :] for i in range(self.table.shape[0])], dtype=dtype
+                )
+            elif a.shape[:2] == (self.table.shape[0], 1):
+                # expand to all columns
+                return np.array(
+                    [
+                        [a[i, :]] * self.table.shape[1]
+                        for i in range(self.table.shape[0])
+                    ],
+                    dtype=dtype,
+                )
+        return np.full(self.table.shape, option, dtype=dtype)
 
     def get_max_column_width(self, j):
         """Determine the maximum width of an entry in this column."""
@@ -86,7 +131,9 @@ class BaseTable:
         if align == "left":
             return text + (diff * " ")
         if align == "center":
-            return (np.floor(diff) * " ") + text + (np.ceil(diff) * " ")
+            return (
+                (int(np.floor(diff / 2)) * " ") + text + (int(np.ceil(diff / 2)) * " ")
+            )
         raise ValueError(
             "invalid alignment: must be 'right', 'left' or 'center', not '"
             + repr(align)
@@ -99,7 +146,7 @@ class BaseTable:
         if self.table.shape[1] > 1:
             width = self.get_max_column_width(0)
             row += self.apply_ansi_colors(
-                self.expand_string(self.table[i, 0], width),
+                self.expand_string(self.table[i, 0], width, self.alignment[i, 0]),
                 self.color[i, 0],
                 self.backgroundcolor[i, 0],
             )
@@ -110,14 +157,14 @@ class BaseTable:
         for j in range(1, self.table.shape[1] - 1):
             width = self.get_max_column_width(j)
             row += self.apply_ansi_colors(
-                self.expand_string(self.table[i, j], width),
+                self.expand_string(self.table[i, j], width, self.alignment[i, j]),
                 self.color[i, j],
                 self.backgroundcolor[i, j],
             )
             row += division
         width = self.get_max_column_width(-1)
         row += self.apply_ansi_colors(
-            self.expand_string(self.table[i, -1], width),
+            self.expand_string(self.table[i, -1], width, self.alignment[i, -1]),
             self.color[i, -1],
             self.backgroundcolor[i, -1],
         )
@@ -198,6 +245,7 @@ class BaseTable:
             style["background-color"] = "#{:02x}{:02x}{:02x}".format(
                 *self.backgroundcolor[row, column]
             )
+        style["text-align"] = self.alignment[row, column]
         style_str = ""
         for key in style.keys():
             style_str += key + ":" + style[key] + ";"
@@ -226,6 +274,12 @@ class BaseTable:
             if i + 1 < self.table.shape[0]:
                 csv += "\n"
         return csv
+
+    # def generate_latex(self):
+    # latex = r"\begin{table}\n\begin{tabular{"
+    # for j in range(self.table.shape[0]):
+    # latex += "|"
+    # if
 
     def print(self):
         """Show the table.
@@ -295,12 +349,6 @@ class NumberTable(BaseTable):
             self.number_format = str
         elif isinstance(number_format, str):
             self.number_format = lambda x: number_format.format(x)
-            # self.number_format = lambda x: np.array(
-            # [
-            # [number_format.format(x[i, j]) for i in range(x.shape[0])]
-            # for j in range(x.shape[1])
-            # ]
-            # )
         else:
             self.number_format = number_format
 
@@ -336,21 +384,37 @@ class NumberTable(BaseTable):
                     rownames[i], i + self.headerrow, 0
                 )
 
-        self.make_colors(table, colorfunc, backgroundcolorfunc, norm)
+        self.color, self.backgroundcolor = self.make_colors(
+            table, colorfunc, backgroundcolorfunc, norm
+        )
+
+        self.alignment = np.full(
+            (
+                self.table.shape[0] + self.headerrow,
+                self.table.shape[1] + self.headercolumn,
+            ),
+            "right",
+            dtype=object,
+        )
+        if self.headerrow:
+            self.alignment[0, :] = "center"
+        if self.headercolumn:
+            self.alignment[:, 0] = "center"
 
     def make_colors(self, table, colorfunc, backgroundcolorfunc, norm):
         if norm is None:
             norm = lambda x: x
-        self.color = np.full(self.table.shape + (4,), -1, dtype=int)
+        color = np.full(self.table.shape + (4,), -1, dtype=int)
         if colorfunc is not None:
-            self.color[self.headerrow :, self.headercolumn :] = np.round(
+            color[self.headerrow :, self.headercolumn :] = np.round(
                 255 * colorfunc(norm(table)), 0
             )
-        self.backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
+        backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
         if backgroundcolorfunc is not None:
-            self.backgroundcolor[self.headerrow :, self.headercolumn :] = np.round(
+            backgroundcolor[self.headerrow :, self.headercolumn :] = np.round(
                 255 * backgroundcolorfunc(norm(table)), 0
             )
+        return color, backgroundcolor
 
     def make_string(self, obj, row, col):
         if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
