@@ -176,6 +176,10 @@ test/macosx/conda:
     - pip install -f wheelhouse finesse
   script:
     - pytest tests
+  artifacts:
+    when: always
+    paths:
+      - debug
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See
