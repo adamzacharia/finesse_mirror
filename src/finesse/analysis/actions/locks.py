@@ -96,7 +96,7 @@ class RunLocks(Action):
         scale_factor=1,
         sensing_matrix=None,
         max_iterations=10000,
-        display_progress=True,
+        display_progress=False,
         optimize_phase=True,
         d_dof_phase=1e-9,
         set_gains=True,
