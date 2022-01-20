@@ -12,7 +12,7 @@ requires = [
     "cython",
     "scipy >= 1.4",
     "tqdm",
-    "h5py >= 3.6.0"
+    # "h5py >= 3.6.0",  # Disabled; see #448.
 ]
 build-backend = "setuptools.build_meta"
 

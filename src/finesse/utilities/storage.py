@@ -3,7 +3,7 @@
 Currently just uses pickles until HDF is working.
 """
 
-import h5py
+from ast import Import
 import numpy as np
 import pickle
 import warnings
@@ -11,6 +11,14 @@ import json
 from collections import defaultdict
 import importlib
 import os.path
+
+# NOTE ssl: h5py is not available on OSX for ARM64 as of 2022-01-20; see #448.
+try:
+    import h5py
+except ImportError:
+    HAS_HDF5 = False
+else:
+    HAS_HDF5 = True
 
 HDF_EXTENSIONS = [".h5", ".hdf5", ".hdf"]
 PICKLE_EXTENSIONS = [".pkl", ".pickle"]
@@ -122,6 +130,9 @@ def to_generic_hdf(obj, grp):
 
 
 def dump_solution_hdf(sol, filename):
+    if not HAS_HDF5:
+        raise RuntimeError("h5py not available; cannot dump to HDF. See #448.")
+
     def _dump(grp, obj):
         grp.attrs["__solution__.name"] = obj.name
         grp.attrs["__solution__.type"] = type_to_json(type(obj))
@@ -148,6 +159,9 @@ def dump_solution_hdf(sol, filename):
 
 
 def load_solution_hdf(filename):
+    if not HAS_HDF5:
+        raise RuntimeError("h5py not available; cannot dump to HDF. See #448.")
+
     def _load_group(data, parent=None):
         groups = list(filter(lambda x: type(x[1]) == h5py.Group, data.items()))
         datasets = list(filter(lambda x: type(x[1]) == h5py.Dataset, data.items()))
