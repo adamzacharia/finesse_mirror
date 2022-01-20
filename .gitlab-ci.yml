@@ -1,5 +1,7 @@
 ## GitLab CI configuration.
 #
+# Available runners: https://computing.docs.ligo.org/guide/gitlab-ci/
+#
 # Some general advice:
 #
 #   - The idea here is to build and test Finesse on a minimal subset of common
@@ -43,14 +45,14 @@ stages:
       - wheelhouse
 
 # Various Linux flavours on Python 3.8.
-build/manylinux/3.8:
+build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
 
 # Various Linux flavours on Python 3.10.
-build/manylinux/3.10:
+build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
   needs: []
   variables:
@@ -58,7 +60,7 @@ build/manylinux/3.10:
 
 # Check the project builds with Conda on Linux, since it's a common way to develop
 # Finesse (currently no tests get run).
-build/linux/conda:
+build/conda-linux/x86_64/py39:
   stage: build
   extends:
     - .conda:base
@@ -67,7 +69,7 @@ build/linux/conda:
     - !reference [".conda:base", before_script]
     # Set up the environment. On Linux this uses the `continuumio/miniconda3` Docker
     # image.
-    - conda env create -n finesse -f environment.yml
+    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
     - conda list -n finesse
     - conda activate finesse
     - python --version
@@ -77,7 +79,7 @@ build/linux/conda:
     - python -c "import finesse"
 
 # Build for OSX on x86 arch.
-build/macosx/conda:
+build/conda-osx/x86_64/py39:
   stage: build
   extends:
     - .conda:base
@@ -88,7 +90,31 @@ build/macosx/conda:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse -f environment.yml
+    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
+    - conda list -n finesse
+    - conda activate finesse
+    - python --version
+    - pip install delocate
+  script:
+    - pip wheel . --no-deps -w wheelhouse
+    - delocate-wheel -v wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+
+# Build for OSX on M1.
+build/conda-osx/arm64/py39:
+  stage: build
+  extends:
+    - .conda:base
+  tags:
+    - macos_arm64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
     - conda list -n finesse
     - conda activate finesse
     - python --version
@@ -101,7 +127,7 @@ build/macosx/conda:
       - wheelhouse
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux/debug:
+build/linux-debug/x86_64:
   stage: build
   image: python:3.8
   needs: []
@@ -121,10 +147,10 @@ build/linux/debug:
 # Test stage #
 ##############
 
-test/debian/3.8:
+test/linux-debian/x86_64/py38:
   stage: test
   needs:
-    - build/manylinux/3.8
+    - build/manylinux/x86_64/py38
   image: python:3.8
   before_script:
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -137,10 +163,10 @@ test/debian/3.8:
   #   paths:
   #     - debug
 
-test/debian/3.10:
+test/linux-debian/x86_64/py310:
   stage: test
   needs:
-    - build/manylinux/3.10
+    - build/manylinux/x86_64/py310
   image: python:3.10
   before_script:
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -154,15 +180,43 @@ test/debian/3.10:
   #     - debug
 
 # Test on OSX on x86 arch.
-# The Python version used here should match that of build/macosx/conda.
-test/macosx/conda:
+# The Python version used here should match that of build/conda-osx/x86_64/py39.
+test/conda-osx/x86_64/py39:
   stage: test
   needs:
-    - build/macosx/conda
+    - build/conda-osx/x86_64/py39
   extends:
     - .conda:base
   tags:
     - macos_x86_64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - conda env create -n finesse python=3.9  # See note above.
+    - conda activate finesse
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install -f wheelhouse finesse
+  script:
+    - pytest tests
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
+
+# Test on OSX on M1 arch.
+# The Python version used here should match that of build/conda-osx/x86_64/py39.
+test/conda-osx/arm64/py39:
+  stage: test
+  needs:
+    - build/conda-osx/arm64/py39
+  extends:
+    - .conda:base
+  tags:
+    - macos_arm64
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
@@ -187,7 +241,7 @@ test/macosx/conda:
 test/coverage:
   stage: test
   needs:
-    - build/linux/debug
+    - build/linux-debug/x86_64
   image: python:3.8
   before_script:
     - apt update
@@ -217,7 +271,7 @@ test/coverage:
 docs/html:
   stage: docs
   needs:
-    - build/manylinux/3.8
+    - build/manylinux/x86_64/py38
   image: python:3.8
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
@@ -249,7 +303,7 @@ docs/html:
 docs/pdf:
   stage: docs
   needs:
-    - build/manylinux/3.10  # See note above.
+    - build/manylinux/x86_64/py310  # See note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true
   before_script:
