@@ -134,7 +134,8 @@ build/conda-osx/arm64/py39:
     - conda install -c conda-forge setuptools>=45 setuptools_scm>=6.2 wheel cython
     - pip install . --no-build-isolation
   script:
-    - pip wheel . --no-deps -w wheelhouse
+    # Need to switch off build isolation here too (see above).
+    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -v wheelhouse/*.whl
   artifacts:
     paths:
