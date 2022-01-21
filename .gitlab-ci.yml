@@ -131,6 +131,8 @@ build/conda-osx/arm64/py39:
     # We also install the build requirements in `pyproject.toml` that are no longer
     # installed by pip, using conda.
     # See https://github.com/pypa/pip/issues/5033 for some background.
+    # This may one day not be needed if wheels are made available for the OSX ARM64
+    # platform, or if conda ever provides its own PEP 518 compatible build backend.
     - conda install -c conda-forge setuptools>=45 setuptools_scm>=6.2 wheel cython
     - pip install . --no-build-isolation
   script:
@@ -226,6 +228,7 @@ test/conda-osx/x86_64/py39:
 # The Python version used here should match that of build/conda-osx/x86_64/py39.
 test/conda-osx/arm64/py39:
   stage: test
+  allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
     - build/conda-osx/arm64/py39
   extends:
