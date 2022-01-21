@@ -28,6 +28,4 @@ dependencies:
   - h5py >= 3.0  # Must match pyproject.toml build-system requirements.
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
-  # Stuff apparently not on conda-forge.
-  - pip:
-    - more_itertools
+  - more-itertools >= 8.7
