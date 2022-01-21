@@ -3,14 +3,29 @@
 channels:
   - conda-forge
 dependencies:
-  # NOTE: these are the dependencies required only to be able to build Finesse. The pip
-  # call below takes care of installing Python dependencies.
+  ## System dependencies.
   - make
   - c-compiler
   - suitesparse
   - python = 3.9
   - pip
+  ## Python dependencies.
+  # Keep these up-to-date with the install_requires sections in `setup.cfg` and
+  # build-system requires in `pyproject.toml`.
+  - numpy >= 1.20  # Must match pyproject.toml build-system requirements.
+  - scipy >= 1.4  # Must match pyproject.toml build-system requirements.
+  - matplotlib >= 3.5
+  - networkx >= 2.4
+  - sly >= 0.4
+  - click >= 7.1
+  - click-default-group >= 1.2.2
+  - tabulate >= 0.8.7
+  - control >= 0.9
+  - sympy >= 1.6
+  - tqdm >= 4.40  # Must match pyproject.toml build-system requirements.
+  - h5py >= 3.0  # Must match pyproject.toml build-system requirements.
+  - deprecated >= 1.2
+  - pyspellchecker >= 0.6
+  # Stuff apparently not on conda-forge.
   - pip:
-    # Can run arbitrary pip commands here; see e.g.
-    # https://stackoverflow.com/a/59056234/2251982.
-    - -e .[test,docs,lint,inplacebuild]
+    - more_itertools

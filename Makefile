@@ -46,9 +46,5 @@ lint:
 	pylint --rcfile=.pylintrc ./src/finesse/
 
 # Install/reinstall Finesse as a local editable package.
-# NOTE: normally installing the development environment via conda will automate this
-# step, but this can be useful to install new dependencies when `setup.cfg` or
-# `pyproject.toml` change, or where you intend to manage the non-Python environment
-# dependencies yourself (looking at you, Phil).
 develop:
 	pip install -e .[test,docs,lint,inplacebuild]

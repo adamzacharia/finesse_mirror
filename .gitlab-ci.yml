@@ -68,7 +68,7 @@ build/conda-linux/x86_64/py39:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
     # Set up the environment. On Linux this uses the `continuumio/miniconda3` Docker
-    # image.
+    # image (though will change eventually - see #41).
     - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
     - conda list -n finesse
     - conda activate finesse
