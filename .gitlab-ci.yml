@@ -96,7 +96,6 @@ build/conda-osx/x86_64/py39:
     - conda activate finesse
     - python --version
     - pip install delocate
-    - pip install .
   script:
     - pip wheel . --no-deps -w wheelhouse
     - delocate-wheel -v wheelhouse/*.whl
@@ -134,9 +133,8 @@ build/conda-osx/arm64/py39:
     # This may one day not be needed if wheels are made available for the OSX ARM64
     # platform, or if conda ever provides its own PEP 518 compatible build backend.
     - conda install -c conda-forge setuptools>=45 setuptools_scm>=6.2 wheel cython
-    - pip install . --no-build-isolation
   script:
-    # Need to switch off build isolation here too (see above).
+    # Need to switch off build isolation here (see above).
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -v wheelhouse/*.whl
   artifacts:
