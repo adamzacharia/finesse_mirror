@@ -94,7 +94,7 @@ build/conda-osx/x86_64/py310:
     - conda activate finesse
     - python --version
     #- pip install delocate
-    - pip install git+https://github.com/HexDecimal/delocate.git@refactor-subprocess-calls
+    - pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
   script:
     - pip wheel . --no-deps -w wheelhouse
     - delocate-listdeps --all wheelhouse/*.whl
