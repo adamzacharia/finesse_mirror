@@ -60,7 +60,7 @@ build/manylinux/x86_64/py310:
 
 # Check the project builds with Conda on Linux, since it's a common way to develop
 # Finesse (currently no tests get run).
-build/conda-linux/x86_64/py39:
+build/conda-linux/x86_64/py310:
   stage: build
   extends:
     - .conda:base
@@ -69,7 +69,7 @@ build/conda-linux/x86_64/py39:
     - !reference [".conda:base", before_script]
     # Set up the environment. On Linux this uses the `continuumio/miniconda3` Docker
     # image (though will change eventually - see #41).
-    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
+    - conda env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
     - pip install auditwheel
@@ -79,7 +79,7 @@ build/conda-linux/x86_64/py39:
     - python -c "import finesse"
 
 # Build for OSX on x86 arch.
-build/conda-osx/x86_64/py39:
+build/conda-osx/x86_64/py310:
   stage: build
   extends:
     - .conda:base
@@ -90,7 +90,7 @@ build/conda-osx/x86_64/py39:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
+    - conda env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
     - pip install delocate
@@ -104,7 +104,7 @@ build/conda-osx/x86_64/py39:
       - wheelhouse
 
 # Build for OSX on M1.
-build/conda-osx/arm64/py39:
+build/conda-osx/arm64/py310:
   stage: build
   extends:
     - .conda:base
@@ -115,7 +115,7 @@ build/conda-osx/arm64/py39:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse -f environment.yml  # Uses Python 3.9 currently.
+    - conda env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
     - pip install delocate
@@ -196,11 +196,11 @@ test/linux-debian/x86_64/py310:
   #     - debug
 
 # Test on OSX on x86 arch.
-# The Python version used here should match that of build/conda-osx/x86_64/py39.
-test/conda-osx/x86_64/py39:
+# The Python version used here should match that of build/conda-osx/x86_64/py310.
+test/conda-osx/x86_64/py310:
   stage: test
   needs:
-    - build/conda-osx/x86_64/py39
+    - build/conda-osx/x86_64/py310
   extends:
     - .conda:base
   tags:
@@ -210,7 +210,7 @@ test/conda-osx/x86_64/py39:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.9  # See note above.
+    - conda env create -n finesse python=3.10  # See note above.
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -225,11 +225,11 @@ test/conda-osx/x86_64/py39:
 
 # Test on OSX on M1 arch.
 # The Python version used here should match that of build/conda-osx/x86_64/py39.
-test/conda-osx/arm64/py39:
+test/conda-osx/arm64/py310:
   stage: test
   allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
-    - build/conda-osx/arm64/py39
+    - build/conda-osx/arm64/py310
   extends:
     - .conda:base
   tags:
@@ -239,7 +239,7 @@ test/conda-osx/arm64/py39:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.9  # See note above.
+    - conda env create -n finesse python=3.10  # See note above.
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
