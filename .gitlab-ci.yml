@@ -247,8 +247,8 @@ test/conda-osx/arm64/py310:
     - pip install -f wheelhouse finesse
   script:
     - pytest tests
-  # artifacts:
-  #   when: always
+  artifacts:
+    when: always
   #   paths:
   #     - debug
 
