@@ -120,7 +120,15 @@ build/conda-osx/arm64/py39:
     - conda list -n finesse
     - conda activate finesse
     - python --version
-    - pip install .
+    # FIXME: as of 2022-01-21 wheels for scipy and h5py aren't available for ARM64 on
+    # OSX 11 (the current LIGO CI runner OS), and there aren't dependencies to build
+    # them available on the runner, which makes the isolated build by pip fail because
+    # by default it tries to build using only build requirements retrieved only from
+    # PyPI and ignores those already provided by the conda environment. Instead we
+    # specify --no-build-isolation to build in-tree and rely on the versions of these
+    # packages provided by the conda environment. See
+    # https://github.com/pypa/pip/issues/5033 for some background.
+    - pip install . --no-build-isolation
     - pip install delocate
   script:
     - pip wheel . --no-deps -w wheelhouse
