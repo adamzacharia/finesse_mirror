@@ -204,7 +204,7 @@ test/conda-osx/x86_64/py310:
   extends:
     - .conda:base
   tags:
-    - macos_bigsur_x86_64
+    - macos_x86_64
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
@@ -218,8 +218,8 @@ test/conda-osx/x86_64/py310:
     - pip install -f wheelhouse finesse
   script:
     - pytest tests
-  # artifacts:
-  #   when: always
+  artifacts:
+    when: always
   #   paths:
   #     - debug
 
