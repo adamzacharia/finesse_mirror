@@ -73,6 +73,7 @@ build/conda-linux/x86_64/py39:
     - conda list -n finesse
     - conda activate finesse
     - python --version
+    - pip install .
     - pip install auditwheel
   script:
     # Simply check it can be imported.
@@ -94,6 +95,7 @@ build/conda-osx/x86_64/py39:
     - conda list -n finesse
     - conda activate finesse
     - python --version
+    - pip install .
     - pip install delocate
   script:
     - pip wheel . --no-deps -w wheelhouse
@@ -118,6 +120,7 @@ build/conda-osx/arm64/py39:
     - conda list -n finesse
     - conda activate finesse
     - python --version
+    - pip install .
     - pip install delocate
   script:
     - pip wheel . --no-deps -w wheelhouse
