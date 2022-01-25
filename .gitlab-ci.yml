@@ -60,7 +60,7 @@ build/manylinux/x86_64/py310:
 
 # Check the project builds with Conda on Linux, since it's a common way to develop
 # Finesse (currently no tests get run).
-build/conda-linux/x86_64/py310:
+build/conda-linux/x86_64/py39:
   stage: build
   extends:
     - .conda:base
@@ -78,7 +78,7 @@ build/conda-linux/x86_64/py310:
     - python -c "import finesse"
 
 # Build for OSX on x86 arch.
-build/conda-osx/x86_64/py310:
+build/conda-osx/x86_64/py39:
   stage: build
   extends:
     - .conda:base
@@ -106,7 +106,7 @@ build/conda-osx/x86_64/py310:
     when: always
 
 # Build for OSX on M1.
-build/conda-osx/arm64/py310:
+build/conda-osx/arm64/py39:
   stage: build
   extends:
     - .conda:base
@@ -137,7 +137,7 @@ build/conda-osx/arm64/py310:
     when: always
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux-debug/x86_64:
+build/linux-debug/x86_64/py38:
   stage: build
   image: python:3.8
   needs: []
@@ -190,10 +190,10 @@ test/linux-debian/x86_64/py310:
   #     - debug
 
 # Test on OSX on x86 arch.
-test/conda-osx/x86_64/py310:
+test/conda-osx/x86_64/py39:
   stage: test
   needs:
-    - build/conda-osx/x86_64/py310
+    - build/conda-osx/x86_64/py39
   extends:
     - .conda:base
   tags:
@@ -203,7 +203,7 @@ test/conda-osx/x86_64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.10
+    - conda env create -n finesse python=3.9
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -217,11 +217,11 @@ test/conda-osx/x86_64/py310:
   #     - debug
 
 # Test on OSX on ARM64 (M1).
-test/conda-osx/arm64/py310:
+test/conda-osx/arm64/py39:
   stage: test
   allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
-    - build/conda-osx/arm64/py310
+    - build/conda-osx/arm64/py39
   extends:
     - .conda:base
   tags:
@@ -231,7 +231,7 @@ test/conda-osx/arm64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.10
+    - conda env create -n finesse python=3.9
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -245,12 +245,11 @@ test/conda-osx/arm64/py310:
   #     - debug
 
 # Test coverage report generation. The report is used to show coverage details in merge
-# request diff views. See
-# https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+# request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
   stage: test
   needs:
-    - build/linux-debug/x86_64
+    - build/linux-debug/x86_64/py38
   image: python:3.8
   before_script:
     - apt update

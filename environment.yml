@@ -7,7 +7,7 @@ dependencies:
   - make
   - c-compiler
   - suitesparse
-  - python = 3.10
+  - python = 3.9
   - pip
   ## Python dependencies.
   # Build dependencies. Keep these up-to-date with the build-system requires section in
