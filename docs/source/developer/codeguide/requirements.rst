@@ -157,7 +157,7 @@ therefore get installed when the user sets up their development environment.
 .. note::
 
     Perhaps somewhat confusingly, the extra dependencies in the environment files are
-    listed within a ``pip`` section, which tells Conda to install them from PyPI using
+    listed within a pip section, which tells Conda to install them from PyPI using
     ``pip install`` once the environment has been set up, rather than from conda-forge.
     These are listed this way because the large number of development dependencies used
     by |Finesse| seems to grind Conda's dependency solving to a halt. In the future,

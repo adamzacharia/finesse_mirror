@@ -66,7 +66,7 @@ Due to |Finesse|'s use of modern :pep:`517` build isolation, ``pip wheel`` must 
 be able to install all required build dependencies via PyPI. This is unfortunately not
 possible on OSX 11 (Big Sur) and AMD64 (also referred to as "M1" or "Apple Silicon") as
 of writing because wheels are not available for ``scipy`` and ``h5py``. This triggers
-``pip`` to try to build the wheels locally, and the OSX runner then encounters errors
+pip to try to build the wheels locally, and the OSX runner then encounters errors
 due to lack of required build dependencies for *those* packages. The solution until
 wheels are available for these dependencies is to switch off isolated builds and instead
 build within a conda distribution. That's why the CI job for OSX on AMD64 adds the

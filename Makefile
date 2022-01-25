@@ -57,7 +57,7 @@ install-conda:
 develop-pep517:
 	# Build using the PEP 517 build backend. Build dependencies must be already
 	# available on the current system (system build dependencies, e.g. SuiteSparse) or
-	# installable by `pip` via PyPI (Python build dependencies, e.g. Cython).
+	# installable by pip via PyPI (Python build dependencies, e.g. Cython).
 	pip install -e .[test,docs,lint,inplacebuild]
 
 # Install/reinstall Finesse as a local editable package (within conda environment).

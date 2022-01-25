@@ -72,8 +72,7 @@ build/conda-linux/x86_64/py310:
     - conda env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
-    - pip install auditwheel
-    - pip install .
+    - make install-conda
   script:
     # Simply check it can be imported.
     - python -c "import finesse"
@@ -123,17 +122,10 @@ build/conda-osx/arm64/py310:
     - python --version
     - pip install delocate
     # FIXME: as of 2022-01-21 wheels for scipy and h5py aren't available for ARM64 on
-    # OSX 11 (the current LIGO CI runner OS), and there aren't dependencies to build
-    # them available on the runner, which makes the isolated build by pip fail because
-    # by default it tries to build using only build requirements retrieved only from
-    # PyPI and ignores those already provided by the conda environment. Instead we
-    # specify --no-build-isolation to build in-tree and rely on the versions of these
-    # packages provided by the conda environment.
-    # We also install the build requirements in `pyproject.toml` that are no longer
-    # installed by pip, using conda.
-    # See https://github.com/pypa/pip/issues/5033 for some background.
-    # This may one day not be needed if wheels are made available for the OSX ARM64
-    # platform, or if conda ever provides its own PEP 518 compatible build backend.
+    # OSX 11 (the current LIGO CI runner OS). We therefore do an in-tree build and so
+    # need to also install the build dependencies via conda. See
+    # https://finesse.docs.ligo.org/finesse3/developer/ci.html#mac-osx-on-amd64 and
+    # https://github.com/pypa/pip/issues/5033 for some background.
     - conda install -c conda-forge setuptools>=45 setuptools_scm>=6.2 wheel cython
   script:
     # Need to switch off build isolation here (see above).
@@ -198,7 +190,6 @@ test/linux-debian/x86_64/py310:
   #     - debug
 
 # Test on OSX on x86 arch.
-# The Python version used here should match that of build/conda-osx/x86_64/py310.
 test/conda-osx/x86_64/py310:
   stage: test
   needs:
@@ -212,7 +203,7 @@ test/conda-osx/x86_64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.10  # See note above.
+    - conda env create -n finesse python=3.10
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -225,8 +216,7 @@ test/conda-osx/x86_64/py310:
   #   paths:
   #     - debug
 
-# Test on OSX on M1 arch.
-# The Python version used here should match that of build/conda-osx/x86_64/py39.
+# Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py310:
   stage: test
   allow_failure: true  # Temporary while we iron out bugs on ARM64.
@@ -241,7 +231,7 @@ test/conda-osx/arm64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - conda env create -n finesse python=3.10  # See note above.
+    - conda env create -n finesse python=3.10
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -313,9 +303,6 @@ docs/html:
       - docs/build/html
       - sphinxlogs  # Temporary, see #270
 
-# This is allowed to fail because we don't want to force people to fix random LaTeX
-# issues that appear from time to time (we can periodically fix them all at once
-# instead, probably before a release).
 # NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
 # updated to the latest Python release, requiring the `needs` below to be periodically
 # updated to point to the job that produces the wheel for the latest release as well.
@@ -324,7 +311,7 @@ docs/pdf:
   needs:
     - build/manylinux/x86_64/py310  # See note above.
   image: sphinxdoc/sphinx-latexpdf
-  allow_failure: true
+  allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
     - apt update
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
