@@ -19,7 +19,7 @@ include:
   - project: computing/gitlab-ci-templates
     # Use a fixed git commit for forward compatibility. This can be periodically changed
     # to pull in later enhancements to the templates.
-    ref: fbad2d9234149befc4cf127df81ef1835d24c0be
+    ref: 3f0548fbbeb03fa78ff9cd3bcdd8c83ae77539c8  # 2022-01-20
     file: conda.yml
 
 stages:
@@ -103,7 +103,6 @@ build/conda-osx/x86_64/py310:
   artifacts:
     paths:
       - wheelhouse
-    when: always
 
 # Build for OSX on M1.
 build/conda-osx/arm64/py310:
@@ -128,7 +127,6 @@ build/conda-osx/arm64/py310:
   artifacts:
     paths:
       - wheelhouse
-    when: always
 
 # A build with special flags set on Cython extensions to enable debugging.
 build/linux-debug/x86_64/py38:
