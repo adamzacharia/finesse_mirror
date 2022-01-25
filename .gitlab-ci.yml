@@ -206,6 +206,10 @@ test/conda-osx/x86_64/py39:
     - conda env create -n finesse python=3.9
     - conda activate finesse
     - python --version
+    #
+    # HACK: fix abort trap 6?
+    - make install-pep517
+    #
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install -f wheelhouse finesse
@@ -234,6 +238,10 @@ test/conda-osx/arm64/py39:
     - conda env create -n finesse python=3.9
     - conda activate finesse
     - python --version
+    #
+    # HACK: fix abort trap 6?
+    - make install-pep517
+    #
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install -f wheelhouse finesse
