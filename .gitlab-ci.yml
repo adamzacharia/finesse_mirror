@@ -19,7 +19,7 @@ include:
   - project: computing/gitlab-ci-templates
     # Use a fixed git commit for forward compatibility. This can be periodically changed
     # to pull in later enhancements to the templates.
-    ref: 3f0548fbbeb03fa78ff9cd3bcdd8c83ae77539c8  # 2022-01-20
+    ref: e7e044213b11cf8604dec59c728a56d781329f6c  # 2022-01-25
     file: conda.yml
 
 stages:
