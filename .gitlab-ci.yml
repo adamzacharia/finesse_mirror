@@ -69,7 +69,7 @@ build/conda-linux/x86_64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On Linux this uses the `continuumio/miniconda3` Docker
     # image (though will change eventually - see #41).
-    - mamba env create -n finesse -f environment.yml
+    - conda env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
     - make install-conda
@@ -98,7 +98,8 @@ build/conda-osx/x86_64/py310:
     # https://github.com/matthew-brett/delocate/issues/144.
     - pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
   script:
-    - pip wheel . --no-deps -w wheelhouse
+    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
+    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
@@ -121,14 +122,8 @@ build/conda-osx/arm64/py310:
     - conda activate finesse
     - python --version
     - pip install delocate
-    # FIXME: as of 2022-01-21 wheels for scipy and h5py aren't available for ARM64 on
-    # OSX 11 (the current LIGO CI runner OS). We therefore do an in-tree build and so
-    # need to also install the build dependencies via conda. See
-    # https://finesse.docs.ligo.org/finesse3/developer/ci.html#mac-osx-on-amd64 and
-    # https://github.com/pypa/pip/issues/5033 for some background.
-    - mamba install -c conda-forge setuptools>=45 setuptools_scm>=6.2 wheel cython
   script:
-    # Need to switch off build isolation here (see above).
+    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
