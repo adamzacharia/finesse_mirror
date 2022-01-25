@@ -94,12 +94,13 @@ build/conda-osx/x86_64/py310:
     - conda activate finesse
     - python --version
     #- pip install delocate
+    # HACK ssl: until `sigtool` gets updated upstream, use a fixed version of delocate
+    # that uses the correct flag... see
+    # https://github.com/matthew-brett/delocate/issues/144.
     - pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
   script:
     - pip wheel . --no-deps -w wheelhouse
-    - delocate-listdeps --all wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
-    - delocate-listdeps --all wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
@@ -137,9 +138,7 @@ build/conda-osx/arm64/py310:
   script:
     # Need to switch off build isolation here (see above).
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-listdeps --all wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
-    - delocate-listdeps --all wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse

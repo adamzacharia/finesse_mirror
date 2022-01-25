@@ -1,17 +1,17 @@
 .. include:: ../../defs.hrst
 .. _installation-pypi:
 
-Via PyPI (`pip`)
-----------------
+From PyPI (with e.g. pip)
+-------------------------
 
 .. warning::
 
-    The current version of |Finesse| hosted on PyPi is the
-    first alpha release which is still underdevelopment.
+    The current version of |Finesse| hosted on PyPi is the first alpha release which is
+    still underdevelopment.
 
-When installing using `pip` this approach, it is recommended to install |Finesse| in a virtual environment.
-This ensures that dependencies required for |Finesse| to run do not conflict with other
-packages installed on your computer.
+When using this approach, it is recommended to install |Finesse| in a virtual
+environment. This ensures that dependencies required for |Finesse| to run do not
+conflict with other packages installed on your computer.
 
 .. seealso::
 
@@ -40,16 +40,26 @@ Activate the virtual environment in your current terminal using:
 
     $ source finesse/bin/activate
 
-Install |Finesse| via pip with:
+You should now see ``(finesse)`` before the prompt symbol in your console. Finally
+install |Finesse| using your favourite Python package manager, e.g. pip, with:
 
 .. code-block:: console
 
     (finesse) $ pip install finesse
 
+You can quickly verify Finesse is installed correctly by running:
+
+.. code-block:: console
+
+    (finesse) $ kat3 --version
+
+If it lists the Finesse version, everything should be set up.
+
 Windows
 ~~~~~~~
 
-To create a virtual environment, open up a command prompt or powershell terminal and run:
+To create a virtual environment, open up a command prompt or powershell terminal and
+run:
 
 .. code-block:: doscon
 
@@ -61,8 +71,17 @@ Activate the virtual environment in your current prompt using:
 
     C:\> finesse\Scripts\activate.bat
 
-Install |Finesse| via pip with:
+You should now see ``(finesse)`` before the prompt symbol in your console. Finally
+install |Finesse| using pip with:
 
 .. code-block:: doscon
 
     (finesse) C:\> pip install finesse
+
+You can quickly verify |Finesse| is installed correctly by running:
+
+.. code-block:: doscon
+
+    (finesse) C:\> kat3 --version
+
+If it lists the |Finesse| version, everything should be set up.

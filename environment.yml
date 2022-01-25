@@ -10,10 +10,18 @@ dependencies:
   - python = 3.10
   - pip
   ## Python dependencies.
-  # Keep these up-to-date with the install_requires sections in `setup.cfg` and
-  # build-system requires in `pyproject.toml`.
-  - numpy >= 1.20  # Must match pyproject.toml build-system requirements.
-  - scipy >= 1.4  # Must match pyproject.toml build-system requirements.
+  # Build dependencies. Keep these up-to-date with the build-system requires section in
+  # `pyproject.toml`.
+  - setuptools >= 45
+  - wheel
+  - setuptools_scm >= 6.2
+  - cython
+  - numpy >= 1.20
+  - scipy >= 1.4
+  - tqdm >= 4.40
+  - h5py >= 3.0
+  # Runtime dependencies. Keep these up-to-date with the install_requires section in
+  # `setup.cfg`.
   - matplotlib >= 3.5
   - networkx >= 2.4
   - sly >= 0.4
@@ -22,8 +30,33 @@ dependencies:
   - tabulate >= 0.8.7
   - control >= 0.9
   - sympy >= 1.6
-  - tqdm >= 4.40  # Must match pyproject.toml build-system requirements.
-  - h5py >= 3.0  # Must match pyproject.toml build-system requirements.
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
   - more-itertools >= 8.7
+  # Extra dependencies. Keep these up-to-date with the options.extras_require section in
+  # `setup.cfg`.
+  # We install most of these with pip to avoid conda getting itself into a mess.
+  - graphviz  # pygraphviz seems to need this defined explicitly.
+  - pip:
+    - pytest
+    - pytest-cov
+    - coverage[toml] == 4.5.4  # Cython incompatibility with newer versions: https://github.com/cython/cython/issues/3515
+    - faker
+    - hypothesis
+    - sphinx
+    - sphinx_rtd_theme
+    - sphinxcontrib-bibtex
+    - sphinxcontrib-programoutput
+    - jupyter-sphinx
+    - numpydoc
+    - black
+    - pre-commit
+    - pylint
+    - flake8
+    - flake8-bugbear
+    - doc8
+    - pygraphviz
+    - pycobertura
+    - reslate
+    - sphinxcontrib-katex
+    - sphinxcontrib-svg2pdfconverter
