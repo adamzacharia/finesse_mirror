@@ -7,7 +7,7 @@ dependencies:
   - make
   - c-compiler
   - suitesparse
-  - python = 3.9
+  - python = 3.10
   - pip
   ## Python dependencies.
   # Build dependencies. Keep these up-to-date with the build-system requires section in
@@ -36,27 +36,23 @@ dependencies:
   # Extra dependencies. Keep these up-to-date with the options.extras_require section in
   # `setup.cfg`.
   # We install most of these with pip to avoid conda getting itself into a mess.
-  - graphviz  # pygraphviz seems to need this defined explicitly.
-  - pip:
-    - pytest
-    - pytest-cov
-    - coverage[toml] == 4.5.4  # Cython incompatibility with newer versions: https://github.com/cython/cython/issues/3515
-    - faker
-    - hypothesis
-    - sphinx
-    - sphinx_rtd_theme
-    - sphinxcontrib-bibtex
-    - sphinxcontrib-programoutput
-    - jupyter-sphinx
-    - numpydoc
-    - black
-    - pre-commit
-    - pylint
-    - flake8
-    - flake8-bugbear
-    - doc8
-    - pygraphviz
-    - pycobertura
+  - pytest
+  - faker
+  - hypothesis
+  - sphinx
+  - sphinx_rtd_theme
+  - sphinxcontrib-bibtex
+  - sphinxcontrib-programoutput
+  - jupyter-sphinx
+  - numpydoc
+  - black
+  - pre-commit
+  - pylint
+  - flake8
+  - flake8-bugbear
+  - doc8
+  - pygraphviz
+  - pip:  # Packages not on conda-forge needing installed via pip.
     - reslate
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter
