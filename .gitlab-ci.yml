@@ -77,7 +77,7 @@ build/conda-linux/x86_64/py310:
     - python -c "import finesse"
 
 # Build for OSX on x86 arch.
-build/conda-osx/x86_64/py310:
+build/conda-osx/x86_64/py38:
   stage: build
   extends:
     - .conda:base
@@ -105,7 +105,7 @@ build/conda-osx/x86_64/py310:
       - wheelhouse
 
 # Build for OSX on M1.
-build/conda-osx/arm64/py310:
+build/conda-osx/arm64/py38:
   stage: build
   extends:
     - .conda:base
@@ -182,10 +182,10 @@ test/linux-debian/x86_64/py310:
   #     - debug
 
 # Test on OSX on x86 arch.
-test/conda-osx/x86_64/py310:
+test/conda-osx/x86_64/py38:
   stage: test
   needs:
-    - build/conda-osx/x86_64/py310
+    - build/conda-osx/x86_64/py38
   extends:
     - .conda:base
   tags:
@@ -195,7 +195,7 @@ test/conda-osx/x86_64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.10
+    - mamba env create -n finesse python=3.8
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
@@ -211,11 +211,11 @@ test/conda-osx/x86_64/py310:
   #     - debug
 
 # Test on OSX on ARM64 (M1).
-test/conda-osx/arm64/py310:
+test/conda-osx/arm64/py38:
   stage: test
   allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
-    - build/conda-osx/arm64/py310
+    - build/conda-osx/arm64/py38
   extends:
     - .conda:base
   tags:
@@ -225,7 +225,7 @@ test/conda-osx/arm64/py310:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.10
+    - mamba env create -n finesse python=3.8
     - conda activate finesse
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
