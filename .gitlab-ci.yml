@@ -97,6 +97,8 @@ build/conda-osx/x86_64/py38:
     # https://github.com/matthew-brett/delocate/issues/144.
     - pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
   script:
+    # Temporary - debugging
+    - mamba list --name finesse
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -vv wheelhouse/*.whl
@@ -121,6 +123,8 @@ build/conda-osx/arm64/py38:
     - python --version
     - pip install delocate
   script:
+    # Temporary - debugging
+    - mamba list --name finesse
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-wheel -vv wheelhouse/*.whl
