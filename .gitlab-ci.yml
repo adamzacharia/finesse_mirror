@@ -14,13 +14,15 @@
 #     https://computing.docs.ligo.org/gitlab-ci-templates/.
 
 # Include IGWN computing templates. These set up common testing environments such as
-# conda.
+# conda. Use a fixed git commit for forward compatibility. This can be periodically
+# changed to pull in later enhancements to the templates.
 include:
   - project: computing/gitlab-ci-templates
-    # Use a fixed git commit for forward compatibility. This can be periodically changed
-    # to pull in later enhancements to the templates.
-    ref: e7e044213b11cf8604dec59c728a56d781329f6c  # 2022-01-25
+    ref: caf6297a42b914d9a59649e3fcace383062f4d21  # 2022-01-27
     file: conda.yml
+  - project: computing/gitlab-ci-templates
+    ref: caf6297a42b914d9a59649e3fcace383062f4d21  # 2022-01-27
+    file: macports.yml
 
 stages:
   - build
@@ -44,6 +46,29 @@ stages:
     paths:
       - wheelhouse
 
+.template/build/macos/: &template-build-macos
+  stage: build
+  extends:
+    - .macports:base
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".macports:base", before_script]
+    # Install Finesse system dependencies.
+    - port install SuiteSparse
+    - port install ${PYTHON_PORT_PACKAGE}
+    - ${PYBIN} --version
+    #- python3.8 -m pip install delocate
+    # HACK ssl: until `sigtool` gets updated upstream, use a fixed version of delocate
+    # that uses the correct flag... see
+    # https://github.com/matthew-brett/delocate/issues/144.
+    - ${PYBIN} -m pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
+  script:
+    - ${PYBIN} -m pip wheel . --no-deps -w wheelhouse
+    - ${PYBIN} -m delocate-wheel -vv wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+
 # Various Linux flavours on Python 3.8.
 build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
@@ -58,8 +83,8 @@ build/manylinux/x86_64/py310:
   variables:
     PYBIN: /opt/python/cp310-cp310/bin
 
-# Check the project builds with Conda on Linux, since it's a common way to develop
-# Finesse (currently no tests get run).
+# Check the Conda development environment builds on Linux, since it's a common way to
+# develop Finesse (no tests get run).
 build/conda-linux/x86_64/py310:
   stage: build
   extends:
@@ -75,62 +100,6 @@ build/conda-linux/x86_64/py310:
   script:
     # Simply check it can be imported.
     - python -c "import finesse"
-
-# Build for OSX on x86 arch.
-build/conda-osx/x86_64/py38:
-  stage: build
-  extends:
-    - .conda:base
-  tags:
-    - macos_x86_64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse -f environment.yml
-    - conda activate finesse
-    - python --version
-    #- pip install delocate
-    # HACK ssl: until `sigtool` gets updated upstream, use a fixed version of delocate
-    # that uses the correct flag... see
-    # https://github.com/matthew-brett/delocate/issues/144.
-    - pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse
-    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
-    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-wheel -vv wheelhouse/*.whl
-  artifacts:
-    paths:
-      - wheelhouse
-
-# Build for OSX on M1.
-build/conda-osx/arm64/py38:
-  stage: build
-  extends:
-    - .conda:base
-  tags:
-    - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse -f environment.yml
-    - conda activate finesse
-    - python --version
-    - pip install delocate
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse
-    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
-    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-wheel -vv wheelhouse/*.whl
-  artifacts:
-    paths:
-      - wheelhouse
 
 # A build with special flags set on Cython extensions to enable debugging.
 build/linux-debug/x86_64/py38:
@@ -149,100 +118,99 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
+# Build for MacOS on x86.
+build/macos/x86_64/py38:
+  <<: *template-build-macos
+  needs: []
+  variables:
+    PYTHON_PORT_PACKAGE: python38
+    PYBIN: python3.8
+  tags:
+    - macos_x86_64
+
+# Build for MacOS on AMD64.
+build/macos/arm64/py38:
+  <<: *template-build-macos
+  needs: []
+  variables:
+    PYTHON_PORT_PACKAGE: python38
+    PYBIN: python3.8
+  tags:
+    - macos_arm64
+
 ##############
 # Test stage #
 ##############
 
-test/linux-debian/x86_64/py38:
+.template/test/linux-debian: &template-test-linux-debian
   stage: test
+  before_script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip3 install -r requirements-test.txt
+    - pip3 install -f wheelhouse finesse
+  script:
+    - pytest tests
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
+
+.template/test/macos: &template-test-macos
+  stage: test
+  extends:
+    - .macports:base
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".macports:base", before_script]
+    # Install Python.
+    - port install ${PYTHON_PORT_PACKAGE}
+    - ${PYBIN} --version
+    # Install Finesse and testing requirements.
+    - ${PYBIN} scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - ${PYBIN} -m pip install -r requirements-test.txt
+    - ${PYBIN} -m pip install -f wheelhouse finesse
+  script:
+    - pytest tests
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
+
+test/linux-debian/x86_64/py38:
   needs:
     - build/manylinux/x86_64/py38
   image: python:3.8
-  before_script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip3 install -r requirements-test.txt
-    - pip3 install -f wheelhouse finesse
-  script:
-    - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
+  <<: *template-test-linux-debian
 
 test/linux-debian/x86_64/py310:
-  stage: test
   needs:
     - build/manylinux/x86_64/py310
   image: python:3.10
-  before_script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip3 install -r requirements-test.txt
-    - pip3 install -f wheelhouse finesse
-  script:
-    - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
+  <<: *template-test-linux-debian
 
-# Test on OSX on x86 arch.
-test/conda-osx/x86_64/py38:
+# Test on OSX on x86.
+test/macos/x86_64/py38:
   stage: test
   needs:
-    - build/conda-osx/x86_64/py38
-  extends:
-    - .conda:base
+    - build/macos/x86_64/py38
+  variables:
+    PYTHON_PORT_PACKAGE: python38
+    PYBIN: python3.8
   tags:
     - macos_x86_64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install -f wheelhouse finesse
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse
-    - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
+  <<: *template-test-macos
 
-# Test on OSX on ARM64 (M1).
-test/conda-osx/arm64/py38:
+# Test on MacOS on ARM64.
+test/macos/arm64/py38:
   stage: test
-  allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
-    - build/conda-osx/arm64/py38
-  extends:
-    - .conda:base
+    - build/macos/arm64/py38
+  variables:
+    PYTHON_PORT_PACKAGE: python38
+    PYBIN: python3.8
   tags:
     - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install -f wheelhouse finesse
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse
-    - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
+  <<: *template-test-macos
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
