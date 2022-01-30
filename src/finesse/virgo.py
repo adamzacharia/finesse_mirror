@@ -77,14 +77,14 @@ def plot_QNLS(model, axis=[5, 5000, 400]):
 def adjust_PRC_length(model):
     """Adjust PRC length so that it fulfils the requirement.
 
-    lPRC = 0.5 * c / (2 * f1), see TDR 2.3
+    lPRC = 0.5 * c / (2 * f6), see TDR 2.3
     """
     from finesse.symbols import CONSTANTS
 
-    # f1 = model.f1.value
-    f1 = model.eom1.f.value  # works also for legacy
+    # f6 = model.f6.value
+    f6 = model.eom6.f.value  # works also for legacy
     print("-- adjusting PRC length")
-    ltmp = 0.5 * CONSTANTS["c0"] / (2 * f1)
+    ltmp = 0.5 * CONSTANTS["c0"] / (2 * f6)
     delta_l = ltmp.eval() - model.lPRC.value.eval()
     print("   adusting lPOP_BS.L by {:.4g}m".format(delta_l))
     model.elements["lPOP_BS"].L += delta_l
@@ -93,23 +93,23 @@ def adjust_PRC_length(model):
 def adjust_SRC_length(model):
     """Adjust SRC length so that it fulfils the requirement.
 
-    lSRC = 0.5 * c / (2 * f1), see TDR 2.3
+    lSRC = 0.5 * c / (2 * f6), see TDR 2.3
     """
     from finesse.symbols import CONSTANTS
 
-    # f1 = model.f1.value
-    f1 = model.eom1.f.value  # works also for legacy
+    # f6 = model.f6.value
+    f6 = model.eom6.f.value  # works also for legacy
     print("-- adjusting SRC length")
-    ltmp = 0.5 * CONSTANTS["c0"] / (2 * f1)
+    ltmp = 0.5 * CONSTANTS["c0"] / (2 * f6)
     delta_l = ltmp.eval() - model.lSRC.value.eval()
     print("   adusting kat.lsr.L by {:.4g}m".format(delta_l))
     model.elements["lsr"].L += delta_l
 
 
 def print_length(ifo):
-    f1 = float(ifo.eom1.f.value)
-    f2 = float(ifo.eom2.f.value)
-    f3 = float(ifo.eom3.f.value)
+    f6 = float(ifo.eom6.f.value)
+    f8 = float(ifo.eom8.f.value)
+    f56 = float(ifo.eom56.f.value)
     print(
         f"""
 ┌─────────────────────────────────────────────────┐
@@ -127,14 +127,14 @@ def print_length(ifo):
 │  fsrPRC = {float(ifo.fsrPRC.value):<11.2f} fsrSRC = {float(ifo.fsrSRC.value):<11.2f}      │
 │                                                 │
 │- Modulation sideband frequencies [MHz]:         │
-│  f1     = {f1/1e6:<12.6f} f2     = {f2/1e6:<12.6f}    │
-│  f3     = {f3/1e6:<12.6f}                          │
+│  f6     = {f6/1e6:<12.6f} f8     = {f8/1e6:<12.6f}    │
+│  f56     = {f56/1e6:<12.6f}                          │
 ├─────────────────────────────────────────────────┤
 │- Check frequency match [MHz]:                   │
 │  125.5*fsrN-300 = {(125.5*float(ifo.fsrN.value)-300)/1e6:<8.6f}                      │
 │  0.5*fsrPRC     = {0.5*float(ifo.fsrPRC.value)/1e6:<8.6f}                      │
 │  0.5*fsrSRC     = {0.5*float(ifo.fsrSRC.value)/1e6:<8.6f}                      │
-│  9*f1           = {9*f1/1e6:<8.6f}                     │
+│  9*f6           = {9*f6/1e6:<8.6f}                     │
 └─────────────────────────────────────────────────┘
 """
     )
@@ -159,7 +159,7 @@ def print_tunings(ifo):
 
 def print_powers(ifo):
     act = Series(
-        Temporary(Change({"eom1.midx": 0, "eom2.midx": 0, "eom3.midx": 0}), Noxaxis())
+        Temporary(Change({"eom6.midx": 0, "eom8.midx": 0, "eom56.midx": 0}), Noxaxis())
     )
     out = ifo.run(act)
     # out = actions.temporary(noxaxis(ifo)
@@ -297,7 +297,7 @@ def use_apertures(model, substrate=False):
         ("WE", 0.340, 0.350),
         ("PR", 0.340, 0.350),
         ("SR", 0.340, 0.350),
-        # ("BS", 0.530, 0.550)
+        ("BS", 0.530, 0.550),
     ]:
         # select coating or substrate
         diameter = s[1 + int(substrate)]
