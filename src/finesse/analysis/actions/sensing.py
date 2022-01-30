@@ -5,9 +5,9 @@ from finesse.solutions import BaseSolution
 from .base import Action
 from ...simulations import CarrierSignalMatrixSimulation
 from .lti import FrequencyResponse
+from ...utilities.tables import NumberTable
 
 import numpy as np
-from tabulate import tabulate
 import logging
 
 LOGGER = logging.getLogger(__name__)
@@ -130,7 +130,7 @@ class SensingMatrixSolution(BaseSolution):
         dofs=None,
         readouts=None,
         tablefmt="pandas",
-        floatfmt=".2G",
+        floatfmt="{:.2G}",
         highlight=None,
         highlight_color="#FFD54F",
     ):
@@ -150,10 +150,9 @@ class SensingMatrixSolution(BaseSolution):
             Names of readouts to show, defaults to all if None
         tablefmt : str, optional
             Either 'pandas' for pandas formatting, or anything else to
-            pass on to tabulate. Defaults to 'pandas' if available,
-            falling back to 'html'.
+            use `finesse.utilities.BaseTable`. Defaults to 'pandas' if available.
         floatfmt : str, optional
-            Format to print numbers in, defaults to '.2G'.
+            Format to print numbers in, defaults to '{:.2G}'.
         highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
@@ -197,32 +196,18 @@ class SensingMatrixSolution(BaseSolution):
                 )
 
             display(style.format("{:" + floatfmt + "}"))
-
-        elif tablefmt == "html":
-            display(
-                tabulate(
-                    B,
-                    headers=readouts,
-                    showindex=dofs,
-                    tablefmt=tablefmt,
-                    floatfmt=floatfmt,
-                )
-            )
         else:
-            print(
-                tabulate(
-                    B,
-                    headers=readouts,
-                    showindex=dofs,
-                    tablefmt=tablefmt,
-                    floatfmt=floatfmt,
-                )
+            return NumberTable(
+                B,
+                colnames=readouts,
+                rownames=dofs,
+                number_format=floatfmt,
             )
 
     def __str__(self):
         B, dofs, readouts = self.matrix_data()
-        return tabulate(
-            B, headers=readouts, showindex=dofs, tablefmt="fancy_grid", floatfmt=".2G"
+        return str(
+            NumberTable(B, colnames=readouts, rownames=dofs, number_format="{:.2G}")
         )
 
     def matrix_data(self, dofs=None, readouts=None):

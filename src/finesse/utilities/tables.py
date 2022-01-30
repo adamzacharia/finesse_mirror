@@ -5,8 +5,11 @@ https://github.com/astanin/python-tabulate/ and on PyPI
 """
 
 from click import echo
+import csv
 from html import escape as htmlescape
 import numpy as np
+import re
+import unicodedata
 
 
 class BaseTable:
@@ -44,8 +47,8 @@ class BaseTable:
         table,
         headerrow=True,
         headercolumn=True,
-        color=None,
-        backgroundcolor=None,
+        color=(-1, -1, -1),
+        backgroundcolor=(-1, -1, -1),
         alignment="left",
     ):
         self.table = np.array(table, dtype=object)
@@ -55,8 +58,12 @@ class BaseTable:
         self.backgroundcolor = self.make_option_array(backgroundcolor)
         self.alignment = self.make_option_array(alignment)
 
-    def make_option_array(self, option, dtype=object):
+    def make_option_array(
+        self, option, dtype=object, dimensions=None, option_shape=(0,)
+    ):
         isarray = False
+        if dimensions is None:
+            dimensions = self.table.shape
         if isinstance(option, np.ndarray):
             a = option
             isarray = True
@@ -68,29 +75,51 @@ class BaseTable:
             else:
                 isarray = True
         if isarray:
-            if a.shape[:2] == self.table.shape:
+            if a.shape[:2] == dimensions:
                 return a
-            elif a.shape[:2] == (1, self.table.shape[1]):
+            elif a.shape[:2] == (1, dimensions[1]):
                 # expand to all rows
-                return np.array(
-                    [a[0, :] for i in range(self.table.shape[0])], dtype=dtype
-                )
-            elif a.shape[:2] == (self.table.shape[0], 1):
+                return np.array([a[0, :] for i in range(dimensions[0])], dtype=dtype)
+            elif a.shape[:2] == (dimensions[0], 1):
                 # expand to all columns
                 return np.array(
-                    [
-                        [a[i, :]] * self.table.shape[1]
-                        for i in range(self.table.shape[0])
-                    ],
+                    [[a[i, :]] * dimensions[1] for i in range(dimensions[0])],
                     dtype=dtype,
                 )
-        return np.full(self.table.shape, option, dtype=dtype)
+        if isarray:
+            return np.full(dimensions + a.shape, a, dtype=dtype)
+        else:
+            return np.full(dimensions, option, dtype=dtype)
+
+    def get_visible_length(self, text):
+        """Get the visible length of the string.
+
+        Parameters
+        ----------
+        text : str
+
+        Returns
+        -------
+        int
+            The number of non combining characters after removing
+            ANSI escape sequences.
+
+        Notes
+        -----
+        Using code from `https://stackoverflow.com/questions/14693701/how-can-
+        i-remove-the-ansi-escape-sequences-from-a-string-in-python`
+        and `https://stackoverflow.com/questions/33351599/how-do-i-get-the-
+        visible-length-of-a-combining-unicode-string-in-python`
+        """
+        ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
+        text = ansi_escape.sub("", text)
+        return sum(1 for ch in str(text) if unicodedata.combining(ch) == 0)
 
     def get_max_column_width(self, j):
         """Determine the maximum width of an entry in this column."""
         width = 0
         for text in self.table[:, j]:
-            width = max(width, len(text))
+            width = max(width, self.get_visible_length(text))
         return width
 
     def apply_ansi_colors(self, text, color, backgroundcolor):
@@ -104,13 +133,14 @@ class BaseTable:
     def expand_string(self, text, width, align="right"):
         """Expand a string to have a certain length.
 
-        Add `width`-len(`text`) blank spaces to the string, counting invisible
-        characters in the length. `align` controls whether the spaces are added
-        in front, at the end or both.
+        Add blank spaces to the string to get its visible length to `width`.
+        `align` controls whether the spaces are added in front, at the end or
+        both. `text` will be converted to `str`.
 
         Parameters
         ----------
         text : str
+            Can also be an objection with `__str__` defined.
         width : int
         align : str, optional
             Must be one of "right", "left" or "center". Defaults to "right".
@@ -121,10 +151,13 @@ class BaseTable:
             If the string is shorter than the given length or `align` is not
             one of the given options.
         """
-        diff = width - len(text)
+        text = str(text)
+        diff = width - self.get_visible_length(text)
         if diff < 0:
             raise ValueError(
-                "cannot expand text of length {:} to {:}.".format(len(text), width)
+                "cannot expand text of length {:} to {:}.".format(
+                    self.get_visible_length(text), width
+                )
             )
         if align == "right":
             return (diff * " ") + text
@@ -146,7 +179,7 @@ class BaseTable:
         if self.table.shape[1] > 1:
             width = self.get_max_column_width(0)
             row += self.apply_ansi_colors(
-                self.expand_string(self.table[i, 0], width, self.alignment[i, 0]),
+                self.expand_string(str(self.table[i, 0]), width, self.alignment[i, 0]),
                 self.color[i, 0],
                 self.backgroundcolor[i, 0],
             )
@@ -157,14 +190,14 @@ class BaseTable:
         for j in range(1, self.table.shape[1] - 1):
             width = self.get_max_column_width(j)
             row += self.apply_ansi_colors(
-                self.expand_string(self.table[i, j], width, self.alignment[i, j]),
+                self.expand_string(str(self.table[i, j]), width, self.alignment[i, j]),
                 self.color[i, j],
                 self.backgroundcolor[i, j],
             )
             row += division
         width = self.get_max_column_width(-1)
         row += self.apply_ansi_colors(
-            self.expand_string(self.table[i, -1], width, self.alignment[i, -1]),
+            self.expand_string(str(self.table[i, -1]), width, self.alignment[i, -1]),
             self.color[i, -1],
             self.backgroundcolor[i, -1],
         )
@@ -249,7 +282,7 @@ class BaseTable:
         style_str = ""
         for key in style.keys():
             style_str += key + ":" + style[key] + ";"
-        return c.format(style_str, htmlescape(self.table[row, column]))
+        return c.format(style_str, htmlescape(str(self.table[row, column])))
 
     def generate_html_table(self):
         table = "<table><tbody>\n"
@@ -264,16 +297,14 @@ class BaseTable:
     def _repr_html_(self):
         return self.generate_html_table()
 
-    def generate_csv(self):
-        csv = ""
+    def generate_csv(self, csvfile, dialect="excel", **fmtparams):
+        table = np.full(self.table.shape, "", dtype=object)
         for i in range(self.table.shape[0]):
             for j in range(self.table.shape[1]):
-                csv += self.table[i, j]
-                if j + 1 < self.table.shape[1]:
-                    csv += ";"
-            if i + 1 < self.table.shape[0]:
-                csv += "\n"
-        return csv
+                table[i, j] = str(self.table[i, j])
+        writer = csv.writer(csvfile, dialect, **fmtparams)
+        writer.writerows(table)
+        return writer
 
     def escape_latex(self, text):
         latex_special = {
@@ -299,7 +330,7 @@ class BaseTable:
                 )
                 .replace("green", "{:03.0f}".format(self.color[row, column][1]))
                 .replace("blue", "{:03.0f}".format(self.color[row, column][2]))
-                .replace("TEXT", text)
+                .replace("TEXT", str(text))
             )
         if self.alignment[row, column] != self.alignment[0, column]:
             if self.alignment[row, column] == "left":
@@ -372,6 +403,8 @@ class NumberTable(BaseTable):
     colnames : array or list, optional
         An array or list with the same length as the second dimension of `table`.
         These are the column names displayed in the first row.
+        If `rownames` are given this may contain an additional element to
+        display a name of the rownames.
     rownames : array or list, optional
         An array or list with the same length as the first dimension of `table`.
         These are the row names displayed in the first column.
@@ -391,14 +424,10 @@ class NumberTable(BaseTable):
         color functions. This is intended for normalization functions from
         `matplotlib.colors` when using `matplotlib` colormaps, but can be useful
         with other functions like `numpy.gradient`.
-    number_format : str or func, optional
+    number_format : str or func or array, optional
         Either a function to format numbers or a formatting string. The
-        function must return a string.
-
-    Notes
-    -----
-    To change how cells are formatted inherit from this class and overwrite
-    `make_string`.
+        function must return a string. Can also be an array with one option per
+        row, column or cell.
     """
 
     def __init__(
@@ -412,14 +441,6 @@ class NumberTable(BaseTable):
         number_format=None,
     ):
         table = np.array(table)
-
-        if number_format is None:
-            self.number_format = str
-        elif isinstance(number_format, str):
-            self.number_format = lambda x: number_format.format(x)
-        else:
-            self.number_format = number_format
-
         if colnames:
             self.headerrow = True
         else:
@@ -434,6 +455,25 @@ class NumberTable(BaseTable):
             "",
             dtype=object,
         )
+
+        if self.headerrow and len(colnames) != table.shape[1]:
+            if len(colnames) == table.shape[1] + 1 and self.headercolumn:
+                self.table[0, 0] = colnames[0]
+                colnames = colnames[1:]
+            else:
+                raise ValueError(
+                    f"Number of column names ({len(colnames)}) differs from columns given ({table.shape[1]})."
+                )
+        if self.headercolumn and len(rownames) != table.shape[0]:
+            raise ValueError(
+                f"Number of row names ({len(rownames)}) differs from rows given ({table.shape[0]})."
+            )
+
+        self.number_format = np.full(self.table.shape, None, dtype=object)
+        self.number_format[
+            self.headerrow :, self.headercolumn :
+        ] = self.make_option_array(number_format, dtype=object, dimensions=table.shape)
+
         for i in range(table.shape[0]):
             for j in range(table.shape[1]):
                 self.table[
@@ -443,9 +483,8 @@ class NumberTable(BaseTable):
                 )
         if colnames:
             for j in range(len(colnames)):
-                self.table[0, j + self.headercolumn] = self.make_string(
-                    colnames[j], 0, j + self.headercolumn
-                )
+                x = self.make_string(colnames[j], 0, j + self.headercolumn)
+                self.table[0, j + self.headercolumn] = x
         if rownames:
             for i in range(len(rownames)):
                 self.table[i + self.headerrow, 0] = self.make_string(
@@ -487,4 +526,11 @@ class NumberTable(BaseTable):
     def make_string(self, obj, row, col):
         if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
             return str(obj)
-        return self.number_format(obj)
+
+        if self.number_format[row, col] is None:
+            return str(obj)
+
+        if isinstance(self.number_format[row, col], str):
+            return self.number_format[row, col].format(obj)
+
+        return self.number_format[row, col](obj)

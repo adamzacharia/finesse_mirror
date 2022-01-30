@@ -4,7 +4,6 @@ import datetime
 import textwrap
 from itertools import chain
 import click
-import tabulate
 from .. import __version__, PROGRAM, session
 from ..env import show_tracebacks
 from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
@@ -233,12 +232,6 @@ network_type_argument = click.option(
     type=click.Choice(("full", "components", "optical")),
     default="full",
     help="Network to plot.",
-)
-table_format_argument = click.option(
-    "--table-format",
-    type=click.Choice(tabulate.tabulate_formats),
-    default="fancy_grid",
-    help="Table format to use.",
 )
 legacy_option = click.option(
     "--legacy",

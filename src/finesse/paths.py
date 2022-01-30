@@ -1,5 +1,7 @@
 """Containers for paths traversed through a configuration."""
 
+from .utilities.tables import BaseTable
+
 
 class OpticalPath:
     """Represents a path traversing through optical connections of a :class:`.Model`
@@ -26,13 +28,15 @@ class OpticalPath:
         self.__path = path
 
     def __str__(self):
-        from tabulate import tabulate
+        return str(self.table())
 
-        return tabulate(
-            [(node.full_name, comp.name) for node, comp in self.__path],
-            ["From optical node", "Into component"],
-            tablefmt="fancy_grid",
-            missingval="None",
+    def table(self):
+        """Show the components of the path in a table."""
+        return BaseTable(
+            [("From optical node", "Into component")]
+            + [(node.full_name, comp.name) for node, comp in self.__path],
+            headerrow=True,
+            headercolumn=False,
         )
 
     def __iter__(self):

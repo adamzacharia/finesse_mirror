@@ -709,13 +709,11 @@ class PropagationSolution(BaseSolution):
 
         return z
 
-    def make_table(self, tablefmt="fancy_grid", subs=None):
+    def make_table(self, subs=None, number_format=None, **kwargs):
         """Construct a table showing the beam properties at each node.
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -724,19 +722,29 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
+        number_format : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
+
         Returns
         -------
-        table : str
-            The table as a string.
+        table : finesse.utilities.NumberTable
         """
-        from tabulate import tabulate
 
         if not self.symbolic and subs is not None:
             warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         table = []
+        names = []
         headers = [
-            "Name",
             "z [m]",
             "w0 [mm]",
             "zr [m]",
@@ -746,11 +754,13 @@ class PropagationSolution(BaseSolution):
             "q",
         ]
 
-        format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+        if number_format is None:
+            format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+
+            number_format = [["{:.3f}"] * 6 + [format_q]]
 
         agouy = 0
         for node, info in self.node_info.items():
-            name = node.full_name
             z = self._eval_z_for_display(info, subs=subs)
             q = self._eval_q_for_display(info, subs=subs)
 
@@ -769,14 +779,14 @@ class PropagationSolution(BaseSolution):
             else:
                 agouy_val = agouy
 
-            table.append([name, z, w0, zr, w, Rc, agouy_val, format_q(q)])
-
-        return tabulate(table, headers, tablefmt=tablefmt)
+            table.append([z, w0, zr, w, Rc, agouy_val, q])
+            names.append(node.full_name)
+        return NumberTable(table, headers, names, number_format=number_format)
 
     def __str__(self):
-        return self.make_table()
+        return str(self.make_table())
 
-    def print(self, tablefmt="fancy_grid", subs=None):
+    def print(self, subs=None, number_format=None, **kwargs):
         """Print the propagated beam properties at each node in a table format.
 
         This internally calls :meth:`.PropagationSolution.make_table` and
@@ -784,8 +794,6 @@ class PropagationSolution(BaseSolution):
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -793,8 +801,20 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+
+        number_format : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
-        print(self.make_table(tablefmt=tablefmt, subs=subs))
+        self.make_table(subs=subs, number_format=number_format, **kwargs).print()
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":
