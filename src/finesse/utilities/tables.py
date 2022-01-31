@@ -24,7 +24,7 @@ class BaseTable:
         A two dimensional array or list-of-lists containing strings.
     headerrow : bool, default=True
         Whether the first row is a header.
-    headercolumns : bool, default=True
+    headercolumn : bool, default=True
         Whether the first column is a header.
     color : array, optional
         An array with shape `table.shape + (3,)` of type int containing RGB
@@ -441,11 +441,11 @@ class NumberTable(BaseTable):
         number_format=None,
     ):
         table = np.array(table)
-        if colnames:
+        if colnames is not None:
             self.headerrow = True
         else:
             self.headerrow = False
-        if rownames:
+        if rownames is not None:
             self.headercolumn = True
         else:
             self.headercolumn = False
