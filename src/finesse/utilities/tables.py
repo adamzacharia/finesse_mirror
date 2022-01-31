@@ -119,7 +119,7 @@ class BaseTable:
         """Determine the maximum width of an entry in this column."""
         width = 0
         for text in self.table[:, j]:
-            width = max(width, self.get_visible_length(text))
+            width = max(width, self.get_visible_length(str(text)))
         return width
 
     def apply_ansi_colors(self, text, color, backgroundcolor):
