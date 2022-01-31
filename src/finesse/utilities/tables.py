@@ -58,9 +58,34 @@ class BaseTable:
         self.backgroundcolor = self.make_option_array(backgroundcolor)
         self.alignment = self.make_option_array(alignment)
 
-    def make_option_array(
-        self, option, dtype=object, dimensions=None, option_shape=(0,)
-    ):
+    def make_option_array(self, option, dtype=object, dimensions=None):
+        """Expand an option to the whole table.
+
+        Fills an array with values from `option`. If `option` can be cast as a numpy array
+        and the shape matches `dimensions`, this array will be returned. If the shape
+        matches the rows or columns of the desired shape and has a length 1 in the other
+        axis, it will be expanded along this axis. In all other cases `option` is assumed
+        to be information for a single cell and the returned array is filled with `option`
+        in every entry.
+
+        Parameters
+        ----------
+        option :
+            Option for either a single cell, all rows, all columns or
+            the whole table.
+        dtype : data-type, optional, default=object
+            The data type of the option. If the option itself is an array
+            (e.g. RGB color tuple), the data type of the elements must be given.
+        dimensions : tuple, default=None
+            The dimension of the array the option will be expanded to.
+            Passing `None` (the default) uses the shape of the table.
+
+        Returns
+        -------
+        np.array
+            A numpy array of the specified `dtype` with shape `dimensions` filled
+            with values from `option`
+        """
         isarray = False
         if dimensions is None:
             dimensions = self.table.shape
@@ -123,7 +148,10 @@ class BaseTable:
         return width
 
     def apply_ansi_colors(self, text, color, backgroundcolor):
-        """Add the color codes to the string if necessary."""
+        """Add the color codes to the string if necessary.
+
+        Colors should be given as RGB tuples with integer values from [0,255].
+        """
         if not np.any(color < 0):
             text = "\033[38;2;{};{};{}m{t}\033[0m".format(*color, t=text)
         if not np.any(backgroundcolor < 0):
@@ -207,7 +235,7 @@ class BaseTable:
     def generate_seperating_row(
         self, start, line, intersection, headerintersection, end
     ):
-        """Generate the string seperating two rows."""
+        """Generate the string separating two rows."""
         row = start
         if self.table.shape[1] > 1:
             width = self.get_max_column_width(0)
@@ -266,6 +294,10 @@ class BaseTable:
         return self.generate_grid_table()
 
     def generate_html_cell(self, row, column, style=dict()):
+        """Generate html code for the table cell at position (row, column).
+
+        `style` may contain pairs of style options with their values.
+        """
         style = style.copy()
         if (self.headerrow and row == 0) or (self.headercolumn and column == 0):
             c = '<th style="{}">{}</th>'
@@ -298,6 +330,22 @@ class BaseTable:
         return self.generate_html_table()
 
     def generate_csv(self, csvfile, dialect="excel", **fmtparams):
+        """Write the table data to a csv file using the csv package.
+
+        Parameters
+        ----------
+        csvfile :
+            Any object with a write method. The file the data will be written to.
+        dialect : csv.Dialect or str, default="excel"
+            The CSV dialect to use. may be an instance of `csv.Dialect` or any subclass
+            thereof or any string in `csv.list_dialects()`.
+        **fmtparams : dict, optional
+            Formatting parameters for `csv.writer`
+
+        Returns
+        -------
+        The writer object used.
+        """
         table = np.full(self.table.shape, "", dtype=object)
         for i in range(self.table.shape[0]):
             for j in range(self.table.shape[1]):
@@ -307,6 +355,7 @@ class BaseTable:
         return writer
 
     def escape_latex(self, text):
+        """Replace special characters in latex with their latex representation."""
         latex_special = {
             "&": r"\&",
             "%": r"\%",
@@ -322,6 +371,7 @@ class BaseTable:
         return "".join(map(lambda c: latex_special.get(c, c), text))
 
     def make_latex_str(self, row, column):
+        """Create latex code for the cell at position (row, column)."""
         text = self.escape_latex(self.table[row, column])
         if not np.any(self.color[row, column] < 0):
             text = (
@@ -343,6 +393,7 @@ class BaseTable:
         return text
 
     def make_latex_colors(self):
+        """Define the colors used in the table for latex."""
         colors = np.concatenate((self.color, self.backgroundcolor))
         colors = np.unique(colors.reshape(-1, colors.shape[-1]), axis=0)
         define = "\\definecolor{colorredgreenblue}{RGB}{red, green, blue}\n"
@@ -357,6 +408,7 @@ class BaseTable:
         return text
 
     def generate_latex(self):
+        """Make latex code that produces the table."""
         latex = "\\begin{table}\n"
         latex += self.make_latex_colors()
         latex += "\\begin{tabular}{"
@@ -509,21 +561,55 @@ class NumberTable(BaseTable):
             self.alignment[:, 0] = "center"
 
     def make_colors(self, table, colorfunc, backgroundcolorfunc, norm):
+        """Calculate the colors for the table.
+
+        Produces an array with RGB color values in the range [0, 255] for every cell by
+        calling `colorfunc(norm(table))` and `backgroundcolorfunc(norm(table))`.
+
+        Parameters
+        ----------
+        table : array
+            The data table without headers. Should contain numbers, but accepts
+            arbitrary data as long as the color and norm functions can handle it.
+        colorfunc : callable or None
+            A function producing RGB color data for every cell. Color values must
+            be in [0,1]. If `None` the array is filled with (-1,-1,-1).
+        backgroundcolorfunc :  callable or None
+            A function producing RGB color data for every cell. Color values must
+            be in [0,1]. If `None` the array is filled with (-1,-1,-1).
+        norm : callable or None
+            A normalization applied before calling the color functions. If `None` it
+            is replaced by a function that does nothing.
+
+        Returns
+        -------
+        color
+            The array produced by `colorfunc`
+        backgroundcolor
+            The array produced by `backgroundcolorfunc`
+        """
         if norm is None:
             norm = lambda x: x
-        color = np.full(self.table.shape + (4,), -1, dtype=int)
+        color = np.full(self.table.shape + (3,), -1, dtype=int)
         if colorfunc is not None:
             color[self.headerrow :, self.headercolumn :] = np.round(
-                255 * colorfunc(norm(table)), 0
+                255 * colorfunc(norm(table))[:, :, :3], 0
             )
-        backgroundcolor = np.full(self.table.shape + (4,), -1, dtype=int)
+        backgroundcolor = np.full(self.table.shape + (3,), -1, dtype=int)
         if backgroundcolorfunc is not None:
             backgroundcolor[self.headerrow :, self.headercolumn :] = np.round(
-                255 * backgroundcolorfunc(norm(table)), 0
+                255 * backgroundcolorfunc(norm(table))[:, :, :3], 0
             )
         return color, backgroundcolor
 
     def make_string(self, obj, row, col):
+        """Convert obj to a string using `self.number_format[row, column]`.
+
+        If the cell is a header or `self.number_format[row, column]` is None, `obj` is
+        converted with `str`. If `self.number_format[row, column]` is a function
+        `self.number_format[row, column](obj)` is called. If `self.number_format[row,
+        column]` is a string `self.number_format[row, col].format(obj)` is called.
+        """
         if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
             return str(obj)
 
