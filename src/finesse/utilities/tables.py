@@ -61,7 +61,7 @@ class Table:
         else:
             if len(self.table.shape) == 0:
                 self.table = np.full((1, 1), "")
-            elif len(table.shape) == 1:
+            elif len(self.table.shape) == 1:
                 self.table = np.array([self.table])
 
         self.headerrow = headerrow
