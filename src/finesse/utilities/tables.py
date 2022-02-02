@@ -15,8 +15,11 @@ import unicodedata
 class Table:
     """Basic class to display tables via pretty printing or html.
 
-    This class is mainly meant to be inherited from, as it can only work with
-    already formatted tables.
+    This class is a container object for formatted tables. All entries should either
+    be strings or have a `__str__` method with readable output.
+    The table can be pretty printed for console and displayed as html. Additionally
+    the table can be saved to a csv file using the same syntax as the `csv` package or
+    rendered as latex code.
 
     Parameters
     ----------
