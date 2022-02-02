@@ -1,5 +1,5 @@
 import click
-from ..utilities.tables import BaseTable
+from ..utilities.tables import Table
 from .util import (
     verbose_option,
     quiet_option,
@@ -110,7 +110,7 @@ def config(ctx, paths, dump):
                 option = click.style(option, fg="blue", bold=True)
                 rows.append((_section, option, value))
 
-        state.print(BaseTable(rows, headerrow=False, headercolumn=False))
+        state.print(Table(rows, headerrow=False, headercolumn=False))
 
 
 if __name__ == "__main__":

@@ -583,7 +583,7 @@ class PropagationSolution(BaseSolution):
         return deltas
 
     def tabulated_distances_matrix(
-        self, scale=1, ztype="geometric", subs=None, number_format="{:.4f}", **kwargs
+        self, scale=1, ztype="geometric", subs=None, numfmt="{:.4f}", **kwargs
     ):
         """Returns the distances between each optic, relative to each other, in a table.
 
@@ -596,7 +596,7 @@ class PropagationSolution(BaseSolution):
             Scaling factor to apply to distances. Defaults to unity such
             that all distances are in metres.
 
-        ztype : str, optional; default: "geometric:
+        ztype : str, optional; default: "geometric":
             See :meth:`.PropagationSolution.compute_distances_matrix`.
 
         subs : dict, optional
@@ -606,7 +606,7 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
-        number_format : str or func, optional
+        numfmt : str or func, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Defaults to "{:.4f}".
 
@@ -619,21 +619,15 @@ class PropagationSolution(BaseSolution):
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
-        table = []
+        table = [[scale * dz for dz in deltas[comp].values()] for comp in deltas]
         colnames = [comp.name for comp in self.components]
         rownames = [comp.name for comp in deltas]
-
-        for comp in deltas:
-            entry = []
-            for dz in deltas[comp].values():
-                entry.append(scale * dz)
-            table.append(entry)
 
         return NumberTable(
             table,
             colnames=colnames,
             rownames=rownames,
-            number_format=number_format,
+            numfmt=numfmt,
             **kwargs,
         )
 
@@ -709,7 +703,7 @@ class PropagationSolution(BaseSolution):
 
         return z
 
-    def make_table(self, subs=None, number_format=None, **kwargs):
+    def table(self, subs=None, numfmt=None, **kwargs):
         """Construct a table showing the beam properties at each node.
 
         Parameters
@@ -722,7 +716,7 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
-        number_format : str or func, optional
+        numfmt : str or func, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Defaults to "{:.3f}" for the first
             6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
@@ -754,10 +748,10 @@ class PropagationSolution(BaseSolution):
             "q",
         ]
 
-        if number_format is None:
+        if numfmt is None:
             format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
 
-            number_format = [["{:.3f}"] * 6 + [format_q]]
+            numfmt = [["{:.3f}"] * 6 + [format_q]]
 
         agouy = 0
         for node, info in self.node_info.items():
@@ -781,15 +775,15 @@ class PropagationSolution(BaseSolution):
 
             table.append([z, w0, zr, w, Rc, agouy_val, q])
             names.append(node.full_name)
-        return NumberTable(table, headers, names, number_format=number_format)
+        return NumberTable(table, headers, names, numfmt=numfmt)
 
     def __str__(self):
-        return str(self.make_table())
+        return str(self.table())
 
-    def print(self, subs=None, number_format=None, **kwargs):
+    def print(self, subs=None, numfmt=None, **kwargs):
         """Print the propagated beam properties at each node in a table format.
 
-        This internally calls :meth:`.PropagationSolution.make_table` and
+        This internally calls :meth:`.PropagationSolution.table` and
         prints its return string.
 
         Parameters
@@ -802,7 +796,7 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
-        number_format : str or func, optional
+        numfmt : str or func, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Defaults to "{:.3f}" for the first
             6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
@@ -814,7 +808,7 @@ class PropagationSolution(BaseSolution):
             The arguments `table`, `colnames` and `rownames` are already used
             and should not be passed.
         """
-        self.make_table(subs=subs, number_format=number_format, **kwargs).print()
+        self.table(subs=subs, numfmt=numfmt, **kwargs).print()
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":

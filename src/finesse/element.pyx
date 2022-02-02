@@ -13,7 +13,7 @@ from .parameter cimport (
     GeometricParameter,
 )
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
-from .utilities.tables import BaseTable
+from .utilities.tables import Table
 
 
 LOGGER = logging.getLogger(__name__)
@@ -135,7 +135,7 @@ class ModelElement:
 
         Returns
         -------
-        finesse.utilities.BaseTable
+        finesse.utilities.Table
             The formatted parameter info table.
         None
             If there are no parameters.
@@ -153,7 +153,7 @@ class ModelElement:
             for field in reversed(self.parameters)
         ]
 
-        return BaseTable(table, headerrow = True, headercolumn = False)
+        return Table(table, headerrow = True, headercolumn = False)
 
     def info_parameter_table(self):
         """Info parameter table.
@@ -184,7 +184,7 @@ class ModelElement:
             for name, (description, _) in reversed(self._info_params.items())
         ]
 
-        return BaseTable(table, headerrow=True, headercolumn=False)
+        return Table(table, headerrow=True, headercolumn=False)
 
     @property
     def parameters(self):

@@ -12,7 +12,7 @@ import re
 import unicodedata
 
 
-class BaseTable:
+class Table:
     """Basic class to display tables via pretty printing or html.
 
     This class is mainly meant to be inherited from, as it can only work with
@@ -24,7 +24,7 @@ class BaseTable:
         A two dimensional array or list-of-lists containing strings.
     headerrow : bool, default=True
         Whether the first row is a header.
-    headercolumn : bool, default=True
+    headercolumn : bool, default=False
         Whether the first column is a header.
     color : array, optional
         An array with shape `table.shape + (3,)` of type int containing RGB
@@ -46,12 +46,21 @@ class BaseTable:
         self,
         table,
         headerrow=True,
-        headercolumn=True,
+        headercolumn=False,
         color=(-1, -1, -1),
         backgroundcolor=(-1, -1, -1),
         alignment="left",
     ):
         self.table = np.array(table, dtype=object)
+        # ensure that the table has at least one cell
+        if len(self.table) == 0:
+            self.table = np.full((1, 1), "")
+        else:
+            if len(self.table.shape) == 0:
+                self.table = np.full((1, 1), "")
+            elif len(table.shape) == 1:
+                self.table = np.array([self.table])
+
         self.headerrow = headerrow
         self.headercolumn = headercolumn
         self.color = self.make_option_array(color)
@@ -445,7 +454,7 @@ class BaseTable:
             echo(str(self))
 
 
-class NumberTable(BaseTable):
+class NumberTable(Table):
     """Create a table of numbers to display via pretty printing or html.
 
     Parameters
@@ -460,7 +469,7 @@ class NumberTable(BaseTable):
     rownames : array or list, optional
         An array or list with the same length as the first dimension of `table`.
         These are the row names displayed in the first column.
-    colorfunc : func, optional
+    colfunc : func, optional
         A function to assign colors to all values displayed. It will get
         called with `table` as argument and must return an array with
         shape `table.shape + (4,)` and type float with color values ranging from
@@ -468,7 +477,7 @@ class NumberTable(BaseTable):
         the the A value will be ignored. If any value in a RGB triple is negative,
         no color will be applied to the corresponding cell.
         Accepts `matplotlib` colormaps.
-    backgroundcolorfunc : func, optional
+    bgcolfunc : func, optional
         A function to set the backgroundcolors of the cells, works like
         `colorfunc`.
     norm : func, optional
@@ -476,7 +485,7 @@ class NumberTable(BaseTable):
         color functions. This is intended for normalization functions from
         `matplotlib.colors` when using `matplotlib` colormaps, but can be useful
         with other functions like `numpy.gradient`.
-    number_format : str or func or array, optional
+    numfmt : str or func or array, optional
         Either a function to format numbers or a formatting string. The
         function must return a string. Can also be an array with one option per
         row, column or cell.
@@ -487,44 +496,66 @@ class NumberTable(BaseTable):
         table,
         colnames=None,
         rownames=None,
-        colorfunc=None,
-        backgroundcolorfunc=None,
+        colfunc=None,
+        bgcolfunc=None,
         norm=None,
-        number_format=None,
+        numfmt=None,
     ):
         table = np.array(table)
         if colnames is not None:
             self.headerrow = True
         else:
             self.headerrow = False
+            colnames = []
         if rownames is not None:
             self.headercolumn = True
         else:
             self.headercolumn = False
+            rownames = []
 
-        self.table = np.full(
-            (table.shape[0] + self.headerrow, table.shape[1] + self.headercolumn),
-            "",
-            dtype=object,
-        )
+        # ensure that the shape has indices 0 and 1
+        if len(table.shape) == 0:
+            table = np.zeros((0, 0), dtype=table.dtype)
+        elif len(table.shape) == 1:
+            table = np.array([table])
+
+        if 0 in table.shape:
+            self.table = np.full(
+                (max(len(rownames) + self.headercolumn, 1), max(len(colnames), 1)),
+                "",
+                dtype=object,
+            )
+        else:
+            self.table = np.full(
+                (table.shape[0] + self.headerrow, table.shape[1] + self.headercolumn),
+                "",
+                dtype=object,
+            )
 
         if self.headerrow and len(colnames) != table.shape[1]:
-            if len(colnames) == table.shape[1] + 1 and self.headercolumn:
+            if (
+                len(colnames) == table.shape[1] + 1 or 0 in table.shape
+            ) and self.headercolumn:
                 self.table[0, 0] = colnames[0]
                 colnames = colnames[1:]
             else:
                 raise ValueError(
                     f"Number of column names ({len(colnames)}) differs from columns given ({table.shape[1]})."
                 )
-        if self.headercolumn and len(rownames) != table.shape[0]:
+        if (
+            self.headercolumn
+            and 0 not in table.shape
+            and len(rownames) != table.shape[0]
+        ):
             raise ValueError(
                 f"Number of row names ({len(rownames)}) differs from rows given ({table.shape[0]})."
             )
 
         self.number_format = np.full(self.table.shape, None, dtype=object)
-        self.number_format[
-            self.headerrow :, self.headercolumn :
-        ] = self.make_option_array(number_format, dtype=object, dimensions=table.shape)
+        if 0 not in table.shape:
+            self.number_format[
+                self.headerrow :, self.headercolumn :
+            ] = self.make_option_array(numfmt, dtype=object, dimensions=table.shape)
 
         for i in range(table.shape[0]):
             for j in range(table.shape[1]):
@@ -544,7 +575,7 @@ class NumberTable(BaseTable):
                 )
 
         self.color, self.backgroundcolor = self.make_colors(
-            table, colorfunc, backgroundcolorfunc, norm
+            table, colfunc, bgcolfunc, norm
         )
 
         self.alignment = np.full(

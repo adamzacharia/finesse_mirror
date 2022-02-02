@@ -130,7 +130,7 @@ class SensingMatrixSolution(BaseSolution):
         dofs=None,
         readouts=None,
         tablefmt="pandas",
-        floatfmt="{:.2G}",
+        numfmt="{:.2G}",
         highlight=None,
         highlight_color="#FFD54F",
     ):
@@ -150,9 +150,11 @@ class SensingMatrixSolution(BaseSolution):
             Names of readouts to show, defaults to all if None
         tablefmt : str, optional
             Either 'pandas' for pandas formatting, or anything else to
-            use `finesse.utilities.BaseTable`. Defaults to 'pandas' if available.
-        floatfmt : str, optional
-            Format to print numbers in, defaults to '{:.2G}'.
+            use `finesse.utilities.Table`. Defaults to 'pandas' if available.
+        numfmt : str or func or array, optional
+        Either a function to format numbers or a formatting string. The
+        function must return a string. Can also be an array with one option per
+        row, column or cell. Defaults to '{:.2G}'.
         highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
@@ -195,20 +197,18 @@ class SensingMatrixSolution(BaseSolution):
                     "Argument 'highlight' must be one of 'dof', 'readout' or None."
                 )
 
-            display(style.format("{:" + floatfmt + "}"))
+            display(style.format("{:" + numfmt + "}"))
         else:
             return NumberTable(
                 B,
                 colnames=readouts,
                 rownames=dofs,
-                number_format=floatfmt,
+                numfmt=numfmt,
             )
 
     def __str__(self):
         B, dofs, readouts = self.matrix_data()
-        return str(
-            NumberTable(B, colnames=readouts, rownames=dofs, number_format="{:.2G}")
-        )
+        return str(NumberTable(B, colnames=readouts, rownames=dofs, numfmt="{:.2G}"))
 
     def matrix_data(self, dofs=None, readouts=None):
         """Generates a sensing matrix table.

@@ -1,6 +1,6 @@
 """Containers for paths traversed through a configuration."""
 
-from .utilities.tables import BaseTable
+from .utilities.tables import Table
 
 
 class OpticalPath:
@@ -32,7 +32,7 @@ class OpticalPath:
 
     def table(self):
         """Show the components of the path in a table."""
-        return BaseTable(
+        return Table(
             [("From optical node", "Into component")]
             + [(node.full_name, comp.name) for node, comp in self.__path],
             headerrow=True,

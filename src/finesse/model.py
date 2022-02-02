@@ -3185,7 +3185,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, ignore_AR=True, number_format="{:.4f}", **kwargs):
+    def print_mismatches(self, ignore_AR=True, numfmt="{:.4f}", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 
@@ -3193,7 +3193,7 @@ class Model:
         ----------
         ignore_AR : bool, optional
             When True, with surfaces with R=0 the reflection mismatch is ignored
-        number_format : str or func or array, optional
+        numfmt : str or func or array, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Can also be an array with one option per
             row, column or cell. Defaults to "{:.4f}".
@@ -3212,7 +3212,7 @@ class Model:
             table.append([mmx, mmy])
             rownames.append(f"{n1.full_name} -> {n2.full_name}")
 
-        return NumberTable(table, headerrow, rownames, number_format=number_format)
+        return NumberTable(table, headerrow, rownames, numfmt=numfmt)
 
     def compute_space_gouys(self, deg=True, **kwargs):
         """Calculate the Gouy phases accumulated over each space.
@@ -3252,23 +3252,22 @@ class Model:
 
         return gouys
 
-    def print_space_gouys(self, deg=True, number_format="{:.4f}", **kwargs):
+    def print_space_gouys(self, deg=True, numfmt="{:.4f}", **kwargs):
         """Prints the space Gouy phases, as computed by
-        :meth:`Model.compute_space_gouys`, to an easily readable table.
+                :meth:`Model.compute_space_gouys`, to an easily readable table.
 
-        Parameters
-        ----------
+                Parameters
+                ----------
 
-        deg : bool, optional; default = True
-            Whether to convert each phase to degrees.
+                deg : bool, optional; default = True
+                    Whether to convert each phase to degrees.
+        fmtber_format : str or func or array, optional
+                    Either a function to format numbers or a formatting string. The
+                    function must return a string. Can also be an array with one option per
+                    row, column or cell. Defaults to "{:.4f}".
 
-        number_format : str or func or array, optional
-            Either a function to format numbers or a formatting string. The
-            function must return a string. Can also be an array with one option per
-            row, column or cell. Defaults to "{:.4f}".
-
-        kwargs : Keyword arguments
-            Arguments to pass to :meth:`Model.beam_trace`.
+                kwargs : Keyword arguments
+                    Arguments to pass to :meth:`Model.beam_trace`.
         """
 
         units = "deg" if deg else "rad"
@@ -3284,7 +3283,7 @@ class Model:
             table.append([gouy_x, gouy_y])
             rownames.append(f"{space.name}")
 
-        return NumberTable(table, headers, rownames, number_format=number_format)
+        return NumberTable(table, headers, rownames, numfmt=numfmt)
 
     @locked_when_built
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
@@ -3429,9 +3428,7 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(
-        self, direction=None, percent=False, number_format="{:.2e}"
-    ):
+    def print_cavity_mismatches(self, direction=None, percent=False, numfmt="{:.2e}"):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         If either of each cavity in a coupling is unstable then the mismatch values
@@ -3447,7 +3444,7 @@ class Model:
             Whether mismatch values are displayed in terms of percentage. Defaults to
             False such that the values are given as fractional mismatches.
 
-        number_format : str or func or array, optional
+        numfmt : str or func or array, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Can also be an array with one option per
             row, column or cell. Defaults to "{:.4f}".
@@ -3484,15 +3481,11 @@ class Model:
         if "x" in direction:
             headers_x = headers.copy()
             headers_x.insert(0, "(Tangential plane)")
-            result.append(
-                NumberTable(table_x, headers_x, names_x, number_format=number_format)
-            )
+            result.append(NumberTable(table_x, headers_x, names_x, numfmt=numfmt))
         if "y" in direction:
             headers_y = headers.copy()
             headers_y.insert(0, " (Sagittal plane) ")
-            result.append(
-                NumberTable(table_y, headers_y, names_y, number_format=number_format)
-            )
+            result.append(NumberTable(table_y, headers_y, names_y, numfmt=numfmt))
         return result
 
     def __optical_node_from_str(self, name, dir_if_port="o", reject_ports=False):

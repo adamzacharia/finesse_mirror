@@ -254,7 +254,7 @@ def graphviz_layouts():
 def doc_element_parameter_table(cls):
     """Prints table for a particular element class."""
     import finesse
-    from finesse.utilities.tables import BaseTable
+    from finesse.utilities.tables import Table
     from IPython.core.display import HTML
 
     def process_changeable(pinfo):
@@ -278,7 +278,7 @@ def doc_element_parameter_table(cls):
     if len(tbl) == 0:
         raise RuntimeError(f"{cls} has no model parameters to display.")
 
-    a = BaseTable(
+    a = Table(
         tbl,
         headerrow=True,
         headercolumn=False,
