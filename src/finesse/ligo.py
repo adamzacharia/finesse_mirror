@@ -337,12 +337,31 @@ m SRMAR R=0 L=50n
 # out RF fields, this doesn't filter HOMs!
 dbs OFI
 sq sqz db=6 angle=90.0
-obp OMC fc=0 bandwidth=1M filter_hom=[0,0]
+#obp OMC fc=0 bandwidth=1M filter_hom=[0,0]
 link(sqz, OFI.p2)
-link(SRMAR.p2, OFI.p1)
-link(OFI.p3, OMC)
+#link(SRMAR.p2, OFI.p1)
+#link(OFI.p3, OMC)
 
-    ###############################################################################
+# (as built parameters: D1300507-v1)
+s sSRM_OFI SRMAR.p2 OFI.p1 L=0.7278
+s sOFI_OM1 OFI.p3 OM1.p1 L=2.9339
+
+bs OM1 T=800u L=&Mloss alpha=2.251 Rc=[4.6, 4.6] # T is set for high power; Loss is a guess
+s sOM1_OM2 OM1.p2 OM2.p1 L=1.395
+bs OM2 T=10u L=&Mloss alpha=4.399 Rc=[1.7058, 1.7058] # T is a guess
+s sOM2_OM3 OM2.p2 OM3.p1 L=0.631
+bs OM3 T=10u L=&Mloss alpha=30.037 # T is a guess
+s sOM3_OMC OM3.p2 OMC_IC.p1 L=0.2034
+
+bs OMC_IC T=0.0076 L=10u alpha=2.7609 
+s lIC_OC OMC_IC.p3 OMC_OC.p1 L=0.2815 
+bs OMC_OC T=0.0075 L=10u alpha=4.004
+s lOC_CM1 OMC_OC.p2 OMC_CM1.p1 L=0.2842
+bs OMC_CM1 T=36u L=10u alpha=4.004 Rc=[2.57321, 2.57321]
+s lCM1_CM2 OMC_CM1.p2 OMC_CM2.p1 L=0.2815
+bs OMC_CM2 T=35.9u L=10u alpha=4.004 Rc=[2.57369, 2.57369]
+s lCM2_IC OMC_CM2.p2 OMC_IC.p4 L=0.2842
+###############################################################################
 ### Length sensing and control
 ###############################################################################
 dof XARM ETMX.dofs.z
@@ -363,7 +382,7 @@ readout_rf REFL45 PRMAR.p1.o f=5*&f1
 readout_rf POP9  PR2.p3.o   f=&f1
 readout_rf POP45 PR2.p3.o   f=&f2
 readout_rf AS45  SRMAR.p2.o f=&f2
-readout_dc AS    OMC.p2.o
+readout_dc AS    OMC_OC.p3.o
 
 lock CARM_lock REFL9.outputs.I CARM.DC -0.1 1e-6
 lock MICH_lock POP45.outputs.Q MICH.DC -15 1e-6
@@ -379,5 +398,5 @@ pd Py ETMX.p1.i
 pd Pprc PRM.p2.o
 pd Psrc SRM.p1.i
 pd Prefl ETMX.p1.i
-pd Pas OMC.p2.o
+pd Pas OMC_OC.p3.o
 """
