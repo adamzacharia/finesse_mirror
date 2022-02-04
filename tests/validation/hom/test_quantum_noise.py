@@ -322,7 +322,7 @@ def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch_priority(maxtem, result):
     QN2 = model.run()["QN"]
     A = QN2 / QN1
 
-    model.print_mismatches()
+    print(model.mismatches_table())
     model.gausses[model.sqz.p1.o].priority = 100
     model.sqz.db = 0
     QN1 = model.run()["QN"]

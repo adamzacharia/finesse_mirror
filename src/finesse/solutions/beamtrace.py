@@ -532,7 +532,7 @@ class PropagationSolution(BaseSolution):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
-        in metres. Use :meth:`PropagationSolution.tabulated_distances_matrix` to create a
+        in metres. Use :meth:`PropagationSolution.distances_matrix_table` to create a
         tabulated representation of this dict.
 
         Parameters
@@ -582,7 +582,7 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def tabulated_distances_matrix(
+    def distances_matrix_table(
         self, scale=1, ztype="geometric", subs=None, numfmt="{:.4f}", **kwargs
     ):
         """Returns the distances between each optic, relative to each other, in a table.

@@ -3122,7 +3122,7 @@ class Model:
         """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
-        table then use :meth:`Model.print_mismatches`.
+        table then use :meth:`Model.mismatches_table`.
 
         Parameters
         ----------
@@ -3185,7 +3185,7 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, ignore_AR=True, numfmt="{:.4f}", **kwargs):
+    def mismatches_table(self, ignore_AR=True, numfmt="{:.4f}", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 

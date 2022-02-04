@@ -235,7 +235,7 @@ def trace(
 
     if print_distances:
         # FIXME: print using state.
-        trace_solution.tabulated_distances_matrix().print()
+        trace_solution.distances_matrix_table().print()
 
     if plot or save_figure:
         from finesse import configure

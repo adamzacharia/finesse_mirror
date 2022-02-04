@@ -143,7 +143,7 @@ cavity is scanned whilst the power on transmission is detected.
 Now we add a Cavity object to the model and run it again, we also display the mismatches
 that are now present in the system due to the manually set beam parameter at the laser
 and the beam parameters automatically set in the cavity based on its eigenmode. See
-:ref:`mismatches_usage` for details on the :meth:`.Model.print_mismatches` method and
+:ref:`mismatches_usage` for details on the :meth:`.Model.mismatches_table` method and
 more.
 
 .. jupyter-execute::
@@ -152,7 +152,7 @@ more.
     # -> cavity path is then determined automatically from this
     model.add(finesse.components.Cavity("FP", model.ITM.p2.o))
 
-    model.print_mismatches()
+    print(model.mismatches_table())
 
     out_cav = model.run()
 

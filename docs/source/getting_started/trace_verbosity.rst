@@ -19,7 +19,7 @@ Old ``trace`` option, n  New |Finesse| equivalent
 =======================  ========================
 1                        The :meth:`.Model.modes` method.
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
-4                        See :meth:`.Model.print_mismatches`.
+4                        See :meth:`.Model.mismatches_table`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
 16                       See :meth:`.Model.print_space_gouys`.
 32                       Use :class:`.KnmDetector` objects.
@@ -147,7 +147,7 @@ description of the figure-of-merit mismatch quantity used) of a model is simple:
 
 .. jupyter-execute::
 
-    model.print_mismatches()
+    print(model.mismatches_table())
 
 Of course, this gives an empty table for this example currently as both arm cavities are
 equivalent in terms of geometric parameters and the interferometer is symmetric. For
@@ -160,7 +160,7 @@ intersect):
     # Temporarily change the RoC of ITMY using a context manager
     with model.temporary_parameters():
         model.YROC1.value = -2000
-        model.print_mismatches()
+        print(model.mismatches_table())
 
 If you want to access the actual mismatch values themselves, you can use
 :meth:`.Model.detect_mismatches`. For example, we can access just the mismatch for the
