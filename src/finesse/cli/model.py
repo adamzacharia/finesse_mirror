@@ -167,7 +167,7 @@ def mismatches(ctx, input_file, direction, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     try:
-        model.print_cavity_mismatches(direction=direction)
+        model.cavity_mismatches_table(direction=direction).print()
     except Exception as error:
         state.print_error(error, title="TRACE ERROR:")
 

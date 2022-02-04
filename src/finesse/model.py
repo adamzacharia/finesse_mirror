@@ -3218,7 +3218,7 @@ class Model:
         """Calculate the Gouy phases accumulated over each space.
 
         If you want to display these phases in a nicely formatted
-        table then use :meth:`Model.print_space_gouys`.
+        table then use :meth:`Model.space_gouys_table`.
 
         Parameters
         ----------
@@ -3252,7 +3252,7 @@ class Model:
 
         return gouys
 
-    def print_space_gouys(self, deg=True, numfmt="{:.4f}", **kwargs):
+    def space_gouys_table(self, deg=True, numfmt="{:.4f}", **kwargs):
         """Prints the space Gouy phases, as computed by
                 :meth:`Model.compute_space_gouys`, to an easily readable table.
 
@@ -3428,7 +3428,7 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(self, direction=None, percent=False, numfmt="{:.2e}"):
+    def cavity_mismatches_table(self, direction=None, percent=False, numfmt="{:.2e}"):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         If either of each cavity in a coupling is unstable then the mismatch values

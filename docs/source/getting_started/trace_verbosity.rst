@@ -21,7 +21,7 @@ Old ``trace`` option, n  New |Finesse| equivalent
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
 4                        See :meth:`.Model.mismatches_table`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
-16                       See :meth:`.Model.print_space_gouys`.
+16                       See :meth:`.Model.space_gouys_table`.
 32                       Use :class:`.KnmDetector` objects.
 64                       Use :class:`.ModeMismatchDetector` objects.
 128                      Draw the :class:`.TraceForest` via printing :attr:`.Model.trace_forest`.
@@ -223,11 +223,11 @@ the current state of the model, via:
 
 .. jupyter-execute::
 
-    model.print_space_gouys()
+    print(model.space_gouys_table())
 
 This shows each space in the model with the corresponding Gouy phases in both the
 tangential (x) and sagittal (y) planes. The values are in degrees by default, but
-can be switched to radians as shown by the parameter list of :meth:`.Model.print_space_gouys`.
+can be switched to radians as shown by the parameter list of :meth:`.Model.space_gouys_table`.
 
 If you want to access the actual Gouy phase values themselves, you can use
 :meth:`.Model.compute_space_gouys`. For example, we can access just the Gouy phase
