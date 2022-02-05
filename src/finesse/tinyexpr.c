@@ -640,6 +640,7 @@ te_expr *te_compile(const char *expression, const te_variable *variables, int va
 
     // initialize the new locale
     loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
+
     if (loc == NULL) {
         fprintf(stderr, "newlocale() failed: %s\n", strerror(errno));
         s.type = TOK_ERROR;
@@ -662,6 +663,9 @@ te_expr *te_compile(const char *expression, const te_variable *variables, int va
         fprintf(stderr, "uselocale(prev_loc) failed: %s\n", strerror(errno));
         s.type = TOK_ERROR;
     }
+
+    // free the locale
+    freelocale(loc)
     // END FINESSE EDIT
 
     if (s.type != TOK_END) {
