@@ -85,9 +85,9 @@ cdef double cy_expr_eval(cy_expr* ex) nogil:
     """Evaluate the cythonised symbolic expression."""
     return te_eval(ex.expr)
 
-def test_expr(op_str):
+def test_expr(op_str, value=None):
     """Python accessible function to test the parsing of strings.
-    
+
     Parameters
     ----------
     op_str : str
@@ -106,7 +106,12 @@ def test_expr(op_str):
 
     ex.expr = te_compile(byte_op_str, ex.variables, 0, &err)
 
+    # test if expression compiled
     if not ex.expr:
         return False
-    else:
-        return True
+
+    if value:
+        # test if expression evaluates
+        return te_eval(ex.expr) == value
+
+    return True
