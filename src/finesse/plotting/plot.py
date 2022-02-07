@@ -2,6 +2,7 @@ import collections.abc
 import logging
 
 import numpy as np
+import warnings
 
 from .. import detectors as fd, BeamParam
 from ..env import warn
@@ -188,11 +189,14 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     axs[1].set_xlabel("Frequency [Hz]")
     axs[1].set_ylabel("Phase [Deg]")
 
-    for y in Y:
-        mag = 20.0 * np.log10(abs(y))
-        phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
-        axs[0].semilogx(f, mag, **kwargs)
-        axs[1].semilogx(f, phase, **kwargs)
+    with warnings.catch_warnings():
+        # Ignore warnings when y=0 in log10
+        warnings.filterwarnings("ignore", category=RuntimeWarning)
+        for y in Y:
+            mag = 20.0 * np.log10(abs(y))
+            phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
+            axs[0].semilogx(f, mag, **kwargs)
+            axs[1].semilogx(f, phase, **kwargs)
 
     if "label" in kwargs:
         axs[0].legend()
