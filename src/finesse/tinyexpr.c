@@ -59,9 +59,52 @@ For log = natural log uncomment the next line. */
 #include <locale.h>
 #include <errno.h>
 
-#ifdef __APPLE__
+// #ifdef __APPLE__
 #include <xlocale.h>
+// #endif
+
+// FINESSE EDIT
+// Locale Cross-Compatibility for Windows
+// https://stackoverflow.com/questions/6561723/thread-specific-locale-manipulation-in-c
+#ifdef _WIN32
+#define locale_t         _locale_t
+#define freelocale       _free_locale
+
+#define LC_GLOBAL_LOCALE locale_t-1
+#define LC_ALL_MASK      LC_ALL
+#define LC_COLLATE_MASK  LC_COLLATE
+#define LC_CTYPE_MASK    LC_CTYPE
+#define LC_MONETARY_MASK LC_MONETARY
+#define LC_NUMERIC_MASK  LC_NUMERIC
+#define LC_TIME_MASK     LC_TIME
+
+// map `newlocale` calls to Windows specific `_create_locale` ignoring base
+#define newlocale(mask, locale, base) _create_locale(mask, locale)
+
+// provide thread-safe `uselocale`
+locale_t uselocale(locale_t new_loc) {
+    // get the locale for the current thread
+    locale_t old_loc =
+        _configthreadlocale(0) == _ENABLE_PER_THREAD_LOCALE
+        ? _get_current_locale()
+        : LC_GLOBAL_LOCALE;
+
+    if (new_loc == LC_GLOBAL_LOCALE) {
+        // disable per thread locale if using the global locale
+        _configthreadlocale(_DISABLE_PER_THREAD_LOCALE);
+    } else if (new_loc != NULL) {
+        // otherwise only set locales for this thread
+        _configthreadlocale(_ENABLE_PER_THREAD_LOCALE);
+
+        // set all locale categories
+        for(int i = LC_MIN; i <= LC_MAX; i++)
+            setlocale(i, new_loc->locinfo->lc_category[i].locale);
+    }
+
+    return old_loc;
+}
 #endif
+// END FINESSE EDIT
 
 #ifndef NAN
 #define NAN (0.0/0.0)
@@ -665,7 +708,7 @@ te_expr *te_compile(const char *expression, const te_variable *variables, int va
     }
 
     // free the locale
-    freelocale(loc)
+    freelocale(loc);
     // END FINESSE EDIT
 
     if (s.type != TOK_END) {
