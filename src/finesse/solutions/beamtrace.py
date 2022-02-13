@@ -13,6 +13,7 @@ from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
 from ..utilities.misc import is_iterable, pairwise
+from ..exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -346,14 +347,15 @@ class PropagationSolution(BaseSolution):
             agouy += info.get("acc_gouy", 0)
         return agouy
 
-    def abcd(self, up_to):
+    def abcd(self, up_to=None):
         """Composite ABCD matrix up to a specific point in the path.
 
         Parameters
         ----------
-        up_to : :class:`.OpticalNode` or :class:`.Port`
+        up_to : :class:`.OpticalNode` or :class:`.Port`, str, optional
             The location in the path at which to get the composite ABCD matrix. This
-            can be an optical node or a port.
+            can be an optical node or a port. When `None` it will be the `to_node` of
+            the propgagtion.
 
         Returns
         -------
@@ -368,6 +370,17 @@ class PropagationSolution(BaseSolution):
         te : TypeError
             If `up_to` is not an :class:`.OpticalNode` or :class:`.Port`.
         """
+        if up_to is None:
+            up_to = self.end_node
+
+        if isinstance(up_to, str):
+            try:
+                up_to = next(filter(lambda node: node.full_name == up_to, self.nodes))
+            except StopIteration:
+                raise FinesseException(
+                    f"Could not find a node in this propagation with the name `{up_to}`"
+                )
+
         if isinstance(up_to, OpticalNode):
             if up_to not in self.node_info:
                 raise KeyError(
