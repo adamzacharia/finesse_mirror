@@ -237,7 +237,7 @@ def save(obj, filename, format=None):
         raise ValueError(f"format options are {FORMAT_OPTIONS}")
 
     a, _ = os.path.split(filename)
-    if not os.path.exists(a):
+    if not os.path.exists(a) and len(a) > 0:
         os.mkdir(a)
 
     if format == "pickle":
