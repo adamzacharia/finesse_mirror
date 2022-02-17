@@ -19,17 +19,116 @@ MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, ot
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 
+def MAKE_simplify_add(dir):
+    def simplify_add(self, other):
+        if self == 0:
+            return other
+        elif other == 0:
+            return self
+        elif dir == 'LOP':
+            return Operation("+", operator.add, self, other)
+        elif dir == 'ROP':
+            return Operation("+", operator.add, other, self)
+    return simplify_add
+
+
+def MAKE_simplify_mul(dir):
+    def simplify_mul(self, other):
+        if self == 0:
+            return 0
+        elif other == 0:
+            return 0
+        elif self == 1:
+            return other
+        elif other == 1:
+            return self
+        elif self == -1:
+            if isinstance(other, Operation) and other.op is operator.neg:
+                return other.args[0]
+            else:
+                return -other
+        elif other == -1:
+            if isinstance(self, Operation) and self.op is operator.neg:
+                return self.args[0]
+            else:
+                return -self
+        elif dir == 'LOP':
+            return Operation("*", operator.mul, self, other)
+        elif dir == 'ROP':
+            return Operation("*", operator.mul, other, self)
+    return simplify_mul
+
+
+def MAKE_simplify_sub(dir):
+    if dir == 'LOP':
+        def simplify_sub(self, other):
+            if self == 0:
+                return -other
+            elif other == 0:
+                return self
+            else:
+                return Operation("-", operator.sub, self, other)
+    elif dir == 'ROP':
+        def simplify_sub(self, other):
+            if self == 0:
+                return other
+            elif other == 0:
+                return -self
+            else:
+                return Operation("-", operator.sub, other, self)
+    return simplify_sub
+
+
+def MAKE_simplify_neg():
+    def simplify_neg(self):
+        if isinstance(self, Operation) and self.op is operator.neg:
+            return self.args[0]
+        else:
+            return Operation("-", operator.neg, self)
+    return simplify_neg
+
+
+def MAKE_LOP_simplify_truediv():
+    def simplify_truediv(self, other):
+        if self == 0:
+            return 0
+        elif other == 0:
+            raise ZeroDivisionError()
+        elif isinstance(self, Operation) and self.op is operator.neg:
+            return -Operation("/", operator.truediv, self.args[0], other)
+        elif isinstance(other, Operation) and other.op is operator.neg:
+            return -Operation("/", operator.truediv, self, other.args[0])
+        else:
+            return Operation("/", operator.truediv, self, other)
+    return simplify_truediv
+
+def MAKE_ROP_simplify_truediv():
+    def simplify_truediv(self, other):
+        if self == 0:
+            return 0
+        elif other == 0:
+            raise ZeroDivisionError()
+        elif isinstance(self, Operation) and self.op is operator.neg:
+            return -Operation("/", operator.truediv, other, self.args[0])
+        elif isinstance(other, Operation) and other.op is operator.neg:
+            return -Operation("/", operator.truediv, other.args[0], self)
+        else:
+            return Operation("/", operator.truediv, other, self)
+    return simplify_truediv
+
+
 # Supported operators.
 OPERATORS = {
-    "__add__": MAKE_LOP("+", operator.add),
-    "__sub__": MAKE_LOP("-", operator.sub),
-    "__mul__": MAKE_LOP("*", operator.mul),
-    "__radd__": MAKE_ROP("+", operator.add),
-    "__rsub__": MAKE_ROP("-", operator.sub),
-    "__rmul__": MAKE_ROP("*", operator.mul),
+    "__add__": MAKE_simplify_add("LOP"),
+    "__sub__": MAKE_simplify_sub("LOP"),
+    "__mul__": MAKE_simplify_mul("LOP"),
+    "__radd__": MAKE_simplify_add("ROP"),
+    "__rsub__": MAKE_simplify_sub("ROP"),
+    "__rmul__": MAKE_simplify_mul("ROP"),
+    "__neg__": MAKE_simplify_neg(),
     "__pow__": MAKE_LOP("**", operator.pow),
-    "__truediv__": MAKE_LOP("/", operator.truediv),
-    "__rtruediv__": MAKE_ROP("/", operator.truediv),
+    "__truediv__": MAKE_LOP_simplify_truediv(),
+    "__rtruediv__": MAKE_ROP_simplify_truediv(),
     "__floordiv__": MAKE_LOP("//", operator.floordiv),
     "__rfloordiv__": MAKE_ROP("//", operator.floordiv),
     "__matmul__": MAKE_LOP("@", operator.matmul),
@@ -68,7 +167,7 @@ PYFUNCTION_MAP = {
 }
 
 
-# Built-in symbolic functions.
+# Built-in symbolic functions: maps string names of functions to acutal functions
 FUNCTIONS = {
     "abs": lambda x: Operation("abs", operator.abs, x),
     "neg": lambda x: Operation("neg", operator.neg, x),
@@ -220,7 +319,16 @@ def eval_symbolic_numpy(a, *keep):
 
 
 def as_symbol(x):
-    return x if isinstance(x, Symbol) else Constant(x)
+    if isinstance(x, Symbol):
+        return x
+
+    try: # make negative constants use the neg operator
+        if x < 0:
+            return -Constant(-x)
+    except TypeError:
+        pass # if can't do x < 0
+
+    return Constant(x)
 
 
 def display(a):
@@ -300,9 +408,10 @@ class Symbol(abc.ABC):
     __floordiv__ = OPERATORS["__floordiv__"]
     __rfloordiv__ = OPERATORS["__rfloordiv__"]
     __matmul__ = OPERATORS["__matmul__"]
+    __neg__ = OPERATORS["__neg__"]
+    #__neg__ = FUNCTIONS["neg"]
 
     __abs__ = FUNCTIONS["abs"]
-    __neg__ = FUNCTIONS["neg"]
     __pos__ = FUNCTIONS["pos"]
     conjugate = FUNCTIONS["conj"]
     conj = FUNCTIONS["conj"]
@@ -477,7 +586,7 @@ class Constant(Symbol):
         if isinstance(obj, Constant):
             return obj.value == self.value
         else:
-            return False
+            return obj == self.value
 
     def __hash__(self):
         """Constant hash.
