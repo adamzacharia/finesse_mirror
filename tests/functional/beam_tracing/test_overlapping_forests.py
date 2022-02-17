@@ -28,7 +28,7 @@ def test_overlapping_prx_pry_forest(aligo_model: Model, order):
     cav PRY PRM.p2 ITMY.p1.i
     """
     )
-
+    IFO.remove("cavOMC")
     IFO.beam_trace(order=order)
 
     expect = [TraceTree.from_cavity(getattr(IFO, cav)) for cav in order]
@@ -51,6 +51,7 @@ def test_overlapping_srx_sry_forest(aligo_model: Model, order):
     correctly in the model trace forest."""
     IFO = aligo_model
 
+    IFO.remove("cavOMC")
     IFO.parse(
         """
     cav SRX SRM.p1 ITMX.p1.i
@@ -88,6 +89,7 @@ def test_overlapping_all_recycling_cavs_forest(aligo_model: Model, order):
     cav PRY PRM.p2 ITMY.p1.i
     """
     )
+    IFO.remove("cavOMC")
     IFO.remove("cavXARM")
     IFO.remove("cavYARM")
 

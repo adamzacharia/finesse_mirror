@@ -205,6 +205,20 @@ def sympy2finesse(expr, symbol_dict={}, iter_num=0):
         raise Exception(f'{expr} undefined')
 
 
+def np_eval_symbolic_numpy(a, *keep):
+    if isinstance(a, Symbol):
+        return a.eval(keep=keep)
+    else:
+        return a
+
+
+__eval_symbolic_numpy = np.vectorize(np_eval_symbolic_numpy, otypes='O')
+
+
+def eval_symbolic_numpy(a, *keep):
+    return __eval_symbolic_numpy(a, *keep)
+
+
 def as_symbol(x):
     return x if isinstance(x, Symbol) else Constant(x)
 
@@ -538,7 +552,15 @@ class Variable(Symbol):
         return self.__name
 
     def eval(self, subs=None, keep=None, **kwargs):
-        """Blah
+        """Evaluates this variable and returns either itself or a numeric value.
+
+        Parameters
+        ----------
+        subs : dict
+            Dictionary of numeric values to substitute for variables
+        keep : iterable, str
+            A collection of names of variables to keep as variables when
+            evaluating.
         """
         if keep:
             if self.name == keep:
@@ -551,7 +573,6 @@ class Variable(Symbol):
                 return subs[self.name]
             if self in subs:
                 return subs[self]
-
 
         return self
 
@@ -612,6 +633,9 @@ class Operation(Symbol):
         subs : dict, optional
             Parameter substitutions can be given via an optional
             ``subs`` dict (mapping parameters to substituted values).
+        keep : iterable, str
+            A collection of names of variables to keep as variables when
+            evaluating.
 
         Returns
         -------

@@ -241,8 +241,10 @@ def propagate_beam(
     direction : str, optional; default: "x"
         Plane of computation (can be 'x', 'y' or `None`).
 
-    symbolic : bool, optional; default: False
-        Flag determining whether to return a symbolic representation.
+    symbolic : bool, tuple(Parameters), optional; default: False
+        If False a numerical ABCD propagation is computed. If True, a symbolic
+        ABCD propagation is calculated instead. A tuple of parameters can also
+        be provided, in this case these parameters will be kept symbolic
 
     Returns
     -------
@@ -270,7 +272,11 @@ def propagate_beam(
         symbolic = True
 
     if symbolic:
-        node_info, comp_info = cytools.propagate_beam_symbolic(t, q_in, direction)
+        if symbolic is True:
+            symbolic = None  # use all symbols
+        node_info, comp_info = cytools.propagate_beam_symbolic(
+            t, q_in, direction, symbolic
+        )
     else:
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
 

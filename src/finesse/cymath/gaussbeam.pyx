@@ -102,7 +102,7 @@ cdef void abcd_multiply(
     out[1][0] = C1 * A2 + D1 * C2
     out[1][1] = C1 * B2 + D1 * D2
 
-cdef void sym_abcd_multiply(
+cpdef void sym_abcd_multiply(
     object[:, ::1] m1,
     object[:, ::1] m2,
     object[:, ::1] out,

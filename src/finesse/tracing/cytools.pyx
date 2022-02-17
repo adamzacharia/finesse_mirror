@@ -21,7 +21,7 @@ from finesse.cymath.gaussbeam cimport (
     gouy,
 )
 from finesse.tracing.tree cimport TraceTree
-
+from finesse.symbols import eval_symbolic_numpy
 from finesse.gaussian import transform_beam_param
 from finesse.utilities import refractive_index # For getting symbolic nr at a node
 
@@ -52,10 +52,10 @@ cpdef np.ndarray[double, ndim=2] compute_numeric_abcd(TraceTree last_branch, uni
 
     return M
 
-cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction):
+cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction, tuple symbols_to_keep=None):
     cdef:
         np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
-        object[:, ::1] M_view = M
+        object[:, ::1] M2
 
         bint is_x_plane = direction == "x"
 
@@ -63,17 +63,18 @@ cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, un
 
     while t is not None:
         if is_x_plane:
-            sym_abcd_multiply(
-                M_view, t.sym_left_abcd_x, out=M_view,
-                m2_refl_transform=t.is_left_surf_refl,
-            )
+            M2 = t.sym_left_abcd_x
         else:
-            sym_abcd_multiply(
-                M_view, t.sym_left_abcd_y, out=M_view,
-            )
+            M2 = t.sym_left_abcd_y
+
+        if symbols_to_keep is not None:
+            M2 = eval_symbolic_numpy(M2, *symbols_to_keep)
+
+        np.matmul(M, M2, out=M)
+        if t.is_left_surf_refl:
+            np.multiply(M, -1, out=M)
 
         t = t.parent
-
     return M
 
 
@@ -252,10 +253,11 @@ cpdef tuple propagate_beam_numeric(
 
     return node_info, comp_info
 
-cpdef tuple propagate_beam_symbolic(
+def propagate_beam_symbolic(
     TraceTree t,
     q_in,
     unicode direction,
+    tuple symbols_to_keep=None
 ):
     cdef:
         bint is_x_plane = direction == "x"
@@ -272,6 +274,9 @@ cpdef tuple propagate_beam_symbolic(
         dict comp_info = {}
 
         dict info_at_node, info_at_space, info_at_comp
+
+    if symbols_to_keep is not None:
+        symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
 
     while t is not None:
         space = t.node.space
@@ -302,15 +307,20 @@ cpdef tuple propagate_beam_symbolic(
             "q": q,
             "z": distance,
             "z_optical": opt_distance,
-            "ABCD": compute_symbolic_abcd(t, direction)
+            "ABCD": compute_symbolic_abcd(t, direction, symbols_to_keep)
         }
         node_info[t.node] = info_at_node
 
+        if is_x_plane:
+            M = t.sym_left_abcd_x
+        else:
+            M = t.sym_left_abcd_y
+
+        if symbols_to_keep is not None:
+            M = eval_symbolic_numpy(M, *symbols_to_keep)
+
         if t.left is not None:
-            if is_x_plane:
-                q = transform_beam_param(t.sym_left_abcd_x.base, q, t.nr, t.left.nr)
-            else:
-                q = transform_beam_param(t.sym_left_abcd_y.base, q, t.nr, t.left.nr)
+            q = transform_beam_param(M, q, t.nr, t.left.nr)
 
         t = t.left
 
