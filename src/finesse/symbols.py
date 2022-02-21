@@ -1,5 +1,3 @@
-from enum import Flag
-from itertools import combinations
 import warnings
 import abc
 
@@ -9,6 +7,7 @@ from finesse import constants
 from finesse.utilities import is_iterable
 from finesse.exceptions import FinesseException
 
+from functools import reduce
 import operator
 import logging
 
@@ -19,17 +18,70 @@ MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, ot
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 
+def operator_add(*args):
+    return reduce(operator.add, args)
+
+
+def operator_mul(*args):
+    return reduce(operator.mul, args)
+
+
+def operator_sub(*args):
+    return reduce(operator.sub, args)
+
+
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
         if self == 0:
             return other
         elif other == 0:
             return self
-        elif dir == 'LOP':
-            return Operation("+", operator.add, self, other)
-        elif dir == 'ROP':
-            return Operation("+", operator.add, other, self)
+        else:
+
+            def process(a):
+                try:
+                    if a.op is operator_add:
+                        a = a.args
+                    else:
+                        a = (a,)
+                except AttributeError:
+                    a = (a,)
+                return a
+
+            a = process(self)
+            b = process(other)
+
+            if dir == "LOP":
+                return Operation("+", operator_add, *a, *b)
+            else:
+                return Operation("+", operator_add, *b, *a)
+
     return simplify_add
+
+
+def reduce_mul_args(args):
+    """Sorts and reduces a multiply operation arguments.
+
+    Collect constants and sort variables by their `str`.
+    """
+
+    def _reduce_mul_args(a, b):
+        b = as_symbol(b)
+        # Assumes first element is a numeric constant
+        if isinstance(b, Constant):
+            if len(a) >= 1:
+                a[0] = Constant(a[0].value * b.value)
+            else:
+                a.append(b)
+        else:
+            a.append(b)
+        return a
+
+    args = reduce(_reduce_mul_args, args, [Constant(1)])
+    if args[0] == 1:
+        args.pop(0)
+    args.sort(key=lambda a: str(a))
+    return args
 
 
 def MAKE_simplify_mul(dir):
@@ -42,49 +94,45 @@ def MAKE_simplify_mul(dir):
             return other
         elif other == 1:
             return self
-        elif self == -1:
-            if isinstance(other, Operation) and other.op is operator.neg:
-                return other.args[0]
+        else:
+
+            def process(a):
+                try:
+                    if a.op is operator_mul:
+                        a = a.args
+                    else:
+                        a = (a,)
+                except AttributeError:
+                    a = (a,)
+                return a
+
+            a = process(self)
+            b = process(other)
+
+            if dir == "LOP":
+                args = [*a, *b]
             else:
-                return -other
-        elif other == -1:
-            if isinstance(self, Operation) and self.op is operator.neg:
-                return self.args[0]
-            else:
-                return -self
-        elif dir == 'LOP':
-            return Operation("*", operator.mul, self, other)
-        elif dir == 'ROP':
-            return Operation("*", operator.mul, other, self)
+                args = [*b, *a]
+
+            args = reduce_mul_args(args)
+            return Operation("*", operator_mul, *args)
+
     return simplify_mul
 
 
 def MAKE_simplify_sub(dir):
-    if dir == 'LOP':
-        def simplify_sub(self, other):
-            if self == 0:
-                return -other
-            elif other == 0:
-                return self
-            else:
-                return Operation("-", operator.sub, self, other)
-    elif dir == 'ROP':
-        def simplify_sub(self, other):
-            if self == 0:
-                return other
-            elif other == 0:
-                return -self
-            else:
-                return Operation("-", operator.sub, other, self)
+    _simplify_sub = MAKE_simplify_add(dir)
+
+    def simplify_sub(self, other):
+        return _simplify_sub(self, -other)
+
     return simplify_sub
 
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        if isinstance(self, Operation) and self.op is operator.neg:
-            return self.args[0]
-        else:
-            return Operation("-", operator.neg, self)
+        return Operation("*", operator_mul, -1, self)
+
     return simplify_neg
 
 
@@ -100,7 +148,9 @@ def MAKE_LOP_simplify_truediv():
             return -Operation("/", operator.truediv, self, other.args[0])
         else:
             return Operation("/", operator.truediv, self, other)
+
     return simplify_truediv
+
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
@@ -114,6 +164,7 @@ def MAKE_ROP_simplify_truediv():
             return -Operation("/", operator.truediv, other.args[0], self)
         else:
             return Operation("/", operator.truediv, other, self)
+
     return simplify_truediv
 
 
@@ -189,28 +240,67 @@ FUNCTIONS = {
     "degrees": lambda x: Operation("degrees", np.degrees, x),
     "deg2rad": lambda x: Operation("deg2rad", np.deg2rad, x),
     "rad2deg": lambda x: Operation("rad2deg", np.rad2deg, x),
-    "arange": lambda a, b, c: Operation("arange", np.arange, float(a), float(b), int(c)),
-    "linspace": lambda a, b, c: Operation("linspace", np.linspace, float(a), float(b), int(c)),
-    "logspace": lambda a, b, c: Operation("logspace", np.logspace, float(a), float(b), int(c)),
-    "geomspace": lambda a, b, c: Operation("geomspace", np.geomspace, float(a), float(b), int(c)),
+    "arange": lambda a, b, c: Operation(
+        "arange", np.arange, float(a), float(b), int(c)
+    ),
+    "linspace": lambda a, b, c: Operation(
+        "linspace", np.linspace, float(a), float(b), int(c)
+    ),
+    "logspace": lambda a, b, c: Operation(
+        "logspace", np.logspace, float(a), float(b), int(c)
+    ),
+    "geomspace": lambda a, b, c: Operation(
+        "geomspace", np.geomspace, float(a), float(b), int(c)
+    ),
 }
 
 
 op_repr = {
-    operator.add: "({}+{})",
-    operator.sub: "({}-{})",
-    operator.mul: "{}*{}",
-    operator.pow: "{}**{}",
-    operator.truediv: "{}/{}",
-    operator.floordiv: "{}//{}",
-    operator.mod: "({}%{})",
-    operator.matmul: "({}@{})",
-    operator.neg: "-{}",
-    operator.pos: "+{}",
-    operator.abs: "abs({})",
-    np.conj: "conj({})",
-    np.sqrt: "sqrt({})",
+    operator_add: lambda *args: "({})".format("+".join(args)),
+    operator.sub: lambda *args: "({})".format("-".join(args)),
+    operator_mul: lambda *args: "*".join(args),
+    operator.pow: "{}**{}".format,
+    operator.truediv: "{}/{}".format,
+    operator.floordiv: "{}//{}".format,
+    operator.mod: "({}%{})".format,
+    operator.matmul: "({}@{})".format,
+    operator.neg: "-{}".format,
+    operator.pos: "+{}".format,
+    operator.abs: "abs({})".format,
+    np.conj: "conj({})".format,
+    np.sqrt: "sqrt({})".format,
 }
+
+
+def display(a):
+    """For a given Symbol this method will return a human readable string representing
+    the various operations it contains.
+
+    Parameters
+    ----------
+    a : :class:`.Symbol`
+        Symbol to print
+
+    Returns
+    -------
+    String form of Symbol
+    """
+    if hasattr(a, "op"):
+        # Check if operation has a predefined string format
+        if a.op in op_repr:
+            sop = op_repr[a.op]
+        else:  # if not just treat it as a function
+            sop = (a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(",") + ")").format
+
+        sargs = (display(_) for _ in a.args)
+
+        return sop(*sargs)
+    elif hasattr(a, "name"):  # Anything with a name attribute just display that
+        return a.name
+    elif type(a) is Symbol:
+        return f"<Symbol @ {hex(id(a))}>"
+    else:
+        return str(a)
 
 
 def finesse2sympy(expr, iter_num=0):
@@ -225,23 +315,24 @@ def finesse2sympy(expr, iter_num=0):
     """
     import sympy
     from finesse.parameter import ParameterRef
+
     iter_num += 1
     if isinstance(expr, Constant):
         return expr.value
     elif isinstance(expr, ParameterRef):
         return sympy.Symbol(expr.name)
     elif isinstance(expr, Operation):
-        sympy_args = [finesse2sympy(arg,iter_num) for arg in expr.args]
-        if expr.op == operator.mul:
+        sympy_args = [finesse2sympy(arg, iter_num) for arg in expr.args]
+        if expr.op == operator_mul:
             op = sympy.Mul
-        elif expr.op == operator.add:
+        elif expr.op == operator_add:
             op = sympy.Add
         elif expr.op == operator.truediv:
             op = lambda a, b: sympy.Mul(a, sympy.Pow(b, -1))
         elif expr.op == operator.pow:
             op = sympy.Pow
         elif expr.op == operator.sub:
-            op = lambda x,y: sympy.Add(x,-y)
+            op = lambda x, y: sympy.Add(x, -y)
         elif expr.op == np.conj:
             op = sympy.conjugate
         elif expr.op == np.radians:
@@ -268,27 +359,42 @@ def finesse2sympy(expr, iter_num=0):
             try:
                 op = getattr(sympy, expr.op.__name__)
             except AttributeError:
-                raise NotImplementedError(f"undefined Operation {expr.op} in {expr}. {finesse2sympy} needs to be updated.")
+                raise NotImplementedError(
+                    f"undefined Operation {expr.op} in {expr}. {finesse2sympy} needs to be updated."
+                )
         return op(*sympy_args)
     else:
-        raise NotImplementedError(f'{expr} undefined. {finesse2sympy} needs to be updated.')
+        raise NotImplementedError(
+            f"{expr} undefined. {finesse2sympy} needs to be updated."
+        )
+
 
 def sympy2finesse(expr, symbol_dict={}, iter_num=0):
     import sympy
+
     iter_num += 1
-    if isinstance(expr,sympy.Mul):
-        return np.product([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
-    elif isinstance(expr,sympy.Add):
-        return np.sum([sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args])
-    elif isinstance(expr,sympy.conjugate):
+    if isinstance(expr, sympy.Mul):
+        return np.product(
+            [sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args]
+        )
+    elif isinstance(expr, sympy.Add):
+        return np.sum(
+            [sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args]
+        )
+    elif isinstance(expr, sympy.conjugate):
         return np.conj(sympy2finesse(*expr.args, symbol_dict))
-    elif isinstance(expr,sympy.exp):
+    elif isinstance(expr, sympy.exp):
         return np.exp(sympy2finesse(*expr.args, symbol_dict))
-    elif isinstance(expr,sympy.Pow):
-        return np.power(sympy2finesse(expr.args[0], symbol_dict), sympy2finesse(expr.args[1], symbol_dict))
-    elif expr.is_NumberSymbol: # sympy class for named symbols (eg Pi, golden ratio, ...)
-        if str(expr) == 'pi':
-            return CONSTANTS['pi']
+    elif isinstance(expr, sympy.Pow):
+        return np.power(
+            sympy2finesse(expr.args[0], symbol_dict),
+            sympy2finesse(expr.args[1], symbol_dict),
+        )
+    elif (
+        expr.is_NumberSymbol
+    ):  # sympy class for named symbols (eg Pi, golden ratio, ...)
+        if str(expr) == "pi":
+            return CONSTANTS["pi"]
         else:
             return complex(expr)
     elif expr.is_number:
@@ -301,7 +407,7 @@ def sympy2finesse(expr, symbol_dict={}, iter_num=0):
     elif expr.is_symbol:
         return symbol_dict[str(expr)]
     else:
-        raise Exception(f'{expr} undefined')
+        raise Exception(f"{expr} undefined")
 
 
 def np_eval_symbolic_numpy(a, *keep):
@@ -311,7 +417,7 @@ def np_eval_symbolic_numpy(a, *keep):
         return a
 
 
-__eval_symbolic_numpy = np.vectorize(np_eval_symbolic_numpy, otypes='O')
+__eval_symbolic_numpy = np.vectorize(np_eval_symbolic_numpy, otypes="O")
 
 
 def eval_symbolic_numpy(a, *keep):
@@ -321,46 +427,7 @@ def eval_symbolic_numpy(a, *keep):
 def as_symbol(x):
     if isinstance(x, Symbol):
         return x
-
-    try: # make negative constants use the neg operator
-        if x < 0:
-            return -Constant(-x)
-    except TypeError:
-        pass # if can't do x < 0
-
     return Constant(x)
-
-
-def display(a):
-    """
-    For a given Symbol this method will return a human readable string
-    representing the various operations it contains.
-
-    Parameters
-    ----------
-    a : :class:`.Symbol`
-        Symbol to print
-
-    Returns
-    -------
-    String form of Symbol
-    """
-    if hasattr(a, "op"):
-        # Check if operation has a predefined string format
-        if a.op in op_repr:
-            sop = op_repr[a.op]
-        else:  # if not just treat it as a function
-            sop = a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(",") + ")"
-
-        sargs = (display(_) for _ in a.args)
-
-        return sop.format(*sargs)
-    elif hasattr(a, "name"):  # Anything with a name attribute just display that
-        return a.name
-    elif type(a) is Symbol:
-        return f"<Symbol @ {hex(id(a))}>"
-    else:
-        return str(a)
 
 
 def evaluate(x):
@@ -379,7 +446,7 @@ def evaluate(x):
     """
     if is_iterable(x):
         y = np.array(x, dtype=np.complex128)
-        if not np.any(y.imag): # purely real symbols in array
+        if not np.any(y.imag):  # purely real symbols in array
             with warnings.catch_warnings():
                 # suppress 'casting to float discards imag part' warning
                 # as we know that all imag parts are zero here anyway
@@ -409,7 +476,7 @@ class Symbol(abc.ABC):
     __rfloordiv__ = OPERATORS["__rfloordiv__"]
     __matmul__ = OPERATORS["__matmul__"]
     __neg__ = OPERATORS["__neg__"]
-    #__neg__ = FUNCTIONS["neg"]
+    # __neg__ = FUNCTIONS["neg"]
 
     __abs__ = FUNCTIONS["abs"]
     __pos__ = FUNCTIONS["pos"]
@@ -470,10 +537,8 @@ class Symbol(abc.ABC):
 
     @property
     def is_changing(self):
-        """
-        Returns True if one of the arguements of this symbolic object
-        is varying whilst a :class:`` is running.
-        """
+        """Returns True if one of the arguements of this symbolic object is varying
+        whilst a :class:`` is running."""
         res = False
 
         if hasattr(self, "op"):
@@ -484,9 +549,7 @@ class Symbol(abc.ABC):
         return res
 
     def parameters(self, memo=None):
-        """
-        Returns all the parameters that are present in this symbolic statement
-        """
+        """Returns all the parameters that are present in this symbolic statement."""
         if memo is None:
             memo = set()
 
@@ -504,14 +567,16 @@ class Symbol(abc.ABC):
 
     def to_sympy(self):
         """Converts a Finesse symbolic expression into a Sympy expression.
+
         Warning: for large functions this can be quite slow.
         """
         return finesse2sympy(self)
 
     def sympy_simplify(self):
-        """Converts this expression into a Sympy symbol
-        """
-        refs = {_.name: _ for _ in self.parameters()} # get a list of symbols we're using
+        """Converts this expression into a Sympy symbol."""
+        refs = {
+            _.name: _ for _ in self.parameters()
+        }  # get a list of symbols we're using
         sympy = finesse2sympy(self)
         return sympy2finesse(sympy.simplify(), refs)
 
@@ -540,6 +605,7 @@ class Symbol(abc.ABC):
         sym : Symbolic
             Symbolic equation to expand
         """
+
         def process(p):
             if p.parameter.is_symbolic:
                 return p.parameter.value
@@ -547,7 +613,7 @@ class Symbol(abc.ABC):
                 return p
 
         def _expand(sym):
-            if not all(p.parameter.is_symbolic for p in  sym.parameters()):
+            if not all(p.parameter.is_symbolic for p in sym.parameters()):
                 return None
             else:
                 return sym.eval(subs={p: process(p) for p in sym.parameters()})
@@ -559,6 +625,7 @@ class Symbol(abc.ABC):
                 return sym
             else:
                 sym = res
+
 
 class Constant(Symbol):
     """Defines a constant symbol that can be used in symbolic math.
@@ -615,6 +682,7 @@ class Resolving(Symbol):
 
     An error is thrown if the value is attempted to be read.
     """
+
     def eval(self, **kwargs):
         raise RuntimeError(
             "an attempt has been made to read the value of a resolving symbol (hint: "
@@ -627,9 +695,8 @@ class Resolving(Symbol):
 
 
 class Variable(Symbol):
-    """
-    Makes a variable symbol that can be used in symbolic math. Values must be substituted
-    in when evaluating an expression.
+    """Makes a variable symbol that can be used in symbolic math. Values must be
+    substituted in when evaluating an expression.
 
     Examples
     --------
@@ -687,9 +754,8 @@ class Variable(Symbol):
 
 
 class Operation(Symbol):
-    """
-    This is a symbol to represent a mathematical operation. This could be
-    a simple addition, or a more complicated multi-argument function.
+    """This is a symbol to represent a mathematical operation. This could be a simple
+    addition, or a more complicated multi-argument function.
 
     It supports creating new mathematical operations::
 
@@ -731,7 +797,7 @@ class Operation(Symbol):
 
     def __init__(self, name, operation, *args):
         self.name = str(name)
-        self.args = tuple(as_symbol(_) for _ in args)
+        self.args = list(as_symbol(_) for _ in args)
         self.op = operation
 
     def eval(self, **kwargs):
@@ -763,7 +829,7 @@ class Operation(Symbol):
                 if _.value is None:
                     msg += f"\nHint: {_} is `None` make sure it is defined before being used."
                     if _.parameter.full_name == "fsig.f":
-                        msg += f" if using KatScript use `fsig(f)` before this line."
+                        msg += " if using KatScript use `fsig(f)` before this line."
             raise FinesseException(msg)
 
     @property
@@ -781,7 +847,6 @@ class Operation(Symbol):
                 return arg.contains_unresolved_symbol
 
         return False
-
 
     def __eq__(self, obj):
         if isinstance(obj, Operation):
