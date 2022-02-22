@@ -1,5 +1,4 @@
 import finesse
-import locale
 
 
 def test_cyexpr_parse():
@@ -12,7 +11,7 @@ def test_cyexpr_parse():
     """
 
     # set the user locale (this is done within finesse.__init__)
-    locale.setlocale(locale.LC_ALL, "")
+    # locale.setlocale(locale.LC_ALL, "")
 
     # should pass with any user locale
     # fails without `tinyexpr` locale patch

@@ -56,12 +56,6 @@ For log = natural log uncomment the next line. */
 #include <string.h>
 #include <stdio.h>
 #include <limits.h>
-#include <locale.h>
-#include <errno.h>
-
-#ifdef __APPLE__
-#include <xlocale.h>
-#endif
 
 #ifndef NAN
 #define NAN (0.0/0.0)
@@ -633,40 +627,9 @@ te_expr *te_compile(const char *expression, const te_variable *variables, int va
     s.lookup = variables;
     s.lookup_len = var_count;
 
-    // FINESSE EDIT
-    // set the numeric locale to always parse as ',.'
-    locale_t loc = NULL;
-    locale_t prev_loc = NULL;
-
-    // initialize the new locale
-    loc = newlocale(LC_NUMERIC_MASK, "C", (locale_t) 0);
-
-    if (loc == NULL) {
-        fprintf(stderr, "newlocale() failed: %s\n", strerror(errno));
-        s.type = TOK_ERROR;
-    }
-
-    // temporarily use the new locale, keeping the previous
-    prev_loc = uselocale(loc);
-    if (prev_loc == NULL) {
-        fprintf(stderr, "uselocale(loc) failed: %s\n", strerror(errno));
-        s.type = TOK_ERROR;
-    }
-
     // make all calls to `strtod` using new locale
     next_token(&s);
     te_expr *root = list(&s);
-
-    // revert the locale
-    prev_loc = uselocale(prev_loc);
-    if (prev_loc == NULL) {
-        fprintf(stderr, "uselocale(prev_loc) failed: %s\n", strerror(errno));
-        s.type = TOK_ERROR;
-    }
-
-    // free the locale
-    freelocale(loc)
-    // END FINESSE EDIT
 
     if (s.type != TOK_END) {
         te_free(root);
