@@ -43,3 +43,19 @@ def test_mul():
 def test_numpy_fn():
     a = finesse.symbols.Variable("a")
     assert str(np.cos(a)) == "cos(a)"
+
+
+def test_equality_sum():
+    a = finesse.symbols.Variable("a")
+    b = finesse.symbols.Variable("b")
+    args = [2, a, b]
+    for comb in permutations(args):
+        assert np.sum(args) == 2 + a + b
+
+
+def test_equality_mul():
+    a = finesse.symbols.Variable("a")
+    b = finesse.symbols.Variable("b")
+    args = [2, a, b]
+    for comb in permutations(args):
+        assert np.prod(args) == 2 * a * b

@@ -18,6 +18,16 @@ MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, ot
 MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
 
 
+def base_exponent(y):
+    try:
+        if y.op is operator.pow:
+            return y.args[0], y.args[1]
+        else:
+            return y, Constant(1)
+    except AttributeError:
+        return y, Constant(1)
+
+
 def operator_add(*args):
     return reduce(operator.add, args)
 
@@ -36,6 +46,8 @@ def MAKE_simplify_add(dir):
             return other
         elif other == 0:
             return self
+        elif type(self) is Constant and type(other) is Constant:
+            return Constant(self.value + other.value)
         else:
 
             def process(a):
@@ -67,7 +79,8 @@ def reduce_mul_args(args):
 
     def _reduce_mul_args(a, b):
         b = as_symbol(b)
-        # Assumes first element is a numeric constant
+        # Assumes first element is a numeric constant and
+        # store all constants there
         if isinstance(b, Constant):
             if len(a) >= 1:
                 a[0] = Constant(a[0].value * b.value)
@@ -77,10 +90,26 @@ def reduce_mul_args(args):
             a.append(b)
         return a
 
-    args = reduce(_reduce_mul_args, args, [Constant(1)])
-    if args[0] == 1:
-        args.pop(0)
-    args.sort(key=lambda a: str(a))
+    def _reduce_mul_args_pows(a, b):
+        base, exp = base_exponent(b)
+        if a[-1][0] == base:
+            a[-1][1] += exp
+        else:
+            a.append([base, exp])
+        return a
+
+    if len(args) > 1:
+        args = reduce(_reduce_mul_args, args, [Constant(1)])
+        if args[0] == 1:
+            args.pop(0)
+        # Sort arguments alphabetically using str form of symbols
+        args.sort(key=lambda a: str(a))
+        # Now it's ordered, powers will be grouped
+        # together so we can reduce them too
+        pow_args = reduce(
+            _reduce_mul_args_pows, args[1:], [list(base_exponent(args[0]))]
+        )
+        args = list(b ** e for b, e in pow_args)
     return args
 
 
@@ -115,7 +144,10 @@ def MAKE_simplify_mul(dir):
                 args = [*b, *a]
 
             args = reduce_mul_args(args)
-            return Operation("*", operator_mul, *args)
+            if len(args) > 1:
+                return Operation("*", operator_mul, *args)
+            else:
+                return args[0]
 
     return simplify_mul
 
@@ -124,16 +156,31 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
-        return _simplify_sub(self, -other)
+        if dir == "LOP":
+            return _simplify_sub(self, -other)
+        else:
+            return _simplify_sub(-self, other)
 
     return simplify_sub
 
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        return Operation("*", operator_mul, -1, self)
+        return -1 * self
 
     return simplify_neg
+
+
+def MAKE_simplify_pow():
+    def simplify_pow(self, exp):
+        if exp == 0:
+            return Constant(1)
+        elif exp == 1:
+            return self
+        else:
+            return Operation("**", operator.pow, self, exp)
+
+    return simplify_pow
 
 
 def MAKE_LOP_simplify_truediv():
@@ -177,7 +224,7 @@ OPERATORS = {
     "__rsub__": MAKE_simplify_sub("ROP"),
     "__rmul__": MAKE_simplify_mul("ROP"),
     "__neg__": MAKE_simplify_neg(),
-    "__pow__": MAKE_LOP("**", operator.pow),
+    "__pow__": MAKE_simplify_pow(),
     "__truediv__": MAKE_LOP_simplify_truediv(),
     "__rtruediv__": MAKE_ROP_simplify_truediv(),
     "__floordiv__": MAKE_LOP("//", operator.floordiv),
@@ -256,9 +303,9 @@ FUNCTIONS = {
 
 
 op_repr = {
-    operator_add: lambda *args: "({})".format("+".join(args)),
+    operator_add: lambda *args: "({})".format("+".join(args)).replace("+-", "-"),
     operator.sub: lambda *args: "({})".format("-".join(args)),
-    operator_mul: lambda *args: "*".join(args),
+    operator_mul: lambda *args: "*".join(args).replace("-1*", "-"),
     operator.pow: "{}**{}".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
@@ -476,7 +523,6 @@ class Symbol(abc.ABC):
     __rfloordiv__ = OPERATORS["__rfloordiv__"]
     __matmul__ = OPERATORS["__matmul__"]
     __neg__ = OPERATORS["__neg__"]
-    # __neg__ = FUNCTIONS["neg"]
 
     __abs__ = FUNCTIONS["abs"]
     __pos__ = FUNCTIONS["pos"]
@@ -856,3 +902,6 @@ class Operation(Symbol):
                 return False
         else:
             return False
+
+    def __hash__(self):
+        return hash((self.op, *self.args))
