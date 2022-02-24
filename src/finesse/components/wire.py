@@ -201,7 +201,23 @@ class Wire(Connector):
             return None
 
     def fill(self, ws):
+        # scale appropriately if input and output are different types
+        # scale up if going from electrical to mechanical
+        # scale down if going from mechanical to electrical
+        if (
+            self.nodeA.type == NodeType.ELECTRICAL
+            and self.nodeB.type == NodeType.MECHANICAL
+        ):
+            ws.scaling = 1 / ws.sim.model_settings.x_scale
+        elif (
+            self.nodeA.type == NodeType.MECHANICAL
+            and self.nodeB.type == NodeType.ELECTRICAL
+        ):
+            ws.scaling = ws.sim.model_settings.x_scale
+        else:
+            ws.scaling = 1
+
         delay = np.exp(-1j * ws.values.delay * ws.sim.model_settings.fsig)
         key = (ws.owner_id, 0, 0, 0)
         if key in ws.sim.signal._submatrices:
-            ws.sim.signal._submatrices[key][:] = delay
+            ws.sim.signal._submatrices[key][:] = delay * ws.scaling
