@@ -98,12 +98,23 @@ def reduce_mul_args(args):
             a.append([base, exp])
         return a
 
+    def sort_key(a):
+        try:
+            if a.op is operator_add:
+                return chr(58)
+            elif a.op is operator.truediv:
+                return chr(100000)
+            else:
+                return str(a)
+        except AttributeError:
+            return a.name
+
     if len(args) > 1:
         args = reduce(_reduce_mul_args, args, [Constant(1)])
         if args[0] == 1:
             args.pop(0)
         # Sort arguments alphabetically using str form of symbols
-        args.sort(key=lambda a: str(a))
+        args.sort(key=sort_key)
         # Now it's ordered, powers will be grouped
         # together so we can reduce them too
         pow_args = reduce(
@@ -190,11 +201,11 @@ def MAKE_LOP_simplify_truediv():
         elif other == 0:
             raise ZeroDivisionError()
         elif isinstance(self, Operation) and self.op is operator.neg:
-            return -Operation("/", operator.truediv, self.args[0], other)
+            return -self.args[0] * Operation("/", operator.truediv, 1, other)
         elif isinstance(other, Operation) and other.op is operator.neg:
-            return -Operation("/", operator.truediv, self, other.args[0])
+            return -self * Operation("/", operator.truediv, 1, other.args[0])
         else:
-            return Operation("/", operator.truediv, self, other)
+            return self * Operation("/", operator.truediv, 1, other)
 
     return simplify_truediv
 
@@ -206,11 +217,11 @@ def MAKE_ROP_simplify_truediv():
         elif other == 0:
             raise ZeroDivisionError()
         elif isinstance(self, Operation) and self.op is operator.neg:
-            return -Operation("/", operator.truediv, other, self.args[0])
+            return -other * Operation("/", operator.truediv, 1, self.args[0])
         elif isinstance(other, Operation) and other.op is operator.neg:
-            return -Operation("/", operator.truediv, other.args[0], self)
+            return -other.args[0] * Operation("/", operator.truediv, 1, self)
         else:
-            return Operation("/", operator.truediv, other, self)
+            return other * Operation("/", operator.truediv, 1, self)
 
     return simplify_truediv
 
@@ -303,9 +314,9 @@ FUNCTIONS = {
 
 
 op_repr = {
-    operator_add: lambda *args: "({})".format("+".join(args)).replace("+-", "-"),
+    operator_add: lambda *args: "({})".format("+".join(args)),
     operator.sub: lambda *args: "({})".format("-".join(args)),
-    operator_mul: lambda *args: "*".join(args).replace("-1*", "-"),
+    operator_mul: lambda *args: "*".join(args),
     operator.pow: "{}**{}".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
@@ -341,7 +352,7 @@ def display(a):
 
         sargs = (display(_) for _ in a.args)
 
-        return sop(*sargs)
+        return sop(*sargs).replace("-1*", "-").replace("+-", "-").replace("*1/", "/")
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
         return a.name
     elif type(a) is Symbol:
@@ -626,6 +637,14 @@ class Symbol(abc.ABC):
         sympy = finesse2sympy(self)
         return sympy2finesse(sympy.simplify(), refs)
 
+    def collect(self):
+        """Collects like terms in the expressions."""
+        return collect(self)
+
+    def expand(self):
+        """Performs a basic expansion of the symbolic expression."""
+        return expand(self)
+
     def expand_symbols(self):
         """A method that expands any symbolic parameter references that are themselves
         symbolic. This can be used to get an expression that only depends on references
@@ -711,6 +730,10 @@ class Constant(Symbol):
 
     def eval(self, **kwargs):
         return self.__value
+
+    @property
+    def name(self):
+        return str(self.value) if self.__name is None else self.__name
 
 
 # Constants.
@@ -904,4 +927,94 @@ class Operation(Symbol):
             return False
 
     def __hash__(self):
-        return hash((self.op, *self.args))
+        return hash((self.op, *(hash(_) for _ in self.args)))
+
+
+def collect(y):
+    if hasattr(y, "op"):
+        if y.op is operator_add:
+            args = {}
+            out = 0
+            for x in y.args:
+                c, t = coefficient_and_term(x)
+                if t is None:  # just a coefficient/constant
+                    out += x
+                else:
+                    if t in args:
+                        args[t] += c
+                    else:
+                        args[t] = c
+            for k, v in args.items():
+                out += k * v
+            return out
+        else:
+            return y
+    else:
+        return y
+
+
+def coefficient_and_term(y):
+    try:
+        if y.op is operator_mul:
+            args = reduce_mul_args(y.args)
+            if type(args[0]) is not Constant:
+                coeff = Constant(1)
+                term = np.prod(args)
+            else:
+                coeff = args[0]
+                term = np.prod(args[1:])
+            return coeff, term
+        else:
+            return Constant(1), y
+    except AttributeError:
+        # Not an operator...
+        if type(y) is Constant:
+            return y, None
+        else:
+            return Constant(1), y
+
+
+def expand_mul(y):
+    assert y.op is operator_mul
+    terms = np.array([1], dtype="O")
+    for x in y.args:
+        try:
+            if x.op is operator_add:
+                terms = np.outer(terms, x.args)
+            else:
+                terms *= x
+        except AttributeError:
+            terms *= x
+    res = np.sum(terms)
+    return res
+
+
+def expand(y):
+    if not isinstance(y, Operation):
+        return y  # Nothing to expand
+    else:
+        if y.op is operator_mul:
+            y = expand_mul(y)
+            # Nothing left to expand as no add operator
+            if y.op is operator_mul:
+                return y
+        # We have a summation of terms so expand each
+        out = []
+        for x in y.args:
+            try:
+                if x.op is operator_mul:
+                    z = expand_mul(x)
+                    if hasattr(z, "op") and z.op is operator_add:
+                        out.extend(z.args)
+                    else:
+                        out.append(z)
+                else:
+                    out.append(x)
+            except AttributeError:
+                out.append(x)
+
+        z = Operation(y.name, y.op, *out)
+        if y == z:
+            return z
+        else:
+            return expand(z)
