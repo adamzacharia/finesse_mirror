@@ -1,10 +1,10 @@
 .. include:: ../../../defs.hrst
 .. _osx-source-installation:
 
-Mac OSX
-=======
+macOS
+=====
 
-When installing on OSX you'll need to ensure you have xcode and its command line
+When installing on macOS you'll need to ensure you have xcode and its command line
 utilities installed. Xcode can be installed from the app store. Once that is installed
 open a terminal and install the command line utilities:
 
@@ -35,8 +35,8 @@ changes from the git repository.
 Known problems
 ##############
 
-OSX Catalina can sometimes thrown an error that it cannot find ``stdio.h``. This appears
-to be a path setup issue. It can be fixed using
+macOS Catalina can sometimes thrown an error that it cannot find ``stdio.h``. This
+appears to be a path setup issue. It can be fixed using
 
 .. code-block:: console
 

@@ -19,10 +19,10 @@ Wheels
 ------
 
 Platform-specific `wheels <https://pythonwheels.com/>`__ are built for most Linux
-platforms (so-called `manylinux` wheels) and Mac OSX. This procedure is automated as
-part of the :ref:`continuous integration <continuous_integration>` pipeline, but it is
-quite simple. The Red Hat based Docker image ``manylinux2014`` provided by PyPA is used.
-The only upstream dependency is currently ``suitesparse-devel`` which provides the KLU C
+platforms (so-called `manylinux` wheels) and macOS. This procedure is automated as part
+of the :ref:`continuous integration <continuous_integration>` pipeline, but it is quite
+simple. The Red Hat based Docker image ``manylinux2014`` provided by PyPA is used. The
+only upstream dependency is currently ``suitesparse-devel`` which provides the KLU C
 headers used by |Finesse|'s simulation module.
 
 The procedure for building a `bdist_wheel` for the `manylinux` target is:

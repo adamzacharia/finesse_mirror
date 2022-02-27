@@ -1,4 +1,4 @@
-# Conda development environment for Linux and Mac OSX.
+# Conda development environment for Linux and macOS.
 
 channels:
   - conda-forge

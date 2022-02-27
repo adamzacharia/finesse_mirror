@@ -119,7 +119,7 @@ class _FinesseConfig(RawConfigParser):
         A folder called ``finesse`` in the folder pointed to by the environment variable
         ``%APPDATA`` (usually ``%HOMEPATH%\AppData\Roaming``).
 
-        .. rubric:: POSIX (including Mac OS X and WSL)
+        .. rubric:: POSIX (including macOS and WSL)
 
         A directory called ``finesse`` inside either the path pointed to by the
         environment variable ``XDG_CONFIG_HOME`` or, if that value cannot be found or is

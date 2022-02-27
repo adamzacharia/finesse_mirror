@@ -6,12 +6,18 @@ Via PyPI (`pip`)
 
 .. warning::
 
-    The current version of |Finesse| hosted on PyPi is the
-    first alpha release which is still underdevelopment.
+    The `current version <https://pypi.org/project/finesse/>`__ of |Finesse| hosted on
+    PyPi is a pre-release which is still under heavy development. This means extra care
+    is required in both installing it and interpreting its results. In particular, the
+    current package is a `source distribution
+    <https://medium.com/ochrona/understanding-python-package-distribution-types-25d53308a9a>`__
+    which means you must already have the :ref:`build requirements <requirements_guide>`
+    installed. If you wish to preview |Finesse| without managing the build requirements
+    yourself, install the :ref:`conda package <installation-conda>` instead.
 
-When installing using `pip` this approach, it is recommended to install |Finesse| in a virtual environment.
-This ensures that dependencies required for |Finesse| to run do not conflict with other
-packages installed on your computer.
+When installing using `pip` this approach, it is recommended to install |Finesse| in a
+virtual environment. This ensures that dependencies required for |Finesse| to run do not
+conflict with other packages installed on your computer.
 
 .. seealso::
 
@@ -25,8 +31,8 @@ managers available for Python but the most common is `pip
 environment and installing |Finesse| via pip are given for each supported platform
 below.
 
-Linux / Mac OSX
-~~~~~~~~~~~~~~~
+Linux / macOS
+~~~~~~~~~~~~~
 
 To create a virtual environment, open up a terminal and run:
 
@@ -49,7 +55,8 @@ Install |Finesse| via pip with:
 Windows
 ~~~~~~~
 
-To create a virtual environment, open up a command prompt or powershell terminal and run:
+To create a virtual environment, open up a command prompt or powershell terminal and
+run:
 
 .. code-block:: doscon
 

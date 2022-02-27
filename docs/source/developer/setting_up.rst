@@ -90,8 +90,8 @@ sections later on.
 Installing git
 --------------
 
-Linux / OSX
-~~~~~~~~~~~
+Linux / macOS
+~~~~~~~~~~~~~
 
 Install git using your system package manager.
 
@@ -219,7 +219,7 @@ Create a new Conda environment using the |Finesse| environment file:
 
 where you should substitute ``<name_of_environment>`` for a suitable name of your
 choice, e.g: ``finesse3``, and ``<environment-spec>`` for either ``environment`` (Linux
-and Mac OSX) or ``environment-win`` (Windows).
+and macOS) or ``environment-win`` (Windows).
 
 The above step should install all necessary requirements and build and install
 |Finesse|. Depending on your configuration, Conda may or may not activate your new
