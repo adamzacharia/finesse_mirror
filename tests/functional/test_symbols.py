@@ -3,7 +3,7 @@ import operator
 import numpy as np
 from functools import reduce
 from itertools import permutations
-from finesse.symbols import expand, collect, coefficient_and_term, Constant
+from finesse.symbols import expand, collect, coefficient_and_term, Constant, expand_pow
 
 
 def test_multiply_reordering():
@@ -100,6 +100,9 @@ def test_expand():
     assert expand(2 * a * (1 + b)) == 2 * a + 2 * a * b
     assert expand(2 * np.cos(a + b)) == 2 * np.cos(a + b)
     assert expand(10 * np.cos(a) * (a + b)) == 10 * np.cos(a) * a + 10 * np.cos(a) * b
+    assert expand(3 * (1 + a) ** 2 * (2 + a) ** 2).collect() == (
+        12 + 36 * a + 39 * (a) ** (2) + 18 * (a) ** (3) + 3 * (a) ** (4)
+    )
 
 
 def test_coefficient_and_term():
@@ -112,3 +115,9 @@ def test_coefficient_and_term():
     assert coefficient_and_term(Constant(3.3)) == (3.3, None)
     assert coefficient_and_term(np.cos(a)) == (1, np.cos(a))
     assert coefficient_and_term(3.3 * np.cos(a)) == (3.3, np.cos(a))
+
+
+def test_expand_pow():
+    a = finesse.symbols.Variable("a")
+    assert expand_pow((2 * a) ** 2) == 4 * a ** 2
+    assert expand_pow(1 + (2 * a) ** 2 + 2 * (4 * a) ** 2).collect() == 1 + 36 * a ** 2
