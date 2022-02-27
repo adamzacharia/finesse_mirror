@@ -10,7 +10,8 @@ def test_symbols_with_numbers():
     assert (Constant(3.141) + Constant(3.141)).eval() == 6.282
     assert (Constant(3.141) - Constant(3.141)).eval() == 0
     assert (Constant(3.141) * Constant(10)).eval() == 31.41
-    assert (Constant(3.141) / Constant(10)).eval() == 0.3141
+    # symbolic div eval is actually a power operator
+    assert (Constant(3.141) / Constant(10)).eval() == 3.141 * 10 ** -1
 
 
 def test_symbols_with_constants():

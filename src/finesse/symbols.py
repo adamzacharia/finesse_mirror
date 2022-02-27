@@ -225,9 +225,9 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
-        if self == 0:
+        if other == 0:
             return 0
-        elif other == 0:
+        elif self == 0:
             raise ZeroDivisionError()
         elif isinstance(self, Operation) and self.op is operator.neg:
             return -other * Operation("**", operator.pow, self.args[0], -1)

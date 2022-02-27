@@ -52,7 +52,7 @@ cpdef np.ndarray[double, ndim=2] compute_numeric_abcd(TraceTree last_branch, uni
 
     return M
 
-cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction, tuple symbols_to_keep=None):
+cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction, bint simplify, tuple symbols_to_keep=None):
     cdef:
         np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
         object[:, ::1] M2
@@ -71,7 +71,9 @@ cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, un
             M2 = eval_symbolic_numpy(M2, *symbols_to_keep)
 
         np.matmul(M, M2, out=M)
-        M = simplify_symbolic_numpy(M)
+        if simplify:
+            M = simplify_symbolic_numpy(M)
+
         if t.is_left_surf_refl:
             np.multiply(M, -1, out=M)
 
@@ -258,6 +260,7 @@ def propagate_beam_symbolic(
     TraceTree t,
     q_in,
     unicode direction,
+    bint simplify=False,
     tuple symbols_to_keep=None
 ):
     cdef:
@@ -275,6 +278,7 @@ def propagate_beam_symbolic(
         dict comp_info = {}
 
         dict info_at_node, info_at_space, info_at_comp
+        object[:, ::1] M
 
     if symbols_to_keep is not None:
         symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
@@ -308,7 +312,7 @@ def propagate_beam_symbolic(
             "q": q,
             "z": distance,
             "z_optical": opt_distance,
-            "ABCD": compute_symbolic_abcd(t, direction, symbols_to_keep)
+            "ABCD": compute_symbolic_abcd(t, direction, simplify, symbols_to_keep)
         }
         node_info[t.node] = info_at_node
 
@@ -321,7 +325,7 @@ def propagate_beam_symbolic(
             M = eval_symbolic_numpy(M, *symbols_to_keep)
 
         if t.left is not None:
-            q = transform_beam_param(M, q, t.nr, t.left.nr)
+            q = transform_beam_param(M.base, q, t.nr, t.left.nr)
 
         t = t.left
 

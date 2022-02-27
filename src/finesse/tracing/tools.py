@@ -39,6 +39,7 @@ def compute_abcd(
     path=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
 ):
     """Computes the composite ABCD matrix through a given path.
@@ -60,12 +61,15 @@ def compute_abcd(
     path : :class:`.OpticalPath`, optional
         A pre-generated path to use (produced from a call to :meth:`.Model.path`).
 
-    directon : str, optional; default: "x"
+    directon : str, optional
         Direction of ABCD matrix computation (can be 'x', for tangential plane,
         or 'y', for sagittal plane).
 
-    symbolic : bool, optional; default: False
+    symbolic : bool, optional
         Flag indicating whether to compute a symbolic ABCD matrix.
+
+    simplify : bool, optional
+        Attempt to simplify symbolic equations, can be slow for complex models
 
     Returns
     -------
@@ -85,7 +89,7 @@ def compute_abcd(
     t.node._model._update_symbolic_abcds()
 
     if symbolic:
-        M = cytools.compute_symbolic_abcd(t, direction)
+        M = cytools.compute_symbolic_abcd(t, direction, simplify)
     else:
         M = cytools.compute_numeric_abcd(t, direction)
 
@@ -201,6 +205,7 @@ def propagate_beam(
     q_in=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
     **kwargs,
 ):
@@ -246,6 +251,11 @@ def propagate_beam(
         ABCD propagation is calculated instead. A tuple of parameters can also
         be provided, in this case these parameters will be kept symbolic
 
+    simplify : bool, optional
+        When True, symbolic simplication will be attempted. When using many
+        symbols and large propagation paths this will significantly increase
+        computational time.
+
     Returns
     -------
     ps : :class:`.PropagationSolution`
@@ -275,7 +285,7 @@ def propagate_beam(
         if symbolic is True:
             symbolic = None  # use all symbols
         node_info, comp_info = cytools.propagate_beam_symbolic(
-            t, q_in, direction, symbolic
+            t, q_in, direction, simplify, symbolic
         )
     else:
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)

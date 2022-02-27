@@ -20,13 +20,13 @@ def test_SRC_PRC_length_symbols():
     LPRCX = sum(s.L * s.nr for s in path.spaces).eval()
     path = model.path("PRM.p2.o", "ITMY.p1.i")
     LPRCY = sum(s.L * s.nr for s in path.spaces).eval()
-    assert (LPRCX + LPRCY) / 2 == model.lPRC.value.eval()
+    assert abs((LPRCX + LPRCY) / 2 - model.lPRC.value.eval()) < 1e-14
 
     path = model.path("SRM.p1.o", "ITMX.p1.i")
     LSRCX = sum(s.L * s.nr for s in path.spaces).eval()
     path = model.path("SRM.p1.o", "ITMY.p1.i")
     LSRCY = sum(s.L * s.nr for s in path.spaces).eval()
-    assert (LSRCX + LSRCY) / 2 == model.lSRC.value.eval()
+    assert abs((LSRCX + LSRCY) / 2 - model.lSRC.value.eval()) < 1e-14
 
 
 @pytest.mark.parametrize("RF_AS_readout", (True, False))
