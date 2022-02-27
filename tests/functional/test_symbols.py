@@ -103,6 +103,7 @@ def test_expand():
     assert expand(3 * (1 + a) ** 2 * (2 + a) ** 2).collect() == (
         12 + 36 * a + 39 * (a) ** (2) + 18 * (a) ** (3) + 3 * (a) ** (4)
     )
+    assert expand(2 / a - 6 / (3 * a)).collect() == 0
 
 
 def test_coefficient_and_term():

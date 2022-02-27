@@ -1066,7 +1066,7 @@ def expand(y):
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion
-            y.args = [expand_pow(_) for _ in y.args]
+            y = Operation(y.name, y.op, *[expand_pow(_) for _ in y.args])
             y = expand_mul(y)
             # Nothing left to expand as no add operator
             if y.op is operator_mul:
@@ -1086,19 +1086,17 @@ def expand(y):
             for x in y.args:
                 try:
                     if x.op is operator_mul:
+                        x = Operation(x.name, x.op, *[expand_pow(_) for _ in x.args])
                         z = expand_mul(x)
-                        if hasattr(z, "op") and z.op is operator_add:
-                            out.extend(z.args)
-                        else:
-                            out.append(z)
                     elif x.op is operator.pow:
                         z = expand_pow(x)
-                        if hasattr(z, "op") and z.op is operator_add:
-                            out.extend(z.args)
-                        else:
-                            out.append(z)
                     else:
-                        out.append(x)
+                        z = x
+
+                    if hasattr(z, "op") and z.op is operator_add:
+                        out.extend(z.args)
+                    else:
+                        out.append(z)
                 except AttributeError:
                     out.append(x)
 
