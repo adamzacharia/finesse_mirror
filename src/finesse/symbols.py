@@ -117,17 +117,21 @@ def reduce_mul_args(args):
             return a.name
 
     if len(args) > 1:
-        args = reduce(_reduce_mul_args, args, [Constant(1)])
-        if args[0] == 1:
-            args.pop(0)
+        _args = reduce(_reduce_mul_args, args, [Constant(1)])
+        if _args[0] == 1:
+            if len(_args) == 1:
+                return [1]
+            else:
+                _args.pop(0)
         # Sort arguments alphabetically using str form of symbols
-        args.sort(key=sort_key)
+        _args.sort(key=sort_key)
         # Now it's ordered, powers will be grouped
         # together so we can reduce them too
         pow_args = reduce(
-            _reduce_mul_args_pows, args[1:], [list(base_exponent(args[0]))]
+            _reduce_mul_args_pows, _args[1:], [list(base_exponent(_args[0]))]
         )
         args = list(b ** e for b, e in pow_args)
+
     return args
 
 
@@ -475,6 +479,11 @@ def sympy2finesse(expr, symbol_dict={}, iter_num=0):
         return symbol_dict[str(expr)]
     else:
         raise Exception(f"{expr} undefined")
+
+
+simplify_symbolic_numpy = np.vectorize(
+    lambda x: collect(expand(x)) if isinstance(x, Symbol) else x, otypes="O"
+)
 
 
 def np_eval_symbolic_numpy(a, *keep):
