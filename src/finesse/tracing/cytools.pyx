@@ -21,7 +21,7 @@ from finesse.cymath.gaussbeam cimport (
     gouy,
 )
 from finesse.tracing.tree cimport TraceTree
-from finesse.symbols import eval_symbolic_numpy
+from finesse.symbols import eval_symbolic_numpy, simplify_symbolic_numpy
 from finesse.gaussian import transform_beam_param
 from finesse.utilities import refractive_index # For getting symbolic nr at a node
 
@@ -71,6 +71,7 @@ cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, un
             M2 = eval_symbolic_numpy(M2, *symbols_to_keep)
 
         np.matmul(M, M2, out=M)
+        M = simplify_symbolic_numpy(M)
         if t.is_left_surf_refl:
             np.multiply(M, -1, out=M)
 
