@@ -48,9 +48,9 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
-        if self == 0:
+        if np.all(self == 0):
             return other
-        elif other == 0:
+        elif np.all(other == 0):
             return self
         elif type(self) is Constant and type(other) is Constant:
             return Constant(self.value + other.value)
@@ -98,7 +98,7 @@ def reduce_mul_args(args):
 
     def _reduce_mul_args_pows(a, b):
         base, exp = base_exponent(b)
-        if a[-1][0] == base:
+        if np.all(a[-1][0] == base):
             a[-1][1] += exp
         else:
             a.append([base, exp])
@@ -118,7 +118,7 @@ def reduce_mul_args(args):
 
     if len(args) > 1:
         _args = reduce(_reduce_mul_args, args, [Constant(1)])
-        if _args[0] == 1:
+        if np.all(_args[0] == 1):
             if len(_args) == 1:
                 return [1]
             else:
@@ -137,13 +137,13 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
-        if self == 0:
+        if np.all(self == 0):
             return 0
-        elif other == 0:
+        elif np.all(other == 0):
             return 0
-        elif self == 1:
+        elif np.all(self == 1):
             return other
-        elif other == 1:
+        elif np.all(other == 1):
             return self
         else:
 
@@ -195,9 +195,9 @@ def MAKE_simplify_neg():
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
-        if exp == 0:
+        if np.all(exp == 0):
             return Constant(1)
-        elif exp == 1:
+        elif np.all(exp == 1):
             return self
         elif type(self) is Constant and type(exp) is Constant:
             return Constant(self.value ** exp.value)
@@ -209,9 +209,9 @@ def MAKE_simplify_pow():
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
-        if self == 0:
+        if np.all(self == 0):
             return 0
-        elif other == 0:
+        elif np.all(other == 0):
             raise ZeroDivisionError()
         elif isinstance(self, Operation) and self.op is operator.neg:
             return -self.args[0] * Operation("**", operator.pow, other, -1)
@@ -225,7 +225,7 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
-        if other == 0:
+        if np.all(other == 0):
             return 0
         elif self == 0:
             raise ZeroDivisionError()
