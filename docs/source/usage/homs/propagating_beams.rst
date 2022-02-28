@@ -285,6 +285,12 @@ rather than just a numeric value. Note that in the case of
 this will be a symbolic beam parameter (as indicated by the :attr:`.BeamParam.symbolic`
 flag).
 
+Symbolic beam propagation can result in very long symbolic expressions. Rudimentary
+simplification routines are provided in Finesse but for large models keeping every
+parameter symbolic is unnecessary. If you only need specific parameters to be kept
+as symbols then you can specify which to keep, for example, `symbolic=('ITMX.Rcx',)`
+or `symbolic=('ITMX.Rcx', 'ITMYlens.f')`.
+
 .. rubric:: Plotting symbolic beam propagations
 
 Plotting of the solution is supported, with the added option of substituting parameters
