@@ -122,7 +122,8 @@ class NoiseProjection(Action):
                 inv_noise_node_map[n] = self.input_nodes.index(k)
         # Convert all the ASDs into PSDs
         sol.PSDs = np.array(
-            tuple(np.ones_like(self.f) * fn(self.f) ** 2 for fn in noise_ASDs.values())
+            tuple(np.ones_like(self.f) * fn(self.f) ** 2 for fn in noise_ASDs.values()),
+            dtype=float,
         ).T
         # Use this to broadcast from the frequency response output to get the right
         # transfer function for each noise source
