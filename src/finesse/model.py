@@ -3589,6 +3589,7 @@ class Model:
         q_in=None,
         direction="x",
         symbolic=False,
+        simplify=False,
         solution_name=None,
         **kwargs,
     ):
@@ -3608,6 +3609,7 @@ class Model:
             q_in,
             direction,
             symbolic,
+            simplify,
             solution_name,
             **kwargs,
         )

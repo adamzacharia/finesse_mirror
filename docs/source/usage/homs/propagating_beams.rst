@@ -289,7 +289,15 @@ Symbolic beam propagation can result in very long symbolic expressions. Rudiment
 simplification routines are provided in Finesse but for large models keeping every
 parameter symbolic is unnecessary. If you only need specific parameters to be kept
 as symbols then you can specify which to keep, for example, `symbolic=('ITMX.Rcx',)`
-or `symbolic=('ITMX.Rcx', 'ITMYlens.f')`.
+or `symbolic=('ITMX.Rcx', 'ITMYlens.f')`. If simplification of symbolic beam propagation
+is required you must specify `simplify=True`, it does not happen by default. This is
+because simplifying when using every single parameter takes too long and is to
+complicated to work with.
+
+.. jupyter-execute:
+
+    prop = model.propagate_beam(path=ITM_TO_SRM, symbolic=('lBS_SRM.L', ), simplify=True);
+    prop.abcd()
 
 .. rubric:: Plotting symbolic beam propagations
 

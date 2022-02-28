@@ -278,7 +278,6 @@ def propagate_beam_symbolic(
         dict comp_info = {}
 
         dict info_at_node, info_at_space, info_at_comp
-        object[:, ::1] M
 
     if symbols_to_keep is not None:
         symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
@@ -317,15 +316,15 @@ def propagate_beam_symbolic(
         node_info[t.node] = info_at_node
 
         if is_x_plane:
-            M = t.sym_left_abcd_x
+            M = np.asarray(t.sym_left_abcd_x)
         else:
-            M = t.sym_left_abcd_y
+            M = np.asarray(t.sym_left_abcd_y)
 
         if symbols_to_keep is not None:
             M = eval_symbolic_numpy(M, *symbols_to_keep)
 
         if t.left is not None:
-            q = transform_beam_param(M.base, q, t.nr, t.left.nr)
+            q = transform_beam_param(M, q, t.nr, t.left.nr)
 
         t = t.left
 
