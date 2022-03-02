@@ -289,9 +289,11 @@ def propagate_beam(
 
     if symbolic:
         if symbolic is True:
-            symbolic = None  # use all symbols
+            _symbolic = None  # use all symbols
+        else:
+            _symbolic = symbolic
         node_info, comp_info = cytools.propagate_beam_symbolic(
-            t, q_in, direction, simplify, symbolic
+            t, q_in, direction, simplify, _symbolic
         )
     else:
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
