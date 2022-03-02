@@ -64,6 +64,39 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     return x, y, (Unm.T * np.array(amplitudes)).T.sum(0)
 
 
+def z_w0_mismatch_contour(qref, ax=None, N=100, fmt=None, **kwargs):
+    """For a given Matplotlib axis this will produce a mode-mismatch contour background.
+    The axes are assumed to be z in the x and w0 in y. Limits are automatically taken
+    from the current axes limits.
+
+    Parameters
+    ----------
+    qref : complex, BeamParam
+        Reference beamparameter to generate contours
+        with respect to.
+    ax : Axes, optional
+        Axes to plot on, if None plt.gca() is called
+    N : int, optional
+        Number of samples in each axis to use
+    **kwargs
+        Values are passed to plt.contourf function.
+    """
+    import matplotlib.pyplot as plt
+
+    if ax is None:
+        ax = plt.gca()
+    X, Y = np.meshgrid(
+        np.linspace(*ax.get_xlim(), N),
+        np.linspace(*ax.get_ylim(), N),
+    )
+    q = BeamParam(z=X, w0=Y)
+    CS = plt.contour(X[0, :], Y[:, 0], 100 * BeamParam.mismatch(q, qref), **kwargs)
+    plt.clabel(CS, CS.levels, inline=True, fmt=fmt, fontsize=10)
+    plt.colorbar(label="Mismatch [%]")
+    plt.xlabel("z [m]")
+    plt.ylabel("w0 [m]")
+
+
 def z_w0_mismatch_contourf(qref, ax=None, N=100, **kwargs):
     """For a given Matplotlib axis this will produce a mode-mismatch filled contour
     background. The axes are assumed to be z in the x and w0 in y. Limits are
@@ -1524,3 +1557,46 @@ class Plotter:
             return figures
 
         return figures, animations
+
+
+def rescale_axes_SI_units(
+    *, xaxis=None, fmt_xaxis="{}", yaxis=None, fmt_yaxis="{}", ax=None
+):
+    """Rescales either the x or y axes on a matplotlib axis object by some SI scale
+    factor. This works by just changing the major tick labels rather than rescaling any
+    data used so can be used after any plot has been made.
+
+    Parameters
+    ----------
+    xaxis, yaxis : str
+        An SI scaling character, see `finesse.utilities.units.SI_LABEL`
+    fmt_xaxis, fmt_yaxis : str
+        Python format string for setting the format of the ticks
+
+    Examples
+    --------
+    Recsale a plot into units of milli on the xaxis and kilo on the y
+    with 2 decimal places on x and 3 on y:
+
+    rescale_axes_SI_units(
+        xaxis='m', fmt_xaxis="{:.2f}",
+        yaxis='k', fmt_yaxis="{:.3f}"
+    )
+    """
+    import matplotlib.pyplot as plt
+    from matplotlib import ticker
+    from finesse.utilities.units import get_SI_value
+
+    ax = ax or plt.gca()
+
+    if xaxis is not None:
+        xscale = get_SI_value(xaxis)
+        ax.xaxis.set_major_formatter(
+            ticker.FuncFormatter(lambda x, _: fmt_xaxis.format(x / xscale))
+        )
+
+    if yaxis is not None:
+        yscale = get_SI_value(yaxis)
+        ax.yaxis.set_major_formatter(
+            ticker.FuncFormatter(lambda y, _: fmt_yaxis.format(y / yscale))
+        )

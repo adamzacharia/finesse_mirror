@@ -18,9 +18,9 @@ reversible in the code.
 
 .. note::
 
-  These packages are only required to build |Finesse|, not to run it. Users who merely
-  wish to use |Finesse|, not develop it, do not need to install them and can instead
-  rely on the various pre-built |Finesse| packages that are available.
+    These packages are only required to build |Finesse|, not to run it. Users who merely
+    wish to use |Finesse|, not develop it, do not need to install them and can instead
+    rely on the various :ref:`pre-built packages <installation>` that are available.
 
 |Finesse| also depends on various Python packages to be able to build and run, as
 discussed in the next section.
@@ -66,17 +66,17 @@ and its dependencies.
 
 .. note::
 
-   PEP 517 recommends (but does not strictly require) that build frontends by default
-   set up an isolated environment in which the backend can build the project. This means
-   that build requirements are installed in a temporary location used only for the
-   building of the package, then deleted when the newly built package is moved to the
-   user's environment and the temporary environment is removed. This behaviour is
-   usually beneficial because it helps to catch missing dependencies and removes the
-   need for build requirements (e.g. ``Cython``) to be available in the local
-   environment, but when debugging build issues it can be useful to switch this
-   behaviour off. In pip this can be done by adding the ``--no-build-isolation`` flag to
-   ``pip install``. Note that you'll need to ensure the ``inplacebuild`` extras listed
-   in ``pyproject.toml`` are installed.
+    PEP 517 recommends (but does not strictly require) that build frontends by default
+    set up an isolated environment in which the backend can build the project. This
+    means that build requirements are installed in a temporary location used only for
+    the building of the package, then deleted when the newly built package is moved to
+    the user's environment and the temporary environment is removed. This behaviour is
+    usually beneficial because it helps to catch missing dependencies and removes the
+    need for build requirements (e.g. ``Cython``) to be available in the local
+    environment, but when debugging build issues it can be useful to switch this
+    behaviour off. In pip this can be done by adding the ``--no-build-isolation`` flag
+    to ``pip install``. Note that you'll need to ensure the ``inplacebuild`` extras
+    listed in ``pyproject.toml`` are installed.
 
 Version pinning
 ~~~~~~~~~~~~~~~
@@ -117,17 +117,17 @@ Modification of requirements involves editing one or more files:
 
 .. warning::
 
-   As described in a previous section, the *building* of |Finesse| usually takes place
-   in an isolated environment, so most build requirements these can be pinned in
-   ``pyproject.toml`` to whatever version is desired without causing trouble elsewhere.
-   It is important, however, that at least the ``numpy`` and ``cython`` requirements are
-   set to the same versions in ``pyproject.toml`` and ``setup.cfg`` because parts of the
-   |Finesse| code are compiled and linked against the ``numpy`` C ABI. Using different
-   versions of ``numpy`` or ``cython`` for building and running |Finesse| frequently
-   results in numerous warnings issued by ``numpy``, or even errors. It's also very
-   useful from the point of view of debugging to maintain binary compatibility between
-   |Finesse| built in an isolated environment (i.e. via the full build process) and
-   in-place (e.g. via ``make``).
+    As described in a previous section, the *building* of |Finesse| usually takes place
+    in an isolated environment, so most build requirements these can be pinned in
+    ``pyproject.toml`` to whatever version is desired without causing trouble elsewhere.
+    It is important, however, that at least the ``numpy`` and ``cython`` requirements
+    are set to the same versions in ``pyproject.toml`` and ``setup.cfg`` because parts
+    of the |Finesse| code are compiled and linked against the ``numpy`` C ABI. Using
+    different versions of ``numpy`` or ``cython`` for building and running |Finesse|
+    frequently results in numerous warnings issued by ``numpy``, or even errors. It's
+    also very useful from the point of view of debugging to maintain binary
+    compatibility between |Finesse| built in an isolated environment (i.e. via the full
+    build process) and in-place (e.g. via ``make``).
 
 After modifying requirements, verify that the tests still pass and build process still
 operates as expected.

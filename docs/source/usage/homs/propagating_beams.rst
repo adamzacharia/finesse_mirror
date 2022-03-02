@@ -285,6 +285,20 @@ rather than just a numeric value. Note that in the case of
 this will be a symbolic beam parameter (as indicated by the :attr:`.BeamParam.symbolic`
 flag).
 
+Symbolic beam propagation can result in very long symbolic expressions. Rudimentary
+simplification routines are provided in Finesse but for large models keeping every
+parameter symbolic is unnecessary. If you only need specific parameters to be kept
+as symbols then you can specify which to keep, for example, `symbolic=('ITMX.Rcx',)`
+or `symbolic=('ITMX.Rcx', 'ITMYlens.f')`. If simplification of symbolic beam propagation
+is required you must specify `simplify=True`, it does not happen by default. This is
+because simplifying when using every single parameter takes too long and is to
+complicated to work with.
+
+.. jupyter-execute:
+
+    prop = model.propagate_beam(path=ITM_TO_SRM, symbolic=('lBS_SRM.L', ), simplify=True);
+    prop.abcd()
+
 .. rubric:: Plotting symbolic beam propagations
 
 Plotting of the solution is supported, with the added option of substituting parameters
@@ -294,7 +308,7 @@ between the two telescope mirrors (ZM1 , ZM2) is reduced to 30 metres:
 
 .. jupyter-execute::
 
-    ps_sym.plot(subs={model.ZM1.Rcx: -70, model.elements['lZM1_ZM2'].L: 30});
+    ps_sym.plot(subs={model.ZM1.Rcx: -70, model.lZM1_ZM2.L: 30});
 
 If ``subs`` is not given, then the current value of each parameter will be used.
 
@@ -312,7 +326,7 @@ change as we scan over the telescope length via:
     # Vary telescope length from 20 m to 70 m
     tel_zs = np.linspace(20, 70, 60)
     fig, axes, anim = ps_sym.animate(
-        {model.elements['lZM1_ZM2'].L: tel_zs}, interval=50,
+        {model.lZM1_ZM2.L: tel_zs}, interval=50,
     )
 
 .. jupyter-execute::
@@ -349,7 +363,7 @@ parameters:
 
     # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
     # and telescope length changed to 60 m
-    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ITM_lens.f: 100, model.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ITM_lens.f: 100, model.lZM1_ZM2.L: 60}) / 1e-3} mm")
 
 These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing
 for evaluation over N-dimensional arrays. For example, we can evaluate the beam size at

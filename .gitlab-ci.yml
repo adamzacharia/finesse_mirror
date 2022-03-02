@@ -76,7 +76,7 @@ build/linux/conda:
     # Simply check it can be imported.
     - python -c "import finesse"
 
-# Build for OSX on x86 arch.
+# Build for macOS on x86 arch.
 build/macosx/conda:
   stage: build
   extends:
@@ -86,7 +86,7 @@ build/macosx/conda:
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
     - conda env create -n finesse -f environment.yml
     - conda list -n finesse
@@ -153,7 +153,7 @@ test/debian/3.10:
   #   paths:
   #     - debug
 
-# Test on OSX on x86 arch.
+# Test on macOS on x86 arch.
 # The Python version used here should match that of build/macosx/conda.
 test/macosx/conda:
   stage: test
@@ -166,7 +166,7 @@ test/macosx/conda:
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
     - conda env create -n finesse python=3.9  # See note above.
     - conda activate finesse

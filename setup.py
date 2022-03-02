@@ -191,7 +191,7 @@ def ext_modules():
         ("materials.pyx", default_ext_args),
         ("constants.pyx", default_ext_args),
         ("frequency.pyx", default_ext_args),
-        ("symbols.pyx", default_ext_args),
+        # ("symbols.pyx", default_ext_args),
         ("parameter.pyx", default_ext_args),
         ("cyexpr.pyx", default_ext_args),
         ("element.pyx", default_ext_args),

@@ -39,6 +39,7 @@ def compute_abcd(
     path=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
 ):
     """Computes the composite ABCD matrix through a given path.
@@ -60,12 +61,15 @@ def compute_abcd(
     path : :class:`.OpticalPath`, optional
         A pre-generated path to use (produced from a call to :meth:`.Model.path`).
 
-    directon : str, optional; default: "x"
+    directon : str, optional
         Direction of ABCD matrix computation (can be 'x', for tangential plane,
         or 'y', for sagittal plane).
 
-    symbolic : bool, optional; default: False
+    symbolic : bool, optional
         Flag indicating whether to compute a symbolic ABCD matrix.
+
+    simplify : bool, optional
+        Attempt to simplify symbolic equations, can be slow for complex models
 
     Returns
     -------
@@ -85,7 +89,7 @@ def compute_abcd(
     t.node._model._update_symbolic_abcds()
 
     if symbolic:
-        M = cytools.compute_symbolic_abcd(t, direction)
+        M = cytools.compute_symbolic_abcd(t, direction, simplify)
     else:
         M = cytools.compute_numeric_abcd(t, direction)
 
@@ -201,6 +205,7 @@ def propagate_beam(
     q_in=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
     **kwargs,
 ):
@@ -213,6 +218,12 @@ def propagate_beam(
 
     By setting the argument `symbolic` to true, this method will return symbolic
     representations of the beam parameters, ABCD matrices and accumulated Gouy phases.
+    Specific symbols can be kept by passing a list of symbol names to `symbolic`
+    instead of a True or False flag. Any symbol names not provided will use their
+    current evaluated value. The `simplify` flag when True will try to apply
+    symbolic simplification to the beam propagation. For long propagations through
+    many components using many symbols, this will be slow and might be faster
+    not using any simplification.
 
     The argument `q_in` can be used to specify an arbitrary input beam parameter
     to be used at the starting node of the propagation. If not given then this
@@ -241,8 +252,15 @@ def propagate_beam(
     direction : str, optional; default: "x"
         Plane of computation (can be 'x', 'y' or `None`).
 
-    symbolic : bool, optional; default: False
-        Flag determining whether to return a symbolic representation.
+    symbolic : bool, tuple(Parameters), optional; default: False
+        If False a numerical ABCD propagation is computed. If True, a symbolic
+        ABCD propagation is calculated instead. A tuple of parameters can also
+        be provided, in this case these parameters will be kept symbolic
+
+    simplify : bool, optional
+        When True, symbolic simplication will be attempted. When using many
+        symbols and large propagation paths this will significantly increase
+        computational time.
 
     Returns
     -------
@@ -270,7 +288,13 @@ def propagate_beam(
         symbolic = True
 
     if symbolic:
-        node_info, comp_info = cytools.propagate_beam_symbolic(t, q_in, direction)
+        if symbolic is True:
+            _symbolic = None  # use all symbols
+        else:
+            _symbolic = symbolic
+        node_info, comp_info = cytools.propagate_beam_symbolic(
+            t, q_in, direction, simplify, _symbolic
+        )
     else:
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
 

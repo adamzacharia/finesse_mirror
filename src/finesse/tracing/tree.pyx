@@ -374,7 +374,7 @@ cdef class TraceTree:
             and is_abcd_changing(self.sym_left_abcd_x)
         )
         sub_tree.is_y_changing |= (
-            self.sym_left_abcd_x is not None
+            self.sym_left_abcd_y is not None
             and is_abcd_changing(self.sym_left_abcd_y)
         )
 

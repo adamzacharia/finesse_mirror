@@ -610,7 +610,10 @@ class KatCompiler:
             # Eagerly evaluate the expression if its arguments don't depend on anything
             # else.
             if self.graph.is_independent(node):
-                value = value.eval()
+                try:
+                    value = value.eval()
+                except AttributeError:
+                    pass  # Ignore if no eval method present
                 LOGGER.debug(
                     f"eagerly evaluated dependencyless expression '{node}' to a "
                     f"{type(value)}"
@@ -666,7 +669,10 @@ class KatCompiler:
                 # Eagerly evaluate the function if its arguments don't depend on
                 # anything else.
                 if self.graph.is_independent(node):
-                    value = value.eval()
+                    try:
+                        value = value.eval()
+                    except AttributeError:
+                        pass  # Ignore if no eval method present
                     LOGGER.debug(
                         f"eagerly evaluated dependencyless function '{node}' to a "
                         f"{type(value)}"

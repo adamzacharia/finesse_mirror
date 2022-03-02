@@ -60,6 +60,10 @@ class ParameterRef(Symbol):
         return self.__name
 
     @property
+    def full_name(self):
+        return self.parameter.full_name
+
+    @property
     def cyexpr_name(self):
         """Name of the parameter reference in ``cyexpr`` compatibility
         format.

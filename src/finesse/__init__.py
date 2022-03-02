@@ -10,10 +10,6 @@ import locale
 PROGRAM = __name__
 DESCRIPTION = "Simulation program for laser interferometers."
 
-# Set the locale to the user's default (required for e.g. number formatting in log
-# warnings).
-locale.setlocale(locale.LC_ALL, "")
-
 # Set the Finesse version.
 try:
     from .version import version as __version__

@@ -125,7 +125,7 @@ cdef void abcd_multiply(
     bint m2_refl_transform=?
 ) nogil
 
-cdef void sym_abcd_multiply(
+cpdef void sym_abcd_multiply(
     object[:, ::1] m1,
     object[:, ::1] m2,
     object[:, ::1] out,

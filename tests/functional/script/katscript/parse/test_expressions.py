@@ -1,5 +1,5 @@
 """Kat compiler expression unit tests."""
-
+import numpy as np
 import pytest
 from finesse.script import parse
 from .....util import dedent_multiline
@@ -23,7 +23,7 @@ EAGER_EXPRESSIONS_COMPLEX = (
 def test_expressions_eager(expression, expected):
     """Expressions that should be eagerly evaluated."""
     model = parse(f"var myvar {expression}")
-    assert model.myvar.value.value == expected
+    assert np.allclose(model.myvar.value.value, expected)
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
@@ -35,7 +35,7 @@ def test_expressions_eager_complex(expression, expected):
         gauss mygauss l1.p1.o q={expression}
         """
     )
-    model.mygauss.qx.q == pytest.approx(expected)
+    assert np.allclose(model.mygauss.qx.q, expected) or model.mygauss.qx.q == expected
 
 
 @pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)

@@ -58,6 +58,7 @@ class OptimalQWorkspace(DetectorWorkspace):
         self.set_output_fn(self.__output)
         self.fix_spot_size = bool(owner.fix_spot_size.value)
         self.astigmatic = bool(owner.astigmatic.value)
+        self.accuracy = owner.accuracy
 
     def __output(self, ws):
         E = np.asarray(
@@ -80,6 +81,7 @@ class OptimalQWorkspace(DetectorWorkspace):
                         ws.sim.model.homs,
                         fix_spot_size=ws.fix_spot_size,
                         astigmatic=ws.astigmatic,
+                        accuracy=self.accuracy,
                     )
                 )
             else:
@@ -101,8 +103,8 @@ class OptimalQWorkspace(DetectorWorkspace):
     units="",
 )
 class OptimalQ(Detector):
-    """This detector tries to compute an optimal beam parameter for a given optical
-    frequency at a some node. It outputs.
+    """This detector tries to compute an optimal beam parameter (`q`) for a specified
+    optical frequency at a node.
 
     Output of this detector into an array solution will be a tuple
     of :class:`.BeamParam` in each transverse direction, (qx, qy).
@@ -114,18 +116,25 @@ class OptimalQ(Detector):
     name : str
         Name of the detector
     node : [str | finesse.components.node]
-        Node name of object to put this detector at
+        Node name or object to put this detector at
     f : float
-        Frequency component tro compute the optimal beam
-        parameter for.
+        Frequency component tro compute the optimal beam parameter for.
+    fix_spot_size : bool, optional
+        When True the optimised will keep the current spot size at the node
+        fixed and just optimise the curvature.
+    astigmatic : bool, optional
+        When True qx and qy will be optimised separately
+    accuracy : float, optional
+        Approximate mismatch accuracy to try and compute the optimised beam
+        parameter to. mismatch(q_actual, q_optimal) < accuracy
 
     Notes
     -----
     This method uses the :meth:`finesse.gaussian.optimise_HG00_q`
-    for optimising the HG mode amplitudes at the node and frequency
-    requested. This particular method finds a new set of {qx, qy}
-    values which maximise the HG00 mode content, whilst reducing the
-    HG20 and HG02 mode content.
+    or :meth:`optimise_HG00_q` for optimising the HG mode amplitudes at
+    the node and frequency requested. This particular method finds a new
+    set of {qx, qy} values which maximise the HG00 mode content, whilst
+    reducing the HG20 and HG02 mode content.
 
     .. rubric:: Failure
     If the optical field being optimised does not have a HG00 like
@@ -133,7 +142,16 @@ class OptimalQ(Detector):
     an RF sideband field inside a cavity that it is not resonant in.
     """
 
-    def __init__(self, name, node: Node, f, *, fix_spot_size=False, astigmatic=False):
+    def __init__(
+        self,
+        name,
+        node: Node,
+        f,
+        *,
+        fix_spot_size=False,
+        astigmatic=False,
+        accuracy=1e-6,
+    ):
         if node.type is not NodeType.OPTICAL:
             raise Exception(f"Must be an optical node used for OptimalQ {name}")
         Detector.__init__(
@@ -142,6 +160,7 @@ class OptimalQ(Detector):
         self.f = f
         self.fix_spot_size = fix_spot_size
         self.astigmatic = astigmatic
+        self.accuracy = accuracy
 
     def _get_workspace(self, sim):
         if not sim.is_modal:
