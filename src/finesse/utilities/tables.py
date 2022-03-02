@@ -66,19 +66,21 @@ class Table:
 
         self.headerrow = headerrow
         self.headercolumn = headercolumn
-        self.color = self.make_option_array(color)
-        self.backgroundcolor = self.make_option_array(backgroundcolor)
+        self.color = self.make_option_array(color, option_shape=(3,), dtype=int)
+        self.backgroundcolor = self.make_option_array(
+            backgroundcolor, option_shape=(3,), dtype=int
+        )
         self.alignment = self.make_option_array(alignment)
 
-    def make_option_array(self, option, dtype=object, dimensions=None):
+    def make_option_array(self, option, dtype=object, dimensions=None, option_shape=()):
         """Expand an option to the whole table.
 
         Fills an array with values from `option`. If `option` can be cast as a numpy array
-        and the shape matches `dimensions`, this array will be returned. If the shape
-        matches the rows or columns of the desired shape and has a length 1 in the other
-        axis, it will be expanded along this axis. In all other cases `option` is assumed
-        to be information for a single cell and the returned array is filled with `option`
-        in every entry.
+        and the shape matches `dimensions+option_shape`, this array will be returned. If the shape
+        matches the rows or columns of the desired shape, has a length 1 in the other
+        axis and `option_shape` in all additional axis, it will be expanded along this axis.
+        In all other cases `option` is assumed to be information for a single cell and the
+        returned array is filled with `option` in every entry.
 
         Parameters
         ----------
@@ -91,6 +93,8 @@ class Table:
         dimensions : tuple, default=None
             The dimension of the array the option will be expanded to.
             Passing `None` (the default) uses the shape of the table.
+        option_shape : tuple, default=()
+            The shape of the option value, e.g. (3,) for an RGB triple.
 
         Returns
         -------
@@ -102,31 +106,29 @@ class Table:
         if dimensions is None:
             dimensions = self.table.shape
         if isinstance(option, np.ndarray):
-            a = option
             isarray = True
         else:
             try:
-                a = np.array(option, dtype=dtype)
+                option = np.array(option, dtype=dtype)
             except Exception:
                 pass
             else:
                 isarray = True
         if isarray:
-            if a.shape[:2] == dimensions:
-                return a
-            elif a.shape[:2] == (1, dimensions[1]):
+            if option.shape == dimensions + option_shape:
+                return option
+            elif option.shape == (1, dimensions[1], option_shape):
                 # expand to all rows
-                return np.array([a[0, :] for i in range(dimensions[0])], dtype=dtype)
-            elif a.shape[:2] == (dimensions[0], 1):
+                return np.array(
+                    [option[0, :] for i in range(dimensions[0])], dtype=dtype
+                )
+            elif option.shape == (dimensions[0], 1, option_shape):
                 # expand to all columns
                 return np.array(
-                    [[a[i, :]] * dimensions[1] for i in range(dimensions[0])],
+                    [[option[i, :]] * dimensions[1] for i in range(dimensions[0])],
                     dtype=dtype,
                 )
-        if isarray:
-            return np.full(dimensions + a.shape, a, dtype=dtype)
-        else:
-            return np.full(dimensions, option, dtype=dtype)
+        return np.full(dimensions + option_shape, option, dtype=dtype)
 
     def get_visible_length(self, text):
         """Get the visible length of the string.
@@ -384,7 +386,7 @@ class Table:
 
     def make_latex_str(self, row, column):
         """Create latex code for the cell at position (row, column)."""
-        text = self.escape_latex(self.table[row, column])
+        text = self.escape_latex(str(self.table[row, column]))
         if not np.any(self.color[row, column] < 0):
             text = (
                 r"\textcolor{colorredgreenblue}{TEXT}".replace(
@@ -420,11 +422,15 @@ class Table:
         return text
 
     def generate_latex(self):
-        """Make latex code that produces the table."""
+        """Make latex code that produces the table.
+
+        If the table cells have colored text, the `xcolor` package must be used in the
+        latex file, the backgroundcolor is not used.
+        """
         latex = "\\begin{table}\n"
         latex += self.make_latex_colors()
         latex += "\\begin{tabular}{"
-        for j in range(self.table.shape[0]):
+        for j in range(self.table.shape[1]):
             latex += "|"
             if self.alignment[0, j] == "left":
                 latex += "l"
@@ -644,7 +650,7 @@ class NumberTable(Table):
         `self.number_format[row, column](obj)` is called. If `self.number_format[row,
         column]` is a string `self.number_format[row, col].format(obj)` is called.
         """
-        if (self.headerrow and row) == 0 or (self.headercolumn and col == 0):
+        if (self.headerrow and row == 0) or (self.headercolumn and col == 0):
             return str(obj)
 
         if self.number_format[row, col] is None:
