@@ -308,7 +308,7 @@ between the two telescope mirrors (ZM1 , ZM2) is reduced to 30 metres:
 
 .. jupyter-execute::
 
-    ps_sym.plot(subs={model.ZM1.Rcx: -70, model.elements['lZM1_ZM2'].L: 30});
+    ps_sym.plot(subs={model.ZM1.Rcx: -70, model.lZM1_ZM2.L: 30});
 
 If ``subs`` is not given, then the current value of each parameter will be used.
 
@@ -326,7 +326,7 @@ change as we scan over the telescope length via:
     # Vary telescope length from 20 m to 70 m
     tel_zs = np.linspace(20, 70, 60)
     fig, axes, anim = ps_sym.animate(
-        {model.elements['lZM1_ZM2'].L: tel_zs}, interval=50,
+        {model.lZM1_ZM2.L: tel_zs}, interval=50,
     )
 
 .. jupyter-execute::
@@ -363,7 +363,7 @@ parameters:
 
     # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
     # and telescope length changed to 60 m
-    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ITM_lens.f: 100, model.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ITM_lens.f: 100, model.lZM1_ZM2.L: 60}) / 1e-3} mm")
 
 These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing
 for evaluation over N-dimensional arrays. For example, we can evaluate the beam size at
