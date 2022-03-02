@@ -218,6 +218,12 @@ def propagate_beam(
 
     By setting the argument `symbolic` to true, this method will return symbolic
     representations of the beam parameters, ABCD matrices and accumulated Gouy phases.
+    Specific symbols can be kept by passing a list of symbol names to `symbolic`
+    instead of a True or False flag. Any symbol names not provided will use their
+    current evaluated value. The `simplify` flag when True will try to apply
+    symbolic simplification to the beam propagation. For long propagations through
+    many components using many symbols, this will be slow and might be faster
+    not using any simplification.
 
     The argument `q_in` can be used to specify an arbitrary input beam parameter
     to be used at the starting node of the propagation. If not given then this
