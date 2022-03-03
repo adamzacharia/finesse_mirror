@@ -182,27 +182,6 @@ build/conda-osx/arm64/py38:
   #   paths:
   #     - debug
 
-.template/test/macos: &template-test-macos
-  stage: test
-  extends:
-    - .macports:base
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".macports:base", before_script]
-    # Install Python.
-    - port install ${PYTHON_PORT_PACKAGE}
-    - ${PYBIN} --version
-    # Install Finesse and testing requirements.
-    - ${PYBIN} scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - ${PYBIN} -m pip install -r requirements-test.txt
-    - ${PYBIN} -m pip install -f wheelhouse finesse
-  script:
-    - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
-
 test/linux-debian/x86_64/py38:
   needs:
     - build/manylinux/x86_64/py38
@@ -215,29 +194,36 @@ test/linux-debian/x86_64/py310:
   image: python:3.10
   <<: *template-test-linux-debian
 
-# Test on OSX on x86.
-test/macos/x86_64/py38:
+# Test on OSX on ARM64 (M1).
+test/conda-osx/arm64/py38:
   stage: test
+  allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
-    - build/macos/x86_64/py38
-  variables:
-    PYTHON_PORT_PACKAGE: python38
-    PYBIN: python3.8
-  tags:
-    - macos_x86_64
-  <<: *template-test-macos
-
-# Test on MacOS on ARM64.
-test/macos/arm64/py38:
-  stage: test
-  needs:
-    - build/macos/arm64/py38
-  variables:
-    PYTHON_PORT_PACKAGE: python38
-    PYBIN: python3.8
+    - build/conda-osx/arm64/py38
+  extends:
+    - .conda:base
   tags:
     - macos_arm64
-  <<: *template-test-macos
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse python=3.8
+    - conda activate finesse
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install -f wheelhouse finesse
+  script:
+    # Temporary - debugging
+    - mamba list --name finesse
+    - pytest tests
+  # artifacts:
+  #   when: always
+  #   paths:
+  #     - debug
+
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
