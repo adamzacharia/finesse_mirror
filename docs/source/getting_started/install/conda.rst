@@ -1,8 +1,8 @@
 .. include:: ../../defs.hrst
 .. _installation-conda:
 
-Via Conda
----------
+From Conda
+----------
 
 `Conda <https://conda.io/>`__ is a cross-platform, open source package manager. It
 allows users to switch between software environments on their computers, which enables

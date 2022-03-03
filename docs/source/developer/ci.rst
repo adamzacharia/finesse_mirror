@@ -50,3 +50,24 @@ full build and test suite to run:
     $ git push -o=ci.skip
 
 The pipeline will then appear in GitLab as "skipped".
+
+Wheels built by the pipeline
+============================
+
+The pipeline contains build jobs that produce so-called *wheels* which make installation
+of |Finesse| straightforward on Linux and Mac OSX by bundling compiled C extensions.
+The process follows that outlined in the section on :ref:`packaging <packaging_wheels>`
+but some caveats apply in certain situations, listed below.
+
+Mac OSX on AMD64
+~~~~~~~~~~~~~~~~
+
+Due to |Finesse|'s use of modern :pep:`517` build isolation, ``pip wheel`` must normally
+be able to install all required build dependencies via PyPI. This is unfortunately not
+possible on OSX 11 (Big Sur) and AMD64 (also referred to as "M1" or "Apple Silicon") as
+of writing because wheels are not available for ``scipy`` and ``h5py``. This triggers
+pip to try to build the wheels locally, and the OSX runner then encounters errors
+due to lack of required build dependencies for *those* packages. The solution until
+wheels are available for these dependencies is to switch off isolated builds and instead
+build within a conda distribution. That's why the CI job for OSX on AMD64 adds the
+``--no-build-isolation`` flag to ``pip wheel``.

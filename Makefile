@@ -45,10 +45,24 @@ realclean: clean
 lint:
 	pylint --rcfile=.pylintrc ./src/finesse/
 
+# Install Finesse as a local package.
+install-pep517:
+	pip install .
+
+# Install Finesse as a local package (within conda environment).
+install-conda:
+	pip install . --no-build-isolation
+
 # Install/reinstall Finesse as a local editable package.
-# NOTE: normally installing the development environment via conda will automate this
-# step, but this can be useful to install new dependencies when `setup.cfg` or
-# `pyproject.toml` change, or where you intend to manage the non-Python environment
-# dependencies yourself (looking at you, Phil).
-develop:
+develop-pep517:
+	# Build using the PEP 517 build backend. Build dependencies must be already
+	# available on the current system (system build dependencies, e.g. SuiteSparse) or
+	# installable by pip via PyPI (Python build dependencies, e.g. Cython).
 	pip install -e .[test,docs,lint,inplacebuild]
+
+# Install/reinstall Finesse as a local editable package (within conda environment).
+develop-conda:
+	# Update the current conda environment (assume we're not on Windows).
+	conda env update -f environment.yml
+	# Build in-tree, using dependencies provided by the conda environment.
+	pip install -e . --no-build-isolation
