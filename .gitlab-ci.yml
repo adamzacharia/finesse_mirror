@@ -118,25 +118,52 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
-# Build for MacOS on x86.
-build/macos/x86_64/py38:
-  <<: *template-build-macos
-  needs: []
-  variables:
-    PYTHON_PORT_PACKAGE: python38
-    PYBIN: python3.8
-  tags:
-    - macos_x86_64
+# # Build for MacOS on x86.
+# build/macos/x86_64/py38:
+#   <<: *template-build-macos
+#   needs: []
+#   variables:
+#     PYTHON_PORT_PACKAGE: python38
+#     PYBIN: python3.8
+#   tags:
+#     - macos_x86_64
 
-# Build for MacOS on AMD64.
-build/macos/arm64/py38:
-  <<: *template-build-macos
-  needs: []
-  variables:
-    PYTHON_PORT_PACKAGE: python38
-    PYBIN: python3.8
+# # Build for MacOS on AMD64.
+# build/macos/arm64/py38:
+#   <<: *template-build-macos
+#   needs: []
+#   variables:
+#     PYTHON_PORT_PACKAGE: python38
+#     PYBIN: python3.8
+#   tags:
+#     - macos_arm64
+
+build/conda-osx/arm64/py38:
+  stage: build
+  extends:
+    - .conda:base
   tags:
     - macos_arm64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse -f environment.yml
+    - conda activate finesse
+    - python --version
+    - pip install delocate
+  script:
+    # Hack to try and fix codesigning issues (137 SIGKILL)
+    - python osx_fix_so.py
+    # The isolated build wants to compile scipy and others from source
+    - mamba install gfortran pkg-config
+    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
+    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
+    - delocate-wheel -vv wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
 
 ##############
 # Test stage #
