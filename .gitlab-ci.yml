@@ -46,29 +46,6 @@ stages:
     paths:
       - wheelhouse
 
-.template/build/macos/: &template-build-macos
-  stage: build
-  extends:
-    - .macports:base
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".macports:base", before_script]
-    # Install Finesse system dependencies.
-    - port install SuiteSparse
-    - port install ${PYTHON_PORT_PACKAGE}
-    - ${PYBIN} --version
-    #- python3.8 -m pip install delocate
-    # HACK ssl: until `sigtool` gets updated upstream, use a fixed version of delocate
-    # that uses the correct flag... see
-    # https://github.com/matthew-brett/delocate/issues/144.
-    - ${PYBIN} -m pip install git+https://github.com/SeanDS/delocate.git@fix-finesse3-osx-wheel
-  script:
-    - ${PYBIN} -m pip wheel . --no-deps -w wheelhouse
-    - ${PYBIN} -m delocate-wheel -vv wheelhouse/*.whl
-  artifacts:
-    paths:
-      - wheelhouse
-
 # Various Linux flavours on Python 3.8.
 build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
@@ -118,26 +95,6 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
-# # Build for MacOS on x86.
-# build/macos/x86_64/py38:
-#   <<: *template-build-macos
-#   needs: []
-#   variables:
-#     PYTHON_PORT_PACKAGE: python38
-#     PYBIN: python3.8
-#   tags:
-#     - macos_x86_64
-
-# # Build for MacOS on AMD64.
-# build/macos/arm64/py38:
-#   <<: *template-build-macos
-#   needs: []
-#   variables:
-#     PYTHON_PORT_PACKAGE: python38
-#     PYBIN: python3.8
-#   tags:
-#     - macos_arm64
-
 build/conda-osx/arm64/py38:
   stage: build
   extends:
@@ -160,7 +117,7 @@ build/conda-osx/arm64/py38:
     - mamba install gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-wheel -vv wheelhouse/*.whl
+    #- delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
