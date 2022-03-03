@@ -95,6 +95,35 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
+build/conda-osx/x86_64/py38:
+  stage: build
+  extends:
+    - .conda:base
+  tags:
+    - macos_x86_64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse -f environment.yml
+    - conda activate finesse
+    - python --version
+  script:
+    # Hack to try and fix codesigning issues (137 SIGKILL)
+    - python osx_fix_so.py
+    # The isolated build wants to compile scipy and others from source
+    - mamba install gfortran pkg-config
+    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
+    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
+    # This is disabled for now as packaging up libomp on osx causes errors
+    # see issue #450
+    #- pip install delocate
+    #- delocate-wheel -vv wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+
 build/conda-osx/arm64/py38:
   stage: build
   extends:
@@ -109,7 +138,6 @@ build/conda-osx/arm64/py38:
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
-    - pip install delocate
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL)
     - python osx_fix_so.py
@@ -117,6 +145,9 @@ build/conda-osx/arm64/py38:
     - mamba install gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
+    # This is disabled for now as packaging up libomp on osx causes errors
+    # see issue #450
+    #- pip install delocate
     #- delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
@@ -151,6 +182,32 @@ test/linux-debian/x86_64/py310:
   image: python:3.10
   <<: *template-test-linux-debian
 
+# Test on OSX on x86_64.
+test/conda-osx/x86_64/py38:
+  stage: test
+  allow_failure: true  # Temporary while we iron out bugs on ARM64.
+  needs:
+    - build/conda-osx/x86_64/py38
+  extends:
+    - .conda:base
+  tags:
+    - macos_x86_64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse python=3.8
+    - conda activate finesse
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install -f wheelhouse finesse
+  script:
+    # Temporary - debugging
+    - mamba list --name finesse
+    - pytest tests
+
 # Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py38:
   stage: test
@@ -176,10 +233,6 @@ test/conda-osx/arm64/py38:
     # Temporary - debugging
     - mamba list --name finesse
     - pytest tests
-  # artifacts:
-  #   when: always
-  #   paths:
-  #     - debug
 
 
 # Test coverage report generation. The report is used to show coverage details in merge
