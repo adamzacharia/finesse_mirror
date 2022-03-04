@@ -185,7 +185,6 @@ test/linux-debian/x86_64/py310:
 # Test on OSX on x86_64.
 test/conda-osx/x86_64/py38:
   stage: test
-  allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
     - build/conda-osx/x86_64/py38
   extends:
@@ -211,7 +210,6 @@ test/conda-osx/x86_64/py38:
 # Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py38:
   stage: test
-  allow_failure: true  # Temporary while we iron out bugs on ARM64.
   needs:
     - build/conda-osx/arm64/py38
   extends:
