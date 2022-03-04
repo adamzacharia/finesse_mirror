@@ -4,6 +4,8 @@
 macOS
 =====
 
+Finesse 3 should build on both Intel and Apple (ARM) machines.
+
 When installing on macOS you'll need to ensure you have xcode and its command line
 utilities installed. Xcode can be installed from the app store. Once that is installed
 open a terminal and install the command line utilities:
@@ -18,19 +20,30 @@ Alternatively you can also get it using `Conda
 <https://anaconda.org/anaconda/suitesparse>`__ if you are using that anyway for
 environment or package managing.
 
+Getting source code
+~~~~~~~~~~~~~~~~~~~
+
+First download the source code.
 Once the relevant system packages are installed simply clone the repository and build
 |Finesse| as described below. By default this will install the latest stable version.
-See below for details on how to change to different versions such as the most current
-development release.
+
 
 .. code-block:: console
 
     $ git clone -b master https://git.ligo.org/finesse/finesse3.git
     $ cd finesse3
 
-The last step to get |Finesse| to work is to run ``make install-pep517`` to build and
-install |Finesse| into your local environment's library path. Installing |Finesse| can
-take some time as it needs to compile some extensions before it can run. You should see
+Conda
+~~~~~
+If you are using Conda as your package manager run:
+
+.. code-block:: console
+
+    $ make develop-conda
+
+This will install the development and build dependencies.
+Installing |Finesse| can take some time as it needs to compile some extensions
+before it can run. You should see
 no errors and the version number installed should be printed. Once you've run this
 command, you can quickly test if it has worked by running:
 
@@ -39,6 +52,17 @@ command, you can quickly test if it has worked by running:
     $ kat3 --version
 
 If you see the |Finesse| version printed, everything should be configured correctly.
+
+Macports or Homebrew
+~~~~~~~~~~~~~~~~~~~~
+
+Using either you'll need to install suitesparse and the openmp library.
+Once the packages have been installed run:
+
+.. code-block:: console
+
+    $ make develop-pep517
+
 
 Known problems
 ~~~~~~~~~~~~~~
@@ -61,7 +85,10 @@ by executing the following commands from the |Finesse| repository directory:
 
     $ git pull
     $ make clean
-    $ make install-pep517
+    # If you are using macports or homebrew use
+    $ make develop-pep517
+    # or if you are using Conda
+    $ make develop-conda
 
 This should rebuild |Finesse| and can take some time. For small changes to the source
 you can omit ``make clean``.

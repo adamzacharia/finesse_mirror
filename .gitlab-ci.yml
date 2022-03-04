@@ -111,7 +111,7 @@ build/conda-osx/x86_64/py38:
     - python --version
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
-    - python osx_fix_so.py
+    - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
     - mamba install gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
@@ -140,7 +140,7 @@ build/conda-osx/arm64/py38:
     - python --version
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
-    - python osx_fix_so.py
+    - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
     - mamba install gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
