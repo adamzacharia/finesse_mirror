@@ -2070,7 +2070,7 @@ class Model:
 
     @locked_when_built
     def add_frequency(self, freq):
-        """Add a source frequency to the model description.
+        """Add a specific optical carrier frequency to the model description.
 
         Parameters
         ----------
