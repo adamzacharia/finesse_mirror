@@ -20,10 +20,7 @@ reversible in the code.
 
     These packages are only required to build |Finesse|, not to run it. Users who merely
     wish to use |Finesse|, not develop it, do not need to install them and can instead
-<<<<<<< HEAD
     rely on the various :ref:`pre-built packages <installation>` that are available.
-=======
-    rely on the various pre-built |Finesse| packages that are available.
 
 An optional system runtime dependency is `GraphViz <https://graphviz.org/>`__, used to
 visualise graphs of interferometer networks. If you don't plan to use such features, you
@@ -107,7 +104,6 @@ to define the required logic. It may be possible to remove ``setup.py`` later (s
 
 .. note::
 
-<<<<<<< HEAD
     PEP 517 recommends (but does not strictly require) that build frontends by default
     set up an isolated environment in which the backend can build the project. This
     means that build requirements are installed in a temporary location used only for
@@ -119,12 +115,6 @@ to define the required logic. It may be possible to remove ``setup.py`` later (s
     behaviour off. In pip this can be done by adding the ``--no-build-isolation`` flag
     to ``pip install``. Note that you'll need to ensure the ``inplacebuild`` extras
     listed in ``pyproject.toml`` are installed.
-=======
-    The de-facto backend has traditionally been the ``distutils`` or ``setuptools``
-    packages provided by the Python standard library and as part of the standard Python
-    installation on most systems, respectively, and indeed ``setuptools`` is the default
-    used by pip if a ``pyproject.toml`` file cannot be located in the project. One of
-    the purposes of PEP 517 is to allow other backends to be more easily used.
 
 When |Finesse| is to be built, by default ``pip`` will create a temporary, isolated
 environment with only the standard library available, then install the build
@@ -172,8 +162,6 @@ documentation) are also defined in ``environment.yml`` and ``environment-win.yml
 therefore get installed when the user sets up their development environment.
 
 .. _version_pinning:
->>>>>>> feature/m1-ci
-
 Version pinning
 ~~~~~~~~~~~~~~~
 
@@ -216,7 +204,6 @@ Modification of requirements involves editing typically two or more files:
 
 :pep:`508` specifies the format for requirements strings.
 
-<<<<<<< HEAD
 .. warning::
 
     As described in a previous section, the *building* of |Finesse| usually takes place
@@ -231,8 +218,7 @@ Modification of requirements involves editing typically two or more files:
     compatibility between |Finesse| built in an isolated environment (i.e. via the full
     build process) and in-place (e.g. via ``make``).
 
-=======
->>>>>>> feature/m1-ci
+
 After modifying requirements, verify that the tests still pass and build process still
 operates as expected. Also consider making the changes in a branch, then push to GitLab
 to allow the :ref:`continuous integration <continuous_integration>` pipeline to build
