@@ -74,7 +74,7 @@ def numbers(draw, operations=False):
     )
 
     if operations:
-        # Wrap complex numbers in Operation objects.
+        # Wrap complex numbers in Function objects.
         cmplx_strategy = complex_number_operations(**cmplx_kwargs)
     else:
         cmplx_strategy = complex_numbers(**cmplx_kwargs)
@@ -110,7 +110,7 @@ def open_expressions(draw, rhs):
     return OPERATORS[operation](lval, rval)
 
 
-# TODO: make an Operation for parenthesised expressions
+# TODO: make an Function for parenthesised expressions
 # @composite
 # def bracketed_expressions(draw, rhs):
 #     return f"({draw(open_expressions(rhs))})"

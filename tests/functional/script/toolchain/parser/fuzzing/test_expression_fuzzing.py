@@ -29,7 +29,7 @@ def test_expression_fuzzing(fuzz_value_parse_compare, value):
     note(f"Expression: {value}")
 
     try:
-        # The str() method of Operation should be Python syntax compatible.
+        # The str() method of Function should be Python syntax compatible.
         expected = eval(str(value))
         fuzz_value_parse_compare(value, expected, exact=False)
     except ZeroDivisionError:

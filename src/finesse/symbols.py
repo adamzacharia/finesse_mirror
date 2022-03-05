@@ -20,8 +20,8 @@ import logging
 
 LOGGER = logging.getLogger(__name__)
 
-MAKE_LOP = lambda name, opfn: lambda self, other: Operation(name, opfn, self, other)
-MAKE_ROP = lambda name, opfn: lambda self, other: Operation(name, opfn, other, self)
+MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
+MAKE_ROP = lambda name, opfn: lambda self, other: Function(name, opfn, other, self)
 
 
 def base_exponent(y):
@@ -70,9 +70,9 @@ def MAKE_simplify_add(dir):
             b = process(other)
 
             if dir == "LOP":
-                return Operation("+", operator_add, *a, *b)
+                return Function("+", operator_add, *a, *b)
             else:
-                return Operation("+", operator_add, *b, *a)
+                return Function("+", operator_add, *b, *a)
 
     return simplify_add
 
@@ -167,7 +167,7 @@ def MAKE_simplify_mul(dir):
 
             args = reduce_mul_args(args)
             if len(args) > 1:
-                return Operation("*", operator_mul, *args)
+                return Function("*", operator_mul, *args)
             else:
                 return args[0]
 
@@ -202,7 +202,7 @@ def MAKE_simplify_pow():
         elif type(self) is Constant and type(exp) is Constant:
             return Constant(self.value ** exp.value)
         else:
-            return Operation("**", operator.pow, self, exp)
+            return Function("**", operator.pow, self, exp)
 
     return simplify_pow
 
@@ -213,12 +213,12 @@ def MAKE_LOP_simplify_truediv():
             return 0
         elif np.all(other == 0):
             raise ZeroDivisionError()
-        elif isinstance(self, Operation) and self.op is operator.neg:
-            return -self.args[0] * Operation("**", operator.pow, other, -1)
-        elif isinstance(other, Operation) and other.op is operator.neg:
-            return -self * Operation("**", operator.pow, other.args[0], -1)
+        elif isinstance(self, Function) and self.op is operator.neg:
+            return -self.args[0] * Function("**", operator.pow, other, -1)
+        elif isinstance(other, Function) and other.op is operator.neg:
+            return -self * Function("**", operator.pow, other.args[0], -1)
         else:
-            return self * Operation("**", operator.pow, other, -1)
+            return self * Function("**", operator.pow, other, -1)
 
     return simplify_truediv
 
@@ -229,12 +229,12 @@ def MAKE_ROP_simplify_truediv():
             return 0
         elif self == 0:
             raise ZeroDivisionError()
-        elif isinstance(self, Operation) and self.op is operator.neg:
-            return -other * Operation("**", operator.pow, self.args[0], -1)
-        elif isinstance(other, Operation) and other.op is operator.neg:
-            return -other.args[0] * Operation("**", operator.pow, self, -1)
+        elif isinstance(self, Function) and self.op is operator.neg:
+            return -other * Function("**", operator.pow, self.args[0], -1)
+        elif isinstance(other, Function) and other.op is operator.neg:
+            return -other.args[0] * Function("**", operator.pow, self, -1)
         else:
-            return other * Operation("**", operator.pow, self, -1)
+            return other * Function("**", operator.pow, self, -1)
 
     return simplify_truediv
 
@@ -291,36 +291,36 @@ PYFUNCTION_MAP = {
 
 # Built-in symbolic functions: maps string names of functions to acutal functions
 FUNCTIONS = {
-    "abs": lambda x: Operation("abs", operator.abs, x),
-    "neg": lambda x: Operation("neg", operator.neg, x),
-    "pos": lambda x: Operation("pos", operator.pos, x),
-    "pow": lambda x: Operation("pow", operator.pow, x),
-    "conj": lambda x: Operation("conj", np.conj, x),
-    "real": lambda x: Operation("real", np.real, x),
-    "imag": lambda x: Operation("imag", np.imag, x),
-    "exp": lambda x: Operation("exp", np.exp, x),
-    "sin": lambda x: Operation("sin", np.sin, x),
-    "arcsin": lambda x: Operation("arcsin", np.arcsin, x),
-    "cos": lambda x: Operation("cos", np.cos, x),
-    "arccos": lambda x: Operation("arccos", np.arccos, x),
-    "tan": lambda x: Operation("tan", np.tan, x),
-    "arctan": lambda x: Operation("arctan", np.arctan, x),
-    "arctan2": lambda y, x: Operation("arctan2", np.arctan2, y, x),
-    "sqrt": lambda x: Operation("sqrt", np.sqrt, x),
-    "radians": lambda x: Operation("radians", np.radians, x),
-    "degrees": lambda x: Operation("degrees", np.degrees, x),
-    "deg2rad": lambda x: Operation("deg2rad", np.deg2rad, x),
-    "rad2deg": lambda x: Operation("rad2deg", np.rad2deg, x),
-    "arange": lambda a, b, c: Operation(
+    "abs": lambda x: Function("abs", operator.abs, x),
+    "neg": lambda x: Function("neg", operator.neg, x),
+    "pos": lambda x: Function("pos", operator.pos, x),
+    "pow": lambda x: Function("pow", operator.pow, x),
+    "conj": lambda x: Function("conj", np.conj, x),
+    "real": lambda x: Function("real", np.real, x),
+    "imag": lambda x: Function("imag", np.imag, x),
+    "exp": lambda x: Function("exp", np.exp, x),
+    "sin": lambda x: Function("sin", np.sin, x),
+    "arcsin": lambda x: Function("arcsin", np.arcsin, x),
+    "cos": lambda x: Function("cos", np.cos, x),
+    "arccos": lambda x: Function("arccos", np.arccos, x),
+    "tan": lambda x: Function("tan", np.tan, x),
+    "arctan": lambda x: Function("arctan", np.arctan, x),
+    "arctan2": lambda y, x: Function("arctan2", np.arctan2, y, x),
+    "sqrt": lambda x: Function("sqrt", np.sqrt, x),
+    "radians": lambda x: Function("radians", np.radians, x),
+    "degrees": lambda x: Function("degrees", np.degrees, x),
+    "deg2rad": lambda x: Function("deg2rad", np.deg2rad, x),
+    "rad2deg": lambda x: Function("rad2deg", np.rad2deg, x),
+    "arange": lambda a, b, c: Function(
         "arange", np.arange, float(a), float(b), int(c)
     ),
-    "linspace": lambda a, b, c: Operation(
+    "linspace": lambda a, b, c: Function(
         "linspace", np.linspace, float(a), float(b), int(c)
     ),
-    "logspace": lambda a, b, c: Operation(
+    "logspace": lambda a, b, c: Function(
         "logspace", np.logspace, float(a), float(b), int(c)
     ),
-    "geomspace": lambda a, b, c: Operation(
+    "geomspace": lambda a, b, c: Function(
         "geomspace", np.geomspace, float(a), float(b), int(c)
     ),
 }
@@ -392,7 +392,7 @@ def finesse2sympy(expr, iter_num=0):
         return expr.value
     elif isinstance(expr, ParameterRef):
         return sympy.Symbol(expr.name)
-    elif isinstance(expr, Operation):
+    elif isinstance(expr, Function):
         sympy_args = [finesse2sympy(arg, iter_num) for arg in expr.args]
         if expr.op == operator_mul:
             op = sympy.Mul
@@ -431,7 +431,7 @@ def finesse2sympy(expr, iter_num=0):
                 op = getattr(sympy, expr.op.__name__)
             except AttributeError:
                 raise NotImplementedError(
-                    f"undefined Operation {expr.op} in {expr}. {finesse2sympy} needs to be updated."
+                    f"undefined Function {expr.op} in {expr}. {finesse2sympy} needs to be updated."
                 )
         return op(*sympy_args)
     else:
@@ -840,8 +840,8 @@ class Variable(Symbol):
         return self
 
 
-class Operation(Symbol):
-    """This is a symbol to represent a mathematical operation. This could be a simple
+class Function(Symbol):
+    """This is a symbol to represent a mathematical function. This could be a simple
     addition, or a more complicated multi-argument function.
 
     It supports creating new mathematical operations::
@@ -849,14 +849,14 @@ class Operation(Symbol):
         import math
         import cmath
 
-        cos   = lambda x: finesse.symbols.Operation("cos", math.cos, x)
-        sin   = lambda x: finesse.symbols.Operation("sin", math.sin, x)
-        atan2 = lambda y, x: finesse.symbols.Operation("atan2", math.atan2, y, x)
+        cos   = lambda x: finesse.symbols.Function("cos", math.cos, x)
+        sin   = lambda x: finesse.symbols.Function("sin", math.sin, x)
+        atan2 = lambda y, x: finesse.symbols.Function("atan2", math.atan2, y, x)
 
     Complex math can also be used::
 
         import numpy as np
-        angle = lambda x: finesse.symbols.Operation("angle", np.angle, x)
+        angle = lambda x: finesse.symbols.Function("angle", np.angle, x)
         print(f"{angle(1+1j)} = {angle(1+1j).eval()}")
 
     The equality operator is overridden to provide a very basic
@@ -930,13 +930,13 @@ class Operation(Symbol):
             if isinstance(arg, Resolving):
                 return True
 
-            if isinstance(arg, Operation):
+            if isinstance(arg, Function):
                 return arg.contains_unresolved_symbol
 
         return False
 
     def __eq__(self, obj):
-        if isinstance(obj, Operation):
+        if isinstance(obj, Function):
             if self.op == obj.op:
                 return all([a == b for a, b in zip(self.args, obj.args)])
             else:
@@ -1069,13 +1069,13 @@ def expand_pow(y):
 
 
 def expand(y):
-    if not isinstance(y, Operation):
+    if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion
-            y = Operation(y.name, y.op, *[expand_pow(_) for _ in y.args])
+            y = Function(y.name, y.op, *[expand_pow(_) for _ in y.args])
             y = expand_mul(y)
             # Nothing left to expand as no add operator
             if y.op is operator_mul:
@@ -1095,7 +1095,7 @@ def expand(y):
             for x in y.args:
                 try:
                     if x.op is operator_mul:
-                        x = Operation(x.name, x.op, *[expand_pow(_) for _ in x.args])
+                        x = Function(x.name, x.op, *[expand_pow(_) for _ in x.args])
                         z = expand_mul(x)
                     elif x.op is operator.pow:
                         z = expand_pow(x)
@@ -1109,7 +1109,7 @@ def expand(y):
                 except AttributeError:
                     out.append(x)
 
-            z = Operation(y.name, y.op, *out)
+            z = Function(y.name, y.op, *out)
             if y == z:
                 return z
             else:

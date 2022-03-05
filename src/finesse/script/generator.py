@@ -12,7 +12,7 @@ import numpy as np
 from ..model import Model
 from ..element import ModelElement
 from ..parameter import Parameter, ParameterRef
-from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
+from ..symbols import OPERATORS, FUNCTIONS, Function, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
 from ..components.general import DOFDefinition
@@ -751,7 +751,7 @@ class KatUnbuilder:
     def _(self, constant, path, ref_node, ref_extras):
         return self._fill(constant.eval(), path, ref_node, ref_extras)
 
-    @_do_fill.register(Operation)
+    @_do_fill.register(Function)
     def _(self, operation, path, ref_node, ref_extras):
         op = operation.name
         extra_tokens = []
