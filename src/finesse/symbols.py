@@ -84,16 +84,18 @@ def reduce_mul_args(args):
     """
 
     def _reduce_mul_args(a, b):
-        b = as_symbol(b)
+        b = as_symbol(b) # need this in case arg is a float/int type
         # Assumes first element is a numeric constant and
         # store all constants there
-        if isinstance(b, Constant):
+        if type(b) is Constant:
             if len(a) >= 1:
-                a[0] = Constant(a[0].value * b.value)
+                a[0][0] = Constant(a[0][0].value * b.value)
             else:
-                a.append(b)
+                a[0].append(b)
+        elif type(b) is Matrix:
+            a[1].append(b)
         else:
-            a.append(b)
+            a[0].append(b)
         return a
 
     def _reduce_mul_args_pows(a, b):
@@ -106,7 +108,8 @@ def reduce_mul_args(args):
 
     def sort_key(a):
         try:
-            # chr(58) is the character after 9,
+            # chr(58) is the character after 9 so
+            # numerical numbers come first. 
             if a.op is operator_add:
                 return chr(58)
             elif a.op is operator.pow:
@@ -117,20 +120,21 @@ def reduce_mul_args(args):
             return a.name
 
     if len(args) > 1:
-        _args = reduce(_reduce_mul_args, args, [Constant(1)])
-        if np.all(_args[0] == 1):
-            if len(_args) == 1:
+        scalars, matrices = reduce(_reduce_mul_args, args, ([Constant(1)], []))
+        if np.all(scalars[0] == 1):
+            if len(scalars) == 1:
                 return [1]
             else:
-                _args.pop(0)
+                scalars.pop(0)
         # Sort arguments alphabetically using str form of symbols
-        _args.sort(key=sort_key)
+        scalars.sort(key=sort_key)
         # Now it's ordered, powers will be grouped
         # together so we can reduce them too
         pow_args = reduce(
-            _reduce_mul_args_pows, _args[1:], [list(base_exponent(_args[0]))]
+            _reduce_mul_args_pows, scalars[1:], [list(base_exponent(scalars[0]))]
         )
         args = list(b ** e for b, e in pow_args)
+        args.extend(matrices)
 
     return args
 
@@ -708,6 +712,14 @@ class Symbol(abc.ABC):
                 return sym
             else:
                 sym = res
+
+class Matrix(Symbol):
+    """A Matrix symbol"""
+    def __init__(self, name):
+        self.name = str(name)
+
+    def __hash__(self):
+        return hash((self.name,))
 
 
 class Constant(Symbol):

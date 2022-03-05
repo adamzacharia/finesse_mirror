@@ -122,3 +122,12 @@ def test_expand_pow():
     a = finesse.symbols.Variable("a")
     assert expand_pow((2 * a) ** 2) == 4 * a ** 2
     assert expand_pow(1 + (2 * a) ** 2 + 2 * (4 * a) ** 2).collect() == 1 + 36 * a ** 2
+
+
+def test_matrix_prods():
+    from finesse.symbols import Matrix, Variable
+    A = Matrix('A')
+    B = Matrix('B')
+    a = Variable('a') 
+    assert((a*B*A*2).args == [2,a,B,A])
+    assert((a*B*A*2 - 2*a*B*A).collect() == 0)
