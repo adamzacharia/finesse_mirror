@@ -14,7 +14,7 @@ dependencies:
   ## Python dependencies.
   # Build dependencies. Keep these up-to-date with the build-system requires section in
   # `pyproject.toml`.
-  - setuptools >= 45
+  - setuptools < 59.2.0
   - wheel
   - setuptools_scm >= 6.2
   - cython
