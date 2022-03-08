@@ -28,7 +28,8 @@ from .containers import (
     KatElement,
     KatFunction,
     KatKwarg,
-    KatExpression,
+    KatUnaryExpression,
+    KatNaryExpression,
     KatGroupedExpression,
     KatArray,
 )
@@ -755,6 +756,7 @@ class KatUnbuilder:
     def _(self, operation, path, ref_node, ref_extras):
         op = operation.name
         extra_tokens = []
+        attributes = {}
 
         def make_arg(argument, order):
             argument_path = self.graph.item_node_name(order, path)
@@ -772,20 +774,33 @@ class KatUnbuilder:
             )
 
         if op in self.spec.binary_operators:
-            assert len(operation.args) == 2
+            assert len(operation.args) > 1
+            attributes["type"] = KatNodeType.NARY_EXPRESSION
+
+            # We can't guarantee precedence with neighbours, so wrap the expression in
+            # parentheses.
             extra_tokens.append(self._use_token(self._literal_token("(")))
-            make_arg(operation.args[0], 0)
-            token = self._use_token(self._literal_token(operation.name))
-            nodetype = KatNodeType.EXPRESSION
-            make_arg(operation.args[1], 1)
+
+            operator_tokens = []
+            for order, arg in enumerate(operation.args):
+                if order > 0:
+                    # Add a delimiter.
+                    operator_tokens.append(
+                        self._use_token(self._literal_token(operation.name))
+                    )
+
+                make_arg(arg, order)
+
             extra_tokens.append(self._use_token(self._literal_token(")")))
+            attributes["operators"] = operator_tokens
         elif unary_op := self.UNARY_OPERATORS.get(op):
-            token = self._use_token(self._literal_token(unary_op))
-            nodetype = KatNodeType.FUNCTION
+            assert len(operation.args) == 1
+            attributes["type"] = KatNodeType.UNARY_EXPRESSION
+            attributes["operator"] = self._use_token(self._literal_token(unary_op))
             make_arg(operation.args[0], 0)
         elif op in self.spec.expression_functions:
-            token = self._use_token(self._name_token(operation.name))
-            nodetype = KatNodeType.FUNCTION
+            attributes["token"] = self._use_token(self._name_token(operation.name))
+            attributes["type"] = KatNodeType.FUNCTION
             extra_tokens.append(self._use_token(self._literal_token("(")))
             for order, argument in enumerate(operation.args):
                 if order > 0:
@@ -798,7 +813,9 @@ class KatUnbuilder:
                 f"don't know how to generate KatScript for {repr(op)}"
             )
 
-        return {"token": token, "type": nodetype, "extra_tokens": extra_tokens}
+        attributes["extra_tokens"] = extra_tokens
+
+        return attributes
 
     def _maybe_reuse_value(self, ensure_value, value_factory, ref_node=None):
         """Reuse reference value at `ref_node` if it matches `ensure_value`, otherwise
@@ -1425,9 +1442,11 @@ class KatUnfiller:
             )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
             value = KatGroupedExpression(arguments=arguments, extra=extra)
-        elif nodetype == KatNodeType.EXPRESSION:
-            value = KatExpression(
-                operator=data["token"], arguments=arguments, extra=extra
+        elif nodetype == KatNodeType.UNARY_EXPRESSION:
+            value = KatUnaryExpression(operator=data["operator"], arguments=arguments)
+        elif nodetype == KatNodeType.NARY_EXPRESSION:
+            value = KatNaryExpression(
+                operators=data["operators"], arguments=arguments, extra=extra
             )
         elif nodetype == KatNodeType.ARRAY:
             value = KatArray(arguments=arguments, extra=extra)

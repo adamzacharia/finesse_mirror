@@ -712,7 +712,14 @@ class KatKwarg(ExtraTokenContainer, TokenContainer):
     """Represents a kat argument containing a key, value and '='."""
 
     key: KatToken
-    value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
+    value: Union[
+        KatToken,
+        KatFunction,
+        KatUnaryExpression,
+        KatNaryExpression,
+        KatGroupedExpression,
+        KatArray,
+    ]
 
     @property
     def tokens(self):
@@ -737,30 +744,63 @@ class KatKwarg(ExtraTokenContainer, TokenContainer):
 
 
 @dataclass(eq=True)
-class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
-    """Represents a kat script expression."""
+class KatUnaryExpression(ArgumentContainer, TokenContainer):
+    """An expression in the form +<x>.
+
+    For expressions with arity > 1, e.g. binary expressions, use
+    :class:`.KatNaryExpression`.
+    """
 
     operator: KatToken
 
+    def __post_init__(self):
+        if len(self.arguments) != 1:
+            raise ValueError("There must be exactly 1 argument.")
+
     @property
     def tokens(self):
-        return super().tokens + [self.operator]
+        return [self.operator] + super().tokens
 
     @property
-    def lhs(self):
+    def argument(self):
         return self.arguments[0]
 
+    def __str__(self):
+        return f"{self.operator}{self.argument}"
+
+
+@dataclass(eq=True)
+class KatNaryExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
+    """An expression in the form <a>+<b>{+<c>{+<d>}}.
+
+    This is for any expression with arity > 1, e.g. binary, ternary, etc. For unary
+    expressions, use :class:`.KatUnaryExpression`.
+    """
+
+    operators: List[KatToken]
+
+    def __post_init__(self):
+        if len(self.arguments) != len(self.operators) + 1:
+            raise ValueError("There must be exactly 1 more argument than operator.")
+
     @property
-    def rhs(self):
-        return self.arguments[1]
+    def tokens(self):
+        return super().tokens + self.operators
 
     def __str__(self):
-        return f"{self.lhs}{self.operator}{self.rhs}"
+        operators = self.operators + [""]
+        return "".join(
+            str(piece) for pair in zip(self.arguments, operators) for piece in pair
+        )
 
 
 @dataclass(eq=True)
 class KatGroupedExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
     """Represents a kat script expression group, i.e. `(<expression>)`."""
+
+    def __post_init__(self):
+        if len(self.arguments) != 1:
+            raise ValueError("There must be exactly 1 argument.")
 
     @property
     def expression(self):

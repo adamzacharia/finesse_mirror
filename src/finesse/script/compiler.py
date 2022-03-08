@@ -41,7 +41,8 @@ from .containers import (
     KatFunction,
     KatKwarg,
     KatGroupedExpression,
-    KatExpression,
+    KatUnaryExpression,
+    KatNaryExpression,
     KatArray,
     KatNumericalArray,
 )
@@ -326,16 +327,34 @@ class KatCompiler:
             "extra_tokens": group.extra,
         }
 
-    @_item_node_attributes.register(KatExpression)
+    @_item_node_attributes.register(KatUnaryExpression)
     def _(self, expression, path):
         operator_token = expression.operator
-        if operator_token.value not in self.spec.binary_operators:
+
+        if operator_token.value not in self.spec.unary_operators:
             raise KatSyntaxError(
-                f"unknown expression operator '{operator_token.raw_value}'",
+                f"unknown unary operator {repr(operator_token.raw_value)}",
                 self.script,
-                expression.operator,
+                operator_token,
             )
-        return {"type": KatNodeType.EXPRESSION, "token": operator_token}
+
+        return {"type": KatNodeType.UNARY_EXPRESSION, "operator": operator_token}
+
+    @_item_node_attributes.register(KatNaryExpression)
+    def _(self, expression, path):
+        for operator_token in expression.operators:
+            if operator_token.value not in self.spec.binary_operators:
+                raise KatSyntaxError(
+                    f"unknown binary operator {repr(operator_token.raw_value)}",
+                    self.script,
+                    expression.operator,
+                )
+
+        return {
+            "type": KatNodeType.NARY_EXPRESSION,
+            "operators": expression.operators,
+            "extra_tokens": expression.extra,
+        }
 
     @_item_node_attributes.register(KatArray)
     def _(self, array, path):
@@ -599,13 +618,12 @@ class KatCompiler:
                 # There was an error getting a reference to the target.
                 raise KatParameterBuildError(e, self.script, node, self.graph) from e
             LOGGER.debug(f"parameter {node} targets {target} by reference")
-        elif nodetype == KatNodeType.EXPRESSION:
-            operator = self.spec.binary_operators[data["token"].value]
+        elif nodetype == KatNodeType.UNARY_EXPRESSION:
+            operator = self.spec.unary_operators[data["operator"].value]
             arguments = self._built_arguments(node, model)
             # Arguments are already in order.
-            assert len(arguments) == 2
-            lhs, rhs = arguments
-            value = operator(lhs, rhs)
+            assert len(arguments) == 1
+            value = operator(arguments[0])
 
             # Eagerly evaluate the expression if its arguments don't depend on anything
             # else.
@@ -615,8 +633,36 @@ class KatCompiler:
                 except AttributeError:
                     pass  # Ignore if no eval method present
                 LOGGER.debug(
-                    f"eagerly evaluated dependencyless expression '{node}' to a "
-                    f"{type(value)}"
+                    f"eagerly evaluated dependencyless unary expression {repr(node)} "
+                    f"to a {type(value)}"
+                )
+        elif nodetype == KatNodeType.NARY_EXPRESSION:
+            # If there is more than one operator, they must all be identical.
+            operator_token = data["operators"][0]
+
+            if len(data["operators"]) > 1:
+                if not all(tok == operator_token for tok in data["operators"][1:]):
+                    raise NotImplementedError(
+                        "Cannot handle n-ary expressions with nonidentical operators"
+                    )
+
+            operator = self.spec.binary_operators[operator_token.value]
+            arguments = self._built_arguments(node, model)
+            assert len(arguments) > 1
+
+            # Arguments are already in order.
+            value = operator(*arguments)
+
+            # Eagerly evaluate the expression if its arguments don't depend on anything
+            # else.
+            if self.graph.is_independent(node):
+                try:
+                    value = value.eval()
+                except AttributeError:
+                    pass  # Ignore if no eval method present
+                LOGGER.debug(
+                    f"eagerly evaluated dependencyless n-ary expression {repr(node)} "
+                    f"to a {type(value)}"
                 )
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
             arguments = self._built_arguments(node, model)
@@ -1143,8 +1189,7 @@ class KatParameterBuildError(KatScriptError):
 
     def __init__(self, error, script, param_node, graph):
         data = graph.nodes[param_node]
-        value_token = data["token"]
-        show_items = [value_token]
+        show_items = []
 
         # Add the key if it exists.
         try:
@@ -1154,20 +1199,22 @@ class KatParameterBuildError(KatScriptError):
 
         msg = str(error).strip()
 
-        if isinstance(error, ModelAttributeError):
+        if isinstance(error, (ModelAttributeError, ModelParameterDefaultValueError)):
             # Mark only the value.
-            show_items = [value_token]
-        elif isinstance(error, ModelParameterDefaultValueError):
-            # A referenced component doesn't have a default model parameter.
-            target = data["token"].value
-            msg = f"{msg} (hint: try '&{target}.[some parameter]')"
-            # Mark only the value.
-            show_items = [value_token]
+            show_items = [data["token"]]
+
+            if isinstance(error, ModelParameterDefaultValueError):
+                # A referenced component doesn't have a default model parameter.
+                target = data["token"].value
+                msg = f"{msg} (hint: try '&{target}.[some parameter]')"
         elif isinstance(error, ModelParameterSelfReferenceError):
             # Grab the production.
             item = _production(param_node, graph)
             # Mark the key and the value.
             show_items = item.sorted_tokens
+        else:
+            # Mark only the value.
+            show_items = [data["token"]]
 
         super().__init__(msg, script, [show_items])
 
