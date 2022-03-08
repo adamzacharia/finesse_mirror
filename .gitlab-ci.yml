@@ -153,6 +153,16 @@ build/conda-osx/arm64/py38:
     paths:
       - wheelhouse
 
+build/conda-win10/x86_64/py310:
+  stage: build
+  allow_failure: true 
+  tags:
+    - win10
+  before_script:
+    - python --version
+  script:
+    - conda env list
+
 ##############
 # Test stage #
 ##############
