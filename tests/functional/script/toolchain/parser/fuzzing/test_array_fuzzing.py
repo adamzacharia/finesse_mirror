@@ -1,17 +1,12 @@
+"""Kat parser array fuzzing tests."""
+
 from hypothesis import given, settings, note
 from ......util import recursive_arrays
 
 
-def stringify(array):
-    if isinstance(array, list):
-        return f"[{', '.join(stringify(item) for item in array)}]"
-    return str(array)
-
-
-@given(expected=recursive_arrays(operations=True))
+@given(array=recursive_arrays(operations=True))
 @settings(deadline=1000)  # See #292.
-def test_array_fuzzing(fuzz_value_parse_compare, expected):
+def test_array_fuzzing(compare_parsed_value, array):
     """Test that arrays parse properly."""
-    array = stringify(expected)
-    note(f"Array: {array}")
-    fuzz_value_parse_compare(array, expected)
+    note(f"Array: {repr(array)}")
+    compare_parsed_value(array)

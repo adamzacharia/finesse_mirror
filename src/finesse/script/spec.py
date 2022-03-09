@@ -705,6 +705,8 @@ class KatSpec(BaseSpec):
         "-": symbols.FUNCTIONS["neg"],
     }
 
+    # NOTE: the fuzzing tests assume these are valid Python operators (they use them in
+    # `eval()`).
     _SUPPORTED_BINARY_OPERATORS = {
         "+": symbols.OPERATORS["__add__"],
         "-": symbols.OPERATORS["__sub__"],
