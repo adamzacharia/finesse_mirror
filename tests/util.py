@@ -23,7 +23,6 @@ from hypothesis.strategies import (
     dictionaries,
 )
 from finesse import Model
-from finesse.symbols import OPERATORS
 from finesse.components import Cavity, Gauss
 from finesse.detectors.general import Detector
 from finesse.script.spec import KatSpec
@@ -34,17 +33,13 @@ _MODEL = Model()
 
 # Names that cannot be used for elements.
 RESERVED_NAMES = {*dir(_MODEL), *_SPEC.reserved_names}
-
-
-# FIXME: don't hard-code these.
-BINARY_OPERATIONS = (
-    "__add__",
-    "__sub__",
-    "__mul__",
-    "__truediv__",
-    "__floordiv__",
-    "__pow__",
-)
+# Available expression operators. NOTE: these have to be valid Python operators as they
+# are used in `eval()` below.
+BINARY_OPERATIONS = list(_SPEC.binary_operators)
+OP_SUB = "-"
+OP_ADD = "+"
+assert OP_SUB in BINARY_OPERATIONS
+assert OP_ADD in BINARY_OPERATIONS
 
 
 def dedent_multiline(text):
@@ -91,12 +86,13 @@ def numbers(draw, operations=False):
 @composite
 def complex_number_operations(draw, **kwargs):
     number = draw(complex_numbers(**kwargs))
-    operation = OPERATORS["__sub__"] if number.imag < 0 else OPERATORS["__add__"]
-    return operation(number.real, abs(number.imag))
+    operation = OP_SUB if number.imag < 0 else OP_ADD
+    return f"{number.real}{operation}{abs(number.imag)}"
 
 
 @composite
 def open_expressions(draw, rhs):
+    """Open expression strings, i.e. without parentheses."""
     lval = draw(numbers())
     operation = draw(sampled_from(BINARY_OPERATIONS))
     rval = draw(rhs)
@@ -107,24 +103,23 @@ def open_expressions(draw, rhs):
         # Input type cannot be compared to zero.
         pass
 
-    return OPERATORS[operation](lval, rval)
+    return f"{lval}{operation}{rval}"
 
 
-# TODO: make an Function for parenthesised expressions
-# @composite
-# def bracketed_expressions(draw, rhs):
-#     return f"({draw(open_expressions(rhs))})"
+@composite
+def parenthesised_expressions(draw, rhs):
+    return f"({draw(open_expressions(rhs))})"
 
 
 @composite
 def expressions(draw, rhs=numbers()):
-    # return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
-    return draw(open_expressions(rhs))
+    """Expression strings."""
+    return draw(one_of(open_expressions(rhs), parenthesised_expressions(rhs)))
 
 
 @composite
 def recursive_expressions(draw, max_leaves=25):
-    """Generate nested expressions up to max_leaves."""
+    """Nested expression strings up to max_leaves."""
     return draw(
         recursive(
             expressions(), lambda rhs: expressions(rhs=rhs), max_leaves=max_leaves
@@ -134,8 +129,15 @@ def recursive_expressions(draw, max_leaves=25):
 
 @composite
 def recursive_arrays(draw, operations=False):
-    """Generate nested arrays up to max_leaves."""
-    return [draw(recursive(numbers(operations=operations), lists))]
+    """Generate nested arrays of operations up to max_leaves."""
+
+    def stringify(array):
+        """Convert list of strings/lists to one overall string."""
+        if isinstance(array, list):
+            return f"[{', '.join(stringify(item) for item in array)}]"
+        return str(array)
+
+    return stringify([draw(recursive(numbers(operations=operations), lists))])
 
 
 @composite
