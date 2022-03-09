@@ -41,8 +41,7 @@ from .containers import (
     KatFunction,
     KatKwarg,
     KatGroupedExpression,
-    KatUnaryExpression,
-    KatNaryExpression,
+    KatExpression,
     KatArray,
     KatNumericalArray,
 )
@@ -327,34 +326,33 @@ class KatCompiler:
             "extra_tokens": group.extra,
         }
 
-    @_item_node_attributes.register(KatUnaryExpression)
+    @_item_node_attributes.register(KatExpression)
     def _(self, expression, path):
-        operator_token = expression.operator
+        if expression.unary:
+            operator_token = expression.operators[0]
 
-        if operator_token.value not in self.spec.unary_operators:
-            raise KatSyntaxError(
-                f"unknown unary operator {repr(operator_token.raw_value)}",
-                self.script,
-                operator_token,
-            )
-
-        return {"type": KatNodeType.UNARY_EXPRESSION, "operator": operator_token}
-
-    @_item_node_attributes.register(KatNaryExpression)
-    def _(self, expression, path):
-        for operator_token in expression.operators:
-            if operator_token.value not in self.spec.binary_operators:
+            if operator_token.value not in self.spec.unary_operators:
                 raise KatSyntaxError(
-                    f"unknown binary operator {repr(operator_token.raw_value)}",
+                    f"unknown unary operator {repr(operator_token.raw_value)}",
                     self.script,
-                    expression.operator,
+                    operator_token,
                 )
 
-        return {
-            "type": KatNodeType.NARY_EXPRESSION,
-            "operators": expression.operators,
-            "extra_tokens": expression.extra,
-        }
+            return {"type": KatNodeType.UNARY_EXPRESSION, "operator": operator_token}
+        else:
+            for operator_token in expression.operators:
+                if operator_token.value not in self.spec.binary_operators:
+                    raise KatSyntaxError(
+                        f"unknown binary operator {repr(operator_token.raw_value)}",
+                        self.script,
+                        expression.operator,
+                    )
+
+            return {
+                "type": KatNodeType.NARY_EXPRESSION,
+                "operators": expression.operators,
+                "extra_tokens": expression.extra,
+            }
 
     @_item_node_attributes.register(KatArray)
     def _(self, array, path):

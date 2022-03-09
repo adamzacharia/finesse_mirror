@@ -3,8 +3,7 @@ from finesse.script.containers import (
     KatScript,
     KatElement,
     KatFunction,
-    KatUnaryExpression,
-    KatNaryExpression,
+    KatExpression,
     KatGroupedExpression,
     KatNumericalArray,
 )
@@ -31,7 +30,7 @@ from ..util import (
     (
         (
             "1+2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 19)],
                 arguments=[NUMBER(1, 18, "1"), NUMBER(1, 20, "2")],
                 extra=[],
@@ -39,7 +38,7 @@ from ..util import (
         ),
         (
             "3.6-2.2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[MINUS(1, 21)],
                 arguments=[NUMBER(1, 18, "3.6"), NUMBER(1, 22, "2.2")],
                 extra=[],
@@ -47,7 +46,7 @@ from ..util import (
         ),
         (
             "3.141*10",
-            KatNaryExpression(
+            KatExpression(
                 operators=[TIMES(1, 23)],
                 arguments=[NUMBER(1, 18, "3.141"), NUMBER(1, 24, "10")],
                 extra=[],
@@ -55,7 +54,7 @@ from ..util import (
         ),
         (
             "5.04/1",
-            KatNaryExpression(
+            KatExpression(
                 operators=[DIVIDE(1, 22)],
                 arguments=[NUMBER(1, 18, "5.04"), NUMBER(1, 23, "1")],
                 extra=[],
@@ -63,7 +62,7 @@ from ..util import (
         ),
         (
             "4//8.",
-            KatNaryExpression(
+            KatExpression(
                 operators=[FLOORDIVIDE(1, 19)],
                 arguments=[NUMBER(1, 18, "4"), NUMBER(1, 21, "8.")],
                 extra=[],
@@ -71,7 +70,7 @@ from ..util import (
         ),
         (
             "8.4**3.0",
-            KatNaryExpression(
+            KatExpression(
                 operators=[POWER(1, 21)],
                 arguments=[NUMBER(1, 18, "8.4"), NUMBER(1, 23, "3.0")],
                 extra=[],
@@ -98,10 +97,10 @@ def test_binary_expression(parser, expression, expected):
     (
         (
             "1+2+3",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 21)],
                 arguments=[
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[PLUS(1, 19)],
                         arguments=[NUMBER(1, 18, "1"), NUMBER(1, 20, "2")],
                         extra=[],
@@ -113,18 +112,19 @@ def test_binary_expression(parser, expression, expected):
         ),
         (
             "-1+2-3+4",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 24)],
                 arguments=[
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[MINUS(1, 22)],
                         arguments=[
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[PLUS(1, 20)],
                                 arguments=[
-                                    KatUnaryExpression(
-                                        operator=MINUS(1, 18),
+                                    KatExpression(
+                                        operators=[MINUS(1, 18)],
                                         arguments=[NUMBER(1, 19, "1")],
+                                        extra=[],
                                     ),
                                     NUMBER(1, 21, "2"),
                                 ],
@@ -230,11 +230,11 @@ def test_parentheses(parser, expression, expected):
         # Standard precendence.
         (
             "2+3*4",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 19)],
                 arguments=[
                     NUMBER(1, 18, "2"),
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[TIMES(1, 21)],
                         arguments=[NUMBER(1, 20, "3"), NUMBER(1, 22, "4")],
                         extra=[],
@@ -245,10 +245,10 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "3*4+2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 21)],
                 arguments=[
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[TIMES(1, 19)],
                         arguments=[NUMBER(1, 18, "3"), NUMBER(1, 20, "4")],
                         extra=[],
@@ -260,11 +260,11 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "3+5**2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[PLUS(1, 19)],
                 arguments=[
                     NUMBER(1, 18, "3"),
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[POWER(1, 21)],
                         arguments=[
                             NUMBER(1, 20, "5"),
@@ -278,11 +278,11 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "4**3**2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[POWER(1, 19)],
                 arguments=[
                     NUMBER(1, 18, "4"),
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[POWER(1, 22)],
                         arguments=[NUMBER(1, 21, "3"), NUMBER(1, 24, "2")],
                         extra=[],
@@ -293,10 +293,10 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "10/5/2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[DIVIDE(1, 22)],
                 arguments=[
-                    KatNaryExpression(
+                    KatExpression(
                         operators=[DIVIDE(1, 20)],
                         arguments=[NUMBER(1, 18, "10"), NUMBER(1, 21, "5")],
                         extra=[],
@@ -309,12 +309,12 @@ def test_parentheses(parser, expression, expected):
         # Bracket-enforced precendence.
         (
             "(3*5)**2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[POWER(1, 23)],
                 arguments=[
                     KatGroupedExpression(
                         arguments=[
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[TIMES(1, 20)],
                                 arguments=[NUMBER(1, 19, "3"), NUMBER(1, 21, "5")],
                                 extra=[],
@@ -329,12 +329,12 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "(2+3)*4",
-            KatNaryExpression(
+            KatExpression(
                 operators=[TIMES(1, 23)],
                 arguments=[
                     KatGroupedExpression(
                         arguments=[
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[PLUS(1, 20)],
                                 arguments=[NUMBER(1, 19, "2"), NUMBER(1, 21, "3")],
                                 extra=[],
@@ -349,12 +349,12 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "(4**3)**2",
-            KatNaryExpression(
+            KatExpression(
                 operators=[POWER(1, 24)],
                 arguments=[
                     KatGroupedExpression(
                         arguments=[
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[POWER(1, 20)],
                                 arguments=[NUMBER(1, 19, "4"), NUMBER(1, 22, "3")],
                                 extra=[],
@@ -369,13 +369,13 @@ def test_parentheses(parser, expression, expected):
         ),
         (
             "10/(5/2)",
-            KatNaryExpression(
+            KatExpression(
                 operators=[DIVIDE(1, 20)],
                 arguments=[
                     NUMBER(1, 18, "10"),
                     KatGroupedExpression(
                         arguments=[
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[DIVIDE(1, 23)],
                                 arguments=[NUMBER(1, 22, "5"), NUMBER(1, 24, "2")],
                                 extra=[],
@@ -477,9 +477,10 @@ def test_unary_number(parser, sign, expression):
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
                 arguments=[
-                    KatUnaryExpression(
-                        operator=MINUS(1, 18) if sign == "-" else PLUS(1, 18),
+                    KatExpression(
+                        operators=[MINUS(1, 18) if sign == "-" else PLUS(1, 18)],
                         arguments=[NUMBER(1, 19, expression)],
+                        extra=[],
                     ),
                 ],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
@@ -585,7 +586,7 @@ def test_function(parser, expression, expected):
     (
         (
             "2*[1, 2]",
-            KatNaryExpression(
+            KatExpression(
                 operators=[TIMES(1, 19)],
                 arguments=[
                     NUMBER(1, 18, "2"),
@@ -604,14 +605,14 @@ def test_function(parser, expression, expected):
         ),
         (
             "2*[1, 2/[3]]",
-            KatNaryExpression(
+            KatExpression(
                 operators=[TIMES(1, 19)],
                 arguments=[
                     NUMBER(1, 18, "2"),
                     KatNumericalArray(
                         arguments=[
                             NUMBER(1, 21, "1"),
-                            KatNaryExpression(
+                            KatExpression(
                                 operators=[DIVIDE(1, 25)],
                                 arguments=[
                                     NUMBER(1, 24, "2"),

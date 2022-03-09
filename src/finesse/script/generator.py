@@ -28,8 +28,7 @@ from .containers import (
     KatElement,
     KatFunction,
     KatKwarg,
-    KatUnaryExpression,
-    KatNaryExpression,
+    KatExpression,
     KatGroupedExpression,
     KatArray,
 )
@@ -1443,9 +1442,11 @@ class KatUnfiller:
         elif nodetype == KatNodeType.GROUPED_EXPRESSION:
             value = KatGroupedExpression(arguments=arguments, extra=extra)
         elif nodetype == KatNodeType.UNARY_EXPRESSION:
-            value = KatUnaryExpression(operator=data["operator"], arguments=arguments)
+            value = KatExpression(
+                operators=[data["operator"]], arguments=arguments, extra=[]
+            )
         elif nodetype == KatNodeType.NARY_EXPRESSION:
-            value = KatNaryExpression(
+            value = KatExpression(
                 operators=data["operators"], arguments=arguments, extra=extra
             )
         elif nodetype == KatNodeType.ARRAY:

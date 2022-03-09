@@ -22,8 +22,7 @@ from .containers import (
     KatElement,
     KatFunction,
     KatKwarg,
-    KatUnaryExpression,
-    KatNaryExpression,
+    KatExpression,
     KatGroupedExpression,
     KatArray,
     KatNumericalArray
@@ -655,7 +654,7 @@ class KatParser:
                 and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (rhs := self.expect_production("expr1", multiline, whitespace)) is not None
             ):
-                return KatNaryExpression(
+                return KatExpression(
                     operators=[operator],
                     arguments=[lhs, rhs],
                     extra=[*whitespace1, *whitespace2]
@@ -684,7 +683,7 @@ class KatParser:
                 and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (rhs := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
-                return KatNaryExpression(
+                return KatExpression(
                     operators=[operator],
                     arguments=[lhs, rhs],
                     extra=[*whitespace1, *whitespace2]
@@ -710,7 +709,7 @@ class KatParser:
                 and (operator := self.expect_token(optype)) is not None
                 and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
-                return KatUnaryExpression(operator=operator, arguments=[expr2])
+                return KatExpression(operators=[operator], arguments=[expr2], extra=[])
 
             self.reset(pos)
 
@@ -734,7 +733,7 @@ class KatParser:
             and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
             and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
         ):
-            return KatNaryExpression(
+            return KatExpression(
                 operators=[power],
                 arguments=[expr4, expr2],
                 extra=[*whitespace1, *whitespace2]

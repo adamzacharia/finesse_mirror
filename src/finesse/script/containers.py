@@ -712,14 +712,7 @@ class KatKwarg(ExtraTokenContainer, TokenContainer):
     """Represents a kat argument containing a key, value and '='."""
 
     key: KatToken
-    value: Union[
-        KatToken,
-        KatFunction,
-        KatUnaryExpression,
-        KatNaryExpression,
-        KatGroupedExpression,
-        KatArray,
-    ]
+    value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
 
     @property
     def tokens(self):
@@ -744,54 +737,48 @@ class KatKwarg(ExtraTokenContainer, TokenContainer):
 
 
 @dataclass(eq=True)
-class KatUnaryExpression(ArgumentContainer, TokenContainer):
-    """An expression in the form +<x>.
+class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
+    """An expression, either in the form +<x> or <a>+<b>{+<c>{+<d>}}.
 
-    For expressions with arity > 1, e.g. binary expressions, use
-    :class:`.KatNaryExpression`.
-    """
+    This handles expressions of any arity, e.g. unary (+1, -2, etc.), binary (1+2, etc.)
+    or N-ary (1+2+3+4+5+...).
 
-    operator: KatToken
-
-    def __post_init__(self):
-        if len(self.arguments) != 1:
-            raise ValueError("There must be exactly 1 argument.")
-
-    @property
-    def tokens(self):
-        return [self.operator] + super().tokens
-
-    @property
-    def argument(self):
-        return self.arguments[0]
-
-    def __str__(self):
-        return f"{self.operator}{self.argument}"
-
-
-@dataclass(eq=True)
-class KatNaryExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
-    """An expression in the form <a>+<b>{+<c>{+<d>}}.
-
-    This is for any expression with arity > 1, e.g. binary, ternary, etc. For unary
-    expressions, use :class:`.KatUnaryExpression`.
+    If one operator and one argument are specified, the expression is assumed to be
+    unary.
     """
 
     operators: List[KatToken]
 
     def __post_init__(self):
-        if len(self.arguments) != len(self.operators) + 1:
-            raise ValueError("There must be exactly 1 more argument than operator.")
+        if len(self.arguments) == 1:
+            if len(self.operators) != 1:
+                raise ValueError(
+                    "Unary expressions require exactly 1 operator and 1 argument."
+                )
+        else:
+            # This is not unary. Is it valid N-ary, where N > 1?
+            if len(self.arguments) != len(self.operators) + 1:
+                raise ValueError(
+                    "N-ary expressions require exactly 1 more argument than operator."
+                )
+
+    @property
+    def unary(self):
+        return len(self.operators) == 1 and len(self.arguments) == 1
 
     @property
     def tokens(self):
         return super().tokens + self.operators
 
     def __str__(self):
-        operators = self.operators + [""]
-        return "".join(
-            str(piece) for pair in zip(self.arguments, operators) for piece in pair
-        )
+        if self.unary:
+            return f"{self.operator}{self.argument}"
+        else:
+            operators = self.operators + [""]
+
+            return "".join(
+                str(piece) for pair in zip(self.arguments, operators) for piece in pair
+            )
 
 
 @dataclass(eq=True)
