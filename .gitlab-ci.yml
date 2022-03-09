@@ -73,7 +73,7 @@ build/conda-linux/x86_64/py310:
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
-    - make install-conda
+    - make develop-conda
   script:
     # Simply check it can be imported.
     - python -c "import finesse"
