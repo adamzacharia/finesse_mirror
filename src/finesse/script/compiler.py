@@ -10,6 +10,7 @@ import logging
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
+import warnings
 from functools import singledispatchmethod
 from networkx import (
     selfloop_edges,
@@ -35,7 +36,6 @@ from ..exceptions import (
 from .graph import ROOT_NODE_NAME, KatGraph, KatNodeType, KatEdgeType
 from .containers import (
     KatToken,
-    KatReferenceToken,
     KatScript,
     KatElement,
     KatFunction,
@@ -260,21 +260,15 @@ class KatCompiler:
             elif name in self.spec.constants:
                 token_type = KatNodeType.CONSTANT
             else:
-                # Assume this is a parameter like `l1.P`.
+                # Assume this is a parameter reference like `l1.P`.
                 self._parameter_dependencies.append(path)
-                token_type = KatNodeType.PARAMETER
+                token_type = KatNodeType.REFERENCE
         else:
             # This is some other token like a number or string.
             token_type = KatNodeType.VALUE
 
         attributes["type"] = token_type
 
-        return attributes
-
-    @_item_node_attributes.register(KatReferenceToken)
-    def _(self, token, path):
-        attributes = {"token": token, "type": KatNodeType.PARAMETER_REFERENCE}
-        self._parameter_dependencies.append(path)
         return attributes
 
     @_item_node_attributes.register(KatKwarg)
@@ -464,16 +458,21 @@ class KatCompiler:
         for source_param_path in self._parameter_dependencies:
             source_token = self.graph.nodes[source_param_path]["token"]
 
+            target = source_token.value
+            # FIXME: remove once '&' is invalid syntax for references.
+            if source_token.type == "NAME" and target.startswith("&"):
+                target = target[1:]
+
             # Targets may not exist in the current script; they may already be in the
             # model prior to parsing.
             try:
                 target_directive_path = self.graph.param_target_element_path(
-                    source_token.value, ROOT_NODE_NAME
+                    target, ROOT_NODE_NAME
                 )
             except ValueError:
                 LOGGER.debug(
-                    f"parameter '{source_token.raw_value}' targetted by "
-                    f"'{source_param_path}' does not exist in the script - ignoring"
+                    f"parameter {repr(source_token.raw_value)} targetted by "
+                    f"{repr(source_param_path)} does not exist in the script - ignoring"
                 )
                 continue
 
@@ -575,12 +574,7 @@ class KatCompiler:
         elif nodetype == KatNodeType.CONSTANT:
             # Look up the symbol corresponding to the constant.
             value = self.spec.constants[data["token"].value]
-        elif nodetype == KatNodeType.PARAMETER:
-            # Copy existing model parameter by value.
-            target = data["token"].value
-            value = model.get(target)
-            LOGGER.debug(f"parameter {node} targets {target} by value")
-        elif nodetype == KatNodeType.PARAMETER_REFERENCE:
+        elif nodetype == KatNodeType.REFERENCE:
             source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
 
             if self.graph.has_edge(source_directive_path, node):
@@ -593,12 +587,27 @@ class KatCompiler:
 
             # Copy existing model parameter by reference.
             target = data["token"].value
+
+            if target.startswith("&"):
+                warnings.warn(
+                    "Parameter references should no longer start with '&'; support for "
+                    "this syntax will be removed in a future release.",
+                    FutureWarning,
+                )
+                target = target[1:]
+
+            value = model.get(target)
+
+            # Attempt to get reference to the parameter.
             try:
-                value = model.get(target).ref
-            except FinesseException as e:
-                # There was an error getting a reference to the target.
-                raise KatParameterBuildError(e, self.script, node, self.graph) from e
-            LOGGER.debug(f"parameter {node} targets {target} by reference")
+                value = value.ref
+            except (AttributeError, FinesseException):
+                # This is not a model parameter. We get an AttributeError for e.g. ports
+                # and nodes, and FinesseException for model elements.
+                LOGGER.debug(f"parameter {node} targets {target} by value")
+            else:
+                LOGGER.debug(f"parameter {node} targets {target} by reference")
+
         elif nodetype == KatNodeType.EXPRESSION:
             operator = self.spec.binary_operators[data["token"].value]
             arguments = self._built_arguments(node, model)
@@ -1160,7 +1169,8 @@ class KatParameterBuildError(KatScriptError):
         elif isinstance(error, ModelParameterDefaultValueError):
             # A referenced component doesn't have a default model parameter.
             target = data["token"].value
-            msg = f"{msg} (hint: try '&{target}.[some parameter]')"
+            hint = f"{target}.[some parameter]"
+            msg = f"{msg} (hint: try {repr(hint)})"
             # Mark only the value.
             show_items = [value_token]
         elif isinstance(error, ModelParameterSelfReferenceError):

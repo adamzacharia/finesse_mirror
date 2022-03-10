@@ -18,7 +18,6 @@ from .tokens import (
     COMMENT,
     NONE,
     BOOLEAN,
-    REFERENCE,
     NAME,
     NUMBER,
     STRING,
@@ -30,7 +29,6 @@ from .containers import (
     KatWhitespaceToken,
     KatNoneToken,
     KatBooleanToken,
-    KatReferenceToken,
     KatNumberToken,
     KatStringToken,
     KatFile,
@@ -57,19 +55,17 @@ class KatTokenizer:
         "COMMENT": COMMENT,
         "NONE": NONE,  # Has to be above NAME.
         "BOOLEAN": BOOLEAN,
-        "REFERENCE": REFERENCE,  # Has to be above NAME.
         "NUMBER": NUMBER,  # Has to be above NAME (since it can match "inf")
         "STRING": STRING,
         "NAME": NAME,
         **{key: re.escape(value) for key, value in LITERALS.items()},
     }
 
-    # Token constructors.
+    # Specialised token types (other tokens use KatToken).
     _TOKEN_CLASSES = {
         "WHITESPACE": KatWhitespaceToken,
         "NONE": KatNoneToken,
         "BOOLEAN": KatBooleanToken,
-        "REFERENCE": KatReferenceToken,
         "NUMBER": KatNumberToken,
         "STRING": KatStringToken,
     }

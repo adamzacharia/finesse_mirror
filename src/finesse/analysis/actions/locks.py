@@ -163,7 +163,7 @@ class RunLocks(Action):
         sol.iters = -1
         sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
-        sol.feedback_names = tuple(lock.feedback.full_name for lock in locks)
+        sol.feedback_names = tuple(lock.feedback.parameter.full_name for lock in locks)
 
         # if self.progress_bar:
         #     pbar = tqdm(range(self.max_iterations), desc='Running locks', leave=False, disable=not finesse.config.show_progress_bars)
@@ -223,7 +223,7 @@ class RunLocks(Action):
                     if abs(err) >= acc:
                         # adjust the feedback
                         feedback = locks[i].gain * err * self.scale_factor
-                        locks[i].feedback.value += feedback
+                        locks[i].feedback.parameter.value += feedback
 
                         # store it
                         sol.results[i, 1, sol.iters] = feedback
@@ -248,7 +248,7 @@ class RunLocks(Action):
             err_sigs = [lock.error_signal for lock in locks]
             err_sig_names = [sig.name for sig in err_sigs]
             readout_names = [sig.readout.name for sig in err_sigs]  # fails if pd
-            lock_dof_names = [lock.feedback.component.name for lock in locks]
+            lock_dof_names = [lock.feedback.parameter.component.name for lock in locks]
 
             if self.display_progress:
                 print("\n" + format("", "23s"), end="")
@@ -348,7 +348,7 @@ class RunLocks(Action):
                         sol.results[i, 1, sol.iters] = feedback_vect[i]
 
                         # adjust the feedback
-                        locks[i].feedback.value += feedback_vect[i]
+                        locks[i].feedback.parameter.value += feedback_vect[i]
 
                         # let's do it again
                         recompute = True
@@ -372,7 +372,7 @@ class RunLocks(Action):
         if recompute:
             # reset the locks
             for lock, value in zip(locks, initial_feedback):
-                lock.feedback.value = value
+                lock.feedback.parameter.value = value
 
             # throw an exception?
             if self.exception_on_fail:
@@ -383,7 +383,9 @@ class RunLocks(Action):
                 warn("Locks failed")
 
         # store the final feedback values in the solution
-        sol.final = np.array(tuple(lock.feedback.value for lock in locks), dtype=float)
+        sol.final = np.array(
+            tuple(lock.feedback.parameter.value for lock in locks), dtype=float
+        )
 
         return sol
 
@@ -402,7 +404,7 @@ class RunLocks(Action):
 
         for lock in locks:
             # the lock feedback values will be changing
-            memo["changing_parameters"].append(lock.feedback.full_name)
+            memo["changing_parameters"].append(lock.feedback.parameter.full_name)
 
             # readouts might also be changing their phase
             if (
@@ -600,7 +602,7 @@ class DragLocks(Action):
         if len(self.locks) == 0:
             # If none given lock everything
             for lock in model.locks:
-                memo["changing_parameters"].append(lock.feedback.full_name)
+                memo["changing_parameters"].append(lock.feedback.parameter.full_name)
                 rd_name = lock.error_signal.name
                 if "_DC" not in rd_name:
                     memo["changing_parameters"].append(
@@ -611,7 +613,7 @@ class DragLocks(Action):
                 if name not in model.elements:
                     raise Exception(f"Model {model} does not have a lock called {name}")
                 memo["changing_parameters"].append(
-                    model.elements[name].feedback.full_name
+                    model.elements[name].feedback.parameter.full_name
                 )
                 rd_name = model.elements[name].error_signal.name
                 if "_DC" not in rd_name:
@@ -705,7 +707,7 @@ class SetLockGains(Action):
         if len(self.locks) == 0:
             # If none given lock everything
             for lock in model.locks:
-                memo["changing_parameters"].append(lock.feedback.full_name)
+                memo["changing_parameters"].append(lock.feedback.parameter.full_name)
                 rd_name = lock.error_signal.name
                 if "_DC" not in rd_name:
                     memo["changing_parameters"].append(
@@ -716,7 +718,7 @@ class SetLockGains(Action):
                 if name not in model.elements:
                     raise Exception(f"Model {model} does not have a lock called {name}")
                 memo["changing_parameters"].append(
-                    model.elements[name].feedback.full_name
+                    model.elements[name].feedback.parameter.full_name
                 )
                 rd_name = model.elements[name].error_signal.name
                 if "_DC" not in rd_name:

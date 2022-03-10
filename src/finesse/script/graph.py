@@ -25,8 +25,7 @@ class KatNodeType(Flag):
 
     # Terminals.
     VALUE = auto()
-    PARAMETER = auto()
-    PARAMETER_REFERENCE = auto()
+    REFERENCE = auto()
     CONSTANT = auto()
     KEYWORD = auto()
 
@@ -34,14 +33,12 @@ class KatNodeType(Flag):
     DIRECTIVE_NODES = ELEMENT | FUNCTION
 
     # Dependent types.
-    DEPENDENT_NODES = PARAMETER | PARAMETER_REFERENCE
+    DEPENDENT_NODES = REFERENCE
 
     # Nodes that don't have any further (incoming) dependencies. The compiler and
     # generator terminal nodes are slightly different due to the handling of references.
     COMPILER_TERMINAL_NODES = VALUE | KEYWORD
-    GENERATOR_TERMINAL_NODES = (
-        VALUE | KEYWORD | CONSTANT | PARAMETER | PARAMETER_REFERENCE
-    )
+    GENERATOR_TERMINAL_NODES = VALUE | KEYWORD | CONSTANT | REFERENCE
 
     def __str__(self):
         return self.name
@@ -254,7 +251,8 @@ class KatGraph(nx.DiGraph):
             return self.argument_node_order(node)
 
         return sorted(
-            self.dependent_argument_nodes(node, **kwargs), key=argument_order,
+            self.dependent_argument_nodes(node, **kwargs),
+            key=argument_order,
         )
 
     def argument_node_order(self, node):

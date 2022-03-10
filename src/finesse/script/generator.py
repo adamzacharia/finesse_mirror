@@ -600,7 +600,7 @@ class KatUnbuilder:
             "token": self._maybe_reuse_value(
                 value, self._name_token, ref_node=ref_node
             ),
-            "type": KatNodeType.PARAMETER_REFERENCE,
+            "type": KatNodeType.REFERENCE,
         }
 
     @_do_fill.register(ModelElement)

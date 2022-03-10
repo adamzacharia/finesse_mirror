@@ -515,15 +515,6 @@ class KatBooleanToken(BaseCustomToken):
 
 
 @dataclass(eq=True)
-class KatReferenceToken(BaseCustomToken):
-    """A reference token."""
-
-    @property
-    def value(self):
-        return self.raw_value.lstrip("&")
-
-
-@dataclass(eq=True)
 class KatNumberToken(BaseCustomToken):
     """A number token."""
 
