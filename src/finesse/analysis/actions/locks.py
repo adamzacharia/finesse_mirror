@@ -678,7 +678,7 @@ class SetLockGains(Action):
         err_sig_names = [sig.name for sig in err_sigs]
         readout_names = [sig.readout.name for sig in err_sigs]
         lock_dofs = [lck.feedback for lck in locks]
-        lock_dof_names = [dof.component.name for dof in lock_dofs]
+        lock_dof_names = [dof.parameter.component.name for dof in lock_dofs]
 
         if self.optimize_phase:
             readout_names_I = [

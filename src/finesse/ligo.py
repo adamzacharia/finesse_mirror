@@ -232,7 +232,7 @@ def get_lock_error_signals(model, dof_range, steps=1000, verbose=False):
                 dof_range,
                 steps,
                 relative=True,
-                name=lock.feedback.owner.name,
+                name=lock.feedback.parameter.owner.name,
             )
             for lock in model.locks
         ),

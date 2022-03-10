@@ -574,7 +574,7 @@ class CheckLinearity(Action):
         err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
         readout_names = [sig.readout.name for sig in err_sigs]
-        lock_dof_names = [lck.feedback.component.name for lck in locks]
+        lock_dof_names = [lck.feedback.parameter.component.name for lck in locks]
 
         sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
         gain_matrix = np.zeros((N, N))
@@ -616,11 +616,11 @@ class CheckLinearity(Action):
                 rel_dof_list = dof_list - initial_param
                 sol.results[i, j, 0] = rel_dof_list
                 for idx, dof_val in enumerate(dof_list):
-                    locks[j].feedback.value = dof_val
+                    locks[j].feedback.parameter.value = dof_val
                     state.sim.run_carrier()
                     new_error = dws[i].get_output() - locks[i].offset
                     sol.results[i, j, 1, idx] = new_error
-                locks[j].feedback.value = initial_param
+                locks[j].feedback.parameter.value = initial_param
 
         if self.plot_results:
             import matplotlib.pyplot as plt
@@ -656,7 +656,7 @@ class CheckLinearity(Action):
         if len(self.locks) == 0:
             # If none given lock everything
             for lock in model.locks:
-                memo["changing_parameters"].append(lock.feedback.full_name)
+                memo["changing_parameters"].append(lock.feedback.parameter.full_name)
                 rd_name = lock.error_signal.name
                 if "_DC" not in rd_name:
                     memo["changing_parameters"].append(
@@ -667,7 +667,7 @@ class CheckLinearity(Action):
                 if name not in model.elements:
                     raise Exception(f"Model {model} does not have a lock called {name}")
                 memo["changing_parameters"].append(
-                    model.elements[name].feedback.full_name
+                    model.elements[name].feedback.parameter.full_name
                 )
                 rd_name = model.elements[name].error_signal.name
                 if "_DC" not in rd_name:

@@ -20,7 +20,7 @@ from enum import unique, Enum
 import logging
 from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
-from ..parameter import Parameter
+from ..parameter import Parameter, ParameterRef
 from ..element import ModelElement
 from ..env import TERMINAL_WIDTH, INDENT
 
@@ -590,7 +590,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
                 ref_name = f"*{ref_name}"
 
             if ref_name in self.ref_args:
-                assert isinstance(value, Parameter)
+                assert isinstance(value, (Parameter, ParameterRef))
                 LOGGER.debug(
                     f"dumping parameter {repr(value)} by reference as it represents a "
                     f"target"
