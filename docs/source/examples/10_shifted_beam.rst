@@ -105,7 +105,7 @@ Our basic |Finesse| setup looks as follows
     space s1 l1.p1 bs1.p1 L={s1}
     beamsplitter bs1 R=1 T=0 alpha={alpha} xbeta={xbeta}
     space s2 bs1.p2 bs2.p1 L={s2}
-    beamsplitter bs2 R=1 T=0 alpha=&bs1.alpha xbeta=&bs1.xbeta
+    beamsplitter bs2 R=1 T=0 alpha=bs1.alpha xbeta=bs1.xbeta
     space s3 bs2.p2 n1.p1 L={s3}
 
     # Add a 'nothing' component at the location of the detector
@@ -124,7 +124,7 @@ respectively.
 
 .. jupyter-execute::
 
-    # simulations: measure beam 600 & 1000 meter after second BS
+    # Simulations: measure beam 600 and 1000 meter after second BS
     s3a = 600
     s3b = 1000
 

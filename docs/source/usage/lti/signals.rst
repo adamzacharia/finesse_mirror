@@ -80,7 +80,7 @@ of the optical fields.
     fsig(1) # model 1Hz oscillations
 
     pd P_DC l1.p1.i          # a power detector looking at the DC power
-    pd1 P_AC l1.p1.i f=&fsig # a power detector looking at the fsig frequency fluctuations|
+    pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
     """)
     sol = model.run()
     sol['P_DC'], sol['P_AC']
@@ -103,7 +103,7 @@ the laser amplitude:
     sgen sig l1.amp # inject a signal to modulate the laser amplitude
 
     pd P_DC l1.p1.i          # a power detector looking at the DC power
-    pd1 P_AC l1.p1.i f=&fsig # a power detector looking at the fsig frequency fluctuations|
+    pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
     """)
     sol = model.run()
     sol['P_DC'], sol['P_AC']
@@ -174,7 +174,7 @@ the input to that instead.
     sgen sig current_drive.p1.i
 
     pd P_DC l1.p1.i          # a power detector looking at the DC power
-    pd1 P_AC l1.p1.i f=&fsig # a power detector looking at the fsig frequency fluctuations|
+    pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
 
     xaxis(fsig, log, 100, 100k, 100)
     """)

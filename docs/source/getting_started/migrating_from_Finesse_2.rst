@@ -71,20 +71,12 @@ can be replaced with::
 Another new feature of |Finesse| 3 syntax is that it allows the use of arbitrary
 symbolic expressions with references to other parameters. This removes the need for the
 |Finesse| 2 ``set``, ``func`` and ``put`` commands. An example of this syntax in the
-|Finesse| 2 (Section 3.5 of :cite:finesse2_manual) is shown in |Finesse| 3 form in
+|Finesse| 2 (Section 3.5 of :cite:`finesse2_manual`) is shown in |Finesse| 3 form in
 :ref:`this example <example_locking>`.
 
 .. seealso:: See :ref:`syntax` for more details.
 
 .. todo:: Expand documentation to include free_mass
-
-.. seealso::
-
-    The :program:`kat3 convert` :ref:`command line program <cli>` bundled with |Finesse|
-    provides the ability to convert |Finesse| 2 style KatScript to |Finesse| 3 style.
-    Note however that this is an **experimental** feature and does not support all forms
-    of syntax yet. See :ref:`the documentation <cli_convert_command>` for more
-    information.
 
 The port and node system
 ************************
@@ -119,7 +111,7 @@ Inline expressions
 In |Finesse| 3, expressions and functions can be specified inside parameter definitions.
 This removes the need for the ``func`` command::
 
-    m m2 R=&m1.R*0.5 T=1-&m1.R*0.5 phi=cos(&l1.P/10)
+    m m2 R=m1.R*0.5 T=1-m1.R*0.5 phi=cos(l1.P/10)
 
 Variables, constants and references
 ***********************************
@@ -135,13 +127,13 @@ combination of `set` and `put` commands would have to be used::
     put m2 R $refl
     put m2 T $trans
 
-In |Finesse| 3, we can take references to a parameter by prefixing it with an ampersand
-(`&`), transforming the above into
+In |Finesse| 3, parameters can be referenced directly using their :ref:`path
+<syntax_paths>`:
 
 .. code-block:: katscript
 
     m m1 0.99 0.01
-    m m2 R=&m1.R T=&m1.T
+    m m2 R=m1.R T=m1.T
 
 Running a model
 ***************
@@ -152,3 +144,17 @@ model object. As before, this produces an output object, which can be plotted.
 .. jupyter-execute::
 
     out = model.run()
+
+Detector argument order
+***********************
+
+The order of arguments in the definition of detectors has changed. The nodes are now
+specified after the name of the detector, rather than at the end of the command.
+
+Automatic conversion of Finesse 2 scripts
+*****************************************
+
+The :program:`kat3 convert` :ref:`command line program <cli>` bundled with |Finesse|
+provides the ability to convert |Finesse| 2 style KatScript to |Finesse| 3 style. Note
+however that this is an **experimental** feature and does not support all forms of
+syntax yet. See :ref:`its documentation <cli_convert_command>` for more information.

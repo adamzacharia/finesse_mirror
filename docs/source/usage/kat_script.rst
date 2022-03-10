@@ -16,13 +16,6 @@ Supported :ref:`elements <elements>`, :ref:`commands <commands>` and :ref:`analy
 <kat-commandindex>`, :ref:`element <kat-elementindex>` and :ref:`analysis
 <kat-analysisindex>` indices for quick reference.
 
-.. hint::
-
-    KatScript in |Finesse| 3 is different to that of |Finesse| 2, however the :ref:`most
-    common syntax <legacy_syntax>` is also supported via a separate legacy parser. There
-    is also a :ref:`migration guide <migration>`.
-
-
 Quick reference
 ===============
 
@@ -36,18 +29,17 @@ calling the :func:`~syntax` function:
 
 From the :ref:`cli` you can also use:
 
-.. code-block::
+.. code-block:: console
 
-    kat3 syntax mirror
-    kat3 syntax pd*  # Wildcards are allowed too.
+    $ kat3 syntax mirror
+    $ kat3 syntax pd*  # Wildcards are allowed too.
 
 
 A quick example
 ===============
 
-KatScript allows you to build optical models by specifying components, detectors,
-commands and other types of statement with separate lines of code. This section outlines
-how in general to use KatScript and its various features.
+Optical models are built by specifying components, detectors, commands, and other types
+of statement on separate lines:
 
 .. code-block:: katscript
 
@@ -60,14 +52,13 @@ how in general to use KatScript and its various features.
     pd pd1 m2.p1.i
     modes(even, maxtem=10)
 
-To use KatScript in Python you will first need to `parse` it into a model object using
-:meth:`.Model.parse`.
+To use KatScript in Python you will need to wrap it in a call to :meth:`.Model.parse`:
 
 .. jupyter-execute::
 
-    import finesse
+    from finesse import Model
 
-    model = finesse.Model()
+    model = Model()
 
     # Parse the simple model from above
     model.parse(
@@ -83,15 +74,16 @@ To use KatScript in Python you will first need to `parse` it into a model object
         """
     )
 
-Each line of KatScript above specifies a component, detector or command. Most of the
-statements are formed from a series of space-delimited values; these represent
-`elements` of the model. Elements always have unique names, which must be specified
-after the element type, which is often, but not always, represented by a short one or
-two character name. The last line is a `command` which sets some properties of the model
-or simulation. In this case, it's setting the higher order modes to simulate. The
-arguments following the element names are used to customise the element, such as to set
-the reflectivity and transmissivity in the case of the mirrors. The comma-delimited
-parameters inside the parentheses of the ``modes`` command serve a similar purpose.
+Most statements are formed from a sequence of space-delimited values; these represent
+`elements` of the model. Elements always have unique names, which must be defined after
+the element type, which is specified first. The element type is typically, but not
+always, represented by a short one or two character name. The arguments following the
+element name are used to customise the element, such as to set the reflectivity and
+transmissivity in the case of the mirrors.
+
+The last line is a `command` which sets some properties of the model or simulation. In
+this case, it's setting which higher order modes to simulate. Commands use "functional"
+form, with comma-delimited parameters inside parentheses.
 
 Language fundamentals
 =====================
@@ -158,11 +150,11 @@ Some valid number examples::
 Components and detectors
 ========================
 
-Component and detector definitions, collectively referred to as `elements`, mirror their
-Python API signatures for the most part. Both positional and keyword arguments are
-supported. Elements can be referred to using either their full name or an abbreviated
-short form. They are defined using syntax of the form ``element name arg1 arg2
-arg3=val3 ...``:
+Component and detector definitions, collectively referred to as `elements`, for the most
+part mirror their Python API signatures. Both positional and keyword arguments are
+supported. Types of element can be referred to using either their full name or an
+abbreviated short form. They are defined using syntax of the form ``element name arg1
+arg2 arg3=val3 ...``:
 
 .. code-block:: katscript
 
@@ -205,7 +197,7 @@ using syntax in the form ``command(arg1, arg2, ...)``:
     # specify individual modes...
     modes([[1, 0], [0, 1], [2, 0]])
 
-    # ...or odd modes up to order 9.
+    # ...or odd modes up to some maximum order.
     modes(odd, maxtem=9)
 
 The arguments inside the parentheses in command and analysis definitions can span across
@@ -265,15 +257,17 @@ Paths
 
 Elements and their attributes and parameters can be addressed elsewhere in models using
 their `path`. Elements are simply referred to by their name; for example, a
-:kat:element:`mirror` named `m1` has path ``m1``. Attribute and parameter paths are
+:kat:element:`mirror` named "m1" has path ``m1``. Attribute and parameter paths are
 formed by combining their owner's path with the attribute or parameter name, separated
 by a ``.``; for example, a mirror's `phi` model parameter has path ``m1.phi``. Ports and
 nodes are also addressable this way: the mirror's first port has path ``m1.p1`` and the
-incoming node of that port has path ``m1.p1.i``. Commands and analyses do not have names
-and can thus not be addressed this way.
+incoming node of that port has path ``m1.p1.i``.
 
-Paths are mainly useful when specifying spaces, detectors and analyses. Spaces can be
-used to connect components by referring to the paths of their ports:
+Commands and analyses do not have names and can thus not be addressed using paths.
+
+Paths are typically useful when specifying spaces, detectors, analyses, and parameter
+references. Spaces can be used to connect components by referring to the paths of their
+ports:
 
 .. code-block:: katscript
 
@@ -292,12 +286,6 @@ Detectors can "look at" a particular port or node in a model:
     pd pd2 m1.p2.o  # Look at the power outgoing from m1 on the port 2 side
     ad a m1.p2.o f=0
 
-.. note::
-    The syntax of |Finesse| 3 detector code has changed the order of arguments compared to version 2. The nodes are now
-    specified after the name of the detector, rather than at the end of the command. This
-    is because we can now allow keyword-arguments and other optional parameters which
-    are easier to parse when all the required arguments are first.
-
 Certain :ref:`analyses <analyses>` can sweep model parameters:
 
 .. code-block:: katscript
@@ -313,25 +301,24 @@ Certain :ref:`analyses <analyses>` can sweep model parameters:
 Expressions and references
 ==========================
 
-Parameter values can contain expressions:
+Parameters can be given values that contain expressions:
 
 .. code-block:: katscript
 
     m m2 R=0.5 T=0.5 phi=cos(2*pi)
 
-When used in element definitions, expressions cannot contain spaces. Spaces are allowed
-when the expression is enclosed in parentheses, either inside a function or
-parentheses:
+When used in element definitions, expressions cannot contain spaces unless they are
+enclosed in parentheses:
 
 .. code-block:: katscript
 
     # Allowed:
-    l l2 P=&l1.P/10
-    l l2 P=(&l1.P / 10)
-    l l2 P=cos(&l1.P / 10)  # Function arguments can also have whitespace.
+    l l2 P=l1.P/10
+    l l2 P=(l1.P / 10)
+    l l2 P=cos(l1.P / 10)  # Function arguments can also have whitespace.
 
     # NOT allowed:
-    # l l2 P=&l1.P / 10
+    # l l2 P=l1.P / 10
 
 Supported operators
 *******************
@@ -383,28 +370,28 @@ arguments separated by a comma::
 References
 **********
 
-Expressions in KatScript can make references to model parameters by prefixing the
-parameter's address with an ampersand (``&``). This allows the value of the target model
-parameter to be used inside expressions. Since expressions can themselves be the value
-of other model parameters, this lets model parameters be linked:
+Expressions in KatScript can make references to model parameters using their :ref:`path
+<syntax_paths>`. The value of the target model parameter will then be substituted
+whenever the expression is evaluated. Since model parameters can themselves be set to
+expressions, this lets model parameters be linked:
 
 .. code-block:: katscript
 
     m m1 0.99 0.01
-    m m2 R=&m1.R T=&m1.T  # m2's R and T parameters take their values from those of m1.
+    m m2 R=m1.R T=m1.T  # m2's R and T parameters take their values from those of m1.
 
 References can be included within larger expressions:
 
 .. code-block:: katscript
 
     l l1 P=1
-    l l2 P=2*&l1.P  # Set l2's power to twice that of l1.
+    l l2 P=2*l1.P  # Set l2's power to twice that of l1.
 
 References can also refer to other parameters within the same element:
 
 .. code-block:: katscript
 
-    m m1 R=1-&m1.T T=0.01  # Set R to ensure R + T = 1.
+    m m1 R=1-m1.T T=0.01  # Set R to ensure R + T = 1.
 
 Model parameter values containing references (either directly or via expressions) get
 updated on each step of simulations, allowing for a single axis sweep to update many
@@ -438,7 +425,7 @@ to be specified in quotes when used as element or function arguments:
 Arrays
 ======
 
-Some parameters, like the ``Rc`` parameter of a :kat:element:`mirror` or the
+Some parts of the syntax, like the ``Rc`` parameter of a :kat:element:`mirror` or the
 :kat:command:`modes` command, support arrays as inputs. Arrays in KatScript are defined
 using comma-delimited lists of values contained within square brackets:
 
@@ -451,7 +438,7 @@ Arrays can also contain expressions:
 .. code-block:: katscript
 
     m m1 R=1 T=0 Rc=[1, 1.1]
-    m m2 R=1 T=0 Rc=[&m1.Rcx, 1.2]
+    m m2 R=1 T=0 Rc=[m1.Rcx, 1.2]
 
 Arrays can also contain other arrays. This can be useful for defining the modes to
 simulate:
@@ -466,7 +453,7 @@ Generating KatScript from a model
 Once you've parsed a script into a model, you can continue to make changes using the
 :ref:`python_api`. If you wish to then regenerate KatScript for the updated model, you
 can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this does not
-(yet) preserve the original parse order.
+(yet) guarantee to preserve the original parse order.
 
 .. jupyter-execute::
 
@@ -479,9 +466,9 @@ can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this do
         """
         l l1 P=10
         s s1 l1.p1 m1.p1
-        m m1 R=0.995 T=1-&m1.R
+        m m1 R=0.995 T=1-m1.R
         s s2 m1.p2 m2.p1 L=10
-        m m2 R=0.9999 T=1-&m2.R
+        m m2 R=0.9999 T=1-m2.R
         pd pd1 m2.p1.i
         pd pd2 m2.p2.o
         """
