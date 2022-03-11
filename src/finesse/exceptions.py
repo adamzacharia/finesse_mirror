@@ -136,9 +136,9 @@ class ModelAttributeError(FinesseException):
             spell.word_frequency.load_words(dir(curr))
             candidates = spell.candidates(key)
             if key not in spell.candidates(key):
-                msg += (
-                    f"\n\nDid you mean: {', '.join([correct + _ for _ in candidates])}?"
-                )
+                # Ensure suggestions are sorted alphabetically.
+                suggestions = sorted([correct + option for option in candidates])
+                msg += f"\n\nDid you mean: {', '.join(suggestions)}?"
         super().__init__(msg)
 
 
