@@ -162,7 +162,7 @@ build/conda-osx/arm64/py38:
   before_script:
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
-    - pip3 install -f wheelhouse finesse
+    - pip3 install wheelhouse/finesse-*manylinux*.whl
   script:
     - pytest tests
   # artifacts:
@@ -201,7 +201,7 @@ test/conda-osx/x86_64/py38:
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
-    - pip install -f wheelhouse finesse
+    - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
     - mamba list --name finesse
@@ -226,7 +226,7 @@ test/conda-osx/arm64/py38:
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
-    - pip install -f wheelhouse finesse
+    - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
     - mamba list --name finesse
@@ -277,7 +277,7 @@ docs/html:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install -f wheelhouse finesse
+    - pip install wheelhouse/finesse-*manylinux*.whl
   script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
@@ -309,7 +309,7 @@ docs/pdf:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install -f wheelhouse finesse
+    - pip install wheelhouse/finesse-*manylinux*.whl
   script:
     - cd docs
     - make latexpdf
