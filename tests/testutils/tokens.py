@@ -1,3 +1,6 @@
+"""Shorthand functions to generate tokens of particular types."""
+
+
 from finesse.script.containers import (
     KatMetaToken,
     KatToken,

@@ -3,7 +3,7 @@
 import pytest
 from finesse.__main__ import config
 from finesse.config import config_instance
-from .util import sanitized_output
+from testutils.cli import sanitized_output
 
 
 @pytest.fixture

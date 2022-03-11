@@ -1,5 +1,5 @@
 import pytest
-from ..util import IMPLICITLINEEND, ENDMARKER, NAME
+from testutils.tokens import IMPLICITLINEEND, ENDMARKER, NAME
 
 
 @pytest.mark.parametrize(

@@ -3,7 +3,7 @@ information."""
 
 import pytest
 from finesse.script.exceptions import KatScriptError
-from .....util import escape_full
+from testutils.text import escape_full
 
 
 # Override default element to take two arguments.

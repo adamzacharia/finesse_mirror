@@ -1,18 +1,19 @@
-"""Kat file parser analysis (action tree) parsing fuzzing tests."""
+"""Element name tests."""
 
 from hypothesis import given, assume, settings
 from finesse.script import parse
-from ......util import dedent_multiline, kat_name
+from testutils.text import dedent_multiline
+from testutils.fuzzing import DEADLINE, kat_name
 
 
 @given(name=kat_name())
-@settings(deadline=1000)  # See #292.
+@settings(deadline=DEADLINE)
 def test_component_name_fuzzing(name):
     parse(f"mirror {name}")
 
 
 @given(name=kat_name())
-@settings(deadline=1000)  # See #292.
+@settings(deadline=DEADLINE)
 def test_analysis_name_fuzzing(name):
     assume(name != "m1")
     parse(

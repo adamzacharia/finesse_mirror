@@ -2,7 +2,7 @@
 
 from finesse.script import parse
 from finesse.analysis.actions import Xaxis, BeamTrace, ABCD
-from ....diff import assert_actions_equivalent
+from testutils.diff import assert_actions_equivalent
 
 
 def test_nested_analysis():
