@@ -1,7 +1,7 @@
 """CLI info command tests."""
 
 from finesse.__main__ import info
-from .util import sanitized_output
+from testutils.cli import sanitized_output
 
 
 def test_info(cli, input_file):

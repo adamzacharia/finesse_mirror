@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import TokenContainer, KatCoordinate, KatBounds, KatFile
-from ..util import NEWLINE, NAME, SPACE
+from testutils.tokens import NEWLINE, NAME, SPACE
 
 
 def bounds(a, b):

@@ -1,3 +1,5 @@
+"""Space tests."""
+
 import pytest
 import finesse
 import numpy as np

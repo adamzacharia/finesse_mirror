@@ -4,9 +4,10 @@ Note that expression arrays are tested in `test_expressions.py`.
 """
 
 import pytest
+from hypothesis import given, settings, note
 from finesse.script.containers import KatScript, KatElement, KatArray
 from finesse.script.exceptions import KatScriptError
-from ..util import (
+from testutils.tokens import (
     NAME,
     BOOLEAN,
     NUMBER,
@@ -17,8 +18,9 @@ from ..util import (
     LBRACKET,
     RBRACKET,
 )
-from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
-from .....util import escape_full
+from testutils.data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
+from testutils.text import escape_full, stringify_list
+from testutils.fuzzing import DEADLINE, recursive_arrays
 
 
 @pytest.mark.parametrize(
@@ -364,6 +366,14 @@ def test_array_boolean_values(parser, value, _a, _b):
         ],
         extra=[],
     )
+
+
+@given(expected=recursive_arrays(operations=True))
+@settings(deadline=DEADLINE)
+def test_array_fuzzing(fuzz_value_parse_compare, expected):
+    array = stringify_list(expected)
+    note(f"Array: {array}")
+    fuzz_value_parse_compare(array, expected)
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 import pytest
-from ..util import COMMENT, IMPLICITLINEEND, ENDMARKER
+from testutils.tokens import COMMENT, IMPLICITLINEEND, ENDMARKER
 
 
 @pytest.mark.parametrize(
@@ -7,15 +7,27 @@ from ..util import COMMENT, IMPLICITLINEEND, ENDMARKER
     (
         (
             "# comment",
-            [COMMENT(1, 1, "# comment"), IMPLICITLINEEND(1, 10), ENDMARKER(2),],
+            [
+                COMMENT(1, 1, "# comment"),
+                IMPLICITLINEEND(1, 10),
+                ENDMARKER(2),
+            ],
         ),
         (
             "### comment",
-            [COMMENT(1, 1, "### comment"), IMPLICITLINEEND(1, 12), ENDMARKER(2),],
+            [
+                COMMENT(1, 1, "### comment"),
+                IMPLICITLINEEND(1, 12),
+                ENDMARKER(2),
+            ],
         ),
         (
             "### comment ###",
-            [COMMENT(1, 1, "### comment ###"), IMPLICITLINEEND(1, 16), ENDMARKER(2),],
+            [
+                COMMENT(1, 1, "### comment ###"),
+                IMPLICITLINEEND(1, 16),
+                ENDMARKER(2),
+            ],
         ),
     ),
 )

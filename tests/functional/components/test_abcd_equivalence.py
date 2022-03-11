@@ -1,36 +1,17 @@
-"""Integration test cases for surfaces."""
+"""ABCD equality tests.
+
+Surfaces should have the same ABCD matrices for certain couplings.
+"""
 
 import pytest
 import numpy as np
 from finesse.components import Beamsplitter, Mirror
+from testutils.data import RADII_OF_CURVATURE_PAIRS
 
 
-@pytest.mark.parametrize(
-    "Rcx,Rcy",
-    (
-        (np.inf, np.inf),
-        (np.inf, -np.inf),
-        (-np.inf, np.inf),
-        (-np.inf, -np.inf),
-        (1, 1),
-        (1, -1),
-        (-1, 1),
-        (-1, -1),
-        (3.141, 6.282),
-        (3.141, -6.282),
-        (-3.141, 6.282),
-        (-3.141, -6.282),
-        (1e9, 1e-6),
-        (1e9, -1e-6),
-        (-1e9, 1e-6),
-        (-1e9, -1e-6),
-    ),
-)
-def test_mirror_matches_identical_beamsplitter(Rcx, Rcy):
-    """Test that the ABCD matrix of a mirror matches that of an identical beamsplitter.
-
-    Tests of :class:`Mirror` and :class:`Beamsplitter` ABCD matrices against various combinations
-    of their own ports are implemented in tests.unit.components.
+@pytest.mark.parametrize("Rcx,Rcy", RADII_OF_CURVATURE_PAIRS)
+def test_mirror_beamsplitter_abcd_matrices_match(Rcx, Rcy):
+    """Test that the ABCD matrices of each surface match those of the other surfaces.
 
     The sign of Rc matters when we test against port pairs on the opposite surface. See
     https://finesse.readthedocs.io/en/latest/api/components/mirror/generated/finesse.components.mirror.Mirror.ABCD.html#finesse.components.mirror.Mirror.ABCD.

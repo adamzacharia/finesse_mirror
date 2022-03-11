@@ -1,6 +1,6 @@
 import pytest
-from ..data import SI_PREFICES, INTEGERS, FLOATS, FLOATS_STD, IMAGINARIES
-from ..util import (
+from testutils.data import SI_PREFICES, INTEGERS, FLOATS, FLOATS_STD, IMAGINARIES
+from testutils.tokens import (
     NAME,
     NUMBER,
     MINUS,

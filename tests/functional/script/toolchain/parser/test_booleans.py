@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement
-from ..util import NAME, BOOLEAN, SPACE
-from ..data import BOOLEANS
+from testutils.tokens import NAME, BOOLEAN, SPACE
+from testutils.data import BOOLEANS
 
 
 @pytest.mark.parametrize("value,_a,_b", BOOLEANS)

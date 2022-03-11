@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.graph import KatNodeType, KatEdgeType
-from ..util import (
+from testutils.tokens import (
     NAME,
     NUMBER,
     EQUALS,
@@ -135,7 +135,10 @@ def test_expression_function(unfiller, graph, function, arguments, extra, expect
     "arguments,extra,expected",
     (
         pytest.param(
-            [NUMBER(1, 2, "1")], [LPAREN(1, 1), RPAREN(1, 3)], "(1)", id="(1)",
+            [NUMBER(1, 2, "1")],
+            [LPAREN(1, 1), RPAREN(1, 3)],
+            "(1)",
+            id="(1)",
         ),
     ),
 )
@@ -154,7 +157,10 @@ def test_grouped_expression(unfiller, graph, arguments, extra, expected):
     "arguments,extra,expected",
     (
         pytest.param(
-            [NUMBER(1, 2, "1")], [LBRACKET(1, 1), RBRACKET(1, 3)], "[1]", id="[1]",
+            [NUMBER(1, 2, "1")],
+            [LBRACKET(1, 1), RBRACKET(1, 3)],
+            "[1]",
+            id="[1]",
         ),
         pytest.param(
             [NUMBER(1, 2, "1"), NUMBER(1, 5, "2")],

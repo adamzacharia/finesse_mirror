@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement, KatKwarg
-from ..util import SPACE, NAME, NUMBER, EQUALS
+from testutils.tokens import SPACE, NAME, NUMBER, EQUALS
 
 
 @pytest.mark.parametrize(

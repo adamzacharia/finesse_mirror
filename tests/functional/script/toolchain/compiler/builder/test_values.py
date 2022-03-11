@@ -10,7 +10,7 @@ import pytest
 import numpy as np
 from finesse.parameter import float_parameter
 from finesse.symbols import Constant
-from ......util import dedent_multiline
+from testutils.text import dedent_multiline
 
 
 # Override default element to take one model parameter argument.

@@ -5,7 +5,7 @@ from finesse.script.adapter import (
     SignatureAttributeParameterMixin,
     CommandDump,
 )
-from .....util import dedent_multiline
+from testutils.text import dedent_multiline
 
 
 @pytest.fixture

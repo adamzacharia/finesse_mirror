@@ -1,7 +1,11 @@
 """Test cases for selecting modes to include in a model."""
 
 import pytest
+from hypothesis import given, assume
+from hypothesis.strategies import one_of, composite, integers, complex_numbers, floats
 import numpy as np
+from finesse import Model
+
 
 HGs_order_2 = [[0, 0], [0, 1], [2, 0], [1, 0], [0, 2], [1, 1]]
 HGs_order_1 = [[0, 0], [0, 1], [1, 0]]
@@ -194,3 +198,27 @@ def test_warns_when_enabling(caplog):
         """
         )
         assert "enabled with only HG00" not in caplog.text
+
+
+@composite
+def non_whole_floats(draw):
+    value = draw(floats())
+    if value.is_integer():
+        assume(False)
+    return value
+
+
+@given(maxtem=integers(max_value=-1))
+def test_negative_integer_maxtem_is_invalid(maxtem):
+    """Test that maxtem cannot be negative integer."""
+    model = Model()  # Hypothesis can't use the fixture.
+    with pytest.raises(ValueError):
+        model.modes(maxtem=maxtem)
+
+
+@given(maxtem=one_of(non_whole_floats(), complex_numbers()))
+def test_non_integer_maxtem_is_invalid_fuzzing(maxtem):
+    """Test that maxtem cannot be non-integer."""
+    model = Model()  # Hypothesis can't use the fixture.
+    with pytest.raises((ValueError, TypeError)):
+        model.modes(maxtem=maxtem)
