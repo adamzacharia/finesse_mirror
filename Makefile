@@ -57,34 +57,33 @@ lint:
 install-pep517:
 	python -m pip install .
 
-# Install Finesse as a local package (within a conda environment that already provides
-# all of the required dependencies).
+# Install Finesse as a local package (within conda environment, which provides all of the
+# required dependencies).
 install-conda:
-	python -m pip install --no-build-isolation --no-deps .
+	python -m pip install . --no-build-isolation --no-deps
 
-# Use this to compile and install Finesse into the current environment.
+# See https://git.ligo.org/finesse/finesse3/-/issues/438
+# See https://git.ligo.org/finesse/finesse3/-/issues/463
+# Use this to compile and install finesse into the current environment in a development mode
+develop-windows:
+	$(BUILD_CMD)
+	python setup.py develop
+
+# Use this to compile and install finesse into the current environment
 install-windows:
 	$(BUILD_CMD)
 	python setup.py install --no-compile
 
 # Install/reinstall Finesse as a local editable package.
 develop-pep517:
-	# Building using the PEP 517 build backend. Build dependencies must be already
+	# Build using the PEP 517 build backend. Build dependencies must be already
 	# available on the current system (system build dependencies, e.g. SuiteSparse) or
 	# installable by pip via PyPI (Python build dependencies, e.g. Cython).
-	python -m pip install --no-build-isolation -e .[test,docs,lint,inplacebuild]
+	python -m pip install -e .[test,docs,lint,inplacebuild]
 
 # Install/reinstall Finesse as a local editable package (within conda environment).
 develop-conda:
-	# Updating the current conda environment (assume we're not on Windows).
+	# Update the current conda environment (assume we're not on Windows).
 	conda env update -f environment.yml
-	# Building in-tree, using dependencies provided by the conda environment.
-	python -m pip install --no-build-isolation --no-deps -e .
-
-# See https://git.ligo.org/finesse/finesse3/-/issues/438
-# See https://git.ligo.org/finesse/finesse3/-/issues/463
-# Use this to compile and install Finesse into the current environment in development
-# mode.
-develop-windows:
-	$(BUILD_CMD)
-	python setup.py develop
+	# Build in-tree, using dependencies provided by the conda environment.
+	python -m pip install -e . --no-build-isolation --no-deps
