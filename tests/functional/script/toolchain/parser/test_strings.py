@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement
-from ..util import NAME, STRING, SPACE
-from ..data import STRINGS
+from testutils.tokens import NAME, STRING, SPACE
+from testutils.data import STRINGS
 
 
 @pytest.mark.parametrize("string,_a,_b", STRINGS)

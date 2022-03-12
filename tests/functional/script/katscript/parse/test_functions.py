@@ -1,7 +1,7 @@
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from .....util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 
 
 @pytest.mark.parametrize(

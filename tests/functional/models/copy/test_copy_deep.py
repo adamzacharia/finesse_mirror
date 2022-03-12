@@ -3,7 +3,7 @@
 import copy
 import numpy as np
 import pytest
-from ....util import (
+from testutils.diff import (
     assert_cavities_equivalent,
     assert_gauss_commands_equivalent,
     assert_model_elements_equivalent,

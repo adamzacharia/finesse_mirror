@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.compiler import KatCompiler
-from ....diff import assert_graph_matches_def
+from testutils.diff import assert_graph_matches_def
 
 
 @pytest.fixture

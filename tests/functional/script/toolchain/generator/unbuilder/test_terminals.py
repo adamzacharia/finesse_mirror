@@ -1,5 +1,5 @@
 import pytest
-from ...data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES
+from testutils.data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES
 
 
 # Override default element to take one argument.

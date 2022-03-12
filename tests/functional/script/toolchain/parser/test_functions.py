@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.containers import KatScript, KatFunction, KatKwarg
-from .....util import dedent_multiline
-from ..util import (
+from testutils.text import dedent_multiline
+from testutils.tokens import (
     SPACE,
     COMMA,
     NEWLINE,
@@ -115,8 +115,14 @@ from ..util import (
             "fake_function(1,)",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), COMMA(1, 16), RPAREN(1, 17),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    RPAREN(1, 17),
+                ],
             ),
             id="single-line-trailing-comma-arg-nospace",
         ),
@@ -124,8 +130,15 @@ from ..util import (
             "fake_function(1 ,)",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), SPACE(1, 16), COMMA(1, 17), RPAREN(1, 18),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 16),
+                    COMMA(1, 17),
+                    RPAREN(1, 18),
+                ],
             ),
             id="single-line-trailing-comma-arg-prespace",
         ),
@@ -133,8 +146,15 @@ from ..util import (
             "fake_function(1, )",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), COMMA(1, 16), SPACE(1, 17), RPAREN(1, 18),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    SPACE(1, 17),
+                    RPAREN(1, 18),
+                ],
             ),
             id="single-line-trailing-comma-arg-postspace",
         ),
@@ -142,7 +162,9 @@ from ..util import (
             "fake_function(1 , )",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
                 extra=[
                     LPAREN(1, 14),
                     SPACE(1, 16),
@@ -164,7 +186,11 @@ from ..util import (
                         extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), COMMA(1, 18), RPAREN(1, 19),],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 18),
+                    RPAREN(1, 19),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-nospace",
         ),
@@ -179,7 +205,12 @@ from ..util import (
                         extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), SPACE(1, 18), COMMA(1, 19), RPAREN(1, 20),],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 18),
+                    COMMA(1, 19),
+                    RPAREN(1, 20),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-prespace",
         ),
@@ -194,7 +225,12 @@ from ..util import (
                         extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), COMMA(1, 18), SPACE(1, 19), RPAREN(1, 20),],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 18),
+                    SPACE(1, 19),
+                    RPAREN(1, 20),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-postspace",
         ),
@@ -419,7 +455,10 @@ def test_empty_arguments(parser, script, function):
                 arguments=[
                     KatFunction(
                         directive=NAME(2, 5, "nested1"),
-                        arguments=[NUMBER(3, 9, "1"), NUMBER(3, 12, "2"),],
+                        arguments=[
+                            NUMBER(3, 9, "1"),
+                            NUMBER(3, 12, "2"),
+                        ],
                         extra=[
                             LPAREN(2, 12),
                             NEWLINE(2, 13),
@@ -433,7 +472,10 @@ def test_empty_arguments(parser, script, function):
                     ),
                     KatFunction(
                         directive=NAME(5, 5, "nested2"),
-                        arguments=[NUMBER(6, 9, "3"), NUMBER(6, 12, "4"),],
+                        arguments=[
+                            NUMBER(6, 9, "3"),
+                            NUMBER(6, 12, "4"),
+                        ],
                         extra=[
                             LPAREN(5, 12),
                             NEWLINE(5, 13),

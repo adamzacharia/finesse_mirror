@@ -1,5 +1,5 @@
 import pytest
-from ......util import dedent_multiline
+from testutils.text import dedent_multiline
 
 
 # Override default command to take two optional arguments.

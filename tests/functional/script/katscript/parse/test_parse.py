@@ -1,9 +1,11 @@
 """Parse function tests."""
 
 import pytest
+from hypothesis import given, settings
 from finesse.script import parse, parse_file
-from .....util import dedent_multiline
-from ....diff import assert_models_equivalent
+from testutils.text import dedent_multiline
+from testutils.diff import assert_models_equivalent
+from testutils.fuzzing import DEADLINE, kat_script_line
 
 
 @pytest.fixture
@@ -48,3 +50,9 @@ def test_parse_function_is_same_as_model_parse_method(
 def test_parse_is_same_as_parse_file(tmp_path, model_via_string, model_via_file):
     """Test that parsing a string with kat script is the same as via a file."""
     assert_models_equivalent(model_via_string, model_via_file)
+
+
+@given(line=kat_script_line())
+@settings(deadline=DEADLINE)
+def test_script_line_fuzzing(line):
+    parse(line)

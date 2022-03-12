@@ -1,7 +1,7 @@
 import pytest
 from finesse.env import show_tracebacks
 from finesse.exceptions import FinesseException
-from ..util import escape_full
+from testutils.text import escape_full
 
 
 @pytest.fixture

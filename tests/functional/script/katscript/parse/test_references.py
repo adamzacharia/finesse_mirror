@@ -4,7 +4,7 @@ import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
 from finesse.symbols import Constant
-from .....util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -107,10 +107,11 @@ def test_default_reference():
             "l l1 P=&l2.P",
             (
                 "\nline 1: model has no attribute 'l2.P'\n"
+                "\nDid you mean: f0?\n"
                 "-->1: l l1 P=&l2.P\n"
                 "             ^^^^^"
             ),
-            id="ref-to-non-existent-element",
+            id="ref-to-non-existent-element-1",
         ),
         pytest.param(
             "l l1 P=&l2.P.",
@@ -119,7 +120,7 @@ def test_default_reference():
                 "-->1: l l1 P=&l2.P.\n"
                 "             ^^^^^^"
             ),
-            id="ref-to-non-existent-element",
+            id="ref-to-non-existent-element-2",
         ),
         pytest.param(
             "l l1 P=&l1.P",
@@ -134,6 +135,7 @@ def test_default_reference():
             "l l1 P=&l1.A",
             (
                 "\nline 1: model has no attribute 'l1.A'\n"
+                "\nDid you mean: l1.P, l1.f?\n"
                 "-->1: l l1 P=&l1.A\n"
                 "             ^^^^^"
             ),
@@ -149,6 +151,7 @@ def test_default_reference():
             ),
             (
                 "\nline 2: model has no attribute 'g1.zz'\n"
+                "\nDid you mean: g1.zx, g1.zy?\n"
                 "   1: l l1\n"
                 "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=&g1.zz\n"
                 "                                                   ^^^^^^"
@@ -157,7 +160,6 @@ def test_default_reference():
         ),
     ),
 )
-@pytest.mark.xfail(reason="did you mean screws up this text based error comparison")
 def test_invalid_reference(script, error):
     with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(script)

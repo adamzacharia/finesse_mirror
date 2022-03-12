@@ -1,13 +1,13 @@
 """CLI run command tests."""
 
-from tempfile import NamedTemporaryFile
 from finesse.__main__ import run
 from finesse.script import parse_file
-from .util import sanitized_output
+from testutils.cli import sanitized_output
 
 
 def test_run_same_as_python_api(isolated_cli, input_file):
-    """Test that running kat script via CLI same as calling :meth:`finesse.script.parse_file`."""
+    """Test that running kat script via CLI same as calling
+    :meth:`finesse.script.parse_file`."""
     cli_result = isolated_cli.invoke(run, [input_file, "--no-plot"])
 
     api_model = parse_file(input_file)
