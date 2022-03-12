@@ -1560,7 +1560,7 @@ class Plotter:
 
 
 def rescale_axes_SI_units(
-    *, xaxis=None, fmt_xaxis="{}", yaxis=None, fmt_yaxis="{}", ax=None
+    *, xaxis=None, fmt_xaxis="{:g}", yaxis=None, fmt_yaxis="{:g}", ax=None
 ):
     """Rescales either the x or y axes on a matplotlib axis object by some SI scale
     factor. This works by just changing the major tick labels rather than rescaling any
