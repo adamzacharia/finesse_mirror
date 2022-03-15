@@ -55,11 +55,17 @@ def _first_instruction_token(node_data):
     This is usually `node_data["token"]` but for e.g. grouped expressions it is the
     first "(" in `node_data["extra_tokens"]`.
     """
+    token_fields = ("token", "name_token", "operator")
+    token_list_fields = ("operators", "extra_tokens")
+
     tokens = []
-    if token := node_data.get("token"):
-        tokens.append(token)
-    if extras := node_data.get("extra_tokens"):
-        tokens.extend(extras)
+
+    for field in token_fields:
+        if token := node_data.get(field):
+            tokens.append(token)
+    for field in token_list_fields:
+        tokens.extend(node_data.get(field, []))
+
     return next(iter(scriptsorted(tokens)))
 
 
