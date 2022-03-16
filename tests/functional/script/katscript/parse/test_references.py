@@ -107,7 +107,7 @@ def test_default_reference():
             "l l1 P=&l2.P",
             (
                 "\nline 1: model has no attribute 'l2.P'\n"
-                "\nDid you mean: f0?\n"
+                "\nDid you mean: f0, k0?\n"
                 "-->1: l l1 P=&l2.P\n"
                 "             ^^^^^"
             ),
