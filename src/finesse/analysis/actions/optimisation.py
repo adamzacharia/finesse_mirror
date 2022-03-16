@@ -89,6 +89,11 @@ class Optimize(Action):
     name : str, optional
         The name of this action, defaults to 'maximize'.
 
+    update_maps : bool, optional
+        If you are changing some parameter or variable that a `Map` depends on
+        then setting this flag to `True` will recompute the `Map` data for each 
+        iteration of the optimiser.
+
     **kwargs
         Optional parameters passed to the Scipy optimisation routine as the
         `options` input. See Scipy method documentation to determine what is available.

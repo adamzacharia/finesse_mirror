@@ -626,7 +626,6 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws):
     array used for integrations. This will call any map callable
     methods set.
     """
-
     cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
     # use average spot size
