@@ -512,12 +512,14 @@ cdef class ElementWorkspace:
 
         for i in range(self.num_changing_parameters):
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                if cy_expr_init(
-                    self.chprm_expr[i],
-                    (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
-                ) == -1:
-                    return -1
-
+                try:
+                    if cy_expr_init(
+                        self.chprm_expr[i],
+                        (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
+                    ) == -1:
+                        return -1
+                except:
+                    raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={<Parameter>self.chprm[i]}")
         return 0
 
     cpdef update_parameter_values(self):
