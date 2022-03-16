@@ -13,7 +13,7 @@ from .parameter cimport (
     GeometricParameter,
 )
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
-
+from .symbols import Symbol
 
 LOGGER = logging.getLogger(__name__)
 
@@ -513,11 +513,14 @@ cdef class ElementWorkspace:
         for i in range(self.num_changing_parameters):
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                 try:
-                    if cy_expr_init(
-                        self.chprm_expr[i],
-                        (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
-                    ) == -1:
-                        return -1
+                    # occasionally expressions simplify and become a constant
+                    # so need to check
+                    expr = (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
+                    if isinstance(expr, Symbol):
+                        if cy_expr_init(
+                            self.chprm_expr[i], expr
+                        ) == -1:
+                            return -1
                 except:
                     raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={<Parameter>self.chprm[i]}")
         return 0
