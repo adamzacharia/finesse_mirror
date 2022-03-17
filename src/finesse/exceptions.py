@@ -234,3 +234,8 @@ class ContextualTypeError(ContextualArgumentError):
             problem = ""
 
         return f"{self.param}: invalid type{problem}"
+
+
+class NoLinearEquations(FinesseException):
+    """Thrown when a simulation has no linear equations to solve"""
+    pass

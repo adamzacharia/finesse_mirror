@@ -590,11 +590,20 @@ class Model:
     @property
     def f0(self):
         """The default frequency to use for the model. This is determinde by the value
-        of lambda0.
+        of `lambda0`.
 
         :getter: Returns frequency in Hertz
         """
         return self._settings.f0
+
+    @property
+    def k0(self):
+        """The default wavenumber used for the model. This is determinde by the value
+        of `lambda0`.
+
+        :getter: Returns frequency in Hertz
+        """
+        return self._settings.k0
 
     @property
     def is_modal(self):

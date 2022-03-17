@@ -106,6 +106,7 @@ class Optimize(Action):
         verbose=False,
         method="nelder-mead",
         opfunc=None,
+        update_maps=False,
         name="optimize",
         **kwargs,
     ):
@@ -134,6 +135,7 @@ class Optimize(Action):
         self.kwargs = kwargs
         self.verbose = verbose
         self.method = method
+        self.update_maps = update_maps
         self.opfunc = opfunc
 
     @property
@@ -195,6 +197,8 @@ class Optimize(Action):
                     p.value = a
                 # Determine what the detector workspace needs to calculate
                 # an output.
+                if self.update_maps:
+                    state.sim.update_map_data()
                 if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
                     state.sim.run_carrier()
                 if dws.needs_signal or dws.needs_noise:
