@@ -281,7 +281,7 @@ class KatCompiler:
     @_item_node_attributes.register(KatKwarg)
     def _(self, kwarg, path):
         return self._fill(
-            kwarg.value, path, key_token=kwarg.key, extra_tokens=kwarg.extra
+            kwarg.value, path, key_token=kwarg.key, equals_token=kwarg.equals
         )
 
     @_item_node_attributes.register(KatElement)

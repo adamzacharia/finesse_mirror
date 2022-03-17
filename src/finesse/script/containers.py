@@ -601,7 +601,7 @@ class ExtraTokenContainer(TokenContainer, metaclass=abc.ABCMeta):
 
     @property
     def tokens(self):
-        return super().tokens + self.extra
+        return [*super().tokens, *self.extra]
 
 
 @dataclass(eq=True)
@@ -627,7 +627,7 @@ class KatScriptItem(TokenContainer, metaclass=abc.ABCMeta):
 
     @property
     def tokens(self):
-        return super().tokens + [self.directive]
+        return [self.directive, *super().tokens]
 
     @abc.abstractmethod
     def missing_argument_meta_token(self):
@@ -647,7 +647,7 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
     @property
     def tokens(self):
-        return super().tokens + [self.name]
+        return [self.name, *super().tokens]
 
     @property
     def node_name(self):
@@ -708,32 +708,19 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
 
 @dataclass(eq=True)
-class KatKwarg(ExtraTokenContainer, TokenContainer):
+class KatKwarg(TokenContainer):
     """Represents a kat argument containing a key, value and '='."""
 
     key: KatToken
+    equals: KatToken
     value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
 
     @property
     def tokens(self):
-        tokens = super().tokens
-        if self.key:
-            tokens.append(self.key)
-        tokens.extend(self.value.tokens)
-        return tokens
-
-    @property
-    def is_positional(self):
-        return self.key is None
-
-    @property
-    def is_keyword(self):
-        return self.key is not None
+        return [self.key, self.equals, *self.value.tokens]
 
     def __str__(self):
-        if self.is_keyword:
-            return f"{self.key}={self.value}"
-        return f"{self.value}"
+        return f"{self.key}={self.value}"
 
 
 @dataclass(eq=True)
@@ -768,7 +755,7 @@ class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
 
     @property
     def tokens(self):
-        return super().tokens + self.operators
+        return [*super().tokens, *self.operators]
 
     def __str__(self):
         if self.unary:
