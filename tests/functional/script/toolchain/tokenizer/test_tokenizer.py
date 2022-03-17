@@ -1,8 +1,8 @@
 """Tests for the tokenizer without any normalization."""
 
 import pytest
-from .....util import dedent_multiline
-from ..util import (
+from testutils.text import dedent_multiline
+from testutils.tokens import (
     NAME,
     NUMBER,
     STRING,
@@ -54,8 +54,22 @@ def test_explicit_newline(tokenizer):
                 ENDMARKER(2),
             ],
         ),
-        ("true", [BOOLEAN(1, 1, "true"), IMPLICITLINEEND(1, 5), ENDMARKER(2),]),
-        ("false", [BOOLEAN(1, 1, "false"), IMPLICITLINEEND(1, 6), ENDMARKER(2),]),
+        (
+            "true",
+            [
+                BOOLEAN(1, 1, "true"),
+                IMPLICITLINEEND(1, 5),
+                ENDMARKER(2),
+            ],
+        ),
+        (
+            "false",
+            [
+                BOOLEAN(1, 1, "false"),
+                IMPLICITLINEEND(1, 6),
+                ENDMARKER(2),
+            ],
+        ),
         (
             "a = ''",
             [
@@ -92,8 +106,22 @@ def test_explicit_newline(tokenizer):
                 ENDMARKER(2),
             ],
         ),
-        ("'\"'", [STRING(1, 1, "'\"'"), IMPLICITLINEEND(1, 4), ENDMARKER(2),]),
-        ('"\'"', [STRING(1, 1, '"\'"'), IMPLICITLINEEND(1, 4), ENDMARKER(2),]),
+        (
+            "'\"'",
+            [
+                STRING(1, 1, "'\"'"),
+                IMPLICITLINEEND(1, 4),
+                ENDMARKER(2),
+            ],
+        ),
+        (
+            '"\'"',
+            [
+                STRING(1, 1, '"\'"'),
+                IMPLICITLINEEND(1, 4),
+                ENDMARKER(2),
+            ],
+        ),
         (
             # This is a weird one: "shrink" should be interpreted as an ID.
             '"doesn\'t "shrink", does it"',

@@ -7,7 +7,7 @@ does not build elements into the model in that order.
 """
 
 import pytest
-from ....diff import assert_graph_matches_def
+from testutils.diff import assert_graph_matches_def
 
 
 # Override default element to take two arguments.

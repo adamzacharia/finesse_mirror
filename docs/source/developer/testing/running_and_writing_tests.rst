@@ -7,27 +7,23 @@ Running and writing tests
 
 **Source code:** :source:`tests </tests>`
 
-|Finesse| contains a large suite of tests. These are run automatically when changes are
-made to the code and pushed to the git repository, but can also be run manually with
-`pytest`.
-
-.. note::
-
-    In the examples below, it is assumed that the ``pytest`` command is being run from
-    the root |Finesse| repository directory.
+|Finesse| contains a large suite of tests configured to use `Pytest
+<https://docs.pytest.org/>`__. These are run automatically when changes are made to the
+code and pushed to the git repository, but can also be run manually with the console
+command ``pytest``. Pytest is installed automatically as part of the :ref:`development
+dependencies <dev_get_started>` for |Finesse|.
 
 Pytest
 ******
 
-`Pytest <https://docs.pytest.org/>`__ is a framework for writing tests and provides a
-number of useful features over the standard library's ``unittest``. Pytest strongly
-encourages the use of "`fixtures <https://docs.pytest.org/en/latest/fixture.html>`__"
-with tests, which are functions which set up test resources to be provided to tests
-themselves. Fixtures are often used in |Finesse| testing to set up models, which
-individual test functions then check. For more information, refer to the `Pytest
-documentation <https://docs.pytest.org/en/latest/contents.html>`__.
+Pytest is a framework for writing tests and provides a number of useful features over
+the standard library's ``unittest``. Pytest strongly encourages the use of "`fixtures
+<https://docs.pytest.org/en/latest/fixture.html>`__" with tests, which are functions
+which set up test resources to be provided to tests themselves. Fixtures are often used
+in |Finesse| testing to set up models, which individual test functions then check.
 
-Pytest is installed as part of the development dependencies for |Finesse|.
+Refer to the `pytest documentation <https://docs.pytest.org/en/latest/contents.html>`__
+for more information.
 
 Running the tests provided with Finesse
 ***************************************
@@ -46,39 +42,40 @@ tests, simply run Pytest (you must have installed |Finesse| in :ref:`developer m
     the :source:`tests </tests>` directory by default.
 
 Pytest's CLI can run individual or combinations of tests by specifying specific
-subdirectories, modules or even particular functions. For instance, `functional tests
-<Functional tests_>`_ can be run with ``pytest tests/functional``. Individual test
-functions inside a module can be run by adding two colons and the name of the function
-after the path to the module, e.g. ``pytest tests/test_thing.py::test_thing``.
-
-Run ``pytest -h`` for more details.
+subdirectories, modules or even particular functions with particular inputs (see
+:ref:`test_ids`).
 
 Displaying output and logs during tests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Output from ``print`` statements is normally ignored by pytest, however it can be forced
-to collect and display this output by passing the ``-s`` flag. Logs are also switched
-off by default, but passing the ``--log-level`` argument with the relevant log level
-(e.g. ``--log-level=debug``) switches this on.
+Output from ``print`` statements is normally ignored by pytest unless a particular test
+fails. It can be forced to collect and display this output as it occurs by passing the
+``-s`` flag.
+
+Log display is ignored for all tests, even those that fail, unless the ``--log-level``
+argument to the ``pytest`` command is set to the desired log level (e.g.
+``--log-level=debug``). As with standard output, though, this only displays log messages
+for tests that fail. To display live log messages, set ``--log-cli-level`` instead.
 
 Types of test
 *************
 
-There are two broad categories of test in the test directory: functional and validation.
-These are described in the following sections.
+|Finesse| shuns the traditional labelling of tests as "unit" or "integration" tests.
+Instead there are two broad categories of test in the |Finesse| test directory:
+*functional* and *validation*. These are described in the following sections.
 
 Functional tests
 ~~~~~~~~~~~~~~~~
 
-These tests check the behaviour of individual parts of the code, such as functions,
-classes and modules. They do not check the physical predictions of |Finesse|, just that
-the building blocks are doing what they are supposed to do.
+These tests check the behaviour of individual parts of the |Finesse| code, such as
+functions, classes and modules. They do not check the physical predictions of |Finesse|,
+just that the building blocks are doing what they are supposed to do.
 
 Functional tests may check the behaviour of atomic pieces of of code like functions,
 methods, classes, etc. (usually called *unit* tests) or check behaviour of multiple
 units together (usually called *integration* tests). These types of test sometimes use
-*mock* objects to mimic the behaviour of context-dependent parts of the system in which
-the code runs, such as the network, user input, or databases.
+:ref:`mock objects <test_mocks>` to mimic the behaviour of context-dependent parts of
+the system in which the code runs, such as the network, user input, or databases.
 
 Validation tests
 ~~~~~~~~~~~~~~~~
@@ -89,9 +86,8 @@ to e.g. compare scripts using |Finesse| to analytical models, or to compare the 
 of two separate |Finesse| scripts, or to other simulation tools.
 
 The validation test directory also contains IPython notebooks. These define more complex
-validation tests which check behaviour against analytical models. Every notebook in the
-validation directory is executed on a per commit bases by BrumSoftTest. See
-``000_example_validation_notebook.ipynb`` for an example.
+validation tests which check behaviour against analytical models, and can be run
+manually to verify expected behaviour.
 
 Writing tests
 *************
@@ -107,9 +103,9 @@ Fixtures
 A powerful feature of Pytest is so-called `fixtures` which allow you to define reusable
 code to test in test functions. Fixtures are by default generated for every test input,
 but can also be scoped for whole modules or packages if they are expensive to run.
-Fixtures can be inherited too, allowing fixtures to build upon other fixtures. See the
-`Pytest documentation <https://docs.pytest.org/en/latest/explanation/fixtures.html>`__
-for more information.
+Fixtures can be inherited too, allowing fixtures to build upon other fixtures.
+
+.. _test_mocks:
 
 Mock objects
 ~~~~~~~~~~~~
@@ -135,8 +131,35 @@ Furthermore, when you define multiple parametrize decorators, Pytest automatical
 computes and runs all possible combinations of inputs, allowing you to concisely define
 dozens or hundreds of inputs.
 
+.. _hypothesis_testing:
+
+Property-based testing
+~~~~~~~~~~~~~~~~~~~~~~
+
+Sometimes it's useful not to hard-code specific inputs for tests, but to define what
+*types* of input the test should allow, and let some external code generate the inputs.
+The external code can then generate example inputs, run the test, and try to find edge
+cases that fail. This is called property-based testing or "fuzzing", and |Finesse| uses
+the Hypothesis library to provide this functionality.
+
+Hypothesis provides a set of standard inputs such as integers, floats, lists, etc., and
+the ability to define custom types. A set of custom types for |Finesse| tests can be
+found in :source:`/tests/testutils/fuzzing.py`.
+
+Hypothesis will run for a fixed time per test before giving up. The default is set low
+enough such that running the whole test suite does not take too long, but to increase
+the time (and thus the number of inputs hypothesis tests), specify the
+``--hypothesis-max-examples`` argument to ``pytest``.
+
+.. _test_ids:
+
 Test IDs
 ~~~~~~~~
+
+.. seealso::
+
+    The `Selecting tests based on their node ID <https://docs.pytest.org/en/6.2.x/example/markers.html#selecting-tests-based-on-their-node-id>`__
+    section of the Pytest documumentation
 
 Particular tests can be run using the pytest CLI:
 
@@ -172,3 +195,21 @@ fails, and can be referred to to run only that particular test:
 .. code-block:: bash
 
     $ pytest /path/to/test.py::test_function[a-and-b]
+
+Test markers
+~~~~~~~~~~~~
+
+Tests of a particular category can be given "markers", which allows them to be included
+or excluded from a particular test suite. Some tests, such as those that use
+:ref:`hypothesis <hypothesis_testing>`, are automatically marked.
+
+Available markers can be listed with ``pytest --markers``
+
+Tests with a particular marker can be run or *not* run using e.g.:
+
+.. code-block:: console
+
+    # Run hypothesis tests.
+    $ pytest -m hypothesis
+    # Don't run hypothesis tests (run everything else).
+    $ pytest -m "not hypothesis"

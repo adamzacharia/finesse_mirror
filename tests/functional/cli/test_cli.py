@@ -1,7 +1,7 @@
 """CLI base group tests."""
 
 from finesse.__main__ import cli as finesse_cli
-from .util import sanitized_output
+from testutils.cli import sanitized_output
 
 
 def test_banner(cli):

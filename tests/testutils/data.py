@@ -1,32 +1,90 @@
-from ..util import (
-    BINARY_OPERATORS as _BINOP,
-    CONSTANTS as _CONSTANTS,
-    EXPRESSION_FUNCTIONS as _FUNCTIONS,
+"""Data for use in tests.
+
+Most data contains tuples with 3 values: the input (parsed) string, the output
+(generated) string and the Python representation. This allows the same data to be used
+for both parser and generator tests.
+"""
+
+from itertools import combinations
+import numpy as np
+from . import BINARY_OPERATORS, CONSTANTS, EXPRESSION_FUNCTIONS
+
+
+# Some macros for internal use.
+_ADD = BINARY_OPERATORS["+"]
+_SUB = BINARY_OPERATORS["-"]
+_MUL = BINARY_OPERATORS["*"]
+_DIV = BINARY_OPERATORS["/"]
+_FLOORDIV = BINARY_OPERATORS["//"]
+_POW = BINARY_OPERATORS["**"]
+_POS = EXPRESSION_FUNCTIONS["pos"]
+_NEG = EXPRESSION_FUNCTIONS["neg"]
+_ABS = EXPRESSION_FUNCTIONS["abs"]
+_COS = EXPRESSION_FUNCTIONS["cos"]
+_SIN = EXPRESSION_FUNCTIONS["sin"]
+_TAN = EXPRESSION_FUNCTIONS["tan"]
+_ACOS = EXPRESSION_FUNCTIONS["arccos"]
+_ASIN = EXPRESSION_FUNCTIONS["arcsin"]
+_ATAN2 = EXPRESSION_FUNCTIONS["arctan2"]
+_EXP = EXPRESSION_FUNCTIONS["exp"]
+_SQRT = EXPRESSION_FUNCTIONS["sqrt"]
+_PI = CONSTANTS["pi"]
+
+
+SI_PREFICES = {
+    # Taken from lexer NUMBER tokeniser.
+    "p": -12,
+    "n": -9,
+    "u": -6,
+    "m": -3,
+    "k": 3,
+    "M": 6,
+    "G": 9,
+    "T": 12,
+}
+
+
+NONE = (("none", "none", None),)
+
+
+BOOLEANS = (
+    ("false", "false", False),
+    ("true", "true", True),
 )
 
 
-# Some macros.
-_ADD = _BINOP["+"]
-_SUB = _BINOP["-"]
-_MUL = _BINOP["*"]
-_DIV = _BINOP["/"]
-_FLOORDIV = _BINOP["//"]
-_POW = _BINOP["**"]
-_POS = _FUNCTIONS["pos"]
-_NEG = _FUNCTIONS["neg"]
-_ABS = _FUNCTIONS["abs"]
-_COS = _FUNCTIONS["cos"]
-_SIN = _FUNCTIONS["sin"]
-_TAN = _FUNCTIONS["tan"]
-_ACOS = _FUNCTIONS["arccos"]
-_ASIN = _FUNCTIONS["arcsin"]
-_ATAN2 = _FUNCTIONS["arctan2"]
-_EXP = _FUNCTIONS["exp"]
-_SQRT = _FUNCTIONS["sqrt"]
-_PI = _CONSTANTS["pi"]
+STRINGS = (
+    # Single quotes.
+    (r"'my string'", "'my string'", "my string"),
+    (r"' my string'", "' my string'", " my string"),
+    (r"'  my   string  '", "'  my   string  '", "  my   string  "),
+    (r"'\"my string'", "'\"my string'", '"my string'),
+    (r"'\"\"my \'string'", r"""'""my \'string'""", '""my \'string'),
+    # Double quotes.
+    (r'"my string"', "'my string'", "my string"),
+    (r'" my string"', "' my string'", " my string"),
+    (r'"  my   string  "', "'  my   string  '", "  my   string  "),
+    (r'"\"my string"', "'\"my string'", '"my string'),
+    (r'"\"\"my \'string"', r"""'""my \'string'""", '""my \'string'),
+)
 
-# Constants.
-CONSTANTS = tuple(_CONSTANTS.items())
+
+# No signs allowed!
+INTEGERS = (
+    ("0", "0", 0),
+    ("1", "1", 1),
+    ("100", "100", 100),
+    ("50505", "50505", 50505),
+    ("1234567890", "1234567890", 1234567890),
+    ("123141242151251616110", "123141242151251616110", 123141242151251616110),
+    # Separation of digits with `_`.
+    ("1_0", "10", 10),
+    ("1_00", "100", 100),
+    ("1_000", "1000", 1000),
+    ("1_000_000", "1000000", 1000000),
+    ("1_0_0_0_0_0_0", "1000000", 1000000),
+)
+
 
 # Unary literals are eagerly evaluated.
 UNARY_INTEGERS = (
@@ -180,6 +238,111 @@ UNARY_COMPLEX = (
 )
 
 
+# No signs allowed!
+FLOATS_STD = (
+    ("0.", "0.0", 0.0),
+    ("0.0", "0.0", 0.0),
+    ("0.00000", "0.0", 0.0),
+    ("0.00000000000001", "1e-14", 0.00000000000001),
+    ("1.", "1.0", 1.0),
+    ("1.0", "1.0", 1.0),
+    ("1.10", "1.1", 1.1),
+    ("1.10000", "1.1", 1.1),
+    ("15.151", "15.151", 15.151),
+    # Separation of digits with `_`.
+    ("1_0.", "10.0", 10.0),
+    ("1_00.", "100.0", 100.0),
+    ("1_000.", "1000.0", 1000.0),
+    ("1_000_000.", "1000000.0", 1000000.0),
+    ("1_0_0_0_0_0_0.", "1000000.0", 1000000.0),
+)
+FLOATS_SCIENTIFIC = (
+    ("0.e7", "0.0", 0e7),
+    ("0.0e7", "0.0", 0e7),
+    ("1.23e7", "12300000.0", 1.23e7),
+    ("1.23e+7", "12300000.0", 1.23e7),
+    ("1.23e-7", "1.23e-07", 1.23e-7),
+    # Separation of digits with `_`.
+    ("1_0e3", "10000.0", 10000.0),
+    ("1_00e3", "10000.0", 10000.0),
+    ("1_000e3", "1000000.0", 1000000.0),
+    ("1_000_000e-3", "1000.0", 1000.0),
+    ("1_0_0_0_0_0_0e-3", "1000.0", 1000.0),
+    ("1_0.e3", "10000.0", 10000.0),
+    ("1_00.e3", "10000.0", 10000.0),
+    ("1_000.e3", "1000000.0", 1000000.0),
+    ("1_000_000.e-3", "1000.0", 1000.0),
+    ("1_0_0_0_0_0_0.e-3", "1000.0", 1000.0),
+    ("1_0.0e3", "10000.0", 10000.0),
+    ("1_00.0e3", "10000.0", 10000.0),
+    ("1_000.0e3", "1000000.0", 1000000.0),
+    ("1_000_000.0e-3", "1000.0", 1000.0),
+    ("1_0_0_0_0_0_0.0e-3", "1000.0", 1000.0),
+    ("1_0.1_2e3", "10000.12", 10000.12),
+    ("1_00.1_2e3", "10000.12", 10000.12),
+    ("1_000.1_2e3", "1000000.12", 1000000.12),
+    ("1_000_000.1_2e-3", "1000.12", 1000.12),
+    ("1_0_0_0_0_0_0.1_2e-3", "1000.12", 1000.12),
+)
+FLOATS_INF = (("inf", "inf", float("inf")),)
+FLOATS = (*FLOATS_STD, *FLOATS_SCIENTIFIC, *FLOATS_INF)
+
+
+# No signs allowed!
+# NOTE: the middle (generator) forms may seem counter-intuitive in places but match that
+# of Python's repr() for complex numbers.
+IMAGINARIES = (
+    ("0j", "0j", 0j),
+    ("0.j", "0j", 0.0j),
+    ("0.0j", "0j", 0.0j),
+    ("10j", "10j", 10j),
+    ("1.32j", "1.32j", 1.32j),
+    # Scientific.
+    ("0e7j", "0j", 0e7j),
+    ("0.e7j", "0j", 0.0e7j),
+    ("0.0e7j", "0j", 0.0e7j),
+    ("1.23e7j", "12300000j", 1.23e7j),
+    ("1.23e+7j", "12300000j", 1.23e7j),
+    ("1.23e-7j", "1.23e-07j", 1.23e-7j),
+    # Infinities.
+    ("infj", "infj", complex("infj")),
+    # Separation of digits with `_`.
+    ("1_0j", "10j", 10j),
+)
+
+
+ARRAYS_STD = (
+    ("[]", []),
+    ("[[]]", [[]]),
+    ("[[[]]]", [[[]]]),
+    ("[1]", [1]),
+    ("[[1]]", [[1]]),
+    ("[[[1]]]", [[[1]]]),
+    ("[1, 2]", [1, 2]),
+    ("[[1], 2]", [[1], 2]),
+    ("[[[1], 2], 3]", [[[1], 2], 3]),
+    (
+        "[1, 2, [3, 4], [5, 6, [7, 8, [9, 10, [11]]]]]",
+        [1, 2, [3, 4], [5, 6, [7, 8, [9, 10, [11]]]]],
+    ),
+    ("[[[1, 2]], [[3, 4]]]", [[[1, 2]], [[3, 4]]]),
+)
+ARRAYS_WHITESPACE = (
+    ("[ ]", []),
+    ("[[ ]]", [[]]),
+    ("[ [ [ ]]]", [[[]]]),
+    ("[[ []] ]", [[[]]]),
+    ("[ 1 ]", [1]),
+    ("[[1 ]]", [[1]]),
+    ("[[ [1 ]] ]", [[[1]]]),
+    ("[1,   2 ]", [1, 2]),
+    ("[[1 ]  ,   2  ]", [[1], 2]),
+    ("[ [ [1], 2  ] ,   3 ]", [[[1], 2], 3]),
+    ("[ [[1   , 2  ] ], [[ 3 , 4 ] ]   ]", [[[1, 2]], [[3, 4]]]),
+)
+ARRAYS = (*ARRAYS_STD, *ARRAYS_WHITESPACE)
+
+
 NUMBER_EXPRESSIONS = (
     ("2+3", 2 + 3),
     ("2-3", 2 - 3),
@@ -259,9 +422,15 @@ FUNCTION_EXPRESSIONS_EAGER = (
     # Multiple arguments.
     ("arctan2(0, 0)", _ATAN2(0, 0).eval()),
     ("arctan2(1, 1)", _ATAN2(1, 1).eval()),
-    ("arctan2(1.23e-5, 6.43e-7)", _ATAN2(1.23e-5, 6.43e-7).eval(),),
+    (
+        "arctan2(1.23e-5, 6.43e-7)",
+        _ATAN2(1.23e-5, 6.43e-7).eval(),
+    ),
     # Nested functions.
-    ("(1-cos(2*8.8))/2", ((1 - _COS(2 * 8.8)) / 2).eval(),),
+    (
+        "(1-cos(2*8.8))/2",
+        ((1 - _COS(2 * 8.8)) / 2).eval(),
+    ),
     # Compound expressions.
     ("3.141*sin(3.141)", (3.141 * _SIN(3.141)).eval()),
     ("-3.141*tan(3.141)", (-3.141 * _TAN(3.141)).eval()),
@@ -278,7 +447,10 @@ FUNCTION_EXPRESSIONS_LAZY = (
     # Multiple arguments.
     ("arctan2(pi, pi)", _ATAN2(_PI, _PI)),
     # Nested functions.
-    ("arccos(cos(pi))", _ACOS(_COS(_PI)),),
+    (
+        "arccos(cos(pi))",
+        _ACOS(_COS(_PI)),
+    ),
     ("arcsin(sin(pi/2))", _ASIN(_SIN(_PI / 2))),
 )
 
@@ -307,7 +479,10 @@ PARENTHESISED_EXPRESSIONS_LAZY = (
     # The 10//4 branch gets eagerly evaluated, but the rest is left as symbolic because of `pi`.
     ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5)),
     # With whitespace.
-    ("((( cos(  pi ) + (10//4) - 3) ) * 5)", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5),),
+    (
+        "((( cos(  pi ) + (10//4) - 3) ) * 5)",
+        _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5),
+    ),
 )
 
 
@@ -327,5 +502,41 @@ EAGER_EXPRESSIONS_COMPLEX = (
 
 # Expressions that are kept as symbols due to dependencies on other symbols.
 LAZY_EXPRESSIONS = (
-    CONSTANTS + FUNCTION_EXPRESSIONS_LAZY + PARENTHESISED_EXPRESSIONS_LAZY
+    tuple(CONSTANTS.items())
+    + FUNCTION_EXPRESSIONS_LAZY
+    + PARENTHESISED_EXPRESSIONS_LAZY
 )
+
+
+# Reflectivity, transmissivity and loss sets (all add up to 1).
+RTL_SETS = (
+    (1, 0, 0),
+    (0, 1, 0),
+    (0, 0, 1),
+    (0.5, 0.5, 0),
+    (0.5, 0, 0.5),
+    (0, 0.5, 0.5),
+    (0.1, 0.1, 0.8),
+    (0.9, 0.09, 0.01),
+)
+
+# Laser powers.
+LASER_POWERS = tuple(np.linspace(0, 1000, 10))
+
+
+RADII_OF_CURVATURES = (
+    np.inf,
+    -np.inf,
+    1,
+    -1,
+    3.141,
+    -3.141,
+    6.282,
+    -6.282,
+    1e9,
+    -1e9,
+)
+
+
+# Rcx and Rcy pairs.
+RADII_OF_CURVATURE_PAIRS = tuple(combinations(RADII_OF_CURVATURES, 2))

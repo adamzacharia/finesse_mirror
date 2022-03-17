@@ -116,6 +116,8 @@ def make_extension(relpath, **kwargs):
             # "-DCYTHON_WITHOUT_ASSERTIONS",
         ]
     )
+    if sys.maxsize > 2**32 and sys.platform == "win32": # 64-bit windows
+        extra_compile_args.append("-DMS_WIN64")
 
     ### Now adding the optional extra args needed for this specific extension ###
 

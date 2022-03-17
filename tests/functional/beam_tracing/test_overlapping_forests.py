@@ -6,7 +6,7 @@ import pytest
 from finesse import Model
 import finesse.ligo
 from finesse.tracing.tree import TraceTree
-from ...util import assert_trace_trees_equal
+from testutils.diff import assert_trace_trees_equal
 
 
 @pytest.fixture()

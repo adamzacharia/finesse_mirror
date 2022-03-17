@@ -7,7 +7,7 @@ correctly is enough to check beam tracing itself in most cases.
 import pytest
 from finesse.tracing.tree import TraceTree
 from finesse.exceptions import BeamTraceException
-from ...util import assert_trace_trees_equal
+from testutils.diff import assert_trace_trees_equal
 from finesse.warnings import CavityUnstableWarning
 
 ##### Simple Fabry-Perot cavity tests #####

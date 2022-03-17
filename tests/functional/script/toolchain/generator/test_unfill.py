@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.graph import KatNodeType, KatEdgeType
-from ..util import (
+from testutils.tokens import (
     NAME,
     NUMBER,
     EQUALS,

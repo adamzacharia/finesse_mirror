@@ -8,7 +8,6 @@ script order for that particular script.
 
 from itertools import permutations
 import pytest
-from finesse.components import Mirror
 
 
 @pytest.fixture
@@ -44,10 +43,12 @@ def test_parse_no_existing_elements(compiler, model, names1):
 
 @_ELEMENT_NAMES_1
 @_ELEMENT_NAMES_2
-def test_single_parse_with_existing_elements__python(compiler, model, names1, names2):
+def test_single_parse_with_existing_elements__python(
+    fake_element_cls, compiler, model, names1, names2
+):
     """Check order after parsing into model with existing elements added via Python."""
     for name in names1:
-        model.add(Mirror(name))
+        model.add(fake_element_cls(name))
     assert _element_order(model) == list(names1)
     compiler.compile(
         "\n".join([f"fake_element {name}" for name in names2]), model=model

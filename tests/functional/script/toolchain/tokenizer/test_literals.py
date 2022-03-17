@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import KatToken
-from ..util import IMPLICITLINEEND, ENDMARKER
+from testutils.tokens import IMPLICITLINEEND, ENDMARKER
 
 
 @pytest.mark.parametrize(
