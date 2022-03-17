@@ -246,7 +246,7 @@ test/coverage:
     # Dependencies for running the tests.
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip3 install -r requirements-test.txt
-    - pip3 install -f wheelhouse finesse
+    - pip3 install wheelhouse/finesse-*.whl
     # Install coverage extras. The pinned coverage version is due to a Cython
     # incompatibility with newer versions: https://github.com/cython/cython/issues/3515.
     - pip3 install pytest-cov pycobertura coverage[toml]==4.5.4
