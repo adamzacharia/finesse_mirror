@@ -15,6 +15,7 @@ from ..parameter import Parameter, ParameterRef
 from ..symbols import OPERATORS, FUNCTIONS, Function, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
+from ..utilities.functools import flagdispatchmethod
 from ..components.general import DOFDefinition
 from ..analysis.actions import Action
 from .containers import (
@@ -1388,7 +1389,6 @@ class KatUnfiller:
 
     def production(self, node, graph):
         data = graph.nodes[node]
-        nodetype = data["type"]
 
         # Create any dependent arguments.
         arguments = scriptsorted(
@@ -1404,41 +1404,56 @@ class KatUnfiller:
         kwarg_extra = None
         if "key_token" in data:
             # Extract the equals token out of extra.
-            equals = next(filter(lambda item: item.type == "EQUALS", extra))
+            equals = list(filter(lambda item: item.type == "EQUALS", extra))
+            assert len(equals) == 1
+            equals = equals[0]
             extra.remove(equals)
             kwarg_extra = [equals]
 
-        if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
-            value = data["token"]
-        elif nodetype == KatNodeType.ROOT:
-            value = KatScript(arguments=arguments, extra=extra)
-        elif nodetype == KatNodeType.ELEMENT:
-            value = KatElement(
-                directive=data["token"],
-                arguments=arguments,
-                extra=extra,
-                name=data.get("name_token"),
-            )
-        elif nodetype == KatNodeType.FUNCTION:
-            value = KatFunction(
-                directive=data["token"], arguments=arguments, extra=extra
-            )
-        elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            value = KatGroupedExpression(arguments=arguments, extra=extra)
-        elif nodetype == KatNodeType.EXPRESSION:
-            value = KatExpression(
-                operator=data["token"], arguments=arguments, extra=extra
-            )
-        elif nodetype == KatNodeType.ARRAY:
-            value = KatArray(arguments=arguments, extra=extra)
-        else:
-            raise RuntimeError(f"unhandled KatGraph node type {repr(nodetype)}")
+        value = self._do_production(data["type"], data, arguments, extra)
 
         # Detect kwargs.
         if kwarg_extra:
             value = KatKwarg(key=data["key_token"], value=value, extra=kwarg_extra)
 
         return value
+
+    @flagdispatchmethod
+    def _do_production(self, nodetype, data, arguments, extra):
+        raise NotImplementedError(f"unhandled KatGraph node type {repr(nodetype)}")
+
+    @_do_production.register(KatNodeType.ROOT)
+    def _(self, data, arguments, extra):
+        return KatScript(arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.GENERATOR_TERMINAL_NODES)
+    def _(self, data, arguments, extra):
+        return data["token"]
+
+    @_do_production.register(KatNodeType.ELEMENT)
+    def _(self, data, arguments, extra):
+        return KatElement(
+            directive=data["token"],
+            arguments=arguments,
+            extra=extra,
+            name=data.get("name_token"),
+        )
+
+    @_do_production.register(KatNodeType.FUNCTION)
+    def _(self, data, arguments, extra):
+        return KatFunction(directive=data["token"], arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.GROUPED_EXPRESSION)
+    def _(self, data, arguments, extra):
+        return KatGroupedExpression(arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.EXPRESSION)
+    def _(self, data, arguments, extra):
+        return KatExpression(operator=data["token"], arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.ARRAY)
+    def _(self, data, arguments, extra):
+        return KatArray(arguments=arguments, extra=extra)
 
 
 class KatUnparser:
