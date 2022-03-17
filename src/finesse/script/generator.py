@@ -309,10 +309,8 @@ class KatUnbuilder:
 
         singular_function_dumps = {}
         nonsingular_function_dumps = []
-        commands_and_analyses = set(self.spec.analyses.values()) | set(
-            self.spec.commands.values()
-        )
-        for adapter in commands_and_analyses:
+        functions = set(self.spec.analyses.values()) | set(self.spec.commands.values())
+        for adapter in functions:
             if adapter.getter is None:
                 continue
 
@@ -361,8 +359,10 @@ class KatUnbuilder:
                                 f"present"
                             )
                     else:
-                        # Handling of nonsingular adapter references not yet
-                        # implemented.
+                        LOGGER.warning(
+                            "regeneration of original KatScript for nonsingular "
+                            "commands not implemented yet"
+                        )
                         continue
                 else:
                     raise ValueError("unexpected dependent argument node type")
