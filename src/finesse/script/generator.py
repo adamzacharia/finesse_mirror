@@ -956,28 +956,8 @@ class KatUnbuilder:
             if not ref_extras:
                 return
 
-            # Get the opening delimiter.
-            if ref_extras[0].type == "EQUALS":
-                # This is a kwarg. Assume the opening delimiter is the next extra.
-                try:
-                    first_extra = ref_extras.pop(1)
-                except IndexError:
-                    # The value is a group of some sort, but its corresponding reference
-                    # value seems not to have been. This happens for example when the
-                    # parsed value gets transformed by the Python object, like setting
-                    # Rc=1 and having it stored as Rc=[1, 1].
-                    self._debug(
-                        f"Unexpected extra tokens contents: {repr(ref_extras)}; "
-                        f"Expected {repr(opening_delimiter)} to be in first position "
-                        f"(or second, if first is '='). This probably means the "
-                        f"originally parsed value has changed. Ignoring reference "
-                        f"graph for regeneration."
-                    )
-                    ref_extras = []
-                    return
-            else:
-                # Assume the opening delimiter is the first extra.
-                first_extra = ref_extras.pop(0)
+            # Assume the opening delimiter is the first extra.
+            first_extra = ref_extras.pop(0)
 
             assert first_extra.raw_value == opening_delimiter
             return first_extra
