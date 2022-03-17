@@ -92,7 +92,8 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
                         label "kat.0.0"
                         type "ARRAY"
                         key_token "'a'"
-                        extra_tokens "['=', '[', ']']"
+                        equals_token "'='"
+                        extra_tokens "['[', ']']"
                     ]
                     edge [
                         source 1
@@ -205,7 +206,8 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
                         label "kat.0.0"
                         type "ARRAY"
                         key_token "'a'"
-                        extra_tokens "['=', '[', ',', ' ', ']']"
+                        equals_token "'='"
+                        extra_tokens "['[', ',', ' ', ']']"
                     ]
                     node [
                         id 3

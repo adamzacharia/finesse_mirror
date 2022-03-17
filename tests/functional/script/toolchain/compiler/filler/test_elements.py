@@ -94,7 +94,7 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
                         label "kat.0.2"
                         token "'3'"
                         key_token "'c'"
-                        extra_tokens "['=']"
+                        equals_token "'='"
                         type "VALUE"
                     ]
                     node [
@@ -102,7 +102,7 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
                         label "kat.0.3"
                         token "'4'"
                         key_token "'d'"
-                        extra_tokens "['=']"
+                        equals_token "'='"
                         type "VALUE"
                     ]
                     edge [

@@ -97,13 +97,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 30),
                                 value=NUMBER(1, 31, "1"),
-                                extra=[EQUALS(1, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(1, 33, "B"),
+                                equals=EQUALS(1, 34),
                                 value=NUMBER(1, 35, "2"),
-                                extra=[EQUALS(1, 34)],
                             ),
                         ],
                         extra=[SPACE(1, 15), SPACE(1, 28)],
@@ -127,13 +127,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(2, 29, "A"),
+                                equals=EQUALS(2, 30),
                                 value=NUMBER(2, 31, "3"),
-                                extra=[EQUALS(2, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(2, 33, "B"),
+                                equals=EQUALS(2, 34),
                                 value=NUMBER(2, 35, "4"),
-                                extra=[EQUALS(2, 34)],
                             ),
                         ],
                         extra=[SPACE(2, 15), SPACE(2, 28)],
@@ -158,13 +158,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 30),
                                 value=NUMBER(3, 31, "5"),
-                                extra=[EQUALS(3, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(3, 33, "B"),
+                                equals=EQUALS(3, 34),
                                 value=NUMBER(3, 35, "6"),
-                                extra=[EQUALS(3, 34)],
                             ),
                         ],
                         extra=[SPACE(3, 15), SPACE(3, 28)],
@@ -189,13 +189,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(5, 29, "A"),
+                                equals=EQUALS(5, 30),
                                 value=NUMBER(5, 31, "7"),
-                                extra=[EQUALS(5, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(5, 33, "B"),
+                                equals=EQUALS(5, 34),
                                 value=NUMBER(5, 35, "8"),
-                                extra=[EQUALS(5, 34)],
                             ),
                         ],
                         extra=[SPACE(5, 15), SPACE(5, 28)],
@@ -220,13 +220,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 30),
                                 value=NUMBER(6, 31, "9"),
-                                extra=[EQUALS(6, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(6, 33, "B"),
+                                equals=EQUALS(6, 34),
                                 value=NUMBER(6, 35, "10"),
-                                extra=[EQUALS(6, 34)],
                             ),
                         ],
                         extra=[SPACE(6, 15), SPACE(6, 28)],
@@ -261,13 +261,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 30),
                                 value=NUMBER(1, 31, "1"),
-                                extra=[EQUALS(1, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 34),
                                 value=NUMBER(1, 35, "2"),
-                                extra=[EQUALS(1, 34)],
                             ),
                         ],
                         extra=[SPACE(1, 15), SPACE(1, 28)],
@@ -292,13 +292,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(2, 29, "A"),
+                                equals=EQUALS(2, 30),
                                 value=NUMBER(2, 31, "3"),
-                                extra=[EQUALS(2, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(2, 33, "B"),
+                                equals=EQUALS(2, 34),
                                 value=NUMBER(2, 35, "4"),
-                                extra=[EQUALS(2, 34)],
                             ),
                         ],
                         extra=[SPACE(2, 15), SPACE(2, 28)],
@@ -324,13 +324,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 30),
                                 value=NUMBER(3, 31, "5"),
-                                extra=[EQUALS(3, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 34),
                                 value=NUMBER(3, 35, "6"),
-                                extra=[EQUALS(3, 34)],
                             ),
                         ],
                         extra=[SPACE(3, 15), SPACE(3, 28)],
@@ -356,13 +356,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(5, 29, "A"),
+                                equals=EQUALS(5, 30),
                                 value=NUMBER(5, 31, "7"),
-                                extra=[EQUALS(5, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(5, 33, "A"),
+                                equals=EQUALS(5, 34),
                                 value=NUMBER(5, 35, "8"),
-                                extra=[EQUALS(5, 34)],
                             ),
                         ],
                         extra=[SPACE(5, 15), SPACE(5, 28)],
@@ -388,13 +388,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 30),
                                 value=NUMBER(6, 31, "9"),
-                                extra=[EQUALS(6, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 34),
                                 value=NUMBER(6, 35, "10"),
-                                extra=[EQUALS(6, 34)],
                             ),
                         ],
                         extra=[SPACE(6, 15), SPACE(6, 28)],
