@@ -98,7 +98,7 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
             (
                 "\nline 1: cannot set myelement1.a to self-referencing value (1-myelement1.a)\n"
                 "-->1: fake_element myelement1 a=1-&myelement1.a\n"
-                "                                ^^^^^^^^^^^^^^^"
+                "                                  ^^^^^^^^^^^^^"
             ),
             id="kwarg-expr-self-ref",
         ),
