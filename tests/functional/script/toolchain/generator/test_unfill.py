@@ -57,7 +57,7 @@ def test_kwarg(unfiller, graph, key_token, equals_token, value_token):
         type=KatNodeType.VALUE,
         token=value_token,
         key_token=key_token,
-        extra_tokens=[equals_token],
+        equals_token=equals_token,
     )
     expected = "".join(
         [tok.raw_value for tok in (key_token, equals_token, value_token)]

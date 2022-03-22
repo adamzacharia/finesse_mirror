@@ -625,7 +625,7 @@ class KatParser:
             and (value := self.expect_production("value", multiline, whitespace))
             is not None
         ):
-            return KatKwarg(key=NAME, value=value, extra=[EQUALS])
+            return KatKwarg(key=NAME, equals=EQUALS, value=value)
 
         self.reset(pos)
 

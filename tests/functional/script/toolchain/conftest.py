@@ -151,6 +151,7 @@ def fake_analysis_adapter_factory(fake_adapter):
             factory=AnalysisFactory(item_type=analysis_cls, **factory_kwargs),
             setter=AnalysisSetter(item_type=analysis_cls, **setter_kwargs),
             documenter=AnalysisDocumenter(item_type=analysis_cls, **documenter_kwargs),
+            singular=True,
             **adapter_kwargs,
         )
 
