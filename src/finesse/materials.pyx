@@ -7,8 +7,10 @@ Silicon at 123K.
     At some point add in wavelenth and temperature dependence to these
     Material objects.
 """
+cimport cython
 
-cdef class Material:
+@cython.auto_pickle(True)
+cdef class Material(object):
     """"""
     def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, E, rho, C, T):
         self.values.alpha   = alpha
