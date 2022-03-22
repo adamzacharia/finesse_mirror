@@ -59,13 +59,18 @@ cdef class Map:
     opd : [double[:, ::1] | callable], optional
         2D array of size [Ny, Nx] which describes the optical path difference
         over the grid defined by x and y. Units of meters. If a callable is
-        provided it should accept a `Model` argument and return a OPD array
-        when called.
+        provided it should be of the form  `f(smap, Model)` argument and return
+        a OPD array when called. `smap` is the current map object and `model` is
+        the current model this Map's element is a part of. This allows you to 
+        access other elements and information if needed.
 
     amplitude : [double[:, ::1] | callable], optional
         2D array of size [Ny, Nx] which describes a amplitude over the grid
-        defined by x and y. Units of meters. If a callable is provided it should
-        accept a `Model` argument and return an amplityde array when called.
+        defined by x and y. Units of meters. If a callable is
+        provided it should be of the form  `f(smap, Model)` argument and return
+        an amplitude array when called. `smap` is the current map object and `model`
+        is the current model this Map's element is a part of. This allows you to 
+        access other elements and information if needed.
 
     auto_remove_tilts : bool
         When True any tilts present in the map will be removed when used during
