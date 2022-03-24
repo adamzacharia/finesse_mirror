@@ -264,6 +264,16 @@ test/coverage:
     # paths:
     #   - debug
 
+
+test/finesse-ligo:
+  stage: test
+  trigger:
+      project: finesse/finesse-ligo
+      branch: main
+  needs:
+    - build/manylinux/x86_64/py310
+  allow_failure: true
+
 ##############
 # Docs stage #
 ##############
@@ -341,3 +351,5 @@ pages:
   artifacts:
     paths:
       - public
+
+
