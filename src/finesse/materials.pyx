@@ -7,8 +7,10 @@ Silicon at 123K.
     At some point add in wavelenth and temperature dependence to these
     Material objects.
 """
+cimport cython
 
-cdef class Material:
+@cython.auto_pickle(True)
+cdef class Material(object):
     """"""
     def __init__(self, alpha, nr, dndT, kappa, emiss, poisson, E, rho, C, T):
         self.values.alpha   = alpha
@@ -111,4 +113,19 @@ CaF2_300K_2um = Material(
     3180,     # density
     854,      # Specific heat
     300,      # reference temperature
+)
+
+# Fused silica used for iLIGO
+# reference CTE (NIST SRM  739)
+Corning7940 = Material( 
+    4.869e-07,  # coefficient of linear expansio
+    1.45,       # refractive Index
+    9.6e-6,     # dn/dt
+    1.367,      # Thermal Conductivity
+    0.9,        # Emissivity
+    0.167,      # Poisson ratio
+    72.93E9,    # Youngs Modulus
+    2220.00,    # density
+    704.21,     # Specific heat
+    293.15      # reference temperature
 )

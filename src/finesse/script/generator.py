@@ -12,9 +12,10 @@ import numpy as np
 from ..model import Model
 from ..element import ModelElement
 from ..parameter import Parameter, ParameterRef
-from ..symbols import OPERATORS, FUNCTIONS, Operation, Constant
+from ..symbols import OPERATORS, FUNCTIONS, Function, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
+from ..utilities.functools import flagdispatchmethod
 from ..components.general import DOFDefinition
 from ..analysis.actions import Action
 from .containers import (
@@ -213,10 +214,6 @@ class KatUnbuilder:
                 f"unbuild {repr(item)}"
             )
 
-            ref_extras = scriptsorted(ref_graph.nodes[ref_node]["extra_tokens"])
-        else:
-            ref_extras = None
-
         self.graph = KatGraph()
         self.ref_graph = ref_graph
         self.directive_defaults = directive_defaults
@@ -225,7 +222,7 @@ class KatUnbuilder:
         self.position = KatCoordinate(1, 1)
 
         # Fill the graph.
-        if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node, ref_extras=ref_extras):
+        if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node):
             # Generate KatScript from the graph.
             unfiller = KatUnfiller()
             unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
@@ -259,36 +256,21 @@ class KatUnbuilder:
         caller = inspect.getouterframes(inspect.currentframe(), 2)[1][3]  # Sloooow.
         LOGGER.debug(f"[{self._stackpos}::{caller}] {msg}", stacklevel=2)
 
-    def _fill(self, value, path, ref_node=None, ref_extras=None, **attributes):
+    def _fill(self, value, path, ref_node=None, **attributes):
         """Fill `value` into the graph at `path`, optionally reusing unchanged tokens
-        from an existing graph node.
-
-        Notes
-        -----
-        While `ref_extras` can be looked up from the graph by the `_do_fill` method
-        using the supplied `ref_node`, we pass it explicitly because keyword argument
-        nodes representing keep their `=` token in the `extras` list attribute alongside
-        the extra tokens for the value itself. If the filler for the value were to look
-        up `extras` from the `ref_node` again, it would fill the `=` twice. Providing
-        the `ref_extras` as an input allows us to remove `=`.
-        """
+        from an existing graph node."""
         assert path not in self.graph
         self._stack.append(type(value))
         self._debug(f"filling {repr(value)} into graph at {repr(path)}")
 
+        ref_extras = None
         if ref_node is not None:
-            if ref_extras is None:
-                # The caller didn't supply extras to use in the filling. Look up the
-                # node's.
-                if node_extras := self.ref_graph.nodes[ref_node].get("extra_tokens"):
-                    # This object gets mutated by filling methods, so we therefore cast
-                    # it to a list so we don't run into issues with graph views,
-                    # generators, etc.
-                    ref_extras = list(scriptsorted(node_extras))
-            else:
-                self._debug(
-                    f"calling method supplied reference extras: {repr(ref_extras)}"
-                )
+            #  Get the reference node's extras.
+            if node_extras := self.ref_graph.nodes[ref_node].get("extra_tokens"):
+                # This object gets mutated by filling methods, so we therefore cast
+                # it to a list so we don't run into issues with graph views,
+                # generators, etc.
+                ref_extras = list(scriptsorted(node_extras))
 
         if filled_attributes := self._do_fill(
             value, path, ref_node=ref_node, ref_extras=ref_extras
@@ -327,10 +309,8 @@ class KatUnbuilder:
 
         singular_function_dumps = {}
         nonsingular_function_dumps = []
-        commands_and_analyses = set(self.spec.analyses.values()) | set(
-            self.spec.commands.values()
-        )
-        for adapter in commands_and_analyses:
+        functions = set(self.spec.analyses.values()) | set(self.spec.commands.values())
+        for adapter in functions:
             if adapter.getter is None:
                 continue
 
@@ -379,8 +359,10 @@ class KatUnbuilder:
                                 f"present"
                             )
                     else:
-                        # Handling of nonsingular adapter references not yet
-                        # implemented.
+                        LOGGER.warning(
+                            "regeneration of original KatScript for nonsingular "
+                            "commands not implemented yet"
+                        )
                         continue
                 else:
                     raise ValueError("unexpected dependent argument node type")
@@ -557,10 +539,7 @@ class KatUnbuilder:
 
             try:
                 return self._fill(
-                    next(adapter.getter.dump(adapter, action)),
-                    path,
-                    ref_node,
-                    ref_extras,
+                    next(adapter.getter.dump(adapter, action)), path, ref_node
                 )
             except StopIteration:
                 pass
@@ -580,11 +559,11 @@ class KatUnbuilder:
                 "type": KatNodeType.VALUE,
             }
 
-        return self._fill(argument.value, path, ref_node, ref_extras)
+        return self._fill(argument.value, path, ref_node)
 
     @_do_fill.register(Parameter)
     def _(self, parameter, path, ref_node, ref_extras):
-        return self._fill(parameter.value, path, ref_node, ref_extras)
+        return self._fill(parameter.value, path, ref_node)
 
     @_do_fill.register(ParameterRef)
     def _(self, reference, path, ref_node, ref_extras):
@@ -649,7 +628,7 @@ class KatUnbuilder:
     def _(self, value, path, ref_node, ref_extras):
         value = int(value)
         if value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node, ref_extras)
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node)
 
         return {
             "token": self._maybe_reuse_value(
@@ -663,7 +642,7 @@ class KatUnbuilder:
     def _(self, value, path, ref_node, ref_extras):
         value = float(value)
         if value < 0:
-            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node, ref_extras)
+            return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node)
 
         return {
             "token": self._maybe_reuse_value(
@@ -680,7 +659,7 @@ class KatUnbuilder:
         if not real:
             cplx = complex(f"{abs(imag)}j")
             if imag < 0:
-                return self._fill(FUNCTIONS["neg"](cplx), path, ref_node, ref_extras)
+                return self._fill(FUNCTIONS["neg"](cplx), path, ref_node)
             return {
                 "token": self._maybe_reuse_value(
                     cplx, self._number_token, ref_node=ref_node
@@ -689,9 +668,7 @@ class KatUnbuilder:
             }
         elif not imag:
             if real < 0:
-                return self._fill(
-                    FUNCTIONS["neg"](abs(real)), path, ref_node, ref_extras
-                )
+                return self._fill(FUNCTIONS["neg"](abs(real)), path, ref_node)
             return {
                 "token": self._maybe_reuse_value(
                     real, self._number_token, ref_node=ref_node
@@ -702,9 +679,7 @@ class KatUnbuilder:
             if real < 0:
                 real = FUNCTIONS["neg"](abs(real))
             binop = OPERATORS["__add__"] if imag >= 0 else OPERATORS["__sub__"]
-            return self._fill(
-                binop(real, complex(f"{abs(imag)}j")), path, ref_node, ref_extras
-            )
+            return self._fill(binop(real, complex(f"{abs(imag)}j")), path, ref_node)
 
     @_do_fill.register(str)
     def _(self, value, path, ref_node, ref_extras):
@@ -749,9 +724,9 @@ class KatUnbuilder:
 
     @_do_fill.register(Constant)
     def _(self, constant, path, ref_node, ref_extras):
-        return self._fill(constant.eval(), path, ref_node, ref_extras)
+        return self._fill(constant.eval(), path, ref_node)
 
-    @_do_fill.register(Operation)
+    @_do_fill.register(Function)
     def _(self, operation, path, ref_node, ref_extras):
         op = operation.name
         extra_tokens = []
@@ -981,28 +956,8 @@ class KatUnbuilder:
             if not ref_extras:
                 return
 
-            # Get the opening delimiter.
-            if ref_extras[0].type == "EQUALS":
-                # This is a kwarg. Assume the opening delimiter is the next extra.
-                try:
-                    first_extra = ref_extras.pop(1)
-                except IndexError:
-                    # The value is a group of some sort, but its corresponding reference
-                    # value seems not to have been. This happens for example when the
-                    # parsed value gets transformed by the Python object, like setting
-                    # Rc=1 and having it stored as Rc=[1, 1].
-                    self._debug(
-                        f"Unexpected extra tokens contents: {repr(ref_extras)}; "
-                        f"Expected {repr(opening_delimiter)} to be in first position "
-                        f"(or second, if first is '='). This probably means the "
-                        f"originally parsed value has changed. Ignoring reference "
-                        f"graph for regeneration."
-                    )
-                    ref_extras = []
-                    return
-            else:
-                # Assume the opening delimiter is the first extra.
-                first_extra = ref_extras.pop(0)
+            # Assume the opening delimiter is the first extra.
+            first_extra = ref_extras.pop(0)
 
             assert first_extra.raw_value == opening_delimiter
             return first_extra
@@ -1321,30 +1276,9 @@ class KatUnbuilder:
             yield self._use_token(self._literal_token(","))
             yield self._use_token(self._space_token())
 
-    def _handle_kwarg_extras(self, ref_extras=None):
-        """Yield whitespace in `ref_extras` until an `=` is encountered, then yield that
-        and stop.
-
-        If no `=` is encountered before the first non-whitespace token, create and yield
-        a new `=` token.
-        """
-        has_equals = False
-
-        if ref_extras:
-            for extra in ref_extras:
-                if extra.type == "EQUALS":
-                    has_equals = True
-                elif extra.type not in ("WHITESPACE", "NEWLINE"):
-                    break
-
-                yield self._reuse_token(extra)
-
-        if not has_equals:
-            yield self._use_token(self._literal_token("="))
-
     def _fill_arg(self, value, order, path, ref_node, ref_extras):
         argument_path = self.graph.item_node_name(order, path)
-        self._fill(value, argument_path, ref_node, ref_extras)
+        self._fill(value, argument_path, ref_node)
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
     def _fill_kwarg(self, key, value, order, path, ref_node, ref_extras):
@@ -1353,21 +1287,18 @@ class KatUnbuilder:
 
             # Reuse the key and '='.
             key_token = self._reuse_token(data["key_token"])
-            # TODO: examine use of _maybe_reuse_extras to see if it can be adapted to work
-            # the way _handle_kwarg_extras does.....
-            extra_tokens = list(self._handle_kwarg_extras(ref_extras))
+            equals_token = self._reuse_token(data["equals_token"])
         else:
             key_token = self._use_token(self._name_token(key))
-            extra_tokens = [self._use_token(self._literal_token("="))]
+            equals_token = self._use_token(self._literal_token("="))
 
         argument_path = self.graph.item_node_name(order, path)
         self._fill(
             value,
             argument_path,
             ref_node,
-            ref_extras,
             key_token=key_token,
-            extra_tokens=extra_tokens,
+            equals_token=equals_token,
         )
         self.graph.add_edge(argument_path, path, type=KatEdgeType.ARGUMENT, order=order)
 
@@ -1388,7 +1319,6 @@ class KatUnfiller:
 
     def production(self, node, graph):
         data = graph.nodes[node]
-        nodetype = data["type"]
 
         # Create any dependent arguments.
         arguments = scriptsorted(
@@ -1400,45 +1330,52 @@ class KatUnfiller:
         # Grab any extra tokens.
         extra = scriptsorted(data.get("extra_tokens", []))
 
+        value = self._do_production(data["type"], data, arguments, extra)
+
         # Detect kwargs.
-        kwarg_extra = None
         if "key_token" in data:
-            # Extract the equals token out of extra.
-            equals = next(filter(lambda item: item.type == "EQUALS", extra))
-            extra.remove(equals)
-            kwarg_extra = [equals]
-
-        if nodetype in KatNodeType.GENERATOR_TERMINAL_NODES:
-            value = data["token"]
-        elif nodetype == KatNodeType.ROOT:
-            value = KatScript(arguments=arguments, extra=extra)
-        elif nodetype == KatNodeType.ELEMENT:
-            value = KatElement(
-                directive=data["token"],
-                arguments=arguments,
-                extra=extra,
-                name=data.get("name_token"),
+            value = KatKwarg(
+                key=data["key_token"], equals=data["equals_token"], value=value
             )
-        elif nodetype == KatNodeType.FUNCTION:
-            value = KatFunction(
-                directive=data["token"], arguments=arguments, extra=extra
-            )
-        elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            value = KatGroupedExpression(arguments=arguments, extra=extra)
-        elif nodetype == KatNodeType.EXPRESSION:
-            value = KatExpression(
-                operator=data["token"], arguments=arguments, extra=extra
-            )
-        elif nodetype == KatNodeType.ARRAY:
-            value = KatArray(arguments=arguments, extra=extra)
-        else:
-            raise RuntimeError(f"unhandled KatGraph node type {repr(nodetype)}")
-
-        # Detect kwargs.
-        if kwarg_extra:
-            value = KatKwarg(key=data["key_token"], value=value, extra=kwarg_extra)
 
         return value
+
+    @flagdispatchmethod
+    def _do_production(self, nodetype, data, arguments, extra):
+        raise NotImplementedError(f"unhandled KatGraph node type {repr(nodetype)}")
+
+    @_do_production.register(KatNodeType.ROOT)
+    def _(self, data, arguments, extra):
+        return KatScript(arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.GENERATOR_TERMINAL_NODES)
+    def _(self, data, arguments, extra):
+        return data["token"]
+
+    @_do_production.register(KatNodeType.ELEMENT)
+    def _(self, data, arguments, extra):
+        return KatElement(
+            directive=data["token"],
+            arguments=arguments,
+            extra=extra,
+            name=data.get("name_token"),
+        )
+
+    @_do_production.register(KatNodeType.FUNCTION)
+    def _(self, data, arguments, extra):
+        return KatFunction(directive=data["token"], arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.GROUPED_EXPRESSION)
+    def _(self, data, arguments, extra):
+        return KatGroupedExpression(arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.EXPRESSION)
+    def _(self, data, arguments, extra):
+        return KatExpression(operator=data["token"], arguments=arguments, extra=extra)
+
+    @_do_production.register(KatNodeType.ARRAY)
+    def _(self, data, arguments, extra):
+        return KatArray(arguments=arguments, extra=extra)
 
 
 class KatUnparser:

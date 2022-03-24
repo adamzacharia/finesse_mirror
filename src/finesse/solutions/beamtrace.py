@@ -302,7 +302,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        agouy : float or :class:`.Operation`
+        agouy : float or :class:`.Function`
             The accumulated Gouy phase over the given spaces.
         """
         agouy = 0
@@ -331,7 +331,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        agouy : float or :class:`.Operation`
+        agouy : float or :class:`.Function`
             The accumulated Gouy phase up to the given `point`.
         """
 
@@ -474,7 +474,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
+        w : float or :class:`.Function`
             Beam size corresponding to the specified node.
 
         Raises
@@ -496,7 +496,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
+        w : float or :class:`.Function`
             Waist size using the beam parameter basis at the specified node.
 
         Raises
@@ -518,7 +518,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
+        w : float or :class:`.Function`
             Distance to the waist from the specified node.
 
         Raises
@@ -1912,7 +1912,7 @@ class AstigmaticPropagationSolution(BaseSolution):
 
         Returns
         -------
-        O : float or :class:`.Operation`
+        O : float or :class:`.Function`
             Overlap between the beam parameters in each plane, at the specified node.
         """
         return BeamParam.overlap(self.qx(at), self.qy(at))

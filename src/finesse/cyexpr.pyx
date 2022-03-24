@@ -26,7 +26,7 @@ cdef cy_expr* cy_expr_new() nogil:
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     """Initialise the te_expr and te_variable type fields using the
-    operation object (should be an instance of Operation)."""
+    operation object (should be an instance of Function)."""
     cdef str op_str = str(operation)
     cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)

@@ -649,7 +649,7 @@ class BeamParam:
 
         return self.q.parameters()
 
-    def eval(self, as_bp=True, subs=None):
+    def eval(self, as_bp=True, subs=None, keep=None):
         """Evaluate the symbolic beam parameter. Parameter substitutions can be
         performed via the substitution dict `subs`.
 
@@ -662,11 +662,15 @@ class BeamParam:
 
         subs : dict, optional; default: None
             Dictionary of parameter substitutions.
+
+        keep : iterable, str
+            A collection of names of variables to keep as variables when
+            evaluating.
         """
         if not self.symbolic:
             q = self.q
         else:
-            q = self.q.eval(subs=subs)
+            q = self.q.eval(subs=subs, keep=keep)
             as_bp &= not isinstance(q, np.ndarray)
 
         if as_bp:
@@ -1286,6 +1290,23 @@ class BeamParam:
             return ceq(complex(q), self.eval())
 
         return ceq(complex(q), self.q)
+
+    def transform(self, ABCD, nr1=1, nr2=1):
+        """Applies a Gaussian beam propagator ABCD matrix to this beam parameter
+        and returns the transformed result.
+        
+        Parameters
+        ----------
+        ABCD : array_like
+            2x2 ABCD matrix
+        nr1, nr2 : float
+            refractive index on input and output
+
+        Returns
+        -------
+        Transformed :class:`.BeamParam`
+        """
+        return transform_beam_param(ABCD, self, nr1=nr1, nr2=nr2) 
 
     @property
     def real(self):

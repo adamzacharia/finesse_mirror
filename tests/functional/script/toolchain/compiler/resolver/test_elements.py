@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.exceptions import KatScriptError
-from ......util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 from finesse.warnings import KeywordUsedWarning
 
 

@@ -7,7 +7,7 @@ from finesse.exceptions import (
     ContextualTypeError,
     ContextualValueError,
 )
-from ..util import escape_full
+from testutils.text import escape_full
 
 
 def test_type_error(model):
@@ -35,6 +35,7 @@ def test_value_error(model):
         model.add(laser)
         model.add(mirror)
         model.add(Space("s1", portA=laser.p1, portB=mirror.mech))
+
 
 # changed the behaviour when renaming select_modes to modes
 @pytest.mark.xfail

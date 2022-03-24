@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement
-from ..util import NAME, SPACE, REFERENCE
+from testutils.tokens import NAME, SPACE, REFERENCE
 
 
 @pytest.mark.parametrize("reference", ("&m1.T", "&l1.P", "&mod1.p1.o.q"))

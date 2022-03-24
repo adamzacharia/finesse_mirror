@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement, KatKwarg
-from ..util import SPACE, NAME, NUMBER, EQUALS
+from testutils.tokens import SPACE, NAME, NUMBER, EQUALS
 
 
 @pytest.mark.parametrize(
@@ -48,13 +48,13 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                     NUMBER(1, 20, "2"),
                     KatKwarg(
                         key=NAME(1, 22, "c"),
+                        equals=EQUALS(1, 23),
                         value=NUMBER(1, 24, "3"),
-                        extra=[EQUALS(1, 23)],
                     ),
                     KatKwarg(
                         key=NAME(1, 26, "d"),
+                        equals=EQUALS(1, 27),
                         value=NUMBER(1, 28, "4"),
-                        extra=[EQUALS(1, 27)],
                     ),
                 ],
                 extra=[
@@ -75,23 +75,23 @@ from ..util import SPACE, NAME, NUMBER, EQUALS
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 18, "a"),
+                        equals=EQUALS(1, 19),
                         value=NUMBER(1, 20, "1"),
-                        extra=[EQUALS(1, 19)],
                     ),
                     KatKwarg(
                         key=NAME(1, 22, "b"),
+                        equals=EQUALS(1, 23),
                         value=NUMBER(1, 24, "2"),
-                        extra=[EQUALS(1, 23)],
                     ),
                     KatKwarg(
                         key=NAME(1, 26, "c"),
+                        equals=EQUALS(1, 27),
                         value=NUMBER(1, 28, "3"),
-                        extra=[EQUALS(1, 27)],
                     ),
                     KatKwarg(
                         key=NAME(1, 30, "d"),
+                        equals=EQUALS(1, 31),
                         value=NUMBER(1, 32, "4"),
-                        extra=[EQUALS(1, 31)],
                     ),
                 ],
                 extra=[

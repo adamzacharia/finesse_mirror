@@ -5,10 +5,9 @@ and/or probe outputs.
 """
 
 from .style import list_styles, use, context
-from .plot import Plotter, bode, plot_field
+from .plot import Plotter, bode, plot_field, rescale_axes_SI_units
 from .graph import plot_graph, plot_nx_graph, plot_graphviz, graphviz_draw
 from .tools import init
-
 
 __all__ = (
     "Plotter",

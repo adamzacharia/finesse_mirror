@@ -7,7 +7,7 @@ does not build elements into the model in that order.
 """
 
 import pytest
-from ....diff import assert_graph_matches_def
+from testutils.diff import assert_graph_matches_def
 
 
 # Override default element to take two arguments.
@@ -55,7 +55,7 @@ def test_multiple_parses_have_different_sequences(compiler, model):
                 type "VALUE"
                 token "'1'"
                 key_token "'a'"
-                extra_tokens "['=']"
+                equals_token "'='"
             ]
             edge [
                 source 1
@@ -98,7 +98,7 @@ def test_multiple_parses_have_different_sequences(compiler, model):
                 type "VALUE"
                 token "'1'"
                 key_token "'a'"
-                extra_tokens "['=']"
+                equals_token "'='"
             ]
             node [
                 id 3
@@ -114,7 +114,7 @@ def test_multiple_parses_have_different_sequences(compiler, model):
                 type "VALUE"
                 token "'2'"
                 key_token "'a'"
-                extra_tokens "['=']"
+                equals_token "'='"
             ]
             node [
                 id 5
@@ -122,7 +122,7 @@ def test_multiple_parses_have_different_sequences(compiler, model):
                 type "VALUE"
                 token "'3'"
                 key_token "'b'"
-                extra_tokens "['=']"
+                equals_token "'='"
             ]
             edge [
                 source 1

@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.exceptions import KatParsingError
-from ......util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 
 
 # Override default element to take two model parameter arguments.

@@ -15,6 +15,8 @@ Conda
 
 .. todo:: document the packaging procedure for Conda
 
+.. _packaging_wheels:
+
 Wheels
 ------
 
@@ -25,14 +27,31 @@ simple. The Red Hat based Docker image ``manylinux2014`` provided by PyPA is use
 only upstream dependency is currently ``suitesparse-devel`` which provides the KLU C
 headers used by |Finesse|'s simulation module.
 
-The procedure for building a `bdist_wheel` for the `manylinux` target is:
+Building for 'manylinux'
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+The procedure for building a ``bdist_wheel`` for the ``manylinux`` target is:
 
 .. code-block:: console
 
     $ yum install -y suitesparse-devel
-    $ /path/to/pip wheel . --no-deps -w wheelhouse
+    $ pip wheel . --no-deps -w wheelhouse
     $ auditwheel repair wheelhouse/*.whl
 
 These commands should be run from the source code root on the Docker image. The
-``/path/to/pip`` parts should be replaced by the path to `pip` corresponding to the
-Python version being targeted.
+``/path/to/pip`` parts should be replaced by the path to pip corresponding to the Python
+version being targeted.
+
+Building for Mac OSX
+~~~~~~~~~~~~~~~~~~~~
+
+The procedure to make a wheel for OSX is similar. The wheel must of course be built
+using OSX, and SuiteSparse must be installed by some means other than ``yum`` (e.g. with
+``brew install suite-sparse``). The tool for delocalising the produced wheel is also not
+``auditwheel``, but rather ``delocate-wheel`` provided by `delocate
+<pypi.org/project/delocate/>`__:
+
+.. code-block:: console
+
+    $ pip wheel . --no-deps -w wheelhouse
+    $ delocate-wheel wheelhouse/*.whl

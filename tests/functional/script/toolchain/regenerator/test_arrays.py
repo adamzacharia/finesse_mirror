@@ -1,5 +1,5 @@
 import pytest
-from ..data import ARRAYS
+from testutils.data import ARRAYS
 
 
 # Override default element to take one argument.

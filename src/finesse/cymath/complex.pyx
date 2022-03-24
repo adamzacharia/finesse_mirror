@@ -100,3 +100,26 @@ cpdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nog
     for i in range(N):
         for j in range(M):
             out[i][j] = x[i] * y[j]
+
+
+# Interface for testing cython functions
+def _test_carg(z):
+    return carg(z)
+
+def _test_cabs(z):
+    return cabs(z)
+
+def _test_cexp(z):
+    return cexp(z)
+
+def _test_cimag(z):
+    return cimag(z)
+
+def _test_creal(z):
+    return creal(z)
+
+def _test_csqrt(z):
+    return csqrt(z)
+
+def _test_conj(z):
+    return conj(z)

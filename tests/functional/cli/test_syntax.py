@@ -3,7 +3,7 @@
 import pytest
 from finesse.__main__ import syntax
 from finesse.script.spec import KatSpec
-from .util import sanitized_output
+from testutils.cli import sanitized_output
 
 
 @pytest.mark.parametrize("directive", KatSpec().directives)

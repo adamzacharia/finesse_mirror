@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.exceptions import KatScriptError
-from ..data import STRINGS
-from ..util import IMPLICITLINEEND, ENDMARKER, STRING
+from testutils.data import STRINGS
+from testutils.tokens import IMPLICITLINEEND, ENDMARKER, STRING
 
 
 @pytest.mark.parametrize("string,_a,_b", STRINGS)

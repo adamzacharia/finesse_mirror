@@ -23,7 +23,14 @@ endif
 # `setup.py` command and instead just make sure that the build dependencies specified in
 # `pyproject.toml` are present in the local environment, which seems to allow version.py
 # to get rebuilt.
-BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
+
+ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
+# See https://git.ligo.org/finesse/finesse3/-/issues/438
+# See https://git.ligo.org/finesse/finesse3/-/issues/463
+	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace --compiler=mingw32
+else
+	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
+endif
 
 default:
 	$(BUILD_CMD)
@@ -38,6 +45,7 @@ coverage:
 clean:
 	find . -name "*.so" -type f -delete
 	find . -name "*.dll" -type f -delete
+	find . -name "*.pyd" -type f -delete
 
 realclean: clean
 	git clean -fX
@@ -45,10 +53,37 @@ realclean: clean
 lint:
 	pylint --rcfile=.pylintrc ./src/finesse/
 
+# Install Finesse as a local package.
+install-pep517:
+	python -m pip install .
+
+# Install Finesse as a local package (within conda environment, which provides all of the
+# required dependencies).
+install-conda:
+	python -m pip install . --no-build-isolation --no-deps
+
+# See https://git.ligo.org/finesse/finesse3/-/issues/438
+# See https://git.ligo.org/finesse/finesse3/-/issues/463
+# Use this to compile and install finesse into the current environment in a development mode
+develop-windows:
+	$(BUILD_CMD)
+	python setup.py develop
+
+# Use this to compile and install finesse into the current environment
+install-windows:
+	$(BUILD_CMD)
+	python setup.py install --no-compile
+
 # Install/reinstall Finesse as a local editable package.
-# NOTE: normally installing the development environment via conda will automate this
-# step, but this can be useful to install new dependencies when `setup.cfg` or
-# `pyproject.toml` change, or where you intend to manage the non-Python environment
-# dependencies yourself (looking at you, Phil).
-develop:
-	pip install -e .[test,docs,lint,inplacebuild]
+develop-pep517:
+	# Build using the PEP 517 build backend. Build dependencies must be already
+	# available on the current system (system build dependencies, e.g. SuiteSparse) or
+	# installable by pip via PyPI (Python build dependencies, e.g. Cython).
+	python -m pip install -e .[test,docs,lint,inplacebuild]
+
+# Install/reinstall Finesse as a local editable package (within conda environment).
+develop-conda:
+	# Update the current conda environment (assume we're not on Windows).
+	conda env update -f environment.yml
+	# Build in-tree, using dependencies provided by the conda environment.
+	python -m pip install -e . --no-build-isolation --no-deps

@@ -18,3 +18,9 @@
 
 [klu]
 #rcond_diff_lim = 0.1
+
+[finesse.data]
+# Path to store downloaded data to
+#branch = main
+#url = 'https://git.ligo.org/finesse/finesse-data/-/raw'
+#path = '~/finesse-data'

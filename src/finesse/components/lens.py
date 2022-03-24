@@ -246,7 +246,7 @@ class Lens(Connector):
                     is_transmission=True,
                     apply_map=self.OPD_map,
                     map_phase_factor=1,
-                    map_fliplr=False,
+                    map_fliplr=True,
                 )
 
             return ws

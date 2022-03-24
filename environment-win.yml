@@ -1,18 +1,59 @@
 # Conda development environment for Windows.
 
 channels:
-  - default
-  - msys2
+  - conda-forge
+  - msys2  # Only needed for m2w64-suitesparse.
 dependencies:
-  # NOTE: these are the dependencies required only to be able to build Finesse. The pip
-  # call below takes care of installing Python dependencies.
-  - m2-base # unix command line tools
+  ## System dependencies.
+  - m2-base  # Unix command line tools.
   - m2w64-make
   - m2w64-gcc
   - m2w64-suitesparse
   - libpython
   - pip
-  - pip:
-    # Can run arbitrary pip commands here; see e.g.
-    # https://stackoverflow.com/a/59056234/2251982.
-    - -e .[test,docs,lint,inplacebuild]
+  ## Python dependencies.
+  # Build dependencies. Keep these up-to-date with the build-system requires section in
+  # `pyproject.toml`.
+  - setuptools < 59.2.0
+  - wheel
+  - setuptools_scm >= 6.2
+  - cython
+  - numpy >= 1.20
+  - scipy >= 1.4
+  - tqdm >= 4.40
+  - h5py >= 3.0
+  # Runtime dependencies. Keep these up-to-date with the install_requires section in
+  # `setup.cfg`.
+  - matplotlib >= 3.5
+  - networkx >= 2.4
+  - sly >= 0.4
+  - click >= 7.1
+  - click-default-group >= 1.2.2
+  - tabulate >= 0.8.7
+  - control >= 0.9
+  - sympy >= 1.6
+  - deprecated >= 1.2
+  - pyspellchecker >= 0.6
+  - more-itertools >= 8.7
+  # Extra dependencies. Keep these up-to-date with the options.extras_require section in
+  # `setup.cfg`.
+  - pytest
+  - faker
+  - hypothesis
+  - sphinx
+  - sphinx_rtd_theme
+  - sphinxcontrib-bibtex
+  - sphinxcontrib-programoutput
+  - jupyter-sphinx
+  - numpydoc
+  - black
+  - pre-commit
+  - pylint
+  - flake8
+  - flake8-bugbear
+  - doc8
+  - pygraphviz
+  - pip:  # Packages not on conda-forge needing installed via pip.
+    - reslate
+    - sphinxcontrib-katex
+    - sphinxcontrib-svg2pdfconverter

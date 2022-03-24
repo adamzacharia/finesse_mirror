@@ -57,15 +57,15 @@ sections later on.
 3. Install the pre-commit hooks that will check your code for style errors when you
    commit:
 
-   .. code-block:: console
+    .. code-block:: console
 
-      $ pre-commit install
+        $ pre-commit install
 
 4. Create a new branch on your local copy to hold the changes you want to contribute:
 
-   .. code-block:: console
+    .. code-block:: console
 
-       $ git checkout -b <feature-name> origin/develop
+        $ git checkout -b <feature-name> origin/develop
 
    The name format should follow either ``feature/xyz`` or ``fix/xyz`` where ``xyz`` is
    an informative branch slug, otherwise the branch might be rejected when pushed.
@@ -75,9 +75,9 @@ sections later on.
 5. Work on your branch, on your machine, using git to do the version control. Push any
    changes you have committed to your copy of the |Finesse| repository:
 
-   .. code-block:: console
+    .. code-block:: console
 
-       $ git push -u origin <feature-name>
+        $ git push -u origin <feature-name>
 
 6. Once you are happy with the state of your changes, submit a merge request. If you are
    a member of the LIGO / Virgo / KAGRA collaborations, you can go to the web page of
@@ -116,7 +116,7 @@ find the field named "Path". Click the "Edit" button with this field highlighted
 will now be presented with a window showing all the currently stored paths. Click the
 "New" button in this Window and add the following two paths separately::
 
-   C:\Program Files\Git\bin\git.exe C:\Program Files\Git\cmd
+    C:\Program Files\Git\bin\git.exe C:\Program Files\Git\cmd
 
 *Note that these paths above are assuming that you did not change the default install
 location of Git for Windows.*
@@ -187,11 +187,13 @@ configuration. Both approaches are described below.
 
 .. note::
 
-   In these steps |Finesse| is installed in "editable" mode, meaning that any changes to
-   source files in the local git copy (i.e. after pulling the latest changes from the
-   upstream repository) will be reflected in the installed version. When you change a
-   file or synchronize your fork, you may have to :ref:`recompile
-   <rebuilding_extensions>` the |Finesse| C extensions.
+    In these steps |Finesse| is installed in "editable" mode, meaning that any changes
+    to source files in the local git copy (i.e. after pulling the latest changes from
+    the upstream repository) will be reflected in the installed version. When you change
+    a file or synchronize your fork, you may have to :ref:`recompile
+    <rebuilding_extensions>` the |Finesse| C extensions.
+
+.. _conda_development:
 
 Developing via Conda
 ~~~~~~~~~~~~~~~~~~~~
@@ -221,7 +223,7 @@ where you should substitute ``<name_of_environment>`` for a suitable name of you
 choice, e.g: ``finesse3``, and ``<environment-spec>`` for either ``environment`` (Linux
 and macOS) or ``environment-win`` (Windows).
 
-The above step should install all necessary requirements and build and install
+The above step should install all necessary requirements to build and install
 |Finesse|. Depending on your configuration, Conda may or may not activate your new
 environment automatically. If it did not, you can simply run:
 
@@ -231,6 +233,14 @@ environment automatically. If it did not, you can simply run:
 
 At this point you should see a ``(<name_of_environment>)`` at the start of your shell
 prompt, indicating that the environment is active.
+
+The last step is to install |Finesse| in editable mode inside your new environment,
+meaning changes you make to the code will be reflected in the ``PYTHONPATH`` used by the
+Python interpreter. A ``Make`` target to do this is provided:
+
+.. code-block:: console
+
+    $ make develop-conda
 
 Troubleshooting Windows installation
 ************************************
@@ -272,18 +282,7 @@ requirements <requirements_guide>` are installed and available.
 
 .. code-block:: console
 
-   $ make develop
-
-You may wish to install ``finesse`` inside a virtual environment; see the `standard
-installation guide <installation>`__ for more details. If on the other hand you wish to
-manage the |Finesse| requirements entirely yourself (e.g. using your system package
-manager or using the system Python environment), you can ask pip to install only the
-``finesse`` package itself and not its dependencies by running ``pip`` directly with the
-required extras, adding the ``--no-deps`` flag:
-
-.. code-block:: console
-
-   $ pip install --no-deps -e .[test,docs,lint,inplacebuild]
+    $ make develop-pep517
 
 .. _rebuilding_extensions:
 
@@ -296,23 +295,24 @@ If you change (or pull changes from upstream) any files with names ending ``.pyx
 
 .. note::
 
-   The |Finesse| repository contains a :pep:`517` compatible build configuration (see
-   :ref:`requirements_guide`). Most build frontends (such as pip) will install projects
-   that define PEP 517 compatible build configurations in an isolated environment with
-   only the necessary build requirements available. This default behaviour presents a
-   small annoyance when quickly trying to rebuild |Finesse| extensions during
-   development, whereupon pip (or whatever build frontend is being used) will first
-   create a new temporary environment then download (or retrieve from cache) and install
-   the build requirements, then procede to rebuild the full project and extensions
-   without checking whether anything actually needs rebuilt. This process is slow,
-   taking many minutes on some machines. To mitigate this nuisance, the ``Makefile`` in
-   the |Finesse| project root builds *in-place*, performing recompilation of extensions
-   directly within the local directory without first setting up an isolated build
-   environment. This is much faster and only rebuilds files that have actually changed,
-   but, in order for this to work, the build requirements specified in
-   ``pyproject.toml`` have to *also* be installed in the local development environment.
-   These are available as an optional set of requirements in ``setup.cfg`` named
-   "inplacebuild", installation of which is included in the instructions above.
+    The |Finesse| repository contains a :pep:`517` compatible build configuration (see
+    :ref:`requirements_guide`). Most build frontends (such as pip) will install projects
+    that define PEP 517 compatible build configurations in an isolated environment with
+    only the necessary build requirements available. This default behaviour presents a
+    small annoyance when quickly trying to rebuild |Finesse| extensions during
+    development, whereupon pip (or whatever build frontend is being used) will first
+    create a new temporary environment then download (or retrieve from cache) and
+    install the build requirements, then procede to rebuild the full project and
+    extensions without checking whether anything actually needs rebuilt. This process is
+    slow, taking many minutes on some machines. To mitigate this nuisance, the
+    ``Makefile`` in the |Finesse| project root builds *in-place*, performing
+    recompilation of extensions directly within the local directory without first
+    setting up an isolated build environment. This is much faster and only rebuilds
+    files that have actually changed, but, in order for this to work, the build
+    requirements specified in ``pyproject.toml`` have to *also* be installed in the
+    local development environment. These are available as an optional set of
+    requirements in ``setup.cfg`` named "inplacebuild", installation of which is
+    included in the instructions above.
 
-   Once :pep:`660` is widely supported by build frontends like pip, this step may not be
-   required.
+    Once :pep:`660` is widely supported by build frontends like pip, this step may not
+    be required.

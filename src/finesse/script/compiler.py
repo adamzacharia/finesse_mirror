@@ -24,6 +24,7 @@ from .. import Model
 from ..env import warn
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
+from ..utilities.functools import flagdispatchmethod
 from ..exceptions import (
     FinesseException,
     ModelAttributeError,
@@ -280,7 +281,7 @@ class KatCompiler:
     @_item_node_attributes.register(KatKwarg)
     def _(self, kwarg, path):
         return self._fill(
-            kwarg.value, path, key_token=kwarg.key, extra_tokens=kwarg.extra
+            kwarg.value, path, key_token=kwarg.key, equals_token=kwarg.equals
         )
 
     @_item_node_attributes.register(KatElement)
@@ -569,234 +570,7 @@ class KatCompiler:
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
-        if nodetype in KatNodeType.COMPILER_TERMINAL_NODES:
-            # Just use the value.
-            value = data["token"].value
-        elif nodetype == KatNodeType.CONSTANT:
-            # Look up the symbol corresponding to the constant.
-            value = self.spec.constants[data["token"].value]
-        elif nodetype == KatNodeType.PARAMETER:
-            # Copy existing model parameter by value.
-            target = data["token"].value
-            value = model.get(target)
-            LOGGER.debug(f"parameter {node} targets {target} by value")
-        elif nodetype == KatNodeType.PARAMETER_REFERENCE:
-            source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
-
-            if self.graph.has_edge(source_directive_path, node):
-                # This is a reference to another parameter in the same element. Throw an
-                # exception that can get caught by the argument compiler. Doing it this
-                # way ensures expressions with nested self-references (like `1-&m1.T` in
-                # `m m1 1-&m1.T 0`) get set as resolving.
-                LOGGER.debug(f"{node} is a self-reference")
-                raise KatParameterSelfReferenceException()
-
-            # Copy existing model parameter by reference.
-            target = data["token"].value
-            try:
-                value = model.get(target).ref
-            except FinesseException as e:
-                # There was an error getting a reference to the target.
-                raise KatParameterBuildError(e, self.script, node, self.graph) from e
-            LOGGER.debug(f"parameter {node} targets {target} by reference")
-        elif nodetype == KatNodeType.EXPRESSION:
-            operator = self.spec.binary_operators[data["token"].value]
-            arguments = self._built_arguments(node, model)
-            # Arguments are already in order.
-            assert len(arguments) == 2
-            lhs, rhs = arguments
-            value = operator(lhs, rhs)
-
-            # Eagerly evaluate the expression if its arguments don't depend on anything
-            # else.
-            if self.graph.is_independent(node):
-                try:
-                    value = value.eval()
-                except AttributeError:
-                    pass  # Ignore if no eval method present
-                LOGGER.debug(
-                    f"eagerly evaluated dependencyless expression '{node}' to a "
-                    f"{type(value)}"
-                )
-        elif nodetype == KatNodeType.GROUPED_EXPRESSION:
-            arguments = self._built_arguments(node, model)
-            assert len(arguments) == 1
-            value = arguments[0]
-        elif nodetype == KatNodeType.ARRAY:
-            value = self._built_arguments(node, model)
-        elif nodetype == KatNodeType.NUMERICAL_ARRAY:
-            value = np.array(self._built_arguments(node, model))
-        elif nodetype == KatNodeType.ELEMENT:
-            args, kwargs = self._built_directive_params(node, model)
-            adapter = self._element_adapter(data["token"].value)
-
-            # Add name to arguments.
-            name = data["name_token"].value
-            args = [name, *args]
-
-            try:
-                value = adapter.factory(*args, **kwargs)
-            except Exception as e:
-                raise KatDirectiveBuildError(
-                    e,
-                    data["token"].value,
-                    self.script,
-                    node,
-                    adapter,
-                    self.graph,
-                    self.spec,
-                ) from e
-        elif nodetype == KatNodeType.FUNCTION:
-            function_name = data["token"].value
-
-            if function_name in self._expression_functions:
-                operator = self._expression_functions[function_name]
-                args, kwargs = self._built_directive_params(node, model)
-
-                try:
-                    value = operator(*args, **kwargs)
-                except TypeError as e:
-                    # Replace 'lambda' in the function init error with the function
-                    # name.
-                    args = list(e.args)
-                    args[0] = re.sub(
-                        r"(\<lambda\>(\d+)?|\w+)\(\)",
-                        f"'{function_name}'",
-                        args[0],
-                    )
-                    raise TypeError(*args)
-
-                # Eagerly evaluate the function if its arguments don't depend on
-                # anything else.
-                if self.graph.is_independent(node):
-                    try:
-                        value = value.eval()
-                    except AttributeError:
-                        pass  # Ignore if no eval method present
-                    LOGGER.debug(
-                        f"eagerly evaluated dependencyless function '{node}' to a "
-                        f"{type(value)}"
-                    )
-            else:
-                # A directive function.
-                adapter = self._function_adapter(data["token"].value)
-                args, kwargs = self._built_directive_params(node, model)
-
-                if adapter.factory is not None:
-                    try:
-                        value = adapter.factory(*args, **kwargs)
-                    except Exception as e:
-                        raise KatDirectiveBuildError(
-                            e,
-                            data["token"].value,
-                            self.script,
-                            node,
-                            adapter,
-                            self.graph,
-                            self.spec,
-                        ) from e
-                else:
-                    LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
-                    value = args, kwargs
-        elif nodetype == KatNodeType.ROOT:
-            if model is None:
-                LOGGER.debug("creating new model")
-                model = Model()
-            else:
-                LOGGER.debug(f"compiling into existing model {repr(model)}")
-
-            # Use the computed build order, not the argument order.
-            for argument_node in self._build_order:
-                item = self._build(argument_node, model)
-                directive_token = self.graph.nodes[argument_node]["token"]
-                directive = directive_token.value
-                adapter = self._directive_adapter(directive)
-
-                if self.graph.nodes[argument_node]["type"] is KatNodeType.ELEMENT:
-                    # Remember the item's original order for when we sort the elements.
-                    self._element_script_order[item] = directive_token.lineno
-
-                LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
-                try:
-                    adapter.setter(model, item)
-                except Exception as e:
-                    raise KatDirectiveBuildError(
-                        e,
-                        directive,
-                        self.script,
-                        argument_node,
-                        adapter,
-                        self.graph,
-                        self.spec,
-                    ) from e
-
-                # Get all nodes connected to this argument node by a DEPENDENCY edge,
-                # where the node is a subbranch of the argument node.
-                # Convert to a list because we'll iterate multiple times.
-                self_references = list(
-                    self.graph.filter_dependent_nodes(
-                        argument_node,
-                        key=lambda refnode, _: self.graph.branch_base(
-                            refnode, ROOT_NODE_NAME
-                        )
-                        == argument_node,
-                    )
-                )
-
-                if self_references:
-                    # Delete graph dependencies so that references resolve when we build
-                    # again.
-                    for target in self_references:
-                        LOGGER.debug(f"breaking dependency {argument_node} -> {target}")
-                        self.graph.remove_edge(argument_node, target)
-
-                    for self_ref_path in self_references:
-                        self_ref_param_path = self.graph.branch_base(
-                            self_ref_path, argument_node
-                        )
-
-                        # Figure out the signature argument and use it to grab the
-                        # corresponding element's parameter.
-                        reference_argument = self.graph.argument(
-                            self_ref_param_path, adapter
-                        )
-
-                        LOGGER.debug(
-                            f"resolving self-referencing {reference_argument.name}"
-                        )
-                        value = self._build(
-                            self_ref_param_path, model, kwarg_as_dict=False
-                        )
-
-                        LOGGER.debug(
-                            f"setting {reference_argument.name} to {repr(value)} (type "
-                            f"{type(value)})"
-                        )
-                        try:
-                            adapter.setter.update_parameter(
-                                item, reference_argument, value
-                            )
-                        except Exception as e:
-                            raise KatParameterBuildError(
-                                e, self.script, self_ref_param_path, self.graph
-                            ) from e
-
-                    LOGGER.debug(f"finished resolving self-refs for {repr(item)}")
-
-            # Remove dependency edges from the graph. They are no longer needed now that
-            # we've built everything, and if left they can interfere merging of syntax
-            # graphs in the model.
-            self.graph.remove_edges_from(
-                [
-                    (u, v)
-                    for u, v, edgetype in self.graph.edges(data="type")
-                    if edgetype == KatEdgeType.DEPENDENCY
-                ]
-            )
-
-            value = model
-        else:
-            raise RuntimeError(f"don't know how to compile parameter {repr(nodetype)}")
+        value = self._do_build(nodetype, node, data, model)
 
         # Create a dictionary for keyword arguments, if requested.
         if kwarg_as_dict and "key_token" in data:
@@ -804,6 +578,263 @@ class KatCompiler:
 
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
         return value
+
+    @flagdispatchmethod
+    def _do_build(self, nodetype, node, data, model):
+        raise NotImplementedError(
+            f"don't know how to compile parameter {repr(nodetype)}"
+        )
+
+    @_do_build.register(KatNodeType.COMPILER_TERMINAL_NODES)
+    def _(self, node, data, model):
+        # Just use the value.
+        return data["token"].value
+
+    @_do_build.register(KatNodeType.CONSTANT)
+    def _(self, node, data, model):
+        # Look up the symbol corresponding to the constant.
+        return self.spec.constants[data["token"].value]
+
+    @_do_build.register(KatNodeType.PARAMETER)
+    def _(self, node, data, model):
+        # Copy existing model parameter by value.
+        target = data["token"].value
+        value = model.get(target)
+        LOGGER.debug(f"parameter {node} targets {target} by value")
+        return value
+
+    @_do_build.register(KatNodeType.PARAMETER_REFERENCE)
+    def _(self, node, data, model):
+        source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
+
+        if self.graph.has_edge(source_directive_path, node):
+            # This is a reference to another parameter in the same element. Throw an
+            # exception that can get caught by the argument compiler. Doing it this
+            # way ensures expressions with nested self-references (like `1-&m1.T` in
+            # `m m1 1-&m1.T 0`) get set as resolving.
+            LOGGER.debug(f"{node} is a self-reference")
+            raise KatParameterSelfReferenceException()
+
+        # Copy existing model parameter by reference.
+        target = data["token"].value
+        try:
+            value = model.get(target).ref
+        except FinesseException as e:
+            # There was an error getting a reference to the target.
+            raise KatParameterBuildError(e, self.script, node, self.graph) from e
+        LOGGER.debug(f"parameter {node} targets {target} by reference")
+
+        return value
+
+    @_do_build.register(KatNodeType.EXPRESSION)
+    def _(self, node, data, model):
+        operator = self.spec.binary_operators[data["token"].value]
+        arguments = self._built_arguments(node, model)
+        # Arguments are already in order.
+        assert len(arguments) == 2
+        lhs, rhs = arguments
+        value = operator(lhs, rhs)
+
+        # Eagerly evaluate the expression if its arguments don't depend on anything
+        # else.
+        if self.graph.is_independent(node):
+            try:
+                value = value.eval()
+            except AttributeError:
+                pass  # Ignore if no eval method present
+            LOGGER.debug(
+                f"eagerly evaluated dependencyless expression '{node}' to a "
+                f"{type(value)}"
+            )
+
+        return value
+
+    @_do_build.register(KatNodeType.GROUPED_EXPRESSION)
+    def _(self, node, data, model):
+        arguments = self._built_arguments(node, model)
+        assert len(arguments) == 1
+        return arguments[0]
+
+    @_do_build.register(KatNodeType.ARRAY)
+    def _(self, node, data, model):
+        return self._built_arguments(node, model)
+
+    @_do_build.register(KatNodeType.NUMERICAL_ARRAY)
+    def _(self, node, data, model):
+        return np.array(self._built_arguments(node, model))
+
+    @_do_build.register(KatNodeType.ELEMENT)
+    def _(self, node, data, model):
+        args, kwargs = self._built_directive_params(node, model)
+        adapter = self._element_adapter(data["token"].value)
+
+        # Add name to arguments.
+        name = data["name_token"].value
+        args = [name, *args]
+
+        try:
+            return adapter.factory(*args, **kwargs)
+        except Exception as e:
+            raise KatDirectiveBuildError(
+                e,
+                data["token"].value,
+                self.script,
+                node,
+                adapter,
+                self.graph,
+                self.spec,
+            ) from e
+
+    @_do_build.register(KatNodeType.FUNCTION)
+    def _(self, node, data, model):
+        function_name = data["token"].value
+
+        if function_name in self._expression_functions:
+            operator = self._expression_functions[function_name]
+            args, kwargs = self._built_directive_params(node, model)
+
+            try:
+                value = operator(*args, **kwargs)
+            except TypeError as e:
+                # Replace 'lambda' in the function init error with the function
+                # name.
+                args = list(e.args)
+                args[0] = re.sub(
+                    r"(\<lambda\>(\d+)?|\w+)\(\)",
+                    f"'{function_name}'",
+                    args[0],
+                )
+                raise TypeError(*args)
+
+            # Eagerly evaluate the function if its arguments don't depend on
+            # anything else.
+            if self.graph.is_independent(node):
+                try:
+                    value = value.eval()
+                except AttributeError:
+                    pass  # Ignore if no eval method present
+                LOGGER.debug(
+                    f"eagerly evaluated dependencyless function '{node}' to a "
+                    f"{type(value)}"
+                )
+        else:
+            # A directive function.
+            adapter = self._function_adapter(data["token"].value)
+            args, kwargs = self._built_directive_params(node, model)
+
+            if adapter.factory is not None:
+                try:
+                    value = adapter.factory(*args, **kwargs)
+                except Exception as e:
+                    raise KatDirectiveBuildError(
+                        e,
+                        data["token"].value,
+                        self.script,
+                        node,
+                        adapter,
+                        self.graph,
+                        self.spec,
+                    ) from e
+            else:
+                LOGGER.debug(f"function {node} has arguments {args}, {kwargs}")
+                value = args, kwargs
+
+        return value
+
+    @_do_build.register(KatNodeType.ROOT)
+    def _(self, node, data, model):
+        if model is None:
+            LOGGER.debug("creating new model")
+            model = Model()
+        else:
+            LOGGER.debug(f"compiling into existing model {repr(model)}")
+
+        # Use the computed build order, not the argument order.
+        for argument_node in self._build_order:
+            item = self._build(argument_node, model)
+            directive_token = self.graph.nodes[argument_node]["token"]
+            directive = directive_token.value
+            adapter = self._directive_adapter(directive)
+
+            if self.graph.nodes[argument_node]["type"] is KatNodeType.ELEMENT:
+                # Remember the item's original order for when we sort the elements.
+                self._element_script_order[item] = directive_token.lineno
+
+            LOGGER.debug(f"applying {repr(item)} ({argument_node}) to model")
+            try:
+                adapter.setter(model, item)
+            except Exception as e:
+                raise KatDirectiveBuildError(
+                    e,
+                    directive,
+                    self.script,
+                    argument_node,
+                    adapter,
+                    self.graph,
+                    self.spec,
+                ) from e
+
+            # Get all nodes connected to this argument node by a DEPENDENCY edge,
+            # where the node is a subbranch of the argument node.
+            # Convert to a list because we'll iterate multiple times.
+            self_references = list(
+                self.graph.filter_dependent_nodes(
+                    argument_node,
+                    key=lambda refnode, _: self.graph.branch_base(
+                        refnode, ROOT_NODE_NAME
+                    )
+                    == argument_node,
+                )
+            )
+
+            if self_references:
+                # Delete graph dependencies so that references resolve when we build
+                # again.
+                for target in self_references:
+                    LOGGER.debug(f"breaking dependency {argument_node} -> {target}")
+                    self.graph.remove_edge(argument_node, target)
+
+                for self_ref_path in self_references:
+                    self_ref_param_path = self.graph.branch_base(
+                        self_ref_path, argument_node
+                    )
+
+                    # Figure out the signature argument and use it to grab the
+                    # corresponding element's parameter.
+                    reference_argument = self.graph.argument(
+                        self_ref_param_path, adapter
+                    )
+
+                    LOGGER.debug(
+                        f"resolving self-referencing {reference_argument.name}"
+                    )
+                    value = self._build(self_ref_param_path, model, kwarg_as_dict=False)
+
+                    LOGGER.debug(
+                        f"setting {reference_argument.name} to {repr(value)} (type "
+                        f"{type(value)})"
+                    )
+                    try:
+                        adapter.setter.update_parameter(item, reference_argument, value)
+                    except Exception as e:
+                        raise KatParameterBuildError(
+                            e, self.script, self_ref_param_path, self.graph
+                        ) from e
+
+                LOGGER.debug(f"finished resolving self-refs for {repr(item)}")
+
+        # Remove dependency edges from the graph. They are no longer needed now that
+        # we've built everything, and if left they can interfere merging of syntax
+        # graphs in the model.
+        self.graph.remove_edges_from(
+            [
+                (u, v)
+                for u, v, edgetype in self.graph.edges(data="type")
+                if edgetype == KatEdgeType.DEPENDENCY
+            ]
+        )
+
+        return model
 
     def _built_arguments(self, node, model):
         """Get built dependent arguments of the current node."""

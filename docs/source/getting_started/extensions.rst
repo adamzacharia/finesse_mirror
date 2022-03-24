@@ -26,7 +26,7 @@ KatScript, or ``#kat2`` for |Finesse| 2 style KatScript.
 
 You can install the JupyterLab extension either via a Python packaging tool such as
 `pip <https://pip.pypa.io/en/stable/installing/>`__ or the JupyterLab extension manager.
-To install via `pip`, run::
+To install via pip, run::
 
     pip install katscript-jupyterlab
 

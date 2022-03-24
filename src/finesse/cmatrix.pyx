@@ -15,6 +15,8 @@ from cython.operator cimport dereference as deref
 from libc.stdio cimport printf
 from finesse.cymath.complex cimport conj
 from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
+from finesse.exceptions import NoLinearEquations
+
 
 cdef sortkey(x):
     return int(x.to)
@@ -280,7 +282,7 @@ cdef class CCSMatrix:
             _SubMatrix sm
 
         if self.num_eqs == 0:
-            raise RuntimeError("Sparse matrix has no equations to solve")
+            raise NoLinearEquations("Sparse matrix has no equations to solve")
 
         for col in self.sub_columns.values():
             # sort so that the the submatrices are in row order

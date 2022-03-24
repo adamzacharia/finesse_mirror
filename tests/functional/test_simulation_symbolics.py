@@ -3,6 +3,7 @@
 import numpy as np
 from numpy.testing import assert_allclose
 from finesse import Model
+import finesse
 
 
 def test_mirror_refl_trns_self_ref():
@@ -46,3 +47,19 @@ def test_mirror_refl_trns_via_variable():
 
     assert_allclose(out["refl"], np.array([0, 0.5, 1]))
     assert_allclose(out["trns"], np.array([1, 0.5, 0]))
+
+
+def test_zero_expression():
+    """When b is zero then c simplifies to `0` eventually when the sim is run
+    this checks this is handled properly and it doesn't get cythonised"""
+    model = Model()
+    model.parse("""
+    variable a 25.5
+    variable b 0
+    variable c &b*&a
+    """)
+    model.a.value.is_tunable = True
+    try:
+        model.run()
+    except finesse.exceptions.NoLinearEquations:
+        pass
