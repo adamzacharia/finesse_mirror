@@ -272,7 +272,11 @@ test/finesse-ligo:
       branch: main
   needs:
     - build/manylinux/x86_64/py310
-  allow_failure: true
+  artifacts:
+    paths:
+      - wheelhouse
+
+
 
 ##############
 # Docs stage #
