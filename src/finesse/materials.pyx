@@ -154,7 +154,7 @@ BK7_2um = Material(
     0.9,        # Emissivity
     0.206,      # Poisson ratio
     82e9,    # Youngs Modulus
-    2510    # density
+    2510,    # density
     858,     # Specific heat
     293.15      # reference temperature
 )
@@ -168,7 +168,7 @@ ZBLAN_2um = Material(
     0.9,        # Emissivity
     0.206,      # Poisson ratio
     58.5e9,    # Youngs Modulus
-    4330    # density
+    4330,    # density
     151,     # Specific heat
     293.15      # reference temperature
 )
