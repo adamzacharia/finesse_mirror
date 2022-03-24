@@ -11,6 +11,8 @@ import numpy as np
 import re
 import unicodedata
 
+from .misc import opened_file
+
 
 class Table:
     """Basic class to display tables via pretty printing or html.
@@ -66,13 +68,15 @@ class Table:
 
         self.headerrow = headerrow
         self.headercolumn = headercolumn
-        self.color = self.make_option_array(color, option_shape=(3,), dtype=int)
-        self.backgroundcolor = self.make_option_array(
+        self.color = self._make_option_array(color, option_shape=(3,), dtype=int)
+        self.backgroundcolor = self._make_option_array(
             backgroundcolor, option_shape=(3,), dtype=int
         )
-        self.alignment = self.make_option_array(alignment)
+        self.alignment = self._make_option_array(alignment)
 
-    def make_option_array(self, option, dtype=object, dimensions=None, option_shape=()):
+    def _make_option_array(
+        self, option, dtype=object, dimensions=None, option_shape=()
+    ):
         """Expand an option to the whole table.
 
         Fills an array with values from `option`. If `option` can be cast as a numpy array
@@ -210,9 +214,7 @@ class Table:
                 (int(np.floor(diff / 2)) * " ") + text + (int(np.ceil(diff / 2)) * " ")
             )
         raise ValueError(
-            "invalid alignment: must be 'right', 'left' or 'center', not '"
-            + repr(align)
-            + "'"
+            f"invalid alignment: must be 'right', 'left' or 'center', not {repr(align)}"
         )
 
     def generate_row(self, i, start, headerdivision, division, end):
@@ -343,7 +345,7 @@ class Table:
     def _repr_html_(self):
         return self.generate_html_table()
 
-    def generate_csv(self, csvfile, dialect="excel", **fmtparams):
+    def write_csv(self, csvfile, dialect="excel", **fmtparams):
         """Write the table data to a csv file using the csv package.
 
         Parameters
@@ -364,8 +366,9 @@ class Table:
         for i in range(self.table.shape[0]):
             for j in range(self.table.shape[1]):
                 table[i, j] = str(self.table[i, j])
-        writer = csv.writer(csvfile, dialect, **fmtparams)
-        writer.writerows(table)
+        with opened_file(csvfile, "w") as fileobj:
+            writer = csv.writer(fileobj, dialect, **fmtparams)
+            writer.writerows(table)
         return writer
 
     def escape_latex(self, text):
@@ -421,7 +424,7 @@ class Table:
                 )
         return text
 
-    def generate_latex(self):
+    def latex(self):
         """Make latex code that produces the table.
 
         If the table cells have colored text, the `xcolor` package must be used in the
@@ -564,7 +567,7 @@ class NumberTable(Table):
         if 0 not in table.shape:
             self.number_format[
                 self.headerrow :, self.headercolumn :
-            ] = self.make_option_array(numfmt, dtype=object, dimensions=table.shape)
+            ] = self._make_option_array(numfmt, dtype=object, dimensions=table.shape)
 
         for i in range(table.shape[0]):
             for j in range(table.shape[1]):
