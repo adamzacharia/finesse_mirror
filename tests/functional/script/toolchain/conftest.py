@@ -18,7 +18,7 @@ from finesse.script.adapter import (
     CommandMethodSetter,
     CommandMethodDocumenter,
 )
-from finesse.script.spec import BaseSpec
+from finesse.script.spec import KatSpec
 
 
 @pytest.fixture
@@ -28,10 +28,14 @@ def spec():
     The spec is shared by builder and generator tests.
     """
 
-    class EmptyTestSpec(BaseSpec):
-        """Empty specification class, used by tests."""
+    spec = KatSpec()
 
-    return EmptyTestSpec()
+    # Clear existing spec.
+    spec.elements = {}
+    spec.commands = {}
+    spec.analyses = {}
+
+    return spec
 
 
 @pytest.fixture
@@ -199,7 +203,7 @@ def fake_noop():
     This is useful for use in tests where the operator is not expected to be called.
     """
 
-    def noop():
+    def noop(*args, **kwargs):
         raise RuntimeError(
             "This should not have been called, and indicates a test error. "
             "Make or use a Finesse operation if the results of this function are to be "

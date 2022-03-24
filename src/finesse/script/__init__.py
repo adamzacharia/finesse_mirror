@@ -18,8 +18,8 @@ def parse(text, model=None, spec=None):
     model : :class:`.Model`, optional
         The Finesse model to add the parsed objects to. Defaults to a new, empty model.
 
-    spec : :class:`.spec.BaseSpec`, optional
-        The language specification to use. Defaults to :class:`.spec.KatSpec`.
+    spec : :class:`.KatSpec`, optional
+        The language specification to use. Defaults to :class:`.KatSpec`.
 
     Returns
     -------
@@ -45,8 +45,8 @@ def parse_file(path, model=None, spec=None):
     model : :class:`.Model`, optional
         The Finesse model to add the parsed objects to. Defaults to a new, empty model.
 
-    spec : :class:`.spec.BaseSpec`, optional
-        The language specification to use. Defaults to :class:`.spec.KatSpec`.
+    spec : :class:`.KatSpec`, optional
+        The language specification to use. Defaults to :class:`.KatSpec`.
 
     Returns
     -------
