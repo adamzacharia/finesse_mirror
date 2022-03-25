@@ -1,3 +1,4 @@
+import pytest
 import finesse.virgo
 
 
@@ -7,6 +8,7 @@ def test_common_virgo_file():
     model.unparse()
 
 
+@pytest.mark.xfail(reason="Blocked by #465")
 def test_make_virgo():
     model = finesse.virgo.make_virgo()
     model.unparse()
