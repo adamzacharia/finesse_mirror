@@ -270,6 +270,7 @@ test/finesse-ligo:
   trigger:
       project: finesse/finesse-ligo
       branch: main
+      strategy: depend
   needs:
     - build/manylinux/x86_64/py310
 
