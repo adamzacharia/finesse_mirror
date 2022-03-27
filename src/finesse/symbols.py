@@ -23,6 +23,8 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
 MAKE_ROP = lambda name, opfn: lambda self, other: Function(name, opfn, other, self)
 
+_SIMPLIFICATION_DISABLED = False  # When True no simplifcation will happen
+
 
 def base_exponent(y):
     try:
@@ -48,6 +50,12 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("+", operator_add, self, other)
+            else:
+                return Function("+", operator_add, other, self)
+
         if np.all(self == 0):
             return other
         elif np.all(other == 0):
@@ -84,7 +92,7 @@ def reduce_mul_args(args):
     """
 
     def _reduce_mul_args(a, b):
-        b = as_symbol(b) # need this in case arg is a float/int type
+        b = as_symbol(b)  # need this in case arg is a float/int type
         # Assumes first element is a numeric constant and
         # store all constants there
         if type(b) is Constant:
@@ -109,7 +117,7 @@ def reduce_mul_args(args):
     def sort_key(a):
         try:
             # chr(58) is the character after 9 so
-            # numerical numbers come first. 
+            # numerical numbers come first.
             if a.op is operator_add:
                 return chr(58)
             elif a.op is operator.pow:
@@ -141,6 +149,12 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("*", operator_mul, self, other)
+            else:
+                return Function("*", operator_mul, other, self)
+
         if np.all(self == 0):
             return 0
         elif np.all(other == 0):
@@ -182,6 +196,12 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("-", operator.sub, self, other)
+            else:
+                return Function("-", operator.sub, other, self)
+
         if dir == "LOP":
             return _simplify_sub(self, -other)
         else:
@@ -192,13 +212,19 @@ def MAKE_simplify_sub(dir):
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        return -1 * self
+        if _SIMPLIFICATION_DISABLED:
+            return Function("-", operator.neg, self)
+        else:
+            return -1 * self
 
     return simplify_neg
 
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("**", operator.pow, self, exp)
+
         if np.all(exp == 0):
             return Constant(1)
         elif np.all(exp == 1):
@@ -213,6 +239,9 @@ def MAKE_simplify_pow():
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("/", operator.truediv, self, other)
+
         if np.all(self == 0):
             return 0
         elif np.all(other == 0):
@@ -229,6 +258,9 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("/", operator.truediv, other, self)
+
         if np.all(other == 0):
             return 0
         elif self == 0:
@@ -315,9 +347,7 @@ FUNCTIONS = {
     "degrees": lambda x: Function("degrees", np.degrees, x),
     "deg2rad": lambda x: Function("deg2rad", np.deg2rad, x),
     "rad2deg": lambda x: Function("rad2deg", np.rad2deg, x),
-    "arange": lambda a, b, c: Function(
-        "arange", np.arange, float(a), float(b), int(c)
-    ),
+    "arange": lambda a, b, c: Function("arange", np.arange, float(a), float(b), int(c)),
     "linspace": lambda a, b, c: Function(
         "linspace", np.linspace, float(a), float(b), int(c)
     ),
@@ -713,8 +743,10 @@ class Symbol(abc.ABC):
             else:
                 sym = res
 
+
 class Matrix(Symbol):
-    """A Matrix symbol"""
+    """A Matrix symbol."""
+
     def __init__(self, name):
         self.name = str(name)
 
