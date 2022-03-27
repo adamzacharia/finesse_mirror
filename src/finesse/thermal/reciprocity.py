@@ -67,7 +67,7 @@ class AxialSymmetricFEA:
         return self.z[1]-self.z[0]
     
 
-def zernike_coefficients_axialsymmetric(data : AxialSymmetricFEA, T):
+def zernike_coefficients_axisymmetric(data : AxialSymmetricFEA, T):
     """Compute the Zernike coefficient from temperature substrate profile
     and volumetric strain. This is for axially symmetric heating profiles
     and distortions.
@@ -97,7 +97,7 @@ def zernike_coefficients_axialsymmetric(data : AxialSymmetricFEA, T):
     return Z_coeffs
 
 
-def zernike_surface_axialsymmetric(data : AxialSymmetricFEA, Z_coeffs):
+def zernike_surface_axisymmetric(data : AxialSymmetricFEA, Z_coeffs):
     """Reconstruct the surface deformation from Zernike coefficients.
     
     Parameters
