@@ -268,9 +268,11 @@ test/coverage:
 test/finesse-ligo:
   stage: test
   trigger:
-      project: finesse/finesse-ligo
-      branch: main
-      strategy: depend
+    project: finesse/finesse-ligo
+    branch: main
+    strategy: depend
+  variables:
+    INCOMING_REF: $CI_COMMIT_REF_NAME
   needs:
     - build/manylinux/x86_64/py310
 
