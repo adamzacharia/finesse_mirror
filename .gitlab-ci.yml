@@ -292,8 +292,10 @@ docs/html:
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    # Sphinx autodoc needs to be able to import finesse.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Package providing KatScript roles and domains.
+    - pip install src/finesse_sphinx
   script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
@@ -324,8 +326,10 @@ docs/pdf:
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    # Sphinx autodoc needs to be able to import finesse.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Package providing KatScript roles and domains.
+    - pip install src/finesse_sphinx
   script:
     - cd docs
     - make latexpdf
@@ -373,4 +377,3 @@ pypi:
     - python -m pip install twine
     - ls wheelhouse
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
-
