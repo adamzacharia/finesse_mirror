@@ -569,9 +569,6 @@ class KatSpec(BaseSpec):
         _make_element(mechanical.FreeMass, "free_mass"),
         _make_element(mechanical.Pendulum, "pendulum"),
         _make_element(mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"),
-        # ddb : these need to be registered by the new finesse-ligo package
-        #_make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
-        #_make_element(ligo.LIGOQuadSuspension, "ligo_quad"),
         ## Lock.
         _make_element(locks.Lock, "lock", ref_args=("feedback",)),
         ## Noise.
