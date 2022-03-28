@@ -129,3 +129,46 @@ Corning7940 = Material(
     704.21,     # Specific heat
     293.15      # reference temperature
 )
+
+# Suprasil ref
+# n, coefficient of linear expansion from data sheet
+# https://www.heraeus.com/media/media/hca/doc_hca/products_and_solutions_8/optics/Data_and_Properties_Optics_fused_silica_EN.pdf
+suprasil3002_2um = Material(
+    5.9e-7,  # coefficient of linear expansion
+    1.499,       # refractive Index
+    8.89e-6,     # dn/dt
+    1.38,      # Thermal Conductivity
+    0.9,        # Emissivity
+    0.17,      # Poisson ratio
+    73.1E9,    # Youngs Modulus
+    2203,    # density
+    964,     # Specific heat
+    293.15      # reference temperature
+)
+
+BK7_2um = Material(
+    7.1e-6,  # coefficient of linear expansion
+    1.4946,       # refractive Index
+    8.94E-7,     # dn/dt
+    1.114,      # Thermal Conductivity
+    0.9,        # Emissivity
+    0.206,      # Poisson ratio
+    82e9,    # Youngs Modulus
+    2510,    # density
+    858,     # Specific heat
+    293.15      # reference temperature
+)
+
+#   zblan reference   Zhu X., Peyghambarian N., High-Power ZBLAN Glass Fiber Lasers: Review and Prospect, 2010
+ZBLAN_2um = Material(
+    17.2e-6,  # coefficient of linear expansion
+    1.4956,       # refractive Index
+    -14.75e-6,     # dn/dt
+    0.628,      # Thermal Conductivity
+    0.9,        # Emissivity
+    0.206,      # Poisson ratio
+    58.5e9,    # Youngs Modulus
+    4330,    # density
+    151,     # Specific heat
+    293.15      # reference temperature
+)
