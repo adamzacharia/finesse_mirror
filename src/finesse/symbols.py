@@ -52,9 +52,9 @@ def MAKE_simplify_add(dir):
     def simplify_add(self, other):
         if _SIMPLIFICATION_DISABLED:
             if dir == "LOP":
-                return Function("+", operator_add, self, other)
+                return Function("+", operator.add, self, other)
             else:
-                return Function("+", operator_add, other, self)
+                return Function("+", operator.add, other, self)
 
         if np.all(self == 0):
             return other
@@ -151,9 +151,9 @@ def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
         if _SIMPLIFICATION_DISABLED:
             if dir == "LOP":
-                return Function("*", operator_mul, self, other)
+                return Function("*", operator.mul, self, other)
             else:
-                return Function("*", operator_mul, other, self)
+                return Function("*", operator.mul, other, self)
 
         if np.all(self == 0):
             return 0
@@ -927,6 +927,7 @@ class Function(Symbol):
     """
 
     def __init__(self, name, operation, *args):
+        self.__built_simplified = ~_SIMPLIFICATION_DISABLED
         self.name = str(name)
         self.args = list(as_symbol(_) for _ in args)
         self.op = operation
@@ -964,6 +965,12 @@ class Function(Symbol):
             raise FinesseException(msg)
 
     @property
+    def _built_simplified(self):
+        """Was this symbol built with the global `_SIMPLIFICATION_DISABLED` set to
+        `False`."""
+        return self.__built_simplified
+
+    @property
     def contains_unresolved_symbol(self):
         """Whether the operation contains any unresolved symbols.
 
@@ -994,6 +1001,8 @@ class Function(Symbol):
 
 def collect(y):
     if hasattr(y, "op"):
+        if ~y._built_simplified:
+            y = y.eval()
         if y.op is operator_add:
             args = {}
             out = 0
@@ -1018,6 +1027,8 @@ def collect(y):
 def coefficient_and_term(y):
     try:
         if y.op is operator_mul:
+            if ~y._built_simplified:
+                y = y.eval()
             args = reduce_mul_args(y.args)
             if type(args[0]) is not Constant:
                 coeff = Constant(1)
@@ -1039,7 +1050,10 @@ def coefficient_and_term(y):
 def expand_mul(y):
     if not hasattr(y, "op"):
         return y
-    elif y.op is operator_mul:
+    elif ~y._built_simplified:
+        y = y.eval()
+
+    if y.op is operator_mul:
         terms = np.array([1], dtype="O")
         for x in y.args:
             try:
@@ -1076,7 +1090,10 @@ def is_integer(n):
 def expand_pow(y):
     if not hasattr(y, "op"):
         return y
-    elif y.op is operator.pow:
+    elif ~y._built_simplified:
+        y = y.eval()
+
+    if y.op is operator.pow:
         z = 1
         exp = y.args[1]
         base = y.args[0]
@@ -1116,6 +1133,8 @@ def expand(y):
     if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
+        if ~y._built_simplified:
+            y = y.eval()
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion
