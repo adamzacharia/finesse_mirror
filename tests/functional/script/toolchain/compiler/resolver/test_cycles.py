@@ -15,10 +15,14 @@ def fake_element_cls(fake_element_cls):
 
 
 @pytest.fixture
-def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
+def spec(
+    spec, set_spec_constructs, fake_element_adapter_factory, fake_element_cls, fake_noop
+):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
-    spec.binary_operators["-"] = fake_noop
-    spec.unary_operators["-"] = fake_noop
+    set_spec_constructs(
+        "binary_operators", {"-": fake_noop}, "unary_operators", {"-": fake_noop}
+    )
+
     return spec
 
 

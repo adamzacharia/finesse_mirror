@@ -16,6 +16,7 @@ def fake_command_func():
 @pytest.fixture
 def spec(
     spec,
+    set_spec_constructs,
     fake_element_adapter_factory,
     fake_element_cls,
     fake_command_adapter_factory,
@@ -23,8 +24,10 @@ def spec(
 ):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
     spec.register_command(fake_command_adapter_factory(fake_command_func))
-    spec.constants = {"fake_constant": None}
-    spec.keywords = {"fake_keyword"}
+    set_spec_constructs(
+        "constants", {"fake_constant": None}, "keywords", {"fake_keyword"}
+    )
+
     return spec
 
 

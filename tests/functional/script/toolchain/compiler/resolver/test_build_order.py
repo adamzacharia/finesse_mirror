@@ -27,6 +27,7 @@ def fake_analysis_cls(fake_analysis_cls):
 @pytest.fixture
 def spec(
     spec,
+    set_spec_constructs,
     fake_element_adapter_factory,
     fake_element_cls,
     fake_analysis_adapter_factory,
@@ -40,9 +41,13 @@ def spec(
         )
     )
     spec.register_analysis(fake_analysis_adapter_factory(fake_analysis_cls))
-    spec.binary_operators["+"] = fake_noop
-    spec.binary_operators["-"] = fake_noop
-    spec.unary_operators["-"] = fake_noop
+    set_spec_constructs(
+        "binary_operators",
+        {"+": fake_noop, "-": fake_noop},
+        "unary_operators",
+        {"-": fake_noop},
+    )
+
     return spec
 
 
