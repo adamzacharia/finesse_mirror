@@ -29,7 +29,11 @@ def fake_variadic_element_cls(fake_element_cls):
 
 @pytest.fixture
 def spec(
-    spec, fake_element_adapter_factory, fake_element_cls, fake_variadic_element_cls
+    spec,
+    set_spec_constructs,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    fake_variadic_element_cls,
 ):
     spec.register_element(
         fake_element_adapter_factory(
@@ -43,9 +47,15 @@ def spec(
             short_name="fake_var",
         )
     )
-    spec.unary_operators["-"] = FUNCTIONS["neg"]
-    spec.binary_operators["+"] = OPERATORS["__add__"]
-    spec.expression_functions["cos"] = FUNCTIONS["cos"]
+    set_spec_constructs(
+        "unary_operators",
+        {"-": FUNCTIONS["neg"]},
+        "binary_operators",
+        {"+": OPERATORS["__add__"]},
+        "expression_functions",
+        {"cos": FUNCTIONS["cos"]},
+    )
+
     return spec
 
 

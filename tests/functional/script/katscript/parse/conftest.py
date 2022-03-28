@@ -20,7 +20,8 @@ def _resolve(value):
 
 
 # Fixture for fuzzing tests. Hypothesis requires package scoped fixtures. Registers a
-# special component that accepts a single argument of any type.
+# special component that accepts a single argument of any type, which can be used to
+# test parsing KatScript to Python objects.
 @pytest.fixture(scope="package")
 def fuzz_argument():
     class FuzzElement(Connector):

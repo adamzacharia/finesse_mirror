@@ -56,6 +56,7 @@ def fake_command_func(fake_command_datastore):
 @pytest.fixture
 def spec(
     spec,
+    set_spec_constructs,
     fake_command_adapter_factory,
     fake_command_datastore_dumper,
     fake_command_func,
@@ -69,9 +70,13 @@ def spec(
     )
     # These use Finesse functions directly because they are also used like this in a
     # parametrization below.
-    spec.unary_operators["-"] = FUNCTIONS["neg"]
-    spec.expression_functions["sin"] = FUNCTIONS["sin"]
-    spec.expression_functions["arctan2"] = FUNCTIONS["arctan2"]
+    set_spec_constructs(
+        "unary_operators",
+        {"-": FUNCTIONS["neg"]},
+        "expression_functions",
+        {"sin": FUNCTIONS["sin"], "arctan2": FUNCTIONS["arctan2"]},
+    )
+
     return spec
 
 
