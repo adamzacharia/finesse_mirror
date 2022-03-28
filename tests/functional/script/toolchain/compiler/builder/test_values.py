@@ -41,6 +41,7 @@ def fake_element_noparam_cls(fake_element_cls):
 @pytest.fixture
 def spec(
     spec,
+    set_spec_constructs,
     fake_element_adapter_factory,
     fake_element_std_cls,
     fake_element_noparam_cls,
@@ -55,8 +56,13 @@ def spec(
     )
     # Have to use real Finesse operator here because the builder matches against Finesse
     # operations.
-    spec.binary_operators["*"] = finesse_binop_mul
-    spec.unary_operators["-"] = finesse_unop_neg
+    set_spec_constructs(
+        "binary_operators",
+        {"*": finesse_binop_mul},
+        "unary_operators",
+        {"-": finesse_unop_neg},
+    )
+
     return spec
 
 

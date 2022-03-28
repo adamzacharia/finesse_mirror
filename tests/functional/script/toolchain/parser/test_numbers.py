@@ -1,11 +1,8 @@
 import pytest
-from hypothesis import given, assume, settings
-from hypothesis.strategies import floats, complex_numbers
 from finesse.script.containers import KatScript, KatElement
 from finesse.script.exceptions import KatScriptError
 from testutils.tokens import NAME, NUMBER, SPACE
 from testutils.data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
-from testutils.fuzzing import DEADLINE, c_integer
 
 
 @pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
@@ -46,25 +43,6 @@ def test_numbers_with_si_prefices(parser, prefix, exponent):
         ],
         extra=[],
     )
-
-
-@given(value=c_integer)
-@settings(deadline=DEADLINE)
-def test_integer_fuzzing(fuzz_value_parse_compare, value):
-    fuzz_value_parse_compare(value, value)
-
-
-@given(value=floats(allow_nan=False, allow_infinity=True))
-@settings(deadline=DEADLINE)
-def test_float_fuzzing(fuzz_value_parse_compare, value):
-    assume(not str(value).endswith("e"))
-    fuzz_value_parse_compare(value, value)
-
-
-@given(value=complex_numbers(allow_nan=False, allow_infinity=False))
-@settings(deadline=DEADLINE)
-def test_complex_fuzzing(fuzz_value_parse_compare, value):
-    fuzz_value_parse_compare(value, value)
 
 
 @pytest.mark.parametrize("prefix", SI_PREFICES)
