@@ -2,4 +2,3 @@ prune playground
 prune examples
 prune docs
 prune code_review
-prune src/finesse_sphinx
