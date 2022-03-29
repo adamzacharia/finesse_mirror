@@ -17,9 +17,10 @@ def fake_element_cls(fake_element_cls):
 
 
 @pytest.fixture
-def spec(spec, fake_element_adapter_factory, fake_element_cls):
+def spec(spec, set_spec_constructs, fake_element_adapter_factory, fake_element_cls):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
-    spec.keywords = {"E", "F", "G", "H"}
+    set_spec_constructs("keywords", {"E", "F", "G", "H"})
+
     return spec
 
 

@@ -18,11 +18,12 @@ def fake_analysis_cls(fake_analysis_cls):
 
 
 @pytest.fixture
-def spec(spec, fake_analysis_adapter_factory, fake_analysis_cls):
+def spec(spec, set_spec_constructs, fake_analysis_adapter_factory, fake_analysis_cls):
     spec.register_analysis(
         fake_analysis_adapter_factory(fake_analysis_cls, short_name="fake")
     )
-    spec.unary_operators["-"] = FUNCTIONS["neg"]
+    set_spec_constructs("unary_operators", {"-": FUNCTIONS["neg"]})
+
     return spec
 
 

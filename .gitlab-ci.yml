@@ -47,7 +47,7 @@ stages:
       - wheelhouse
 
 # Various many Linux flavours based on manylinux2014_x86_64
-# 
+#
 build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
   needs: []
@@ -238,7 +238,6 @@ test/conda-osx/arm64/py38:
     - mamba list --name finesse
     - pytest tests
 
-
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
@@ -270,6 +269,17 @@ test/coverage:
     # paths:
     #   - debug
 
+# Run test suite in random order. This can help to identify problems associated with
+# memory leaks, dangling references, etc. that often occur with the use of singleton
+# patterns as used in Finesse.
+test/random-order:
+  needs:
+    - build/manylinux/x86_64/py310
+  image: python:3.10
+  <<: *template-test-linux-debian
+  script:
+    - pytest tests --random-order
+
 ##############
 # Docs stage #
 ##############
@@ -282,8 +292,10 @@ docs/html:
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    # Sphinx autodoc needs to be able to import finesse.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Package providing KatScript roles and domains.
+    - pip install src/finesse_sphinx
   script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
@@ -314,8 +326,10 @@ docs/pdf:
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    # Sphinx autodoc needs to be able to import finesse.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Package providing KatScript roles and domains.
+    - pip install src/finesse_sphinx
   script:
     - cd docs
     - make latexpdf
@@ -363,4 +377,3 @@ pypi:
     - python -m pip install twine
     - ls wheelhouse
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
-
