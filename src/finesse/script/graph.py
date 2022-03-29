@@ -18,7 +18,8 @@ class KatNodeType(Flag):
     # Containers.
     ELEMENT = auto()
     FUNCTION = auto()
-    EXPRESSION = auto()
+    UNARY_EXPRESSION = auto()
+    NARY_EXPRESSION = auto()
     GROUPED_EXPRESSION = auto()
     ARRAY = auto()
     NUMERICAL_ARRAY = auto()
@@ -254,7 +255,8 @@ class KatGraph(nx.DiGraph):
             return self.argument_node_order(node)
 
         return sorted(
-            self.dependent_argument_nodes(node, **kwargs), key=argument_order,
+            self.dependent_argument_nodes(node, **kwargs),
+            key=argument_order,
         )
 
     def argument_node_order(self, node):
