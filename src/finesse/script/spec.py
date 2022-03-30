@@ -11,7 +11,6 @@ from .. import components, detectors, locks, symbols, frequency
 from ..config import config_instance
 from ..model import Model
 from ..components import mechanical, electronics
-from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
 from ..utilities.types import Singleton
 from .adapter import (
@@ -530,8 +529,6 @@ class KatSpec(metaclass=Singleton):
                 mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"
             )
         )
-        self.register_element(make_element(ligo.LIGOTripleSuspension, "ligo_triple"))
-        self.register_element(make_element(ligo.LIGOQuadSuspension, "ligo_quad"))
 
         ## Lock.
         self.register_element(make_element(locks.Lock, "lock", ref_args=("feedback",)))

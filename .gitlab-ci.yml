@@ -269,6 +269,18 @@ test/coverage:
     # paths:
     #   - debug
 
+test/finesse-ligo:
+  stage: test
+  trigger:
+    project: finesse/finesse-ligo
+    branch: main
+    strategy: depend # ensure this job fails if the downstream fails
+  variables:
+    # need to pass the current ref so downstream knows where to pull it from
+    INCOMING_REF: $CI_COMMIT_REF_NAME
+  needs:
+    - build/manylinux/x86_64/py310
+
 # Run test suite in random order. This can help to identify problems associated with
 # memory leaks, dangling references, etc. that often occur with the use of singleton
 # patterns as used in Finesse.
@@ -292,10 +304,8 @@ docs/html:
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse.
+    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*manylinux*.whl
-    # Package providing KatScript roles and domains.
-    - pip install src/finesse_sphinx
   script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
@@ -326,10 +336,8 @@ docs/pdf:
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse.
+    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*manylinux*.whl
-    # Package providing KatScript roles and domains.
-    - pip install src/finesse_sphinx
   script:
     - cd docs
     - make latexpdf
@@ -366,7 +374,7 @@ pypi:
   stage: deploy
   rules:
     # Only run on main finesse project, not forks, the maser branch, and when a tag is commited
-    - if: $CI_COMMIT_TAG && '$CI_COMMIT_BRANCH == "master"' && '$CI_PROJECT_PATH == "finesse/finesse3"'
+    - if: $CI_COMMIT_TAG && $CI_PROJECT_PATH == "finesse/finesse3"
   image: python:slim
   needs: [build/manylinux/x86_64/py38, build/manylinux/x86_64/py39, build/manylinux/x86_64/py310]
   script:
@@ -376,4 +384,4 @@ pypi:
     - python -V
     - python -m pip install twine
     - ls wheelhouse
-    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
+    #- python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
