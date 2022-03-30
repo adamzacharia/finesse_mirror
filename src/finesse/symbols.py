@@ -83,7 +83,13 @@ def MAKE_simplify_add(dir):
                     obj = Function("+", operator_add, *a, *b)
                 else:
                     obj = Function("+", operator_add, *b, *a)
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_add
@@ -194,7 +200,13 @@ def MAKE_simplify_mul(dir):
                     obj = Function("*", operator_mul, *args)
                 else:
                     obj = args[0]
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_mul
@@ -215,7 +227,13 @@ def MAKE_simplify_sub(dir):
                 obj = _simplify_sub(self, -other)
             else:
                 obj = _simplify_sub(-self, other)
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_sub
@@ -229,7 +247,13 @@ def MAKE_simplify_neg():
             obj = unsimp_obj
         else:
             obj = -1 * self
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_neg
@@ -249,7 +273,13 @@ def MAKE_simplify_pow():
                 obj = Constant(self.value ** exp.value)
             else:
                 obj = Function("**", operator.pow, self, exp)
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_pow
@@ -271,7 +301,13 @@ def MAKE_LOP_simplify_truediv():
                 obj = -self * Function("**", operator.pow, other.args[0], -1)
             else:
                 obj = self * Function("**", operator.pow, other, -1)
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_truediv
@@ -293,7 +329,13 @@ def MAKE_ROP_simplify_truediv():
                 obj = -other.args[0] * Function("**", operator.pow, self, -1)
             else:
                 obj = other * Function("**", operator.pow, self, -1)
-            as_symbol(obj).unsimplified = unsimp_obj
+            obj = as_symbol(obj)
+            obj.unsimplified = unsimp_obj
+            if hasattr(obj.unsimplified, "args"):
+                obj.unsimplified.args = [
+                    _.unsimplified if hasattr(_, "unsimplified") else _
+                    for _ in obj.unsimplified.args
+                ]
         return obj
 
     return simplify_truediv
