@@ -362,8 +362,10 @@ FUNCTIONS = {
 
 op_repr = {
     operator_add: lambda *args: "({})".format("+".join(args)),
+    operator.add: "({}+{})".format,
     operator.sub: lambda *args: "({})".format("-".join(args)),
     operator_mul: lambda *args: "*".join(args),
+    operator.mul: "{}*{}".format,
     operator.pow: "({})**({})".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
