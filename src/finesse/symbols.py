@@ -50,37 +50,41 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
-        if _SIMPLIFICATION_DISABLED:
-            if dir == "LOP":
-                return Function("+", operator.add, self, other)
-            else:
-                return Function("+", operator.add, other, self)
-
-        if np.all(self == 0):
-            return other
-        elif np.all(other == 0):
-            return self
-        elif type(self) is Constant and type(other) is Constant:
-            return Constant(self.value + other.value)
+        if dir == "LOP":
+            unsimp_obj = Function("+", operator.add, self, other)
         else:
+            unsimp_obj = Function("+", operator.add, other, self)
 
-            def process(a):
-                try:
-                    if a.op is operator_add:
-                        a = a.args
-                    else:
-                        a = (a,)
-                except AttributeError:
-                    a = (a,)
-                return a
-
-            a = process(self)
-            b = process(other)
-
-            if dir == "LOP":
-                return Function("+", operator_add, *a, *b)
+        if _SIMPLIFICATION_DISABLED:
+            obj = unsimp_obj
+        else:
+            if np.all(self == 0):
+                obj = other
+            elif np.all(other == 0):
+                obj = self
+            elif type(self) is Constant and type(other) is Constant:
+                obj = Constant(self.value + other.value)
             else:
-                return Function("+", operator_add, *b, *a)
+
+                def process(a):
+                    try:
+                        if a.op is operator_add:
+                            a = a.args
+                        else:
+                            a = (a,)
+                    except AttributeError:
+                        a = (a,)
+                    return a
+
+                a = process(self)
+                b = process(other)
+
+                if dir == "LOP":
+                    obj = Function("+", operator_add, *a, *b)
+                else:
+                    obj = Function("+", operator_add, *b, *a)
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_add
 
@@ -149,45 +153,49 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
-        if _SIMPLIFICATION_DISABLED:
-            if dir == "LOP":
-                return Function("*", operator.mul, self, other)
-            else:
-                return Function("*", operator.mul, other, self)
-
-        if np.all(self == 0):
-            return 0
-        elif np.all(other == 0):
-            return 0
-        elif np.all(self == 1):
-            return other
-        elif np.all(other == 1):
-            return self
+        if dir == "LOP":
+            unsimp_obj = Function("*", operator.mul, self, other)
         else:
+            unsimp_obj = Function("*", operator.mul, other, self)
 
-            def process(a):
-                try:
-                    if a.op is operator_mul:
-                        a = a.args
-                    else:
+        if _SIMPLIFICATION_DISABLED:
+            obj = unsimp_obj
+        else:
+            if np.all(self == 0):
+                obj = Constant(0)
+            elif np.all(other == 0):
+                obj = Constant(0)
+            elif np.all(self == 1):
+                obj = other
+            elif np.all(other == 1):
+                obj = self
+            else:
+
+                def process(a):
+                    try:
+                        if a.op is operator_mul:
+                            a = a.args
+                        else:
+                            a = (a,)
+                    except AttributeError:
                         a = (a,)
-                except AttributeError:
-                    a = (a,)
-                return a
+                    return a
 
-            a = process(self)
-            b = process(other)
+                a = process(self)
+                b = process(other)
 
-            if dir == "LOP":
-                args = [*a, *b]
-            else:
-                args = [*b, *a]
+                if dir == "LOP":
+                    args = [*a, *b]
+                else:
+                    args = [*b, *a]
 
-            args = reduce_mul_args(args)
-            if len(args) > 1:
-                return Function("*", operator_mul, *args)
-            else:
-                return args[0]
+                args = reduce_mul_args(args)
+                if len(args) > 1:
+                    obj = Function("*", operator_mul, *args)
+                else:
+                    obj = args[0]
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_mul
 
@@ -196,81 +204,97 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
-        if _SIMPLIFICATION_DISABLED:
-            if dir == "LOP":
-                return Function("-", operator.sub, self, other)
-            else:
-                return Function("-", operator.sub, other, self)
-
         if dir == "LOP":
-            return _simplify_sub(self, -other)
+            unsimp_obj = Function("-", operator.sub, self, other)
         else:
-            return _simplify_sub(-self, other)
+            unsimp_obj = Function("-", operator.sub, other, self)
+        if _SIMPLIFICATION_DISABLED:
+            obj = unsimp_obj
+        else:
+            if dir == "LOP":
+                obj = _simplify_sub(self, -other)
+            else:
+                obj = _simplify_sub(-self, other)
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_sub
 
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
+        unsimp_obj = Function("-", operator.neg, self)
+
         if _SIMPLIFICATION_DISABLED:
-            return Function("-", operator.neg, self)
+            obj = unsimp_obj
         else:
-            return -1 * self
+            obj = -1 * self
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_neg
 
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
+        unsimp_obj = Function("**", operator.pow, self, exp)
         if _SIMPLIFICATION_DISABLED:
-            return Function("**", operator.pow, self, exp)
-
-        if np.all(exp == 0):
-            return Constant(1)
-        elif np.all(exp == 1):
-            return self
-        elif type(self) is Constant and type(exp) is Constant:
-            return Constant(self.value ** exp.value)
+            obj = unsimp_obj
         else:
-            return Function("**", operator.pow, self, exp)
+            if np.all(exp == 0):
+                obj = Constant(1)
+            elif np.all(exp == 1):
+                obj = self
+            elif type(self) is Constant and type(exp) is Constant:
+                obj = Constant(self.value ** exp.value)
+            else:
+                obj = Function("**", operator.pow, self, exp)
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_pow
 
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
+        unsimp_obj = Function("/", operator.truediv, self, other)
         if _SIMPLIFICATION_DISABLED:
-            return Function("/", operator.truediv, self, other)
-
-        if np.all(self == 0):
-            return 0
-        elif np.all(other == 0):
-            raise ZeroDivisionError()
-        elif isinstance(self, Function) and self.op is operator.neg:
-            return -self.args[0] * Function("**", operator.pow, other, -1)
-        elif isinstance(other, Function) and other.op is operator.neg:
-            return -self * Function("**", operator.pow, other.args[0], -1)
+            obj = unsimp_obj
         else:
-            return self * Function("**", operator.pow, other, -1)
+            if np.all(self == 0):
+                obj = 0
+            elif np.all(other == 0):
+                raise ZeroDivisionError()
+            elif isinstance(self, Function) and self.op is operator.neg:
+                obj = -self.args[0] * Function("**", operator.pow, other, -1)
+            elif isinstance(other, Function) and other.op is operator.neg:
+                obj = -self * Function("**", operator.pow, other.args[0], -1)
+            else:
+                obj = self * Function("**", operator.pow, other, -1)
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_truediv
 
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
+        unsimp_obj = Function("/", operator.truediv, other, self)
         if _SIMPLIFICATION_DISABLED:
-            return Function("/", operator.truediv, other, self)
-
-        if np.all(other == 0):
-            return 0
-        elif self == 0:
-            raise ZeroDivisionError()
-        elif isinstance(self, Function) and self.op is operator.neg:
-            return -other * Function("**", operator.pow, self.args[0], -1)
-        elif isinstance(other, Function) and other.op is operator.neg:
-            return -other.args[0] * Function("**", operator.pow, self, -1)
+            obj = unsimp_obj
         else:
-            return other * Function("**", operator.pow, self, -1)
+            if np.all(other == 0):
+                obj = 0
+            elif self == 0:
+                raise ZeroDivisionError()
+            elif isinstance(self, Function) and self.op is operator.neg:
+                obj = -other * Function("**", operator.pow, self.args[0], -1)
+            elif isinstance(other, Function) and other.op is operator.neg:
+                obj = -other.args[0] * Function("**", operator.pow, self, -1)
+            else:
+                obj = other * Function("**", operator.pow, self, -1)
+            as_symbol(obj).unsimplified = unsimp_obj
+        return obj
 
     return simplify_truediv
 
