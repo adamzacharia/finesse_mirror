@@ -457,9 +457,9 @@ def finesse2sympy(expr, iter_num=0):
         return sympy.Symbol(expr.name)
     elif isinstance(expr, Function):
         sympy_args = [finesse2sympy(arg, iter_num) for arg in expr.args]
-        if expr.op == operator_mul:
+        if expr.op == operator_mul or expr.op == operator.mul:
             op = sympy.Mul
-        elif expr.op == operator_add:
+        elif expr.op == operator_add or expr.op == operator.add:
             op = sympy.Add
         elif expr.op == operator.truediv:
             op = lambda a, b: sympy.Mul(a, sympy.Pow(b, -1))
