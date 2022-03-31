@@ -95,7 +95,7 @@ def test_default_reference():
                 """
             ),
             (
-                "\nline 2: l1 cannot be referenced because type 'Laser' has no default model "
+                "\nline 2: 'l1' cannot be referenced because type 'Laser' has no default model "
                 "parameter (hint: try '&l1.[some parameter]')\n"
                 "   1: l l1\n"
                 "-->2: l l2 P=&l1.P phase=&l1\n"

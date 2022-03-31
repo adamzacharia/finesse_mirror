@@ -747,10 +747,14 @@ class KatUnbuilder:
             )
 
         if op in self.spec.binary_operators:
+            if len(operation.args) > 2:
+                LOGGER.debug(f"Converting n-ary expression {repr(operation)} to binary")
+                operation = operation.to_binary_add_mul()
+
             assert len(operation.args) == 2
             extra_tokens.append(self._use_token(self._literal_token("(")))
             make_arg(operation.args[0], 0)
-            token = self._use_token(self._literal_token(operation.name))
+            token = self._use_token(self._literal_token(op))
             nodetype = KatNodeType.EXPRESSION
             make_arg(operation.args[1], 1)
             extra_tokens.append(self._use_token(self._literal_token(")")))
@@ -759,7 +763,7 @@ class KatUnbuilder:
             nodetype = KatNodeType.FUNCTION
             make_arg(operation.args[0], 0)
         elif op in self.spec.expression_functions:
-            token = self._use_token(self._name_token(operation.name))
+            token = self._use_token(self._name_token(op))
             nodetype = KatNodeType.FUNCTION
             extra_tokens.append(self._use_token(self._literal_token("(")))
             for order, argument in enumerate(operation.args):

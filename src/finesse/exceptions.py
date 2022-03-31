@@ -152,8 +152,8 @@ class ModelParameterDefaultValueError(FinesseException):
 
     def __init__(self, element):
         super().__init__(
-            f"{element.name} cannot be referenced because type "
-            f"'{element.__class__.__name__}' has no default model parameter"
+            f"{repr(element.name)} cannot be referenced because type "
+            f"{repr(element.__class__.__name__)} has no default model parameter"
         )
 
 
@@ -237,5 +237,6 @@ class ContextualTypeError(ContextualArgumentError):
 
 
 class NoLinearEquations(FinesseException):
-    """Thrown when a simulation has no linear equations to solve"""
+    """Thrown when a simulation has no linear equations to solve."""
+
     pass
