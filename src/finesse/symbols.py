@@ -1050,6 +1050,13 @@ class Function(Symbol):
 
     def __eq__(self, obj):
         if isinstance(obj, Function):
+            breakpoint()
+            # Can only compare equality between nary trees
+            if not self._simplified_expression_tree:
+                self = self.to_nary_add_mul()
+            if not obj._simplified_expression_tree:
+                obj = obj.to_nary_add_mul()
+
             if self.op == obj.op:
                 return all([a == b for a, b in zip(self.args, obj.args)])
             else:
@@ -1063,25 +1070,26 @@ class Function(Symbol):
 
 def collect(y):
     if hasattr(y, "op"):
-        if y._simplified_expression_tree:
-            y = y.eval()
-        if y.op is operator_add:
-            args = {}
-            out = 0
-            for x in y.args:
-                c, t = coefficient_and_term(x)
-                if t is None:  # just a coefficient/constant
-                    out += x
-                else:
-                    if t in args:
-                        args[t] += c
+        if not y._simplified_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
+        with simplification():
+            if y.op is operator_add:
+                args = {}
+                out = 0
+                for x in y.args:
+                    c, t = coefficient_and_term(x)
+                    if t is None:  # just a coefficient/constant
+                        out += x
                     else:
-                        args[t] = c
-            for k, v in args.items():
-                out += k * v
-            return out
-        else:
-            return y
+                        if t in args:
+                            args[t] += c
+                        else:
+                            args[t] = c
+                for k, v in args.items():
+                    out += k * v
+                return out
+            else:
+                return y
     else:
         return y
 
@@ -1089,8 +1097,8 @@ def collect(y):
 def coefficient_and_term(y):
     try:
         if y.op is operator_mul:
-            if y._simplified_expression_tree:
-                y = y.eval()
+            if not y._simplified_expression_tree:
+                y = y.to_nary_add_mul()  # simplification happens on nary trees
             args = reduce_mul_args(y.args)
             if type(args[0]) is not Constant:
                 coeff = Constant(1)
@@ -1112,8 +1120,8 @@ def coefficient_and_term(y):
 def expand_mul(y):
     if not hasattr(y, "op"):
         return y
-    elif y._simplified_expression_tree:
-        y = y.eval()
+    elif not y._simplified_expression_tree:
+        y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator_mul:
         terms = np.array([1], dtype="O")
@@ -1152,8 +1160,8 @@ def is_integer(n):
 def expand_pow(y):
     if not hasattr(y, "op"):
         return y
-    elif y._simplified_expression_tree:
-        y = y.eval()
+    elif not y._simplified_expression_tree:
+        y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator.pow:
         z = 1
@@ -1195,8 +1203,8 @@ def expand(y):
     if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
-        if y._simplified_expression_tree:
-            y = y.eval()
+        if not y._simplified_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion
