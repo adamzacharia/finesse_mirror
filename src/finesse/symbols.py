@@ -98,10 +98,22 @@ def MAKE_simplify_add(dir):
             a = process(self)
             b = process(other)
 
-            if dir == "LOP":
-                return Function("+", operator_add, *a, *b)
-            else:
-                return Function("+", operator_add, *b, *a)
+            def sort_key(a):
+                try:
+                    # chr(58) is the character after 9 so
+                    # numerical numbers come first.
+                    if a.op is operator_add:
+                        return chr(58)
+                    elif a.op is operator.pow:
+                        return chr(58) + str(a.args[0]) + str(a.args[1])
+                    else:
+                        return str(a)
+                except AttributeError:
+                    return a.name
+
+            f = Function("+", operator_add, *a, *b)
+            f.args.sort(key=sort_key)
+            return f
 
     return simplify_add
 
