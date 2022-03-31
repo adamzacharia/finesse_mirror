@@ -772,6 +772,35 @@ class Symbol(abc.ABC):
             else:
                 sym = res
 
+    def to_binary_add_mul(self):
+        """Converts a symbolic expression to use binary forms of operator.add and
+        operator.mul operators, rather than the n-ary operator_add and operator_mul.
+
+        Returns
+        -------
+        Symbol
+        """
+        if hasattr(self, "op"):
+            return self.op(*(_.to_binary_add_mul() for _ in self.args))
+        else:
+            return self
+
+    def to_nary_add_mul(self):
+        """Converts a symbolic expression to use n-ary forms of operator_add and
+        operator_mul operators, rather than the binaryary operator.add and operator.mul.
+
+        Returns
+        -------
+        Symbol
+        """
+        if hasattr(self, "op"):
+            with simplification():
+                # calling to_binary_add_mul here as it's basically the same but
+                # just won't keep opening a new context manager each time
+                return self.op(*(_.to_binary_add_mul() for _ in self.args))
+        else:
+            return self
+
 
 class Matrix(Symbol):
     """A Matrix symbol."""
