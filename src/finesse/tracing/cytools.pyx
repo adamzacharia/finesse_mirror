@@ -21,7 +21,7 @@ from finesse.cymath.gaussbeam cimport (
     gouy,
 )
 from finesse.tracing.tree cimport TraceTree
-from finesse.symbols import eval_symbolic_numpy, simplify_symbolic_numpy
+from finesse.symbols import eval_symbolic_numpy, simplify_symbolic_numpy, simplification
 from finesse.gaussian import transform_beam_param
 from finesse.utilities import refractive_index # For getting symbolic nr at a node
 
@@ -279,54 +279,57 @@ def propagate_beam_symbolic(
 
         dict info_at_node, info_at_space, info_at_comp
 
-    if symbols_to_keep is not None:
-        symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
-
-    while t is not None:
-        space = t.node.space
-        info_at_space = comp_info.get(space, {})
-        comp = t.node.component
-        info_at_comp = comp_info.get(comp, {})
-
-        if t.node.is_input:
-            # Space was traversed so compute the accumulated Gouy over it
-            if info_at_space:
-                q1 = info_at_space["q_in"]
-                q2 = q
-
-                info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
-
-                distance += space.L.ref
-                opt_distance += space.L.ref * refractive_index(t.node, symbolic=True)
-
-            info_at_space["q_out"] = q
-        else:
-            info_at_space["q_in"] = q
-
-        info_at_comp[t.node] = q
-        comp_info[comp] = info_at_comp
-        comp_info[space] = info_at_space
-
-        info_at_node = {
-            "q": q,
-            "z": distance,
-            "z_optical": opt_distance,
-            "ABCD": compute_symbolic_abcd(t, direction, simplify, symbols_to_keep)
-        }
-        node_info[t.node] = info_at_node
-
-        if is_x_plane:
-            M = np.asarray(t.sym_left_abcd_x)
-        else:
-            M = np.asarray(t.sym_left_abcd_y)
-
+    # enables low level simplification of some basic symbols, eg. a*a => a**2
+    # simplify = True, means symbol.simplify() is called on the final result
+    with simplification():
         if symbols_to_keep is not None:
-            M = eval_symbolic_numpy(M, *symbols_to_keep)
+            symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
 
-        if t.left is not None:
-            q = transform_beam_param(M, q, t.nr, t.left.nr)
+        while t is not None:
+            space = t.node.space
+            info_at_space = comp_info.get(space, {})
+            comp = t.node.component
+            info_at_comp = comp_info.get(comp, {})
 
-        t = t.left
+            if t.node.is_input:
+                # Space was traversed so compute the accumulated Gouy over it
+                if info_at_space:
+                    q1 = info_at_space["q_in"]
+                    q2 = q
+
+                    info_at_space["acc_gouy"] = np.degrees(q2.gouy() - q1.gouy())
+
+                    distance += space.L.ref
+                    opt_distance += space.L.ref * refractive_index(t.node, symbolic=True)
+
+                info_at_space["q_out"] = q
+            else:
+                info_at_space["q_in"] = q
+
+            info_at_comp[t.node] = q
+            comp_info[comp] = info_at_comp
+            comp_info[space] = info_at_space
+
+            info_at_node = {
+                "q": q,
+                "z": distance,
+                "z_optical": opt_distance,
+                "ABCD": compute_symbolic_abcd(t, direction, simplify, symbols_to_keep)
+            }
+            node_info[t.node] = info_at_node
+
+            if is_x_plane:
+                M = np.asarray(t.sym_left_abcd_x)
+            else:
+                M = np.asarray(t.sym_left_abcd_y)
+
+            if symbols_to_keep is not None:
+                M = eval_symbolic_numpy(M, *symbols_to_keep)
+
+            if t.left is not None:
+                q = transform_beam_param(M, q, t.nr, t.left.nr)
+
+            t = t.left
 
     return node_info, comp_info
 
