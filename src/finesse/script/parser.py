@@ -645,17 +645,17 @@ class KatParser:
 
         # NOTE: operator precedence is set by defining productions within productions.
         # expr -> expr ( '+' / '-' ) expr1
-        for operator in ("PLUS", "MINUS"):
+        for optype in ("PLUS", "MINUS"):
             if (
                 True
                 and (lhs := self.expect_production("expr", multiline, whitespace)) is not None
                 and (whitespace1 := self.maybe_whitespace(multiline, whitespace)) is not None
-                and (operator := self.expect_token(operator)) is not None
+                and (operator := self.expect_token(optype)) is not None
                 and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (rhs := self.expect_production("expr1", multiline, whitespace)) is not None
             ):
                 return KatExpression(
-                    operator=operator,
+                    operators=[operator],
                     arguments=[lhs, rhs],
                     extra=[*whitespace1, *whitespace2]
                 )
@@ -674,17 +674,17 @@ class KatParser:
         pos = self.mark()
 
         # expr1 -> expr1 ( '*' / '/' / '//' ) expr2
-        for operator in ("TIMES", "DIVIDE", "FLOORDIVIDE"):
+        for optype in ("TIMES", "DIVIDE", "FLOORDIVIDE"):
             if (
                 True
                 and (lhs := self.expect_production("expr1", multiline, whitespace)) is not None
                 and (whitespace1 := self.maybe_whitespace(multiline, whitespace)) is not None
-                and (operator := self.expect_token(operator)) is not None
+                and (operator := self.expect_token(optype)) is not None
                 and (whitespace2 := self.maybe_whitespace(multiline, whitespace)) is not None
                 and (rhs := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
                 return KatExpression(
-                    operator=operator,
+                    operators=[operator],
                     arguments=[lhs, rhs],
                     extra=[*whitespace1, *whitespace2]
                 )
@@ -703,15 +703,13 @@ class KatParser:
         pos = self.mark()
 
         # expr2 -> ( '+' / '-' ) expr2
-        for unary_operator in ("PLUS", "MINUS"):
+        for optype in ("PLUS", "MINUS"):
             if (
                 True
-                and (unary_operator := self.expect_token(unary_operator)) is not None
+                and (operator := self.expect_token(optype)) is not None
                 and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
             ):
-                return KatFunction(
-                    directive=unary_operator, arguments=[expr2], extra=[]
-                )
+                return KatExpression(operators=[operator], arguments=[expr2], extra=[])
 
             self.reset(pos)
 
@@ -736,7 +734,7 @@ class KatParser:
             and (expr2 := self.expect_production("expr2", multiline, whitespace)) is not None
         ):
             return KatExpression(
-                operator=power,
+                operators=[power],
                 arguments=[expr4, expr2],
                 extra=[*whitespace1, *whitespace2]
             )

@@ -11,8 +11,8 @@ from .. import components, detectors, locks, symbols, frequency
 from ..config import config_instance
 from ..model import Model
 from ..components import mechanical, electronics
-from ..components.ligo import suspensions as ligo
 from ..analysis import actions, noise
+from ..utilities.types import Singleton
 from .adapter import (
     Argument,
     ArgumentDump,
@@ -41,7 +41,7 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
-def _make_element(element_type, full_name, build_last=False, ref_args=None, **kwargs):
+def make_element(element_type, full_name, build_last=False, ref_args=None, **kwargs):
     """Create a standard element adapter.
 
     Use this for elements that follow the normal behaviour: they are of type
@@ -58,7 +58,7 @@ def _make_element(element_type, full_name, build_last=False, ref_args=None, **kw
     )
 
 
-def _make_analysis(analysis_type, full_name, ref_args=None, **kwargs):
+def make_analysis(analysis_type, full_name, ref_args=None, **kwargs):
     """Create a standard analysis adapter.
 
     Use this for analyses that follow the normal behaviour: they are of type
@@ -278,17 +278,69 @@ class TEMDocumenter(CommandMethodDocumenter):
         }
 
 
-class BaseSpec(metaclass=abc.ABCMeta):
-    """Empty language specification."""
+class KatSpec(metaclass=Singleton):
+    """KatScript language specification.
 
-    _SUPPORTED_CONSTANTS = {}
-    _SUPPORTED_KEYWORDS = set()
-    _SUPPORTED_UNARY_OPERATORS = {}
-    _SUPPORTED_BINARY_OPERATORS = {}
-    _SUPPORTED_EXPRESSION_FUNCTIONS = {}
-    _DEFAULT_ELEMENTS = []
-    _DEFAULT_COMMANDS = []
-    _DEFAULT_ANALYSES = []
+    This defines the available KatScript elements, commands, and analyses that the
+    parser recognises. These directives are mapped by this object to adapter classes to
+    convert between KatScript and Finesse objects.
+
+    Additional directives can be registered at runtime using :meth:`.register_element`,
+    :meth:`.register_command`, and :meth:`.register_analysis`. These adapters will
+    remain for the rest of the lifetime of the KatSpec object, which, as it is a
+    singleton, is usually equivalent to the rest of the lifetime of the current Python
+    kernel.
+
+    Supported KatScript keywords, constants, operators, and functions are not modifiable
+    by users.
+
+    This class is a singleton and as such calls return the existing instance if one
+    exists. The instance is stored in the :mod:`Finesse datastore <finesse.datastore>`.
+    """
+
+    # Fixed language constructs. These are not modifiable by the user.
+    keywords = {
+        # None.
+        "none",
+        # HOM collections.
+        "even",
+        "odd",
+        "x",
+        "y",
+        "off",
+        # Axis scales.
+        "lin",
+        "log",
+        # Modulator types.
+        "am",
+        "pm",
+        # Filter types.
+        "lowpass",
+        "highpass",
+        "bandpass",
+        "bandstop",
+        "single",
+        "xsplit",
+        "ysplit",
+        # Beam properties (see :class:`.BeamProperty`).
+        *detectors.bpdetector.BP_KEYWORDS.keys(),
+        # Cavity properties (see :class:`.CavityProperty`).
+        *detectors.cavity_detector.CP_KEYWORDS.keys(),
+    }
+    constants = symbols.CONSTANTS
+    unary_operators = {
+        "+": symbols.FUNCTIONS["pos"],
+        "-": symbols.FUNCTIONS["neg"],
+    }
+    binary_operators = {
+        "+": symbols.OPERATORS["__add__"],
+        "-": symbols.OPERATORS["__sub__"],
+        "*": symbols.OPERATORS["__mul__"],
+        "**": symbols.OPERATORS["__pow__"],
+        "/": symbols.OPERATORS["__truediv__"],
+        "//": symbols.OPERATORS["__floordiv__"],
+    }
+    expression_functions = symbols.FUNCTIONS
 
     def __init__(self):
         # Modifiable specifications. These are dynamically supported by the parser.
@@ -296,20 +348,319 @@ class BaseSpec(metaclass=abc.ABCMeta):
         self.commands = {}
         self.analyses = {}
 
-        # Fixed specifications. These are not modifiable by the user.
-        self.constants = self._SUPPORTED_CONSTANTS
-        self.keywords = self._SUPPORTED_KEYWORDS
-        self.unary_operators = self._SUPPORTED_UNARY_OPERATORS
-        self.binary_operators = self._SUPPORTED_BINARY_OPERATORS
-        self.expression_functions = self._SUPPORTED_EXPRESSION_FUNCTIONS
+        ### Register default language constructs.
 
-        # Add support for the default directives.
-        for adapter in self._DEFAULT_ELEMENTS:
-            self.register_element(adapter)
-        for adapter in self._DEFAULT_COMMANDS:
-            self.register_command(adapter)
-        for adapter in self._DEFAULT_ANALYSES:
-            self.register_analysis(adapter)
+        ## Components.
+        self.register_element(make_element(electronics.Amplifier, "amplifier"))
+        self.register_element(
+            make_element(components.Beamsplitter, "beamsplitter", short_name="bs")
+        )
+        # The cavity factory's `last` flag is set because cavities implicitly depend on
+        # any nodes that appear in paths from their start ports back to themselves, so
+        # their dependencies cannot be determined by the time the first set of elements
+        # are built into the model. It is moved to the second build pass by this flag.
+        self.register_element(
+            make_element(components.Cavity, "cavity", short_name="cav", build_last=True)
+        )
+        self.register_element(
+            make_element(
+                components.DegreeOfFreedom, "degree_of_freedom", short_name="dof"
+            )
+        )
+        self.register_element(
+            make_element(
+                components.DirectionalBeamsplitter,
+                "directional_beamsplitter",
+                short_name="dbs",
+            )
+        )
+        self.register_element(
+            make_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk")
+        )
+        self.register_element(
+            make_element(electronics.ButterFilter, "filter_butter", short_name="butter")
+        )
+        self.register_element(
+            make_element(electronics.Cheby1Filter, "filter_cheby1", short_name="cheby1")
+        )
+        self.register_element(
+            make_element(components.Isolator, "isolator", short_name="isol")
+        )
+        self.register_element(make_element(components.Laser, "laser", short_name="l"))
+        self.register_element(make_element(components.Lens, "lens"))
+        self.register_element(make_element(components.Mirror, "mirror", short_name="m"))
+        self.register_element(
+            make_element(components.Modulator, "modulator", short_name="mod")
+        )
+        self.register_element(
+            make_element(
+                components.optical_bandpass.OpticalBandpassFilter,
+                "optical_bandpass",
+                short_name="obp",
+            )
+        )
+        self.register_element(
+            make_element(components.Squeezer, "squeezer", short_name="sq")
+        )
+        self.register_element(make_element(components.ReadoutDC, "readout_dc"))
+        self.register_element(make_element(components.ReadoutRF, "readout_rf"))
+        self.register_element(
+            make_element(components.Variable, "variable", short_name="var")
+        )
+        self.register_element(
+            make_element(
+                components.SignalGenerator, "signal_generator", short_name="sgen"
+            )
+        )
+
+        ## Detectors.
+        self.register_element(
+            make_element(
+                detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
+            )
+        )
+        self.register_element(
+            make_element(detectors.FieldDetector, "field_detector", short_name="fd")
+        )
+        self.register_element(make_element(detectors.AstigmatismDetector, "astigd"))
+        self.register_element(
+            make_element(
+                detectors.BeamPropertyDetector,
+                "beam_property_detector",
+                short_name="bp",
+            )
+        )
+        self.register_element(
+            make_element(detectors.OptimalQ, "optimal_q_detector", short_name="optbp")
+        )
+        self.register_element(make_element(detectors.CCD, "ccd"))
+        self.register_element(make_element(detectors.CCDScanLine, "ccdline"))
+        self.register_element(make_element(detectors.CCDPixel, "ccdpx"))
+        self.register_element(
+            make_element(
+                detectors.CavityPropertyDetector,
+                "cavity_property_detector",
+                short_name="cp",
+            )
+        )
+        self.register_element(make_element(detectors.FieldCamera, "fcam"))
+        self.register_element(make_element(detectors.FieldScanLine, "fline"))
+        self.register_element(make_element(detectors.FieldPixel, "fpx"))
+        # The gouy detector factory's `last` flag is set it implicitly depends on any
+        # nodes that appear in the path from its start port back to itself, so its
+        # dependencies cannot be determined by the time the first set of elements are
+        # built into the model. It is moved to the second build pass by this flag.
+        self.register_element(make_element(detectors.Gouy, "gouy", build_last=True))
+        self.register_element(make_element(detectors.KnmDetector, "knmd"))
+        self.register_element(make_element(detectors.ModeMismatchDetector, "mmd"))
+        self.register_element(
+            make_element(detectors.MotionDetector, "motion_detector", short_name="xd")
+        )
+        self.register_element(
+            make_element(detectors.PowerDetector, "power_detector_dc", short_name="pd")
+        )
+        self.register_element(
+            make_element(
+                detectors.PowerDetectorDemod1,
+                "power_detector_demod_1",
+                short_name="pd1",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.PowerDetectorDemod2,
+                "power_detector_demod_2",
+                short_name="pd2",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumNoiseDetector,
+                "quantum_noise_detector",
+                short_name="qnoised",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumNoiseDetectorDemod1,
+                "quantum_noise_detector_demod_1",
+                short_name="qnoised1",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumNoiseDetectorDemod2,
+                "quantum_noise_detector_demod_2",
+                short_name="qnoised2",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumShotNoiseDetector,
+                "quantum_shot_noise_detector",
+                short_name="qshot",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumShotNoiseDetectorDemod1,
+                "quantum_shot_noise_detector_demod_1",
+                short_name="qshot1",
+            )
+        )
+        self.register_element(
+            make_element(
+                detectors.QuantumShotNoiseDetectorDemod2,
+                "quantum_shot_noise_detector_demod_2",
+                short_name="qshot2",
+            )
+        )
+
+        ## Connectors.
+        self.register_element(make_element(components.Space, "space", short_name="s"))
+        self.register_element(make_element(components.Wire, "wire", short_name="w"))
+        self.register_element(make_element(components.Nothing, "nothing"))
+
+        ## Mechanics.
+        self.register_element(make_element(mechanical.FreeMass, "free_mass"))
+        self.register_element(make_element(mechanical.Pendulum, "pendulum"))
+        self.register_element(
+            make_element(
+                mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"
+            )
+        )
+
+        ## Lock.
+        self.register_element(make_element(locks.Lock, "lock", ref_args=("feedback",)))
+
+        ## Noise.
+        self.register_element(make_element(noise.ClassicalNoise, "noise"))
+
+        ## Gauss.
+        self.register_element(
+            ItemAdapter(
+                full_name="gauss",
+                getter=GaussDumper(),
+                factory=ElementFactory(item_type=components.Gauss),
+                setter=ElementSetter(item_type=components.Gauss),
+                documenter=ElementDocumenter(item_type=components.Gauss),
+            )
+        )
+
+        ## Commands
+        self.register_command(
+            ItemAdapter(
+                full_name="fsig",
+                getter=FsigDumper(),
+                setter=FsigSetter(),
+                documenter=FsigDocumenter(),
+                singular=True,
+            )
+        )
+        self.register_command(
+            ItemAdapter(
+                full_name="lambda",
+                getter=CommandPropertyDumper(
+                    item_type=Model.lambda0,
+                    default=config_instance()["constants"].getfloat("lambda0"),
+                ),
+                setter=CommandPropertySetter(item_type=Model.lambda0),
+                documenter=CommandPropertyDocumenter(item_type=Model.lambda0),
+                singular=True,
+            )
+        )
+        self.register_command(
+            ItemAdapter(
+                full_name="modes",
+                getter=ModesDumper(),
+                setter=CommandMethodSetter(item_type=Model.modes),
+                documenter=CommandMethodDocumenter(item_type=Model.modes),
+                singular=True,
+            )
+        )
+        self.register_command(
+            ItemAdapter(
+                full_name="link",
+                setter=CommandMethodSetter(item_type=Model.link),
+                documenter=CommandMethodDocumenter(item_type=Model.link),
+            )
+        )
+        self.register_command(
+            ItemAdapter(
+                full_name="tem",
+                getter=TEMDumper(),
+                setter=TEMSetter(),
+                documenter=TEMDocumenter(),
+            )
+        )
+
+        ## Group actions.
+        self.register_analysis(make_analysis(actions.Parallel, "parallel"))
+        self.register_analysis(make_analysis(actions.Series, "series"))
+        self.register_analysis(make_analysis(actions.For, "for"))
+        ## Axes.
+        self.register_analysis(make_analysis(actions.Noxaxis, "noxaxis"))
+        self.register_analysis(
+            make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",))
+        )
+        self.register_analysis(
+            make_analysis(
+                actions.X2axis, "x2axis", ref_args=("parameter1", "parameter2")
+            )
+        )
+        self.register_analysis(
+            make_analysis(
+                actions.X3axis,
+                "x3axis",
+                ref_args=("parameter1", "parameter2", "parameter3"),
+            )
+        )
+        self.register_analysis(
+            make_analysis(actions.Sweep, "sweep", ref_args=("*args",))
+        )
+        self.register_analysis(make_analysis(actions.Change, "change"))
+        self.register_analysis(make_analysis(actions.UpdateMaps, "update_maps"))
+        self.register_analysis(
+            make_analysis(
+                actions.FrequencyResponse, "frequency_response", short_name="freqresp"
+            )
+        )
+        self.register_analysis(
+            make_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase")
+        )
+        self.register_analysis(
+            make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc")
+        )
+        ## Model physics.
+        self.register_analysis(make_analysis(actions.Eigenmodes, "eigenmodes"))
+        self.register_analysis(make_analysis(actions.Operator, "operator"))
+        self.register_analysis(make_analysis(actions.ABCD, "abcd"))
+        self.register_analysis(make_analysis(actions.BeamTrace, "beam_trace"))
+        self.register_analysis(make_analysis(actions.PropagateBeam, "propagate_beam"))
+        self.register_analysis(
+            make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig")
+        )
+        ## Utilities.
+        self.register_analysis(make_analysis(actions.Debug, "debug"))
+        self.register_analysis(make_analysis(actions.debug.SaveMatrix, "save_matrix"))
+        self.register_analysis(make_analysis(actions.Plot, "plot"))
+        self.register_analysis(make_analysis(actions.Printer, "print"))
+        self.register_analysis(make_analysis(actions.RunLocks, "run_locks"))
+        self.register_analysis(
+            make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity")
+        )
+        self.register_analysis(
+            make_analysis(actions.PseudoLockDRFPMI, "pseudo_lock_drfpmi")
+        )
+        self.register_analysis(
+            make_analysis(actions.NoiseProjection, "noise_projection")
+        )
+        self.register_analysis(make_analysis(actions.PrintModel, "print_model"))
+        self.register_analysis(
+            make_analysis(actions.PrintModelAttr, "print_model_attr")
+        )
+        self.register_analysis(make_analysis(actions.Minimize, "minimize"))
+        self.register_analysis(make_analysis(actions.Maximize, "maximize"))
 
     @property
     def directives(self):
@@ -437,7 +788,7 @@ class BaseSpec(metaclass=abc.ABCMeta):
 
         return get_close_matches(search, self.directives, n=limit, cutoff=cutoff)
 
-    def type_descriptor(self, *args, **kwargs):
+    def type_descriptor(self, _type, default=None):
         """Get a descriptor for a type that's suitable for use in user feedback.
 
         This allows something other than Python class names to be displayed to the user
@@ -445,279 +796,6 @@ class BaseSpec(metaclass=abc.ABCMeta):
 
         Supports the same parameters as :meth:`dict.get`.
         """
-        descriptors = {}
-        return descriptors.get(*args, **kwargs)
-
-
-class KatSpec(BaseSpec):
-    """Kat language specification.
-
-    This defines the available instructions for the parser and the adapters that convert
-    them to and from Python models. The default instructions, actions and keywords are
-    built into public properties which may be modified by users (e.g. to add support for
-    custom commands). As such, the internal defaults (fields with names beginning
-    `_DEFAULT_`) should not be modified after import.
-    """
-
-    _DEFAULT_ELEMENTS = [
-        ## Components.
-        _make_element(electronics.Amplifier, "amplifier"),
-        _make_element(components.Beamsplitter, "beamsplitter", short_name="bs"),
-        # The cavity factory's `last` flag is set because cavities implicitly depend on
-        # any nodes that appear in paths from their start ports back to themselves, so
-        # their dependencies cannot be determined by the time the first set of elements
-        # are built into the model. It is moved to the second build pass by this flag.
-        _make_element(components.Cavity, "cavity", short_name="cav", build_last=True),
-        _make_element(
-            components.DegreeOfFreedom, "degree_of_freedom", short_name="dof"
-        ),
-        _make_element(
-            components.DirectionalBeamsplitter,
-            "directional_beamsplitter",
-            short_name="dbs",
-        ),
-        _make_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk"),
-        _make_element(electronics.ButterFilter, "filter_butter", short_name="butter"),
-        _make_element(electronics.Cheby1Filter, "filter_cheby1", short_name="cheby1"),
-        _make_element(components.Isolator, "isolator", short_name="isol"),
-        _make_element(components.Laser, "laser", short_name="l"),
-        _make_element(components.Lens, "lens"),
-        _make_element(components.Mirror, "mirror", short_name="m"),
-        _make_element(components.Modulator, "modulator", short_name="mod"),
-        _make_element(
-            components.optical_bandpass.OpticalBandpassFilter,
-            "optical_bandpass",
-            short_name="obp",
-        ),
-        _make_element(components.Squeezer, "squeezer", short_name="sq"),
-        _make_element(components.ReadoutDC, "readout_dc"),
-        _make_element(components.ReadoutRF, "readout_rf"),
-        _make_element(components.Variable, "variable", short_name="var"),
-        _make_element(
-            components.SignalGenerator, "signal_generator", short_name="sgen"
-        ),
-        ## Detectors.
-        _make_element(
-            detectors.AmplitudeDetector, "amplitude_detector", short_name="ad"
-        ),
-        _make_element(detectors.FieldDetector, "field_detector", short_name="fd"),
-        _make_element(detectors.AstigmatismDetector, "astigd"),
-        _make_element(
-            detectors.BeamPropertyDetector, "beam_property_detector", short_name="bp"
-        ),
-        _make_element(detectors.OptimalQ, "optimal_q_detector", short_name="optbp"),
-        _make_element(detectors.CCD, "ccd"),
-        _make_element(detectors.CCDScanLine, "ccdline"),
-        _make_element(detectors.CCDPixel, "ccdpx"),
-        _make_element(
-            detectors.CavityPropertyDetector,
-            "cavity_property_detector",
-            short_name="cp",
-        ),
-        _make_element(detectors.FieldCamera, "fcam"),
-        _make_element(detectors.FieldScanLine, "fline"),
-        _make_element(detectors.FieldPixel, "fpx"),
-        # The gouy detector factory's `last` flag is set it implicitly depends on any
-        # nodes that appear in the path from its start port back to itself, so its
-        # dependencies cannot be determined by the time the first set of elements are
-        # built into the model. It is moved to the second build pass by this flag.
-        _make_element(detectors.Gouy, "gouy", build_last=True),
-        _make_element(detectors.KnmDetector, "knmd"),
-        _make_element(detectors.ModeMismatchDetector, "mmd"),
-        _make_element(detectors.MotionDetector, "motion_detector", short_name="xd"),
-        _make_element(detectors.PowerDetector, "power_detector_dc", short_name="pd"),
-        _make_element(
-            detectors.PowerDetectorDemod1, "power_detector_demod_1", short_name="pd1"
-        ),
-        _make_element(
-            detectors.PowerDetectorDemod2, "power_detector_demod_2", short_name="pd2"
-        ),
-        _make_element(
-            detectors.QuantumNoiseDetector,
-            "quantum_noise_detector",
-            short_name="qnoised",
-        ),
-        _make_element(
-            detectors.QuantumNoiseDetectorDemod1,
-            "quantum_noise_detector_demod_1",
-            short_name="qnoised1",
-        ),
-        _make_element(
-            detectors.QuantumNoiseDetectorDemod2,
-            "quantum_noise_detector_demod_2",
-            short_name="qnoised2",
-        ),
-        _make_element(
-            detectors.QuantumShotNoiseDetector,
-            "quantum_shot_noise_detector",
-            short_name="qshot",
-        ),
-        _make_element(
-            detectors.QuantumShotNoiseDetectorDemod1,
-            "quantum_shot_noise_detector_demod_1",
-            short_name="qshot1",
-        ),
-        _make_element(
-            detectors.QuantumShotNoiseDetectorDemod2,
-            "quantum_shot_noise_detector_demod_2",
-            short_name="qshot2",
-        ),
-        ## Connectors.
-        _make_element(components.Space, "space", short_name="s"),
-        _make_element(components.Wire, "wire", short_name="w"),
-        _make_element(components.Nothing, "nothing"),
-        ## Mechanics.
-        _make_element(mechanical.FreeMass, "free_mass"),
-        _make_element(mechanical.Pendulum, "pendulum"),
-        _make_element(mechanical.SuspensionZPK, "suspension_zpk", short_name="sus_zpk"),
-        _make_element(ligo.LIGOTripleSuspension, "ligo_triple"),
-        _make_element(ligo.LIGOQuadSuspension, "ligo_quad"),
-        ## Lock.
-        _make_element(locks.Lock, "lock", ref_args=("feedback",)),
-        ## Noise.
-        _make_element(noise.ClassicalNoise, "noise"),
-        ## Gauss.
-        ItemAdapter(
-            full_name="gauss",
-            getter=GaussDumper(),
-            factory=ElementFactory(item_type=components.Gauss),
-            setter=ElementSetter(item_type=components.Gauss),
-            documenter=ElementDocumenter(item_type=components.Gauss),
-        ),
-    ]
-
-    _DEFAULT_COMMANDS = [
-        ItemAdapter(
-            full_name="fsig",
-            getter=FsigDumper(),
-            setter=FsigSetter(),
-            documenter=FsigDocumenter(),
-            singular=True,
-        ),
-        ItemAdapter(
-            full_name="lambda",
-            getter=CommandPropertyDumper(
-                item_type=Model.lambda0,
-                default=config_instance()["constants"].getfloat("lambda0"),
-            ),
-            setter=CommandPropertySetter(item_type=Model.lambda0),
-            documenter=CommandPropertyDocumenter(item_type=Model.lambda0),
-            singular=True,
-        ),
-        ItemAdapter(
-            full_name="modes",
-            getter=ModesDumper(),
-            setter=CommandMethodSetter(item_type=Model.modes),
-            documenter=CommandMethodDocumenter(item_type=Model.modes),
-            singular=True,
-        ),
-        ItemAdapter(
-            full_name="link",
-            setter=CommandMethodSetter(item_type=Model.link),
-            documenter=CommandMethodDocumenter(item_type=Model.link),
-        ),
-        # ItemAdapter(full_name="intrix"),
-        ItemAdapter(
-            full_name="tem",
-            getter=TEMDumper(),
-            setter=TEMSetter(),
-            documenter=TEMDocumenter(),
-        ),
-    ]
-
-    _DEFAULT_ANALYSES = [
-        ## Group actions.
-        _make_analysis(actions.Parallel, "parallel"),
-        _make_analysis(actions.Series, "series"),
-        _make_analysis(actions.For, "for"),
-        ## Axes.
-        _make_analysis(actions.Noxaxis, "noxaxis"),
-        _make_analysis(actions.Xaxis, "xaxis", ref_args=("parameter",)),
-        _make_analysis(actions.X2axis, "x2axis", ref_args=("parameter1", "parameter2")),
-        _make_analysis(
-            actions.X3axis,
-            "x3axis",
-            ref_args=("parameter1", "parameter2", "parameter3"),
-        ),
-        _make_analysis(actions.Sweep, "sweep", ref_args=("*args",)),
-        _make_analysis(actions.Change, "change"),
-        _make_analysis(actions.UpdateMaps, "update_maps"),
-        _make_analysis(
-            actions.FrequencyResponse, "frequency_response", short_name="freqresp"
-        ),
-        _make_analysis(actions.OptimiseRFReadoutPhaseDC, "opt_rf_readout_phase"),
-        _make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc"),
-        ## Model physics.
-        _make_analysis(actions.Eigenmodes, "eigenmodes"),
-        _make_analysis(actions.Operator, "operator"),
-        _make_analysis(actions.ABCD, "abcd"),
-        _make_analysis(actions.BeamTrace, "beam_trace"),
-        _make_analysis(actions.PropagateBeam, "propagate_beam"),
-        _make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig"),
-        ## Utilities.
-        _make_analysis(actions.Debug, "debug"),
-        _make_analysis(actions.debug.SaveMatrix, "save_matrix"),
-        _make_analysis(actions.Plot, "plot"),
-        _make_analysis(actions.Printer, "print"),
-        _make_analysis(actions.RunLocks, "run_locks"),
-        _make_analysis(actions.PseudoLockCavity, "pseudo_lock_cavity"),
-        _make_analysis(actions.PseudoLockDRFPMI, "pseudo_lock_drfpmi"),
-        _make_analysis(actions.NoiseProjection, "noise_projection"),
-        _make_analysis(actions.PrintModel, "print_model"),
-        _make_analysis(actions.PrintModelAttr, "print_model_attr"),
-        _make_analysis(actions.Minimize, "minimize"),
-        _make_analysis(actions.Maximize, "maximize"),
-    ]
-
-    _SUPPORTED_KEYWORDS = {
-        # None.
-        "none",
-        # HOM collections.
-        "even",
-        "odd",
-        "x",
-        "y",
-        "off",
-        # Axis scales.
-        "lin",
-        "log",
-        # Modulator types.
-        "am",
-        "pm",
-        # Filter types.
-        "lowpass",
-        "highpass",
-        "bandpass",
-        "bandstop",
-        "single",
-        "xsplit",
-        "ysplit",
-        # Beam properties (see :class:`finesse.detectors.compute.gaussian.BeamProperty`).
-        *detectors.bpdetector.BP_KEYWORDS.keys(),
-        # Cavity properties (see :class:`finesse.detectors.compute.gaussian.CavityProperty`).
-        *detectors.cavity_detector.CP_KEYWORDS.keys(),
-    }
-
-    _SUPPORTED_CONSTANTS = symbols.CONSTANTS
-
-    _SUPPORTED_UNARY_OPERATORS = {
-        "+": symbols.FUNCTIONS["pos"],
-        "-": symbols.FUNCTIONS["neg"],
-    }
-
-    _SUPPORTED_BINARY_OPERATORS = {
-        "+": symbols.OPERATORS["__add__"],
-        "-": symbols.OPERATORS["__sub__"],
-        "*": symbols.OPERATORS["__mul__"],
-        "**": symbols.OPERATORS["__pow__"],
-        "/": symbols.OPERATORS["__truediv__"],
-        "//": symbols.OPERATORS["__floordiv__"],
-    }
-
-    # Built-in functions.
-    _SUPPORTED_EXPRESSION_FUNCTIONS = symbols.FUNCTIONS
-
-    def type_descriptor(self, _type, default=None):
         # This function is typically only needed by error handling code, so import
         # required types on first call.
         from ..components.node import Node, Port

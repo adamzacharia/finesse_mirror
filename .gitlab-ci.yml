@@ -46,14 +46,20 @@ stages:
     paths:
       - wheelhouse
 
-# Various Linux flavours on Python 3.8.
+# Various many Linux flavours based on manylinux2014_x86_64
+#
 build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
 
-# Various Linux flavours on Python 3.10.
+build/manylinux/x86_64/py39:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp39-cp39/bin
+
 build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
   needs: []
@@ -73,7 +79,7 @@ build/conda-linux/x86_64/py310:
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
-    - make install-conda
+    - make develop-conda
   script:
     # Simply check it can be imported.
     - python -c "import finesse"
@@ -232,7 +238,6 @@ test/conda-osx/arm64/py38:
     - mamba list --name finesse
     - pytest tests
 
-
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
@@ -263,6 +268,29 @@ test/coverage:
       cobertura: coverage.xml
     # paths:
     #   - debug
+
+test/finesse-ligo:
+  stage: test
+  trigger:
+    project: finesse/finesse-ligo
+    branch: main
+    strategy: depend # ensure this job fails if the downstream fails
+  variables:
+    # need to pass the current ref so downstream knows where to pull it from
+    INCOMING_REF: $CI_COMMIT_REF_NAME
+  needs:
+    - build/manylinux/x86_64/py310
+
+# Run test suite in random order. This can help to identify problems associated with
+# memory leaks, dangling references, etc. that often occur with the use of singleton
+# patterns as used in Finesse.
+test/random-order:
+  needs:
+    - build/manylinux/x86_64/py310
+  image: python:3.10
+  <<: *template-test-linux-debian
+  script:
+    - pytest tests --random-order
 
 ##############
 # Docs stage #
@@ -341,3 +369,19 @@ pages:
   artifacts:
     paths:
       - public
+
+pypi:
+  stage: deploy
+  rules:
+    # Only run on main finesse project, not forks, the maser branch, and when a tag is commited
+    - if: $CI_COMMIT_TAG && $CI_PROJECT_PATH == "finesse/finesse3"
+  image: python:slim
+  needs: [build/manylinux/x86_64/py38, build/manylinux/x86_64/py39, build/manylinux/x86_64/py310]
+  script:
+    - echo $CI_COMMIT_TAG
+    - echo $CI_COMMIT_BRANCH
+    - echo $CI_PROJECT_PATH
+    - python -V
+    - python -m pip install twine
+    - ls wheelhouse
+    #- python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*

@@ -1,3 +1,4 @@
+from finesse import symbols
 import pytest
 
 
@@ -16,16 +17,41 @@ def fake_element_cls(fake_element_cls, fake_float_parameter):
 
 
 @pytest.fixture
-def spec(spec, fake_element_adapter_factory, fake_element_cls, finesse_binop_sub):
+def spec(
+    spec,
+    set_spec_constructs,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    finesse_binop_add,
+    finesse_binop_sub,
+    finesse_binop_mul,
+):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
-    spec.binary_operators["-"] = finesse_binop_sub
+    set_spec_constructs(
+        "binary_operators",
+        {"+": finesse_binop_add, "-": finesse_binop_sub, "*": finesse_binop_mul},
+    )
+
     return spec
 
 
-@pytest.mark.xfail(
-    reason="New symbolic simplifcation changing ordering I expect which breaks str comparison"
-)
-def test_reference(unbuilder, model, element_dump, fake_element_cls):
+def test_reference_unsimplified(unbuilder, model, element_dump, fake_element_cls):
+    model.add(fake_element_cls("myel1"))
+    model.add(fake_element_cls("myel2"))
+    model.myel1.b.value = 0
+    try:
+        symbols._SIMPLIFICATION_DISABLED = True
+        model.myel1.a = 1 - model.myel1.b.ref
+        model.myel2.a = model.myel1.a.ref
+        model.myel2.b = model.myel1.b.ref
+    finally:
+        symbols._SIMPLIFICATION_DISABLED = False
+    dumps = iter(element_dump("fake_element", fake_element_cls, model))
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-&myel1.b) b=0.0"
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"
+
+
+def test_reference_simplified(unbuilder, model, element_dump, fake_element_cls):
     model.add(fake_element_cls("myel1"))
     model.add(fake_element_cls("myel2"))
     model.myel1.b.value = 0
@@ -33,5 +59,7 @@ def test_reference(unbuilder, model, element_dump, fake_element_cls):
     model.myel2.a = model.myel1.a.ref
     model.myel2.b = model.myel1.b.ref
     dumps = iter(element_dump("fake_element", fake_element_cls, model))
-    assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-&myel1.b) b=0.0"
+    assert (
+        unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1+(-1*&myel1.b)) b=0.0"
+    )
     assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"

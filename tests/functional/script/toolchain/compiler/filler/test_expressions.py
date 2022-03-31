@@ -14,8 +14,11 @@ def fake_element_cls(fake_element_cls):
 
 
 @pytest.fixture
-def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
+def spec(
+    spec, set_spec_constructs, fake_element_adapter_factory, fake_element_cls, fake_noop
+):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.unary_operators["-"] = fake_noop
     spec.binary_operators["+"] = fake_noop
     return spec
 
@@ -23,6 +26,61 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
 @pytest.mark.parametrize(
     "script,graph_definition",
     (
+        pytest.param(
+            "fake_element el1 -1",
+            dedent_multiline(
+                """
+                graph [
+                    directed 1
+                    node [
+                        id 0
+                        label "kat"
+                        type "ROOT"
+                        extra_tokens "[]"
+                    ]
+                    node [
+                        id 1
+                        label "kat.0"
+                        token "'fake_element'"
+                        name_token "'el1'"
+                        type "ELEMENT"
+                        extra_tokens "[' ', ' ']"
+                    ]
+                    node [
+                        id 2
+                        label "kat.0.0"
+                        operator "'-'"
+                        type "UNARY_EXPRESSION"
+                    ]
+                    node [
+                        id 3
+                        label "kat.0.0.0"
+                        token "'1'"
+                        type "VALUE"
+                    ]
+                    edge [
+                        source 1
+                        target 0
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 2
+                        target 1
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                    edge [
+                        source 3
+                        target 2
+                        type "ARGUMENT"
+                        order "0"
+                    ]
+                ]
+                """
+            ),
+            id="-1",
+        ),
         pytest.param(
             "fake_element el1 1+2",
             dedent_multiline(
@@ -46,8 +104,9 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls, fake_noop):
                     node [
                         id 2
                         label "kat.0.0"
-                        token "'+'"
-                        type "EXPRESSION"
+                        operators "['+']"
+                        type "NARY_EXPRESSION"
+                        extra_tokens "[]"
                     ]
                     node [
                         id 3

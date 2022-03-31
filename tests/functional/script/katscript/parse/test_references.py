@@ -3,6 +3,7 @@
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
+import finesse.symbols as symbols
 from finesse.symbols import Constant
 from testutils.text import dedent_multiline, escape_full
 
@@ -57,7 +58,11 @@ def test_reference():
 def test_self_reference__mirror():
     model = parse("m m1 R=1-&m1.T T=0.5")
     assert model.m1.T.value == 0.5
-    assert model.m1.R.value == Constant(1) - model.m1.T.ref
+    try:
+        symbols._SIMPLIFICATION_DISABLED = True
+        assert model.m1.R.value == Constant(1) - model.m1.T.ref
+    finally:
+        symbols._SIMPLIFICATION_DISABLED = False
 
 
 def test_self_reference__gauss():

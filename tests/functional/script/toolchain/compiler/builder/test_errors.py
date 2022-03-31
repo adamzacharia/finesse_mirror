@@ -88,6 +88,7 @@ def fake_command_variadic_mixed_args_func():
 @pytest.fixture
 def spec(
     spec,
+    set_spec_constructs,
     fake_element_adapter_factory,
     fake_element_positional_args_cls,
     fake_element_keyword_args_cls,
@@ -137,10 +138,15 @@ def spec(
             fake_command_variadic_mixed_args_func, "fake_command_variadic_mixed"
         )
     )
-    # Have to use real Finesse operators here because the builder matches against
-    # Finesse operations.
-    spec.binary_operators["+"] = finesse_binop_add
-    spec.unary_operators["-"] = finesse_unop_neg
+    # Have to use real Finesse operator here because the builder matches against Finesse
+    # operations.
+    set_spec_constructs(
+        "binary_operators",
+        {"+": finesse_binop_add},
+        "unary_operators",
+        {"-": finesse_unop_neg},
+    )
+
     return spec
 
 

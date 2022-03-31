@@ -23,6 +23,8 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
 MAKE_ROP = lambda name, opfn: lambda self, other: Function(name, opfn, other, self)
 
+_SIMPLIFICATION_DISABLED = False  # When True no simplifcation will happen
+
 
 def base_exponent(y):
     try:
@@ -48,6 +50,12 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("+", operator.add, self, other)
+            else:
+                return Function("+", operator.add, other, self)
+
         if np.all(self == 0):
             return other
         elif np.all(other == 0):
@@ -84,7 +92,7 @@ def reduce_mul_args(args):
     """
 
     def _reduce_mul_args(a, b):
-        b = as_symbol(b) # need this in case arg is a float/int type
+        b = as_symbol(b)  # need this in case arg is a float/int type
         # Assumes first element is a numeric constant and
         # store all constants there
         if type(b) is Constant:
@@ -109,7 +117,7 @@ def reduce_mul_args(args):
     def sort_key(a):
         try:
             # chr(58) is the character after 9 so
-            # numerical numbers come first. 
+            # numerical numbers come first.
             if a.op is operator_add:
                 return chr(58)
             elif a.op is operator.pow:
@@ -141,6 +149,12 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("*", operator.mul, self, other)
+            else:
+                return Function("*", operator.mul, other, self)
+
         if np.all(self == 0):
             return 0
         elif np.all(other == 0):
@@ -182,6 +196,12 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            if dir == "LOP":
+                return Function("-", operator.sub, self, other)
+            else:
+                return Function("-", operator.sub, other, self)
+
         if dir == "LOP":
             return _simplify_sub(self, -other)
         else:
@@ -192,13 +212,19 @@ def MAKE_simplify_sub(dir):
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        return -1 * self
+        if _SIMPLIFICATION_DISABLED:
+            return Function("-", operator.neg, self)
+        else:
+            return -1 * self
 
     return simplify_neg
 
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("**", operator.pow, self, exp)
+
         if np.all(exp == 0):
             return Constant(1)
         elif np.all(exp == 1):
@@ -213,6 +239,9 @@ def MAKE_simplify_pow():
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("/", operator.truediv, self, other)
+
         if np.all(self == 0):
             return 0
         elif np.all(other == 0):
@@ -229,6 +258,9 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
+        if _SIMPLIFICATION_DISABLED:
+            return Function("/", operator.truediv, other, self)
+
         if np.all(other == 0):
             return 0
         elif self == 0:
@@ -315,9 +347,7 @@ FUNCTIONS = {
     "degrees": lambda x: Function("degrees", np.degrees, x),
     "deg2rad": lambda x: Function("deg2rad", np.deg2rad, x),
     "rad2deg": lambda x: Function("rad2deg", np.rad2deg, x),
-    "arange": lambda a, b, c: Function(
-        "arange", np.arange, float(a), float(b), int(c)
-    ),
+    "arange": lambda a, b, c: Function("arange", np.arange, float(a), float(b), int(c)),
     "linspace": lambda a, b, c: Function(
         "linspace", np.linspace, float(a), float(b), int(c)
     ),
@@ -332,8 +362,10 @@ FUNCTIONS = {
 
 op_repr = {
     operator_add: lambda *args: "({})".format("+".join(args)),
+    operator.add: "({}+{})".format,
     operator.sub: lambda *args: "({})".format("-".join(args)),
     operator_mul: lambda *args: "*".join(args),
+    operator.mul: "{}*{}".format,
     operator.pow: "({})**({})".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
@@ -713,8 +745,10 @@ class Symbol(abc.ABC):
             else:
                 sym = res
 
+
 class Matrix(Symbol):
-    """A Matrix symbol"""
+    """A Matrix symbol."""
+
     def __init__(self, name):
         self.name = str(name)
 
@@ -895,6 +929,7 @@ class Function(Symbol):
     """
 
     def __init__(self, name, operation, *args):
+        self.__built_simplified = ~_SIMPLIFICATION_DISABLED
         self.name = str(name)
         self.args = list(as_symbol(_) for _ in args)
         self.op = operation
@@ -932,6 +967,12 @@ class Function(Symbol):
             raise FinesseException(msg)
 
     @property
+    def _built_simplified(self):
+        """Was this symbol built with the global `_SIMPLIFICATION_DISABLED` set to
+        `False`."""
+        return self.__built_simplified
+
+    @property
     def contains_unresolved_symbol(self):
         """Whether the operation contains any unresolved symbols.
 
@@ -962,6 +1003,8 @@ class Function(Symbol):
 
 def collect(y):
     if hasattr(y, "op"):
+        if ~y._built_simplified:
+            y = y.eval()
         if y.op is operator_add:
             args = {}
             out = 0
@@ -986,6 +1029,8 @@ def collect(y):
 def coefficient_and_term(y):
     try:
         if y.op is operator_mul:
+            if ~y._built_simplified:
+                y = y.eval()
             args = reduce_mul_args(y.args)
             if type(args[0]) is not Constant:
                 coeff = Constant(1)
@@ -1007,7 +1052,10 @@ def coefficient_and_term(y):
 def expand_mul(y):
     if not hasattr(y, "op"):
         return y
-    elif y.op is operator_mul:
+    elif ~y._built_simplified:
+        y = y.eval()
+
+    if y.op is operator_mul:
         terms = np.array([1], dtype="O")
         for x in y.args:
             try:
@@ -1044,7 +1092,10 @@ def is_integer(n):
 def expand_pow(y):
     if not hasattr(y, "op"):
         return y
-    elif y.op is operator.pow:
+    elif ~y._built_simplified:
+        y = y.eval()
+
+    if y.op is operator.pow:
         z = 1
         exp = y.args[1]
         base = y.args[0]
@@ -1084,6 +1135,8 @@ def expand(y):
     if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
+        if ~y._built_simplified:
+            y = y.eval()
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion
