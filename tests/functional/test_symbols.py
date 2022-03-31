@@ -222,3 +222,14 @@ def test_binary_to_nary_add():
     e = d.to_nary_add_mul()
     assert e.op is operator_add
     assert e.args == [a, b, c]
+
+
+def test_equality_add():
+    from finesse.symbols import Variable
+
+    a = Variable("a")
+    b = Variable("b")
+    c = Variable("c")
+    d = a + 20 + b + c
+    assert (d.value.collect() - 10).collect() == (10 + a + b + c)
+    assert (d.value.collect() - 10).collect() == (10 + b + a + c)

@@ -1062,7 +1062,6 @@ class Function(Symbol):
 
     def __eq__(self, obj):
         if isinstance(obj, Function):
-            breakpoint()
             # Can only compare equality between nary trees
             if not self._simplified_expression_tree:
                 self = self.to_nary_add_mul()
@@ -1081,27 +1080,32 @@ class Function(Symbol):
 
 
 def collect(y):
+
     if hasattr(y, "op"):
+        global _SIMPLIFICATION_ENABLED
+
         if not y._simplified_expression_tree:
             y = y.to_nary_add_mul()  # simplification happens on nary trees
-        with simplification():
-            if y.op is operator_add:
-                args = {}
-                out = 0
-                for x in y.args:
-                    c, t = coefficient_and_term(x)
-                    if t is None:  # just a coefficient/constant
-                        out += x
+        if y.op is operator_add:
+            prev = _SIMPLIFICATION_ENABLED
+            _SIMPLIFICATION_ENABLED = True
+            args = {}
+            out = 0
+            for x in y.args:
+                c, t = coefficient_and_term(x)
+                if t is None:  # just a coefficient/constant
+                    out += x
+                else:
+                    if t in args:
+                        args[t] += c
                     else:
-                        if t in args:
-                            args[t] += c
-                        else:
-                            args[t] = c
-                for k, v in args.items():
-                    out += k * v
-                return out
-            else:
-                return y
+                        args[t] = c
+            for k, v in args.items():
+                out += k * v
+            _SIMPLIFICATION_ENABLED = prev
+            return out
+        else:
+            return y
     else:
         return y
 
