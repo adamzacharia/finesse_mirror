@@ -66,75 +66,21 @@ def test_kwarg(unfiller, graph, key_token, equals_token, value_token):
 
 
 @pytest.mark.parametrize(
-    "operator,argument,expected",
+    "operator,arguments,extra,expected",
     (
         pytest.param(
-            NAME(1, 1, "-"),
-            NUMBER(1, 2, "1"),
-            "-1",
-            id="-1",
-        ),
-        pytest.param(
-            NAME(1, 1, "+"),
-            NUMBER(1, 2, "2"),
-            "+2",
-            id="+2",
-        ),
-    ),
-)
-def test_unary_expression(unfiller, graph, operator, argument, expected):
-    expression_node = "myexpr"
-    graph.add_node(
-        expression_node, operator=operator, type=KatNodeType.UNARY_EXPRESSION
-    )
-    arg_node = f"{expression_node}.0"
-    graph.add_node(arg_node, token=argument, type=KatNodeType.VALUE)
-    graph.add_edge(arg_node, expression_node, type=KatEdgeType.ARGUMENT, order=0)
-
-    assert unfiller.unfill(expression_node, graph) == expected
-
-
-@pytest.mark.parametrize(
-    "operators,arguments,extra,expected",
-    (
-        # Binary.
-        pytest.param(
-            [NAME(1, 2, "+")],
+            NAME(1, 2, "+"),
             [NUMBER(1, 1, "1"), NUMBER(1, 3, "2")],
             [],
             "1+2",
             id="1+2",
         ),
-        # Ternary.
-        pytest.param(
-            [NAME(1, 2, "+"), NAME(1, 4, "+")],
-            [NUMBER(1, 1, "1"), NUMBER(1, 3, "2"), NUMBER(1, 5, "3")],
-            [],
-            "1+2+3",
-            id="1+2+3",
-        ),
-        # N-ary (order 4).
-        pytest.param(
-            [NAME(1, 2, "-"), NAME(1, 4, "-"), NAME(1, 6, "-")],
-            [
-                NUMBER(1, 1, "1"),
-                NUMBER(1, 3, "2"),
-                NUMBER(1, 5, "3"),
-                NUMBER(1, 7, "4"),
-            ],
-            [],
-            "1-2-3-4",
-            id="1-2-3-4",
-        ),
     ),
 )
-def test_nary_expression(unfiller, graph, operators, arguments, extra, expected):
+def test_expression(unfiller, graph, operator, arguments, extra, expected):
     expression_node = "myexpr"
     graph.add_node(
-        expression_node,
-        operators=operators,
-        type=KatNodeType.NARY_EXPRESSION,
-        extra_tokens=extra,
+        expression_node, token=operator, type=KatNodeType.EXPRESSION, extra_tokens=extra
     )
     for order, argument in enumerate(arguments):
         arg_node = f"{expression_node}.{order}"
