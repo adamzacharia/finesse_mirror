@@ -33,17 +33,21 @@ _SIMPLIFICATION_ENABLED = False  # Global flag to state if simplification will h
 
 
 @contextmanager
-def simplification():
-    global _SIMPLIFICATION_ENABLED
+def simplification(allow_flagged=False):
     """When used any symbol operations will use simplification methods."""
-    if _SIMPLIFICATION_ENABLED is True:
-        raise RuntimeError("Simplification has already been enabled")
+    global _SIMPLIFICATION_ENABLED
 
-    try:
-        _SIMPLIFICATION_ENABLED = True
+    if allow_flagged and _SIMPLIFICATION_ENABLED:
         yield
-    finally:
-        _SIMPLIFICATION_ENABLED = False
+    else:
+        if _SIMPLIFICATION_ENABLED is True:
+            raise RuntimeError("Simplification has already been enabled")
+
+        try:
+            _SIMPLIFICATION_ENABLED = True
+            yield
+        finally:
+            _SIMPLIFICATION_ENABLED = False
 
 
 def base_exponent(y):
@@ -806,7 +810,7 @@ class Symbol(abc.ABC):
         Symbol
         """
         if hasattr(self, "op"):
-            with simplification():
+            with simplification(allow_flagged=True):
                 # calling to_binary_add_mul here as it's basically the same but
                 # just won't keep opening a new context manager each time
                 return self.op(*(_.to_binary_add_mul() for _ in self.args))
@@ -1080,32 +1084,27 @@ class Function(Symbol):
 
 
 def collect(y):
-
     if hasattr(y, "op"):
-        global _SIMPLIFICATION_ENABLED
-
         if not y._simplified_expression_tree:
             y = y.to_nary_add_mul()  # simplification happens on nary trees
-        if y.op is operator_add:
-            prev = _SIMPLIFICATION_ENABLED
-            _SIMPLIFICATION_ENABLED = True
-            args = {}
-            out = 0
-            for x in y.args:
-                c, t = coefficient_and_term(x)
-                if t is None:  # just a coefficient/constant
-                    out += x
-                else:
-                    if t in args:
-                        args[t] += c
+        with simplification(allow_flagged=True):
+            if y.op is operator_add:
+                args = {}
+                out = 0
+                for x in y.args:
+                    c, t = coefficient_and_term(x)
+                    if t is None:  # just a coefficient/constant
+                        out += x
                     else:
-                        args[t] = c
-            for k, v in args.items():
-                out += k * v
-            _SIMPLIFICATION_ENABLED = prev
-            return out
-        else:
-            return y
+                        if t in args:
+                            args[t] += c
+                        else:
+                            args[t] = c
+                for k, v in args.items():
+                    out += k * v
+                return out
+            else:
+                return y
     else:
         return y
 
