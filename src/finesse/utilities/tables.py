@@ -79,12 +79,13 @@ class Table:
     ):
         """Expand an option to the whole table.
 
-        Fills an array with values from `option`. If `option` can be cast as a numpy array
-        and the shape matches `dimensions+option_shape`, this array will be returned. If the shape
-        matches the rows or columns of the desired shape, has a length 1 in the other
-        axis and `option_shape` in all additional axis, it will be expanded along this axis.
-        In all other cases `option` is assumed to be information for a single cell and the
-        returned array is filled with `option` in every entry.
+        Fills an array with values from `option`. If `option` can be cast as a numpy
+        array and the shape matches `dimensions+option_shape`, this array will be
+        returned. If the shape matches the rows or columns of the desired shape, has a
+        length 1 in the other axis and `option_shape` in all additional axis, it will
+        be expanded along this axis. In all other cases `option` is assumed to be
+        information for a single cell and the returned array is filled with `option` in
+        every entry.
 
         Parameters
         ----------
@@ -214,7 +215,8 @@ class Table:
                 (int(np.floor(diff / 2)) * " ") + text + (int(np.ceil(diff / 2)) * " ")
             )
         raise ValueError(
-            f"invalid alignment: must be 'right', 'left' or 'center', not {repr(align)}"
+            f"invalid alignment: must be 'right', 'left' or 'center', not"
+            f"{repr(align)}"
         )
 
     def generate_row(self, i, start, headerdivision, division, end):
@@ -558,7 +560,8 @@ class NumberTable(Table):
                 colnames = colnames[1:]
             else:
                 raise ValueError(
-                    f"Number of column names ({len(colnames)}) differs from columns given ({table.shape[1]})."
+                    f"Number of column names ({len(colnames)}) differs from columns "
+                    f"given ({table.shape[1]})."
                 )
         if (
             self.headercolumn
@@ -566,7 +569,8 @@ class NumberTable(Table):
             and len(rownames) != table.shape[0]
         ):
             raise ValueError(
-                f"Number of row names ({len(rownames)}) differs from rows given ({table.shape[0]})."
+                f"Number of row names ({len(rownames)}) differs from rows given"
+                f"({table.shape[0]})."
             )
 
         self.number_format = np.full(self.table.shape, None, dtype=object)
