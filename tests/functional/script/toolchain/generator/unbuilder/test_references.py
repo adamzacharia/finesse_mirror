@@ -58,7 +58,7 @@ def test_reference_simplified(unbuilder, model, element_dump, fake_element_cls):
         dumps = iter(element_dump("fake_element", fake_element_cls, model))
         assert (
             unbuilder.unbuild(next(dumps))
-            == "fake_element myel1 a=(1+(-1*&myel1.b)) b=0.0"
+            == "fake_element myel1 a=((-1*&myel1.b)+1) b=0.0"
         )
         assert (
             unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"
