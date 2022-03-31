@@ -146,3 +146,79 @@ def test_matrix_prods():
         a = Variable("a")
         assert (a * B * A * 2).args == [2, a, B, A]
         assert (a * B * A * 2 - 2 * a * B * A).collect() == 0
+
+
+def test_nary_add_to_binary_add():
+    from finesse.symbols import Variable, operator_add
+    from operator import add
+
+    a = Variable("a")
+    b = Variable("b")
+    c = Variable("c")
+
+    with finesse.symbols.simplification():
+        d = a + b + c
+
+    assert d.op is operator_add
+    assert d.args == [a, b, c]
+
+    e = d.to_binary_add_mul()
+    assert e.op is add
+    assert e.args == [add(a, b), c]
+    assert e.args[0].op is add
+    assert e.args[0].args == [a, b]
+
+
+def test_nary_mul_to_binary_add():
+    from finesse.symbols import Variable, operator_mul
+    from operator import mul
+
+    a = Variable("a")
+    b = Variable("b")
+    c = Variable("c")
+
+    with finesse.symbols.simplification():
+        d = a * b * c
+
+    assert d.op is operator_mul
+    assert d.args == [a, b, c]
+
+    e = d.to_binary_add_mul()
+    assert e.op is mul
+    assert e.args == [mul(a, b), c]
+    assert e.args[0].op is mul
+    assert e.args[0].args == [a, b]
+
+
+def test_binary_to_nary_mul():
+    from finesse.symbols import Variable, operator_mul
+    from operator import mul
+
+    a = Variable("a")
+    b = Variable("b")
+    c = Variable("c")
+    d = a * b * c
+
+    assert d.op is mul
+    assert d.args == [mul(a, b), c]
+
+    e = d.to_nary_add_mul()
+    assert e.op is operator_mul
+    assert e.args == [a, b, c]
+
+
+def test_binary_to_nary_add():
+    from finesse.symbols import Variable, operator_add
+    from operator import add
+
+    a = Variable("a")
+    b = Variable("b")
+    c = Variable("c")
+    d = a + b + c
+
+    assert d.op is add
+    assert d.args == [add(a, b), c]
+
+    e = d.to_nary_add_mul()
+    assert e.op is operator_add
+    assert e.args == [a, b, c]
