@@ -8,10 +8,10 @@ def unparsed_script():
         return unparse(
             parse(
                 f"""
-            l l1
-            s s0 l1.p1 m1.p1 {user_gouy}
-            m m1
-            """
+                l l1
+                s s0 l1.p1 m1.p1 {user_gouy}
+                m m1
+                """
             )
         )
 

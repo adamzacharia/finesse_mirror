@@ -1,6 +1,31 @@
 """Collection of tools for computing different maps."""
+from re import A
 import numpy as np
 from scipy.special import erf
+
+
+def make_coordinates(N, a):
+    """Makes the 1D and square 2D grid of coordinates for map calculations.
+    
+    Parameters
+    ----------
+    N_samples : int
+        Number of samples in each dimension (`N` x `N`)
+    a : float
+        Dimension of square grid (`a` x `a`) to generate
+
+    Returns
+    -------
+    x,y : array_like[float]
+        1D arrays for the x and y coordinates
+    X,Y,R : array_like[float]
+        2D Arrays of the X, Y, and radial R coordinates
+    """
+
+    x = y = np.linspace(-a, a, N)
+    X, Y = np.meshgrid(x, y)
+    R = np.sqrt(X**2 + Y**2)
+    return x, y, X, Y, R
 
 
 def circular_aperture(x, y, R_ap, x_offset=0, y_offset=0):
@@ -11,9 +36,9 @@ def circular_aperture(x, y, R_ap, x_offset=0, y_offset=0):
     x, y : array
         1D arrays describing uniform 2D grid to compute map
         over in meters
-    R : double
+    R : float
         Radius of aperture in meters
-    x_offset, y_offset : double, optional
+    x_offset, y_offset : float, optional
         Offset of aperture from origin
     """
     X, Y = np.meshgrid(x, y)

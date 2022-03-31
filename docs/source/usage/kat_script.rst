@@ -447,6 +447,8 @@ simulate:
 
     modes([[1, 0], [0, 1], [2, 0]])  # Simulate only these higher order modes.
 
+.. _generating_katscript:
+
 Generating KatScript from a model
 =================================
 
@@ -485,3 +487,48 @@ can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this do
     KatScript generation is an experimental feature and likely contains bugs. It is not
     (yet!) guaranteed to generate KatScript that parses back to the same model state.
     Use it with care!
+
+Registering custom KatScript directives
+=======================================
+
+New elements, commands and analyses can be registered at runtime using the
+:meth:`~.KatSpec.register_element`, :meth:`~.KatSpec.register_command`, and
+:meth:`~.KatSpec.register_analysis` methods of :class:`.KatSpec`, respectively. These
+methods require :class:`.ItemAdapter` instances as their first argument, which are
+low-level objects that give a large degree of control over how the new directive should
+behave. For ordinary elements and analyses the convenience functions
+:func:`.make_element` and :func:`.make_analysis` are available to simplify the process:
+
+.. jupyter-kernel:: python3
+    :id: custom_directives
+
+.. jupyter-execute::
+
+    from finesse import Model
+    from finesse.components.nothing import Nothing
+    from finesse.script.spec import make_element, KatSpec
+
+    # Create a new element type.
+    class MyElement(Nothing):
+        """My custom element."""
+
+    # Get the KatSpec instance.
+    spec = KatSpec()
+
+    # Register a new element.
+    spec.register_element(make_element(MyElement, "myelement"))
+
+    # Try it out.
+    model = Model()
+    model.parse("myelement myel1")
+
+    print(model.info())
+
+The registered directive will be available for the rest of the current Python kernel's
+lifetime.
+
+.. warning::
+
+    If you :ref:`serialize KatScript <generating_katscript>` that uses custom
+    directives, before unserializing it later you must ensure the directives are again
+    registered with the same arguments.

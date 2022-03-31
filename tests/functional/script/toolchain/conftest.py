@@ -18,20 +18,63 @@ from finesse.script.adapter import (
     CommandMethodSetter,
     CommandMethodDocumenter,
 )
-from finesse.script.spec import BaseSpec
+from finesse.script.spec import KatSpec
 
 
 @pytest.fixture
-def spec():
-    """Kat spec with no registered elements, commands, etc.
+def spec(monkeypatch):
+    """Kat spec with no registered directives or language constructs.
 
-    The spec is shared by builder and generator tests.
+    Tests that use this should register what they need each time. This ensures only the
+    constructs being tested are present.
     """
 
-    class EmptyTestSpec(BaseSpec):
-        """Empty specification class, used by tests."""
+    spec = KatSpec()
 
-    return EmptyTestSpec()
+    ## Clear existing spec.
+    # Directives.
+    spec.elements = {}
+    spec.commands = {}
+    spec.analyses = {}
+    # Language constructs.
+    monkeypatch.setattr(spec, "keywords", set())
+    monkeypatch.setattr(spec, "constants", {})
+    monkeypatch.setattr(spec, "unary_operators", {})
+    monkeypatch.setattr(spec, "binary_operators", {})
+    monkeypatch.setattr(spec, "expression_functions", {})
+
+    return spec
+
+
+@pytest.fixture
+def set_spec_constructs(monkeypatch, spec):
+    """Register a language construct in the spec.
+
+    This fixture provides a callable that accepts a sequence containing zero or more
+    construct name, new value subsequences.
+
+    Examples
+    --------
+    Set the available keywords and constants to exactly "lin" and "log", and "c" and
+    "pi", respectively:
+
+    >>> set_spec_constructs("keywords", ("lin", "log"), "constants", ("c", "pi"))
+    """
+
+    constructs = (
+        "keywords",
+        "constants",
+        "unary_operators",
+        "binary_operators",
+        "expression_functions",
+    )
+
+    def _(*args):
+        for construct, newval in zip(args[0::2], args[1::2]):
+            assert construct in constructs
+            monkeypatch.setattr(spec, construct, newval)
+
+    return _
 
 
 @pytest.fixture
@@ -151,6 +194,7 @@ def fake_analysis_adapter_factory(fake_adapter):
             factory=AnalysisFactory(item_type=analysis_cls, **factory_kwargs),
             setter=AnalysisSetter(item_type=analysis_cls, **setter_kwargs),
             documenter=AnalysisDocumenter(item_type=analysis_cls, **documenter_kwargs),
+            singular=True,
             **adapter_kwargs,
         )
 
@@ -198,7 +242,7 @@ def fake_noop():
     This is useful for use in tests where the operator is not expected to be called.
     """
 
-    def noop():
+    def noop(*args, **kwargs):
         raise RuntimeError(
             "This should not have been called, and indicates a test error. "
             "Make or use a Finesse operation if the results of this function are to be "
@@ -221,6 +265,16 @@ def finesse_binop_sub():
 @pytest.fixture
 def finesse_binop_mul():
     return OPERATORS["__mul__"]
+
+
+@pytest.fixture
+def finesse_binop_div():
+    return OPERATORS["__truediv__"]
+
+
+@pytest.fixture
+def finesse_binop_pow():
+    return OPERATORS["__pow__"]
 
 
 @pytest.fixture

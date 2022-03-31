@@ -9,7 +9,6 @@ from itertools import combinations
 import numpy as np
 from . import BINARY_OPERATORS, CONSTANTS, EXPRESSION_FUNCTIONS
 
-
 # Some macros for internal use.
 _ADD = BINARY_OPERATORS["+"]
 _SUB = BINARY_OPERATORS["-"]
@@ -30,7 +29,6 @@ _EXP = EXPRESSION_FUNCTIONS["exp"]
 _SQRT = EXPRESSION_FUNCTIONS["sqrt"]
 _PI = CONSTANTS["pi"]
 
-
 SI_PREFICES = {
     # Taken from lexer NUMBER tokeniser.
     "p": -12,
@@ -43,15 +41,12 @@ SI_PREFICES = {
     "T": 12,
 }
 
-
 NONE = (("none", "none", None),)
-
 
 BOOLEANS = (
     ("false", "false", False),
     ("true", "true", True),
 )
-
 
 STRINGS = (
     # Single quotes.
@@ -68,7 +63,6 @@ STRINGS = (
     (r'"\"\"my \'string"', r"""'""my \'string'""", '""my \'string'),
 )
 
-
 # No signs allowed!
 INTEGERS = (
     ("0", "0", 0),
@@ -84,7 +78,6 @@ INTEGERS = (
     ("1_000_000", "1000000", 1000000),
     ("1_0_0_0_0_0_0", "1000000", 1000000),
 )
-
 
 # Unary literals are eagerly evaluated.
 UNARY_INTEGERS = (
@@ -237,7 +230,6 @@ UNARY_COMPLEX = (
     ("-inf-1.23e-7j", float("-inf") - 1.23e-7j),
 )
 
-
 # No signs allowed!
 FLOATS_STD = (
     ("0.", "0.0", 0.0),
@@ -287,7 +279,6 @@ FLOATS_SCIENTIFIC = (
 FLOATS_INF = (("inf", "inf", float("inf")),)
 FLOATS = (*FLOATS_STD, *FLOATS_SCIENTIFIC, *FLOATS_INF)
 
-
 # No signs allowed!
 # NOTE: the middle (generator) forms may seem counter-intuitive in places but match that
 # of Python's repr() for complex numbers.
@@ -309,7 +300,6 @@ IMAGINARIES = (
     # Separation of digits with `_`.
     ("1_0j", "10j", 10j),
 )
-
 
 ARRAYS_STD = (
     ("[]", []),
@@ -342,7 +332,6 @@ ARRAYS_WHITESPACE = (
 )
 ARRAYS = (*ARRAYS_STD, *ARRAYS_WHITESPACE)
 
-
 NUMBER_EXPRESSIONS = (
     ("2+3", 2 + 3),
     ("2-3", 2 - 3),
@@ -358,7 +347,6 @@ NUMBER_EXPRESSIONS = (
     ("4**3**2", 4 ** 3 ** 2),
     ("10/5/2", 10 / 5 / 2),
 )
-
 
 COMPLEX_NUMBER_EXPRESSIONS = (
     ("0+0j", 0 + 0j),
@@ -410,7 +398,6 @@ COMPLEX_NUMBER_EXPRESSIONS = (
     ("inf-1.23e-7j", float("inf") - 1.23e-7j),
 )
 
-
 FUNCTION_EXPRESSIONS_EAGER = (
     # Single argument.
     ("cos(0)", _COS(0).eval()),
@@ -437,7 +424,6 @@ FUNCTION_EXPRESSIONS_EAGER = (
     ("-10*abs(1.82)*pos(3.141)", (-10 * _ABS(1.82) * 3.141).eval()),
 )
 
-
 FUNCTION_EXPRESSIONS_LAZY = (
     # Single argument.
     ("cos(pi)", _COS(_PI)),
@@ -453,7 +439,6 @@ FUNCTION_EXPRESSIONS_LAZY = (
     ),
     ("arcsin(sin(pi/2))", _ASIN(_SIN(_PI / 2))),
 )
-
 
 PARENTHESISED_EXPRESSIONS_EAGER = (
     ("(3*5)**2", (3 * 5) ** 2),
@@ -474,7 +459,6 @@ PARENTHESISED_EXPRESSIONS_EAGER = (
     ("(  (1 + (2 - 3) ) * 5)", ((1 + (2 - 3)) * 5)),
 )
 
-
 PARENTHESISED_EXPRESSIONS_LAZY = (
     # The 10//4 branch gets eagerly evaluated, but the rest is left as symbolic because of `pi`.
     ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5)),
@@ -484,7 +468,6 @@ PARENTHESISED_EXPRESSIONS_LAZY = (
         _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5),
     ),
 )
-
 
 # Expressions that are eagerly evaluated by the compiler.
 # Note: we separate out complex/imaginary numbers here; they're not allowed as model element values
@@ -507,7 +490,6 @@ LAZY_EXPRESSIONS = (
     + PARENTHESISED_EXPRESSIONS_LAZY
 )
 
-
 # Reflectivity, transmissivity and loss sets (all add up to 1).
 RTL_SETS = (
     (1, 0, 0),
@@ -523,7 +505,6 @@ RTL_SETS = (
 # Laser powers.
 LASER_POWERS = tuple(np.linspace(0, 1000, 10))
 
-
 RADII_OF_CURVATURES = (
     np.inf,
     -np.inf,
@@ -536,7 +517,6 @@ RADII_OF_CURVATURES = (
     1e9,
     -1e9,
 )
-
 
 # Rcx and Rcy pairs.
 RADII_OF_CURVATURE_PAIRS = tuple(combinations(RADII_OF_CURVATURES, 2))

@@ -1,3 +1,5 @@
+cimport cython
+
 # At some point we could make these all arrays and have some
 # temperature dependence that could be interpolated
 cdef struct material:
@@ -13,6 +15,7 @@ cdef struct material:
     double T       # reference temperature
 
 
-cdef class Material:
+@cython.auto_pickle(True)
+cdef class Material(object):
     cdef:
         material values

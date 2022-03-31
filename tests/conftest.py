@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 import pytest
 from faker import Faker
+import locale
+import warnings
 
 
 # Add the test root directory to the path so test scripts can import the testutil
@@ -44,6 +46,23 @@ def pytest_configure(config):
         )
 
         hypothesis.settings.load_profile("hypothesis-overridden")
+
+    # store the numeric locale for reversion if a test unexpectedly changes it
+    pytest.expected_locale = locale.getlocale(locale.LC_NUMERIC)
+
+
+def pytest_runtest_teardown(item, nextitem):
+    # check if the numeric locale has changed
+    curr_locale = locale.getlocale(locale.LC_NUMERIC)
+
+    if curr_locale != pytest.expected_locale:
+        warnings.warn(
+            f"locale unexpectedly changed from {pytest.expected_locale} to {curr_locale}",
+            RuntimeWarning,
+        )
+
+        # numeric locale has changed, revert it back
+        locale.setlocale(locale.LC_NUMERIC, pytest.expected_locale)
 
 
 @pytest.fixture(autouse=True)

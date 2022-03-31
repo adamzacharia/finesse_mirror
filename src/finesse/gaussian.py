@@ -1291,6 +1291,23 @@ class BeamParam:
 
         return ceq(complex(q), self.q)
 
+    def transform(self, ABCD, nr1=1, nr2=1):
+        """Applies a Gaussian beam propagator ABCD matrix to this beam parameter
+        and returns the transformed result.
+        
+        Parameters
+        ----------
+        ABCD : array_like
+            2x2 ABCD matrix
+        nr1, nr2 : float
+            refractive index on input and output
+
+        Returns
+        -------
+        Transformed :class:`.BeamParam`
+        """
+        return transform_beam_param(ABCD, self, nr1=nr1, nr2=nr2) 
+
     @property
     def real(self):
         """The real part of the complex beam parameter, equal to the relative distance

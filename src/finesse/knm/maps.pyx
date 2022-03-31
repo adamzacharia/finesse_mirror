@@ -25,12 +25,14 @@ from libc.stdlib cimport free, malloc
 
 
 cdef class Map:
-    """A simple class that stores a uniformly sampled grid of optical path
-    difference (OPD) and amplitude variations over some 2D space.
+    """A `Map` is an object that stores an optical path difference (OPD) and
+    amplitude variations over some 2D surface. This represents a spatial distortion
+    to an optical field and is used to model features such as surface defects,
+    thermal lenses, and apertures.
 
     The complex value of the map is described:
 
-        z = amplitude * exp(-1j * k * factor * opd)
+        z(x,y) = amplitude(x,y) * exp[-1j * k * factor * opd(x,y)]
 
     Where k is the wavenumber for the wavelength being used, and factor is some
     arbitrary scaling factor. This scaling is 2 for reflections, and for
@@ -57,13 +59,18 @@ cdef class Map:
     opd : [double[:, ::1] | callable], optional
         2D array of size [Ny, Nx] which describes the optical path difference
         over the grid defined by x and y. Units of meters. If a callable is
-        provided it should accept a `Model` argument and return a OPD array
-        when called.
+        provided it should be of the form  `f(smap, Model)` argument and return
+        a OPD array when called. `smap` is the current map object and `model` is
+        the current model this Map's element is a part of. This allows you to 
+        access other elements and information if needed.
 
     amplitude : [double[:, ::1] | callable], optional
         2D array of size [Ny, Nx] which describes a amplitude over the grid
-        defined by x and y. Units of meters. If a callable is provided it should
-        accept a `Model` argument and return an amplityde array when called.
+        defined by x and y. Units of meters. If a callable is
+        provided it should be of the form  `f(smap, Model)` argument and return
+        an amplitude array when called. `smap` is the current map object and `model`
+        is the current model this Map's element is a part of. This allows you to 
+        access other elements and information if needed.
 
     auto_remove_tilts : bool
         When True any tilts present in the map will be removed when used during
@@ -136,7 +143,7 @@ cdef class Map:
         elif callable(amplitude):
             self.amplitude = np.ones((y.size, x.size), dtype=float)
             self.has_amplitude_function = True
-            self.amplitude_function = amplitude
+            self._amplitude_function = amplitude
         else:
             self.has_amplitude_function = False
             self.amplitude = amplitude
@@ -187,7 +194,19 @@ cdef class Map:
                 self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
 
         if self.has_amplitude_function:
-            self.amplitude[:, :] = self.amplitude_function(self, model)
+            self.amplitude[:, :] = self._amplitude_function(self, model)
+
+    @property
+    def OPD_function(self):
+        """Returns the function that defines the OPD of this map, if there is
+        one. Otherwise it returns `None`."""
+        return self._opd_function
+
+    @property
+    def amplitude_function(self):
+        """Returns the function that defines the amplitude of this map, if there is
+        one. Otherwise it returns `None`."""
+        return self._amplitude_function
 
     def remove_tilts(self, spot_size : float):
         """
@@ -612,7 +631,6 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws):
     array used for integrations. This will call any map callable
     methods set.
     """
-
     cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
     # use average spot size

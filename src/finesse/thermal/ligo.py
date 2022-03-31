@@ -181,7 +181,8 @@ def make_LIGO_thermal_substrate_map(
         Size of map to be computed over the radius of the
         test mass
     port : :class:`finesse.components.Port`
-        Port of mirror which the HR surface is on
+        Port to use for extracting beam spot sizes for thermal
+        calculations
     P_coat_abs : [str|model.components.Variable]
         Name of :class:`finesse.components.Variable` element
         in the model that states how much power is absorbed
@@ -194,6 +195,10 @@ def make_LIGO_thermal_substrate_map(
         Name of :class:`finesse.components.Variable` element
         in the model that states how much power ring heater
         power is applied.
+    CO2_I : callable
+        Callable function `I(r)` which defines the intensity [W/m^2]
+        for 0 ≤ `r` ≤ `a`, where `a` [m] is the radius of the mirror
+        substrate.
 
     Returns
     -------

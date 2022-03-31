@@ -590,11 +590,20 @@ class Model:
     @property
     def f0(self):
         """The default frequency to use for the model. This is determinde by the value
-        of lambda0.
+        of `lambda0`.
 
         :getter: Returns frequency in Hertz
         """
         return self._settings.f0
+
+    @property
+    def k0(self):
+        """The default wavenumber used for the model. This is determinde by the value of
+        `lambda0`.
+
+        :getter: Returns frequency in Hertz
+        """
+        return self._settings.k0
 
     @property
     def is_modal(self):
@@ -1896,8 +1905,9 @@ class Model:
         text : :py:class:`str`
             The kat script to parse.
 
-        spec : :class:`.spec.BaseSpec`, optional
-            The language specification to use. Defaults to :class:`.script.spec.KatSpec`.
+        spec : :class:`.spec.KatSpec`, optional
+            The language specification to use. Defaults to
+            :class:`..KatSpec`.
 
         See Also
         --------
@@ -1920,9 +1930,8 @@ class Model:
             passed, it will be read from and left open. If a path is passed, it will be
             opened, read from, then closed.
 
-        spec : :class:`.spec.BaseSpec`, optional
-            The language specification to use. Defaults to
-            :class:`.script.spec.KatSpec`.
+        spec : :class:`.KatSpec`, optional
+            The language specification to use. Defaults to :class:`.KatSpec`.
 
         See Also
         --------
