@@ -5,7 +5,7 @@ import cmath
 from hypothesis import given
 from hypothesis.strategies import floats, complex_numbers
 from finesse import constants
-from finesse.symbols import FUNCTIONS, CONSTANTS, Constant
+from finesse.symbols import FUNCTIONS, CONSTANTS, Constant, simplification
 
 
 def test_symbols_with_numbers():
@@ -14,7 +14,11 @@ def test_symbols_with_numbers():
     assert (Constant(3.141) - Constant(3.141)).eval() == 0
     assert (Constant(3.141) * Constant(10)).eval() == 31.41
     # symbolic div eval is actually a power operator
-    assert (Constant(3.141) / Constant(10)).eval() == 3.141 * 10 ** -1
+    assert (Constant(3.141) / Constant(10)).eval() == 3.141 / 10
+    with simplification():
+        # slight difference in numerical output when simplified due to operator
+        # changes
+        assert (Constant(3.141) / Constant(10)).eval() == 3.141 * 10 ** -1
 
 
 def test_symbols_with_constants():

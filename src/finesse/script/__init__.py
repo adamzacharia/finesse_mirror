@@ -3,7 +3,6 @@
 import inspect
 import textwrap
 from functools import reduce
-from .. import symbols
 
 from ..utilities import opened_file
 from ..env import TERMINAL_WIDTH, INDENT
@@ -30,12 +29,8 @@ def parse(text, model=None, spec=None):
     """
     from .compiler import KatCompiler
 
-    try:
-        symbols._SIMPLIFICATION_DISABLED = True
-        compiler = KatCompiler(spec=spec)
-        return compiler.compile(text, model=model)
-    finally:
-        symbols._SIMPLIFICATION_DISABLED = False
+    compiler = KatCompiler(spec=spec)
+    return compiler.compile(text, model=model)
 
 
 def parse_file(path, model=None, spec=None):
@@ -61,13 +56,9 @@ def parse_file(path, model=None, spec=None):
     """
     from .compiler import KatCompiler
 
-    try:
-        symbols._SIMPLIFICATION_DISABLED = True
-        compiler = KatCompiler(spec=spec)
-        with opened_file(path, "r") as fobj:
-            return compiler.compile_file(fobj, model=model)
-    finally:
-        symbols._SIMPLIFICATION_DISABLED = False
+    compiler = KatCompiler(spec=spec)
+    with opened_file(path, "r") as fobj:
+        return compiler.compile_file(fobj, model=model)
 
 
 def parse_legacy(text, model=None, ignored_blocks=None):

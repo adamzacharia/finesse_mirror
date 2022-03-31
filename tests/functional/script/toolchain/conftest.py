@@ -268,5 +268,15 @@ def finesse_binop_mul():
 
 
 @pytest.fixture
+def finesse_binop_div():
+    return OPERATORS["__truediv__"]
+
+
+@pytest.fixture
+def finesse_binop_pow():
+    return OPERATORS["__pow__"]
+
+
+@pytest.fixture
 def finesse_unop_neg():
     return FUNCTIONS["neg"]
