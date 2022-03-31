@@ -13,6 +13,7 @@ from finesse import constants
 from finesse.utilities import is_iterable
 from finesse.exceptions import FinesseException
 
+from contextlib import contextmanager
 from functools import reduce
 import operator
 import logging
@@ -23,7 +24,26 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
 MAKE_ROP = lambda name, opfn: lambda self, other: Function(name, opfn, other, self)
 
-_SIMPLIFICATION_DISABLED = False  # When True no simplifcation will happen
+# Default no simplification happens, must wrap symbol code that needs it
+# with the context manager below. When flagged symbols will attempt to simplify
+# themselves, using a standardised ordering of arguments. Only +, *, and ** operators
+# are used in simplified symbols which allow various symbolic simplification
+# algorithms to be used.
+__SIMPLIFICATION_DISABLED = True  # Global flag to state if simplifcation will happen
+
+
+@contextmanager
+def simplification():
+    global __SIMPLIFICATION_DISABLED
+    """When used any symbol operations will use simplification methods."""
+    if __SIMPLIFICATION_DISABLED is False:
+        raise RuntimeError("Simplification has already been enabled")
+
+    try:
+        __SIMPLIFICATION_DISABLED = False
+        yield
+    finally:
+        __SIMPLIFICATION_DISABLED = True
 
 
 def base_exponent(y):
@@ -50,7 +70,7 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             if dir == "LOP":
                 return Function("+", operator.add, self, other)
             else:
@@ -149,7 +169,7 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             if dir == "LOP":
                 return Function("*", operator.mul, self, other)
             else:
@@ -196,7 +216,7 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             if dir == "LOP":
                 return Function("-", operator.sub, self, other)
             else:
@@ -212,7 +232,7 @@ def MAKE_simplify_sub(dir):
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             return Function("-", operator.neg, self)
         else:
             return -1 * self
@@ -222,7 +242,7 @@ def MAKE_simplify_neg():
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             return Function("**", operator.pow, self, exp)
 
         if np.all(exp == 0):
@@ -239,7 +259,7 @@ def MAKE_simplify_pow():
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             return Function("/", operator.truediv, self, other)
 
         if np.all(self == 0):
@@ -258,7 +278,7 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        if __SIMPLIFICATION_DISABLED:
             return Function("/", operator.truediv, other, self)
 
         if np.all(other == 0):
@@ -929,7 +949,7 @@ class Function(Symbol):
     """
 
     def __init__(self, name, operation, *args):
-        self.__built_simplified = ~_SIMPLIFICATION_DISABLED
+        self.__built_simplified = ~__SIMPLIFICATION_DISABLED
         self.name = str(name)
         self.args = list(as_symbol(_) for _ in args)
         self.op = operation
@@ -968,7 +988,7 @@ class Function(Symbol):
 
     @property
     def _built_simplified(self):
-        """Was this symbol built with the global `_SIMPLIFICATION_DISABLED` set to
+        """Was this symbol built with the global `__SIMPLIFICATION_DISABLED` set to
         `False`."""
         return self.__built_simplified
 

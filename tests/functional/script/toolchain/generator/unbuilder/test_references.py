@@ -1,4 +1,3 @@
-from finesse import symbols
 import pytest
 
 
@@ -39,13 +38,9 @@ def test_reference_unsimplified(unbuilder, model, element_dump, fake_element_cls
     model.add(fake_element_cls("myel1"))
     model.add(fake_element_cls("myel2"))
     model.myel1.b.value = 0
-    try:
-        symbols._SIMPLIFICATION_DISABLED = True
-        model.myel1.a = 1 - model.myel1.b.ref
-        model.myel2.a = model.myel1.a.ref
-        model.myel2.b = model.myel1.b.ref
-    finally:
-        symbols._SIMPLIFICATION_DISABLED = False
+    model.myel1.a = 1 - model.myel1.b.ref
+    model.myel2.a = model.myel1.a.ref
+    model.myel2.b = model.myel1.b.ref
     dumps = iter(element_dump("fake_element", fake_element_cls, model))
     assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-&myel1.b) b=0.0"
     assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"
