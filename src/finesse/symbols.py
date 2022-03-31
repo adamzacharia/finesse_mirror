@@ -782,6 +782,9 @@ class Matrix(Symbol):
     def __hash__(self):
         return hash((self.name,))
 
+    def eval(self):
+        return self
+
 
 class Constant(Symbol):
     """Defines a constant symbol that can be used in symbolic math.
