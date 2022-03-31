@@ -159,11 +159,11 @@ class Table:
         return sum(1 for ch in str(text) if unicodedata.combining(ch) == 0)
 
     def get_max_column_width(self, j):
-        """Determine the maximum width of an entry in this column."""
+        """Determine the maximum width of an entry in this column and add 2."""
         width = 0
         for text in self.table[:, j]:
             width = max(width, self.get_visible_length(str(text)))
-        return width
+        return width + 2
 
     def apply_ansi_colors(self, text, color, backgroundcolor):
         """Add the color codes to the string if necessary.
@@ -197,7 +197,7 @@ class Table:
             If the string is shorter than the given length or `align` is not
             one of the given options.
         """
-        text = str(text)
+        text = f" {str(text)} "
         diff = width - self.get_visible_length(text)
         if diff < 0:
             raise ValueError(
@@ -515,14 +515,14 @@ class NumberTable(Table):
     ):
         table = np.array(table)
         if colnames is not None:
-            self.headerrow = True
+            headerrow = True
         else:
-            self.headerrow = False
+            headerrow = False
             colnames = []
         if rownames is not None:
-            self.headercolumn = True
+            headercolumn = True
         else:
-            self.headercolumn = False
+            headercolumn = False
             rownames = []
 
         # ensure that the shape has indices 0 and 1
@@ -532,17 +532,23 @@ class NumberTable(Table):
             table = np.array([table])
 
         if 0 in table.shape:
-            self.table = np.full(
-                (max(len(rownames) + self.headercolumn, 1), max(len(colnames), 1)),
+            str_table = np.full(
+                (max(len(rownames) + headercolumn, 1), max(len(colnames), 1)),
                 "",
                 dtype=object,
             )
         else:
-            self.table = np.full(
-                (table.shape[0] + self.headerrow, table.shape[1] + self.headercolumn),
+            str_table = np.full(
+                (table.shape[0] + headerrow, table.shape[1] + headercolumn),
                 "",
                 dtype=object,
             )
+
+        super().__init__(str_table, headerrow, headercolumn, alignment="right")
+
+        self.color, self.backgroundcolor = self.make_colors(
+            table, colfunc, bgcolfunc, norm
+        )
 
         if self.headerrow and len(colnames) != table.shape[1]:
             if (
@@ -586,18 +592,6 @@ class NumberTable(Table):
                     rownames[i], i + self.headerrow, 0
                 )
 
-        self.color, self.backgroundcolor = self.make_colors(
-            table, colfunc, bgcolfunc, norm
-        )
-
-        self.alignment = np.full(
-            (
-                self.table.shape[0] + self.headerrow,
-                self.table.shape[1] + self.headercolumn,
-            ),
-            "right",
-            dtype=object,
-        )
         if self.headerrow:
             self.alignment[0, :] = "center"
         if self.headercolumn:
