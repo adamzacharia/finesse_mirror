@@ -19,17 +19,11 @@ import numpy as np
 
 from cython.parallel import prange
 
-from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp, conj, creal, crotate2
+from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp, conj, creal, cimag, crotate2, csqrt, COMPLEX_0
 from finesse.cymath.gaussbeam cimport waist_size, bp_waistsize, beam_param, beam_size, gouy
 from finesse.cymath.math cimport factorial, sqrt_factorial, hermite
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
-
-cdef extern from "complex.h" nogil:
-    double cimag(double complex z)
-    double creal(double complex z)
-    double complex csqrt(double complex z)
-    double complex conj(double complex z)
 
 cdef extern from "math.h" nogil:
     double exp(double arg)
@@ -39,8 +33,6 @@ cdef extern from "constants.h":
     long double PI
     double TWO_ON_PI_QRT # (2/pi)^{1/4}
     double ROOT2
-    double complex COMPLEX_0
-
 
 ### Spatial distribution (u_m, u_m) functions and workspace for HG modes ###
 
@@ -334,6 +326,10 @@ cdef class HGModeWorkspace:
             out = out_arr
 
         cdef int nthreads = determine_nthreads_even(N, 50)
+
+        print(self.uws.xpre_factor)
+        print(hermite(self.uws.n, self.uws.root2_on_wx * xs[0]))
+        print(cexp(self.uws.xgauss_exponent * xs[0] * xs[0]))
 
         cdef Py_ssize_t i
         for i in prange(N, nogil=True, num_threads=nthreads):
