@@ -1,14 +1,10 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cymath.complex cimport csqrt, creal, cimag
+from finesse.cymath.complex cimport csqrt, creal, cimag, COMPLEX_0
 from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 
 from finesse.symbols import Symbol
-
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0
 
 
 cdef class CavityWorkspace(ElementWorkspace):

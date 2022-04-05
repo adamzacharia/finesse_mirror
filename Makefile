@@ -27,7 +27,7 @@ endif
 ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 # See https://git.ligo.org/finesse/finesse3/-/issues/438
 # See https://git.ligo.org/finesse/finesse3/-/issues/463
-	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace --compiler=mingw32
+	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace --compiler=msvc
 else
 	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
 endif

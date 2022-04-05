@@ -855,7 +855,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             self.ptr[i*stride] = 0 # reset for M@V
             # do the matrix product
             for k in range(M.size2): # k-th col
-                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * V.ptr[k*V.stride]
+                self.ptr[i*stride] = self.ptr[i*stride] + M.ptr[i*M.stride1 + k*M.stride2] * V.ptr[k*V.stride]
             self.ptr[i*stride] *= a
 
         if self.conjugate_fill:
@@ -908,7 +908,7 @@ cdef class SubCCSMatrixView(SubCCSView):
             self.ptr[i*stride] = 0 # reset for M@V
             # do the matrix product
             for k in range(M.size2): # k-th col
-                self.ptr[i*stride] += M.ptr[i*M.stride1 + k*M.stride2] * conj(V.ptr[k*V.stride])
+                self.ptr[i*stride] = self.ptr[i*stride] + M.ptr[i*M.stride1 + k*M.stride2] * conj(V.ptr[k*V.stride])
             self.ptr[i*stride] *= a
 
         if self.conjugate_fill:
@@ -982,7 +982,7 @@ cdef class SubCCSMatrixView(SubCCSView):
         # per column, rather than per row
         for j in range(V.size1):
             for i in range(V.size2):
-                self.prop_za_zm_workspace[i] += V.from_rhs_view[0][i] * V.ptr[i*V.stride1 + j*V.stride2]
+                self.prop_za_zm_workspace[i] = self.prop_za_zm_workspace[i] + V.from_rhs_view[0][i] * V.ptr[i*V.stride1 + j*V.stride2]
 
         if increment:
             # when incrementing we can't just conjugate after the fact
@@ -1653,4 +1653,4 @@ cdef class KLUMatrix(CCSMatrix):
 
             crow = self.row_idx[i]
 
-            out[ccol] += x[crow] * self.values[i]
+            out[ccol] = out[ccol] + x[crow] * self.values[i]

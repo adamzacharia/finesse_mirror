@@ -11,7 +11,6 @@ from finesse.components.workspace cimport ConnectorWorkspace
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
-    double complex COMPLEX_0
 
 # Structure to store the various information about each individual node
 # such as where the node sits in the RHS vector, what the unique index is

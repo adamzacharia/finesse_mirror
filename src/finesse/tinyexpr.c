@@ -175,6 +175,11 @@ static double npr(double n, double r) {return ncr(n, r) * fac(r);}
 static double degrees(double x) { return RAD2DEG * x; }
 static double radians(double x) { return DEG2RAD * x; }
 
+#ifdef _MSC_VER
+#pragma function (ceil)
+#pragma function (floor)
+#endif
+
 static const te_variable functions[] = {
     /* must be in alphabetical order */
     {"abs", fabs,         TE_FUNCTION1 | TE_FLAG_PURE, 0},

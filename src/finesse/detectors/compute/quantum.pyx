@@ -351,9 +351,9 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                         tmp = self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, k) * ROOT2
                         tmp = crotate(tmp, self.demod_phi[j])
                         if fs.audio_order > 0:
-                            self.s[s_idx] += tmp
+                            self.s[s_idx] = self.s[s_idx] + tmp
                         else:
-                            self.s[s_idx] += conj(tmp)
+                            self.s[s_idx] = self.s[s_idx] + conj(tmp)
 
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
@@ -872,7 +872,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                     if fs.audio_order > 0:
                         for i in range(nmax(self.sim.signal.nhoms, 1)):
                             s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, i)
-                            self.s[s_idx] += (
+                            self.s[s_idx] = self.s[s_idx] + (
                                 self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, i)
                                 * ROOT2
                                 * cexp(-1j * radians(self.demod_phi[k]))
@@ -880,7 +880,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                     else:
                         for i in range(nmax(self.sim.signal.nhoms, 1)):
                             s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, i)
-                            self.s[s_idx] += conj(
+                            self.s[s_idx] = self.s[s_idx] + conj(
                                 self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, i)
                                 * ROOT2
                                 * cexp(-1j * radians(self.demod_phi[k]))
