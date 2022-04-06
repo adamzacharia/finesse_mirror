@@ -198,6 +198,10 @@ class FrequencyResponse(Action):
         input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
         output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
 
+        # some signals will need to be scaled
+        input_scaling = np.ones(len(self.inputs), dtype=float)
+        output_scaling = np.ones(len(self.outputs), dtype=float)
+
         for i, node in enumerate(
             names_to_nodes(state.model, self.inputs, default_hints=("input",))
         ):
@@ -206,6 +210,10 @@ class FrequencyResponse(Action):
                     f"Optical nodes ({node}) cannot be used with the frequency response action"
                 )
             else:
+                # set scaling for mechanical input signals
+                if node.type is NodeType.MECHANICAL:
+                    input_scaling[i] /= state.sim.model_settings.x_scale
+
                 input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
@@ -215,6 +223,10 @@ class FrequencyResponse(Action):
                     f"Optical nodes ({node}) cannot be used with the frequency response action"
                 )
             else:
+                # set scaling for mechanical output signals
+                if node.type is NodeType.MECHANICAL:
+                    output_scaling[i] *= state.sim.model_settings.x_scale
+
                 output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
 
         sol = FrequencyResponseSolution(self.name)
@@ -227,6 +239,8 @@ class FrequencyResponse(Action):
             self.f,
             input_rhs_indices,
             output_rhs_indices,
+            input_scaling,
+            output_scaling,
             None,
             self.open_loop,
             tuple(fsig_independant_outputs)
