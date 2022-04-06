@@ -23,7 +23,7 @@ from finesse.frequency cimport Frequency, frequency_info_t, FrequencyContainer
 from finesse.components.workspace cimport ConnectionSetting
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport float_eq
-from finesse.cymath.complex cimport conj
+from finesse.cymath.complex cimport conj, COMPLEX_0
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.element cimport ElementWorkspace

@@ -1,10 +1,5 @@
 from finesse.cymath.complex cimport complex_t
 
-cdef extern from "constants.h":
-    double complex COMPLEX_0 # 0 + 0i
-    double complex COMPLEX_1 # 1 + 0i
-    double complex COMPLEX_I # 0 + 1i
-
 ### Workspace for Bayer-Helms calculations ###
 
 cdef struct knm_bh_workspace:

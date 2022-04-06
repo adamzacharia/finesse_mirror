@@ -46,7 +46,7 @@ import numpy as np
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal
-from finesse.cymath.complex cimport crotate2
+from finesse.cymath.complex cimport crotate2, COMPLEX_0
 from finesse.cymath.gaussbeam cimport bp_waistsize
 from finesse.cymath.math cimport cos, sin, ceil, floor
 from finesse.cymath.math cimport float_eq, nmin, nmax
@@ -64,7 +64,6 @@ ctypedef (double*,) ptr_tuple_1
 
 cdef extern from "constants.h":
     double INV_ROOT2
-    double complex COMPLEX_0
 
 
 LOGGER = logging.getLogger(__name__)

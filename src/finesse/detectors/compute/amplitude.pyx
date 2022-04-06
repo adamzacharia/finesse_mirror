@@ -7,7 +7,7 @@ import logging
 
 from ...cymath cimport complex_t
 from ...cymath.complex cimport conj, cexp, carg
-from ...cymath.complex cimport cnorm
+from ...cymath.complex cimport cnorm, COMPLEX_0
 from ...cymath.math cimport sqrt
 from ...knm cimport KnmMatrix
 from ...components.node import NodeType
@@ -18,9 +18,6 @@ from ..workspace cimport (
     MaskedDetectorWorkspace,
     OutputFuncWrapper,
 )
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0
 
 
 LOGGER = logging.getLogger(__name__)

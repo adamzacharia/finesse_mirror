@@ -13,6 +13,7 @@ from finesse import constants
 from finesse.utilities import is_iterable
 from finesse.exceptions import FinesseException
 
+from contextlib import contextmanager
 from functools import reduce
 import operator
 import logging
@@ -23,7 +24,30 @@ LOGGER = logging.getLogger(__name__)
 MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
 MAKE_ROP = lambda name, opfn: lambda self, other: Function(name, opfn, other, self)
 
-_SIMPLIFICATION_DISABLED = False  # When True no simplifcation will happen
+# Default no simplification happens, must wrap symbol code that needs it
+# with the context manager below. When flagged symbols will attempt to simplify
+# themselves, using a standardised ordering of arguments. Only +, *, and ** operators
+# are used in simplified symbols which allow various symbolic simplification
+# algorithms to be used.
+_SIMPLIFICATION_ENABLED = False  # Global flag to state if simplification will happen
+
+
+@contextmanager
+def simplification(allow_flagged=False):
+    """When used any symbol operations will use simplification methods."""
+    global _SIMPLIFICATION_ENABLED
+
+    if allow_flagged and _SIMPLIFICATION_ENABLED:
+        yield
+    else:
+        if _SIMPLIFICATION_ENABLED is True:
+            raise RuntimeError("Simplification has already been enabled")
+
+        try:
+            _SIMPLIFICATION_ENABLED = True
+            yield
+        finally:
+            _SIMPLIFICATION_ENABLED = False
 
 
 def base_exponent(y):
@@ -50,7 +74,8 @@ def operator_sub(*args):
 
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("+", operator.add, self, other)
             else:
@@ -77,10 +102,22 @@ def MAKE_simplify_add(dir):
             a = process(self)
             b = process(other)
 
-            if dir == "LOP":
-                return Function("+", operator_add, *a, *b)
-            else:
-                return Function("+", operator_add, *b, *a)
+            def sort_key(a):
+                try:
+                    # chr(58) is the character after 9 so
+                    # numerical numbers come first.
+                    if a.op is operator_add:
+                        return chr(58)
+                    elif a.op is operator.pow:
+                        return chr(58) + str(a.args[0]) + str(a.args[1])
+                    else:
+                        return str(a)
+                except AttributeError:
+                    return a.name
+
+            f = Function("+", operator_add, *a, *b)
+            f.args.sort(key=sort_key)
+            return f
 
     return simplify_add
 
@@ -149,7 +186,8 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("*", operator.mul, self, other)
             else:
@@ -196,7 +234,8 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("-", operator.sub, self, other)
             else:
@@ -212,7 +251,8 @@ def MAKE_simplify_sub(dir):
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             return Function("-", operator.neg, self)
         else:
             return -1 * self
@@ -222,7 +262,8 @@ def MAKE_simplify_neg():
 
 def MAKE_simplify_pow():
     def simplify_pow(self, exp):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             return Function("**", operator.pow, self, exp)
 
         if np.all(exp == 0):
@@ -239,7 +280,8 @@ def MAKE_simplify_pow():
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             return Function("/", operator.truediv, self, other)
 
         if np.all(self == 0):
@@ -258,7 +300,8 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
-        if _SIMPLIFICATION_DISABLED:
+        global _SIMPLIFICATION_ENABLED
+        if not _SIMPLIFICATION_ENABLED:
             return Function("/", operator.truediv, other, self)
 
         if np.all(other == 0):
@@ -430,9 +473,9 @@ def finesse2sympy(expr, iter_num=0):
         return sympy.Symbol(expr.name)
     elif isinstance(expr, Function):
         sympy_args = [finesse2sympy(arg, iter_num) for arg in expr.args]
-        if expr.op == operator_mul:
+        if expr.op == operator_mul or expr.op == operator.mul:
             op = sympy.Mul
-        elif expr.op == operator_add:
+        elif expr.op == operator_add or expr.op == operator.add:
             op = sympy.Add
         elif expr.op == operator.truediv:
             op = lambda a, b: sympy.Mul(a, sympy.Pow(b, -1))
@@ -745,6 +788,35 @@ class Symbol(abc.ABC):
             else:
                 sym = res
 
+    def to_binary_add_mul(self):
+        """Converts a symbolic expression to use binary forms of operator.add and
+        operator.mul operators, rather than the n-ary operator_add and operator_mul.
+
+        Returns
+        -------
+        Symbol
+        """
+        if hasattr(self, "op"):
+            return self.op(*(_.to_binary_add_mul() for _ in self.args))
+        else:
+            return self
+
+    def to_nary_add_mul(self):
+        """Converts a symbolic expression to use n-ary forms of operator_add and
+        operator_mul operators, rather than the binaryary operator.add and operator.mul.
+
+        Returns
+        -------
+        Symbol
+        """
+        if hasattr(self, "op"):
+            with simplification(allow_flagged=True):
+                # calling to_binary_add_mul here as it's basically the same but
+                # just won't keep opening a new context manager each time
+                return self.op(*(_.to_binary_add_mul() for _ in self.args))
+        else:
+            return self
+
 
 class Matrix(Symbol):
     """A Matrix symbol."""
@@ -754,6 +826,9 @@ class Matrix(Symbol):
 
     def __hash__(self):
         return hash((self.name,))
+
+    def eval(self):
+        return self
 
 
 class Constant(Symbol):
@@ -929,7 +1004,8 @@ class Function(Symbol):
     """
 
     def __init__(self, name, operation, *args):
-        self.__built_simplified = ~_SIMPLIFICATION_DISABLED
+        global _SIMPLIFICATION_ENABLED
+        self.__simplified_expr_tree = _SIMPLIFICATION_ENABLED
         self.name = str(name)
         self.args = list(as_symbol(_) for _ in args)
         self.op = operation
@@ -967,10 +1043,10 @@ class Function(Symbol):
             raise FinesseException(msg)
 
     @property
-    def _built_simplified(self):
-        """Was this symbol built with the global `_SIMPLIFICATION_DISABLED` set to
+    def _simplified_expression_tree(self):
+        """Was this symbol built with the global `_SIMPLIFICATION_ENABLED` set to
         `False`."""
-        return self.__built_simplified
+        return self.__simplified_expr_tree
 
     @property
     def contains_unresolved_symbol(self):
@@ -990,6 +1066,12 @@ class Function(Symbol):
 
     def __eq__(self, obj):
         if isinstance(obj, Function):
+            # Can only compare equality between nary trees
+            if not self._simplified_expression_tree:
+                self = self.to_nary_add_mul()
+            if not obj._simplified_expression_tree:
+                obj = obj.to_nary_add_mul()
+
             if self.op == obj.op:
                 return all([a == b for a, b in zip(self.args, obj.args)])
             else:
@@ -1003,25 +1085,26 @@ class Function(Symbol):
 
 def collect(y):
     if hasattr(y, "op"):
-        if ~y._built_simplified:
-            y = y.eval()
-        if y.op is operator_add:
-            args = {}
-            out = 0
-            for x in y.args:
-                c, t = coefficient_and_term(x)
-                if t is None:  # just a coefficient/constant
-                    out += x
-                else:
-                    if t in args:
-                        args[t] += c
+        if not y._simplified_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
+        with simplification(allow_flagged=True):
+            if y.op is operator_add:
+                args = {}
+                out = 0
+                for x in y.args:
+                    c, t = coefficient_and_term(x)
+                    if t is None:  # just a coefficient/constant
+                        out += x
                     else:
-                        args[t] = c
-            for k, v in args.items():
-                out += k * v
-            return out
-        else:
-            return y
+                        if t in args:
+                            args[t] += c
+                        else:
+                            args[t] = c
+                for k, v in args.items():
+                    out += k * v
+                return out
+            else:
+                return y
     else:
         return y
 
@@ -1029,8 +1112,8 @@ def collect(y):
 def coefficient_and_term(y):
     try:
         if y.op is operator_mul:
-            if ~y._built_simplified:
-                y = y.eval()
+            if not y._simplified_expression_tree:
+                y = y.to_nary_add_mul()  # simplification happens on nary trees
             args = reduce_mul_args(y.args)
             if type(args[0]) is not Constant:
                 coeff = Constant(1)
@@ -1052,8 +1135,8 @@ def coefficient_and_term(y):
 def expand_mul(y):
     if not hasattr(y, "op"):
         return y
-    elif ~y._built_simplified:
-        y = y.eval()
+    elif not y._simplified_expression_tree:
+        y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator_mul:
         terms = np.array([1], dtype="O")
@@ -1092,8 +1175,8 @@ def is_integer(n):
 def expand_pow(y):
     if not hasattr(y, "op"):
         return y
-    elif ~y._built_simplified:
-        y = y.eval()
+    elif not y._simplified_expression_tree:
+        y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator.pow:
         z = 1
@@ -1135,8 +1218,8 @@ def expand(y):
     if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
-        if ~y._built_simplified:
-            y = y.eval()
+        if not y._simplified_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion

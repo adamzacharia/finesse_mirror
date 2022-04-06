@@ -26,10 +26,64 @@ include:
 
 stages:
   - build
+  - windows
   - test
   - docs
   - deploy
 
+##########################
+# Build and test Windows #
+##########################
+
+.template/windows: &template-windows
+  stage: windows
+  image: mcr.microsoft.com/azure-cli
+  script:
+    - az extension add --upgrade -n azure-devops
+    - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
+    # Save returned output json to parse some useful information from
+    - az pipelines run --name=finesse-windows-ci --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} >> json
+    - cat json | jq
+    - ID=$(cat json | jq '.id')
+    - echo "https://dev.azure.com/a1223695/finesse/_build/results?buildId=${ID}&view=logs"
+    - |
+      while true; do
+        az pipelines build show --id $ID > status
+        STATUS=$(cat status | jq '.status')
+        echo $STATUS
+        if [[ "$STATUS" == "\"completed\"" ]]; then
+          break
+        else
+          sleep 10
+        fi
+      done
+      # check final result
+      az pipelines build show --id $ID > status
+      RESULT=$(cat status | jq '.result')
+      if [[ "$RESULT" != "\"succeeded\"" ]]; then
+        echo "FAILED CHECK AZURE LINK"
+        echo "https://dev.azure.com/a1223695/finesse/_build/results?buildId=${ID}&view=logs"
+        exit 1
+      fi
+
+build/windows/x64/py38:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 8
+
+build/windows/x64/py39:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 9
+
+build/windows/x64/py310:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 10
+    
 ###############
 # Build stage #
 ###############
@@ -47,7 +101,6 @@ stages:
       - wheelhouse
 
 # Various many Linux flavours based on manylinux2014_x86_64
-#
 build/manylinux/x86_64/py38:
   <<: *template-build-manylinux
   needs: []
@@ -79,7 +132,7 @@ build/conda-linux/x86_64/py310:
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
     - python --version
-    - make develop-conda
+    - make install-conda
   script:
     # Simply check it can be imported.
     - python -c "import finesse"
