@@ -245,68 +245,39 @@ def graphviz_layouts():
 def doc_element_parameter_table(cls):
     """Prints table for a particular element class."""
     import finesse
-    import tabulate
+    from finesse.utilities.tables import Table
     from IPython.core.display import HTML
-    from functools import partial
-    from types import SimpleNamespace
-
-    # object counter to keep track of odd and even rows
-    i = SimpleNamespace()
-    i.current = -1
-
-    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns, **kwargs):
-        alignment = {
-            "left": ' style="text-align: left;"',
-            "right": ' style="text-align: right;"',
-            "center": ' style="text-align: center;"',
-            "decimal": ' style="text-align: right;"',
-        }
-        values_with_attrs = [
-            "<{0}{1}>{2}</{0}>".format(celltag, alignment.get(a, ""), c)
-            for c, a in zip(cell_values, colaligns)
-        ]
-        kwargs["i"].current += 1
-        return (
-            f"<tr style=\"vertical-align: middle;\" class=\"row-{'even' if kwargs['i'].current % 2 else 'odd'}\">"
-            + "".join(values_with_attrs).rstrip()
-            + "</tr>"
-        )
 
     def process_changeable(pinfo):
         if pinfo.changeable_during_simulation:
-            return "<div style='color:green;'>✓</div>"
+            return "✓"
         else:
-            return "<div style='color:red;'>✗</div>"
+            return "✗"
 
-    SphinxTable = tabulate.TableFormat(
-        lineabove=tabulate.Line(
-            '<table class="docutils align-default"><thead>', "", "", ""
-        ),
-        linebelowheader=tabulate.Line("</thead>", "", "", ""),
-        linebetweenrows=None,
-        linebelow=tabulate.Line("</table>", "", "", ""),
-        headerrow=partial(my_html_row_with_attrs, "th", i=i),
-        datarow=partial(my_html_row_with_attrs, "td", i=i),
-        padding=0,
-        with_header_hide=None,
+    headers = (
+        "Name",
+        "Description",
+        "Units",
+        "Data type",
+        "Can change during simualation",
     )
-    tbl = [
+
+    tbl = [headers] + [
         (p.name, p.description, p.units, p.dtype.__name__, process_changeable(p))
         for p in finesse.element.ModelElement._param_dict[cls][::-1]
     ]
     if len(tbl) == 0:
         raise RuntimeError(f"{cls} has no model parameters to display.")
 
-    a = tabulate.tabulate(
+    a = Table(
         tbl,
-        tablefmt=SphinxTable,
-        colalign=("left", "left", "center", "center", "center"),
-        headers=(
-            "Name",
-            "Description",
-            "Units",
-            "Data type",
-            "Can change during simualation",
-        ),
+        headerrow=True,
+        headercolumn=False,
+        alignment=(("left", "left", "center", "center", "center"),),
     )
-    return HTML(a)
+    for index, p in enumerate(finesse.element.ModelElement._param_dict[cls][::-1]):
+        if p.changeable_during_simulation:
+            a.color[index + 1, 4] = (0, 255, 0)
+        else:
+            a.color[index + 1, 4] = (255, 0, 0)
+    return HTML(a.generate_html_table())

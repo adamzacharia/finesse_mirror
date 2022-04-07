@@ -13,6 +13,7 @@ from ..gaussian import BeamParam
 from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
 from ..utilities.misc import is_iterable, pairwise
+from ..utilities.tables import NumberTable
 from ..exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
@@ -544,8 +545,8 @@ class PropagationSolution(BaseSolution):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
-        in metres. Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
-        string representation of this dict.
+        in metres. Use :meth:`PropagationSolution.distances_matrix_table` to create a
+        tabulated representation of this dict.
 
         Parameters
         ----------
@@ -594,25 +595,22 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(
-        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None
+    def distances_matrix_table(
+        self, scale=1, ztype="geometric", subs=None, numfmt="{:.4f}", **kwargs
     ):
-        """Print the distances between each optic, relative to each other, in a table.
+        """Returns the distances between each optic, relative to each other, in a table.
 
         Note that all distances are in metres by default. You can apply a scaling factor,
         via the `scale` argument, to all values to change the units accordingly.
 
         Parameters
         ----------
-        ztype : str, optional; default: "geometric:
-            See :meth:`.PropagationSolution.compute_distances_matrix`.
-
         scale : float, optional
             Scaling factor to apply to distances. Defaults to unity such
             that all distances are in metres.
 
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
+        ztype : str, optional; default: "geometric":
+            See :meth:`.PropagationSolution.compute_distances_matrix`.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -620,21 +618,31 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.4f}".
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
-        from tabulate import tabulate
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
-        table = []
-        headers = [comp.name for comp in self.components]
+        table = [[scale * dz for dz in deltas[comp].values()] for comp in deltas]
+        colnames = [comp.name for comp in self.components]
+        rownames = [comp.name for comp in deltas]
 
-        for comp1 in deltas:
-            entry = [comp1.name]
-            for dz in deltas[comp1].values():
-                entry.append(scale * dz)
-            table.append(entry)
-
-        print(tabulate(table, headers, tablefmt=tablefmt))
+        return NumberTable(
+            table,
+            colnames=colnames,
+            rownames=rownames,
+            numfmt=numfmt,
+            **kwargs,
+        )
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
@@ -708,13 +716,11 @@ class PropagationSolution(BaseSolution):
 
         return z
 
-    def make_table(self, tablefmt="fancy_grid", subs=None):
+    def table(self, subs=None, numfmt=None, **kwargs):
         """Construct a table showing the beam properties at each node.
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -723,19 +729,29 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
+
         Returns
         -------
-        table : str
-            The table as a string.
+        table : finesse.utilities.NumberTable
         """
-        from tabulate import tabulate
 
         if not self.symbolic and subs is not None:
             warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         table = []
+        names = []
         headers = [
-            "Name",
             "z [m]",
             "w0 [mm]",
             "zr [m]",
@@ -745,11 +761,13 @@ class PropagationSolution(BaseSolution):
             "q",
         ]
 
-        format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+        if numfmt is None:
+            format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+
+            numfmt = [["{:.3f}"] * 6 + [format_q]]
 
         agouy = 0
         for node, info in self.node_info.items():
-            name = node.full_name
             z = self._eval_z_for_display(info, subs=subs)
             q = self._eval_q_for_display(info, subs=subs)
 
@@ -768,23 +786,21 @@ class PropagationSolution(BaseSolution):
             else:
                 agouy_val = agouy
 
-            table.append([name, z, w0, zr, w, Rc, agouy_val, format_q(q)])
-
-        return tabulate(table, headers, tablefmt=tablefmt)
+            table.append([z, w0, zr, w, Rc, agouy_val, q])
+            names.append(node.full_name)
+        return NumberTable(table, headers, names, numfmt=numfmt)
 
     def __str__(self):
-        return self.make_table()
+        return str(self.table())
 
-    def print(self, tablefmt="fancy_grid", subs=None):
+    def print(self, subs=None, numfmt=None, **kwargs):
         """Print the propagated beam properties at each node in a table format.
 
-        This internally calls :meth:`.PropagationSolution.make_table` and
+        This internally calls :meth:`.PropagationSolution.table` and
         prints its return string.
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -792,8 +808,20 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
-        print(self.make_table(tablefmt=tablefmt, subs=subs))
+        self.table(subs=subs, numfmt=numfmt, **kwargs).print()
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":

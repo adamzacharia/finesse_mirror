@@ -1,7 +1,6 @@
 import click
-import tabulate
+from ..utilities.tables import Table
 from .util import (
-    table_format_argument,
     verbose_option,
     quiet_option,
     debug_option,
@@ -78,14 +77,13 @@ def config_reset(ctx, option, value):
     is_eager=True,
     help="Reset the user configuration to the default.",
 )
-@table_format_argument
 @verbose_option
 @quiet_option
 @debug_option
 @log_display_level_option
 @log_exclude_option
 @click.pass_context
-def config(ctx, paths, dump, table_format):
+def config(ctx, paths, dump):
     """Configuration information."""
     state = ctx.ensure_object(KatState)
     config = config_instance()
@@ -112,7 +110,7 @@ def config(ctx, paths, dump, table_format):
                 option = click.style(option, fg="blue", bold=True)
                 rows.append((_section, option, value))
 
-        state.print(tabulate.tabulate(rows, tablefmt=table_format))
+        state.print(Table(rows, headerrow=False, headercolumn=False))
 
 
 if __name__ == "__main__":
