@@ -307,7 +307,7 @@ class KatParser:
         # Next grab source frequencies
         for block, d in blocks.items():
             for f in d["frequencies"]:
-                model.add_frequency(
+                model.add_extra_carrier_frequency(
                     Frequency(f["name"], model, symbols.Constant(f["f"]))
                 )
 

@@ -206,7 +206,7 @@ class Model:
         self.__not_removable = set()
 
         # Frequency storage.
-        self.__frequencies = set()
+        self.__extra_frequencies = set()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
@@ -894,13 +894,29 @@ class Model:
         return self._settings.num_HOMs
 
     @property
+    def frequencies(self):
+        """Get the current carrier frequencies symbols being used for the model.
+
+        :getter: Returns a tuple of Symbols for the carrier frequencies that
+        this model will currently try and use in a simulation (read-only).
+
+        Notes
+        -----
+        This calls the  `finesse.frequency.generate_frequency_list` method to
+        generate the list of frequencies.
+        """
+        from finesse.frequency import generate_frequency_list
+
+        return tuple(generate_frequency_list(self))
+
+    @property
     def user_carrier_frequencies(self):
         """Additional carrier frequencies that a user has added to the model. Use
-        `Model.add_frequency` to add new carrier frequencies.
+        `Model.add_extra_carrier_frequency` to add new carrier frequencies.
 
         :getter: Returns a tuple of extra carrier frequencies (read-only).
         """
-        return tuple(self.__frequencies)
+        return tuple(self.__extra_frequencies)
 
     @property
     def source_frequencies(self):
@@ -2078,18 +2094,20 @@ class Model:
         self._freeze()
 
     @locked_when_built
-    def add_frequency(self, freq):
-        """Add a specific optical carrier frequency to the model description.
+    def add_extra_carrier_frequency(self, freq):
+        """Add an additional optical carrier frequency to the model description. This
+        carrier frequency will be in addition to those automatically generated when the
+        model is built for a simulation.
 
         Parameters
         ----------
         :class:`float` or :class:`.Frequency`
             The frequency to add.
         """
-        if freq in self.__frequencies:
+        if freq in self.__extra_frequencies:
             warn(f"frequency {repr(freq.name)} already added to model")
         else:
-            self.__frequencies.add(freq)
+            self.__extra_frequencies.add(freq)
 
     def get_frequency_object(self, frequency_value):
         if frequency_value in self.__freq_map:

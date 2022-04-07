@@ -178,7 +178,7 @@ class FrequencyGenerator:
             ask for originally.
         """
         # if freqWeakRef() in self.__requested_frequencies:
-        self.__frequencies.append(freqWeakRef)
+        self.__extra_frequencies.append(freqWeakRef)
         # else:
         #    raise Exception(f"{self} never requested a frequency {freqWeakRef()}")
 
