@@ -1710,9 +1710,9 @@ cdef class CarrierSignalMatrixSimulation:
 
         carrier_frequencies = list()
 
-        LOGGER.info('Generating simulation with user carrier frequencies %s', self.model.frequencies)
+        LOGGER.info('Generating simulation with user carrier frequencies %s', self.model.user_carrier_frequencies)
 
-        for i, f in enumerate(self.model.frequencies):
+        for i, f in enumerate(self.model.user_carrier_frequencies):
             try:
                 f_name = str(f.eval(keep_changing_symbols=True))
             except AttributeError:
@@ -1721,7 +1721,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             carrier_frequencies.append(Frequency(f_name, self, f, index=i))
 
-        N = len(self.model.frequencies)
+        N = len(self.model.user_carrier_frequencies)
         LOGGER.info('Generating simulation with carrier frequencies %s', frequencies_to_use)
         for i, f in enumerate(frequencies_to_use):
             carrier_frequencies.append(

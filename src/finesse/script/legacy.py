@@ -227,7 +227,7 @@ class KatParser:
         def parse_parameter(param):
             if type(param) is not str or "$" not in param:
                 return param
-            local = dict(map(lambda f: (f.name, f), model.frequencies))
+            local = dict(map(lambda f: (f.name, f), model.user_carrier_frequencies))
             local.update(model.alternate_name_map)
             local = {**local, **model.elements}
             if param.endswith("$"):
