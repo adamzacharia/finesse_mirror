@@ -12,6 +12,7 @@ from finesse.components.general import InteractionType, DOFDefinition, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
 from finesse.tracing import abcd
+from finesse.symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -250,6 +251,72 @@ class Beamsplitter(Surface):
         self.__symbolise_ABCD(self.p4.i, self.p2.o, "x")
         self.__symbolise_ABCD(self.p4.i, self.p2.o, "y")
 
+    @property
+    def refractive_index_1(self):
+        """Refractive index on size 1 (port 1 and 2)"""
+
+        if self.p1.attached_to and self.p2.attached_to:
+            nr_p1 = self.p1.refractive_index
+            nr_p2 = self.p2.refractive_index
+            if float(nr_p1) != float(nr_p2):
+                raise RuntimeError(
+                    f"{self.name} has different refractive index at port 1 and port 2 ({nr_p1} != {nr_p2})"
+                )
+            return nr_p1
+        elif self.p1.attached_to and not self.p2.attached_to:
+            return self.p1.refractive_index
+        elif not self.p1.attached_to and self.p2.attached_to:
+            return self.p2.refractive_index
+        else:
+            return Constant(1)
+
+    @property
+    def refractive_index_2(self):
+        """Refractive index on size 2 (port 3 and 4)"""
+
+        if self.p3.attached_to and self.p4.attached_to:
+            nr_p3 = self.p3.refractive_index
+            nr_p4 = self.p4.refractive_index
+            if float(nr_p3) != float(nr_p4):
+                raise RuntimeError(
+                    f"{self.name} has different refractive index at port 3 and port 4 ({nr_p3} != {nr_p4})"
+                )
+            return nr_p3
+        elif self.p3.attached_to and not self.p4.attached_to:
+            return self.p3.refractive_index
+        elif not self.p3.attached_to and self.p4.attached_to:
+            return self.p4.refractive_index
+        else:
+            return Constant(1)
+
+    @property
+    def alpha2(self):
+        """Angle of incidence on side 2 in degrees, i.e. port 3 and 4 side.
+
+        Returns
+        -------
+        alpha2 : Symbol
+            Symbolic form of alpha on side 2. Use `float()` to convert to a
+            numerical value if needed.
+
+        Raises
+        ------
+        Will raise a TotalReflectionError if total internal reflection is occuring
+        at this beamsplitter.
+        """
+        alpha1 = self.alpha.ref
+        nr1 = self.refractive_index_1
+        nr2 = self.refractive_index_2
+
+        alpha1_rad = np.radians(alpha1)
+        sin_alpha2_rad = (nr1 / nr2) * np.sin(alpha1_rad)
+
+        if abs(float(sin_alpha2_rad)) > 1:
+            raise TotalReflectionError(f"Total reflection in beam splitter {self.name}")
+
+        alpha2_rad = np.arcsin(sin_alpha2_rad)
+        return np.degrees(alpha2_rad)
+
     def __symbolise_ABCD(self, from_node, to_node, direction):
         if direction == "x":
             Rc = self.Rcx.ref
@@ -257,46 +324,33 @@ class Beamsplitter(Surface):
             Rc = self.Rcy.ref
 
         alpha1 = self.alpha.ref
-        nr1 = refractive_index(from_node, symbolic=True)
-        nr2 = refractive_index(to_node, symbolic=True)
-
-        alpha1_rad = np.radians(alpha1)
-        # we get alpha2 from Snell's law
-        if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2_rad = (nr2 / nr1) * np.sin(alpha1_rad)
-        else:
-            sin_alpha2_rad = (nr1 / nr2) * np.sin(alpha1_rad)
-
-        if abs(float(sin_alpha2_rad)) > 1:
-            msg = (
-                f"Total reflection in beam splitter {self.name} for "
-                f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
-            )
-            tr = TotalReflectionError(msg, from_node, to_node)
+        try:
+            alpha2 = self.alpha2
+        except TotalReflectionError as tr:
             self._abcd_matrices[(from_node, to_node, direction)] = None, tr
             return
 
-        alpha2_rad = np.arcsin(sin_alpha2_rad)
-        alpha2 = np.degrees(alpha2_rad)
+        nri = refractive_index(from_node, symbolic=True)
+        nro = refractive_index(to_node, symbolic=True)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             # reflection
             if from_node.port is self.p3 or from_node.port is self.p4:
                 M_sym = abcd.beamsplitter_refl(
-                    -Rc, alpha2, nr1=nr2, nr2=nr1, direction=direction
+                    -Rc, alpha2, nr1=nri, nr2=nro, direction=direction
                 )
             else:
                 M_sym = abcd.beamsplitter_refl(
-                    Rc, alpha1, nr1=nr1, nr2=nr2, direction=direction
+                    Rc, alpha1, nr1=nri, nr2=nro, direction=direction
                 )
         else:  # transmission
             if from_node.port is self.p3 or from_node.port is self.p4:
                 M_sym = abcd.beamsplitter_trans(
-                    -Rc, alpha2, nr1=nr2, nr2=nr1, direction=direction
+                    -Rc, alpha2, nr1=nri, nr2=nro, direction=direction
                 )
             else:
                 M_sym = abcd.beamsplitter_trans(
-                    Rc, alpha1, nr1=nr1, nr2=nr2, direction=direction
+                    Rc, alpha1, nr1=nri, nr2=nro, direction=direction
                 )
 
         key = (from_node, to_node, direction)

@@ -1,5 +1,6 @@
 """Collection of ABCD functions for standard optical components."""
 import numpy as np
+from finesse.exceptions import TotalReflectionError
 
 
 def space(L, nr=1):
@@ -109,13 +110,10 @@ def beamsplitter_trans(Rc, alpha, nr1=1, nr2=1, direction="x"):
     """
     alpha1 = np.radians(alpha)
     # we get alpha2 from Snell's law
-    sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
-
+    sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
     if abs(float(sin_alpha2)) > 1:
-        raise RuntimeError("Total internal reflection")
-
+        raise TotalReflectionError("Total internal reflection")
     alpha2 = np.arcsin(sin_alpha2)
-
     cos_alpha1 = np.cos(alpha1)
     cos_alpha2 = np.cos(alpha2)
 

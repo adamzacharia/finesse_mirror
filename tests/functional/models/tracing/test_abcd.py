@@ -202,14 +202,15 @@ def test_mirror_abcd_transmission_space_nr_nonunity_at_port1(model):
     # radius of curvature = -37.99m, nr1 = 1.08, nr2 = 1.0
     RoC = -37.99
     nr1 = 1.08
+    nr2 = 1
     model.chain(Nothing("NULL"), {"L": 1, "nr": nr1}, Mirror("M", Rc=RoC))
     result = model.M.ABCD(model.M.p1.i, model.M.p2.o)
-    target = abcd_mirror_t(1.08, 1.0, RoC)
+    target = abcd_mirror_t(nr1, nr2, RoC)
     assert np.allclose(result, target)
 
     # check reversed propagation
     result_trns_reversed = model.M.ABCD(model.M.p2.i, model.M.p1.o)
-    target_trns_reversed = abcd_mirror_t(1.0, nr1, -RoC)
+    target_trns_reversed = abcd_mirror_t(nr2, nr1, -RoC)
     assert np.allclose(result_trns_reversed, target_trns_reversed)
 
 
@@ -407,7 +408,7 @@ def test_bs_abcd_transmission_tangential_spaces(model):
 
     # check reversed propagation
     result_trns_reversed = model.BS.ABCD(model.BS.p3.i, model.BS.p1.o)
-    target_trns_reversed = abcd_beamsplitter_tt(nr1, nr2, 0.0, 0.0, -RoC)
+    target_trns_reversed = abcd_beamsplitter_tt(nr2, nr1, 0.0, 0.0, -RoC)
     assert np.allclose(result_trns_reversed, target_trns_reversed)
 
 
@@ -427,7 +428,7 @@ def test_bs_abcd_transmission_sagittal_spaces(model):
 
     # check reversed propagation
     result_trns_reversed = model.BS.ABCD(model.BS.p3.i, model.BS.p1.o, direction="y")
-    target_trns_reversed = abcd_beamsplitter_tt(nr1, nr2, 0.0, 0.0, -RoC)
+    target_trns_reversed = abcd_beamsplitter_tt(nr2, nr1, 0.0, 0.0, -RoC)
     assert np.allclose(result_trns_reversed, target_trns_reversed)
 
 
