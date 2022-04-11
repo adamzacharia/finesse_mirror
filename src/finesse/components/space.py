@@ -16,7 +16,7 @@ from ..components.general import (
 )
 from ..components.workspace import ConnectionSetting
 from ..components.node import NodeDirection, NodeType, Port
-
+from ..tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -318,8 +318,7 @@ class Space(Connector):
     def _resymbolise_ABCDs(self):
         L = self.L.ref
         nr = self.nr.ref
-
-        M_sym = np.array([[1.0, L / nr], [0.0, 1.0]])
+        M_sym = abcd.space(L, nr)
 
         # Matrices same in both propagations and both planes so
         # only need one register call for all couplings here

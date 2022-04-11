@@ -11,6 +11,7 @@ from finesse.utilities import refractive_index
 from finesse.components.general import InteractionType, DOFDefinition, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
+from finesse.tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -255,19 +256,18 @@ class Beamsplitter(Surface):
         else:
             Rc = self.Rcy.ref
 
-        alpha = self.alpha.ref
-
+        alpha1 = self.alpha.ref
         nr1 = refractive_index(from_node, symbolic=True)
         nr2 = refractive_index(to_node, symbolic=True)
 
-        alpha1 = np.radians(alpha)
+        alpha1_rad = np.radians(alpha1)
         # we get alpha2 from Snell's law
         if from_node.port is self.p3 or from_node.port is self.p4:
-            sin_alpha2 = (nr2 / nr1) * np.sin(alpha1)
+            sin_alpha2_rad = (nr2 / nr1) * np.sin(alpha1_rad)
         else:
-            sin_alpha2 = (nr1 / nr2) * np.sin(alpha1)
+            sin_alpha2_rad = (nr1 / nr2) * np.sin(alpha1_rad)
 
-        if abs(float(sin_alpha2)) > 1:
+        if abs(float(sin_alpha2_rad)) > 1:
             msg = (
                 f"Total reflection in beam splitter {self.name} for "
                 f"{from_node.full_name} -> {to_node.full_name} in plane {direction}."
@@ -276,38 +276,28 @@ class Beamsplitter(Surface):
             self._abcd_matrices[(from_node, to_node, direction)] = None, tr
             return
 
-        alpha2 = np.arcsin(sin_alpha2)
+        alpha2_rad = np.arcsin(sin_alpha2_rad)
+        alpha2 = np.degrees(alpha2_rad)
 
-        A = 1.0
-        D = 1.0
-        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
-            if from_node.port is self.p1 or from_node.port is self.p2:
-                if direction == "x":
-                    C = -2 * nr1 / (Rc * np.cos(alpha1))
-                else:
-                    C = -2 * nr1 * np.cos(alpha1) / Rc
+            # reflection
+            if from_node.port is self.p3 or from_node.port is self.p4:
+                M_sym = abcd.beamsplitter_refl(
+                    -Rc, alpha2, nr1=nr2, nr2=nr1, direction=direction
+                )
             else:
-                if direction == "x":
-                    C = 2 * nr2 / (Rc * np.cos(alpha2))
-                else:
-                    C = 2 * nr2 * np.cos(alpha2) / Rc
-
-        # transmission
-        else:
-            cos_alpha1 = np.cos(alpha1)
-            cos_alpha2 = np.cos(alpha2)
-            delta_n = (nr2 * cos_alpha2 - nr1 * cos_alpha1) / (cos_alpha1 * cos_alpha2)
-            C = delta_n / Rc
-
-            if direction == "x":
-                A = cos_alpha2 / cos_alpha1
-                D = cos_alpha1 / cos_alpha2
-                if from_node.port is self.p3 or from_node.port is self.p4:
-                    A = 1 / A
-                    D = 1 / D
-
-        M_sym = np.array([[A, 0.0], [C, D]])
+                M_sym = abcd.beamsplitter_refl(
+                    Rc, alpha1, nr1=nr1, nr2=nr2, direction=direction
+                )
+        else:  # transmission
+            if from_node.port is self.p3 or from_node.port is self.p4:
+                M_sym = abcd.beamsplitter_trans(
+                    -Rc, alpha2, nr1=nr2, nr2=nr1, direction=direction
+                )
+            else:
+                M_sym = abcd.beamsplitter_trans(
+                    Rc, alpha1, nr1=nr1, nr2=nr2, direction=direction
+                )
 
         key = (from_node, to_node, direction)
         # For beamsplitters the symbol nr can change when connected up to spaces
