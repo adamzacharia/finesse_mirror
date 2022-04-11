@@ -436,7 +436,7 @@ def test_bs_abcd_reflection_tangential_spaces(model):
     attached spaces."""
     # radius of curvature = 10.66m, nr1 = 1.07, nr2 = 1.70
     RoC = 10.66
-    nr1 = 1.07
+    nr1 = 1.70
     nr2 = 1.70
     model.chain(Nothing("NULL1"), {"L": 1, "nr": nr1}, Beamsplitter("BS", Rc=RoC))
     model.add(Nothing("NULL2"))
@@ -457,7 +457,7 @@ def test_bs_abcd_reflection_sagittal_spaces(model):
     # radius of curvature = 10.66m, nr1 = 1.07, nr2 = 1.70
     RoC = 10.66
     nr1 = 1.07
-    nr2 = 1.70
+    nr2 = 1.07
     model.chain(Nothing("NULL1"), {"L": 1, "nr": nr1}, Beamsplitter("BS", Rc=RoC))
     model.add(Nothing("NULL2"))
     model.connect(model.BS.p2, model.NULL2.p1, L=1, nr=nr2)
@@ -479,7 +479,7 @@ def test_bs_abcd_total_reflection(model):
     alpha1 = 45.0
     model.chain(Nothing("NULL1"), {"L": 1, "nr": nr1}, Beamsplitter("BS", alpha=alpha1))
     model.add(Nothing("NULL2"))
-    model.connect(model.BS.p2, model.NULL2.p1, L=1, nr=nr2)
+    model.connect(model.BS.p3, model.NULL2.p1, L=1, nr=nr2)
 
     with pytest.raises(TotalReflectionError):
-        model.BS.ABCD(model.BS.p1.i, model.BS.p2.o)
+        model.BS.ABCD(model.BS.p1.i, model.BS.p3.o)
