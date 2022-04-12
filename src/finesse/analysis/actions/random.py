@@ -126,17 +126,15 @@ class Exec(Action):
 
     Parameters
     ----------
-    name : str
-        The name to give this action.
-
     do_fn : function
         A function that takes an AnalysisState as its only argument
-
     parameters : list, optional
         A list of parameters that will be changed by do_fn, if any.
+    name : str
+        The name to give this action.
     """
 
-    def __init__(self, name, do_fn, parameters=None):
+    def __init__(self, do_fn, parameters=None, name="exec"):
         super().__init__(name)
         self.do_fn = do_fn
         self.parameters = parameters
