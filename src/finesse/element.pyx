@@ -115,7 +115,7 @@ class ModelElement:
             The formatted info.
         """
         params = str(self.parameter_table())
-        info_params = str(self.info_parameter_table())
+        info_params = self.info_parameter_table()
 
         msg = f"{self.__class__.__name__} {self.name}\n"
         msg += "\nParameters:\n"
@@ -126,7 +126,7 @@ class ModelElement:
 
         if info_params is not None:
             msg += "\nInformation:\n"
-            msg += self.info_parameter_table()
+            msg += str(self.info_parameter_table())
 
         return msg
 
