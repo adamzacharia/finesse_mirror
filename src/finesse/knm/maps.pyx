@@ -61,7 +61,7 @@ cdef class Map:
         over the grid defined by x and y. Units of meters. If a callable is
         provided it should be of the form  `f(smap, Model)` argument and return
         a OPD array when called. `smap` is the current map object and `model` is
-        the current model this Map's element is a part of. This allows you to 
+        the current model this Map's element is a part of. This allows you to
         access other elements and information if needed.
 
     amplitude : [double[:, ::1] | callable], optional
@@ -69,7 +69,7 @@ cdef class Map:
         defined by x and y. Units of meters. If a callable is
         provided it should be of the form  `f(smap, Model)` argument and return
         an amplitude array when called. `smap` is the current map object and `model`
-        is the current model this Map's element is a part of. This allows you to 
+        is the current model this Map's element is a part of. This allows you to
         access other elements and information if needed.
 
     auto_remove_tilts : bool
@@ -95,12 +95,14 @@ cdef class Map:
     is_focusing_element : bool
         When True this map is representing a focusing element like a curved
         mirror or lens. In such cases the large scale curvature has not been
-        removed from the map. In these cases, the mode projection is done using
-        the map integration, and q_in != q_out. Therefore this map must include
-        the focusing OPD to project q_in -> q_out to be mode matched.
+        removed from the map. When set to `True` the mode projection will be
+        done using the map integration and q_in != q_out. Therefore this map
+        must include the focusing OPD to correctly project q_in -> q_out to be
+        mode matched.
 
         If False, the input and output q value is the same, and the mode
-        projection is done using Bayer-Helms.
+        projection is done using the analytic Bayer-Helms solution to the overlap
+        integrals.
     """
     def __init__(
         self, np.ndarray[double, ndim=1] x,
@@ -296,6 +298,12 @@ cdef class Map:
 
             * "average" : removes average of x and y curvatures
             * "astigmatic" : removes astigmatic x and y curvatures
+
+        Returns
+        -------
+        ax, ay : float
+            Quadratic coefficients in the x and y direction. Same as
+            returned by :meth:`get_quadratic_terms`.
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
             warn("Spot size/dx is low, increase map resolution or spot size")
@@ -316,6 +324,7 @@ cdef class Map:
         # TODO make this more efficient, could do it with 1D arrays
         X, Y = np.meshgrid(x, y)
         disp -= (a * X**2 + b * Y**2)
+        return a, b
 
     def get_z(self, double k, double phase_factor, model=None):
         r"""
