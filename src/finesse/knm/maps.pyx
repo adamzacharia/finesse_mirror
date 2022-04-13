@@ -283,7 +283,7 @@ cdef class Map:
         a, b = overlap_curvature_coefficients(x, y, disp, spot_size)
         return a, b
 
-    def get_thin_lens_f(self, spot_size : float)
+    def get_thin_lens_f(self, spot_size : float):
         """Computes the equivalenth thin lens focal length from the optical path
         depth (OPD) in this map. Uses :meth:`get_quadratic_terms` and that
 
