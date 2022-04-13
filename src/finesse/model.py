@@ -271,11 +271,11 @@ class Model(Freezable):
         # on purpose
         obj = self.__dict__.get(name)
         if obj is None:
-            self.__dict__[name] = value
+            super().__setattr__(name, value)
         elif isinstance(obj, ModelElement):
             raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
         else:
-            self.__dict__[name] = value
+            super().__setattr__(name, value)
 
     def info(
         self,
