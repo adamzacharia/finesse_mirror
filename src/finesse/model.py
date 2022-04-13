@@ -45,7 +45,7 @@ from .exceptions import (
     ModelAttributeError,
     ContextualValueError,
 )
-from .freeze import canFreeze, Freezable
+from .freeze import Freezable
 from .frequency import Fsig
 from .gaussian import BeamParam, transform_beam_param
 from .locks import Lock
@@ -172,8 +172,7 @@ class Event(list):
         return "Event(%s)" % list.__repr__(self)
 
 
-@canFreeze
-class Model:
+class Model(Freezable):
     """Optical configuration class for handling models of interferometers.
 
     This class stores the interferometer configuration as a directed graph and contains
@@ -266,6 +265,17 @@ class Model:
         self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
+
+    def __setattr__(self, name, value):
+        # Need this method to stop overwriting model elements by accident, or
+        # on purpose
+        obj = self.__dict__.get(name)
+        if obj is None:
+            self.__dict__[name] = value
+        elif isinstance(obj, ModelElement):
+            raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
+        else:
+            self.__dict__[name] = value
 
     def info(
         self,
