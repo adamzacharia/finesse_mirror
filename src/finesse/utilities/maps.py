@@ -276,3 +276,37 @@ def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
         * k10
         / weight_spot
     )
+
+
+def rms(x, y, z, weight_spot: float):
+    """Computes the spot weight RMS over some 2D data, such as optical path depth.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    rms : float
+        Root mean squared in units of whatever `z` is
+
+    Notes
+    -----
+    Based on Equation 4 in:
+        A. Brooks, et.al
+        Overview of Advanced LIGO adaptive optics
+        Appl. Opt. 55, 8256-8265 (2016)
+    """
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+    scaling = np.sqrt(2 / np.pi / weight_spot ** 2)
+    deltaW = z
+    deltaWbar = ((deltaW @ Wx) @ Wy) * dx * dy * scaling
+    return np.sqrt((((deltaW - deltaWbar) ** 2 @ Wx) @ Wy) * dx * dy * scaling)
