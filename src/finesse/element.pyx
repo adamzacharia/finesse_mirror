@@ -221,7 +221,8 @@ class ModelElement:
 
     @property
     def ref(self):
-        """Reference to the default model parameter, if set.
+        """
+        Reference to the default model parameter, if set.
 
         Returns
         -------

@@ -207,7 +207,8 @@ cdef class Map:
     @property
     def amplitude_function(self):
         """Returns the function that defines the amplitude of this map, if there is
-        one. Otherwise it returns `None`."""
+        one. Otherwise it returns `None`.
+        """
         return self._amplitude_function
 
     def remove_tilts(self, spot_size : float):
@@ -284,11 +285,12 @@ cdef class Map:
         return a, b
 
     def get_thin_lens_f(self, spot_size : float):
-        """Computes the equivalenth thin lens focal length from the optical path
+        r"""
+        Computes the equivalenth thin lens focal length from the optical path
         depth (OPD) in this map. Uses :meth:`get_quadratic_terms` and that
 
         .. math::
-            a = -\frac{1}{2 f}
+            a = -\\frac{1}{2 f}
 
         where `a` is the quadratic component of the OPD, and `f` is the focal
         length of the lens.
