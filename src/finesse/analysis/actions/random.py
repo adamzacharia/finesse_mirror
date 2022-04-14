@@ -127,7 +127,10 @@ class Exec(Action):
     Parameters
     ----------
     do_fn : function
-        A function that takes an AnalysisState as its only argument
+        A function that takes an AnalysisState, and the name of the Exec action
+        as its only arguments. If this function returns a :class:`BaseSolution`
+        object then it will be added to the simulations solution to return to the
+        user.
     parameters : list, optional
         A list of parameters that will be changed by do_fn, if any.
     name : str
@@ -140,7 +143,9 @@ class Exec(Action):
         self.parameters = parameters
 
     def _do(self, state):
-        self.do_fn(state)
+        sol = self.do_fn(state, self.name)
+        if isinstance(sol, BaseSolution):
+            return sol
 
     def _requests(self, model, memo, first=True):
         if self.parameters is not None:
