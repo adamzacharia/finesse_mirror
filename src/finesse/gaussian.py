@@ -453,9 +453,9 @@ def optimise_HG00_q_scipy(
         kmat = make_scatter_matrix(
             "bayerhelms",
             qx,
-            finesse.BeamParam(w=qx.w, Rc=Rcx),
+            finesse.BeamParam(w=qx.w, Rc=Rcx, wavelength=qx.wavelength, nr=qx.nr),
             qy,
-            finesse.BeamParam(w=qy.w, Rc=Rcy),
+            finesse.BeamParam(w=qy.w, Rc=Rcy, wavelength=qy.wavelength, nr=qy.nr),
             0,
             0,
             select=homs,
@@ -467,8 +467,12 @@ def optimise_HG00_q_scipy(
             res = minimize(
                 fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method="nelder-mead"
             )
-            qx = finesse.BeamParam(q=res.x[0] + 1j * res.x[1])
-            qy = finesse.BeamParam(q=res.x[2] + 1j * res.x[3])
+            qx = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+            )
+            qy = finesse.BeamParam(
+                q=res.x[2] + 1j * res.x[3], wavelength=qy.wavelength, nr=qy.nr
+            )
         else:
             res = minimize(
                 fun,
@@ -476,15 +480,29 @@ def optimise_HG00_q_scipy(
                 tol=accuracy,
                 method="nelder-mead",
             )
-            qx = finesse.BeamParam(q=res.x[0] + 1j * res.x[1])
-            qy = finesse.BeamParam(q=res.x[0] + 1j * res.x[1])
+            qx = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+            )
+            qy = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qy.wavelength, nr=qy.nr
+            )
     else:
         if astigmatic:
             res = minimize(
                 fun_fix_w, (1 / qx.Rc, 1 / qy.Rc), tol=accuracy, method="nelder-mead"
             )
-            qx = finesse.BeamParam(w=qx.w, Rc=1 / res.x[0] if res.x[0] != 0 else np.inf)
-            qy = finesse.BeamParam(w=qy.w, Rc=1 / res.x[1] if res.x[1] != 0 else np.inf)
+            qx = finesse.BeamParam(
+                w=qx.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qx.wavelength,
+                nr=qx.nr,
+            )
+            qy = finesse.BeamParam(
+                w=qy.w,
+                Rc=1 / res.x[1] if res.x[1] != 0 else np.inf,
+                wavelength=qy.wavelength,
+                nr=qy.nr,
+            )
         else:
             res = minimize(
                 fun_fix_w,
@@ -492,8 +510,18 @@ def optimise_HG00_q_scipy(
                 tol=accuracy,
                 method="nelder-mead",
             )
-            qx = finesse.BeamParam(w=qx.w, Rc=1 / res.x[0] if res.x[0] != 0 else np.inf)
-            qy = finesse.BeamParam(w=qy.w, Rc=1 / res.x[0] if res.x[0] != 0 else np.inf)
+            qx = finesse.BeamParam(
+                w=qx.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qx.wavelength,
+                nr=qx.nr,
+            )
+            qy = finesse.BeamParam(
+                w=qy.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qy.wavelength,
+                nr=qy.nr,
+            )
 
     if return_fit_result:
         return qx, qy, res
@@ -1292,9 +1320,9 @@ class BeamParam:
         return ceq(complex(q), self.q)
 
     def transform(self, ABCD, nr1=1, nr2=1):
-        """Applies a Gaussian beam propagator ABCD matrix to this beam parameter
-        and returns the transformed result.
-        
+        """Applies a Gaussian beam propagator ABCD matrix to this beam parameter and
+        returns the transformed result.
+
         Parameters
         ----------
         ABCD : array_like
@@ -1306,7 +1334,7 @@ class BeamParam:
         -------
         Transformed :class:`.BeamParam`
         """
-        return transform_beam_param(ABCD, self, nr1=nr1, nr2=nr2) 
+        return transform_beam_param(ABCD, self, nr1=nr1, nr2=nr2)
 
     @property
     def real(self):

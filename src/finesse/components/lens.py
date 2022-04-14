@@ -8,6 +8,7 @@ from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
+from finesse.tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ class Lens(Connector):
     def __symbolise_ABCDs(self, direction):
         # TODO (sjr) Not using direction currently but will split
         #            into fx, fy soon to support astigmatic lenses
-        M_sym = np.array([[1.0, 0.0], [-1.0 / self.f.ref, 1.0]])
+        M_sym = abcd.lens(self.f.ref)
 
         # Matrices same for both node couplings
         self.register_abcd_matrix(

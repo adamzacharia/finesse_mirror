@@ -12,7 +12,7 @@ from ..env import warn
 from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable
-
+from ..symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -228,6 +228,24 @@ class Port(Freezable):
                 )
         else:
             raise NotImplementedError()
+
+    @property
+    def refractive_index(self):
+        """If the port is an Optical port, this will return a symbolic value for the
+        refractive index at this port. The refractive index is set by the `Space`
+        elements that are attached to it.
+
+        Returns
+        -------
+        nr : Symbol
+            Symbolic value for refractive index
+        """
+        if self.type != NodeType.OPTICAL:
+            raise Exception("Port type is not optical, cannot get refractive index")
+        if self.attached_to:
+            return self.attached_to.nr.ref
+        else:
+            return Constant(1)
 
     @property
     def space(self):

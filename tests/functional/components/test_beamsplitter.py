@@ -5,6 +5,7 @@ Tests for the code shared with :class:`.Surface` are in test_surface.py.
 
 import pytest
 import numpy as np
+import finesse
 from finesse.components import Beamsplitter, Laser, Space
 from finesse.detectors import PowerDetector
 from testutils.data import RADII_OF_CURVATURE_PAIRS, LASER_POWERS, RTL_SETS
@@ -101,3 +102,19 @@ def test_round_trip_power(model, P, R, T, L, inport, reflnode, trnsnode):
     out = model.run()
     assert out["refl"] == pytest.approx(P * R)
     assert out["trns"] == pytest.approx(P * T)
+
+
+def test_alpha2():
+    model = finesse.script.parse(
+        """
+    bs BS R=0.5 L=0 alpha=45
+    s BSsub1 BS.p3 BSAR1.p1 L=0.0687 nr=1.45
+    s BSsub2 BS.p4 BSAR2.p2 L=0.0687 nr=1.45
+    bs BSAR1 L=50u R=0 alpha=-29.186885954108114
+    bs BSAR2 L=50u R=0 alpha=29.186885954108114
+    """
+    )
+
+    assert np.allclose(float(model.BS.alpha2), 29.186885954108114)
+    assert np.allclose(float(model.BSAR1.alpha2), -45)
+    assert np.allclose(float(model.BSAR2.alpha2), +45)

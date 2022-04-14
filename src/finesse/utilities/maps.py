@@ -1,12 +1,11 @@
 """Collection of tools for computing different maps."""
-from re import A
 import numpy as np
 from scipy.special import erf
 
 
 def make_coordinates(N, a):
     """Makes the 1D and square 2D grid of coordinates for map calculations.
-    
+
     Parameters
     ----------
     N_samples : int
@@ -24,7 +23,7 @@ def make_coordinates(N, a):
 
     x = y = np.linspace(-a, a, N)
     X, Y = np.meshgrid(x, y)
-    R = np.sqrt(X**2 + Y**2)
+    R = np.sqrt(X ** 2 + Y ** 2)
     return x, y, X, Y, R
 
 
@@ -105,6 +104,20 @@ def overlap_tilt_coefficients(x, y, z, weight_spot: float):
 
     This is computed by evaluating a weighted Hermite polynomial overlap integral in an
     efficient manner.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    k10, k01 : complex
+        Complex-valued overlap tilt for the HG10 and HG01 mode
     """
     weight_spot /= np.sqrt(2)
 
@@ -133,21 +146,34 @@ def overlap_curvature_coefficients(x, y, z, weight_spot: float):
 
     This is computed by evaluating a weighted Hermite polynomial overlap integral in an
     efficient manner.
-    """
-    weight_spot /= np.sqrt(2)
 
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    k20, k02 : complex
+        Complex-valued overlap coefficients for the HG20 and HG02 mode
+    """
+    # Normalisation constant
+    weight_spot /= np.sqrt(2)
     dx = (x[1] - x[0]) / weight_spot
     dy = (y[1] - y[0]) / weight_spot
-
+    # Spot size weightings
     Wx = np.exp(-((x / weight_spot) ** 2))
     Wy = np.exp(-((y / weight_spot) ** 2))
-
+    # 2nd order HG mode
     Hn = ((2 * x / weight_spot) ** 2 - 2) * Wx
     Hm = ((2 * y / weight_spot) ** 2 - 2) * Wy
-
+    # Compute the overlap integrals
     k20 = np.dot((z @ Hn), Wy) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
     k02 = np.dot((z @ Wx), Hm) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
-
     return (
         # convert back to normal x units in displacement map
         4 * k20 / weight_spot / weight_spot,
@@ -250,3 +276,37 @@ def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
         * k10
         / weight_spot
     )
+
+
+def rms(x, y, z, weight_spot: float):
+    """Computes the spot weight RMS over some 2D data, such as optical path depth.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    rms : float
+        Root mean squared in units of whatever `z` is
+
+    Notes
+    -----
+    Based on Equation 4 in:
+        A. Brooks, et.al
+        Overview of Advanced LIGO adaptive optics
+        Appl. Opt. 55, 8256-8265 (2016)
+    """
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+    scaling = np.sqrt(2 / np.pi / weight_spot ** 2)
+    deltaW = z
+    deltaWbar = ((deltaW @ Wx) @ Wy) * dx * dy * scaling
+    return np.sqrt((((deltaW - deltaWbar) ** 2 @ Wx) @ Wy) * dx * dy * scaling)
