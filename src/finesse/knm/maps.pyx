@@ -14,7 +14,8 @@ from .. import BeamParam
 from ..env import warn
 from ..utilities.maps import (
     overlap_curvature_coefficients,
-    overlap_tilt_coefficients
+    overlap_tilt_coefficients,
+    rms
 )
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
@@ -112,7 +113,8 @@ cdef class Map:
         auto_remove_tilts=False,
         auto_remove_curvatures=False,
         auto_remove_astigmatism=False,
-        is_focusing_element=False
+        is_focusing_element=False,
+        put_focal_length=None
     ):
         self.x = x.copy()
         self.y = y.copy()
@@ -127,6 +129,7 @@ cdef class Map:
         self.do_remove_tilts = auto_remove_tilts
         self.do_remove_curvatures = auto_remove_curvatures
         self.do_remove_astigmatism = auto_remove_astigmatism
+        self.put_focal_length = put_focal_length
 
         if opd is None:
             self.opd = np.zeros((y.size, x.size), dtype=float)
@@ -193,6 +196,15 @@ cdef class Map:
             if self.do_remove_curvatures or self.do_remove_astigmatism:
                 if weight_spot_size is None:
                     raise RuntimeError("Weight spot size must be defined to remove curvatures")
+                if self.put_focal_length:
+                    fx, fy = self.get_thin_lens_f(weight_spot_size)
+
+                    if model is None:
+                        raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
+                    else:
+                        lens = model.get_element(self.put_focal_length)
+                        lens.f.value = (fx+fy)/2
+
                 self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
 
         if self.has_amplitude_function:
@@ -210,6 +222,25 @@ cdef class Map:
         one. Otherwise it returns `None`.
         """
         return self._amplitude_function
+
+    def rms(self, spot_size : float):
+        """
+        Computes the spot size weighted RMS of this maps OPD.
+
+        Parameters
+        ----------
+        spot_size : float
+            spot size to use for weighting during tilt removal
+
+        Returns
+        -------
+        rms : float
+            Root mean square of OPD in metres
+        """
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.opd)
+        return rms(x, y, disp, spot_size)
 
     def remove_tilts(self, spot_size : float):
         """
