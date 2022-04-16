@@ -454,6 +454,9 @@ class KatSpec(metaclass=Singleton):
         self.register_element(make_element(detectors.KnmDetector, "knmd"))
         self.register_element(make_element(detectors.ModeMismatchDetector, "mmd"))
         self.register_element(
+            make_element(detectors.MathDetector, "math_detector", short_name="mathd")
+        )
+        self.register_element(
             make_element(detectors.MotionDetector, "motion_detector", short_name="xd")
         )
         self.register_element(

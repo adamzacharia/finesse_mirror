@@ -5,10 +5,7 @@
 import numpy as np
 cimport numpy as np
 from libc.stdlib cimport free, malloc
-
-
-cdef extern from "complex.h" nogil:
-    double complex conj(double complex z)
+from finesse.cymath.complex cimport conj
 
 
 cdef class CSRMatrix:

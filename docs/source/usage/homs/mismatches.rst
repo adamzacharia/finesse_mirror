@@ -18,7 +18,7 @@ These mismatches occur as a result of:
 
 The former case here can be generated in a convenient way using
 :meth:`.Model.create_mismatch` and both cases can be detected with the methods
-:meth:`.Model.print_mismatches` and :meth:`.Model.detect_mismatches`. Before these
+:meth:`.Model.mismatches_table` and :meth:`.Model.detect_mismatches`. Before these
 methods are covered, however, it is important to define how |Finesse| computes a
 figure-of-merit for a mismatch value.
 
@@ -99,7 +99,7 @@ Detecting mode mismatches
 `````````````````````````
 
 As mentioned previously, there are two Model methods for detecting / displaying
-mismatches - :meth:`.Model.detect_mismatches` and :meth:`.Model.print_mismatches`. The
+mismatches - :meth:`.Model.detect_mismatches` and :meth:`.Model.mismatches_table`. The
 former is the function which performs the actual computations whilst the latter can be
 used to display a nicely formatted table of the mismatch values present.
 
@@ -112,20 +112,20 @@ compute the mismatches from that. This method will return a dictionary of surfac
 mismatch couplings where the mismatch couplings item is itself a dictionary of the
 optical node couplings mapping to their mismatch values.
 
-This is easier to visualise using the :meth:`.Model.print_mismatches` method but this
+This is easier to visualise using the :meth:`.Model.mismatches_table` method but this
 method is also exposed as a programmatic interface for accessing specific mismatches if
 you require them.
 
 .. rubric:: Print mismatches method
 
-:meth:`.Model.print_mismatches` calls the above method and prints the resulting
+:meth:`.Model.mismatches_table` calls the above method and prints the resulting
 dictionary in a tabulated format for easier viewing of the mismatches. Taking the
 example above where we created mismatches in a cavity model, we can then print the
 mismatches to verify them:
 
 .. jupyter-execute::
 
-    model.print_mismatches();
+    print(model.mismatches_table())
 
 .. rubric:: Detecting coupling coefficients directly
 

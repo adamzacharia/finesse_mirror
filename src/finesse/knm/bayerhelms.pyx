@@ -11,7 +11,7 @@ from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
+from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt, COMPLEX_0 # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax

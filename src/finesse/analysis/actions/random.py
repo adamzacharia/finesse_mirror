@@ -126,23 +126,26 @@ class Exec(Action):
 
     Parameters
     ----------
-    name : str
-        The name to give this action.
-
     do_fn : function
-        A function that takes an AnalysisState as its only argument
-
+        A function that takes an AnalysisState, and the name of the Exec action
+        as its only arguments. If this function returns a :class:`BaseSolution`
+        object then it will be added to the simulations solution to return to the
+        user.
     parameters : list, optional
         A list of parameters that will be changed by do_fn, if any.
+    name : str
+        The name to give this action.
     """
 
-    def __init__(self, name, do_fn, parameters=None):
+    def __init__(self, do_fn, parameters=None, name="exec"):
         super().__init__(name)
         self.do_fn = do_fn
         self.parameters = parameters
 
     def _do(self, state):
-        self.do_fn(state)
+        sol = self.do_fn(state, self.name)
+        if isinstance(sol, BaseSolution):
+            return sol
 
     def _requests(self, model, memo, first=True):
         if self.parameters is not None:

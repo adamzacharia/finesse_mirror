@@ -142,7 +142,7 @@ The system can be modelled in |Finesse| using the following code,
     tsy = finesse.tracing.tools.propagate_beam(
         to_node=kat.M2.p1.o, from_node=kat.M1.p2.o, direction="y"
     )
-    print(tsy.make_table(tablefmt="simple"))
+    print(tsy.table())
 
 .. note::
 

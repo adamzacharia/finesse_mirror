@@ -1,10 +1,4 @@
-from finesse.cymath.complex cimport complex_t, cnorm
-
-cdef extern from "complex.h" nogil:
-    double cabs(double complex z)
-    double cimag(double complex z)
-    double creal(double complex z)
-    double complex conj(double complex z)
+from finesse.cymath.complex cimport complex_t, cnorm, cabs, cimag, creal, conj
 
 cdef extern from "math.h" nogil:
     double atan2(double y, double x)

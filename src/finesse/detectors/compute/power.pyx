@@ -6,7 +6,7 @@ import cython
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
-from finesse.cymath.complex cimport crotate, cnorm
+from finesse.cymath.complex cimport crotate, cnorm, COMPLEX_0
 from finesse.cymath.math cimport sqrt, sin, cos, float_eq
 from finesse.cymath.homs cimport in_mask, field_index
 
@@ -41,13 +41,13 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*, double*
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
 ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0
-
-cdef:
-    double NAN = 0.0/0.0
-
+IF UNAME_SYSNAME == "Windows":
+    cdef extern from "<math.h>":
+        double nan(const char* input)
+    
+    cdef double NAN = nan('')
+ELSE:
+    cdef double NAN = 0.0/0.0
 
 def check_is_fsig(model, f: Parameter):
     """Checks if a frequency parameter `f` is dependant or the same value as

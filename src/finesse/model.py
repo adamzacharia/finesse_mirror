@@ -45,7 +45,7 @@ from .exceptions import (
     ModelAttributeError,
     ContextualValueError,
 )
-from .freeze import canFreeze, Freezable
+from .freeze import Freezable
 from .frequency import Fsig
 from .gaussian import BeamParam, transform_beam_param
 from .locks import Lock
@@ -57,6 +57,7 @@ from .tracing import tools as tracetools
 from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
+from .utilities.tables import NumberTable
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations.base import ModelSettings
 
@@ -171,8 +172,7 @@ class Event(list):
         return "Event(%s)" % list.__repr__(self)
 
 
-@canFreeze
-class Model:
+class Model(Freezable):
     """Optical configuration class for handling models of interferometers.
 
     This class stores the interferometer configuration as a directed graph and contains
@@ -265,6 +265,17 @@ class Model:
         self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
+
+    def __setattr__(self, name, value):
+        # Need this method to stop overwriting model elements by accident, or
+        # on purpose
+        obj = self.__dict__.get(name)
+        if obj is None:
+            super().__setattr__(name, value)
+        elif isinstance(obj, ModelElement):
+            raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
+        else:
+            super().__setattr__(name, value)
 
     def info(
         self,
@@ -3130,7 +3141,7 @@ class Model:
         """Detect the mode mismatches in the model.
 
         If you want to display these mismatches in a nicely formatted
-        table then use :meth:`Model.print_mismatches`.
+        table then use :meth:`Model.mismatches_table`.
 
         Parameters
         ----------
@@ -3193,22 +3204,23 @@ class Model:
 
         return mismatches
 
-    def print_mismatches(self, table_fmt="fancy_grid", ignore_AR=True, **kwargs):
+    def mismatches_table(self, ignore_AR=True, numfmt="{:.4f}", **kwargs):
         """Prints the mismatches computed by :meth:`Model.detect_mismatches` to an
         easily readable table.
 
         Parameters
         ----------
-        table_fmt : str, optional
-            Table format option to pass to tabulate.
         ignore_AR : bool, optional
             When True, with surfaces with R=0 the reflection mismatch is ignored
+        numfmt : str or func or array, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Can also be an array with one option per
+            row, column or cell. Defaults to "{:.4f}".
         kwargs : Keyword arguments
             Arguments to pass to :meth:`Model.beam_trace`.
         """
-        from tabulate import tabulate
-
-        headers = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
+        headerrow = ["Coupling", "Mismatch (x)", "Mismatch (y)"]
+        rownames = []
         table = []
 
         mismatches = self.detect_mismatches(ignore_AR=ignore_AR, **kwargs)
@@ -3216,16 +3228,16 @@ class Model:
             mmx = mm_values.get("x", 0)
             mmy = mm_values.get("y", 0)
 
-            table.append([f"{n1.full_name} -> {n2.full_name}", mmx, mmy])
+            table.append([mmx, mmy])
+            rownames.append(f"{n1.full_name} -> {n2.full_name}")
 
-        tb = tabulate(table, headers, tablefmt=table_fmt)
-        print(tb)
+        return NumberTable(table, headerrow, rownames, numfmt=numfmt)
 
     def compute_space_gouys(self, deg=True, **kwargs):
         """Calculate the Gouy phases accumulated over each space.
 
         If you want to display these phases in a nicely formatted
-        table then use :meth:`Model.print_space_gouys`.
+        table then use :meth:`Model.space_gouys_table`.
 
         Parameters
         ----------
@@ -3259,35 +3271,38 @@ class Model:
 
         return gouys
 
-    def print_space_gouys(self, table_fmt="fancy_grid", deg=True, **kwargs):
+    def space_gouys_table(self, deg=True, numfmt="{:.4f}", **kwargs):
         """Prints the space Gouy phases, as computed by
-        :meth:`Model.compute_space_gouys`, to an easily readable table.
+                :meth:`Model.compute_space_gouys`, to an easily readable table.
 
-        Parameters
-        ----------
-        table_fmt : str, optional
-            Table format option to pass to tabulate.
+                Parameters
+                ----------
 
-        deg : bool, optional; default = True
-            Whether to convert each phase to degrees.
+                deg : bool, optional; default = True
+                    Whether to convert each phase to degrees.
+        fmtber_format : str or func or array, optional
+                    Either a function to format numbers or a formatting string. The
+                    function must return a string. Can also be an array with one option per
+                    row, column or cell. Defaults to "{:.4f}".
 
-        kwargs : Keyword arguments
-            Arguments to pass to :meth:`Model.beam_trace`.
+                kwargs : Keyword arguments
+                    Arguments to pass to :meth:`Model.beam_trace`.
         """
-        from tabulate import tabulate
 
         units = "deg" if deg else "rad"
         headers = ["Space", f"Gouy (x) [{units}]", f"Gouy (y) [{units}]"]
         table = []
+        rownames = []
 
         gouys = self.compute_space_gouys(deg=deg, **kwargs)
         for space, gouy_d in gouys.items():
             gouy_x = gouy_d.get("x", 0)
             gouy_y = gouy_d.get("y", 0)
 
-            table.append([f"{space.name}", gouy_x, gouy_y])
+            table.append([gouy_x, gouy_y])
+            rownames.append(f"{space.name}")
 
-        print(tabulate(table, headers, tablefmt=table_fmt))
+        return NumberTable(table, headers, rownames, numfmt=numfmt)
 
     @locked_when_built
     def create_mismatch(self, node, w0_mm=0, z_mm=0):
@@ -3432,9 +3447,7 @@ class Model:
         """See :func:`finesse.tracing.tools.compute_cavity_mismatches`"""
         return tracetools.compute_cavity_mismatches(self, cav1, cav2)
 
-    def print_cavity_mismatches(
-        self, direction=None, percent=False, tablefmt="fancy_grid"
-    ):
+    def cavity_mismatches_table(self, direction=None, percent=False, numfmt="{:.2e}"):
         """Prints the mismatches between each cavity in an easily readable table format.
 
         If either of each cavity in a coupling is unstable then the mismatch values
@@ -3450,25 +3463,29 @@ class Model:
             Whether mismatch values are displayed in terms of percentage. Defaults to
             False such that the values are given as fractional mismatches.
 
-        table_fmt : str, optional
-            Table format option to pass to tabulate.
+        numfmt : str or func or array, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Can also be an array with one option per
+            row, column or cell. Defaults to "{:.4f}".
         """
         if not self.cavities:
             warn("No cavities present in the model.")
             return
 
-        from tabulate import tabulate
-
         mmx, mmy = self.cavity_mismatch()
 
         headers = [cav.name for cav in self.cavities]
+        names_x = []
+        names_y = []
         table_x = []
         table_y = []
 
         scale = 100 if percent else 1
         for cav1 in self.cavities:
-            row_x = [cav1.name]
-            row_y = [cav1.name]
+            names_x.append(cav1.name)
+            names_y.append(cav1.name)
+            row_x = []
+            row_y = []
             for cav2 in self.cavities:
                 row_x.append(scale * mmx[(cav1.name, cav2.name)])
                 row_y.append(scale * mmy[(cav1.name, cav2.name)])
@@ -3479,16 +3496,16 @@ class Model:
         if direction is None:
             direction = "x", "y"
 
+        result = []
         if "x" in direction:
             headers_x = headers.copy()
             headers_x.insert(0, "(Tangential plane)")
-            tbx = tabulate(table_x, headers_x, tablefmt=tablefmt)
-            print(tbx)
+            result.append(NumberTable(table_x, headers_x, names_x, numfmt=numfmt))
         if "y" in direction:
             headers_y = headers.copy()
             headers_y.insert(0, " (Sagittal plane) ")
-            tby = tabulate(table_y, headers_y, tablefmt=tablefmt)
-            print(tby)
+            result.append(NumberTable(table_y, headers_y, names_y, numfmt=numfmt))
+        return result
 
     def __optical_node_from_str(self, name, dir_if_port="o", reject_ports=False):
         args = name.split(".")

@@ -7,7 +7,7 @@ import numpy as np
 from finesse import BeamParam
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
-from finesse.exceptions import ConvergenceException
+from finesse.exceptions import ConvergenceException, FinesseException
 from finesse.parameter import float_parameter, bool_parameter
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.gaussian import optimise_HG00_q, optimise_HG00_q_scipy
@@ -16,6 +16,16 @@ LOGGER = logging.getLogger(__name__)
 
 
 class OptimalQWorkspace(DetectorWorkspace):
+    """Workspace for calculating the output of the optimial beamparameter (q) detectors.
+
+    Parameters
+    ----------
+    owner : OptimalQ
+        Detector which owns this workspace
+    sim
+        Simulation this workspace should be created for
+    """
+
     def __init__(self, owner, sim):
         needs_carrier = False
         needs_signal = False
@@ -164,9 +174,15 @@ class OptimalQ(Detector):
 
     def _get_workspace(self, sim):
         if not sim.is_modal:
-            raise Exception(f"OptimalQ {self} needs higher order modes to be enabled.")
+            raise FinesseException(
+                f"OptimalQ detector {self} needs higher order modes to be enabled."
+            )
         if (2, 0) not in sim.model.mode_index_map:
-            raise Exception(f"OptimalQ {self} needs HG20 mode in the simulation")
+            raise FinesseException(
+                f"OptimalQ detector {self} needs HG20 mode in the simulation"
+            )
         if (0, 2) not in sim.model.mode_index_map:
-            raise Exception(f"OptimalQ {self} needs HG02 mode in the simulation")
+            raise FinesseException(
+                f"OptimalQ detector {self} needs HG02 mode in the simulation"
+            )
         return OptimalQWorkspace(self, sim)

@@ -13,6 +13,7 @@ from .parameter cimport (
     GeometricParameter,
 )
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
+from .utilities.tables import Table
 from .symbols import Symbol
 
 LOGGER = logging.getLogger(__name__)
@@ -105,21 +106,16 @@ class ModelElement:
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
 
-    def info(self, tablefmt="fancy_grid"):
+    def info(self):
         """Element information.
-
-        Parameters
-        ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
         str
             The formatted info.
         """
-        params = self.parameter_table(tablefmt=tablefmt)
-        info_params = self.info_parameter_table(tablefmt=tablefmt)
+        params = str(self.parameter_table())
+        info_params = self.info_parameter_table()
 
         msg = f"{self.__class__.__name__} {self.name}\n"
         msg += "\nParameters:\n"
@@ -130,41 +126,36 @@ class ModelElement:
 
         if info_params is not None:
             msg += "\nInformation:\n"
-            msg += self.info_parameter_table(tablefmt=tablefmt)
+            msg += str(self.info_parameter_table())
 
         return msg
 
-    def parameter_table(self, tablefmt="fancy_grid"):
+    def parameter_table(self):
         """Model parameter table.
-
-        Parameters
-        ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
-        str
+        finesse.utilities.Table
             The formatted parameter info table.
         None
             If there are no parameters.
         """
-        from tabulate import tabulate
 
         if not self.parameters:
             return
 
-        table = []
-        headers = ["Description", "Value"]
+        table = [["Description", "Value"]]
 
         # Loop in reverse so we can keep the natural order of each element's parameters in its
         # corresponding model parameter class decorators.
-        for field in reversed(self.parameters):
-            table.append([field.description, field])
+        table += [
+            [field.description, field]
+            for field in reversed(self.parameters)
+        ]
 
-        return tabulate(table, headers, tablefmt=tablefmt)
+        return Table(table, headerrow = True, headercolumn = False)
 
-    def info_parameter_table(self, tablefmt="fancy_grid"):
+    def info_parameter_table(self):
         """Info parameter table.
 
         This provides a table with useful fields in addition to those contained in
@@ -172,8 +163,6 @@ class ModelElement:
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
@@ -182,20 +171,20 @@ class ModelElement:
         None
             If there are no info parameters.
         """
-        from tabulate import tabulate
 
         if not self._info_params:
             return
 
+        table = [["Description", "Value"]]
+
         # Loop in reverse so we can keep the natural order of each element's parameters in its
         # corresponding info parameter class decorators.
-        table = [
+        table += [
             [description, getattr(self, name)]
             for name, (description, _) in reversed(self._info_params.items())
         ]
-        headers = ["Description", "Value"]
 
-        return tabulate(table, headers, tablefmt=tablefmt)
+        return Table(table, headerrow=True, headercolumn=False)
 
     @property
     def parameters(self):
@@ -232,7 +221,8 @@ class ModelElement:
 
     @property
     def ref(self):
-        """Reference to the default model parameter, if set.
+        """
+        Reference to the default model parameter, if set.
 
         Returns
         -------

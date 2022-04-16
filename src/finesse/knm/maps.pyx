@@ -14,7 +14,8 @@ from .. import BeamParam
 from ..env import warn
 from ..utilities.maps import (
     overlap_curvature_coefficients,
-    overlap_tilt_coefficients
+    overlap_tilt_coefficients,
+    rms
 )
 from ..cymath.homs import HGModes
 from ..cymath.homs cimport unm_ws_recache_from_bp, unm_factor_store_init
@@ -61,7 +62,7 @@ cdef class Map:
         over the grid defined by x and y. Units of meters. If a callable is
         provided it should be of the form  `f(smap, Model)` argument and return
         a OPD array when called. `smap` is the current map object and `model` is
-        the current model this Map's element is a part of. This allows you to 
+        the current model this Map's element is a part of. This allows you to
         access other elements and information if needed.
 
     amplitude : [double[:, ::1] | callable], optional
@@ -69,7 +70,7 @@ cdef class Map:
         defined by x and y. Units of meters. If a callable is
         provided it should be of the form  `f(smap, Model)` argument and return
         an amplitude array when called. `smap` is the current map object and `model`
-        is the current model this Map's element is a part of. This allows you to 
+        is the current model this Map's element is a part of. This allows you to
         access other elements and information if needed.
 
     auto_remove_tilts : bool
@@ -95,12 +96,14 @@ cdef class Map:
     is_focusing_element : bool
         When True this map is representing a focusing element like a curved
         mirror or lens. In such cases the large scale curvature has not been
-        removed from the map. In these cases, the mode projection is done using
-        the map integration, and q_in != q_out. Therefore this map must include
-        the focusing OPD to project q_in -> q_out to be mode matched.
+        removed from the map. When set to `True` the mode projection will be
+        done using the map integration and q_in != q_out. Therefore this map
+        must include the focusing OPD to correctly project q_in -> q_out to be
+        mode matched.
 
         If False, the input and output q value is the same, and the mode
-        projection is done using Bayer-Helms.
+        projection is done using the analytic Bayer-Helms solution to the overlap
+        integrals.
     """
     def __init__(
         self, np.ndarray[double, ndim=1] x,
@@ -110,7 +113,8 @@ cdef class Map:
         auto_remove_tilts=False,
         auto_remove_curvatures=False,
         auto_remove_astigmatism=False,
-        is_focusing_element=False
+        is_focusing_element=False,
+        put_focal_length=None
     ):
         self.x = x.copy()
         self.y = y.copy()
@@ -125,6 +129,7 @@ cdef class Map:
         self.do_remove_tilts = auto_remove_tilts
         self.do_remove_curvatures = auto_remove_curvatures
         self.do_remove_astigmatism = auto_remove_astigmatism
+        self.put_focal_length = put_focal_length
 
         if opd is None:
             self.opd = np.zeros((y.size, x.size), dtype=float)
@@ -191,6 +196,15 @@ cdef class Map:
             if self.do_remove_curvatures or self.do_remove_astigmatism:
                 if weight_spot_size is None:
                     raise RuntimeError("Weight spot size must be defined to remove curvatures")
+                if self.put_focal_length:
+                    fx, fy = self.get_thin_lens_f(weight_spot_size)
+
+                    if model is None:
+                        raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
+                    else:
+                        lens = model.get_element(self.put_focal_length)
+                        lens.f.value = (fx+fy)/2
+
                 self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
 
         if self.has_amplitude_function:
@@ -205,8 +219,28 @@ cdef class Map:
     @property
     def amplitude_function(self):
         """Returns the function that defines the amplitude of this map, if there is
-        one. Otherwise it returns `None`."""
+        one. Otherwise it returns `None`.
+        """
         return self._amplitude_function
+
+    def rms(self, spot_size : float):
+        """
+        Computes the spot size weighted RMS of this maps OPD.
+
+        Parameters
+        ----------
+        spot_size : float
+            spot size to use for weighting during tilt removal
+
+        Returns
+        -------
+        rms : float
+            Root mean square of OPD in metres
+        """
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.opd)
+        return rms(x, y, disp, spot_size)
 
     def remove_tilts(self, spot_size : float):
         """
@@ -281,6 +315,27 @@ cdef class Map:
         a, b = overlap_curvature_coefficients(x, y, disp, spot_size)
         return a, b
 
+    def get_thin_lens_f(self, spot_size : float):
+        r"""
+        Computes the equivalenth thin lens focal length from the optical path
+        depth (OPD) in this map. Uses :meth:`get_quadratic_terms` and that
+
+        .. math::
+            a = -\\frac{1}{2 f}
+
+        where `a` is the quadratic component of the OPD, and `f` is the focal
+        length of the lens.
+
+        Returns
+        -------
+        focal_length_x, focal_length_y
+            Focal length in each direction.
+        """
+        a, b = self.get_quadratic_terms(spot_size)
+        f_a = -1/(2*a)
+        f_b = -1/(2*b)
+        return f_a, f_b
+
     def remove_curvatures(self, spot_size : float, mode : str):
         """
         Removes average weighted quadratic terms from the OPD map
@@ -296,6 +351,12 @@ cdef class Map:
 
             * "average" : removes average of x and y curvatures
             * "astigmatic" : removes astigmatic x and y curvatures
+
+        Returns
+        -------
+        ax, ay : float
+            Quadratic coefficients in the x and y direction. Same as
+            returned by :meth:`get_quadratic_terms`.
         """
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
             warn("Spot size/dx is low, increase map resolution or spot size")
@@ -316,6 +377,7 @@ cdef class Map:
         # TODO make this more efficient, could do it with 1D arrays
         X, Y = np.meshgrid(x, y)
         disp -= (a * X**2 + b * Y**2)
+        return a, b
 
     def get_z(self, double k, double phase_factor, model=None):
         r"""

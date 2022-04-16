@@ -88,7 +88,7 @@ def make_model(L=0.1, RcM2=0.5, T=1e-6):
     tsy = finesse.tracing.tools.propagate_beam(
         to_node=kat.M2.p1.o, from_node=kat.M1.p2.o, direction="y"
     )
-    print(tsy.make_table(tablefmt="simple"))
+    print(tsy.table())
     return kat
 
 
