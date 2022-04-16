@@ -91,8 +91,11 @@ class Optimize(Action):
 
     update_maps : bool, optional
         If you are changing some parameter or variable that a `Map` depends on
-        then setting this flag to `True` will recompute the `Map` data for each 
+        then setting this flag to `True` will recompute the `Map` data for each
         iteration of the optimiser.
+
+    each_step : Action, optional
+        Action to run on each step of the optimisation.
 
     **kwargs
         Optional parameters passed to the Scipy optimisation routine as the
@@ -112,6 +115,7 @@ class Optimize(Action):
         method="nelder-mead",
         opfunc=None,
         update_maps=False,
+        each_step=None,
         name="optimize",
         **kwargs,
     ):
@@ -142,6 +146,7 @@ class Optimize(Action):
         self.method = method
         self.update_maps = update_maps
         self.opfunc = opfunc
+        self.each_step = each_step
 
     @property
     def parameter_names(self):
@@ -204,6 +209,8 @@ class Optimize(Action):
                 # an output.
                 if self.update_maps:
                     state.sim.update_map_data()
+                if self.each_step:
+                    state.apply(self.each_step)
                 if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
                     state.sim.run_carrier()
                 if dws.needs_signal or dws.needs_noise:

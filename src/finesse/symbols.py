@@ -715,6 +715,26 @@ class Symbol(abc.ABC):
 
         return list(memo)
 
+    def all(self, predicate, memo=None):
+        """Returns all the arguments that are present in this symbolic statement which
+        satisify the predicate.
+
+        Parameters
+        ----------
+        predicate : callable
+            Method which takes in an argument and returns True if it matches.
+        """
+        if memo is None:
+            memo = set()
+
+        if hasattr(self, "op"):
+            for _ in self.args:
+                _.all(predicate, memo)
+        elif predicate(self):
+            memo.add(self)
+
+        return list(memo)
+
     def changing_parameters(self):
         p = np.array(self.parameters())
         return list(p[list(map(lambda x: x.is_changing, p))])
@@ -867,8 +887,16 @@ class Constant(Symbol):
         # Add the class to reduce chance of hash collisions.
         return hash((type(self), self.value))
 
-    def eval(self, **kwargs):
-        return self.__value
+    def eval(self, subs=None, **kwargs):
+        """Evaluate this constant.
+
+        If a substitution is available the value of that will be used instead of
+        `self..value`
+        """
+        if subs and self in subs:
+            return subs[self]
+        else:
+            return self.__value
 
     @property
     def name(self):
