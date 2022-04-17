@@ -25,7 +25,7 @@ from .sensing import (
 from .operator import Operator, Eigenmodes
 from .locks import RunLocks, DragLocks
 from .noise import NoiseProjection
-from .optimisation import Maximize, Minimize
+from .optimisation import Maximize, Minimize, Optimize
 from .temporary import Temporary, TemporaryParameters
 from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
 
@@ -70,4 +70,5 @@ __all__ = (
     "StoreModelAttr",
     "PseudoLockCavity",
     "PseudoLockDRFPMI",
+    "Optimize",
 )

@@ -1,5 +1,6 @@
 from .general import Detector
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.symbols import Symbol, Constant
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -8,6 +9,9 @@ class MathDetectorWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim, needs_carrier=True, needs_signal=False)
         self.expression = owner.expression
+        if not isinstance(self.expression, Symbol):
+            self.expression = Constant(self.expression)
+
         # Get all the detectors in the expression
         self.detectors = [  # will select constants, whose value is a detector
             a for a in self.expression.all(lambda a: isinstance(a.value, Detector))

@@ -149,6 +149,7 @@ class For(Action):
             disable=len(self.actions) <= 1 or (not finesse.config.show_progress_bars),
             leave=False,
         )
+
         for for_param.value in self.values:
             state.sim.update_all_parameter_values()
             for action in pbar:
