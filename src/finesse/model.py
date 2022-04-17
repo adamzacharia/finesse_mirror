@@ -1288,6 +1288,24 @@ class Model(Freezable):
         -------
         parameters : list
             List of filtered Parameters
+
+        Examples
+        --------
+        >>> model = finesse.Model()
+        >>> model.parse('''
+        ... l l1
+        ... l l2
+        ... lens L1 f=100
+        ... link(l1, L1, l2)
+        ... pd P1 L1.p1.o
+        ... pd P2 L1.p2.o
+        ... ''')
+        >>> print(model.get_parameters(include='*f*'))
+        >>> print(model.get_parameters(include='*f*', exclude='l2*'))
+        [<fsig.f=None @ 0x7f7fc449a580>, <l1.f=0.0 @ 0x7f7fc449a340>,
+         <l2.f=0.0 @ 0x7f7fc449a880>, <L1.f=100.0 @ 0x7f7fc449aac0>]
+        [<fsig.f=None @ 0x7f7fc449a580>, <l1.f=0.0 @ 0x7f7fc449a340>,
+         <L1.f=100.0 @ 0x7f7fc449aac0>]
         """
         from fnmatch import fnmatch
 
