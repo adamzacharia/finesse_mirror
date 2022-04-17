@@ -315,21 +315,56 @@ cdef class Map:
         a, b = overlap_curvature_coefficients(x, y, disp, spot_size)
         return a, b
 
-    def get_thin_lens_f(self, spot_size : float):
+    def get_radius_of_curvature_reflection(self, spot_size : float):
         r"""
-        Computes the equivalenth thin lens focal length from the optical path
-        depth (OPD) in this map. Uses :meth:`get_quadratic_terms` and that
+        Assuming this map's OPD decscribes a reflecting surface, this function will
+        compute the equivalent radius of curvature from it. Uses :meth:`get_quadratic_terms`.
+
+        Returns
+        -------
+        Rcx, Rcy
+            Focal length in each direction, in units of meters
+
+        Notes
+        -----
+        An ideal parabolic reflecting surface has an optical path depth of
 
         .. math::
-            a = -\\frac{1}{2 f}
+            z = \\frac{1}{4 f} r^{2} = a r^{2}
 
-        where `a` is the quadratic component of the OPD, and `f` is the focal
-        length of the lens.
+        where :math:`a` is the quadratic component of the OPD, and :math:`f` is
+        the focal length of the mirror. The radius of curvature of a mirror is
+        related to the focal length by :math:`2f=R`, therefore the optical path
+        depth is
+
+        .. math::
+            z = \\frac{1}{2 R} r^{2}
+        """
+        a, b = self.get_quadratic_terms(spot_size)
+        Rc_x = 1/(2*a)
+        Rc_y = 1/(2*b)
+        return Rc_x, Rc_y
+
+    def get_thin_lens_f(self, spot_size : float):
+        r"""
+        Computes the equivalent thin lens focal length from the optical path
+        depth (OPD) in this map. Uses :meth:`get_quadratic_terms`.
 
         Returns
         -------
         focal_length_x, focal_length_y
             Focal length in each direction.
+
+        Notes
+        -----
+        An ideal thin lens has an optical path length of
+
+        .. math::
+            z = -\\frac{1}{2 f} r^{2} = a r^{2}
+
+        where `a` is the quadratic component of the OPD, and `f` is the focal
+        length of the lens.
+
         """
         a, b = self.get_quadratic_terms(spot_size)
         f_a = -1/(2*a)
