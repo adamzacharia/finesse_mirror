@@ -104,6 +104,12 @@ cdef class Map:
         If False, the input and output q value is the same, and the mode
         projection is done using the analytic Bayer-Helms solution to the overlap
         integrals.
+
+    put_focal_length : :class:`Parameter`
+        A lens element added to the model to put any removed focal length in the
+        map OPD into to. This is only updated when the :meth:`remove_curvatures`
+        is called. This can happen at the user request or automatically if
+        `auto_remove_curvatures` or `auto_remove_astigmatism` are `True`.
     """
     def __init__(
         self, np.ndarray[double, ndim=1] x,
@@ -194,18 +200,7 @@ cdef class Map:
                 self.remove_tilts(weight_spot_size)
 
             if self.do_remove_curvatures or self.do_remove_astigmatism:
-                if weight_spot_size is None:
-                    raise RuntimeError("Weight spot size must be defined to remove curvatures")
-                if self.put_focal_length:
-                    fx, fy = self.get_thin_lens_f(weight_spot_size)
-
-                    if model is None:
-                        raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
-                    else:
-                        lens = model.get_element(self.put_focal_length)
-                        lens.f.value = (fx+fy)/2
-
-                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
+                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
             self.amplitude[:, :] = self._amplitude_function(self, model)
@@ -371,21 +366,29 @@ cdef class Map:
         f_b = -1/(2*b)
         return f_a, f_b
 
-    def remove_curvatures(self, spot_size : float, mode : str):
+    def remove_curvatures(self, spot_size : float, mode:str="average", model=None):
         """
         Removes average weighted quadratic terms from the OPD map
         data. To get the value of the quadratic term being removed use
         :meth:`get_quadratic_terms` before calling this.
+        If `put_focal_length` has been set then calling this method
+        will put the removed curvatures into the parameter `put_focal_length`.
 
         Parameters
         ----------
         spot_size : float
             spot size to use for weighting during curvature removal
+
         mode : str
             Different options for curvatures removal are available
 
             * "average" : removes average of x and y curvatures
             * "astigmatic" : removes astigmatic x and y curvatures
+
+        model : :class:`Model`
+            If `put_focal_length` has been set then it can be used against a
+            specific model object. If `None` it will use the model of the
+            element provided.
 
         Returns
         -------
@@ -393,6 +396,18 @@ cdef class Map:
             Quadratic coefficients in the x and y direction. Same as
             returned by :meth:`get_quadratic_terms`.
         """
+        if self.put_focal_length:
+            fx, fy = self.get_thin_lens_f(spot_size)
+
+            if model is None:
+                if isinstance(self.put_focal_length, str):
+                    raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
+                else:
+                    model = self.put_focal_length._model
+
+            lens = model.get_element(self.put_focal_length)
+            lens.f.value = (fx+fy)/2
+
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
             warn("Spot size/dx is low, increase map resolution or spot size")
 
