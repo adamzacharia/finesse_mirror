@@ -11,6 +11,8 @@ from finesse.utilities import refractive_index
 from finesse.components.general import InteractionType, NoiseType, DOFDefinition
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
+from finesse.tracing import abcd
+from finesse.symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -199,30 +201,43 @@ class Mirror(Surface):
         self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
         self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
 
+    @property
+    def refractive_index_1(self):
+        """Refractive index on size 1 (port 1)"""
+        if self.p1.attached_to:
+            return self.p1.refractive_index
+        else:
+            return Constant(1)
+
+    @property
+    def refractive_index_2(self):
+        """Refractive index on size 2 (port 2)"""
+
+        if self.p2.attached_to:
+            return self.p2.refractive_index
+        else:
+            return Constant(1)
+
     def __symbolise_ABCD(self, from_node, to_node, direction):
         if direction == "x":
             Rc = self.Rcx.ref
         else:
             Rc = self.Rcy.ref
 
-        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            # reflection
             nr = refractive_index(from_node, symbolic=True)
-
-            C = 2 * nr / Rc
             if from_node.port is self.p1:
-                C *= -1
-
-        # transmission
-        else:
-            nr1 = refractive_index(from_node, symbolic=True)
-            nr2 = refractive_index(to_node, symbolic=True)
-
-            C = (nr2 - nr1) / Rc
-            if from_node.port is not self.p1:
-                C *= -1
-
-        M_sym = np.array([[1.0, 0.0], [C, 1.0]])
+                M_sym = abcd.mirror_refl(Rc, nr=nr)
+            else:
+                M_sym = abcd.mirror_refl(-Rc, nr=nr)
+        else:  # transmission
+            nr1 = self.refractive_index_1
+            nr2 = self.refractive_index_2
+            if from_node.port is self.p1:
+                M_sym = abcd.mirror_trans(Rc, nr1=nr1, nr2=nr2)
+            else:
+                M_sym = abcd.mirror_trans(-Rc, nr1=nr2, nr2=nr1)
 
         key = (from_node, to_node, direction)
         # For mirrors the symbol nr can change when connected up to spaces

@@ -446,7 +446,7 @@ def map_coupling_matrix_riemann(complex_t[:,::1] Y, double dx, double dy, comple
                     b = Um[m, l] * Um_[mm, l]
                     sum += a * b * Y[k, l]
 
-            K[i, j] += sum * D
+            K[i, j] = K[i, j]  + sum * D
 
     return np.asarray(K)
 

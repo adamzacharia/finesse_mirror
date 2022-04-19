@@ -18,6 +18,7 @@ cdef class Map:
         np.ndarray amplitude # 0 - 1
 
     cdef:
+        object put_focal_length
         object _opd_function
         object _amplitude_function
         bint is_focusing_element

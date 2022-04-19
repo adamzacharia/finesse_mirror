@@ -7,11 +7,7 @@ cimport numpy as np
 
 from ...env import warn
 
-
-cdef extern from "complex.h" nogil:
-    double carg(double complex z)
-    double complex cexp(double complex z)
-
+from finesse.cymath.complex cimport carg, cexp
 from scipy.linalg.cython_blas cimport zscal, zgemm
 
 from libc.stdlib cimport free, malloc, calloc

@@ -2,19 +2,16 @@
 
 channels:
   - conda-forge
-  - msys2  # Only needed for m2w64-suitesparse.
 dependencies:
   ## System dependencies.
   - m2-base  # Unix command line tools.
   - m2w64-make
-  - m2w64-gcc
-  - m2w64-suitesparse
   - libpython
   - pip
   ## Python dependencies.
   # Build dependencies. Keep these up-to-date with the build-system requires section in
   # `pyproject.toml`.
-  - setuptools < 59.2.0
+  - setuptools
   - wheel
   - setuptools_scm >= 6.2
   - cython
@@ -24,6 +21,7 @@ dependencies:
   - h5py >= 3.0
   # Runtime dependencies. Keep these up-to-date with the install_requires section in
   # `setup.cfg`.
+  - suitesparse
   - matplotlib >= 3.5
   - networkx >= 2.4
   - sly >= 0.4

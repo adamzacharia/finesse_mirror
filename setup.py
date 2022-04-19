@@ -81,20 +81,55 @@ def make_extension(relpath, **kwargs):
     # Include the src/finesse and NumPy header file directories
     include_dirs.extend([str(here / finesse_dir), np.get_include()])
 
-    # Now ensure suitesparse headers get included
-    USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
-    if os.path.exists(USR_SUITESPARSE_PATH):
-        include_dirs.append(USR_SUITESPARSE_PATH)
+    if SYS_NAME == "Windows":
+        # switch off complex.h usage so we can use msvc's nonsensical complex
+        # number implementation
+        define_macros = ext_args.get("define_macros")
+        define_macros.append(("CYTHON_CCOMPLEX", 0))
 
-    # Grab the paths to suitesparse from conda if using this
-    conda_include, conda_lib = get_conda_paths()
-    if conda_include is not None:
-        CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
-        if os.path.exists(CONDA_SUITESPARSE_PATH):
-            include_dirs.append(CONDA_SUITESPARSE_PATH)
+        # Try and get suitesparse from conda
+        conda_include, conda_lib = get_conda_paths()
 
-        include_dirs.append(conda_include)
-        ext_args.get("library_dirs").append(conda_lib)
+        if conda_include is not None:
+            CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
+            if os.path.exists(CONDA_SUITESPARSE_PATH):
+                include_dirs.append(CONDA_SUITESPARSE_PATH)
+            else:
+                raise FileNotFoundError("Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`")
+            include_dirs.append(conda_include)
+            ext_args.get("library_dirs").append(conda_lib)
+        else:
+            # Can try and use a local build, this is something a user will have to 
+            # fight with themselves for now
+            raise NotImplementedError(
+                "User specificed Suitesparse installation required"
+            )
+            # suitesparse = Path("C:\\Users\\a1223695\\git\\vs-suitesparse\\src\\SuiteSparse")
+            # include_dirs.append(str(suitesparse / "SuiteSparse_config"))
+            # include_dirs.append(str(suitesparse / "KLU" / "Include"))
+            # include_dirs.append(str(suitesparse / "AMD" / "Include"))
+            # include_dirs.append(str(suitesparse / "COLAMD" / "Include"))
+            # include_dirs.append(str(suitesparse / "BTF" / "Include"))
+
+            # library_dirs = ext_args.get("library_dirs")
+            # library_dirs.append(
+            #     str(Path("C:\\Users\\a1223695\git\\vs-suitesparse\\src\\x64\\Release"))
+            # )
+    else:
+        # Now ensure suitesparse headers get included
+        USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
+        if os.path.exists(USR_SUITESPARSE_PATH):
+            include_dirs.append(USR_SUITESPARSE_PATH)
+
+        # Grab the paths to suitesparse from conda if using this
+        conda_include, conda_lib = get_conda_paths()
+        if conda_include is not None:
+            CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
+            if os.path.exists(CONDA_SUITESPARSE_PATH):
+                include_dirs.append(CONDA_SUITESPARSE_PATH)
+
+            include_dirs.append(conda_include)
+            ext_args.get("library_dirs").append(conda_lib)
 
     # define_macros = ext_args.get("define_macros")
     # define_macros.extend(
@@ -105,17 +140,18 @@ def make_extension(relpath, **kwargs):
     # )
 
     extra_compile_args = ext_args.get("extra_compile_args")
-    extra_compile_args.extend(
-        [
-            "-O3",
-            # Inlined cpdef functions in finesse.cymath extensions complain
-            # about not being used (they are used outside of these extensions)
-            # so we suppress these warnings for the moment
-            "-Wno-unused-function",
-            "-Wno-unused-variable",
-            # "-DCYTHON_WITHOUT_ASSERTIONS",
-        ]
-    )
+    if SYS_NAME != "Windows":
+        extra_compile_args.extend(
+            [
+                "-O3",
+                # Inlined cpdef functions in finesse.cymath extensions complain
+                # about not being used (they are used outside of these extensions)
+                # so we suppress these warnings for the moment
+                "-Wno-unused-function",
+                "-Wno-unused-variable",
+                # "-DCYTHON_WITHOUT_ASSERTIONS",
+            ]
+        )
     if sys.maxsize > 2**32 and sys.platform == "win32": # 64-bit windows
         extra_compile_args.append("-DMS_WIN64")
 
@@ -147,10 +183,11 @@ def ext_modules():
             "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
             "extra_link_args": ["-liomp5"],
         }
+    elif SYS_NAME == "Windows":
+        open_mp_args = {"extra_compile_args": "/openmp"}
     else:
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
 
-    # Argument pattern for extensions using KLU
     cmatrix_args = {"libraries": "klu"}
 
     # The argument patterns that get passed to all extensions
@@ -226,11 +263,11 @@ def ext_modules():
         exts,
         # Produces HTML files showing level of CPython interaction
         # per-line of each Cython extension (.pyx) file
-        annotate=True,
+        annotate=False,
         language_level=3,
         nthreads=NUM_JOBS,
         compiler_directives=compiler_directives,
-        gdb_debug=True,
+        gdb_debug=False,
     )
 
 

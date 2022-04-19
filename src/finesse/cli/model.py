@@ -167,7 +167,7 @@ def mismatches(ctx, input_file, direction, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     try:
-        model.print_cavity_mismatches(direction=direction)
+        model.cavity_mismatches_table(direction=direction).print()
     except Exception as error:
         state.print_error(error, title="TRACE ERROR:")
 
@@ -235,7 +235,7 @@ def trace(
 
     if print_distances:
         # FIXME: print using state.
-        trace_solution.print_distances_matrix()
+        trace_solution.distances_matrix_table().print()
 
     if plot or save_figure:
         from finesse import configure

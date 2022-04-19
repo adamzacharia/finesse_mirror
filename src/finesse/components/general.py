@@ -734,6 +734,23 @@ def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
 
 @float_parameter("value", "Value", is_default=True)
 class Variable(ModelElement):
+    """A Variable is a model element which can be a symbolic expression. This can be a
+    simple constant, like the refractive index of glass, or something more complicated
+    like an full symbolic expression.
+
+    The `value` attribute contains the value of this Variable. `ref` can
+    be used to make a symbolic reference to this variables value.
+
+    Attributes
+    ----------
+    name : str
+        Name of variable
+    value
+        Symbolic or numeric value of this variable
+    ref
+        Symbolic reference to this variable value
+    """
+
     def __init__(self, name, value):
         super().__init__(name)
         self.value = value
