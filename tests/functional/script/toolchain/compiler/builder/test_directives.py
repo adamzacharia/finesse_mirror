@@ -1,5 +1,5 @@
 import pytest
-from finesse.script.exceptions import KatParsingError, KatScriptError
+from finesse.script.exceptions import KatParsingError
 from testutils.text import dedent_multiline, escape_full
 
 
@@ -150,30 +150,6 @@ def test_same_element_referencing_element(compiler, script, element_values):
     model = compiler.compile(script)
     for key, value in element_values.items():
         assert model.get(f"myelement1.{key}").eval() == value
-
-
-@pytest.mark.parametrize(
-    "script,error",
-    (
-        (
-            dedent_multiline(
-                """
-                fake_element myelement1 1
-                fake_element myelement2 myelement1
-                """
-            ),
-            (
-                "\nline 2: 'myelement1' cannot be referenced because type 'FakeElement' has no default model parameter (hint: try 'myelement1.[some parameter]')\n"
-                "   1: fake_element myelement1 1\n"
-                "-->2: fake_element myelement2 myelement1\n"
-                "                              ^^^^^^^^^^"
-            ),
-        ),
-    ),
-)
-def test_reference_to_element_without_default_model_parameter(compiler, script, error):
-    with pytest.raises(KatScriptError, match=escape_full(error)):
-        compiler.compile(script)
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,11 @@
 """Collection of Actions that deal with sensing tasks such as computing sensing
 matrices, optimising RF readouts, etc."""
 
-from finesse.solutions import BaseSolution
 from .base import Action
-from ...simulations import CarrierSignalMatrixSimulation
 from .lti import FrequencyResponse
+from ...solutions import BaseSolution
+from ...simulations import CarrierSignalMatrixSimulation
+from ...parameter import deref
 
 import numpy as np
 from tabulate import tabulate
@@ -574,7 +575,7 @@ class CheckLinearity(Action):
         err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
         readout_names = [sig.readout.name for sig in err_sigs]
-        lock_dof_names = [lck.feedback.parameter.component.name for lck in locks]
+        lock_dof_names = [deref(lck.feedback).component.name for lck in locks]
 
         sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
         gain_matrix = np.zeros((N, N))
@@ -616,11 +617,11 @@ class CheckLinearity(Action):
                 rel_dof_list = dof_list - initial_param
                 sol.results[i, j, 0] = rel_dof_list
                 for idx, dof_val in enumerate(dof_list):
-                    locks[j].feedback.parameter.value = dof_val
+                    deref(locks[j].feedback).value = dof_val
                     state.sim.run_carrier()
                     new_error = dws[i].get_output() - locks[i].offset
                     sol.results[i, j, 1, idx] = new_error
-                locks[j].feedback.parameter.value = initial_param
+                deref(locks[j].feedback).value = initial_param
 
         if self.plot_results:
             import matplotlib.pyplot as plt
@@ -656,7 +657,7 @@ class CheckLinearity(Action):
         if len(self.locks) == 0:
             # If none given lock everything
             for lock in model.locks:
-                memo["changing_parameters"].append(lock.feedback.parameter.full_name)
+                memo["changing_parameters"].append(deref(lock.feedback).full_name)
                 rd_name = lock.error_signal.name
                 if "_DC" not in rd_name:
                     memo["changing_parameters"].append(

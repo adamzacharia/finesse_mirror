@@ -949,3 +949,16 @@ def info_parameter(name, description, units=None):
         return cls
 
     return func
+
+
+def deref(parameter):
+    """Get the :class:`.Parameter` from a :class:`.ParameterRef` or :class:`.Parameter`
+    (no-op).
+
+    This is useful in actions which require a parameter but may be passed either a
+    parameter or parameter reference.
+    """
+    if isinstance(parameter, ParameterRef):
+        parameter = parameter.parameter
+
+    return parameter
