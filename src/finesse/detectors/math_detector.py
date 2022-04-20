@@ -35,6 +35,14 @@ class MathDetectorWorkspace(DetectorWorkspace):
 class MathDetector(Detector):
     """A detector that performs some math operation and outputs the result.
 
+    Parameters
+    ----------
+    name : str
+        Name of detector
+
+    expression : Symbol
+        Symbolic expression to evaluate as the detectors output
+
     Examples
     --------
     KatScript example:
