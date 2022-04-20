@@ -192,7 +192,6 @@ functions. The number matching regular expression is particularly huge; see
 
 .. productionlist:: kat-grammar
     NAME: [a-zA-Z_][a-zA-Z0-9_.]*
-    REFERENCE: &[a-zA-Z_][a-zA-Z0-9_.]*
     NUMBER: (see text)
     STRING: '[^\n'\\]*(?:\\.[^\n'\\]*)*'|"[^\n"\\]*(?:\\.[^\n"\\]*)*"
     BOOLEAN: true|True|false|False
@@ -382,7 +381,7 @@ the ``ROOT`` node, which represents the model:
     # Filled tree for a model containing a simple reference.
     plot_and_show(
         """
-        l l1 P=(1/2)*&l2.P
+        l l1 P=(1/2)*l2.P
         l l2 P=1
         """,
         resolve=False,
@@ -395,8 +394,7 @@ The resolver takes the graph and draws edges between dependencies created by ref
 i.e. arguments containing tokens of type :token:`~kat-grammar:NAME` or
 :token:`~kat-grammar:REFERENCE`. It also performs some sanity checks on the graph, such
 as to check for invalid components, duplicate commands, and cycles between references
-(i.e. that which would be created by e.g. ``m m1 R=&m2.R T=0`` and ``m m2 R=&m1.R
-T=0``).
+(i.e. that which would be created by e.g. ``m m1 R=m2.R T=0`` and ``m m2 R=m1.R T=0``).
 
 After resolving, the graph looks something like this:
 
@@ -405,15 +403,15 @@ After resolving, the graph looks something like this:
     # Resolved graph for a model containing a simple reference.
     plot_and_show(
         """
-        l l1 P=(1/2)*&l2.P
+        l l1 P=(1/2)*l2.P
         l l2 P=1
         """,
         resolve=True,
         build=False,
     )
 
-Note that the `&l2.P` node is now connected to ``l2`` by a ``DEPENDENCY`` edge. The
-``&l2.P`` node is the first statement (``l l1 P=0.5*&l2.P``)'s first argument (``P``)'s
+Note that the `l2.P` node is now connected to ``l2`` by a ``DEPENDENCY`` edge. The
+``l2.P`` node is the first statement (``l l1 P=0.5*l2.P``)'s first argument (``P``)'s
 second argument. As a reference, this parameter depends on ``l2`` existing by the time
 it is being compiled, so an edge is drawn to the target to represen this dependency. We
 don't draw an edge to the target parameter node (``P``) itself because the target
@@ -424,7 +422,7 @@ to that in the `build` step).
 The resolver also figures out the correct order in which the elements must be built
 given the dependencies created by references. If you look closely at the ``ARGUMENT``
 edges from the root node, you will see that the ``order`` attribute has changed since
-the filling step. This is because ``l1`` depends on ``l2`` (via its ``P=0.5*&l2.P``
+the filling step. This is because ``l1`` depends on ``l2`` (via its ``P=0.5*l2.P``
 argument) even though ``l1`` was defined earlier in the script.
 
 .. rubric:: Building
@@ -442,10 +440,10 @@ the graph, i.e. one without nested references. Such expressions are evaluated at
 time, and only the resulting value is passed to the Python object or function. Compound
 expressions containing references have only the closed sub-branches eagerly evaluated.
 As an example, take the graph shown in the previous section. The expression for the
-``P`` parameter, ``(1/2)*&l2.P``, contains two top level clauses: ``(1/2)`` and
-``&l2.P``. The latter is a reference and must be left unevaluated at parse time, but the
-former can be evaluated immediately. The builder therefore converts this expression to
-``0.5*&l2.P`` before it gets passed to :meth:`.Laser.__init__`.
+``P`` parameter, ``(1/2)*l2.P``, contains two top level clauses: ``(1/2)`` and ``l2.P``.
+The latter is a reference and must be left unevaluated at parse time, but the former can
+be evaluated immediately. The builder therefore converts this expression to ``0.5*l2.P``
+before it gets passed to :meth:`.Laser.__init__`.
 
 The final step in building is handling `self-references`, which are parameters that
 reference another parameter in the same component. Such references create cycles in the
@@ -477,7 +475,7 @@ to the user.
     compiler = KatCompiler()
     model = compiler.compile(
         """
-        l l1 P=(1/2)*&l2.P
+        l l1 P=(1/2)*l2.P
         l l2 P=1
         """
     )

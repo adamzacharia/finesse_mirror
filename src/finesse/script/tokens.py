@@ -27,8 +27,7 @@ NEWLINE = r"\r?\n+"
 COMMENT = r"#[^\r\n]*"
 NONE = group(r"None", r"none")
 BOOLEAN = group(r"True", r"true", r"False", r"false")
-REFERENCE = r"&[a-zA-Z_][a-zA-Z0-9_.]*"  # Reference to element name or property.
-NAME = r"[a-zA-Z_][a-zA-Z0-9_.]*"  # Element name or property.
+NAME = r"&?[a-zA-Z_][a-zA-Z0-9_.]*"  # Element name or property.
 
 # Most of these are based on those in the Python `tokenize` module.
 _INTEGER_NUMBER = r"(?:0(?:_?0)*|[1-9](?:_?[0-9])*)"

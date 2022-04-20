@@ -75,7 +75,7 @@ same as that used in :ref:`example10`.
     space s1 l1.p1 bs1.p1 L={s1}
     beamsplitter bs1 R=1 T=0 alpha={alpha} xbeta={xbeta}
     space s2 bs1.p2 bs2.p1 L={s2}
-    beamsplitter bs2 R=1 T=0 alpha=&bs1.alpha xbeta=&bs1.xbeta
+    beamsplitter bs2 R=1 T=0 alpha=bs1.alpha xbeta=bs1.xbeta
     space s3 bs2.p2 n1.p1 L={s3}
 
     # use photodiode to measure integrated power

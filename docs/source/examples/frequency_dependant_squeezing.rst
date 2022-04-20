@@ -46,15 +46,15 @@ model that is similar to Cosmic Explorer, a proposed 40km long detector.
     # X-arm
     # ------------------------------------------------------------------------------
     s lx BS.p3 ITMX.p1 L=0
-    m ITMX T=&ITM_T L=0u phi=0
-    s LX ITMX.p2 ETMX.p1 L=&L_ARM
+    m ITMX T=ITM_T L=0u phi=0
+    s LX ITMX.p2 ETMX.p1 L=L_ARM
     m ETMX T=5u L=40u phi=0
     # ------------------------------------------------------------------------------
     # Y-arm
     # ------------------------------------------------------------------------------
     s ly BS.p2 ITMY.p1 L=0
-    m ITMY T=&ITM_T L=0u phi=90
-    s LY ITMY.p2 ETMY.p1 L=&L_ARM
+    m ITMY T=ITM_T L=0u phi=90
+    s LY ITMY.p2 ETMY.p1 L=L_ARM
     m ETMY T=5u L=40u phi=90
     # Signal recycling cavity
     s SRC BS.p4 SRM.p1 L=20

@@ -110,8 +110,8 @@ The system can be modelled in |Finesse| using the following code,
         laser laser P=1.0 f=0 phase=0
 
         # Mirrors
-        mirror M1 R=1-&M1.T T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
-        mirror M2 R=1-&M1.T T=&M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
+        mirror M1 R=1-M1.T T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
+        mirror M2 R=1-M1.T T=M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
 
         # Spaces
         space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1

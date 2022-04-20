@@ -24,7 +24,7 @@ def test_expression_references__unsimplified(model, spec):
     # Get the dump for the last variable.
     dump = list(adapter.getter(adapter, model))[2]
     script = unparse(dump)
-    assert script == "variable c value=((((&a/&b)+(&a*&b))+2)-&b)"
+    assert script == "variable c value=((((a/b)+(a*b))+2)-b)"
 
 
 def test_expression_references__simplified(model, spec):
@@ -54,4 +54,4 @@ def test_expression_references__simplified(model, spec):
     # Get the dump for the last variable.
     dump = list(adapter.getter(adapter, model))[2]
     script = unparse(dump)
-    assert script == "variable c value=(((((&b**-1)*&a)+(-1*&b))+2)+(&a*&b))"
+    assert script == "variable c value=(((((b**-1)*a)+(-1*b))+2)+(a*b))"

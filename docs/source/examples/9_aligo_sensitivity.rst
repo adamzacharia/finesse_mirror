@@ -55,27 +55,27 @@ The |Finesse| model
         ###########################################################################
         ###   X arm
         ###########################################################################
-        s lx bs.p3 itmx.p1 L=&lmichx
-        m itmx T=&itmT L=37.5u phi=90
-        s LX itmx.p2 etmx.p1 L=&Larm
+        s lx bs.p3 itmx.p1 L=lmichx
+        m itmx T=itmT L=37.5u phi=90
+        s LX itmx.p2 etmx.p1 L=Larm
         m etmx T=5u L=37.5u phi=89.999875
 
-        pendulum itmx_sus itmx.mech mass=&Mtm fz=1 Qz=1M
-        pendulum etmx_sus etmx.mech mass=&Mtm fz=1 Qz=1M
+        pendulum itmx_sus itmx.mech mass=Mtm fz=1 Qz=1M
+        pendulum etmx_sus etmx.mech mass=Mtm fz=1 Qz=1M
 
         ###########################################################################
         ###   Y arm
         ###########################################################################
-        s ly bs.p2 itmy.p1 L=&lmichy
-        m itmy T=&itmT L=37.5u phi=0
-        s LY itmy.p2 etmy.p1 L=&Larm
+        s ly bs.p2 itmy.p1 L=lmichy
+        m itmy T=itmT L=37.5u phi=0
+        s LY itmy.p2 etmy.p1 L=Larm
         m etmy T=5u L=37.5u phi=0.000125
 
-        pendulum itmy_sus itmy.mech mass=&Mtm fz=1 Qz=1M
-        pendulum etmy_sus etmy.mech mass=&Mtm fz=1 Qz=1M
+        pendulum itmy_sus itmy.mech mass=Mtm fz=1 Qz=1M
+        pendulum etmy_sus etmy.mech mass=Mtm fz=1 Qz=1M
 
         ###########################################################################
-        ###   Output & squeezing
+        ###   Output and squeezing
         ###########################################################################
         s src bs.p4 srm.p1 L=50.525
         m srm T=0.2 L=37.5u phi=-90
@@ -97,7 +97,7 @@ The |Finesse| model
         # We could also display the quantum noise and the signal
         # separately by uncommenting these two lines.
         # qnoised noise srm.p2.o
-        # pd1 signal srm.p2.o f=&fsig
+        # pd1 signal srm.p2.o f=fsig
 
         xaxis(darmx.f, log, 5, 5k, 100)
         """

@@ -798,12 +798,11 @@ class KatParser:
 
         self.reset(pos)
 
-        # expr4 -> NAME / REFERENCE
-        for token_type in ("NAME", "REFERENCE"):
-            if (TOKEN := self.expect_token(token_type)) is not None:
-                return TOKEN
+        # expr4 -> NAME
+        if (TOKEN := self.expect_token("NAME")) is not None:
+            return TOKEN
 
-            self.reset(pos)
+        self.reset(pos)
 
         if (error := self.expect_production("invalid_expr4", multiline)) is not None:
             raise error
@@ -897,8 +896,8 @@ class KatParser:
 
         self.reset(pos)
 
-        # array_value -> NONE / NUMBER / NAME / BOOLEAN / REFERENCE / STRING
-        for token_type in ("NONE", "NUMBER", "NAME", "BOOLEAN", "REFERENCE", "STRING"):
+        # array_value -> NONE / NUMBER / NAME / BOOLEAN / STRING
+        for token_type in ("NONE", "NUMBER", "NAME", "BOOLEAN", "STRING"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
 
