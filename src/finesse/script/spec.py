@@ -326,6 +326,7 @@ class KatSpec(metaclass=Singleton):
         *detectors.bpdetector.BP_KEYWORDS.keys(),
         # Cavity properties (see :class:`.CavityProperty`).
         *detectors.cavity_detector.CP_KEYWORDS.keys(),
+        "both",
     }
     constants = symbols.CONSTANTS
     unary_operators = {
