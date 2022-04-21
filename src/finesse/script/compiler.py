@@ -97,7 +97,6 @@ class KatCompiler:
         self.graph = None
         self.build_graph = None
         self._parser = None
-        self._parameter_dependencies = None
         self._build_order = None
         self._element_script_order = None
 
@@ -162,7 +161,6 @@ class KatCompiler:
         self._parser = KatParser()
         self.graph = KatGraph()
         self.build_graph = None
-        self._parameter_dependencies = []
         self._element_script_order = {}
 
         try:
@@ -222,9 +220,8 @@ class KatCompiler:
         return ChainMap(self._directive_functions, self._expression_functions)
 
     def _fill(self, value, path, **attributes):
-        attributes = merge_attributes(
-            attributes, self._item_node_attributes(value, path)
-        )
+        new_attributes = self._item_node_attributes(value, path)
+        attributes = merge_attributes(attributes, new_attributes)
         self.graph.add_node(path, **attributes)
 
         if hasattr(value, "arguments"):
@@ -242,7 +239,8 @@ class KatCompiler:
     def _item_node_attributes(self, item, path):
         """Get the attributes for `item` to be added to the corresponding node."""
         raise NotImplementedError(
-            f"don't know how to handle an item with type '{item.__class__.__name__}'"
+            f"don't know how to handle an item with type "
+            f"{repr(item.__class__.__name__)}"
         )
 
     @_item_node_attributes.register(KatScript)
@@ -253,22 +251,12 @@ class KatCompiler:
     def _(self, token, path):
         attributes = {"token": token}
         if token.type == "NAME":
-            # This could be a keyword, constant or parameter reference.
-            name = token.value
-
-            if name in self.spec.keywords:
-                token_type = KatNodeType.KEYWORD
-            elif name in self.spec.constants:
-                token_type = KatNodeType.CONSTANT
-            else:
-                # Assume this is a parameter reference like `l1.P`.
-                self._parameter_dependencies.append(path)
-                token_type = KatNodeType.REFERENCE
+            # This is a reference, keyword, or constant. The exact type will get
+            # resolved later in :meth:`.KatCompiler._resolve`.
+            attributes["type"] = KatNodeType.REFERENCE
         else:
-            # This is some other token like a number or string.
-            token_type = KatNodeType.VALUE
-
-        attributes["type"] = token_type
+            # This is a number or string.
+            attributes["type"] = KatNodeType.VALUE
 
         return attributes
 
@@ -284,11 +272,11 @@ class KatCompiler:
         element_type = directive_token.value
         if element_type not in self.spec.elements:
             if element_type in self.spec.commands or element_type in self.spec.analyses:
-                # Syntax error was on an command or analysis definition.
+                # Syntax error was on a command or analysis definition.
                 raise KatIncorrectFormError(directive_token, self.script, self.spec)
             else:
                 raise KatSyntaxError(
-                    f"unknown element '{directive_token.raw_value}'",
+                    f"unknown element {repr(directive_token.raw_value)}",
                     self.script,
                     directive_token,
                 )
@@ -304,7 +292,7 @@ class KatCompiler:
         directive_token = function.directive
         if directive_token.value not in self._available_functions:
             raise KatSyntaxError(
-                f"unknown function '{directive_token.raw_value}'",
+                f"unknown function {repr(directive_token.raw_value)}",
                 self.script,
                 directive_token,
             )
@@ -326,7 +314,7 @@ class KatCompiler:
         operator_token = expression.operator
         if operator_token.value not in self.spec.binary_operators:
             raise KatSyntaxError(
-                f"unknown expression operator '{operator_token.raw_value}'",
+                f"unknown expression operator {repr(operator_token.raw_value)}",
                 self.script,
                 expression.operator,
             )
@@ -344,7 +332,7 @@ class KatCompiler:
         """Resolve references and perform sanity checks on the graph.
 
         Dependencies due to parameters (e.g. `m1.p1.o`) and parameter references (e.g.
-        `&l1.P`) are created by drawing edges to the relevant nodes, transforming the
+        `l1.P`) are created by drawing edges to the relevant nodes, transforming the
         parse tree into a graph.
 
         This additionally checks that:
@@ -380,7 +368,7 @@ class KatCompiler:
                     if name in self.spec.constants:
                         # Disallow.
                         raise KatScriptError(
-                            f"constant '{name}' cannot be used as an element name",
+                            f"constant {repr(name)} cannot be used as an element name",
                             self.script,
                             [[name_token]],
                         )
@@ -412,7 +400,7 @@ class KatCompiler:
                 )
                 if dupekvs:
                     keys, dupetokens = zip(*dupekvs)
-                    keylist = option_list([f"'{key}'" for key in keys], final_sep="and")
+                    keylist = option_list([repr(key) for key in keys], final_sep="and")
                     msg = ngettext(
                         len(keys),
                         f"duplicate arguments with key {keylist}",
@@ -431,10 +419,24 @@ class KatCompiler:
                         add_syntax_hint=True,
                     )
 
+        # Check expressions don't contain keywords.
+        for node in self.graph.nodes_by_node_type(KatNodeType.EXPRESSION):
+            argument_data = self.graph.dependent_argument_nodes(node, data=True)
+            for argument_node, data in argument_data:
+                if data["type"] != KatNodeType.KEYWORD:
+                    continue
+
+                token = data["token"]
+                raise KatSyntaxError(
+                    f"keyword {repr(token.raw_value)} not allowed inside expression",
+                    self.script,
+                    token,
+                )
+
         for directive, nodes in singular_directives.items():
             if len(nodes) > 1:
                 raise KatScriptError(
-                    f"there can only be one '{directive}' directive",
+                    f"there can only be one {repr(directive)} directive",
                     self.script,
                     [[self.graph.nodes[node]["token"]] for node in nodes],
                 )
@@ -442,7 +444,7 @@ class KatCompiler:
         for name, nodes in elements.items():
             if len(nodes) > 1:
                 raise KatScriptError(
-                    f"multiple elements with name '{name}'",
+                    f"multiple elements with name {repr(name)}",
                     self.script,
                     [[self.graph.nodes[node]["name_token"]] for node in nodes],
                 )
@@ -455,32 +457,40 @@ class KatCompiler:
                 [[token] for token in analyses],
             )
 
-        # Create dependencies for parameters and parameter references.
-        for source_param_path in self._parameter_dependencies:
-            source_token = self.graph.nodes[source_param_path]["token"]
-
+        # Add edges to the graph connecting references to their targets. Targets with
+        # the same name as those of elements elsewhere in the script are linked. Note
+        # that this attempts to link keywords and constants to elements of the same name
+        # as well, because using keywords/constants as component names is allowed,
+        # albeit discouraged. These get converted into their intended form during the
+        # build step.
+        for source_path, source_token in self.graph.nodes_by_node_type(
+            KatNodeType.REFERENCE, data="token"
+        ):
             target = source_token.value
             # FIXME: remove once '&' is invalid syntax for references.
-            if source_token.type == "NAME" and target.startswith("&"):
+            if target.startswith("&"):
                 target = target[1:]
 
             # Targets may not exist in the current script; they may already be in the
-            # model prior to parsing.
+            # model prior to parsing. Since these by definition already exist, it's not
+            # important to add a dependency in the parse graph as it will not create a
+            # cycle.
             try:
                 target_directive_path = self.graph.param_target_element_path(
                     target, ROOT_NODE_NAME
                 )
             except ValueError:
                 LOGGER.debug(
-                    f"parameter {repr(source_token.raw_value)} targetted by "
-                    f"{repr(source_param_path)} does not exist in the script - ignoring"
+                    f"name {repr(source_token.raw_value)} targetted by "
+                    f"{repr(source_path)} does not exist as the name of an element "
+                    f"elsewhere in the script - ignoring"
                 )
                 continue
 
             # Add the dependency.
             self.graph.add_edge(
                 target_directive_path,
-                source_param_path,
+                source_path,
                 type=KatEdgeType.DEPENDENCY,
             )
 
@@ -564,15 +574,16 @@ class KatCompiler:
         """Build the branch at `node` into a model item.
 
         `kwarg_as_dict` sets whether keyword arguments should be returned as
-        :class:`.dict` instead of just values.
+        :class:`.dict` instead of just values, required for building top-level
+        directives.
         """
         data = self.graph.nodes[node]
         nodetype = data["type"]
 
         value = self._do_build(nodetype, node, data, model)
 
-        # Create a dictionary for keyword arguments, if requested.
         if kwarg_as_dict and "key_token" in data:
+            # Create a dictionary for keyword arguments to pass to adapter.
             value = {data["key_token"].value: value}
 
         LOGGER.debug(f"compiled {nodetype} {node} to {type(value)}")
@@ -596,13 +607,19 @@ class KatCompiler:
 
     @_do_build.register(KatNodeType.REFERENCE)
     def _(self, node, data, model):
+        # Reference nodes include real references, but also keywords or constants. We
+        # don't resolve keywords or constants until first checking no elements in the
+        # model share the same name. If a reference doesn't match an existing element
+        # name, but is an available keyword or constant, it is at that point resolved as
+        # such.
+
         source_directive_path = self.graph.branch_base(node, ROOT_NODE_NAME)
 
         if self.graph.has_edge(source_directive_path, node):
             # This is a reference to another parameter in the same element. Throw an
             # exception that can get caught by the argument compiler. Doing it this
-            # way ensures expressions with nested self-references (like `1-&m1.T` in
-            # `m m1 1-&m1.T 0`) get set as resolving.
+            # way ensures expressions with nested self-references (like `1-m1.T` in
+            # `m m1 1-m1.T 0`) get set as resolving.
             LOGGER.debug(f"{node} is a self-reference")
             raise KatParameterSelfReferenceException()
 
@@ -621,6 +638,14 @@ class KatCompiler:
         try:
             value = model.get(target)
         except ModelAttributeError as e:
+            # No target exists in the model. Is it actually a keyword or constant?
+            if target in self.spec.keywords:
+                self.graph.nodes[node]["type"] = KatNodeType.KEYWORD
+                return self._build(node, model, kwarg_as_dict=False)
+            elif target in self.spec.constants:
+                self.graph.nodes[node]["type"] = KatNodeType.CONSTANT
+                return self._build(node, model, kwarg_as_dict=False)
+
             raise KatParameterBuildError(e, self.script, node, self.graph) from e
 
         # Attempt to get reference to the parameter.
@@ -639,9 +664,22 @@ class KatCompiler:
     def _(self, node, data, model):
         operator = self.spec.binary_operators[data["token"].value]
         arguments = self._built_arguments(node, model)
+
         # Arguments are already in order.
         assert len(arguments) == 2
-        lhs, rhs = arguments
+
+        # Check expression doesn't contain keywords. Ideally we'd do this earlier in the
+        # parse but until this point we couldn't guarantee that the reference doesn't
+        # actually refer to an element with the same name as a keyword. Since these are
+        # resolved by this point, this check can now be made.
+        for node in arguments:
+            data = self.graph.nodes[node]
+            if data["type"] == KatNodeType.KEYWORD:
+                raise KatSyntaxError(
+                    "expressions cannot contain keywords", self.script, data["token"]
+                )
+
+        lhs, rhs = arguments.values()
         value = operator(lhs, rhs)
 
         # Eagerly evaluate the expression if its arguments don't depend on anything
@@ -652,7 +690,7 @@ class KatCompiler:
             except AttributeError:
                 pass  # Ignore if no eval method present
             LOGGER.debug(
-                f"eagerly evaluated dependencyless expression '{node}' to a "
+                f"eagerly evaluated dependencyless expression {repr(node)} to a "
                 f"{type(value)}"
             )
 
@@ -660,17 +698,17 @@ class KatCompiler:
 
     @_do_build.register(KatNodeType.GROUPED_EXPRESSION)
     def _(self, node, data, model):
-        arguments = self._built_arguments(node, model)
+        arguments = tuple(self._built_arguments(node, model).values())
         assert len(arguments) == 1
         return arguments[0]
 
     @_do_build.register(KatNodeType.ARRAY)
     def _(self, node, data, model):
-        return self._built_arguments(node, model)
+        return list(self._built_arguments(node, model).values())
 
     @_do_build.register(KatNodeType.NUMERICAL_ARRAY)
     def _(self, node, data, model):
-        return np.array(self._built_arguments(node, model))
+        return np.array(self._built_arguments(node, model).values())
 
     @_do_build.register(KatNodeType.ELEMENT)
     def _(self, node, data, model):
@@ -705,25 +743,24 @@ class KatCompiler:
             try:
                 value = operator(*args, **kwargs)
             except TypeError as e:
-                # Replace 'lambda' in the function init error with the function
-                # name.
+                # Replace 'lambda' in the function init error with the function name.
                 args = list(e.args)
                 args[0] = re.sub(
                     r"(\<lambda\>(\d+)?|\w+)\(\)",
-                    f"'{function_name}'",
+                    repr(function_name),
                     args[0],
                 )
                 raise TypeError(*args)
 
-            # Eagerly evaluate the function if its arguments don't depend on
-            # anything else.
+            # Eagerly evaluate the function if its arguments don't depend on anything
+            # else.
             if self.graph.is_independent(node):
                 try:
                     value = value.eval()
                 except AttributeError:
-                    pass  # Ignore if no eval method present
+                    pass  # Ignore if no eval method present.
                 LOGGER.debug(
-                    f"eagerly evaluated dependencyless function '{node}' to a "
+                    f"eagerly evaluated dependencyless function {repr(node)} to a "
                     f"{type(value)}"
                 )
         else:
@@ -847,10 +884,10 @@ class KatCompiler:
 
     def _built_arguments(self, node, model):
         """Get built dependent arguments of the current node."""
-        return [
-            self._build(argument_node, model)
+        return {
+            argument_node: self._build(argument_node, model)
             for argument_node in self.graph.sorted_dependent_argument_nodes(node)
-        ]
+        }
 
     def _built_directive_params(self, node, model):
         """Get built dependent arguments of the current node in Python signature form.
@@ -885,7 +922,7 @@ class KatCompiler:
         if analysis := self.spec.analyses.get(function):
             return analysis
 
-        raise KeyError(f"could not find function corresponding to '{function}'")
+        raise KeyError(f"could not find function corresponding to {repr(function)}")
 
     def _directive_adapter(self, directive):
         try:
@@ -895,7 +932,7 @@ class KatCompiler:
                 return self._function_adapter(directive)
             except KeyError:
                 raise KeyError(
-                    f"could not find directive corresponding to '{directive}'"
+                    f"could not find directive corresponding to {repr(directive)}"
                 )
 
     def _reraise_parser_error_in_spec_context(self, error):
@@ -915,7 +952,7 @@ class KatCompiler:
                 # Unrecognised directive type. Since that's the earlier error, throw
                 # that.
                 raise KatScriptError(
-                    f"unknown element or function '{error.directive.raw_value}'",
+                    f"unknown element or function {repr(error.directive.raw_value)}",
                     self.script,
                     [[error.directive]],
                 )
@@ -1004,7 +1041,7 @@ class KatDirectiveBuildError(KatDirectiveError):
     def _(self, error, directive, script, statement_node, adapter, graph, spec):
         # Replace the called Finesse Python API function, if present, with the directive
         # name. Replaces whatever appears before the first "()" in the error.
-        msg = re.sub(r".+\(\)", f"'{directive}'", str(error))
+        msg = re.sub(r".+\(\)", repr(directive), str(error))
 
         # Match specific error messages.
         if matches := re.search(r"unexpected keyword argument '(\w+)'", msg):
@@ -1036,7 +1073,7 @@ class KatDirectiveBuildError(KatDirectiveError):
                 [repr(arg) for arg in params[imissingstart:]], final_sep="and"
             )
 
-            msg = f"'{directive}' missing {description}: {missing}"
+            msg = f"{repr(directive)} missing {description}: {missing}"
 
             # Add a marker at the end of the arguments.
             item = _production(statement_node, graph)
@@ -1053,7 +1090,7 @@ class KatDirectiveBuildError(KatDirectiveError):
             arg = ngettext(nnew[0], "argument", "arguments", sub=False)
 
             msg = (
-                f"'{directive}' takes {nnew[0]} positional {arg} but {nnew[1]} "
+                f"{repr(directive)} takes {nnew[0]} positional {arg} but {nnew[1]} "
                 f"were given"
             )
 
@@ -1072,7 +1109,7 @@ class KatDirectiveBuildError(KatDirectiveError):
             nmax = nnew[1]
 
             msg = (
-                f"'{directive}' takes from {nnew[0]} to {nnew[1]} positional "
+                f"{repr(directive)} takes from {nnew[0]} to {nnew[1]} positional "
                 f"arguments but {nnew[2]} were given"
             )
 
@@ -1113,8 +1150,8 @@ class KatDirectiveBuildError(KatDirectiveError):
         gotstr = spec.type_descriptor(type(error.value), type(error.value).__name__)
 
         msg = (
-            f"invalid type for '{directive}' argument '{error.param}': expected "
-            f"{allowedstr}, got {gotstr}"
+            f"invalid type for {repr(directive)} argument {repr(error.param)}: "
+            f"expected {allowedstr}, got {gotstr}"
         )
 
         return msg, error_items, True
@@ -1141,8 +1178,8 @@ class KatDirectiveBuildError(KatDirectiveError):
                 else:
                     # Something went wrong...
                     raise RuntimeError(
-                        f"'{directive}' build signalled an error with argument "
-                        f"'{param}' but no matching argument of graph node "
+                        f"{repr(directive)} build signalled an error with argument "
+                        f"{repr(param)} but no matching argument of graph node "
                         f"{statement_node} was found"
                     )
 
@@ -1166,8 +1203,8 @@ class KatDirectiveBuildError(KatDirectiveError):
 
         problem = ngettext(
             len(error.params),
-            f"invalid value for '{directive}' argument",
-            f"invalid values for '{directive}' arguments",
+            f"invalid value for {repr(directive)} argument",
+            f"invalid values for {repr(directive)} arguments",
             sub=False,
         )
 
