@@ -1,3 +1,9 @@
+"""Keyword filling tests.
+
+NOTE: keywords get filled with type REFERENCE and are only resolved to :class:`str` in
+the build step.
+"""
+
 import pytest
 from testutils.text import dedent_multiline
 
@@ -51,25 +57,25 @@ def spec(spec, set_spec_constructs, fake_element_adapter_factory, fake_element_c
                         id 2
                         label "kat.0.0"
                         token "'E'"
-                        type "KEYWORD"
+                        type "REFERENCE"
                     ]
                     node [
                         id 3
                         label "kat.0.1"
                         token "'F'"
-                        type "KEYWORD"
+                        type "REFERENCE"
                     ]
                     node [
                         id 4
                         label "kat.0.2"
                         token "'G'"
-                        type "KEYWORD"
+                        type "REFERENCE"
                     ]
                     node [
                         id 5
                         label "kat.0.3"
                         token "'H'"
-                        type "KEYWORD"
+                        type "REFERENCE"
                     ]
                     edge [
                         source 1

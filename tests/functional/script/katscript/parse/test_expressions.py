@@ -29,8 +29,8 @@ ALLOWED_EXPRESSION_ERRORS = [
 ]
 
 
-# Only use positive complex numbers for parser tests because the parameter used in the tests (a q
-# parameter) doesn't allow negative numbers.
+# Only use positive complex numbers for parser tests because the parameter used in the
+# tests (a q parameter) doesn't allow negative numbers.
 EAGER_EXPRESSIONS_COMPLEX = (
     (script, expected)
     for script, expected in _EAGER_EXPRESSIONS_COMPLEX
@@ -61,7 +61,7 @@ def test_expressions_eager_complex(expression, expected):
 def test_expressions_lazy(expression, expected):
     """Expressions that should be lazily evaluated."""
     model = parse(f"var myvar {expression}")
-    assert model.myvar.value.value == expected
+    assert model.myvar.value.eval() == expected.eval()
 
 
 @pytest.mark.parametrize(

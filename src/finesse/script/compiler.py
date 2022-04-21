@@ -708,7 +708,7 @@ class KatCompiler:
 
     @_do_build.register(KatNodeType.NUMERICAL_ARRAY)
     def _(self, node, data, model):
-        return np.array(self._built_arguments(node, model).values())
+        return np.array(list(self._built_arguments(node, model).values()))
 
     @_do_build.register(KatNodeType.ELEMENT)
     def _(self, node, data, model):

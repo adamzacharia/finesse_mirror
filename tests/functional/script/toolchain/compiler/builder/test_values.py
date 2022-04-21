@@ -11,6 +11,7 @@ import numpy as np
 from finesse.parameter import float_parameter
 from finesse.symbols import Constant
 from testutils.text import dedent_multiline
+from testutils.values import recursive_eval
 
 
 # Override default element to take one model parameter argument.
@@ -78,7 +79,8 @@ def test_eager_numerical_array(compiler, expression, expected):
     # NOTE: this uses a fake element with no model parameters because model parameters
     # don't support ndarray values.
     model = compiler.compile(f"fake_element_noparam myel1 {expression}")
-    np.testing.assert_array_equal(model.myel1.a, expected)
+    actual = recursive_eval(model.myel1.a)
+    np.testing.assert_array_equal(actual, expected)
 
 
 def test_lazy_numerical_array(compiler, finesse_binop_mul):

@@ -1,3 +1,9 @@
+"""Constant filling tests.
+
+NOTE: constants get filled with type REFERENCE and are only resolved to
+:class:`.Constant` in the build step.
+"""
+
 import pytest
 from testutils.text import dedent_multiline
 
@@ -51,25 +57,25 @@ def spec(spec, set_spec_constructs, fake_element_adapter_factory, fake_element_c
                         id 2
                         label "kat.0.0"
                         token "'A'"
-                        type "CONSTANT"
+                        type "REFERENCE"
                     ]
                     node [
                         id 3
                         label "kat.0.1"
                         token "'B'"
-                        type "CONSTANT"
+                        type "REFERENCE"
                     ]
                     node [
                         id 4
                         label "kat.0.2"
                         token "'C'"
-                        type "CONSTANT"
+                        type "REFERENCE"
                     ]
                     node [
                         id 5
                         label "kat.0.3"
                         token "'D'"
-                        type "CONSTANT"
+                        type "REFERENCE"
                     ]
                     edge [
                         source 1
