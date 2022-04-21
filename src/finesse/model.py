@@ -1680,6 +1680,12 @@ class Model(Freezable):
             The object(s) to add to the model.
         unremovable : bool, optional
             When True, this object will not be able to be removed from this model
+
+        Returns
+        -------
+        element : ModelElement
+            The object that was added
+
         Raises
         ------
         Exception
@@ -1884,6 +1890,7 @@ class Model(Freezable):
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
         self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
+        return obj
 
     @locked_when_built
     def __add_node_to_graph(self, node, owner):
