@@ -161,7 +161,8 @@ class RunLocks(Action):
         # initialize the solution
         sol = RunLocksSolution(self.name)
         sol.iters = -1
-        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
+        sol.error_signals = np.zeros((len(locks), self.max_iterations + 1))
+        sol.control_signals = np.zeros((len(locks), self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
         sol.feedback_names = tuple(lock.feedback.full_name for lock in locks)
 
@@ -216,7 +217,7 @@ class RunLocks(Action):
                 for i in range(len(locks)):
                     # read the error
                     err = dws[i].get_output() - locks[i].offset
-                    sol.results[i, 0, sol.iters] = err
+                    sol.error_signals[i, sol.iters] = err
 
                     # recompute if the error is too large
                     acc = locks[i].accuracy
@@ -226,7 +227,7 @@ class RunLocks(Action):
                         locks[i].feedback.value += feedback
 
                         # store it
-                        sol.results[i, 1, sol.iters] = feedback
+                        sol.control_signals[i, sol.iters] = feedback
 
                         # and go again
                         recompute = True
@@ -340,12 +341,12 @@ class RunLocks(Action):
                 # for each lock
                 for i in range(N):
                     # store the error
-                    sol.results[i, 0, sol.iters] = err_vect[i]
+                    sol.error_signals[i, sol.iters] = err_vect[i]
 
                     # if any error is too high, we need to recompute
                     if any(np.greater(abs(err_vect), acc_vect)):
                         # store the feedback increment
-                        sol.results[i, 1, sol.iters] = feedback_vect[i]
+                        sol.control_signals[i, sol.iters] = feedback_vect[i]
 
                         # adjust the feedback
                         locks[i].feedback.value += feedback_vect[i]
