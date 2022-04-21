@@ -12,6 +12,7 @@ from .random import (
     PrintModel,
     PrintModelAttr,
     StoreModelAttr,
+    Execute,
 )
 from .debug import Debug
 from .lti import FrequencyResponse
@@ -71,4 +72,5 @@ __all__ = (
     "PseudoLockCavity",
     "PseudoLockDRFPMI",
     "Optimize",
+    "Execute",
 )

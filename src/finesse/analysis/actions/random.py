@@ -121,7 +121,7 @@ class Change(Action):
                 p.value = val
 
 
-class Exec(Action):
+class Execute(Action):
     """An action that will execute the function passed to it when it is run.
 
     Parameters
@@ -135,9 +135,24 @@ class Exec(Action):
         A list of parameters that will be changed by do_fn, if any.
     name : str
         The name to give this action.
+
+    Examples
+    --------
+    A simple function to execute might use a pattern such as this, which generates
+    a Solution that is returned back to the user.
+
+    >>> from finesse.solutions import SimpleSolution
+    >>> def my_action(state, name):
+    ...     sol = SimpleSolution(name)
+    ...     return sol
+
+    The :class:`SimpleSolution` object is just an object you can store anything you
+    want in. You can extract any state information about the simulation or model and
+    store it here. This allows you to probe and store details that might not be
+    available as a detector, for example.
     """
 
-    def __init__(self, do_fn, parameters=None, name="exec"):
+    def __init__(self, do_fn, parameters=None, name="execute"):
         super().__init__(name)
         self.do_fn = do_fn
         self.parameters = parameters
