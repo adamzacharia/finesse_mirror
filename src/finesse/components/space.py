@@ -67,6 +67,9 @@ class Space(Connector):
 
     nr : float, optional
         Index of refraction of newly created :class:`.Space` instance; defaults to 1.0.
+
+    user_gouy_x, user_gouy_y : float, optional
+        User-defined gouy phase to override the calculated value.
     """
 
     def __init__(
