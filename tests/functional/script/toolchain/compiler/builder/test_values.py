@@ -1,9 +1,10 @@
 """Kat compiler toolchain value tests.
 
-Note: it is preferable to test compiled kat script values in the `katparser` testing module since
-this tests the end-user language constructs directly. In some cases it's however not easy to test a
-particular aspect with the available kat script elements, commands, etc. and instead custom
-constructs are required; in such cases the tests should go here.
+Note: it is preferable to test compiled KatScript values in the `katparser` testing
+module since this tests the end-user language constructs directly. In some cases it's
+however not easy to test a particular aspect with the available KatScript elements,
+commands, etc. and instead custom constructs are required; in such cases the tests
+should go here.
 """
 
 import pytest
