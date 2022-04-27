@@ -16,13 +16,42 @@ LOGGER = logging.getLogger(__name__)
 
 
 class RunLocksSolution(BaseSolution):
+    """Solution from applying the :class:`RunLocks` action.
+
+    Attributes
+    ----------
+    iters : int
+        Number of steps lock has required
+
+    max_iterations : int
+        Maximum number of iterations this lock can do
+
+    error_signals : array_like
+        error signals during locking steps, shape [num_locks, max_iterations]
+
+    control_signals : array_like
+        Control signals during locking steps, shape [num_locks, max_iterations]
+
+    lock_names : tuple[str]
+        Names of locks being controlled, shape [num_locks]
+
+    feedback_names : tuple[str]
+        Names of feedback for each lock, shape [num_locks]
+
+    final : arrary_like
+        Final control signals, shape [num_locks]
+    """
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.iters = 0
-        self.results = None
+        self.error_signals = None
+        self.control_signals = None
         self.lock_names = ()
         self.feedback_names = ()
         self.final = None
+        self.max_iterations = 0
+        self.num_locks = 0
 
 
 class RunLocks(Action):
@@ -85,6 +114,9 @@ class RunLocks(Action):
         iterations are reached. Recommended to be false
         unless repeatedly testing locking.
 
+    each_step : :class:`Action`
+        Action to apply on each step of the lock
+
     name : str
         Name of the action.
     """
@@ -103,6 +135,7 @@ class RunLocks(Action):
         d_dof_gain=1e-9,
         exception_on_fail=True,
         no_warning=False,
+        each_step=None,
         # progress_bar=True,
         name="run locks",
     ):
@@ -119,6 +152,7 @@ class RunLocks(Action):
         self.d_dof_gain = d_dof_gain
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
+        self.each_step = each_step
         # self.progress_bar = progress_bar
 
     def _do(self, state):
@@ -160,6 +194,8 @@ class RunLocks(Action):
 
         # initialize the solution
         sol = RunLocksSolution(self.name)
+        sol.max_iterations = self.max_iterations
+        sol.num_locks = len(locks)
         sol.iters = -1
         sol.error_signals = np.zeros((len(locks), self.max_iterations + 1))
         sol.control_signals = np.zeros((len(locks), self.max_iterations + 1))
@@ -414,6 +450,9 @@ class RunLocks(Action):
                 memo["changing_parameters"].append(
                     lock.error_signal.readout.name + ".phase"
                 )
+
+        if self.each_step:
+            self.each_step._requests(model, memo)
 
 
 class DragLocks(Action):
