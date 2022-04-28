@@ -789,12 +789,13 @@ class KatUnbuilder:
         if self.ref_graph and ref_node:
             data = self.ref_graph.nodes[ref_node]
 
-            # The originally parsed string.
-            ref_value = data["token"].raw_value
+            # The originally parsed token and string.
+            ref_token = _first_instruction_token(data)
+            ref_value = ref_token.raw_value
 
-            if ensure_value == data["token"].value:  # NOT raw value!
+            if ensure_value == ref_token.value:  # NOT raw value!
                 self._debug(f"value ({repr(ref_value)}) unchanged")
-                return self._reuse_token(data["token"])
+                return self._reuse_token(ref_token)
             else:
                 self._debug(
                     f"value changed from {repr(ref_value)} to {repr(ensure_value)})"
