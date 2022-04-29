@@ -454,11 +454,11 @@ file:
 
     free_mass m1_sus m1.mech 0.5e-3
 
-    ad upper_left s1.p1.o &fsig.f
-    ad lower_left s1.p1.o -&fsig.f
+    ad upper_left s1.p1.o fsig.f
+    ad lower_left s1.p1.o -fsig.f
 
-    ad upper_right s2.p2.o &fsig.f
-    ad lower_right s2.p2.o -&fsig.f
+    ad upper_right s2.p2.o fsig.f
+    ad lower_right s2.p2.o -fsig.f
 
     fsig(0.1)
     sgen sig1 l1.amp.i 0.1
@@ -470,7 +470,7 @@ For comparison with the analytical results, we must also include an extra factor
 :math:`e^{\pm i\psi}` in the upper / lower sidebands respectively when looking at the
 right hand side field. This is because |Finesse| measures phase relative to the first
 laser in the file, which in this case is the left hand side laser. The results are shown
-in :numref:`fig_03_two_sides_two_mod_free_mass_left` &
+in :numref:`fig_03_two_sides_two_mod_free_mass_left` and
 :numref:`fig_03_two_sides_two_mod_free_mass_right`.
 
 
@@ -579,8 +579,8 @@ The analytics above are compared to the sidebands produced by the following simp
 
     free_mass bs1_sus bs1.mech 0.5e-3
 
-    ad upper s2.p2.o &fsig.f
-    ad lower s2.p2.o -&fsig.f
+    ad upper s2.p2.o fsig.f
+    ad lower s2.p2.o -fsig.f
 
     fsig(0.1)
     sgen sig l1.amp.i 0.1
@@ -646,8 +646,8 @@ file:
 
     free_mass bs1_sus bs1.mech 0.5e-3
 
-    ad upper sout.p2.o &fsig.f
-    ad lower sout.p2.o -&fsig.f
+    ad upper sout.p2.o fsig.f
+    ad lower sout.p2.o -fsig.f
 
     fsig(0.1)
     sgen sig l1.amp.i 0.1
@@ -723,11 +723,11 @@ file:
 
     free_mass bs1_sus bs1.mech 0.5e-3
 
-    ad upper_left sout_left.p2.o &fsig.f
-    ad lower_left sout_left.p2.o -&fsig.f
+    ad upper_left sout_left.p2.o fsig.f
+    ad lower_left sout_left.p2.o -fsig.f
 
-    ad upper_right sout_right.p2.o &fsig.f
-    ad lower_right sout_right.p2.o -&fsig.f
+    ad upper_right sout_right.p2.o fsig.f
+    ad lower_right sout_right.p2.o -fsig.f
 
     fsig(0.1)
     sgen sig1 l1.amp.i 0.1

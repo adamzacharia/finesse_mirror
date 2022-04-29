@@ -1,4 +1,4 @@
-import fnmatch
+from fnmatch import fnmatch
 import re
 import click
 import textwrap
@@ -96,8 +96,14 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
                 matches = any(directive == q for q in query)
             else:
                 # Add trailing '*' wildcard if no other wildcards are present.
-                query = [f"{q}*" for q in query if not WILDCARDS_PATTERN.match(q)]
-                matches = any(fnmatch.fnmatch(directive, q) for q in query)
+                pieces = []
+                for q in query:
+                    if not re.search(WILDCARDS_PATTERN, q):
+                        q = f"{q}*"
+
+                    pieces.append(q)
+
+                matches = any(fnmatch(directive, piece) for piece in pieces)
 
             if not matches:
                 continue

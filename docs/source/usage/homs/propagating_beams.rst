@@ -41,8 +41,8 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Main beam splitter
     bs BS T=0.5 L=37.5u alpha=60
-    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=&nsilica
-    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=&nsilica
+    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=nsilica
+    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=nsilica
     bs BSAR1 R=50u L=0 alpha=-36.6847
     bs BSAR2 R=50u L=0 alpha=36.6847
 
@@ -58,7 +58,7 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Y arm input mirror
     m ITMAR R=0 L=20u
-    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=&nsilicon
+    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=nsilicon
     m ITM T=7000u L=37.5u Rc=-5580
 
     # Y arm length
@@ -66,14 +66,14 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Y arm end mirror
     m ETM T=6u L=37.5u Rc=5580
-    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=&nsilicon
+    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=nsilicon
     m ETMAR R=0 L=500u
 
     # SRM
     s lBS_SRM BSAR2.p3 SRM.p1 L=10
 
     m SRM T=0.2 L=0 Rc=-9410
-    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilicon
+    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=nsilicon
     m SRMAR R=0 L=50n
 
     # cavities

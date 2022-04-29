@@ -60,5 +60,5 @@ def test_expression_references(unbuilder, model, element_dump, fake_element_cls)
     assert unbuilder.unbuild(next(dumps)) == "fake_element a value=1.0"
     assert unbuilder.unbuild(next(dumps)) == "fake_element b value=2.0"
     assert unbuilder.unbuild(next(dumps)) == (
-        "fake_element c value=((((&a/&b)+(&a*&b))+2)-&b)"
+        "fake_element c value=((((a/b)+(a*b))+2)-b)"
     )

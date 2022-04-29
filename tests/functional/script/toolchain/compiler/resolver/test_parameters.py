@@ -67,7 +67,7 @@ def spec(spec, set_spec_constructs, fake_element_adapter_factory, fake_element_c
                         id 3
                         label "kat.1.0"
                         token "'myelement1.a'"
-                        type "PARAMETER"
+                        type "REFERENCE"
                     ]
                     edge [
                         source 1
@@ -143,7 +143,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                         id 3
                         label "kat.1.0"
                         token "'&myelement1.a'"
-                        type "PARAMETER_REFERENCE"
+                        type "REFERENCE"
                     ]
                     edge [
                         source 1

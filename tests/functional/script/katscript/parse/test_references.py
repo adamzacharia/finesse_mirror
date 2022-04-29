@@ -48,14 +48,14 @@ def test_reference():
     model = parse(
         """
         l l1
-        l l2 P=&l1.P
+        l l2 P=l1.P
         """
     )
     assert model.l2.P.value == model.l1.P.ref
 
 
 def test_self_reference__mirror():
-    model = parse("m m1 R=1-&m1.T T=0.5")
+    model = parse("m m1 R=1-m1.T T=0.5")
     assert model.m1.T.value == 0.5
     assert model.m1.R.value == Constant(1) - model.m1.T.ref
 
@@ -64,7 +64,7 @@ def test_self_reference__gauss():
     model = parse(
         """
         l l1
-        gauss g1 l1.p1.o w0x=0.01 w0y=&g1.w0x zx=100 zy=&g1.zx
+        gauss g1 l1.p1.o w0x=0.01 w0y=g1.w0x zx=100 zy=g1.zx
         """
     )
     assert model.g1.w0y.value == model.g1.w0x.ref
@@ -78,7 +78,7 @@ def test_default_reference():
         """
         var myvar 180
         l l1
-        l l2 P=&l1.P phase=&myvar
+        l l2 P=l1.P phase=&myvar
         """
     )
     assert model.l2.phase.eval() == 180
@@ -88,56 +88,40 @@ def test_default_reference():
     "script,error",
     (
         pytest.param(
-            dedent_multiline(
-                """
-                l l1
-                l l2 P=&l1.P phase=&l1
-                """
-            ),
-            (
-                "\nline 2: 'l1' cannot be referenced because type 'Laser' has no default model "
-                "parameter (hint: try '&l1.[some parameter]')\n"
-                "   1: l l1\n"
-                "-->2: l l2 P=&l1.P phase=&l1\n"
-                "                         ^^^"
-            ),
-            id="ref-to-element-without-default-parameter",
-        ),
-        pytest.param(
-            "l l1 P=&l2.P",
+            "l l1 P=l2.P",
             (
                 "\nline 1: model has no attribute 'l2.P'\n"
                 "\nDid you mean: f0, k0?\n"
-                "-->1: l l1 P=&l2.P\n"
-                "             ^^^^^"
+                "-->1: l l1 P=l2.P\n"
+                "             ^^^^"
             ),
             id="ref-to-non-existent-element-1",
         ),
         pytest.param(
-            "l l1 P=&l2.P.",
+            "l l1 P=l2.P.",
             (
                 "\nline 1: 'l2.P.' should not end with a '.'\n"
-                "-->1: l l1 P=&l2.P.\n"
-                "             ^^^^^^"
+                "-->1: l l1 P=l2.P.\n"
+                "             ^^^^^"
             ),
             id="ref-to-non-existent-element-2",
         ),
         pytest.param(
-            "l l1 P=&l1.P",
+            "l l1 P=l1.P",
             (
                 "\nline 1: cannot set l1.P to self-referencing value l1.P\n"
-                "-->1: l l1 P=&l1.P\n"
-                "             ^^^^^"
+                "-->1: l l1 P=l1.P\n"
+                "             ^^^^"
             ),
             id="ref-to-self",
         ),
         pytest.param(
-            "l l1 P=&l1.A",
+            "l l1 P=l1.A",
             (
                 "\nline 1: model has no attribute 'l1.A'\n"
                 "\nDid you mean: l1.P, l1.f?\n"
-                "-->1: l l1 P=&l1.A\n"
-                "             ^^^^^"
+                "-->1: l l1 P=l1.A\n"
+                "             ^^^^"
             ),
             id="ref-to-nonexistent-same-element-arg",
         ),
@@ -146,15 +130,15 @@ def test_default_reference():
             dedent_multiline(
                 """
                 l l1
-                gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=&g1.zz
+                gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=g1.zz
                 """
             ),
             (
                 "\nline 2: model has no attribute 'g1.zz'\n"
                 "\nDid you mean: g1.zx, g1.zy?\n"
                 "   1: l l1\n"
-                "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=&g1.zz\n"
-                "                                                   ^^^^^^"
+                "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=g1.zz\n"
+                "                                                   ^^^^^"
             ),
             id="ref-to-nonexistent-same-element-arg--component-with-kwargs",
         ),

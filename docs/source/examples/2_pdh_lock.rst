@@ -64,7 +64,7 @@ inspect to see which one is optimal.
     import numpy as np
 
     for phase in np.linspace(0, 90, endpoint=True, num=6):
-        model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=&eo1.f phase={phase:.0f}")
+        model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=eo1.f phase={phase:.0f}")
 
 The demodulation frequency of the photodiode is linked to the modulation frequency of
 the electro-optic modulator using a reference (see :ref:`syntax`). As you can see below,
@@ -95,7 +95,7 @@ phases and computing the gradient of the error signal, as shown below.
     # Create another array of phases.
     phases = np.arange(0,90,1)
     for phase in phases:
-        model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=&eo1.f phase={phase:.0f}")
+        model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=eo1.f phase={phase:.0f}")
 
     # Sweep the mirror tuning across 3 points: ±1° and 0.
     model.parse("xaxis(m2.phi, lin, -1, 1, 2)")
@@ -136,7 +136,7 @@ it will not do this.
 
     remove_demod_pds(verbose=False)
     model.parse("""
-    power_detector_demod_1 pdh node=m1.p1.o f=&eo1.f phase=9
+    power_detector_demod_1 pdh node=m1.p1.o f=eo1.f phase=9
     lock lock_length pdh m1.phi -10 1e-8
     xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())
     """)
@@ -192,7 +192,7 @@ demodulator.
         space s3 portA=m1.p2 portB=m2.p1 L=1
         mirror m2 R=0.9 T=0.1
 
-        pd1 pdh_complex m1.p1.o f=&eo1.f
+        pd1 pdh_complex m1.p1.o f=eo1.f
         """
     )
 
@@ -223,8 +223,8 @@ quadrature signals and plot the error signal.
 .. jupyter-execute::
 
     model.parse(f"""
-    pd1 pdh_I m1.p1.o f=&eo1.f phase={opt_demod}
-    pd1 pdh_Q m1.p1.o f=&eo1.f phase={opt_demod+90}
+    pd1 pdh_I m1.p1.o f=eo1.f phase={opt_demod}
+    pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod+90}
     xaxis(m1.phi, lin, -50, 50, 200)
     """)
     sol = model.run()

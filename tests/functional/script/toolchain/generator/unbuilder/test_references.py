@@ -43,8 +43,8 @@ def test_reference_unsimplified(unbuilder, model, element_dump, fake_element_cls
     model.myel2.a = model.myel1.a.ref
     model.myel2.b = model.myel1.b.ref
     dumps = iter(element_dump("fake_element", fake_element_cls, model))
-    assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-&myel1.b) b=0.0"
-    assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel1 a=(1-myel1.b) b=0.0"
+    assert unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=myel1.a b=myel1.b"
 
 
 def test_reference_simplified(unbuilder, model, element_dump, fake_element_cls):
@@ -58,8 +58,8 @@ def test_reference_simplified(unbuilder, model, element_dump, fake_element_cls):
         dumps = iter(element_dump("fake_element", fake_element_cls, model))
         assert (
             unbuilder.unbuild(next(dumps))
-            == "fake_element myel1 a=((-1*&myel1.b)+1) b=0.0"
+            == "fake_element myel1 a=((-1*myel1.b)+1) b=0.0"
         )
         assert (
-            unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=&myel1.a b=&myel1.b"
+            unbuilder.unbuild(next(dumps)) == "fake_element myel2 a=myel1.a b=myel1.b"
         )
