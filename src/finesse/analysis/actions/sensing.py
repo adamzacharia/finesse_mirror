@@ -268,7 +268,9 @@ class SensingMatrixSolution(BaseSolution):
                 col_num += 1
         return B, dofs, hdrs
 
-    def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
+    def plot(
+        self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None, r_lims=None
+    ):
         import matplotlib.pyplot as plt
 
         dofs = np.atleast_1d(dofs or self.dofs)
@@ -288,7 +290,11 @@ class SensingMatrixSolution(BaseSolution):
             A = self.out[dof_idxs, idx]
 
             _ax.set_theta_zero_location("E")
-            r_lim = (np.log10(np.abs(A)).min() - 1, np.log10(np.abs(A)).max())
+            if r_lims is None or (r_lims is not None and r_lims[idx] is None):
+                r_lim = (np.log10(np.abs(A)).min() - 1, np.log10(np.abs(A)).max())
+            else:
+                r_lim = np.log10(r_lims[idx])
+
             _ax.set_ylim(r_lim[0], r_lim[1] + 1)
             _ax.set_yticklabels([])
 
@@ -301,6 +307,8 @@ class SensingMatrixSolution(BaseSolution):
                 markersize=5,
             )
             _ax.set_title(self.readouts[idx])
+            _ax.set_ylim(r_lim[0], r_lim[1] + 1)
+
         _ax.legend(self.dofs, loc="best", bbox_to_anchor=(0.5, -0.3), fontsize=8)
         plt.tight_layout(pad=1.2)
         return fig, axs
