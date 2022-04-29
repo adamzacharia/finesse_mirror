@@ -278,7 +278,7 @@ def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
     )
 
 
-def rms(x, y, z, weight_spot: float):
+def rms(x, y, z, weight_spot: float, xo: float = 0, yo: float = 0):
     """Computes the spot weight RMS over some 2D data, such as optical path depth.
 
     Parameters
@@ -289,6 +289,8 @@ def rms(x, y, z, weight_spot: float):
         2D optical path depth [metres]
     weight_spot : float
         Beam spot size to weight over
+    xo, yo : float
+        Origin of the beam position
 
     Returns
     -------
@@ -304,8 +306,8 @@ def rms(x, y, z, weight_spot: float):
     """
     dx = x[1] - x[0]
     dy = y[1] - y[0]
-    Wx = np.exp(-((x / weight_spot) ** 2))
-    Wy = np.exp(-((y / weight_spot) ** 2))
+    Wx = np.exp(-(((x - xo) / weight_spot) ** 2))
+    Wy = np.exp(-(((y - yo) / weight_spot) ** 2))
     scaling = np.sqrt(2 / np.pi / weight_spot ** 2)
     deltaW = z
     deltaWbar = ((deltaW @ Wx) @ Wy) * dx * dy * scaling
