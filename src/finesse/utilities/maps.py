@@ -99,6 +99,36 @@ def surface_point_absorber(
     return alpha * power_absorbed / (2 * np.pi * kappa) * out
 
 
+def overlap_piston_coefficient(x, y, z, weight_spot: float):
+    """Computes the amount of weighted piston term there is in some 2D data like a
+    surface map. This is computed by evaluating a weighted Hermite polynomial overlap
+    integral in an efficient manner.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    piston : float
+        amount of piston term
+    """
+    dx = (x[1] - x[0]) / weight_spot
+    dy = (y[1] - y[0]) / weight_spot
+
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+
+    k00 = np.dot((z @ Wx), Wy) * dx / (np.sqrt(np.pi) * 2) * dy / (np.sqrt(np.pi) * 2)
+
+    return 4 * k00
+
+
 def overlap_tilt_coefficients(x, y, z, weight_spot: float):
     """Computes the amount of yaw and pitch terms present in a map's displacement data.
 
