@@ -1053,7 +1053,7 @@ code.literal {
 }
 
 /* adding white background to images by default */
-.wy-nav-content div:not(.nobg):not(.avatar) > img {
+/* .wy-nav-content div:not(.nobg):not(.avatar) > img {
     background-color: white !important;
     padding: 5px;
 }
@@ -1061,6 +1061,17 @@ code.literal {
 .rst-content div.figure:not(.nobg):not(.avatar) img {
     background-color: white !important;
     padding: 5px;
+} */
+
+/* jwp rewrite since the above wasn't working */
+.rst-content img {
+    background-color: white;
+    padding: 5px;
+    margin-bottom: 1em;
+}
+.rst-content figure.nobg img,
+.rst-content figure.avatar img {
+    background-color: transparent !important;
 }
 
 img.avatar,
