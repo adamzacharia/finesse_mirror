@@ -875,11 +875,13 @@ code,
 
 /* Second (and higher) levels of navigation items */
 
-.wy-menu-vertical li.current a {
+/* .wy-menu-vertical li.current a { */
     /* Make long words always display on a single line, keep wrapping for multiple words */
     /* This fixes the class reference titles' display with very long class names */
-    display: flex;
-}
+
+    /* TODO: needs a different solution, breaks the margin on the +/- expansion button for the active menu */
+    /* display: flex;  */
+/* } */
 
 .wy-menu-vertical li.current a,
 .wy-menu-vertical li.toctree-l2.current > a,
