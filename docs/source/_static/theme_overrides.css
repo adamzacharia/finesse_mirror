@@ -235,6 +235,16 @@ hr,
 
 /* code documentation directives adf TODO remove what is not needed */
 
+/* jwp signifier color */
+.rst-content dl:not(.docutils) .descclassname,
+.rst-content dl:not(.docutils) .descname,
+.rst-content dl:not(.docutils) .sig-name,
+.rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .descclassname,
+.rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .descname,
+.rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .sig-name {
+    color: var(--highlight-default-color);
+}
+
 /* adf kat element titles */
 .rst-content dl:not(.field-list).py.class > dt,
 .rst-content dl:not(.field-list).kat.element > dt {
