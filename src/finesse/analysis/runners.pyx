@@ -32,10 +32,12 @@ cpdef run_fsig_sweep(
         double[::1] axis,
         long[::1] input_rhs_indices,
         long[::1] output_rhs_indices,
+        double[::1] input_scaling,
+        double[::1] output_scaling,
         complex_t[:,:,::1] out,
         bint compute_open_loop,
         tuple fsig_independant_outputs = None,
-        tuple fsig_dependant_outputs = None
+        tuple fsig_dependant_outputs = None,
     ):
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
@@ -82,12 +84,15 @@ cpdef run_fsig_sweep(
         for i in range(Ni):
             sim.signal.clear_rhs()
             sim.signal.set_source_fast_2(
-                input_rhs_indices[i], 1
+                input_rhs_indices[i], 1 * input_scaling[i]
             )
             sim.signal.solve()
             if not compute_open_loop:
                 for o in range(No):
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
+
+                    # scale output
+                    out[j][i][o] *= output_scaling[o]
             else:
                 for o in range(No):
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
@@ -102,6 +107,9 @@ cpdef run_fsig_sweep(
                             out[j][i][o] = 0
                         else:
                             out[j][i][o] = out[j][i][o] / denom
+
+                    # scale output
+                    out[j][i][o] *= output_scaling[o]
 
     sim.signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
