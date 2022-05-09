@@ -34,6 +34,24 @@ below.
 Linux / macOS
 ~~~~~~~~~~~~~
 
+|Finesse| is not a pure python package needs to be compiled. Currently there are no
+compiled binaries uploaded to Pypi. Before installing on Linux or MacOS you need to
+install some system dependencies. If you do not have administrator rights or do not
+want to install system packages then please install finesse using Conda.
+
+On Linux systems you need to have installed the Suitesparse libraries.
+
+.. code-block:: console
+    $ apt install libsuitesparse-dev # On Debian based systems
+    $ yum install suitesparse # On Redhat based systems
+
+On MacOS you will need to install Suitesparse and the OpenMP libraries. These can be
+installed using the third party package managers `Homebrew <https://brew.sh/>`__
+or `MacPorts <https://www.macports.org/>`__.
+
+.. code-block:: console
+    $ brew install suitesparse libomp
+
 To create a virtual environment, open up a terminal and run:
 
 .. code-block:: console
