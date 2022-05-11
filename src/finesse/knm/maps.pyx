@@ -270,6 +270,34 @@ cdef class Map:
         disp -= (yaw * X + pitch * Y)
         return yaw, pitch
 
+    def get_linear_terms(self, spot_size: float):
+        r"""
+        Returns the spot weighted x and y linear terms from the OPD
+        map data. For a surface `z` this
+        is:
+
+        .. math::
+            z(x,y) = a x + b y
+
+        Parameters
+        ----------
+        spot_size : float
+            Spot size to use for weighting during curvature removal
+
+        Returns
+        -------
+        a, b : (float, float)
+            Linear terms in x and y
+        """
+        if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+            warn("Spot size/dx is low, increase map resolution or spot size")
+
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.opd)
+        a, b = overlap_tilt_coefficients(x, y, disp, spot_size)
+        return a, b
+
     def get_quadratic_terms(self, spot_size: float):
         r"""
         Returns the spot weighted x and y quadratic terms from the OPD
