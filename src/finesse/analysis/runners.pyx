@@ -92,7 +92,7 @@ cpdef run_fsig_sweep(
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
 
                     # scale output
-                    out[j][i][o] *= output_scaling[o]
+                    out[j][i][o] = out[j][i][o] * output_scaling[o]
             else:
                 for o in range(No):
                     out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
@@ -109,7 +109,7 @@ cpdef run_fsig_sweep(
                             out[j][i][o] = out[j][i][o] / denom
 
                     # scale output
-                    out[j][i][o] *= output_scaling[o]
+                    out[j][i][o] = out[j][i][o] * output_scaling[o]
 
     sim.signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
