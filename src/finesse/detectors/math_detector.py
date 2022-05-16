@@ -1,4 +1,5 @@
 from .general import Detector
+from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.symbols import Symbol, Constant
 
@@ -14,7 +15,10 @@ class MathDetectorWorkspace(DetectorWorkspace):
 
         # Get all the detectors in the expression
         self.detectors = [  # will select constants, whose value is a detector
-            a for a in self.expression.all(lambda a: isinstance(a.value, Detector))
+            a
+            for a in self.expression.all(
+                lambda a: isinstance(a.value, (Detector, ReadoutDetectorOutput))
+            )
         ]
         out_wss = set(  # workspaces can be in both lists
             (*sim.readout_workspaces, *sim.detector_workspaces)
