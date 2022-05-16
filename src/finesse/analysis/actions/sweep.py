@@ -1,5 +1,6 @@
 """Sweep Action."""
 
+from finesse.exceptions import FinesseException
 from ...parameter import Parameter, GeometricParameter
 from ...element import ModelElement
 from ...solutions import ArraySolution
@@ -98,8 +99,8 @@ class Sweep(Action):
             # Get the actual parameter for this xaxis
             for p in params:
                 if p.value is None:
-                    raise ValueError(
-                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value."
+                    raise FinesseException(
+                        f"Parameters being changed in a simulation must start with a float value not None. Change {repr(p)} to a float value before running the simulation."
                     )
 
         if any((not p.changeable_during_simulation for p in params)):
