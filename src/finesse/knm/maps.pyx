@@ -383,7 +383,8 @@ cdef class Map:
         An ideal thin lens has an optical path length of
 
         .. math::
-            z = -\\frac{1}{2 f} r^{2} = a r^{2}
+
+            z = -\frac{1}{2 f} r^{2} = a r^{2}
 
         where `a` is the quadratic component of the OPD, and `f` is the focal
         length of the lens.
