@@ -1455,8 +1455,9 @@ class Model(Freezable):
                 p for p in self.all_parameters if p.is_symbolic and p.owner is not obj
             )
             for sp in symbolic_params:
+                sp_id_parameters = tuple(id(_) for _ in sp.value.parameters())
                 for p in obj.parameters:
-                    if p in sp.value.parameters():
+                    if id(p) in sp_id_parameters:
                         raise FinesseException(
                             f"Cannot remove element {repr(obj)}.\nParameter {repr(p)} is being used by {repr(sp)}."
                         )
