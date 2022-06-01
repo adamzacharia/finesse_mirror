@@ -412,7 +412,7 @@ op_repr = {
     operator.add: "({}+{})".format,
     operator.sub: lambda *args: "({})".format("-".join(args)),
     operator_mul: lambda *args: "*".join(args),
-    operator.mul: "{}*{}".format,
+    operator.mul: "({}*{})".format,
     operator.pow: "({})**({})".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
@@ -799,10 +799,13 @@ class Symbol(abc.ABC):
                 return p
 
         def _expand(sym):
-            if not all(p.parameter.is_symbolic for p in sym.parameters()):
+            params = sym.parameters()
+            if len(params) == 0:
+                return None
+            elif not all(p.parameter.is_symbolic for p in params):
                 return None
             else:
-                return sym.eval(subs={p: process(p) for p in sym.parameters()})
+                return sym.eval(subs={p: process(p) for p in params})
 
         sym = self
         while True:
@@ -895,7 +898,7 @@ class Constant(Symbol):
         """Evaluate this constant.
 
         If a substitution is available the value of that will be used instead of
-        `self..value`
+        `self.value`
         """
         if subs and self in subs:
             return subs[self]
