@@ -44,6 +44,8 @@ class Printer(Action):
 
 
 class PrintModel(Action):
+    """An action that prints the model object being currently used to run actions."""
+
     def __init__(self, name="print_model"):
         super().__init__(name)
 
@@ -75,6 +77,20 @@ class StoreModelAttr(Action):
 
 
 class PrintModelAttr(Action):
+    """Prints an attribute of the model being currently used.
+
+    Parameters
+    ----------
+    *args : (str,)
+        Strings input for the attribute to print.
+
+    Examples
+    --------
+    You can print the current value of parameters and such using:
+
+    >>> PrintModelAttr("m1.R", "bs.phi")
+    """
+
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
         self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
