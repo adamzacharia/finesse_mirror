@@ -12,6 +12,8 @@ from .base import Action, convert_str_to_parameter
 from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
 from ...simulations import CarrierSignalMatrixSimulation
 
+from tqdm.auto import tqdm
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -117,6 +119,9 @@ class RunLocks(Action):
     each_step : :class:`Action`
         Action to apply on each step of the lock
 
+    show_progress_bar : boolean
+        Will enable the progress bar when true.
+
     name : str
         Name of the action.
     """
@@ -136,7 +141,7 @@ class RunLocks(Action):
         exception_on_fail=True,
         no_warning=False,
         each_step=None,
-        # progress_bar=True,
+        show_progress_bar=True,
         name="run locks",
     ):
         super().__init__(name)
@@ -153,7 +158,37 @@ class RunLocks(Action):
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
         self.each_step = each_step
-        # self.progress_bar = progress_bar
+        self.show_progress_bar = show_progress_bar
+
+        self.pbar = None
+
+    def init_pbar(self, locks):
+        # define template for lock status display
+        lock_format = " ".join(
+            [f"{lock.name} {{postfix[0][{lock.name}]}}" for lock in locks]
+        )
+
+        # create the progress bar
+        self.pbar = tqdm(
+            range(self.max_iterations),
+            initial=self.max_iterations,
+            desc="Running locks: ",
+            bar_format=f"{{desc}}{lock_format}|{{bar}}| {{n_fmt}}/{{total_fmt}} attempts remaining",
+            colour="red",
+            dynamic_ncols=True,
+            postfix=[dict((lock.name, "✗") for lock in locks), len(locks)],
+            disable=not self.show_progress_bar,
+            ascii=True,
+        )
+
+    def update_pbar(self, lock_name, is_locked):
+        # update the lock's status
+        self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
+        self.pbar.update(-1)
+
+    def complete_pbar(self):
+        # complete the progress bar by setting it to green
+        self.pbar.colour = "green"
 
     def _do(self, state):
         # we need a carrier signal simulation to run the locks
@@ -202,10 +237,8 @@ class RunLocks(Action):
         sol.lock_names = tuple(lock.name for lock in locks)
         sol.feedback_names = tuple(deref(lock.feedback).full_name for lock in locks)
 
-        # if self.progress_bar:
-        #     pbar = tqdm(range(self.max_iterations), desc='Running locks', leave=False, disable=not finesse.config.show_progress_bars)
-        # else:
-        #     pbar = None
+        # set up the progress bar using all enabled locks
+        self.init_pbar(locks)
 
         if self.display_progress:
             GREEN = "\033[92m" if is_interactive() else ""
@@ -233,9 +266,6 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
-                # if self.progress_bar:
-                #     pbar.update()
-
                 sol.iters += 1
 
                 if self.display_progress:
@@ -268,13 +298,13 @@ class RunLocks(Action):
                         # and go again
                         recompute = True
 
+                    is_locked = abs(err) < acc
+
                     if self.display_progress:
-                        str_color = GREEN if abs(err) < acc else RED
+                        str_color = GREEN if is_locked else RED
                         print(str_color + format(err, "^ 15.2e") + END, end="")
 
-                # if self.progress_bar:
-                #     pbar.refresh()
-                #     pbar.close()
+                    self.update_pbar(locks[i].name, is_locked)
 
         # ----------------------------------------------------------------------
         # Newton method
@@ -348,9 +378,6 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
-                # if self.progress_bar:
-                #     pbar.update()
-
                 # set up the run
                 sol.iters += 1
                 recompute = False
@@ -375,6 +402,7 @@ class RunLocks(Action):
                 feedback_vect = -1 * np.matmul(jacobian_inv, err_vect)
 
                 # for each lock
+                results = [None] * N
                 for i in range(N):
                     # store the error
                     sol.error_signals[i, sol.iters] = err_vect[i]
@@ -390,22 +418,21 @@ class RunLocks(Action):
                         # let's do it again
                         recompute = True
 
+                    results[i] = f"{locks[i].name} {err_vect[i]:.2g}"
+
+                    is_locked = abs(err_vect[i]) < acc_vect[i]
+
                     if self.display_progress:
-                        str_color = GREEN if abs(err_vect[i]) < acc_vect[i] else RED
+                        str_color = GREEN if is_locked else RED
                         print(str_color + format(err_vect[i], "^ 15.2e") + END, end="")
 
-                # if self.progress_bar:
-                #     pbar.refresh()
-                #     pbar.close()
+                    self.update_pbar(locks[i].name, is_locked)
 
         # method not found!
         else:
             raise Exception("Locks failed: invalid method provided")
 
-        if self.display_progress:
-            print()
-
-        # the locks still need to be recomputed then we've failed...
+        # if the locks still need to be recomputed then we've failed...
         if recompute:
             # reset the locks
             for lock, value in zip(locks, initial_feedback):
@@ -418,6 +445,9 @@ class RunLocks(Action):
             # display a warning?
             if not self.no_warning:
                 warn("Locks failed")
+        else:
+            # locks have successfully locked
+            self.complete_pbar()
 
         # store the final feedback values in the solution
         sol.final = np.array(
