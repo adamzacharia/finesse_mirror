@@ -7,18 +7,18 @@ Defining cavity eigenmodes with the cavity command
 
 When modelling higher order mode effects in a optical cavities you (the user)
 must decide which optical bases to use. This means you must choose which
-gaussian beam parameters ($q=w_0 + iz_r$) are used at each node in the model.
+gaussian beam parameters (:math:`q=w_0 + iz_r`) are used at each node in the model.
 Finesse will then model the transverse shape of the optical modes using the
-Hermite-Gaussian decomposition, with the $q$ value defining the shape of the
-beam at the node. Technically, any choice of $q$ should work, assuming you can
+Hermite-Gaussian decomposition, with the :math:`q` value defining the shape of the
+beam at the node. Technically, any choice of :math:`q` should work, assuming you can
 use infinite HG modes. However, computationally this is not ideal, nor possible.
 What you must do is try to optimally choose which to use.
 
 For a single cavity the choice is clear, we should use the standard eigenmode
 calculation that is retrieved from the roundtrip ABCD matrix calculations. This
-defines the $q$ values used at all the intra-cavity nodes. Next, the beam tracing
+defines the :math:`q` values used at all the intra-cavity nodes. Next, the beam tracing
 algorithm will take this cavity eigenmode and trace it to all other nodes in
-the model that have not be defined, ensuring every node has a $q$. If you change
+the model that have not be defined, ensuring every node has a :math:`q`. If you change
 the cavity geometry, therefore the eigenmode, the beam trace will be repeated and
 all other nodes will follow.
 
@@ -32,8 +32,8 @@ solved.
 
 In such cases we can only aim to include enough higher order modes that we converge
 to a solution. The actual cavity eigenmode is then no longer purely described by
-the $q$ values in the coupled cavity, but a combination of $q$ and a set of
-complex-valued HG mode amplitudes in the $q$ basis.
+the :math:`q` values in the coupled cavity, but a combination of :math:`q` and a set of
+complex-valued HG mode amplitudes in the :math:`q` basis.
 
 In |Finesse| we have the `cavity` command which allows you to quickly compute the
 simple cavity roundtrip eigenmodes. This command takes a start node and tries to
@@ -107,7 +107,7 @@ lens object, which has a focal length.
     mathd prc_cost log10(Parm/280)+log10(abs(pu9))+log10(abs(pl9))
     """)
 
-So far in this model we have defined curvatures and lengths but not what $q$ values
+So far in this model we have defined curvatures and lengths but not what :math:`q` values
 should be used. A common attempt now is to apply a cavity command to the arm mirrors.
 This can be done adding the command below:
 
@@ -128,9 +128,9 @@ This some has important consequences:
       arm mode traced around the power-recycling will be the ideal mode to use for
       both cavities.
 
-    - The input laser $q$ is not defined, it will in this case be dependent on
+    - The input laser :math:`q` is not defined, it will in this case be dependent on
       the arm cavity mode traced back to the laser. If you change the arm geometry
-      so will the laser $q$, something that is not typically what you will want
+      so will the laser :math:`q`, something that is not typically what you will want
       to simulate.
 
 Mode-mismatched coupled cavities
@@ -140,7 +140,7 @@ Perfectly matched cavities is not what we have in reality and is a typical case
 users want to model in |Finesse|. Here are some suggestions for making better
 models.
 
-**Ensure that the laser $q$ is defined**. In realistic models the laser mode is
+**Ensure that the laser :math:`q` is defined**. In realistic models the laser mode is
 independant of the interferometer geometry. In gravitational wave detectors, the
 input mode is likely defined by the geometry of the input mode-cleaner cavity.
 
@@ -172,7 +172,7 @@ we can use some optimizers to maximize the arm powers
     # beam parameter at the input of the PRM and set the original model to use that
     model.PRM.p1.i.q = _model.PRM.p1.i.q
 
-Setting a node's $q$ value in python like this will internally generate a `gauss`
+Setting a node's :math:`q` value in python like this will internally generate a `gauss`
 command. This command sets the gaussian beam parameter to be used at that node.
 You can see what gauss commands are being currently used with:
 
