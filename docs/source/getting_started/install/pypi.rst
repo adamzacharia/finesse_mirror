@@ -42,6 +42,7 @@ want to install system packages then please install finesse using Conda.
 On Linux systems you need to have installed the Suitesparse libraries.
 
 .. code-block:: console
+
     $ apt install libsuitesparse-dev # On Debian based systems
     $ yum install suitesparse # On Redhat based systems
 
@@ -50,6 +51,7 @@ installed using the third party package managers `Homebrew <https://brew.sh/>`__
 or `MacPorts <https://www.macports.org/>`__.
 
 .. code-block:: console
+
     $ brew install suitesparse libomp
 
 To create a virtual environment, open up a terminal and run:
