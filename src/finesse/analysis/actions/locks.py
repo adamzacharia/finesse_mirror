@@ -141,7 +141,7 @@ class RunLocks(Action):
         exception_on_fail=True,
         no_warning=False,
         each_step=None,
-        show_progress_bar=True,
+        show_progress_bar=False,
         name="run locks",
     ):
         super().__init__(name)
@@ -183,11 +183,13 @@ class RunLocks(Action):
 
     def update_pbar(self, lock_name, is_locked):
         # update the lock's status
-        self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
+        if not self.pbar.disable:
+            self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
+
         self.pbar.update(-1)
 
     def complete_pbar(self):
-        # complete the progress bar by setting it to green
+        # runs when the progress bar is considered complete
         self.pbar.colour = "green"
 
     def _do(self, state):
