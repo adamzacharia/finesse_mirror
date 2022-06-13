@@ -178,19 +178,21 @@ class RunLocks(Action):
             dynamic_ncols=True,
             postfix=[dict((lock.name, "✗") for lock in locks), len(locks)],
             disable=not self.show_progress_bar,
-            ascii=True,
         )
 
-    def update_pbar(self, lock_name, is_locked):
-        # update the lock's status
-        if not self.pbar.disable:
-            self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
-
+    def update_pbar(self):
+        # decrement the counter
         self.pbar.update(-1)
+
+    def update_pbar_lock(self, lock_name, is_locked):
+        # update the lock's status
+        if self.show_progress_bar:
+            self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
 
     def complete_pbar(self):
         # runs when the progress bar is considered complete
         self.pbar.colour = "green"
+        self.pbar.refresh()
 
     def _do(self, state):
         # we need a carrier signal simulation to run the locks
@@ -306,7 +308,11 @@ class RunLocks(Action):
                         str_color = GREEN if is_locked else RED
                         print(str_color + format(err, "^ 15.2e") + END, end="")
 
-                    self.update_pbar(locks[i].name, is_locked)
+                    # update the lock status
+                    self.update_pbar_lock(locks[i].name, is_locked)
+
+                # update the bar status
+                self.update_pbar()
 
         # ----------------------------------------------------------------------
         # Newton method
@@ -428,7 +434,11 @@ class RunLocks(Action):
                         str_color = GREEN if is_locked else RED
                         print(str_color + format(err_vect[i], "^ 15.2e") + END, end="")
 
-                    self.update_pbar(locks[i].name, is_locked)
+                    # update the lock status
+                    self.update_pbar_lock(locks[i].name, is_locked)
+
+                # update the bar status
+                self.update_pbar()
 
         # method not found!
         else:
