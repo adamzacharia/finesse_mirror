@@ -667,14 +667,14 @@ class Symbol(abc.ABC):
         if np.isscalar(v):
             return float(v)
         else:
-            raise TypeError(f"Can't cast {type(v)} into a single float value")
+            raise TypeError(f"Can't cast {type(v)} ({v}) into a single float value")
 
     def __complex__(self):
         v = self.eval()
         if np.isscalar(v):
             return complex(v)
         else:
-            raise TypeError(f"Can't cast {type(v)} into a single complex value")
+            raise TypeError(f"Can't cast {type(v)} ({v}) into a single complex value")
 
     def __int__(self):
         v = self.eval()
