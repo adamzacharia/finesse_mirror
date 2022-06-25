@@ -82,12 +82,18 @@ class OpticalPath:
                 yield to_comp
 
     @property
-    def length(self):
-        """The length of the optical path.
-
-        This returns the optical path length, i.e. the geometric length of each space scaled by its
-        refractive index.
+    def optical_length(self):
+        """This returns the optical path length, i.e. the geometric length of each space
+        scaled by its refractive index.
 
         :getter: Returns the total traversed length of the optical path (in metres).
         """
-        return sum([space.L / space.nr for space in self.spaces])
+        return sum([space.L * space.nr for space in self.spaces])
+
+    @property
+    def physical_length(self):
+        """This returns the physical path length.
+
+        :getter: Returns the total length (in metres).
+        """
+        return sum([space.L for space in self.spaces])
