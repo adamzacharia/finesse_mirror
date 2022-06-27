@@ -312,7 +312,7 @@ cdef class Map:
         to the curvature on reflection as
 
         .. math::
-            a = -\frac{1}{2 R}
+            a = \frac{1}{2 R}
 
         or a single pass of a thin lens
 
