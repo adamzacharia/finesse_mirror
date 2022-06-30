@@ -39,8 +39,8 @@ def test_sub():
 def test_mul():
     a = finesse.symbols.Variable("a")
     b = finesse.symbols.Variable("b")
-    assert str(a * b) == "a*b"
-    assert str(2 * a * b) == "2*a*b"
+    assert str(a * b) == "(a*b)"
+    assert str(2 * a * b) == "((2*a)*b)"
 
 
 def test_numpy_fn():

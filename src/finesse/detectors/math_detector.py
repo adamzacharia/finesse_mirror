@@ -8,7 +8,6 @@ class MathDetectorWorkspace(DetectorWorkspace):
     """MathDetectorWorkspace."""
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim, needs_carrier=True, needs_signal=False)
         self.expression = owner.expression
         if not isinstance(self.expression, Symbol):
             self.expression = Constant(self.expression)
@@ -30,6 +29,12 @@ class MathDetectorWorkspace(DetectorWorkspace):
                 if ws.oinfo.name == det.value.name:
                     self.dws.append(ws)
         self.set_output_fn(self.__output)
+        super().__init__(
+            owner,
+            sim,
+            needs_carrier=any(_.needs_carrier for _ in self.dws),
+            needs_signal=any(_.needs_signal for _ in self.dws),
+        )
 
     def __output(self, ws):
         subs = {a: ws.get_output() for a, ws in zip(self.detectors, self.dws)}
