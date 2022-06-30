@@ -15,6 +15,7 @@ warning for a cleaner output in an interactive notebook cell you can use the fol
 code in a cell:
 
 .. jupyter-execute::
+
     import warnings
 
     with warnings.catch_warnings():
