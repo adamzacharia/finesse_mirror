@@ -145,7 +145,7 @@ cdef class Map:
             self._opd_function = opd
         else:
             self.has_opd_function = False
-            self.opd = opd
+            self.opd = opd.copy()
             if x.size != self.opd.shape[1] or y.size != self.opd.shape[0]:
                 raise RuntimeError("2D opd data and x/y vector shape do not match")
 
@@ -157,7 +157,7 @@ cdef class Map:
             self._amplitude_function = amplitude
         else:
             self.has_amplitude_function = False
-            self.amplitude = amplitude
+            self.amplitude = amplitude.copy()
 
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
                 raise RuntimeError("2D amplitude data and x/y vector shape do not match")
