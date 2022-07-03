@@ -14,6 +14,8 @@ from ...simulations import CarrierSignalMatrixSimulation
 
 from tqdm.auto import tqdm
 
+import finesse.config
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -145,6 +147,7 @@ class RunLocks(Action):
         name="run locks",
     ):
         super().__init__(name)
+
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
         self.method = method
@@ -158,7 +161,7 @@ class RunLocks(Action):
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
         self.each_step = each_step
-        self.show_progress_bar = show_progress_bar
+        self.show_progress_bar = show_progress_bar or finesse.config.show_progress_bars
 
         self.pbar = None
 
