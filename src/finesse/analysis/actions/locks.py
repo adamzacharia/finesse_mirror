@@ -175,8 +175,8 @@ class RunLocks(Action):
         self.pbar = tqdm(
             range(self.max_iterations),
             initial=self.max_iterations,
-            desc="Running locks: ",
-            bar_format=f"{{desc}}{lock_format}|{{bar}}| {{n_fmt}}/{{total_fmt}} attempts remaining",
+            desc="",
+            bar_format=f"{lock_format} |{{bar}}| {{n_fmt}}/{{total_fmt}}",
             colour="red",
             dynamic_ncols=True,
             postfix=[dict((lock.name, "✗") for lock in locks), len(locks)],
