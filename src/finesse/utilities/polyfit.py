@@ -14,7 +14,7 @@ def polyfit2d_index(kx, a, b):
     a, b : int
         x and y polynomial order
     """
-    return a + ((kx + 1) * b)
+    return b + ((kx + 1) * a)
 
 
 def polyfit2d_eval(x, y, soln, kx, ky):
@@ -30,6 +30,23 @@ def polyfit2d_eval(x, y, soln, kx, ky):
         Polynomial order in x and y, respectively.
     """
     return np.polynomial.polynomial.polygrid2d(x, y, soln.reshape((kx + 1, ky + 1)))
+
+
+def polyfit2d_indices(kx, ky):
+    """Get indicies of polynomials returned by :meth:`polyfit2d`.
+
+    Parameters
+    ----------
+    kx, ky: int
+        Polynomial order in x and y, respectively.
+
+    Returns
+    -------
+    indices : array_like
+        Array of x^a y^b powers
+    """
+    coeffs = np.ones((kx + 1, ky + 1))
+    return np.array(tuple(np.ndindex(coeffs.shape)), dtype=int)
 
 
 def polyfit2d(x, y, z, kx, ky, *, order=None, weights=None):
