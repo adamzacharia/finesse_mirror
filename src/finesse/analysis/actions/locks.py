@@ -568,6 +568,7 @@ class DragLocks(Action):
         max_recursions=5,
         max_iterations=1000,
         display_progress=False,
+        show_progress_bar=False,
         name="drag locks",
     ):
         super().__init__(name)
@@ -583,6 +584,7 @@ class DragLocks(Action):
         self.never_optimize_phase = never_optimize_phase
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
+        self.show_progress_bar = show_progress_bar
         self.display_progress = display_progress
 
     def _do(self, state):
@@ -620,6 +622,7 @@ class DragLocks(Action):
                             max_iterations=self.max_iterations,
                             optimize_phase=optimize_phase,
                             display_progress=False,
+                            show_progress_bar=self.show_progress_bar,
                         )
                     )
                     # Print status of locking steps.
