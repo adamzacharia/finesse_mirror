@@ -567,7 +567,7 @@ class DragLocks(Action):
         exception_on_fail=True,
         max_recursions=5,
         max_iterations=1000,
-        display_progress=True,
+        display_progress=False,
         name="drag locks",
     ):
         super().__init__(name)
