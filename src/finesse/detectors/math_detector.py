@@ -32,7 +32,7 @@ class MathDetectorWorkspace(DetectorWorkspace):
         super().__init__(
             owner,
             sim,
-            needs_carrier=any(_.needs_carrier for _ in self.dws),
+            needs_carrier=True, #any(_.needs_carrier for _ in self.dws),
             needs_signal=any(_.needs_signal for _ in self.dws),
         )
 
