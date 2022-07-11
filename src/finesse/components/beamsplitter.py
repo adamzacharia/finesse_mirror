@@ -214,6 +214,15 @@ class Beamsplitter(Surface):
         self.dofs.pitch = DOFDefinition(
             f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
         )
+        self.dofs.F_z = DOFDefinition(
+            f"{self.name}.dofs.F_z", None, self.mech.F_z, None
+        )
+        self.dofs.F_yaw = DOFDefinition(
+            f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, None
+        )
+        self.dofs.F_pitch = DOFDefinition(
+            f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, None
+        )
 
     def get_adjacent_port(self, p):
         """Get the port adjacent (on the same side of the surface) as `p`."""
