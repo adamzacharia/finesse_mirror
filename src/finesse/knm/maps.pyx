@@ -23,7 +23,7 @@ from ..cymath.complex cimport complex_t
 from ..cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
-
+from finesse.exceptions import FinesseException
 
 cdef class Map:
     """A `Map` is an object that stores an optical path difference (OPD) and
@@ -144,12 +144,12 @@ cdef class Map:
             self.has_opd_function = True
             self._opd_function = opd
         else:
-            if auto_remove_tilts or auto_remove_curvatures or do_remove_astigmatism:
-                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `{self.name}.remove_*` instead.")
+            if auto_remove_tilts or auto_remove_curvatures or auto_remove_astigmatism:
+                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `map.remove_*` instead.")
             self.has_opd_function = False
             self.opd = opd.copy()
             if x.size != self.opd.shape[1] or y.size != self.opd.shape[0]:
-                raise RuntimeError("2D opd data and x/y vector shape do not match")
+                raise FinesseException("2D opd data and x/y vector shape do not match")
 
         if amplitude is None:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
@@ -162,7 +162,7 @@ cdef class Map:
             self.amplitude = amplitude.copy()
 
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
-                raise RuntimeError("2D amplitude data and x/y vector shape do not match")
+                raise FinesseException("2D amplitude data and x/y vector shape do not match")
 
     @property
     def dx(self):
