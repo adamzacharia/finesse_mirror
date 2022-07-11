@@ -1118,6 +1118,43 @@ class Function(Symbol):
         return hash((self.op, *(hash(_) for _ in self.args)))
 
 
+class LazySymbol(Symbol):
+    """A generic way to make some lazily evaluated symbol.
+
+    The value is dependant on a lambda function and some arbitrary arguments
+    which will be called when the symbol is evaluated.
+
+    Parameters
+    ----------
+    name : str
+        Human readable string name for the symbol
+    function : callable
+        Function to call when evaluating the symbol
+    *args : objects
+        Arguments to pass to `function` when evaluating
+
+    Examples
+    --------
+    >>> a = LazyVariable('a', lambda x: x**2, 10)
+    >>> print(a)
+    <Symbolic='(a*10)' @ 0x7fd6587e6760>
+    >>> print((a*10).eval())
+    1000
+    """
+
+    def __init__(self, name, function, *args):
+        self.__name = name
+        self.function = function
+        self.args = args
+
+    def eval(self, **kwargs):
+        return self.function(*self.args)
+
+    @property
+    def name(self):
+        return self.__name
+
+
 def collect(y):
     if hasattr(y, "op"):
         if not y._simplified_expression_tree:
