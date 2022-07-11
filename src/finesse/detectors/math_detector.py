@@ -29,11 +29,21 @@ class MathDetectorWorkspace(DetectorWorkspace):
                 if ws.oinfo.name == det.value.name:
                     self.dws.append(ws)
         self.set_output_fn(self.__output)
+        needs_carrier = any(_.needs_carrier for _ in self.dws)
+        needs_signal = any(_.needs_signal for _ in self.dws)
+        needs_noise = any(_.needs_noise for _ in self.dws)
+        needs_modal_update = any(_.needs_modal_update for _ in self.dws)
+        needs_simulation = (
+            needs_carrier or needs_signal or needs_noise or needs_modal_update
+        )
         super().__init__(
             owner,
             sim,
-            needs_carrier=True, #any(_.needs_carrier for _ in self.dws),
-            needs_signal=any(_.needs_signal for _ in self.dws),
+            needs_carrier=needs_carrier,
+            needs_signal=needs_signal,
+            needs_noise=needs_noise,
+            needs_modal_update=needs_modal_update,
+            needs_simulation=needs_simulation,
         )
 
     def __output(self, ws):

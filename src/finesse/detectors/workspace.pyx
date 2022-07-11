@@ -140,6 +140,17 @@ cdef class DetectorWorkspace(ElementWorkspace):
         If this detector requires noise covariances to be calculated this must be True
     needs_modal_update: bool, optional
         If this detector outputs some modal or geometric property, this must be True.
+
+    Notes
+    -----
+    The `needs_*` flags specify which simulations should be run to evaluate this
+    workspace. At least one should be True, unless `needs_simulation` is
+    flagged as False. This is to catch certain cases which mean the workspace
+    will just not produce any output.
+
+    When adding new `needs_*` flag, ensure you update the `MathDetector` object
+    to correctly fill these flags. The `MathDetector` essentially borrows workspaces
+    from other detectors to compute its output and
     """
 
     def __init__(
@@ -152,9 +163,15 @@ cdef class DetectorWorkspace(ElementWorkspace):
             bint needs_carrier=False,
             bint needs_signal=False,
             bint needs_noise=False,
-            bint needs_modal_update=False):
-        if not (needs_noise or needs_signal or needs_carrier or needs_modal_update):
-            raise Exception(f"Detector workspace {self} has needs_noise or needs_signal or needs_carrier or needs_modal_update == False, so no calculations will be done.")
+            bint needs_modal_update=False,
+            bint needs_simulation=True):
+
+        flags = (needs_noise or needs_signal or needs_carrier or needs_modal_update)
+        if not flags and needs_simulation:
+            raise Exception(f"Detector workspace {self} has the flags set so that `needs_noise or needs_signal or needs_carrier or needs_modal_update == False`, so no calculations will be done.")
+        elif not needs_simulation and flags:
+            raise Exception(f"Detector workspace {self} is marked as not needing a simulation result but is flagging that it does.")
+
         super().__init__(owner, values)
         self.sim = sim
         self.needs_noise = needs_noise
