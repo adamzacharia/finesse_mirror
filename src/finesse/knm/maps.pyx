@@ -140,12 +140,12 @@ cdef class Map:
         if opd is None:
             self.opd = np.zeros((y.size, x.size), dtype=float)
         elif callable(opd):
-            if auto_remove_tilts or auto_remove_curvatures or do_remove_astigmatism:
-                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `{self.name}.remove_*` instead.")
             self.opd = np.zeros((y.size, x.size), dtype=float)
             self.has_opd_function = True
             self._opd_function = opd
         else:
+            if auto_remove_tilts or auto_remove_curvatures or do_remove_astigmatism:
+                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `{self.name}.remove_*` instead.")
             self.has_opd_function = False
             self.opd = opd.copy()
             if x.size != self.opd.shape[1] or y.size != self.opd.shape[0]:
