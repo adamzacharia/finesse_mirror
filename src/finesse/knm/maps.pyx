@@ -75,20 +75,20 @@ cdef class Map:
 
     auto_remove_tilts : bool
         When True any tilts present in the map will be removed when used during
-        simulations. If a callable is specified for ``opd`` then the
+        simulations. Can only be used if a callable is specified for ``opd`` then the
         tilts will be removed after each call to get new map data from the
         function.
 
     auto_remove_curvatures : bool
         When True any curvatures present in the map will be removed when used
-        during simulations. If a callable is specified for ``opd`` then
+        during simulations. Can only be used if callable is specified for ``opd`` then
         the tilts will be removed after each call to get new map data from the
         function. This will remove the average of the x and y curvatures, so
         will still leave astigmatisms present.
 
     auto_remove_astigmatism : bool
         When True any astigmatism present in the map will be removed when used
-        during simulations. If a callable is specified for ``opd`` then
+        during simulations. Can only be used if a callable is specified for ``opd`` then
         the tilts will be removed after each call to get new map data from the
         function. This will remove astigmatic curvatures in both x and y, so is
         similar to using `auto_remove_curvatures`.
@@ -140,6 +140,8 @@ cdef class Map:
         if opd is None:
             self.opd = np.zeros((y.size, x.size), dtype=float)
         elif callable(opd):
+            if auto_remove_tilts or auto_remove_curvatures or do_remove_astigmatism:
+                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `{self.name}.remove_*` instead.")
             self.opd = np.zeros((y.size, x.size), dtype=float)
             self.has_opd_function = True
             self._opd_function = opd
@@ -200,7 +202,7 @@ cdef class Map:
                 self.remove_tilts(weight_spot_size)
 
             if self.do_remove_curvatures or self.do_remove_astigmatism:
-                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
+                a, b = self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
             self.amplitude[:, :] = self._amplitude_function(self, model)
