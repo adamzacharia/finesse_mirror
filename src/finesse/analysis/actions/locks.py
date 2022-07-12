@@ -143,7 +143,7 @@ class RunLocks(Action):
         exception_on_fail=True,
         no_warning=False,
         each_step=None,
-        show_progress_bar=False,
+        show_progress_bar=None,
         name="run locks",
     ):
         super().__init__(name)
@@ -161,7 +161,12 @@ class RunLocks(Action):
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
         self.each_step = each_step
-        self.show_progress_bar = show_progress_bar or finesse.config.show_progress_bars
+
+        # use local flag if provided, otherwise default to global setting
+        if show_progress_bar is not None:
+            self.show_progress_bar = show_progress_bar
+        else:
+            self.show_progress_bar = finesse.config.show_progress_bars
 
         self.pbar = None
 
