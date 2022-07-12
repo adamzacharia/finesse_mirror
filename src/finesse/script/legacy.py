@@ -644,36 +644,18 @@ class KatParser:
         # Photo-detector types
         for block, d in blocks.items():
             for pdtype in d["pdtypes"]:
-                raise NotImplementedError("This needs fixing to not rely on SplitPD")
                 args = dict(pdtype)
                 detector = get_model_element(model, args.pop("detector"))
 
-                if not isinstance(detector, detectors.PowerDetector):
+                if not (
+                    isinstance(detector, detectors.PowerDetector)
+                    or isinstance(detector, detectors.PowerDetectorDemod1)
+                    or isinstance(detector, detectors.PowerDetectorDemod2)
+                ):
                     raise ValueError("Cannot apply pdtype to a non pd detector.")
 
-                name = detector.name
-                node = detector.node
-                # just getting the first letter of type now (either 'x' or 'y')
-                # to create a SplitPD with x-split or y-split beats
-                direction = args["type"][0]
-
-                # get the demodulation frequencies and phases
-                max_demodulations = 10
-                freqs = []
-                phases = []
-                for i in range(max_demodulations):
-                    f = getattr(detector, f"f{i}", None)
-                    p = getattr(detector, f"phase{i}", None)
-
-                    if f is not None and f.value is not None:
-                        freqs.append(f)
-                    if p is not None and p.value is not None:
-                        phases.append(p)
-
-                model.remove(detector)
-                model.add(
-                    detectors.SplitPD(name, node, direction, freqs=freqs, phases=phases)
-                )
+                # update the detector
+                detector.pdtype = args["type"][0] + "split"
 
         # Detector masks
         for block, d in blocks.items():
