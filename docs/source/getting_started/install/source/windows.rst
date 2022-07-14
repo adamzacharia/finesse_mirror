@@ -6,8 +6,7 @@ Windows
 
 On Windows we recommend using Conda to install and build |Finesse|. It is possible to
 build |Finesse| without using Conda but it is difficult and therefore not recommended.
-|Finesse| must be built using GCC; it currently does not compile with MSVC and we are
-not likely to support it in the near future. The `MSYS2 <https://www.msys2.org/>`__
+|Finesse| must be built using GCC or MSVC. The `MSYS2 <https://www.msys2.org/>`__
 build tools can instead be used to compile |Finesse| and these are easily installed via
 Conda.
 
@@ -35,9 +34,14 @@ create a new one using the following commands:
     C:\> conda env create -n finesse3 -f environment-win.yml
     C:\> conda activate finesse3
 
-The last step to get |Finesse| to work is to run ``make install-conda`` to build and
-install |Finesse| into your local environment's library path. Once you've run this
-command, you can quickly test if it has worked by running:
+The last step to get |Finesse| to work is to build and install |Finesse| into your
+local environment's library path:
+
+.. code-block:: doscon
+
+    C:\> make install-conda
+
+Once you've run this command, you can quickly test if it has worked by running:
 
 .. code-block:: doscon
 
