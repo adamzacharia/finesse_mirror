@@ -136,7 +136,7 @@ class RunLocks(Action):
         sensing_matrix=None,
         max_iterations=10000,
         display_progress=False,
-        optimize_phase=True,
+        optimize_phase=False,
         d_dof_phase=1e-9,
         set_gains=True,
         d_dof_gain=1e-9,
@@ -568,7 +568,7 @@ class DragLocks(Action):
         relative=False,
         method="proportional",
         scale_factor=1,
-        never_optimize_phase=False,
+        never_optimize_phase=True,
         exception_on_fail=True,
         max_recursions=5,
         max_iterations=1000,
@@ -600,7 +600,7 @@ class DragLocks(Action):
 
         def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
-            optimize_phase = True if not self.never_optimize_phase else False
+            optimize_phase = not self.never_optimize_phase
             for step_ind, step_vals in enumerate(steps):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
