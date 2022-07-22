@@ -129,7 +129,7 @@ either the `proportional` method or the more advanced `newton` method
 .. jupyter-execute::
 
     sol_runlocks = kat.run(RunLocks(method="newton",
-						display_progress=True,
+					    display_progress=False,
 					    max_iterations=100,
 					    scale_factor=1))
     print()
