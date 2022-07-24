@@ -145,5 +145,4 @@ model, which you might not be able to lock to immediately.
 						parameters=["NE.Rcx"],
 						stop_points=[1.8],
 				      	relative=True,
-						optimize_phase=True,
 						max_iterations=100))
