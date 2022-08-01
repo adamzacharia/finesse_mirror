@@ -102,7 +102,7 @@ def get_outs(model, inject_into, read_out_of, open_loop=False):
 # run some tests
 #
 # These tests run through every possible input/output signal type combination
-#   in both closed loop and open loop
+#   for both closed loop and open loop to ensure scaling is working.
 #
 # 1) m to m
 # 2) m to m (with a zpk present)
@@ -146,10 +146,10 @@ def test_ol_frequency_response_x_scale_m_to_m_w_e_filter(swinging_mirror_with_e_
     loop."""
 
     # open loop
-    out1_ol, out2_ol = get_outs(
+    out1, out2 = get_outs(
         swinging_mirror_with_e_filter, "m1.mech.F_z", "m1.mech.z", open_loop=True
     )
-    assert abs(out1_ol - out2_ol).all() <= 1e-15
+    assert abs(out1 - out2).all() <= 1e-15
 
 
 # e to m
@@ -167,10 +167,10 @@ def test_ol_frequency_response_x_scale_e_to_m(swinging_mirror_with_e_filter):
     loop."""
 
     # open loop
-    out1_ol, out2_ol = get_outs(
+    out1, out2 = get_outs(
         swinging_mirror_with_e_filter, "ctrl.p1", "m1.mech.z", open_loop=True
     )
-    assert abs(out1_ol - out2_ol).all() <= 1e-15
+    assert abs(out1 - out2).all() <= 1e-15
 
 
 # e to e
@@ -188,10 +188,10 @@ def test_ol_frequency_response_x_scale_e_to_e(swinging_mirror_with_both_filters)
     loop."""
 
     # open loop
-    out1_ol, out2_ol = get_outs(
+    out1, out2 = get_outs(
         swinging_mirror_with_both_filters, "ctrl.p1", "filter.p2", open_loop=True
     )
-    assert abs(out1_ol - out2_ol).all() <= 1e-15
+    assert abs(out1 - out2).all() <= 1e-15
 
 
 # m to e
@@ -209,7 +209,7 @@ def test_ol_frequency_response_x_scale_m_to_e(swinging_mirror_with_m_filter):
     loop."""
 
     # open loop
-    out1_ol, out2_ol = get_outs(
+    out1, out2 = get_outs(
         swinging_mirror_with_m_filter, "m1.mech.F_z", "filter.p2", open_loop=True
     )
-    assert abs(out1_ol - out2_ol).all() <= 1e-15
+    assert abs(out1 - out2).all() <= 1e-15
