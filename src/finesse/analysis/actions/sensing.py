@@ -133,10 +133,10 @@ class SensingMatrixSolution(BaseSolution):
         tablefmt="pandas",
         numfmt="{:.2G}",
         highlight=None,
-        highlight_color="#FFD54F",
+        highlight_color="#808080",
     ):
-        """Displays a HTML table of the sensing matrix, with the largest absolute value
-        for each readout highlighted.
+        """Displays a HTML table of the sensing matrix, optionally highlighting the
+        largest absolute value for each readout or dof.
 
         Notes
         -----
@@ -153,9 +153,9 @@ class SensingMatrixSolution(BaseSolution):
             Either 'pandas' for pandas formatting, or anything else to
             use `finesse.utilities.Table`. Defaults to 'pandas' if available.
         numfmt : str or func or array, optional
-        Either a function to format numbers or a formatting string. The
-        function must return a string. Can also be an array with one option per
-        row, column or cell. Defaults to '{:.2G}'.
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Can also be an array with one option per
+            row, column or cell. Defaults to '{:.2G}'.
         highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
@@ -198,7 +198,7 @@ class SensingMatrixSolution(BaseSolution):
                     "Argument 'highlight' must be one of 'dof', 'readout' or None."
                 )
 
-            display(style.format("{:" + numfmt + "}"))
+            display(style.format(numfmt))
         else:
             return NumberTable(
                 B,
