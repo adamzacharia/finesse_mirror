@@ -72,7 +72,7 @@ class RunLocks(Action):
         A list of locks to use in each RunLocks step.
         If not provided, all locks in model are used.
 
-    method : str, either "newton" or "paired"
+    method : str, either "newton" or "proportional"
         Which method to use in the locking iterations.
 
     scale_factor : float
@@ -105,7 +105,7 @@ class RunLocks(Action):
         phase for each error signal/DOF pair.
 
     set_gains : boolean
-        Only applies if method is "paired". If true,
+        Only applies if method is "proportional". If true,
         sets the gains for each error signal/DOF pair.
         If false, uses pre-set gains.
 
@@ -538,7 +538,7 @@ class DragLocks(Action):
         The number of times that the step size is allowed to decreased
         by a factor of ten when locks fail.
 
-    method : str, either "newton" or "paired"
+    method : str, either "newton" or "proportional"
         The method to use in each locking step.
 
     scale_factor : float
