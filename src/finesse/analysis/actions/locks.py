@@ -672,9 +672,14 @@ class DragLocks(Action):
                         )
                     if recursion_num >= self.max_recursions:
                         raise Exception("Maximum recursion level exceeded.")
-                    new_step_vals = np.linspace(
-                        steps[step_ind - 1], steps[step_ind], 11
-                    )
+                    if step_ind == 0:
+                        new_step_vals = np.linspace(
+                            steps[step_ind], steps[step_ind+1], 11
+                        )
+                    else:
+                        new_step_vals = np.linspace(
+                            steps[step_ind - 1], steps[step_ind], 11
+                        )
                     TryLocking(state, new_step_vals, recursion_num=recursion_num)
                     recursion_num -= 1
             return sol
