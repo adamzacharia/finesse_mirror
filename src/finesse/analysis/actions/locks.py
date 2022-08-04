@@ -44,6 +44,9 @@ class RunLocksSolution(BaseSolution):
 
     final : arrary_like
         Final control signals, shape [num_locks]
+
+    sensing_matrix : SensingMatrixSolution, optional
+        The sensing matrix used when running the locks with Newton's method.
     """
 
     def __init__(self, *args, **kwargs):
@@ -56,6 +59,7 @@ class RunLocksSolution(BaseSolution):
         self.final = None
         self.max_iterations = 0
         self.num_locks = 0
+        self.sensing_matrix = None
 
 
 class RunLocks(Action):
@@ -685,6 +689,7 @@ class DragLocks(Action):
             step_vals_list = np.linspace(p_vals, p_vals + self.stop_points, 11)
 
         sol = TryLocking(state, step_vals_list)
+
         return sol
 
     def _requests(self, model, memo, first=True):
