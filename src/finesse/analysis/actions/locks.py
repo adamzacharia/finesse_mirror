@@ -545,6 +545,10 @@ class DragLocks(Action):
         Factor by which to multiply all DOF changes. Should be set
         below 1 if it is desired to minimize overshooting.
 
+    num_steps : int
+        Number of steps to calculate, starting at the initial point and ending
+        at the stop point.
+
     never_optimize_phase : boolean
         When true, never optimize readout phases. When false,
         phases will be optimized anytime the previous step required
@@ -572,6 +576,7 @@ class DragLocks(Action):
         relative=False,
         method="proportional",
         scale_factor=1,
+        num_steps=11,
         never_optimize_phase=True,
         exception_on_fail=True,
         max_recursions=5,
@@ -590,6 +595,7 @@ class DragLocks(Action):
         self.max_recursions = max_recursions
         self.method = method
         self.scale_factor = scale_factor
+        self.num_steps = num_steps
         self.never_optimize_phase = never_optimize_phase
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
@@ -617,9 +623,7 @@ class DragLocks(Action):
                     if self.display_progress:
                         print(
                             "\t" * recursion_num
-                            + "Step "
-                            + format(step_ind, "2d")
-                            + " of 10: ",
+                            + f"Step {step_ind:2d} of {len(steps)-1}: ",
                             end="",
                         )
                     sol = state.apply(
@@ -674,11 +678,11 @@ class DragLocks(Action):
                         raise Exception("Maximum recursion level exceeded.")
                     if step_ind == 0:
                         new_step_vals = np.linspace(
-                            steps[step_ind], steps[step_ind+1], 11
+                            steps[step_ind], steps[step_ind+1], self.num_steps
                         )
                     else:
                         new_step_vals = np.linspace(
-                            steps[step_ind - 1], steps[step_ind], 11
+                            steps[step_ind - 1], steps[step_ind], self.num_steps
                         )
                     TryLocking(state, new_step_vals, recursion_num=recursion_num)
                     recursion_num -= 1
@@ -689,9 +693,13 @@ class DragLocks(Action):
         p_vals = np.array([param.value for param in p])
         # The parameter values that will be stepped through and locked to.
         if not self.relative:
-            step_vals_list = np.linspace(p_vals, self.stop_points, 11)
+            step_vals_list = np.linspace(
+                p_vals, self.stop_points, self.num_steps
+            )
         else:
-            step_vals_list = np.linspace(p_vals, p_vals + self.stop_points, 11)
+            step_vals_list = np.linspace(
+                p_vals, p_vals + self.stop_points, self.num_steps
+            )
 
         sol = TryLocking(state, step_vals_list)
 
