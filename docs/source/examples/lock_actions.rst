@@ -29,7 +29,7 @@ Defining a simple interferometer.
 	l L0 P=1
 	s l_mod1 L0.p1 eo1.p1
 	mod eo1 10M 0.1
-	
+
 	s s0 eo1.p2 BS.p1
 	bs BS R=0.5 T=0.5
 
@@ -48,11 +48,11 @@ Defining a simple interferometer.
 	dof NEz NE.dofs.z +1
 	dof EEz EE.dofs.z +1
 	dof NIz NI.dofs.z +1
-	
+
 	readout_rf rd_pdh1 NI.p1.o f=10M
 	readout_rf rd_pdh2 EI.p1.o f=10M
 	readout_rf rd_DF BS.p4.o f=10M
-	
+
 	# Two locks to put the cavities in resonance, and
 	# one to move to the dark fringe.
 	lock cav1_lock rd_pdh1.outputs.I NEz.DC 1 1e-9
@@ -86,7 +86,7 @@ signals for all of them will be given.
     print("Initial Error Signals:", sol_errs.results, end="\n\n")
 
 Use :class:`.OptimiseRFReadoutPhaseDC` to determine and set the optimal demodulation
-phase for particular pairs of DOFs and RF readouts. This is automatically done 
+phase for particular pairs of DOFs and RF readouts. This is automatically done
 within :class:`.RunLocks` when using the Newton method.
 
 .. jupyter-execute::
@@ -129,8 +129,9 @@ either the `proportional` method or the more advanced `newton` method
 .. jupyter-execute::
 
     sol_runlocks = kat.run(RunLocks(method="newton",
-						display_progress=True,
+					    display_progress=False,
 					    max_iterations=100,
+						optimize_phase=True,
 					    scale_factor=1))
     print()
 
@@ -140,8 +141,8 @@ model, which you might not be able to lock to immediately.
 .. jupyter-execute::
 
     print("Results of dragging locks:")
-    sol_draglocks = kat.run(DragLocks(method="newton", 
-						parameters=["NE.Rcx"], 
+    sol_draglocks = kat.run(DragLocks(method="newton",
+						parameters=["NE.Rcx"],
 						stop_points=[1.8],
-				      	relative=True, 
+				      	relative=True,
 						max_iterations=100))

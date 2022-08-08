@@ -140,14 +140,14 @@ class FrequencyResponse(Action):
     Here we measure a set of transfer functions from DARM and CARM
     to four readouts for a particular `model`,
 
-    >>> sol = FrequencyResponse(np.geomspace(0.1, 50000, 100),
+    >>> sol = model.run(FrequencyResponse(np.geomspace(0.1, 50000, 100),
     ...         ('DARM', 'CARM'),
     ...         ('AS.DC', 'AS45.I', 'AS45.Q', 'REFL9.I'),
-    ... ).run(model)
+    ... ))
 
     Single inputs and outputs can also be specified
 
-    >>> FrequencyResponse(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC').run(model)
+    >>> model.run(FrequencyResponse(np.geomspace(0.1, 50000, 100), 'DARM', AS.DC'))
 
     The transfer functions can then be accessed like a 2D array by name,
     the ordering of inputs to outputs does not matter.

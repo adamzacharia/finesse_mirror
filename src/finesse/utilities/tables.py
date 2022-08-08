@@ -39,6 +39,8 @@ class Table:
         An array to set the backgroundcolors of the cells, works like `color`.
     alignment : array, optional
         An array with on of ("left", "center", "right) for each cell.
+    compact : boolean, optional
+        Skip internal row separators to save space when printing as string.
 
     Notes
     -----
@@ -55,6 +57,7 @@ class Table:
         color=(-1, -1, -1),
         backgroundcolor=(-1, -1, -1),
         alignment="left",
+        compact=False,
     ):
         self.table = np.array(table, dtype=object)
         # ensure that the table has at least one cell
@@ -73,6 +76,7 @@ class Table:
             backgroundcolor, option_shape=(3,), dtype=int
         )
         self.alignment = self._make_option_array(alignment)
+        self.compact = compact
 
     def _make_option_array(
         self, option, dtype=object, dimensions=None, option_shape=()
@@ -299,9 +303,11 @@ class Table:
                     )
         for i in range(1, self.table.shape[0] - 1):
             table += self.generate_row(i, "\u2502", "\u2551", "\u2502", "\u2502\n")
-            table += self.generate_seperating_row(
-                "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
-            )
+
+            if not self.compact:
+                table += self.generate_seperating_row(
+                    "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
+                )
         table += self.generate_row(-1, "\u2502", "\u2551", "\u2502", "\u2502\n")
         table += self.generate_seperating_row(
             "\u2514", "\u2500", "\u2534", "\u2568", "\u2518\n"
@@ -503,6 +509,8 @@ class NumberTable(Table):
         Either a function to format numbers or a formatting string. The
         function must return a string. Can also be an array with one option per
         row, column or cell.
+    compact : boolean, optional
+        Skip internal row separators to save space when printing as string.
     """
 
     def __init__(
@@ -514,6 +522,7 @@ class NumberTable(Table):
         bgcolfunc=None,
         norm=None,
         numfmt=None,
+        compact=False,
     ):
         table = np.array(table)
         if colnames is not None:
@@ -546,7 +555,9 @@ class NumberTable(Table):
                 dtype=object,
             )
 
-        super().__init__(str_table, headerrow, headercolumn, alignment="right")
+        super().__init__(
+            str_table, headerrow, headercolumn, alignment="right", compact=compact
+        )
 
         self.color, self.backgroundcolor = self.make_colors(
             table, colfunc, bgcolfunc, norm

@@ -140,7 +140,7 @@ Perfectly matched cavities is not what we have in reality and is a typical case
 users want to model in |Finesse|. Here are some suggestions for making better
 models.
 
-**Ensure that the laser :math:`q` is defined**. In realistic models the laser mode is
+**Ensure that the laser** :math:`q` **is defined**. In realistic models the laser mode is
 independant of the interferometer geometry. In gravitational wave detectors, the
 input mode is likely defined by the geometry of the input mode-cleaner cavity.
 

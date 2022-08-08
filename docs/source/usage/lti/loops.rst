@@ -241,7 +241,7 @@ it will not be achieved within 10,000.
                 RunLocks(
                     method="proportional", exception_on_fail=False,
                     no_warning=True, max_iterations=100,
-                    display_progress=False
+                    display_progress=False, optimize_phase=True
                 )
             )
             if sol_paired.iters > 99:
@@ -254,7 +254,7 @@ it will not be achieved within 10,000.
                 RunLocks(
                     method="newton", exception_on_fail=False,
                     no_warning=True, max_iterations=100,
-                    display_progress=False
+                    display_progress=False, optimize_phase=True
                 )
             )
             if sol_newton.iters > 99:
