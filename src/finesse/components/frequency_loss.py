@@ -92,7 +92,7 @@ class FrequencyLoss(Connector):
             M = ws.I
             # Suppress carrier and it's signal sidebands
             if freq.f == ws.values.f or (
-                signal_fill and freq.carrier.value == ws.values.f
+                signal_fill and freq.audio_carrier.f == ws.values.f
             ):
                 M *= (1 - ws.values.loss) * np.exp(1j * np.radians(ws.values.phase))
 
