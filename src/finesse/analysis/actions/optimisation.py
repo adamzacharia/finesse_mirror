@@ -255,6 +255,11 @@ class Optimize(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend(self.parameter_names)
+
+        # pass along requests needed from action called each step
+        if self.each_step:
+            self.each_step._requests(model, memo)
+
         # DDB temp comment out
         # if self.detector not in model.elements:
         #     raise RuntimeError(f"Could not find a detector called {self.detector}")
