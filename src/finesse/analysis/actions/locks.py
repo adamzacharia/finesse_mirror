@@ -122,7 +122,7 @@ class RunLocks(Action):
         iterations are reached. Recommended to be false
         unless repeatedly testing locking.
 
-    each_step : :class:`Action`
+    pre_step : :class:`Action`
         Action to apply on each step of the lock
 
     show_progress_bar : boolean
@@ -146,7 +146,7 @@ class RunLocks(Action):
         d_dof_gain=1e-9,
         exception_on_fail=True,
         no_warning=False,
-        each_step=None,
+        pre_step=None,
         show_progress_bar=None,
         name="run locks",
     ):
@@ -164,7 +164,7 @@ class RunLocks(Action):
         self.d_dof_gain = d_dof_gain
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
-        self.each_step = each_step
+        self.pre_step = pre_step
 
         # use local flag if provided, otherwise default to global setting
         if show_progress_bar is not None:
@@ -292,8 +292,8 @@ class RunLocks(Action):
                     )
 
                 # run the pre-step action
-                if self.each_step:
-                    state.apply(self.each_step)
+                if self.pre_step:
+                    state.apply(self.pre_step)
 
                 # calculate the readout values
                 state.sim.run_carrier()
@@ -414,8 +414,8 @@ class RunLocks(Action):
                     )
 
                 # run the pre-step action
-                if self.each_step:
-                    state.apply(self.each_step)
+                if self.pre_step:
+                    state.apply(self.pre_step)
 
                 # recalculate the readout values
                 state.sim.run_carrier()
@@ -515,8 +515,8 @@ class RunLocks(Action):
                     lock.error_signal.readout.name + ".phase"
                 )
 
-        if self.each_step:
-            self.each_step._requests(model, memo)
+        if self.pre_step:
+            self.pre_step._requests(model, memo)
 
 
 class DragLocks(Action):
