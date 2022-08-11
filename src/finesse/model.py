@@ -202,6 +202,7 @@ class Model(Freezable):
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
+        self.__dofs = OrderedDict()
         self.__lock_model_change = False
         self.__not_removable = set()
 
@@ -952,6 +953,10 @@ class Model(Freezable):
         return tuple(self.__locks.keys())
 
     @property
+    def dofs(self):
+        return tuple(self.__dofs.keys())
+
+    @property
     def is_built(self):
         """Flag indicating whether the model has been built.
 
@@ -1582,6 +1587,8 @@ class Model(Freezable):
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
                 del self.__locks[obj]
+            elif obj in self.__dofs:
+                del self.__dofs[obj]
             else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
@@ -1811,6 +1818,9 @@ class Model(Freezable):
 
             if isinstance(obj, FrequencyGenerator):
                 self._frequency_generators.append(obj)
+
+            if isinstance(obj, DegreeOfFreedom):
+                self.__dofs[obj] = len(self.__dofs)
 
         elif isinstance(obj, Lock):
             self.__locks[obj] = len(self.__locks)
