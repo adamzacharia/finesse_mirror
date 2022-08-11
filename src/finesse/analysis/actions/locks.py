@@ -291,6 +291,10 @@ class RunLocks(Action):
                         end="",
                     )
 
+                # run the pre-step action
+                if self.each_step:
+                    state.apply(self.each_step)
+
                 # calculate the readout values
                 state.sim.run_carrier()
 
@@ -408,6 +412,10 @@ class RunLocks(Action):
                         format("Iteration Number ", "<20s") + format(sol.iters, "<3d"),
                         end="",
                     )
+
+                # run the pre-step action
+                if self.each_step:
+                    state.apply(self.each_step)
 
                 # recalculate the readout values
                 state.sim.run_carrier()
@@ -678,7 +686,7 @@ class DragLocks(Action):
                         raise Exception("Maximum recursion level exceeded.")
                     if step_ind == 0:
                         new_step_vals = np.linspace(
-                            steps[step_ind], steps[step_ind+1], self.num_steps
+                            steps[step_ind], steps[step_ind + 1], self.num_steps
                         )
                     else:
                         new_step_vals = np.linspace(
@@ -693,9 +701,7 @@ class DragLocks(Action):
         p_vals = np.array([param.value for param in p])
         # The parameter values that will be stepped through and locked to.
         if not self.relative:
-            step_vals_list = np.linspace(
-                p_vals, self.stop_points, self.num_steps
-            )
+            step_vals_list = np.linspace(p_vals, self.stop_points, self.num_steps)
         else:
             step_vals_list = np.linspace(
                 p_vals, p_vals + self.stop_points, self.num_steps
