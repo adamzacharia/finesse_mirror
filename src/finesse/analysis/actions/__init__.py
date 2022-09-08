@@ -29,7 +29,7 @@ from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize, Optimize
 from .temporary import Temporary, TemporaryParameters
 from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
-
+from .squeezing import AntiSqueezing
 
 __all__ = (
     "Action",
@@ -73,4 +73,5 @@ __all__ = (
     "PseudoLockDRFPMI",
     "Optimize",
     "Execute",
+    "AntiSqueezing",
 )
