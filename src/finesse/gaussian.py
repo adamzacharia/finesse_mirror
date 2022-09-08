@@ -651,11 +651,13 @@ class BeamParam:
             raise ValueError(err_msg)
 
     def __repr__(self):
-        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
+        return "<%s (w0=%s, w=%s, z=%s, nr=%s, λ=%s um) at %s>" % (
             self.__class__.__name__,
             self.w0,
             self.w,
             self.z,
+            self.nr,
+            self.wavelength / 1e-6,
             hex(id(self)),
         )
 

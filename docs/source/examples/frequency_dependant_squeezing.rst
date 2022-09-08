@@ -136,7 +136,7 @@ it to the squeezer elements `angle` parameter. Ignoring losses the equation we n
     \phi = \phi_0 + \arctan\left(\frac{\Omega^2 - \Delta^2}{\Omega^2 + \Delta^2}\right).
 
 Here :math:`\phi_0` is an offset to arctan method to ensure the correct DC rotation is used
-, :math:`\Omega = 2\pi\f_{\mathrm{sig}}`, and :math:`\Delta` is the detuning frequency
+, :math:`\Omega = 2\pi f_{\mathrm{sig}}`, and :math:`\Delta` is the detuning frequency
 which specifies at what frequency the squeezed state rotates. This should be around the
 corner frequency between the radiation pressure and shot noise contributions.
 

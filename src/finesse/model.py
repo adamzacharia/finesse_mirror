@@ -202,6 +202,7 @@ class Model(Freezable):
         self.__components = OrderedDict()
         self.__detectors = OrderedDict()
         self.__locks = OrderedDict()
+        self.__dofs = OrderedDict()
         self.__lock_model_change = False
         self.__not_removable = set()
 
@@ -952,6 +953,10 @@ class Model(Freezable):
         return tuple(self.__locks.keys())
 
     @property
+    def dofs(self):
+        return tuple(self.__dofs.keys())
+
+    @property
     def is_built(self):
         """Flag indicating whether the model has been built.
 
@@ -1288,6 +1293,24 @@ class Model(Freezable):
         -------
         parameters : list
             List of filtered Parameters
+
+        Examples
+        --------
+        >>> model = finesse.Model()
+        >>> model.parse('''
+        ... l l1
+        ... l l2
+        ... lens L1 f=100
+        ... link(l1, L1, l2)
+        ... pd P1 L1.p1.o
+        ... pd P2 L1.p2.o
+        ... ''')
+        >>> print(model.get_parameters(include='*f*'))
+        >>> print(model.get_parameters(include='*f*', exclude='l2*'))
+        [<fsig.f=None @ 0x7f7fc449a580>, <l1.f=0.0 @ 0x7f7fc449a340>,
+         <l2.f=0.0 @ 0x7f7fc449a880>, <L1.f=100.0 @ 0x7f7fc449aac0>]
+        [<fsig.f=None @ 0x7f7fc449a580>, <l1.f=0.0 @ 0x7f7fc449a340>,
+         <L1.f=100.0 @ 0x7f7fc449aac0>]
         """
         from fnmatch import fnmatch
 
@@ -1437,8 +1460,9 @@ class Model(Freezable):
                 p for p in self.all_parameters if p.is_symbolic and p.owner is not obj
             )
             for sp in symbolic_params:
+                sp_id_parameters = tuple(id(_) for _ in sp.value.parameters())
                 for p in obj.parameters:
-                    if p in sp.value.parameters():
+                    if id(p) in sp_id_parameters:
                         raise FinesseException(
                             f"Cannot remove element {repr(obj)}.\nParameter {repr(p)} is being used by {repr(sp)}."
                         )
@@ -1563,6 +1587,8 @@ class Model(Freezable):
                 self._rebuild_trace_forest = True
             elif obj in self.__locks:
                 del self.__locks[obj]
+            elif obj in self.__dofs:
+                del self.__dofs[obj]
             else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
@@ -1662,6 +1688,12 @@ class Model(Freezable):
             The object(s) to add to the model.
         unremovable : bool, optional
             When True, this object will not be able to be removed from this model
+
+        Returns
+        -------
+        element : ModelElement
+            The object that was added
+
         Raises
         ------
         Exception
@@ -1787,6 +1819,9 @@ class Model(Freezable):
             if isinstance(obj, FrequencyGenerator):
                 self._frequency_generators.append(obj)
 
+            if isinstance(obj, DegreeOfFreedom):
+                self.__dofs[obj] = len(self.__dofs)
+
         elif isinstance(obj, Lock):
             self.__locks[obj] = len(self.__locks)
 
@@ -1866,6 +1901,7 @@ class Model(Freezable):
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
         self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
+        return obj
 
     @locked_when_built
     def __add_node_to_graph(self, node, owner):
@@ -2263,6 +2299,81 @@ class Model(Freezable):
 
     @locked_when_built
     def link(self, *args, verbose=False):
+        """Connect multiple components together in one quick command. In many models a
+        collection of components just need to be connected together without having to
+        specify each port exactly. This command accepts multiple components as
+        arguments, each is connected to the next. Interally the `link` command is
+        creating spaces and wires between components but giving them automatically
+        generated names. Therefore, the `link` command is useful when you are not
+        interested in what the spaces or wires are called, which is often the case in
+        readout paths or signal feedback loops.
+
+        This command will try to connect components in the "obvious" way. For
+        example, a collection of two-port optical components will be connected
+        one after another, the second port of the first item connected to the
+        first port of the second component, etc.
+
+        Explicit ports can also be provided if exact connections are required.
+        For example, at a beamsplitter, if you want to link through on
+        transmission then use `..., BS.p1, BS.p3, ...`. Using just `BS` here
+        would result in using the first and second ports, a reflection.
+
+        Links can contain a mix of optical and signal nodes. When going from
+        optical to signal nodes they must be specified verbosely. For example,
+        a DC readout component `PD`, you would need to specify
+        `..., PD, PD.DC, ...`.
+
+        Parameters
+        ----------
+        *args : [Components | float | Port]
+            Separate arguments of either components or ports. A float value
+            will create a space or wire with the provided length or time delay.
+        verbose : bool, optional
+            Print out what the link command is doing
+
+        Examples
+        --------
+        Here we make a linear optical cavity
+        >>> model = finesse.Model()
+        >>> model.parse('''
+        ... l l1
+        ... m ITM T=0.014 R=1-ITM.T
+        ... m ETM T=50u R=1-ETM.T
+        ... bs BS R=0.5 T=0.5
+        ... # A local readout on tranmission of the cavity
+        ... l lo
+        ... readout_dc TRANS
+        ... fsig(1)
+        ... link(l1, ITM, 4000, ETM, BS.p1, BS.p2, TRANS, verbose=True)
+        ... link(lo, BS.p4)
+        ... ''')
+
+        Flagging the `verbose` argument will result in the linking process being
+        printed for further clarification of what it is doing. Multiple links can
+        be done to specify separate paths as is done above for the connection
+        between `lo` and `BS`.
+
+        The auto-generated spaces can be seen with:
+
+        >>> print(list(model.spaces.items()))
+        [('l1_p1__ITM_p1', <'l1_p1__ITM_p1' @ 0x7f98da6ab760 (Space)>),
+        ('ITM_p2__ETM_p1', <'ITM_p2__ETM_p1' @ 0x7f98da6b8ac0 (Space)>),
+        ('ETM_p2__BS_p1', <'ETM_p2__BS_p1' @ 0x7f98da6b8a90 (Space)>),
+        ('BS_p2__TRANS_p1', <'BS_p2__TRANS_p1' @ 0x7f98db1f37c0 (Space)>),
+        ('lo_p1__BS_p4', <'lo_p1__BS_p4' @ 0x7f98da6ab4c0 (Space)>)]
+
+        Links can also be used to do quick feedback loops and connections. For
+        example, the small signal DC output of the readout above could be connected
+        to the laser amplitude modulation using:
+
+        >>> link(l1, ITM, 4000, ETM, BS, TRANS, TRANS.DC, l1.amp)
+
+        Similarly, the auto-generated wires can be seen with:
+
+        >>> print(list(model.wires.items()))
+        [('TRANS_DC__l1_amp', <'TRANS_DC__l1_amp' @ 0x7f98da6d8ac0 (Wire)>)]
+        """
+
         def grab_between(predicate, args):
             """Yields a pair of objects with any objects matching the predicate in
             between."""

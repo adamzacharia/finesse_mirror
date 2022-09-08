@@ -23,7 +23,7 @@ from ..cymath.complex cimport complex_t
 from ..cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, malloc
-
+from finesse.exceptions import FinesseException
 
 cdef class Map:
     """A `Map` is an object that stores an optical path difference (OPD) and
@@ -75,20 +75,20 @@ cdef class Map:
 
     auto_remove_tilts : bool
         When True any tilts present in the map will be removed when used during
-        simulations. If a callable is specified for ``opd`` then the
+        simulations. Can only be used if a callable is specified for ``opd`` then the
         tilts will be removed after each call to get new map data from the
         function.
 
     auto_remove_curvatures : bool
         When True any curvatures present in the map will be removed when used
-        during simulations. If a callable is specified for ``opd`` then
+        during simulations. Can only be used if callable is specified for ``opd`` then
         the tilts will be removed after each call to get new map data from the
         function. This will remove the average of the x and y curvatures, so
         will still leave astigmatisms present.
 
     auto_remove_astigmatism : bool
         When True any astigmatism present in the map will be removed when used
-        during simulations. If a callable is specified for ``opd`` then
+        during simulations. Can only be used if a callable is specified for ``opd`` then
         the tilts will be removed after each call to get new map data from the
         function. This will remove astigmatic curvatures in both x and y, so is
         similar to using `auto_remove_curvatures`.
@@ -104,6 +104,12 @@ cdef class Map:
         If False, the input and output q value is the same, and the mode
         projection is done using the analytic Bayer-Helms solution to the overlap
         integrals.
+
+    put_focal_length : :class:`Parameter`
+        A lens element added to the model to put any removed focal length in the
+        map OPD into to. This is only updated when the :meth:`remove_curvatures`
+        is called. This can happen at the user request or automatically if
+        `auto_remove_curvatures` or `auto_remove_astigmatism` are `True`.
     """
     def __init__(
         self, np.ndarray[double, ndim=1] x,
@@ -138,10 +144,12 @@ cdef class Map:
             self.has_opd_function = True
             self._opd_function = opd
         else:
+            if auto_remove_tilts or auto_remove_curvatures or auto_remove_astigmatism:
+                raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `map.remove_*` instead.")
             self.has_opd_function = False
-            self.opd = opd
+            self.opd = opd.copy()
             if x.size != self.opd.shape[1] or y.size != self.opd.shape[0]:
-                raise RuntimeError("2D opd data and x/y vector shape do not match")
+                raise FinesseException("2D opd data and x/y vector shape do not match")
 
         if amplitude is None:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
@@ -151,10 +159,10 @@ cdef class Map:
             self._amplitude_function = amplitude
         else:
             self.has_amplitude_function = False
-            self.amplitude = amplitude
+            self.amplitude = amplitude.copy()
 
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
-                raise RuntimeError("2D amplitude data and x/y vector shape do not match")
+                raise FinesseException("2D amplitude data and x/y vector shape do not match")
 
     @property
     def dx(self):
@@ -194,18 +202,7 @@ cdef class Map:
                 self.remove_tilts(weight_spot_size)
 
             if self.do_remove_curvatures or self.do_remove_astigmatism:
-                if weight_spot_size is None:
-                    raise RuntimeError("Weight spot size must be defined to remove curvatures")
-                if self.put_focal_length:
-                    fx, fy = self.get_thin_lens_f(weight_spot_size)
-
-                    if model is None:
-                        raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
-                    else:
-                        lens = model.get_element(self.put_focal_length)
-                        lens.f.value = (fx+fy)/2
-
-                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic")
+                a, b = self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
             self.amplitude[:, :] = self._amplitude_function(self, model)
@@ -275,6 +272,34 @@ cdef class Map:
         disp -= (yaw * X + pitch * Y)
         return yaw, pitch
 
+    def get_linear_terms(self, spot_size: float):
+        r"""
+        Returns the spot weighted x and y linear terms from the OPD
+        map data. For a surface `z` this
+        is:
+
+        .. math::
+            z(x,y) = a x + b y
+
+        Parameters
+        ----------
+        spot_size : float
+            Spot size to use for weighting during curvature removal
+
+        Returns
+        -------
+        a, b : (float, float)
+            Linear terms in x and y
+        """
+        if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+            warn("Spot size/dx is low, increase map resolution or spot size")
+
+        x = np.asarray(self.x)
+        y = np.asarray(self.y)
+        disp = np.asarray(self.opd)
+        a, b = overlap_tilt_coefficients(x, y, disp, spot_size)
+        return a, b
+
     def get_quadratic_terms(self, spot_size: float):
         r"""
         Returns the spot weighted x and y quadratic terms from the OPD
@@ -289,7 +314,7 @@ cdef class Map:
         to the curvature on reflection as
 
         .. math::
-            a = -\frac{1}{2 R}
+            a = \frac{1}{2 R}
 
         or a single pass of a thin lens
 
@@ -315,42 +340,86 @@ cdef class Map:
         a, b = overlap_curvature_coefficients(x, y, disp, spot_size)
         return a, b
 
-    def get_thin_lens_f(self, spot_size : float):
+    def get_radius_of_curvature_reflection(self, spot_size : float):
         r"""
-        Computes the equivalenth thin lens focal length from the optical path
-        depth (OPD) in this map. Uses :meth:`get_quadratic_terms` and that
+        Assuming this map's OPD decscribes a reflecting surface, this function will
+        compute the equivalent radius of curvature from it. Uses :meth:`get_quadratic_terms`.
+
+        Returns
+        -------
+        Rcx, Rcy
+            Focal length in each direction, in units of meters
+
+        Notes
+        -----
+        An ideal parabolic reflecting surface has an optical path depth of
 
         .. math::
-            a = -\\frac{1}{2 f}
+            z = \\frac{1}{4 f} r^{2} = a r^{2}
 
-        where `a` is the quadratic component of the OPD, and `f` is the focal
-        length of the lens.
+        where :math:`a` is the quadratic component of the OPD, and :math:`f` is
+        the focal length of the mirror. The radius of curvature of a mirror is
+        related to the focal length by :math:`2f=R`, therefore the optical path
+        depth is
+
+        .. math::
+            z = \\frac{1}{2 R} r^{2}
+        """
+        a, b = self.get_quadratic_terms(spot_size)
+        Rc_x = 1/(2*a)
+        Rc_y = 1/(2*b)
+        return Rc_x, Rc_y
+
+    def get_thin_lens_f(self, spot_size : float):
+        r"""
+        Computes the equivalent thin lens focal length from the optical path
+        depth (OPD) in this map. Uses :meth:`get_quadratic_terms`.
 
         Returns
         -------
         focal_length_x, focal_length_y
             Focal length in each direction.
+
+        Notes
+        -----
+        An ideal thin lens has an optical path length of
+
+        .. math::
+
+            z = -\frac{1}{2 f} r^{2} = a r^{2}
+
+        where `a` is the quadratic component of the OPD, and `f` is the focal
+        length of the lens.
+
         """
         a, b = self.get_quadratic_terms(spot_size)
         f_a = -1/(2*a)
         f_b = -1/(2*b)
         return f_a, f_b
 
-    def remove_curvatures(self, spot_size : float, mode : str):
+    def remove_curvatures(self, spot_size : float, mode:str="average", model=None):
         """
         Removes average weighted quadratic terms from the OPD map
         data. To get the value of the quadratic term being removed use
         :meth:`get_quadratic_terms` before calling this.
+        If `put_focal_length` has been set then calling this method
+        will put the removed curvatures into the parameter `put_focal_length`.
 
         Parameters
         ----------
         spot_size : float
             spot size to use for weighting during curvature removal
+
         mode : str
             Different options for curvatures removal are available
 
             * "average" : removes average of x and y curvatures
             * "astigmatic" : removes astigmatic x and y curvatures
+
+        model : :class:`Model`
+            If `put_focal_length` has been set then it can be used against a
+            specific model object. If `None` it will use the model of the
+            element provided.
 
         Returns
         -------
@@ -358,6 +427,18 @@ cdef class Map:
             Quadratic coefficients in the x and y direction. Same as
             returned by :meth:`get_quadratic_terms`.
         """
+        if self.put_focal_length:
+            fx, fy = self.get_thin_lens_f(spot_size)
+
+            if model is None:
+                if isinstance(self.put_focal_length, str):
+                    raise RuntimeError(f"For the map {repr(self)} to put removed focal length into {repr(self.put_focal_length)} a model must be provided to `update`")
+                else:
+                    model = self.put_focal_length._model
+
+            lens = model.get_element(self.put_focal_length)
+            lens.f.value = (fx+fy)/2
+
         if spot_size/self.dx < 10 or spot_size/self.dy < 10:
             warn("Spot size/dx is low, increase map resolution or spot size")
 

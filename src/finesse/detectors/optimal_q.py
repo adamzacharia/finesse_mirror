@@ -69,6 +69,7 @@ class OptimalQWorkspace(DetectorWorkspace):
         self.fix_spot_size = bool(owner.fix_spot_size.value)
         self.astigmatic = bool(owner.astigmatic.value)
         self.accuracy = owner.accuracy
+        self.direction = owner.direction
 
     def __output(self, ws):
         E = np.asarray(
@@ -84,7 +85,7 @@ class OptimalQWorkspace(DetectorWorkspace):
         qx, qy = ws.sim.get_q(ws.oinfo.nodes[0])
         try:
             if ws.fix_spot_size or not ws.astigmatic:
-                return np.asarray(
+                result = np.asarray(
                     optimise_HG00_q_scipy(
                         E,
                         (qx, qy),
@@ -95,10 +96,17 @@ class OptimalQWorkspace(DetectorWorkspace):
                     )
                 )
             else:
-                return np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
+                result = np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
         except ConvergenceException:
             q = BeamParam(w0=np.nan, z=np.nan)
-            return np.array([q, q])
+            result = np.array([q, q])
+
+        if ws.direction == "both":
+            return result
+        elif ws.direction == "x":
+            return result[0]
+        else:
+            return result[1]
 
 
 @float_parameter("f", "Frequency", units="Hz")
@@ -137,6 +145,8 @@ class OptimalQ(Detector):
     accuracy : float, optional
         Approximate mismatch accuracy to try and compute the optimised beam
         parameter to. mismatch(q_actual, q_optimal) < accuracy
+    direction : str, optional
+        Return either `both` or just the `x` or `y` modes
 
     Notes
     -----
@@ -161,6 +171,7 @@ class OptimalQ(Detector):
         fix_spot_size=False,
         astigmatic=False,
         accuracy=1e-6,
+        direction="both",
     ):
         if node.type is not NodeType.OPTICAL:
             raise Exception(f"Must be an optical node used for OptimalQ {name}")
@@ -171,6 +182,26 @@ class OptimalQ(Detector):
         self.fix_spot_size = fix_spot_size
         self.astigmatic = astigmatic
         self.accuracy = accuracy
+        self.direction = direction
+
+    @property
+    def direction(self):
+        """Sets the output of the detector.
+
+        If `both` then both qx and qy are returned. if `x` or `y` are used then only the
+        required one is returned.
+        """
+        return self.__direction
+
+    @direction.setter
+    def direction(self, value):
+        if value not in ("both", "x", "y"):
+            raise FinesseException("Direction should be `both`, `x`, or `y`")
+        self.__direction = value
+        if value == "both":
+            self._update_dtype_shape((2,))
+        else:
+            self._update_dtype_shape((1,))
 
     def _get_workspace(self, sim):
         if not sim.is_modal:

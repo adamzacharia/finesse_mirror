@@ -44,6 +44,8 @@ class Printer(Action):
 
 
 class PrintModel(Action):
+    """An action that prints the model object being currently used to run actions."""
+
     def __init__(self, name="print_model"):
         super().__init__(name)
 
@@ -75,6 +77,20 @@ class StoreModelAttr(Action):
 
 
 class PrintModelAttr(Action):
+    """Prints an attribute of the model being currently used.
+
+    Parameters
+    ----------
+    *args : (str,)
+        Strings input for the attribute to print.
+
+    Examples
+    --------
+    You can print the current value of parameters and such using:
+
+    >>> PrintModelAttr("m1.R", "bs.phi")
+    """
+
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
         self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
@@ -121,7 +137,7 @@ class Change(Action):
                 p.value = val
 
 
-class Exec(Action):
+class Execute(Action):
     """An action that will execute the function passed to it when it is run.
 
     Parameters
@@ -135,9 +151,24 @@ class Exec(Action):
         A list of parameters that will be changed by do_fn, if any.
     name : str
         The name to give this action.
+
+    Examples
+    --------
+    A simple function to execute might use a pattern such as this, which generates
+    a Solution that is returned back to the user.
+
+    >>> from finesse.solutions import SimpleSolution
+    >>> def my_action(state, name):
+    ...     sol = SimpleSolution(name)
+    ...     return sol
+
+    The :class:`SimpleSolution` object is just an object you can store anything you
+    want in. You can extract any state information about the simulation or model and
+    store it here. This allows you to probe and store details that might not be
+    available as a detector, for example.
     """
 
-    def __init__(self, do_fn, parameters=None, name="exec"):
+    def __init__(self, do_fn, parameters=None, name="execute"):
         super().__init__(name)
         self.do_fn = do_fn
         self.parameters = parameters

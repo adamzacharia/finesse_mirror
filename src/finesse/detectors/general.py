@@ -76,7 +76,8 @@ class Detector(ABC, ModelElement):
                 )
 
     def _on_remove(self):
-        self.node.used_in_detector_output.remove(self)
+        if self.node:
+            self.node.used_in_detector_output.remove(self)
 
     @property
     def output_information(self):

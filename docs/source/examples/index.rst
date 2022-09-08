@@ -23,3 +23,4 @@ using |Finesse|.
     cavity_eigenmodes
     lock_actions
     frequency_dependant_squeezing
+    coupled_cavity_commands

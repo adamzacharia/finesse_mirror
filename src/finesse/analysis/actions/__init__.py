@@ -12,6 +12,7 @@ from .random import (
     PrintModel,
     PrintModelAttr,
     StoreModelAttr,
+    Execute,
 )
 from .debug import Debug
 from .lti import FrequencyResponse
@@ -25,10 +26,10 @@ from .sensing import (
 from .operator import Operator, Eigenmodes
 from .locks import RunLocks, DragLocks
 from .noise import NoiseProjection
-from .optimisation import Maximize, Minimize
+from .optimisation import Maximize, Minimize, Optimize
 from .temporary import Temporary, TemporaryParameters
 from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
-
+from .squeezing import AntiSqueezing
 
 __all__ = (
     "Action",
@@ -70,4 +71,7 @@ __all__ = (
     "StoreModelAttr",
     "PseudoLockCavity",
     "PseudoLockDRFPMI",
+    "Optimize",
+    "Execute",
+    "AntiSqueezing",
 )

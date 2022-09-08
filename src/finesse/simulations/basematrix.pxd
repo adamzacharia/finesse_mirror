@@ -47,7 +47,7 @@ cdef class MatrixSystemWorkspaces:
 
 cdef class MatrixSystemSolver:
     cdef:
-        CCSMatrix _M
+        readonly CCSMatrix _M
         readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices

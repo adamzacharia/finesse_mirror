@@ -349,6 +349,8 @@ PYFUNCTION_MAP = {
     "real": np.real,
     "imag": np.imag,
     "exp": np.exp,
+    "log10": np.log10,
+    "log": np.log,
     "sin": np.sin,
     "arcsin": np.arcsin,
     "cos": np.cos,
@@ -378,6 +380,8 @@ FUNCTIONS = {
     "real": lambda x: Function("real", np.real, x),
     "imag": lambda x: Function("imag", np.imag, x),
     "exp": lambda x: Function("exp", np.exp, x),
+    "log": lambda x: Function("log", np.log, x),
+    "log10": lambda x: Function("log10", np.log10, x),
     "sin": lambda x: Function("sin", np.sin, x),
     "arcsin": lambda x: Function("arcsin", np.arcsin, x),
     "cos": lambda x: Function("cos", np.cos, x),
@@ -408,7 +412,7 @@ op_repr = {
     operator.add: "({}+{})".format,
     operator.sub: lambda *args: "({})".format("-".join(args)),
     operator_mul: lambda *args: "*".join(args),
-    operator.mul: "{}*{}".format,
+    operator.mul: "({}*{})".format,
     operator.pow: "({})**({})".format,
     operator.truediv: "{}/{}".format,
     operator.floordiv: "{}//{}".format,
@@ -663,14 +667,14 @@ class Symbol(abc.ABC):
         if np.isscalar(v):
             return float(v)
         else:
-            raise TypeError(f"Can't cast {type(v)} into a single float value")
+            raise TypeError(f"Can't cast {type(v)} ({v}) into a single float value")
 
     def __complex__(self):
         v = self.eval()
         if np.isscalar(v):
             return complex(v)
         else:
-            raise TypeError(f"Can't cast {type(v)} into a single complex value")
+            raise TypeError(f"Can't cast {type(v)} ({v}) into a single complex value")
 
     def __int__(self):
         v = self.eval()
@@ -795,10 +799,13 @@ class Symbol(abc.ABC):
                 return p
 
         def _expand(sym):
-            if not all(p.parameter.is_symbolic for p in sym.parameters()):
+            params = sym.parameters()
+            if len(params) == 0:
+                return None
+            elif not all(p.parameter.is_symbolic for p in params):
                 return None
             else:
-                return sym.eval(subs={p: process(p) for p in sym.parameters()})
+                return sym.eval(subs={p: process(p) for p in params})
 
         sym = self
         while True:
@@ -891,7 +898,7 @@ class Constant(Symbol):
         """Evaluate this constant.
 
         If a substitution is available the value of that will be used instead of
-        `self..value`
+        `self.value`
         """
         if subs and self in subs:
             return subs[self]
@@ -1109,6 +1116,43 @@ class Function(Symbol):
 
     def __hash__(self):
         return hash((self.op, *(hash(_) for _ in self.args)))
+
+
+class LazySymbol(Symbol):
+    """A generic way to make some lazily evaluated symbol.
+
+    The value is dependant on a lambda function and some arbitrary arguments
+    which will be called when the symbol is evaluated.
+
+    Parameters
+    ----------
+    name : str
+        Human readable string name for the symbol
+    function : callable
+        Function to call when evaluating the symbol
+    *args : objects
+        Arguments to pass to `function` when evaluating
+
+    Examples
+    --------
+    >>> a = LazyVariable('a', lambda x: x**2, 10)
+    >>> print(a)
+    <Symbolic='(a*10)' @ 0x7fd6587e6760>
+    >>> print((a*10).eval())
+    1000
+    """
+
+    def __init__(self, name, function, *args):
+        self.__name = name
+        self.function = function
+        self.args = args
+
+    def eval(self, **kwargs):
+        return self.function(*self.args)
+
+    @property
+    def name(self):
+        return self.__name
 
 
 def collect(y):

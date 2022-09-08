@@ -15,7 +15,7 @@ def test_optical_path_lengths(model):
     m3 = Mirror("m3")
     model.chain(l1, 0.5, m1, 3.25, m2, 10.5, m3)
     path = model.path(l1.p1.o, m3.p1.i)
-    assert path.length == 14.25
+    assert path.physical_length == path.optical_length == 14.25
 
 
 def test_optical_path_lengths__non_unity_nr(model):
@@ -26,7 +26,8 @@ def test_optical_path_lengths__non_unity_nr(model):
     m3 = Mirror("m3")
     model.chain(l1, {"L": 3.0, "nr": 1.5}, m1, 3.25, m2, {"L": 10.5, "nr": 2}, m3)
     path = model.path(l1.p1.o, m3.p1.i)
-    assert path.length == 10.5
+    assert path.optical_length == 28.75
+    assert path.physical_length == 16.75
 
 
 def test_optical_path_via_node_not_in_path_raises_exception(model):

@@ -197,3 +197,84 @@ def test_reverse_gouy():
     K_map = scattering_coefficients_to_KnmMatrix(model.homs, K)
 
     assert abs(Kbh.data - K_map.data).max() < 1e-13
+
+
+def test_curved_map():
+    x = np.linspace(-5e-3, 5e-3, num=200)
+    y = np.linspace(-5e-3, 5e-3, num=200)
+    xv, yv = np.meshgrid(x, y)
+    R2 = xv ** 2 + yv ** 2
+    Rc = 1
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    l l2
+    m m1 R=1 T=0 Rc=1
+    link(l1, m1, l2)
+    pd P1 m1.p1.o
+    pd P2 m1.p2.o
+    """
+    )
+    model.l1.p1.o.q = finesse.BeamParam(w=1e-3, Rc=1)
+    model.l2.p1.o.q = finesse.BeamParam(w=1e-3, Rc=-1)
+    model.modes(maxtem=2)
+    model.m1.surface_map = Map(x, y, opd=R2 / (2 * Rc), is_focusing_element=True)
+    assert abs(1 - model.run()["P1"]) < 1e-14
+    assert abs(1 - model.run()["P2"]) < 1e-14
+
+
+def test_thin_lens():
+    x = np.linspace(-5e-3, 5e-3, num=200)
+    y = np.linspace(-5e-3, 5e-3, num=200)
+    xv, yv = np.meshgrid(x, y)
+    R2 = xv ** 2 + yv ** 2
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    l l2
+    lens L1 f=100
+    link(l1, L1, l2)
+    pd P1 L1.p1.o
+    pd P2 L1.p2.o
+    """
+    )
+    model.l1.p1.o.q = finesse.BeamParam(w=1e-3, Rc=1)
+    model.modes(maxtem=2)
+    model.L1.OPD_map = finesse.knm.Map(
+        x, y, opd=-R2 / (2 * 100), is_focusing_element=True
+    )
+    assert abs(1 - model.run()["P1"]) < 1e-14
+    assert abs(1 - model.run()["P2"]) < 1e-14
+
+
+def test_lens_remove_curvature_put_into_lens():
+    """Put map focal length into a lens object then ensure that mode-matching is
+    calculated properly."""
+    x = np.linspace(-5e-3, 5e-3, num=200)
+    y = np.linspace(-5e-3, 5e-3, num=200)
+    xv, yv = np.meshgrid(x, y)
+    R2 = xv ** 2 + yv ** 2
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    l l2
+    lens L1 f=100
+    link(l1, L1, l2)
+    pd P1 L1.p1.o
+    pd P2 L1.p2.o
+    """
+    )
+    model.l1.p1.o.q = finesse.BeamParam(w=1e-3, Rc=1)
+    model.modes(maxtem=2)
+    model.L1.OPD_map = finesse.knm.Map(
+        x, y, opd=-R2 / (2 * 200), put_focal_length=model.L1
+    )
+    model.L1.OPD_map.remove_curvatures(1e-3)
+    assert abs(1 - model.run()["P1"]) < 1e-14
+    assert abs(1 - model.run()["P2"]) < 1e-14

@@ -282,6 +282,7 @@ cdef class Frequency:
 
             self.__order = audio_order
             self.__carrier = audio_carrier_index
+            self.__carrier_obj = sim.carrier.optical_frequencies.frequencies[audio_carrier_index]
         else:
             self.__order = 0
             self.__carrier = 0
@@ -351,3 +352,15 @@ cdef class Frequency:
         :getter: Returns the index of the frequency (read-only).
         """
         return self.__index
+
+    @property
+    def audio_carrier(self):
+        """Frequency object for the carrier frequency of this sideband, if it
+        is a sideband.
+
+        :getter: Returns the index of the frequency (read-only).
+        """
+        if self.__is_audio:
+            return self.__carrier_obj
+        else:
+            return None

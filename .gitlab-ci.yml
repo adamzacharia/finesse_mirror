@@ -83,7 +83,7 @@ build/windows/x64/py310:
   needs: []
   variables:
     PYMIN: 10
-    
+
 ###############
 # Build stage #
 ###############
@@ -172,7 +172,7 @@ build/conda-osx/x86_64/py38:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
-    - mamba install gfortran pkg-config
+    - mamba install -y gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     # This is disabled for now as packaging up libomp on osx causes errors
@@ -201,7 +201,7 @@ build/conda-osx/arm64/py38:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
-    - mamba install gfortran pkg-config
+    - mamba install -y gfortran pkg-config
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     # This is disabled for now as packaging up libomp on osx causes errors
@@ -318,7 +318,9 @@ test/coverage:
     when: always
     reports:
       # Displays coverage in MR diffs.
-      cobertura: coverage.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
     # paths:
     #   - debug
 

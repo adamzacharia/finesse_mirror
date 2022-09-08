@@ -2,7 +2,6 @@
 
 import logging
 
-import finesse.detectors as detectors
 from finesse.element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
@@ -52,18 +51,25 @@ class Lock(ModelElement):
 
     def _on_add(self, model):
         if isinstance(self.__errsig, str):
-            self.__errsig = self._model.elements[self.__errsig]
-        self.__from_detector = isinstance(self.__errsig, detectors.Detector)
+            self.__errsig = model.elements[self.__errsig]
 
     @property
     def error_signal(self):
         """The error signal of the lock."""
         return self.__errsig
 
+    @error_signal.setter
+    def error_signal(self, value):
+        self.__errsig = self._model.get_element(value)
+
     @property
     def feedback(self):
         """A handle to the parameter which the feedback signal is applied to."""
         return self.__feedback
+
+    @feedback.setter
+    def feedback(self, value):
+        self.__feedback = value
 
     @property
     def gain(self):

@@ -6,7 +6,6 @@ import weakref
 from collections import OrderedDict
 from copy import deepcopy
 
-from .gauss import Gauss
 from .. import components
 from ..env import warn
 from ..exceptions import ComponentNotConnected, FinesseException
@@ -630,6 +629,9 @@ class OpticalNode(Node):
             else:
                 node_name = self.full_name.replace(".", "_")
                 name = f"g{node_name}"
+
+                from .gauss import Gauss  # avoids circular import
+
                 self._model.add(Gauss(name, self, qx=value, qy=value))
 
     @property
@@ -675,6 +677,9 @@ class OpticalNode(Node):
         else:
             node_name = self.full_name.replace(".", "_")
             name = f"g{node_name}"
+
+            from .gauss import Gauss  # avoids circular import
+
             self._model.add(Gauss(name, self, q=value))
 
     @property
@@ -720,6 +725,9 @@ class OpticalNode(Node):
         else:
             node_name = self.full_name.replace(".", "_")
             name = f"g{node_name}"
+
+            from .gauss import Gauss  # avoids circular import
+
             self._model.add(Gauss(name, self, q=value))
 
     @property

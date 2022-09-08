@@ -3,11 +3,13 @@
 import logging
 
 import numpy as np
+import warnings
 
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
 from finesse.parameter import float_parameter
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.warnings import FinesseWarning
 
 LOGGER = logging.getLogger(__name__)
 
@@ -55,9 +57,12 @@ class FDWorkspace(DetectorWorkspace):
         self.set_output_fn(self.__output)
 
     def __output(self, ws):
-        return np.asarray(
-            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
-        ) / np.sqrt(2)
+        if ws.sim.is_modal:
+            return np.asarray(
+                ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
+            ) / np.sqrt(2)
+        else:
+            return np.nan
 
 
 @float_parameter("f", "Frequency", units="Hz")
@@ -107,8 +112,9 @@ class FieldDetector(Detector):
 
     def _get_workspace(self, sim):
         if not sim.is_modal:
-            raise Exception(
-                f"FieldDetector {self} needs higher order modes to be enabled."
+            warnings.warn(
+                f"FieldDetector {self} needs higher order modes to be enabled.",
+                FinesseWarning,
             )
         # Need to update the shape of this output depending on how many HOMs there are
         self._update_dtype_shape((sim.model_settings.num_HOMs,))

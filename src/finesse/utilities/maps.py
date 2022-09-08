@@ -99,6 +99,36 @@ def surface_point_absorber(
     return alpha * power_absorbed / (2 * np.pi * kappa) * out
 
 
+def overlap_piston_coefficient(x, y, z, weight_spot: float):
+    """Computes the amount of weighted piston term there is in some 2D data like a
+    surface map. This is computed by evaluating a weighted Hermite polynomial overlap
+    integral in an efficient manner.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    piston : float
+        amount of piston term
+    """
+    dx = (x[1] - x[0]) / weight_spot
+    dy = (y[1] - y[0]) / weight_spot
+
+    Wx = np.exp(-((x / weight_spot) ** 2))
+    Wy = np.exp(-((y / weight_spot) ** 2))
+
+    k00 = np.dot((z @ Wx), Wy) * dx / (np.sqrt(np.pi) * 2) * dy / (np.sqrt(np.pi) * 2)
+
+    return 4 * k00
+
+
 def overlap_tilt_coefficients(x, y, z, weight_spot: float):
     """Computes the amount of yaw and pitch terms present in a map's displacement data.
 
@@ -278,7 +308,7 @@ def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
     )
 
 
-def rms(x, y, z, weight_spot: float):
+def rms(x, y, z, weight_spot: float, xo: float = 0, yo: float = 0):
     """Computes the spot weight RMS over some 2D data, such as optical path depth.
 
     Parameters
@@ -289,6 +319,8 @@ def rms(x, y, z, weight_spot: float):
         2D optical path depth [metres]
     weight_spot : float
         Beam spot size to weight over
+    xo, yo : float
+        Origin of the beam position
 
     Returns
     -------
@@ -304,9 +336,179 @@ def rms(x, y, z, weight_spot: float):
     """
     dx = x[1] - x[0]
     dy = y[1] - y[0]
-    Wx = np.exp(-((x / weight_spot) ** 2))
-    Wy = np.exp(-((y / weight_spot) ** 2))
+    Wx = np.exp(-(((x - xo) / weight_spot) ** 2))
+    Wy = np.exp(-(((y - yo) / weight_spot) ** 2))
     scaling = np.sqrt(2 / np.pi / weight_spot ** 2)
     deltaW = z
     deltaWbar = ((deltaW @ Wx) @ Wy) * dx * dy * scaling
     return np.sqrt((((deltaW - deltaWbar) ** 2 @ Wx) @ Wy) * dx * dy * scaling)
+
+
+class BinaryReaderEOFException(Exception):
+    def __init__(self):
+        pass
+
+    def __str__(self):
+        return "Not enough bytes in file to satisfy read request"
+
+
+class BinaryReader:
+    """MetroPro binary data format reader."""
+
+    # Map well-known type names into struct format characters.
+    typeNames = {
+        "int8": "b",
+        "uint8": "B",
+        "int16": "h",
+        "uint16": "H",
+        "int32": "i",
+        "uint32": "I",
+        "int64": "q",
+        "uint64": "Q",
+        "float": "f",
+        "double": "d",
+        "char": "s",
+    }
+
+    def __init__(self, fileName):
+        self.file = open(fileName, "rb")
+
+    def read(self, typeName, size=None):
+        """Read a datatype from the binary file.
+
+        Parameters
+        ----------
+        typename : str
+            See `BinaryReader.typeNames`.
+        size : int
+            Number of bytes to read
+        """
+        import struct
+
+        typeFormat = BinaryReader.typeNames[typeName.lower()]
+        typeFormat = ">" + typeFormat
+        typeSize = struct.calcsize(typeFormat)
+        if size is None:
+            value = self.file.read(typeSize)
+            if typeSize != len(value):
+                raise BinaryReaderEOFException
+            unpacked = struct.unpack(typeFormat, value)[0]
+        else:
+            value = self.file.read(size * typeSize)
+            if size * typeSize != len(value):
+                raise BinaryReaderEOFException
+            unpacked = np.zeros(size)
+            for k in range(size):
+                i = k * typeSize
+                unpacked[k] = struct.unpack(typeFormat, value[i : i + typeSize])[0]
+        return unpacked
+
+    def seek(self, offset, refPos=0):
+        """offset in bytes and refPos gives reference position, where 0 means origin of
+        the file, 1 uses current position and 2 uses the end of the file."""
+        self.file.seek(offset, refPos)
+
+    def __del__(self):
+        self.file.close()
+
+
+def read_metropro_file(filename):
+    """Reading the metroPro binary data files. Translated from Hiro Yamamoto's
+    'LoadMetroProData.m'.
+
+    Parameters
+    ----------
+    filename
+        Name of metropro data file.
+    """
+    f = BinaryReader(filename)
+    # Read header
+    hData = read_metropro_header(f)
+    if hData["format"] < 0:
+        print(
+            "Error: Format unknown to readMetroProData()\nfilename: {:s}".format(
+                filename
+            )
+        )
+        return 0
+    # Read phase map data
+    # Skipping header and intensity data
+    f.seek(hData["size"] + hData["intNBytes"])
+    # Reading data
+    dat = f.read("int32", size=hData["Nx"] * hData["Ny"])
+    # Marking unmeasured data as NaN
+    dat[dat >= hData["invalid"]] = np.nan
+    # Scale data to meters
+    dat = dat * hData["convFactor"]
+    # Reshaping into Nx * Ny matrix
+    dat = dat.reshape(hData["Ny"], hData["Nx"])
+    # Flipping up/down, i.e., change direction of y-axis.
+    dat = dat[::-1, :]
+    # Auxiliary data to return
+    # dxy = hData['cameraRes']
+    # Unnecessary
+    # x1 = dxy * np.arange( -(len(dat[0,:])-1)/2, (len(dat[0,:])-1)/2 + 1)
+    # y1 = dxy * np.arange( -(len(dat[:,0])-1)/2, (len(dat[:,1])-1)/2 + 1)
+    return dat, hData  # , x1, y1
+
+
+def read_metropro_header(binary):
+    """Reads header of the metroPro binary format files. Translated from the
+    readerHeader() function within the 'LoadMetroProData.m' function written by Hiro
+    Yamamoto.
+
+    Parameters
+    ----------
+    binary : :class:`BinaryReader`
+        Name of metropro data file.
+    """
+    f = binary
+    hData = {}
+    hData["magicNum"] = f.read("uint32")
+    hData["format"] = f.read("int16")
+    hData["size"] = f.read("int32")
+    # Check if the magic string and format are known ones.
+    if not (
+        hData["format"] >= 1
+        and hData["format"] <= 3
+        and hData["magicNum"] - hData["format"] == int("881B036E", 16)
+    ):
+        hData["format"] = -1
+    # Read necessary data
+    hData["invalid"] = int("7FFFFFF8", 16)
+    f.seek(60)
+    # Intensity data, which we will skip over.
+    hData["intNBytes"] = f.read("int32")
+    # Top-left coordinates, which are useless.
+    hData["X0"] = f.read("int16")
+    hData["Y0"] = f.read("int16")
+    # Number of data points alng x and y
+    hData["Nx"] = f.read("int16")
+    hData["Ny"] = f.read("int16")
+    # Total data, 4*Nx*Ny
+    hData["phaNBytes"] = f.read("int32")
+    f.seek(218)
+    # Scale factor determined by phase resolution tag
+    phaseResTag = f.read("int16")
+    if phaseResTag == 0:
+        phaseResVal = 4096
+    elif phaseResTag == 1:
+        phaseResVal = 32768
+    elif phaseResTag == 2:
+        phaseResVal = 131072
+    else:
+        phaseResVal = 0
+    f.seek(164)
+    intf_scale_factor = f.read("float")
+    hData["waveLength"] = f.read("float")
+    f.seek(176)
+    obliquity_factor = f.read("float")
+    # Eq. in p12-6 in MetroPro Reference Guide
+    hData["convFactor"] = (
+        intf_scale_factor * obliquity_factor * hData["waveLength"] / phaseResVal
+    )
+    # Bin size of each measurement
+    f.seek(184)
+    hData["cameraRes"] = f.read("float")
+
+    return hData

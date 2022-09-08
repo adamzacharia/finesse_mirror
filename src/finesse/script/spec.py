@@ -326,6 +326,7 @@ class KatSpec(metaclass=Singleton):
         *detectors.bpdetector.BP_KEYWORDS.keys(),
         # Cavity properties (see :class:`.CavityProperty`).
         *detectors.cavity_detector.CP_KEYWORDS.keys(),
+        "both",
     }
     constants = symbols.CONSTANTS
     unary_operators = {
@@ -389,6 +390,7 @@ class KatSpec(metaclass=Singleton):
         self.register_element(make_element(components.Laser, "laser", short_name="l"))
         self.register_element(make_element(components.Lens, "lens"))
         self.register_element(make_element(components.Mirror, "mirror", short_name="m"))
+        self.register_element(make_element(components.FrequencyLoss, "floss"))
         self.register_element(
             make_element(components.Modulator, "modulator", short_name="mod")
         )
@@ -643,6 +645,7 @@ class KatSpec(metaclass=Singleton):
         self.register_analysis(
             make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig")
         )
+        self.register_analysis(make_analysis(actions.AntiSqueezing, "antisqueezing")),
         ## Utilities.
         self.register_analysis(make_analysis(actions.Debug, "debug"))
         self.register_analysis(make_analysis(actions.debug.SaveMatrix, "save_matrix"))

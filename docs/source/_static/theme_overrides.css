@@ -235,6 +235,16 @@ hr,
 
 /* code documentation directives adf TODO remove what is not needed */
 
+/* jwp signifier color */
+html.writer-html4 .rst-content dl:not(.docutils) .descclassname,
+html.writer-html4 .rst-content dl:not(.docutils) .descname,
+html.writer-html4 .rst-content dl:not(.docutils) .sig-name,
+html.writer-html5 .rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .descclassname,
+html.writer-html5 .rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .descname,
+html.writer-html5 .rst-content dl[class]:not(.option-list):not(.field-list):not(.footnote):not(.glossary):not(.simple) .sig-name {
+    color: var(--highlight-default-color) !important;
+}
+
 /* adf kat element titles */
 .rst-content dl:not(.field-list).py.class > dt,
 .rst-content dl:not(.field-list).kat.element > dt {
@@ -873,13 +883,22 @@ code,
     opacity: 1;
 }
 
+/* jwp expanded button color */
+.wy-menu-vertical li.current > a button.toctree-expand,
+.wy-menu-vertical li.on a button.toctree-expand {
+    color: var(--navbar-level-3-color);
+    opacity: 1;
+}
+
 /* Second (and higher) levels of navigation items */
 
-.wy-menu-vertical li.current a {
+/* .wy-menu-vertical li.current a { */
     /* Make long words always display on a single line, keep wrapping for multiple words */
     /* This fixes the class reference titles' display with very long class names */
-    display: flex;
-}
+
+    /* jwp removed, breaks the margin on the +/- expansion button for the active menu */
+    /* display: flex;  */
+/* } */
 
 .wy-menu-vertical li.current a,
 .wy-menu-vertical li.toctree-l2.current > a,
@@ -1034,7 +1053,7 @@ code.literal {
 }
 
 /* adding white background to images by default */
-.wy-nav-content div:not(.nobg):not(.avatar) > img {
+/* .wy-nav-content div:not(.nobg):not(.avatar) > img {
     background-color: white !important;
     padding: 5px;
 }
@@ -1042,6 +1061,17 @@ code.literal {
 .rst-content div.figure:not(.nobg):not(.avatar) img {
     background-color: white !important;
     padding: 5px;
+} */
+
+/* jwp rewrite since the above wasn't working */
+.rst-content img {
+    background-color: white;
+    padding: 5px;
+    margin-bottom: 1em;
+}
+.rst-content figure.nobg img,
+.rst-content figure.avatar img {
+    background-color: transparent !important;
 }
 
 img.avatar,

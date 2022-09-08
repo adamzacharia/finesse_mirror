@@ -37,7 +37,7 @@ class AntiSqueezing(Action):
         into equivalent units of some signal.
     """
 
-    def __init__(self, f, squeezer, readout, *, signal=None, name="anitsqueezing"):
+    def __init__(self, f, squeezer, readout, *, signal=None, name="antisqueezing"):
         super().__init__(name)
         self.squeezer = squeezer
         self.readout = readout
@@ -96,7 +96,7 @@ class AntiSqueezing(Action):
         # Take into account any sideband loss rotation
         sol.scale = (abs(sol.Hu) + abs(sol.Hl)) / 2 / np.sqrt(P_carrier)
         sol.anti_squeezing_noise = sol.scale * np.sqrt(
-            np.abs(ASD ** 2 - sol.ideal_noise ** 2)
+            np.abs(ASD**2 - sol.ideal_noise**2)
         )
         # Equations from https://doi.org/10.1103/PhysRevD.104.062006
         sol.nu = (abs(sol.Hu) ** 2 + abs(sol.Hl) ** 2) / 2  # Efficiency Eq 52

@@ -18,13 +18,13 @@ and run the contents and show the plotted results:
 
 .. code-block:: bash
 
-   $ kat3 myscript.kat
+    $ kat3 myscript.kat
 
 .. hint::
 
-   The CLI also accepts input from the standard input stream using the Unix convention
-   of specifying a ``-`` in place of the path. Power users might find writing e.g.
-   ``echo "m m1 R=0.99 T=0.01" | kat3 -`` to be a useful time saver.
+    The CLI also accepts input from the standard input stream using the Unix convention
+    of specifying a ``-`` in place of the path. Power users might find writing e.g.
+    ``echo "m m1 R=0.99 T=0.01" | kat3 -`` to be a useful time saver.
 
 The following sections describe how to get help, achieve finer control over simulations,
 and to perform other tasks with the CLI. A :ref:`command reference <cli_reference>` is
@@ -75,6 +75,17 @@ For example, all directives containing "pd" can be found with:
 
 .. command-output:: kat3 syntax "*pd*"
 
+Similarly, all "pd<N>" directives can be found with:
+
+.. command-output:: kat3 syntax "pd?"
+
+.. warning::
+
+    Most shells interpret patterns containing asterisk characters (``*``) as wildcards
+    matching files in the current directory, and substitute these into the command
+    passed to the program, in this case as extra search queries. Specify the search
+    pattern(s) inside quotes (e.g. ``"pd*"``) to avoid potentially unintended matches.
+
 .. _cli_controlling_verbosity:
 
 Controlling verbosity
@@ -103,24 +114,24 @@ times will make |Finesse| show only `ERROR` and `CRITICAL` messages, respectivel
 
 .. note::
 
-   `DEBUG` logs contain a huge amount of data and are typically only useful for
-   |Finesse| developers. It is not recommended to enable debug verbosity unless asked by
-   a developer.
+    `DEBUG` logs contain a huge amount of data and are typically only useful for
+    |Finesse| developers. It is not recommended to enable debug verbosity unless asked
+    by a developer.
 
 Errors that result in execution halting (such as KatScript syntax errors) are always
 displayed regardless of the verbosity settings here.
 
 .. hint::
 
-   You may wish to exclude particular log channels from being displayed by the command
-   line interface. For instance, enabling `DEBUG` verbosity results in a large quantity
-   of messages, some of which you may not be interested in seeing. Channels can be
-   disabled by passing one or more :option:`--log-exclude <kat3 --log-exclude>` flags
-   with exclude patterns. The same wildcards as those in :ref:`katscript_syntax_lookup`
-   are supported.
+    You may wish to exclude particular log channels from being displayed by the command
+    line interface. For instance, enabling `DEBUG` verbosity results in a large quantity
+    of messages, some of which you may not be interested in seeing. Channels can be
+    disabled by passing one or more :option:`--log-exclude <kat3 --log-exclude>` flags
+    with exclude patterns. The same wildcards as those in :ref:`katscript_syntax_lookup`
+    are supported.
 
-   For example, to exclude channels containing `script`, specify ``--log-exclude
-   *script*``.
+    For example, to exclude channels containing `script`, specify ``--log-exclude
+    *script*``.
 
 Showing tracebacks
 ------------------
@@ -147,8 +158,8 @@ command shells on most platforms. Guidance for specific shells is provided below
 
 .. seealso::
 
-   Another way to keep old plots "open" is to use an interactive notebook such as
-   `JupyterLab <https://jupyter.org/>`__.
+    Another way to keep old plots "open" is to use an interactive notebook such as
+    `JupyterLab <https://jupyter.org/>`__.
 
 Bourne-compatible shells (e.g. 'bash')
 --------------------------------------
@@ -159,7 +170,7 @@ shell for subsequent commands rather than blocking it:
 
 .. code-block:: bash
 
-   $ kat3 run myscript.kat &
+    $ kat3 run myscript.kat &
 
 A command started in the foreground (that is to say, without an ``&``) can be moved to
 the background to free up the shell for another command by first suspending its
@@ -175,7 +186,7 @@ Jobs can be started in the background by prepending the command with ``START /B`
 
 .. code-block::
 
-   C:\> START /B kat3 run myscript.kat
+    C:\> START /B kat3 run myscript.kat
 
 .. _cli_reference:
 
@@ -191,37 +202,37 @@ Many :program:`kat3` CLI subcommands share the following common options:
 
 .. option:: -v, --verbose
 
-   Increase verbosity of log output. Specify multiple times to increase verbosity
-   further. See :ref:`cli_controlling_verbosity` for more information.
+    Increase verbosity of log output. Specify multiple times to increase verbosity
+    further. See :ref:`cli_controlling_verbosity` for more information.
 
 .. option:: -q, --quiet
 
-   Decrease verbosity of log output. Specify multiple times to decrease verbosity
-   further. See :ref:`cli_controlling_verbosity` for more information.
+    Decrease verbosity of log output. Specify multiple times to decrease verbosity
+    further. See :ref:`cli_controlling_verbosity` for more information.
 
 .. option:: --fancy-errors, --no-fancy-errors
 
-   Highlight script error locations in red rather than marking them on the following
-   line. See :ref:`cli_controlling_verbosity` for more information. On by default.
+    Highlight script error locations in red rather than marking them on the following
+    line. See :ref:`cli_controlling_verbosity` for more information. On by default.
 
 .. option:: --debug
 
-   Display full exception tracebacks. See :ref:`cli_controlling_verbosity` for more
-   information.
+    Display full exception tracebacks. See :ref:`cli_controlling_verbosity` for more
+    information.
 
 .. option:: --log-exclude PATTERN
 
-   Ignore log records from channels matching ``PATTERN``. See
-   :ref:`cli_controlling_verbosity` for more information.
+    Ignore log records from channels matching ``PATTERN``. See
+    :ref:`cli_controlling_verbosity` for more information.
 
 .. option:: --legacy
 
-   Parse :option:`INPUT_FILE <kat3 INPUT_FILE>` as |Finesse| 2 style KatScript. See
-   :ref:`legacy_syntax` for more information.
+    Parse :option:`INPUT_FILE <kat3 INPUT_FILE>` as |Finesse| 2 style KatScript. See
+    :ref:`legacy_syntax` for more information.
 
 .. option:: --help
 
-   Display help text for the current command.
+    Display help text for the current command.
 
 kat3
 ----
@@ -232,8 +243,8 @@ Simulation program for laser interferometers.
 
 .. option:: INPUT_FILE
 
-   The path to the input file to run. The destination must exist and be readable by the
-   current user. Use ``-`` to denote the standard input stream.
+    The path to the input file to run. The destination must exist and be readable by the
+    current user. Use ``-`` to denote the standard input stream.
 
 kat3 info
 ---------
@@ -244,39 +255,39 @@ Print information about a model parsed from a script.
 
 .. option:: INPUT_FILE
 
-   The path to the input file to run. The destination must exist and be readable by the
-   current user. Use ``-`` to denote the standard input stream.
+    The path to the input file to run. The destination must exist and be readable by the
+    current user. Use ``-`` to denote the standard input stream.
 
 .. option:: --summary, --no-summary
 
-   Print summary of parsed model. Enabled by default.
+    Print summary of parsed model. Enabled by default.
 
 .. option:: --graph, --no-graph
 
-   Display graph of parsed model. Disabled by default.
+    Display graph of parsed model. Disabled by default.
 
 .. option:: -t, --type
 
-   Network type to display when :option:`--graph <kat3 info --graph>` is specified.
-   Choose from "full", "components", or "optical".
+    Network type to display when :option:`--graph <kat3 info --graph>` is specified.
+    Choose from "full", "components", or "optical".
 
 .. option:: --layout LAYOUT
 
-   Graph layout to use when :option:`--graph <kat3 info --graph>` is specified. Use
-   :option:`--list-graph-layouts <kat3 info --list-graph-layouts>` to print a list of
-   available layouts.
+    Graph layout to use when :option:`--graph <kat3 info --graph>` is specified. Use
+    :option:`--list-graph-layouts <kat3 info --list-graph-layouts>` to print a list of
+    available layouts.
 
 .. option:: --graphviz
 
-   Use Graphviz (via :meth:`pygraphviz <pygraphviz.AGraph.draw>`) to display the
-   resulting graph, rather than :func:`networkx <networkx.drawing.nx_pylab.draw>`.
-   Graphviz and pygraphviz must be installed for this option to work.
+    Use Graphviz (via :meth:`pygraphviz <pygraphviz.AGraph.draw>`) to display the
+    resulting graph, rather than :func:`networkx <networkx.drawing.nx_pylab.draw>`.
+    Graphviz and pygraphviz must be installed for this option to work.
 
 .. option:: --list-graph-layouts
 
-   Print available graph layouts. This will contain at least those of :mod:`networkx
-   <networkx.drawing.layout>`. If pygraphviz is installed, additional Graphviz-based
-   layouts will be available.
+    Print available graph layouts. This will contain at least those of :mod:`networkx
+    <networkx.drawing.layout>`. If pygraphviz is installed, additional Graphviz-based
+    layouts will be available.
 
 kat3 syntax
 -----------
@@ -287,16 +298,17 @@ Query the kat script syntax documentation.
 
 .. option:: QUERY
 
-   Search term. May be specified zero or more times. Basic wildcard syntax is supported:
+    Search term. May be specified zero or more times. Basic wildcard syntax is
+    supported:
 
-   - ``*`` matches 0 or more characters
-   - ``?`` matches any single character
-   - ``[abc]`` matches any characters in abc
-   - ``[!abc]`` matches any characters not in abc
+    - ``*`` matches 0 or more characters
+    - ``?`` matches any single character
+    - ``[abc]`` matches any characters in abc
+    - ``[!abc]`` matches any characters not in abc
 
 .. option:: --elements, --commands, --analyses
 
-   Limit the matched results to only elements, commands and/or analyses.
+    Limit the matched results to only elements, commands and/or analyses.
 
 .. _cli_convert_command:
 
@@ -317,15 +329,15 @@ To parse |Finesse| 2 files, specify :option:`--legacy <kat3 --legacy>`.
 
 .. warning::
 
-   This is an **experimental** command. It may not generate accurate nor valid
-   KatScript!
+    This is an **experimental** command. It may not generate accurate nor valid
+    KatScript!
 
 .. option:: INPUT_FILE
 
-   The path to the input file to convert. The destination must exist and be readable by
-   the current user. Use ``-`` to denote the standard input stream.
+    The path to the input file to convert. The destination must exist and be readable by
+    the current user. Use ``-`` to denote the standard input stream.
 
 .. option:: OUTPUT_FILE
 
-   The path to the output file to write. The destination must be writable by the current
-   user. Defaults to ``-``, indicating the standard output stream.
+    The path to the output file to write. The destination must be writable by the
+    current user. Defaults to ``-``, indicating the standard output stream.

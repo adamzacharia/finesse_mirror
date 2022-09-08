@@ -12,17 +12,54 @@ from .base import Action, convert_str_to_parameter
 from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
 from ...simulations import CarrierSignalMatrixSimulation
 
+from tqdm.auto import tqdm
+
+import finesse.config
+
 LOGGER = logging.getLogger(__name__)
 
 
 class RunLocksSolution(BaseSolution):
+    """Solution from applying the :class:`RunLocks` action.
+
+    Attributes
+    ----------
+    iters : int
+        Number of steps lock has required
+
+    max_iterations : int
+        Maximum number of iterations this lock can do
+
+    error_signals : array_like
+        error signals during locking steps, shape [num_locks, max_iterations]
+
+    control_signals : array_like
+        Control signals during locking steps, shape [num_locks, max_iterations]
+
+    lock_names : tuple[str]
+        Names of locks being controlled, shape [num_locks]
+
+    feedback_names : tuple[str]
+        Names of feedback for each lock, shape [num_locks]
+
+    final : arrary_like
+        Final control signals, shape [num_locks]
+
+    sensing_matrix : SensingMatrixSolution, optional
+        The sensing matrix used when running the locks with Newton's method.
+    """
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.iters = 0
-        self.results = None
+        self.error_signals = None
+        self.control_signals = None
         self.lock_names = ()
         self.feedback_names = ()
         self.final = None
+        self.max_iterations = 0
+        self.num_locks = 0
+        self.sensing_matrix = None
 
 
 class RunLocks(Action):
@@ -35,7 +72,7 @@ class RunLocks(Action):
         A list of locks to use in each RunLocks step.
         If not provided, all locks in model are used.
 
-    method : str, either "newton" or "paired"
+    method : str, either "newton" or "proportional"
         Which method to use in the locking iterations.
 
     scale_factor : float
@@ -68,7 +105,7 @@ class RunLocks(Action):
         phase for each error signal/DOF pair.
 
     set_gains : boolean
-        Only applies if method is "paired". If true,
+        Only applies if method is "proportional". If true,
         sets the gains for each error signal/DOF pair.
         If false, uses pre-set gains.
 
@@ -85,6 +122,12 @@ class RunLocks(Action):
         iterations are reached. Recommended to be false
         unless repeatedly testing locking.
 
+    pre_step : :class:`Action`
+        Action to apply on each step of the lock
+
+    show_progress_bar : boolean
+        Will enable the progress bar when true.
+
     name : str
         Name of the action.
     """
@@ -97,16 +140,18 @@ class RunLocks(Action):
         sensing_matrix=None,
         max_iterations=10000,
         display_progress=False,
-        optimize_phase=True,
+        optimize_phase=False,
         d_dof_phase=1e-9,
         set_gains=True,
         d_dof_gain=1e-9,
         exception_on_fail=True,
         no_warning=False,
-        # progress_bar=True,
+        pre_step=None,
+        show_progress_bar=None,
         name="run locks",
     ):
         super().__init__(name)
+
         self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
         self.max_iterations = max_iterations
         self.method = method
@@ -119,7 +164,47 @@ class RunLocks(Action):
         self.d_dof_gain = d_dof_gain
         self.exception_on_fail = exception_on_fail
         self.no_warning = no_warning
-        # self.progress_bar = progress_bar
+        self.pre_step = pre_step
+
+        # use local flag if provided, otherwise default to global setting
+        if show_progress_bar is not None:
+            self.show_progress_bar = show_progress_bar
+        else:
+            self.show_progress_bar = finesse.config.show_progress_bars
+
+        self.pbar = None
+
+    def init_pbar(self, locks):
+        # define template for lock status display
+        lock_format = " ".join(
+            [f"{lock.name} {{postfix[0][{lock.name}]}}" for lock in locks]
+        )
+
+        # create the progress bar
+        self.pbar = tqdm(
+            range(self.max_iterations),
+            initial=self.max_iterations,
+            desc="",
+            bar_format=f"{lock_format} |{{bar}}| {{n_fmt}}/{{total_fmt}}",
+            colour="red",
+            dynamic_ncols=True,
+            postfix=[dict((lock.name, "✗") for lock in locks), len(locks)],
+            disable=not self.show_progress_bar,
+        )
+
+    def update_pbar(self):
+        # decrement the counter
+        self.pbar.update(-1)
+
+    def update_pbar_lock(self, lock_name, is_locked):
+        # update the lock's status
+        if self.show_progress_bar:
+            self.pbar.postfix[0][lock_name] = "✔" if is_locked else "✘"
+
+    def complete_pbar(self):
+        # runs when the progress bar is considered complete
+        self.pbar.colour = "green"
+        self.pbar.refresh()
 
     def _do(self, state):
         # we need a carrier signal simulation to run the locks
@@ -160,15 +245,16 @@ class RunLocks(Action):
 
         # initialize the solution
         sol = RunLocksSolution(self.name)
+        sol.max_iterations = self.max_iterations
+        sol.num_locks = len(locks)
         sol.iters = -1
-        sol.results = np.zeros((len(locks), 2, self.max_iterations + 1))
+        sol.error_signals = np.zeros((len(locks), self.max_iterations + 1))
+        sol.control_signals = np.zeros((len(locks), self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
         sol.feedback_names = tuple(deref(lock.feedback).full_name for lock in locks)
 
-        # if self.progress_bar:
-        #     pbar = tqdm(range(self.max_iterations), desc='Running locks', leave=False, disable=not finesse.config.show_progress_bars)
-        # else:
-        #     pbar = None
+        # set up the progress bar using all enabled locks
+        self.init_pbar(locks)
 
         if self.display_progress:
             GREEN = "\033[92m" if is_interactive() else ""
@@ -196,9 +282,6 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
-                # if self.progress_bar:
-                #     pbar.update()
-
                 sol.iters += 1
 
                 if self.display_progress:
@@ -208,6 +291,10 @@ class RunLocks(Action):
                         end="",
                     )
 
+                # run the pre-step action
+                if self.pre_step:
+                    state.apply(self.pre_step)
+
                 # calculate the readout values
                 state.sim.run_carrier()
 
@@ -216,7 +303,7 @@ class RunLocks(Action):
                 for i in range(len(locks)):
                     # read the error
                     err = dws[i].get_output() - locks[i].offset
-                    sol.results[i, 0, sol.iters] = err
+                    sol.error_signals[i, sol.iters] = err
 
                     # recompute if the error is too large
                     acc = locks[i].accuracy
@@ -226,18 +313,22 @@ class RunLocks(Action):
                         deref(locks[i].feedback).value += feedback
 
                         # store it
-                        sol.results[i, 1, sol.iters] = feedback
+                        sol.control_signals[i, sol.iters] = feedback
 
                         # and go again
                         recompute = True
 
+                    is_locked = abs(err) < acc
+
                     if self.display_progress:
-                        str_color = GREEN if abs(err) < acc else RED
+                        str_color = GREEN if is_locked else RED
                         print(str_color + format(err, "^ 15.2e") + END, end="")
 
-                # if self.progress_bar:
-                #     pbar.refresh()
-                #     pbar.close()
+                    # update the lock status
+                    self.update_pbar_lock(locks[i].name, is_locked)
+
+                # update the bar status
+                self.update_pbar()
 
         # ----------------------------------------------------------------------
         # Newton method
@@ -311,9 +402,6 @@ class RunLocks(Action):
             # compute as needed or until max iterations have been reached
             recompute = True
             while recompute and sol.iters < self.max_iterations:
-                # if self.progress_bar:
-                #     pbar.update()
-
                 # set up the run
                 sol.iters += 1
                 recompute = False
@@ -324,6 +412,10 @@ class RunLocks(Action):
                         format("Iteration Number ", "<20s") + format(sol.iters, "<3d"),
                         end="",
                     )
+
+                # run the pre-step action
+                if self.pre_step:
+                    state.apply(self.pre_step)
 
                 # recalculate the readout values
                 state.sim.run_carrier()
@@ -338,14 +430,15 @@ class RunLocks(Action):
                 feedback_vect = -1 * np.matmul(jacobian_inv, err_vect)
 
                 # for each lock
+                results = [None] * N
                 for i in range(N):
                     # store the error
-                    sol.results[i, 0, sol.iters] = err_vect[i]
+                    sol.error_signals[i, sol.iters] = err_vect[i]
 
                     # if any error is too high, we need to recompute
                     if any(np.greater(abs(err_vect), acc_vect)):
                         # store the feedback increment
-                        sol.results[i, 1, sol.iters] = feedback_vect[i]
+                        sol.control_signals[i, sol.iters] = feedback_vect[i]
 
                         # adjust the feedback
                         deref(locks[i].feedback).value += feedback_vect[i]
@@ -353,22 +446,25 @@ class RunLocks(Action):
                         # let's do it again
                         recompute = True
 
+                    results[i] = f"{locks[i].name} {err_vect[i]:.2g}"
+
+                    is_locked = abs(err_vect[i]) < acc_vect[i]
+
                     if self.display_progress:
-                        str_color = GREEN if abs(err_vect[i]) < acc_vect[i] else RED
+                        str_color = GREEN if is_locked else RED
                         print(str_color + format(err_vect[i], "^ 15.2e") + END, end="")
 
-                # if self.progress_bar:
-                #     pbar.refresh()
-                #     pbar.close()
+                    # update the lock status
+                    self.update_pbar_lock(locks[i].name, is_locked)
+
+                # update the bar status
+                self.update_pbar()
 
         # method not found!
         else:
             raise Exception("Locks failed: invalid method provided")
 
-        if self.display_progress:
-            print()
-
-        # the locks still need to be recomputed then we've failed...
+        # if the locks still need to be recomputed then we've failed...
         if recompute:
             # reset the locks
             for lock, value in zip(locks, initial_feedback):
@@ -381,6 +477,9 @@ class RunLocks(Action):
             # display a warning?
             if not self.no_warning:
                 warn("Locks failed")
+        else:
+            # locks have successfully locked
+            self.complete_pbar()
 
         # store the final feedback values in the solution
         sol.final = np.array(
@@ -416,6 +515,9 @@ class RunLocks(Action):
                     lock.error_signal.readout.name + ".phase"
                 )
 
+        if self.pre_step:
+            self.pre_step._requests(model, memo)
+
 
 class DragLocks(Action):
     """An action that incrementally changes model parameter values, reaching lock at
@@ -444,12 +546,16 @@ class DragLocks(Action):
         The number of times that the step size is allowed to decreased
         by a factor of ten when locks fail.
 
-    method : str, either "newton" or "paired"
+    method : str, either "newton" or "proportional"
         The method to use in each locking step.
 
     scale_factor : float
         Factor by which to multiply all DOF changes. Should be set
         below 1 if it is desired to minimize overshooting.
+
+    num_steps : int
+        Number of steps to calculate, starting at the initial point and ending
+        at the stop point.
 
     never_optimize_phase : boolean
         When true, never optimize readout phases. When false,
@@ -478,11 +584,13 @@ class DragLocks(Action):
         relative=False,
         method="proportional",
         scale_factor=1,
-        never_optimize_phase=False,
+        num_steps=11,
+        never_optimize_phase=True,
         exception_on_fail=True,
         max_recursions=5,
         max_iterations=1000,
-        display_progress=True,
+        display_progress=False,
+        show_progress_bar=False,
         name="drag locks",
     ):
         super().__init__(name)
@@ -495,9 +603,11 @@ class DragLocks(Action):
         self.max_recursions = max_recursions
         self.method = method
         self.scale_factor = scale_factor
+        self.num_steps = num_steps
         self.never_optimize_phase = never_optimize_phase
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
+        self.show_progress_bar = show_progress_bar
         self.display_progress = display_progress
 
     def _do(self, state):
@@ -508,7 +618,7 @@ class DragLocks(Action):
 
         def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
-            optimize_phase = True if not self.never_optimize_phase else False
+            optimize_phase = not self.never_optimize_phase
             for step_ind, step_vals in enumerate(steps):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
@@ -521,9 +631,7 @@ class DragLocks(Action):
                     if self.display_progress:
                         print(
                             "\t" * recursion_num
-                            + "Step "
-                            + format(step_ind, "2d")
-                            + " of 10: ",
+                            + f"Step {step_ind:2d} of {len(steps)-1}: ",
                             end="",
                         )
                     sol = state.apply(
@@ -535,6 +643,7 @@ class DragLocks(Action):
                             max_iterations=self.max_iterations,
                             optimize_phase=optimize_phase,
                             display_progress=False,
+                            show_progress_bar=self.show_progress_bar,
                         )
                     )
                     # Print status of locking steps.
@@ -575,9 +684,14 @@ class DragLocks(Action):
                         )
                     if recursion_num >= self.max_recursions:
                         raise Exception("Maximum recursion level exceeded.")
-                    new_step_vals = np.linspace(
-                        steps[step_ind - 1], steps[step_ind], 11
-                    )
+                    if step_ind == 0:
+                        new_step_vals = np.linspace(
+                            steps[step_ind], steps[step_ind + 1], self.num_steps
+                        )
+                    else:
+                        new_step_vals = np.linspace(
+                            steps[step_ind - 1], steps[step_ind], self.num_steps
+                        )
                     TryLocking(state, new_step_vals, recursion_num=recursion_num)
                     recursion_num -= 1
             return sol
@@ -587,11 +701,14 @@ class DragLocks(Action):
         p_vals = np.array([param.value for param in p])
         # The parameter values that will be stepped through and locked to.
         if not self.relative:
-            step_vals_list = np.linspace(p_vals, self.stop_points, 11)
+            step_vals_list = np.linspace(p_vals, self.stop_points, self.num_steps)
         else:
-            step_vals_list = np.linspace(p_vals, p_vals + self.stop_points, 11)
+            step_vals_list = np.linspace(
+                p_vals, p_vals + self.stop_points, self.num_steps
+            )
 
         sol = TryLocking(state, step_vals_list)
+
         return sol
 
     def _requests(self, model, memo, first=True):

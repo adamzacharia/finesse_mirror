@@ -2,9 +2,12 @@
 
 from itertools import chain
 
+
 from ..config import config_instance
 from ..parameter import float_parameter
 from ..gaussian import BeamParam
+
+from .node import OpticalNode
 from .trace_dependency import TraceDependency
 
 
@@ -39,7 +42,11 @@ class Gauss(TraceDependency):
     def __init__(self, name, node, priority=0, **kwargs):
         super().__init__(name, priority)
 
-        self.__node = node
+        if isinstance(node, OpticalNode):
+            self.__node = node
+        else:
+            raise TypeError("Expected argument `node` to be of type OpticalNode")
+
         wl, nr = self.__get_lambda0_nr()
 
         # Handle q differently so that inner type of a BeamTraceSolution

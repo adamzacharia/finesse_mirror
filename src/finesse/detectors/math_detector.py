@@ -1,16 +1,23 @@
 from .general import Detector
+from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.symbols import Symbol, Constant
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
     """MathDetectorWorkspace."""
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim, needs_carrier=True, needs_signal=False)
         self.expression = owner.expression
+        if not isinstance(self.expression, Symbol):
+            self.expression = Constant(self.expression)
+
         # Get all the detectors in the expression
         self.detectors = [  # will select constants, whose value is a detector
-            a for a in self.expression.all(lambda a: isinstance(a.value, Detector))
+            a
+            for a in self.expression.all(
+                lambda a: isinstance(a.value, (Detector, ReadoutDetectorOutput))
+            )
         ]
         out_wss = set(  # workspaces can be in both lists
             (*sim.readout_workspaces, *sim.detector_workspaces)
@@ -22,6 +29,22 @@ class MathDetectorWorkspace(DetectorWorkspace):
                 if ws.oinfo.name == det.value.name:
                     self.dws.append(ws)
         self.set_output_fn(self.__output)
+        needs_carrier = any(_.needs_carrier for _ in self.dws)
+        needs_signal = any(_.needs_signal for _ in self.dws)
+        needs_noise = any(_.needs_noise for _ in self.dws)
+        needs_modal_update = any(_.needs_modal_update for _ in self.dws)
+        needs_simulation = (
+            needs_carrier or needs_signal or needs_noise or needs_modal_update
+        )
+        super().__init__(
+            owner,
+            sim,
+            needs_carrier=needs_carrier,
+            needs_signal=needs_signal,
+            needs_noise=needs_noise,
+            needs_modal_update=needs_modal_update,
+            needs_simulation=needs_simulation,
+        )
 
     def __output(self, ws):
         subs = {a: ws.get_output() for a, ws in zip(self.detectors, self.dws)}
@@ -30,6 +53,14 @@ class MathDetectorWorkspace(DetectorWorkspace):
 
 class MathDetector(Detector):
     """A detector that performs some math operation and outputs the result.
+
+    Parameters
+    ----------
+    name : str
+        Name of detector
+
+    expression : Symbol
+        Symbolic expression to evaluate as the detectors output
 
     Examples
     --------

@@ -133,10 +133,10 @@ class SensingMatrixSolution(BaseSolution):
         tablefmt="pandas",
         numfmt="{:.2G}",
         highlight=None,
-        highlight_color="#FFD54F",
+        highlight_color="#808080",
     ):
-        """Displays a HTML table of the sensing matrix, with the largest absolute value
-        for each readout highlighted.
+        """Displays a HTML table of the sensing matrix, optionally highlighting the
+        largest absolute value for each readout or dof.
 
         Notes
         -----
@@ -153,9 +153,9 @@ class SensingMatrixSolution(BaseSolution):
             Either 'pandas' for pandas formatting, or anything else to
             use `finesse.utilities.Table`. Defaults to 'pandas' if available.
         numfmt : str or func or array, optional
-        Either a function to format numbers or a formatting string. The
-        function must return a string. Can also be an array with one option per
-        row, column or cell. Defaults to '{:.2G}'.
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Can also be an array with one option per
+            row, column or cell. Defaults to '{:.2G}'.
         highlight : str or None, optional
             Either 'dof' to highlight the readout that gives the largest
             output for each dof, or 'readout' to highlight the dof for
@@ -198,7 +198,7 @@ class SensingMatrixSolution(BaseSolution):
                     "Argument 'highlight' must be one of 'dof', 'readout' or None."
                 )
 
-            display(style.format("{:" + numfmt + "}"))
+            display(style.format(numfmt))
         else:
             return NumberTable(
                 B,
@@ -269,7 +269,9 @@ class SensingMatrixSolution(BaseSolution):
                 col_num += 1
         return B, dofs, hdrs
 
-    def plot(self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None):
+    def plot(
+        self, Nrows, Ncols, figsize=(6, 5), *, dofs=None, readouts=None, r_lims=None
+    ):
         import matplotlib.pyplot as plt
 
         dofs = np.atleast_1d(dofs or self.dofs)
@@ -289,7 +291,11 @@ class SensingMatrixSolution(BaseSolution):
             A = self.out[dof_idxs, idx]
 
             _ax.set_theta_zero_location("E")
-            r_lim = (np.log10(np.abs(A)).min() - 1, np.log10(np.abs(A)).max())
+            if r_lims is None or (r_lims is not None and r_lims[idx] is None):
+                r_lim = (np.log10(np.abs(A)).min() - 1, np.log10(np.abs(A)).max())
+            else:
+                r_lim = np.log10(r_lims[idx])
+
             _ax.set_ylim(r_lim[0], r_lim[1] + 1)
             _ax.set_yticklabels([])
 
@@ -302,6 +308,8 @@ class SensingMatrixSolution(BaseSolution):
                 markersize=5,
             )
             _ax.set_title(self.readouts[idx])
+            _ax.set_ylim(r_lim[0], r_lim[1] + 1)
+
         _ax.legend(self.dofs, loc="best", bbox_to_anchor=(0.5, -0.3), fontsize=8)
         plt.tight_layout(pad=1.2)
         return fig, axs

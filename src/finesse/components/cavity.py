@@ -234,16 +234,14 @@ class Cavity(TraceDependency):
         This quantity is defined as,
 
         .. math::
-            \mathcal{F} = \frac{\pi}{2\arcsin{\left(
-                \frac{1 - \widetilde{l}}{2\sqrt{\widetilde{l}}}
-            \right)
-            }},
+            \mathcal{F} = \frac{\pi \sqrt{\widetilde{l}}}{1 - \widetilde{l}},
 
-        where :math:`\widetilde{l} = \sqrt{1 - l}` and :math:`l`
+        where :math:`\widetilde{l} = \sqrt{1 - L}` and :math:`L`
         is the cavity loss.
 
         :getter: Returns the cavity finesse (read-only).
         """
+
         return self._finesse.eval()
 
     @property
@@ -936,7 +934,14 @@ class Cavity(TraceDependency):
 
     def __symbolise_finesse(self):
         _loss = np.sqrt(1.0 - self._loss)
-        self._finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
+        # self._finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
+        # adf 13.05.2022
+        # switching to approximate equation as this does not break down
+        # for low values of high losses. The difference to the eact
+        # equation is minimal, see 
+        # https://en.wikipedia.org/wiki/Fabry%E2%80%93P%C3%A9rot_interferometer
+        self._finesse = np.pi * np.sqrt(_loss)/(1-_loss)
+
 
     def __symbolise_FWHM(self):
         self._FWHM = self._FSR / self._finesse

@@ -6,9 +6,11 @@ These include not only optical components such as mirrors and lasers but also el
 and mechanical component types found in physical interferometers.
 """
 
+# Note when adding in new elements here you can get circular imports if
+# you put them too high up this list.
 from .general import Connector, FrequencyGenerator, Variable
-from .surface import Surface
 from .node import Node, NodeType, NodeDirection, Port
+from .surface import Surface
 from .beamsplitter import Beamsplitter
 from .cavity import Cavity
 from .gauss import Gauss
@@ -20,6 +22,7 @@ from .lens import Lens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
+from .frequency_loss import FrequencyLoss
 from .readout import ReadoutDC, ReadoutRF
 from .signal import SignalGenerator
 from .space import Space
@@ -70,4 +73,5 @@ __all__ = (
     "SuspensionTFPlant",
     "FreeMass",
     "Pendulum",
+    "FrequencyLoss",
 )

@@ -8,6 +8,7 @@ cdef class Frequency:
         object __symbol
         object __lambdified
         double __start_value
+        Frequency __carrier_obj
 
 
 """This struct is used to contain various properties of a frequency bin in
