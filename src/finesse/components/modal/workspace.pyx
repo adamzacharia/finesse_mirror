@@ -608,8 +608,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
-            if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
-                knm_loss(info.bh_mtx.ptr, info.loss, self.sim.model_settings.num_HOMs)
+            #if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
+            # use full knm matrix to compute the HOM losses, could add some way to
+            # compute if this has changed
+            knm_loss(info.knm_mtx.ptr, info.loss, self.sim.model_settings.num_HOMs)
 
 
 # N.B. This function depends on the order of ports / nodes being consistent between

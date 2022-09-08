@@ -4,7 +4,7 @@ import logging
 
 import numpy as np
 
-from finesse.components.general import Connector, InteractionType
+from finesse.components.general import Connector, InteractionType, NoiseType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
@@ -203,7 +203,7 @@ class Lens(Connector):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
-            from finesse.components.modal.lens import LensWorkspace
+            from finesse.components.modal.lens import LensWorkspace, lens_fill_qnoise
 
             _, is_changing = self._eval_parameters()
             refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
@@ -250,6 +250,10 @@ class Lens(Connector):
                     map_fliplr=True,
                 )
 
+                if sim.signal:
+                    ws.signal.set_fill_noise_function(
+                        NoiseType.QUANTUM, lens_fill_qnoise
+                    )
             return ws
         else:
             raise Exception(f"Lens does not handle a simulation of type {sim}")
