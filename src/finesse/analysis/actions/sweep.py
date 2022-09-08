@@ -58,7 +58,7 @@ class Sweep(Action):
     """
 
     def __init__(
-        self, *args, pre_step=None, post_step=None, reset_parameter=True, name="step"
+        self, *args, pre_step=None, post_step=None, reset_parameter=True, name="sweep"
     ):
         super().__init__(name)
         if len(args) % 3 != 0:
