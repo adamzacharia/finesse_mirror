@@ -94,7 +94,7 @@ class Optimize(Action):
         then setting this flag to `True` will recompute the `Map` data for each
         iteration of the optimiser.
 
-    each_step : Action, optional
+    pre_step : Action, optional
         Action to run on each step of the optimisation.
 
     **kwargs
@@ -115,7 +115,7 @@ class Optimize(Action):
         method="nelder-mead",
         opfunc=None,
         update_maps=False,
-        each_step=None,
+        pre_step=None,
         name="optimize",
         **kwargs,
     ):
@@ -146,7 +146,7 @@ class Optimize(Action):
         self.method = method
         self.update_maps = update_maps
         self.opfunc = opfunc
-        self.each_step = each_step
+        self.pre_step = pre_step
 
     @property
     def parameter_names(self):
@@ -209,8 +209,8 @@ class Optimize(Action):
                 # an output.
                 if self.update_maps:
                     state.sim.update_map_data()
-                if self.each_step:
-                    state.apply(self.each_step)
+                if self.pre_step:
+                    state.apply(self.pre_step)
                 if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
                     state.sim.run_carrier()
                 if dws.needs_signal or dws.needs_noise:
@@ -255,6 +255,11 @@ class Optimize(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend(self.parameter_names)
+
+        # pass along requests needed from action called each step
+        if self.pre_step:
+            self.pre_step._requests(model, memo)
+
         # DDB temp comment out
         # if self.detector not in model.elements:
         #     raise RuntimeError(f"Could not find a detector called {self.detector}")
