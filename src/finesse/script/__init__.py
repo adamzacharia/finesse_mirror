@@ -1,11 +1,17 @@
 """Parsing and unparsing of Finesse kat files and models."""
 
 import inspect
+import re
 import textwrap
+from fnmatch import fnmatch
 from functools import reduce
+from spellchecker import SpellChecker
 
 from ..utilities import opened_file
 from ..env import TERMINAL_WIDTH, INDENT
+
+# Match fnmatch wildcards.
+WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
 
 
 def parse(text, model=None, spec=None):
@@ -218,71 +224,95 @@ def help_(directive, spec=None):
         f"Cannot interpret {repr(directive)} as a valid Finesse or KatScript item."
     )
 
-    extra = None
-
     if isinstance(directive, str):
-        if pieces := directive.split("."):
+        # treat strings as (attempted) KatScript
+        extra = None
+        if parts := directive.split("."):
+            directive, extra = parts[0], parts[1:]
             # This may refer to a model parameter or attribute.
             try:
-                directive, extra = pieces[0], pieces[1:]
-            except ValueError as e:
+                adapter = spec.directives[directive]
+            except KeyError as e:
                 raise invalid_directive from e
 
-    try:
-        adapter = spec.directives[directive]
-    except KeyError:
+        if extra:
+            # An attribute was specified. Return help for the parameter/attribute.
+            try:
+                obj = reduce(getattr, extra, adapter.documenter.item_type)
+            except AttributeError as e:
+                raise invalid_directive from e
+
+            pydoc.help(obj)
+        else:
+            # The directive is KatScript.
+            pydoc.pager(syntax(directive))
+
+    else:
         # This seems to be a Python object; use its docstring.
         pieces = []
 
         if inspect.isclass(directive):
             signature = str(inspect.signature(directive.__init__)).replace("self, ", "")
             pieces.append(f"{directive.__name__}{signature}")
-
-            # Look for a KatScript directive producing this type.
-            for key, adapter in spec.directives.items():
-                if adapter is None or adapter.factory is None:
-                    continue
-
-                if directive != adapter.factory.item_type:
-                    continue
-
-                # Add the corresponding KatScript syntax.
-                pieces.append(
-                    (
-                        f"KatScript (use 'finesse.help(\"{adapter.full_name}\")' for "
-                        f"more information):\n"
-                    )
-                    + textwrap.indent(
-                        adapter.documenter.syntax(spec, adapter), prefix=INDENT
-                    )
-                )
-
-                break
         else:
             text = type(directive).__name__ + " object\n"
             text += repr(directive)
             pieces.append(text)
 
+            # from now on we want the class
+            directive = type(directive)
+
         # Add the object's docstring.
         pieces.append(inspect.getdoc(directive))
 
-        return pydoc.pager("\n\n".join(pieces))
+        # Look for a KatScript directive producing this type.
+        for key, adapter in spec.directives.items():
+            if adapter is None or adapter.factory is None:
+                continue
 
-    if extra:
-        # An attribute was specified. Return help for the parameter/attribute.
-        try:
-            obj = reduce(getattr, extra, adapter.documenter.item_type)
-        except AttributeError as e:
-            raise invalid_directive from e
+            if directive != adapter.factory.item_type:
+                continue
 
-        return pydoc.help(obj)
+            # Add the corresponding KatScript syntax.
+            pieces.append(
+                (
+                    f"KatScript (use 'finesse.help(\"{adapter.full_name}\")' for "
+                    f"more information):\n"
+                )
+                + textwrap.indent(
+                    adapter.documenter.syntax(spec, adapter), prefix=INDENT
+                )
+            )
 
-    # The directive is KatScript.
-    pydoc.pager(syntax(directive))
+            break
+
+        pydoc.pager("\n\n".join(pieces))
 
 
-def syntax(directive, spec=None, verbose=True, **kwargs):
-    """Get the KatScript syntax for `directive`.
+def syntax(
+    directive,
+    spec=None,
+    verbose=True,
+    elements=True,
+    commands=True,
+    analyses=True,
+    keyword_arguments=True,
+    exact=True,
+    **kwargs,
+):
+    """Query the KatScript syntax documentation for `directive`.
+
+    \b
+    If `exact` is False simple wildcards are supported:
+      - ``*`` matches 0 or more characters
+      - ``?`` matches any single character
+      - ``[abc]`` matches any characters in abc
+      - ``[!abc]`` matches any characters not in abc
+
+    A ``*`` is added to the end of each query term if no wildcards are present
+    and `exact` is `False`.
+
+    If `directive` is `None` all syntax is shown.
 
     Parameters
     ----------
@@ -295,6 +325,21 @@ def syntax(directive, spec=None, verbose=True, **kwargs):
     verbose : bool
         Show documentation for the directive.
 
+    elements : bool, default True
+        Whether to search for elements.
+
+    commands : bool, default True
+        Whether to search for commands.
+
+    analyses : bool, default True
+        Whether to search for analyses.
+
+    keyword_arguments : bool, default True
+        Show keyword arguments where supported.
+
+    exact : bool, default True
+        If `False` enables use of wildcard characters.
+
     Other Parameters
     ----------------
     kwargs : dict, optional
@@ -304,54 +349,100 @@ def syntax(directive, spec=None, verbose=True, **kwargs):
     -------
     str
         The syntax for `directive`.
-
-    Raises
-    ------
-    ValueError
-        If `directive` cannot be recognised as a valid KatScript item.
     """
     if spec is None:
         from .spec import KatSpec
 
         spec = KatSpec()
 
-    try:
-        adapter = spec.directives[directive]
-    except KeyError:
-        raise ValueError(
-            f"Cannot interpret {repr(directive)} as a valid KatScript directive."
+    directives = {}
+
+    if elements:
+        directives.update(spec.elements)
+    if commands:
+        directives.update(spec.commands)
+    if analyses:
+        directives.update(spec.analyses)
+
+    adapters = set()
+    pieces = []
+
+    if exact:
+        try:
+            adapters.add(directives[directive])
+        except KeyError:
+            # find directives that could have been meant
+            spell = SpellChecker(language=None, case_sensitive=True)
+            spell.word_frequency.load_words(directives)
+            candidates = spell.candidates(directive)
+            pieces.append(
+                f"Cannot interpret {repr(directive)} as a valid KatScript directive."
+            )
+            if len(candidates) > 0:
+                pieces.append("Did you mean:")
+                pieces = pieces + list(candidates)
+    else:
+        # Add trailing '*' wildcard if no other wildcards are present.
+        if not re.search(WILDCARDS_PATTERN, directive):
+            directive = f"{directive}*"
+
+        # find all matching directives
+        for key, adapter in directives.items():
+            if fnmatch(key, directive):
+                adapters.add(adapter)
+
+        if not adapters:
+            pieces = [f"No directives found matching {directive}"]
+
+    # Sort the directives in order they appear in the spec. This is better than
+    # alphabetic sort, which puts `x2axis` ahead of `xaxis`.
+    order = list(directives)
+    for adapter in sorted(adapters, key=lambda adapter: order.index(adapter.full_name)):
+        syntax = adapter.documenter.syntax(
+            spec, adapter, optional_as_positional=not keyword_arguments, **kwargs
+        )
+        pieces.append(
+            " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
+            + ": "
+            + syntax
         )
 
-    syntax = adapter.documenter.syntax(spec, adapter, **kwargs)
-    pieces = [syntax]
-
-    if verbose:
-        # Add the instruction summary and descriptions of its arguments.
-        summary = adapter.documenter.summary()
-        if summary is not None:
-            pieces.append("\n".join(textwrap.wrap(summary, width=TERMINAL_WIDTH)))
-
-        if params := adapter.documenter.argument_descriptions():
-            paramsection = "Parameters\n----------\n"
-            paramlines = []
-
-            for name, (_, description) in params.items():
-                paramlines.append(name)
-                if description is not None:
-                    wrapped = textwrap.wrap(
-                        description,
-                        initial_indent=INDENT,
-                        subsequent_indent=INDENT,
-                        width=TERMINAL_WIDTH - len(INDENT),  # Compensate for indent.
+        if verbose:
+            # Add the instruction summary and descriptions of its arguments.
+            summary = adapter.documenter.summary()
+            if summary is not None:
+                pieces.append(
+                    textwrap.indent(
+                        "\n".join(
+                            textwrap.wrap(summary, width=TERMINAL_WIDTH - len(INDENT))
+                        ),
+                        prefix=INDENT,
                     )
-                    paramlines.append("\n".join(wrapped))
-                else:
-                    paramlines.append(
-                        textwrap.indent("<no description>", prefix=INDENT)
-                    )
+                )
 
-            paramsection += "\n".join(paramlines)
-            pieces.append(paramsection)
+            if params := adapter.documenter.argument_descriptions():
+                paramsection = "Parameters\n----------\n"
+                paramlines = []
+
+                for name, (_, description) in params.items():
+                    paramlines.append(name)
+                    if description is not None:
+                        wrapped = textwrap.wrap(
+                            description,
+                            initial_indent=INDENT,
+                            subsequent_indent=INDENT,
+                            width=TERMINAL_WIDTH
+                            - len(INDENT),  # Compensate for indent.
+                        )
+                        paramlines.append("\n".join(wrapped))
+                    else:
+                        paramlines.append(
+                            textwrap.indent("<no description>", prefix=INDENT)
+                        )
+
+                paramsection += "\n".join(paramlines)
+                pieces.append(textwrap.indent(paramsection, prefix=INDENT))
+                pieces.append("")
 
     return "\n\n".join(pieces)
 
