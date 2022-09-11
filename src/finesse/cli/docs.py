@@ -1,12 +1,5 @@
-from fnmatch import fnmatch
-import re
 import click
-import textwrap
-from ..env import INDENT
 from .util import KatState
-
-# Match fnmatch wildcards.
-WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
 
 
 @click.command()
@@ -75,69 +68,16 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, v
     Specify zero or more QUERY terms. By default, all syntax is shown.
     """
     from ..script import syntax
-    from ..script.spec import KatSpec
 
     state = ctx.ensure_object(KatState)
-    spec = KatSpec()
 
-    directives = {}
-
-    if elements:
-        directives.update(spec.elements)
-    if commands:
-        directives.update(spec.commands)
-    if analyses:
-        directives.update(spec.analyses)
-
-    adapters = set()
-    for directive, adapter in directives.items():
-        if query:
-            if exact:
-                matches = any(directive == q for q in query)
-            else:
-                # Add trailing '*' wildcard if no other wildcards are present.
-                pieces = []
-                for q in query:
-                    if not re.search(WILDCARDS_PATTERN, q):
-                        q = f"{q}*"
-
-                    pieces.append(q)
-
-                matches = any(fnmatch(directive, piece) for piece in pieces)
-
-            if not matches:
-                continue
-
-        adapters.add(adapter)
-
-    if not adapters:
-        state.print_error("No directives found.")
-
-    # Sort the directives in order they appear in the spec. This is better than
-    # alphabetic sort, which puts `x2axis` ahead of `xaxis`.
-    order = list(directives)
-    for adapter in sorted(adapters, key=lambda adapter: order.index(adapter.full_name)):
-        syntax_form = click.style(
+    for q in query:
+        state.print(
             syntax(
-                adapter.full_name,
-                verbose=verbose,
-                optional_as_positional=not keyword_arguments,
+                q, None, verbose, elements, commands, analyses, keyword_arguments, exact
             )
         )
-
-        directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
-        if directive in spec.elements:
-            fg = "green"
-        elif directive in spec.commands:
-            fg = "yellow"
-        else:
-            fg = "red"
-        fmt_directive = click.style(directive, fg=fg)
-
-        if verbose:
-            state.print(f"{fmt_directive}:\n{textwrap.indent(syntax_form, INDENT)}")
-        else:
-            state.print(f"{fmt_directive}: {syntax_form}")
+        state.print("")
 
 
 if __name__ == "__main__":
