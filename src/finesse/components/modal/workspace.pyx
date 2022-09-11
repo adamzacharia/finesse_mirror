@@ -617,7 +617,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 # N.B. This function depends on the order of ports / nodes being consistent between
 # ws.onode_ids and ws.oconn_info, and may break if this order is changed.
 # TODO: This doesn't consider the couplings in the signal matrix, effectively assuming they're 1,
-# which isn't always correct.
+# which isn't always correct. In such cases a custom function will be needed such
+# as for a mirror or beamsplitter.
 optical_quantum_noise_knm = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_knm)
 @cython.boundscheck(False)
 @cython.wraparound(False)

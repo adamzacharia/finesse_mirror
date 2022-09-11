@@ -208,6 +208,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
             for node in self.owner.optical_nodes:
                 if node.is_input:
                     # Only add input nodes if they are unconnected
+                    # or known as an open port where vacuum noise
+                    # gets injected in
                     if not node.port.is_connected:
                         input_nodes.append(node)
                 else:
