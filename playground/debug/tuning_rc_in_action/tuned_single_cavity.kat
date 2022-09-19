@@ -26,7 +26,7 @@ pd prc_dc PR.p2.o
 pd arm_dc ITM.p2.o
 
 # locks
-lock prc_lock prc_err_I PR_z.DC -1.833 1e-6
+lock prc_lock prc_err_I PR_z.DC -1.833 1e-6 offset=1e-3
 
 cav cavPR PR.p2.o via=ITM.p1.i priority=1
 
