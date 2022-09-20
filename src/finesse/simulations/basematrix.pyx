@@ -1538,15 +1538,21 @@ cdef class CarrierSignalMatrixSimulation:
             # is doing and add them to the list
             wss = rd._get_output_workspaces(self)
             if wss is not None:
-                for ws in wss: # check we can iterate over the returned workspaces
+                # Get the name of the readout output for storing
+                # bit of a hack to get the attributes out of the
+                # SimpleNamespace object used
+                for name, ws in zip(rd.outputs.__dict__.values(), wss): # check we can iterate over the returned workspaces
                     if not isinstance(ws, DetectorWorkspace):
                         raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
                     self.readout_workspaces.append(ws)
+                    self.workspace_name_map[name] = ws
+
                     if rd.output_detectors:
                         self.detector_workspaces.append(ws)
 
         for det in self.model.detectors:
             ws = det._get_workspace(self)
+            self.workspace_name_map[det.name] = ws
 
             if not isinstance(ws, DetectorWorkspace):
                 raise TypeError(f"Detector ({det}) workspace ({ws}) not a DetectorWorkspace type")
@@ -1810,7 +1816,7 @@ cdef class CarrierSignalMatrixSimulation:
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
-
+        self.workspace_name_map = {}
         self.workspaces = []
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
@@ -1832,6 +1838,7 @@ cdef class CarrierSignalMatrixSimulation:
                     continue
 
                 self.workspaces.append(ws) # store all workspaces here
+                self.workspace_name_map[el.name] = ws
 
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any
@@ -1885,8 +1892,10 @@ cdef class CarrierSignalMatrixSimulation:
                 ws = el._get_workspace(self)
                 if ws is not None:
                     self.variable_workspaces.append(ws)
+                    self.workspace_name_map[el.name] = ws
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
+                self.workspace_name_map[el.name] = self.cavity_workspaces[el]
 
         # Compile cy_exprs for changing symbolics, these are stored
         # in ElementWorkspace.chprm_expr which is used for fast evaluating

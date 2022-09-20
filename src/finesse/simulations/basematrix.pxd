@@ -139,6 +139,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly list detector_workspaces
         readonly list readout_workspaces
 
+        public dict workspace_name_map
         public list workspaces
         public list variable_workspaces
         readonly list gouy_phase_workspaces
