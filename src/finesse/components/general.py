@@ -711,25 +711,20 @@ class Connector(ModelElement):
             # M_num always corresponds to current parameter state
             M_num[:] = np.array(M_sym, dtype=np.float64)
 
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        if copy:
+            Ms = M_sym.copy()
+            Mn = M_num.copy()
+        else:
+            Ms = M_sym
+            Mn = M_num
 
+        if retboth:
+            return Ms, Mn
 
-def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
-    """Helper function for handling symbolic and numeric ABCD matrices in functions."""
-    if copy:
-        Ms = M_sym.copy()
-        Mn = M_num.copy()
-    else:
-        Ms = M_sym
-        Mn = M_num
+        if symbolic:
+            return Ms
 
-    if retboth:
-        return Ms, Mn
-
-    if symbolic:
-        return Ms
-
-    return Mn
+        return Mn
 
 
 @float_parameter("value", "Value", is_default=True)
