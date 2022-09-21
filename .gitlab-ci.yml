@@ -17,10 +17,12 @@
 # conda. Use a fixed git commit for forward compatibility. This can be periodically
 # changed to pull in later enhancements to the templates.
 include:
-  - project: computing/gitlab-ci-templates
+#  - project: computing/gitlab-ci-templates
+  - project: https://git.ligo.org/computing/gitlab-ci-templates.git
     ref: caf6297a42b914d9a59649e3fcace383062f4d21  # 2022-01-27
     file: conda.yml
-  - project: computing/gitlab-ci-templates
+#  - project: computing/gitlab-ci-templates
+  - project: https://git.ligo.org/computing/gitlab-ci-templates.git
     ref: caf6297a42b914d9a59649e3fcace383062f4d21  # 2022-01-27
     file: macports.yml
 
