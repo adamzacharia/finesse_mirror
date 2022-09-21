@@ -84,6 +84,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             raise MemoryError()
 
         # need these node ids for the simulation for indexing traces
+        # Signal and carrier all have the same optical node IDs so
+        # use carrier here because it should always exist
         for i, p in enumerate(oports):
             self.onode_ids[2*i] = sim.carrier.node_id(p.i)
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
@@ -97,6 +99,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             a = oports.index(f.port)
             b = oports.index(t.port)
             coupling = f"{a+1}{b+1}"
+            self.oconn_info[i].ptr_owner = <PyObject*>self
             self.oconn_info[i].from_port_idx = a
             self.oconn_info[i].to_port_idx = b
             self.oconn_info[i].K_ws_x = &self.Kws[2*i]
@@ -113,7 +116,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             setattr(self, f"K{coupling}_loss", scatter_loss)
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
-
 
         self.total_losses = np.zeros(self.sim.model_settings.num_HOMs)
         if sim.signal:
@@ -371,7 +373,27 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 update_map_data_in_workspace(&info.map_ws)
 
 
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self):
+    cdef void flag_changing_knm_workspaces(
+        KnmConnectorWorkspace self,
+        set changing_mismatch_edges
+    ):
+        """Iterate through all optical connections and checks/flag which optical
+        connections need to having their scattering matrices recalculated. This
+        occurs if the beam tracer traces some new q-parameters, or if an ABCD has
+        a changing parameter, or if some optical path distortion map is changing.
+
+        Parameters
+        ----------
+        changing_couplings : tuple
+            Tuple of (node_in, node_out) which must be recomputed.
+
+        Notes
+        -----
+        `changing_couplings` typically comes from the trace forest`s method
+        `trace_forest.find_potential_mismatch_couplings`. Which determines
+        potential changes in mode scattering parameters, from changing ABCD
+        properties.
+        """
         cdef:
             KnmInfo *info
             bint is_mm_changing
@@ -390,6 +412,11 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 is_mm_changing = (
                     not q_from.is_fixed or not q_to.is_fixed
                 )
+                # Need to determine if ABCD is changing here, as that
+                # will also change how q_from is projected into q_to
+                if (ni_idx, no_idx) in changing_mismatch_edges:
+                    is_mm_changing = True
+
                 info.K_ws_x.is_mm_changing = is_mm_changing
                 info.K_ws_y.is_mm_changing = is_mm_changing
                 info.K_ws_x.is_alignment_changing = info.beta_x_is_changing
@@ -398,8 +425,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                     LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+1} is changing")
 
-
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil:
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self):
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to

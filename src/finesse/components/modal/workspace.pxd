@@ -9,6 +9,7 @@ import numpy as np
 cimport numpy as np
 
 cdef struct KnmInfo:
+    PyObject *ptr_owner
     bint has_been_set # False if component has not set the info for it
     int from_port_idx
     int to_port_idx
@@ -67,8 +68,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         list __knm_matrices # store references to KnmMatrices used
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self)
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) nogil
+    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self, set changing_couplings)
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self)
     cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil
     cdef update_map_data(KnmConnectorWorkspace self)

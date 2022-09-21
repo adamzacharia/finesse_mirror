@@ -71,6 +71,9 @@ cdef class MatrixSystemSolver:
         readonly MatrixSystemWorkspaces workspaces
         readonly unsigned int num_solves # number of times solve has been called
 
+        # Edges that have a changing mode mismatch, Node ID pair (in, out)
+        readonly int[:, ::1] changing_mismatch_node_ids
+
     cpdef setup_nodes(self, list nodes, dict node_map)
     cpdef clear_rhs(self)
     cdef initial_fill(self)
@@ -156,6 +159,8 @@ cdef class CarrierSignalMatrixSimulation:
         # Node couplings which will have changing mode mismatches,
         # determined from trace_forest via tree intersection searching
         readonly tuple changing_mismatch_couplings
+        # Optical node id pairs (in, out) where mismatch is happening
+        readonly set changing_mismatch_edges
         readonly set nodes_with_changing_q # Nodes that will potentially have a changing q
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
@@ -190,7 +195,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef run_signal(self, solve_noises=?)
 
     # Methods to construct the changing TraceForest for the simulation
-    cdef void _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
+    cdef _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
     cdef void _setup_trace_forest(self, TraceForest forest=?, bint set_tree_node_ids=?)
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=?)
 

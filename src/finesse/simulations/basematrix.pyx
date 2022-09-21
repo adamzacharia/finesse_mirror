@@ -1130,7 +1130,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return True
 
-    cdef void _determine_changing_beam_params(
+    cdef _determine_changing_beam_params(
         self, TraceForest forest=None, bint set_tree_node_ids=True,
     ):
         cdef:
@@ -1153,7 +1153,7 @@ cdef class CarrierSignalMatrixSimulation:
         # so that only changing scattering matrices get recomputed
         # from here on
         for kws in self.to_scatter_matrix_compute:
-            kws.flag_changing_knm_workspaces()
+            kws.flag_changing_knm_workspaces(self.changing_mismatch_edges)
 
     def is_component_in_mismatch_couplings(self, comp):
         """Determines whether the connector `comp` is associated with any
@@ -1546,7 +1546,6 @@ cdef class CarrierSignalMatrixSimulation:
                         raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
                     self.readout_workspaces.append(ws)
                     self.workspace_name_map[name] = ws
-
                     if rd.output_detectors:
                         self.detector_workspaces.append(ws)
 
@@ -1639,6 +1638,8 @@ cdef class CarrierSignalMatrixSimulation:
             self.initial_trace_sol = self.model.beam_trace(**self.model.sim_initial_trace_args)
             model_trace_forest = self.model.trace_forest
             self.nodes_with_changing_q = model_trace_forest.get_nodes_with_changing_q()
+            self.changing_mismatch_edges = set()
+
             LOGGER.info(
                 "Nodes with changing q during simulation:\n    %s",
                 self.nodes_with_changing_q,
@@ -1668,7 +1669,6 @@ cdef class CarrierSignalMatrixSimulation:
                     LOGGER.info(
                         "Determined changing trace trees:%s", self.trace_forest
                     )
-
                     # Get the nodes at which trees of the changing forest intersect
                     # with trees of the full forest which have different trace
                     # dependencies. These couplings will have potentially changing
@@ -1676,6 +1676,15 @@ cdef class CarrierSignalMatrixSimulation:
                     self.changing_mismatch_couplings = self.trace_forest.find_potential_mismatch_couplings(
                         model_trace_forest
                     )
+                    # The above returns node objects. It is more useful to also store
+                    # the equivalent simulation specific "node IDs" which is just an
+                    # integer and used more in the cythonised code as some nodes get
+                    # dropped when not used in a simulation.
+                    # Optical nodes for signal and carrier all have the same IDs
+                    for i, (ni, no) in enumerate(self.changing_mismatch_couplings):
+                        self.changing_mismatch_edges.add(
+                            tuple((self.carrier.node_id(ni), self.carrier.node_id(no)))
+                        )
 
                     if self.changing_mismatch_couplings:
                         LOGGER.info(
