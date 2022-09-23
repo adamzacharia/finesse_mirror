@@ -33,7 +33,7 @@ def reformat_authors(names):
 project = "Finesse 3.0"
 authors = ["The Finesse team"]
 authors_str = reformat_authors(authors)
-copyright = u"1999 to {} by {}".format(
+copyright = "1999 to {} by {}".format(
     datetime.datetime.now().year, " {}".format(authors_str)
 )
 # [adf] removed for now
@@ -433,7 +433,14 @@ latex_additional_files = ["images/logo.pdf", "images/ascii_rider_finesse_3.pdf"]
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (master_doc, "Finesse3.tex", "Finesse 3 Documentation", authors, "manual", True,),
+    (
+        master_doc,
+        "Finesse3.tex",
+        "Finesse 3 Documentation",
+        authors,
+        "manual",
+        True,
+    ),
 ]
 
 latex_show_pagerefs = True
@@ -593,14 +600,14 @@ jupyter_execute_data_priority = [
 # -- Options for Finesse Sphinx extension ---------------------------------
 
 # The URL template to use for links to the issue tracker.
-finesse_issue_uri = "https://git.ligo.org/finesse/finesse3/-/issues/%d"
+finesse_issue_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/issues/%d"
 
 # The URL templates to use for links to Finesse source code.
 # FIXME: figure out the current branch and insert it here instead of 'master', then the
 # built links in the docs will link to the corresponding version's source code.
 # The URL to files within the project root.
-finesse_source_root_uri = "https://git.ligo.org/finesse/finesse3/-/tree/master/%s"
+finesse_source_root_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s"
 # The URL to files within the `finesse` Python package.
 finesse_source_package_uri = (
-    "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s"
+    "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s"
 )

@@ -477,16 +477,18 @@ class KatDomain(Domain):
 
 def setup(app):
     app.add_config_value(
-        "finesse_issue_uri", "https://git.ligo.org/finesse/finesse3/-/issues/%d", "html"
+        "finesse_issue_uri",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/issues/%d",
+        "html",
     )
     app.add_config_value(
         "finesse_source_root_uri",
-        "https://git.ligo.org/finesse/finesse3/-/tree/master/%s",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s",
         "html",
     )
     app.add_config_value(
         "finesse_source_package_uri",
-        "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s",
         "html",
     )
     app.add_role("issue", IssueRole())
