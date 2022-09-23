@@ -17,7 +17,7 @@ Specifics for packaging and distribution can be found here.
 JupyterLab
 ==========
 
-Repository: https://git.ligo.org/finesse/katscript-jupyterlab
+Repository: https://gitlab.com/ifosim/finesse/katscript-jupyterlab
 
 The JupyterLab extension is distributed in two places; via pip and npm. New versions
 should be published at both locations. You need to have `nodejs
@@ -71,7 +71,7 @@ Your update should then be immediately available from the JupyterLab extension m
 Visual Studio Code
 ==================
 
-Repository: https://git.ligo.org/finesse/katscript-vscode
+Repository: https://gitlab.com/ifosim/finesse/katscript-vscode
 
 The Visual Studio Code extension is published in two places: the `Visual Studio
 Marketplace <https://marketplace.visualstudio.com/items?itemName=gwoptics.katscript>`_,
@@ -138,7 +138,7 @@ Token::
 Vim
 ===
 
-Repository: https://git.ligo.org/finesse/katscript-vim
+Repository: https://gitlab.com/ifosim/finesse/katscript-vim
 
 The Vim extension can be installed in the usual ways, such as with vim-plug or Vim's
 built-in package management. No packaging work is required, as it's installed straight

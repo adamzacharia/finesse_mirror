@@ -22,7 +22,7 @@ development release.
 
 .. code-block:: console
 
-    $ git clone -b master https://git.ligo.org/finesse/finesse3.git
+    $ git clone -b master https://gitlab.com/ifosim/finesse/finesse3.git
     $ cd finesse3
     $ make install-pep517
 

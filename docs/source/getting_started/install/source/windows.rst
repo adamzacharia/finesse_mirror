@@ -19,7 +19,7 @@ desired directory:
 
 .. code-block:: doscon
 
-    C:\> git clone -b master https://git.ligo.org/finesse/finesse3.git
+    C:\> git clone -b master https://gitlab.com/ifosim/finesse/finesse3.git
     C:\> cd finesse3
 
 The above will checkout the `stable` version of |Finesse| in the ``master`` branch. See

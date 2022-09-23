@@ -30,9 +30,9 @@ The :source:`.gitlab-ci.yml </.gitlab-ci.yml>` file in the project root defines 
 continuous integration pipeline. See the `syntax reference
 <https://git.ligo.org/help/ci/yaml/index>`__ for more information on how this must be
 formatted. This file can also be edited using the GitLab `web interface
-<https://git.ligo.org/finesse/finesse3/-/ci/editor>`__.
+<https://gitlab.com/ifosim/finesse/finesse3/-/ci/editor>`__.
 
-A `linting tool <https://git.ligo.org/finesse/finesse3/-/ci/lint>`__ is provided as part
+A `linting tool <https://gitlab.com/ifosim/finesse/finesse3/-/ci/lint>`__ is provided as part
 of the GitLab project to ensure there are no syntax errors or issues before committing
 changes to this file.
 

@@ -15,7 +15,7 @@ Submitting a bug report
 
 If you encounter a bug in the code or documentation, especially in a release version, do
 not hesitate to submit an issue to the `Issue Tracker
-<https://git.ligo.org/finesse/finesse3/issues>`_.
+<https://gitlab.com/ifosim/finesse/finesse3/issues>`_.
 
 When reporting a bug, please include the following:
 
@@ -43,7 +43,7 @@ Contributing to development
 ===========================
 
 The preferred way to contribute to |Finesse| development is to fork the main repository
-`<https://git.ligo.org/finesse/finesse3>`_, work on this copy
+`<https://gitlab.com/ifosim/finesse/finesse3>`_, work on this copy
 of the code then submit a "merge request".
 
 A brief summary of the process is given below, with more details to be found in the
@@ -133,7 +133,7 @@ on this service:
 1. Log-in to the the `LIGO GitLab server <https://git.ligo.org/users/sign_in>`_ with
    your LIGO / Virgo / KAGRA account.
 
-2. Go to the |Finesse| repository homepage: `<https://git.ligo.org/finesse/finesse3>`__.
+2. Go to the |Finesse| repository homepage: `<https://gitlab.com/ifosim/finesse/finesse3>`__.
 
 3. Click on the "Fork" button near the top of the page. This will create a copy of the
    |Finesse| repository under your account on the GitLab server. For more information
@@ -148,7 +148,7 @@ fetch changes from trunk. To do this, run:
 
 .. code-block:: console
 
-    $ git remote add upstream git://git.ligo.org/finesse/finesse3.git
+    $ git remote add upstream git://gitlab.com/ifosim/finesse/finesse3.git
 
 ``upstream`` here is an arbitrary name we use to refer to the main |Finesse| repository.
 Note the use of ``git://`` for the URL - this is a read-only URL which means that you
@@ -163,8 +163,8 @@ Check that your remotes are set-up correctly with:
 
 This should list something similar to::
 
-    upstream    git://git.ligo.org/finesse/finesse.git (fetch)
-    upstream    git://git.ligo.org/finesse/finesse.git (push)
+    upstream    git://gitlab.com/ifosim/finesse/finesse.git (fetch)
+    upstream    git://gitlab.com/ifosim/finesse/finesse.git (push)
     origin      git@git.ligo.org:<username>/finesse3.git (fetch)
     origin      git@git.ligo.org:<username>/finesse3.git (push)
 

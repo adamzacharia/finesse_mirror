@@ -69,7 +69,7 @@ KatScript, start the file with the comment ``#kat2``.
     :width: 80%
 
 You can install the Vim extension using your preferred method of managing extensions
-from the `git repository <https://git.ligo.org/finesse/katscript-vim>`_.
+from the `git repository <https://gitlab.com/ifosim/finesse/katscript-vim>`_.
 
 Pygments
 ========

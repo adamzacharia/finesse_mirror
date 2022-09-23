@@ -25,8 +25,8 @@ endif
 # to get rebuilt.
 
 ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
-# See https://git.ligo.org/finesse/finesse3/-/issues/438
-# See https://git.ligo.org/finesse/finesse3/-/issues/463
+# See https://gitlab.com/ifosim/finesse/finesse3/-/issues/438
+# See https://gitlab.com/ifosim/finesse/finesse3/-/issues/463
 	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace --compiler=msvc
 else
 	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
@@ -62,8 +62,8 @@ install-pep517:
 install-conda:
 	python -m pip install . --no-build-isolation --no-deps
 
-# See https://git.ligo.org/finesse/finesse3/-/issues/438
-# See https://git.ligo.org/finesse/finesse3/-/issues/463
+# See https://gitlab.com/ifosim/finesse/finesse3/-/issues/438
+# See https://gitlab.com/ifosim/finesse/finesse3/-/issues/463
 # Use this to compile and install finesse into the current environment in a development mode
 develop-windows:
 	$(BUILD_CMD)

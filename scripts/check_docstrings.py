@@ -29,7 +29,7 @@ indent = lambda text: _indent("\n".join(wrap(str(text))) + "\n", prefix=" " * 4)
 
 
 FINESSE_ROOT = Path(finesse.__file__.replace("__init__.py", ""))
-DOCURL = "https://finesse.docs.ligo.org/finesse3/developer/documenting.html#writing-sphinx-compatible-docstrings"
+DOCURL = "https://finesse.ifosim.org/docs/develop/developer/documenting.html#writing-sphinx-compatible-docstrings"
 
 
 def check_module(path):

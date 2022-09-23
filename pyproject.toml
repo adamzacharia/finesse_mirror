@@ -1,5 +1,5 @@
 [build-system]
-# See https://finesse.docs.ligo.org/finesse3/developer/codeguide/requirements.html.
+# See https://finesse.ifosim.org/docs/develop/finesse3/developer/codeguide/requirements.html.
 #
 # NOTE:
 #   - Numpy and h5py requirements should match that in setup.cfg install_requires.
