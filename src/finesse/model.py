@@ -879,8 +879,8 @@ class Model(Freezable):
             lvl += 2
         return lvl
 
-    @locked_when_built
     @phase_level.setter
+    @locked_when_built
     def phase_level(self, value):
         if value == 0:
             self._settings.phase_config.zero_k00 = False
