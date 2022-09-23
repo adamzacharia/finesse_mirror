@@ -1213,6 +1213,7 @@ class PropagationSolution(BaseSolution):
         ylims=None,
         npts=1000,
         resolution="adaptive",
+        single_sided=False,
         subs=None,
     ):
         """Plot any combination of the beam sizes, accumulated Gouy phases and / or
@@ -1263,6 +1264,9 @@ class PropagationSolution(BaseSolution):
         resolution : str, optional; default: "adaptive"
             See equivalent argument in :meth:`.PropagationSolution.all_segments`.
 
+        single_sided : bool
+            If False the beamsize plot is a single positive line.
+
         subs : dict, optional
             A dictionary of model parameter to value substitutions
             to pass to the ``eval`` methods of symbolic expressions.
@@ -1309,7 +1313,10 @@ class PropagationSolution(BaseSolution):
             for i, arg in enumerate(args):
                 y = segd[arg]
                 if arg == "beamsize":
-                    axs[i].fill_between(zs, y, -y, color="r")
+                    if single_sided:
+                        axs[i].plot(zs, y, color="r")
+                    else:
+                        axs[i].fill_between(zs, y, -y, color="r")
                 else:
                     axs[i].plot(zs, y)
 
@@ -1345,7 +1352,7 @@ class PropagationSolution(BaseSolution):
                                 z, 0.12 + 0.1 * n_newlines, color="k", linestyle="--"
                             )
 
-                            if arg == "beamsize":
+                            if arg == "beamsize" and not single_sided:
                                 ytext_pos = -1 * maximums[arg]
                             else:
                                 ytext_pos = minimums[arg]
