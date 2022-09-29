@@ -598,19 +598,12 @@ class PropagationSolution(BaseSolution):
         return deltas
 
     def distances_matrix_table(
-        self, scale=1, ztype="geometric", subs=None, numfmt=None, **kwargs
+        self, ztype="geometric", subs=None, numfmt=None, **kwargs
     ):
         """Returns the distances between each optic, relative to each other, in a table.
 
-        Note that all distances are in metres by default. You can apply a scaling factor,
-        via the `scale` argument, to all values to change the units accordingly.
-
         Parameters
         ----------
-        scale : float, optional
-            Scaling factor to apply to distances. Defaults to unity such
-            that all distances are in metres.
-
         ztype : str, optional; default: "geometric":
             See :meth:`.PropagationSolution.compute_distances_matrix`.
 
@@ -634,7 +627,7 @@ class PropagationSolution(BaseSolution):
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
-        table = [[scale * dz for dz in deltas[comp].values()] for comp in deltas]
+        table = [list(deltas[comp].values()) for comp in deltas]
         colnames = [comp.name for comp in self.components]
         rownames = [comp.name for comp in deltas]
 
