@@ -352,7 +352,17 @@ class ReadoutRF(_Readout):
                 True,
                 False,
             )
-            wss.append(QShotNWorkspace(self, sim, 1, False, output_info=oinfo))
+            wss.append(
+                QShotNWorkspace(
+                    self,
+                    sim,
+                    [
+                        (self.f, self.phase),
+                    ],
+                    False,
+                    output_info=oinfo,
+                )
+            )
         return wss
 
     def _fill_matrix(self, ws):
