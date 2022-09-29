@@ -34,6 +34,7 @@ stages:
 .template/windows: &template-windows
   stage: windows
   image: mcr.microsoft.com/azure-cli
+  tags: [ saas-linux-small-amd64 ]
   script:
     - az extension add --upgrade -n azure-devops
     - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
@@ -65,14 +66,12 @@ stages:
 build/windows/x64/py38:
   <<: *template-windows
   needs: []
-  when: manual # skip for now
   variables:
     PYMIN: 8
 
 build/windows/x64/py39:
   <<: *template-windows
   needs: []
-  when: manual # skip for now
   variables:
     PYMIN: 9
 
@@ -401,7 +400,6 @@ docs/html:
 # updated to the latest Python release, requiring the `needs` below to be periodically
 # updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
-  when: manual # skip for now
   stage: docs
   needs:
     - build/manylinux/x86_64/py310  # See note above.
