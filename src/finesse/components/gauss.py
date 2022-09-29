@@ -2,6 +2,8 @@
 
 from itertools import chain
 
+from finesse.exceptions import FinesseException
+
 
 from ..config import config_instance
 from ..parameter import float_parameter
@@ -45,7 +47,9 @@ class Gauss(TraceDependency):
         if isinstance(node, OpticalNode):
             self.__node = node
         else:
-            raise TypeError("Expected argument `node` to be of type OpticalNode")
+            raise FinesseException(
+                f"Gauss {self.name} expected argument `node` to be an OpticalNode"
+            )
 
         wl, nr = self.__get_lambda0_nr()
 
