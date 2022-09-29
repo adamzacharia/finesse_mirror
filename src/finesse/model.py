@@ -2336,6 +2336,7 @@ class Model(Freezable):
         Examples
         --------
         Here we make a linear optical cavity
+
         >>> model = finesse.Model()
         >>> model.parse('''
         ... l l1
