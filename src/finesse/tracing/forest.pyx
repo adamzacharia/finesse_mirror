@@ -44,6 +44,10 @@ cdef class tree_container:
             for tree in self.trees:
                 self.node_coverage.update(tree.get_all_nodes())
 
+    @property
+    def trees(self):
+        return self.trees[:]
+
     cdef clear(self):
         self.trees.clear()
         self.node_coverage.clear()
@@ -79,6 +83,8 @@ cdef class tree_container:
 
     def __len__(self):
         return self.size
+
+
 
 
 cdef class TraceForest:

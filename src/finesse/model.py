@@ -402,7 +402,9 @@ class Model(Freezable):
             filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
-        new.__trace_forest = TraceForest(new, self.sim_trace_config["symmetric"])
+        new.__trace_forest = TraceForest(
+            new, self.sim_trace_config["symmetric"], self.trace_forest.forest.trees
+        )
         new._rebuild_trace_forest = True
         new.__last_trace = None
         if self.is_built:
