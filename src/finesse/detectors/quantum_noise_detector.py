@@ -1,8 +1,7 @@
-"""
-Photodiode quantum noise detector.
-"""
+"""Photodiode quantum noise detector."""
 
 import numpy as np
+from finesse.exceptions import FinesseException
 from finesse.detectors.compute.quantum import (
     QND0Workspace,
     QNDNWorkspace,
@@ -16,8 +15,7 @@ from finesse.parameter import float_parameter
 
 
 class QuantumNoiseDetector(Detector, NoiseDetector):
-    """
-    Represents a quantum noise detector with no RF demodulations.
+    """Represents a quantum noise detector with no RF demodulations.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency.
@@ -58,6 +56,10 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
         return self.sources is not None or self.exclude_sources is not None
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QND0Workspace(self, sims, self.nsr, self.sources, self.exclude_sources)
         return ws
 
@@ -65,8 +67,7 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
 class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
-    """
-    Represents a quantum noise detector with 1 RF demodulation.
+    """Represents a quantum noise detector with 1 RF demodulation.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency.
@@ -113,6 +114,10 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
         return self.sources is not None or self.exclude_sources is not None
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QNDNWorkspace(self, sims, 1, self.nsr, self.sources, self.exclude_sources)
         return ws
 
@@ -122,8 +127,7 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 @float_parameter("phase1", "Phase")
 @float_parameter("phase2", "Phase")
 class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
-    """
-    Represents a quantum noise detector with 2 RF demodulations.
+    """Represents a quantum noise detector with 2 RF demodulations.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency.
@@ -187,13 +191,16 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
         return self.sources is not None or self.exclude_sources is not None
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QNDNWorkspace(self, sims, 2, self.nsr, self.sources, self.exclude_sources)
         return ws
 
 
 class QuantumShotNoiseDetector(Detector):
-    """
-    Represents a quantum shot noise detector with no RF demodulations.
+    """Represents a quantum shot noise detector with no RF demodulations.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency,
@@ -220,16 +227,19 @@ class QuantumShotNoiseDetector(Detector):
             self, name, node, dtype=np.float64, unit="W/sqrt(Hz)", label="ASD"
         )
 
-    def _get_workspace(self, sims):
-        ws = QShot0Workspace(self, sims, self.nsr)
+    def _get_workspace(self, sim):
+        if sim.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
+        ws = QShot0Workspace(self, sim, self.nsr)
         return ws
 
 
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
 class QuantumShotNoiseDetectorDemod1(Detector):
-    """
-    Represents a quantum shot noise detector with 1 RF demodulation.
+    """Represents a quantum shot noise detector with 1 RF demodulation.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency,
@@ -265,6 +275,10 @@ class QuantumShotNoiseDetectorDemod1(Detector):
         self.nsr = nsr
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QShotNWorkspace(self, sims, 1, self.nsr)
         return ws
 
@@ -274,8 +288,7 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 @float_parameter("phase1", "Phase")
 @float_parameter("phase2", "Phase")
 class QuantumShotNoiseDetectorDemod2(Detector):
-    """
-    Represents a quantum shot noise detector with 2 RF demodulations.
+    """Represents a quantum shot noise detector with 2 RF demodulations.
 
     It calculates the amplitude spectral density of the photocurrent
     noise of a photodiode output demodulated at the signal frequency,
@@ -319,13 +332,16 @@ class QuantumShotNoiseDetectorDemod2(Detector):
         self.nsr = nsr
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QShotNWorkspace(self, sims, 2, self.nsr)
         return ws
 
 
 class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
-    """
-    Represents a quantum noise detector.
+    """Represents a quantum noise detector.
 
     This detector calculates the amplitude spectral density of the
     photocurrent noise of a DC or demodulated photodiode output.
@@ -371,5 +387,9 @@ class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
         self._request_selection_vector(name)
 
     def _get_workspace(self, sims):
+        if sims.signal is None:
+            raise FinesseException(
+                f"Detector {self} requires an `fsig` frequency to be set"
+            )
         ws = QuantumNoiseDetectorWorkspace(self, sims)
         return ws
