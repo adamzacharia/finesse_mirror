@@ -8,7 +8,9 @@ import re
 
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, constants, detectors, symbols, gaussian
+from finesse.exceptions import FinesseException
+
+from .. import Model, analysis, components, constants, detectors, symbols
 from ..frequency import Frequency
 from ..utilities import opened_file
 from ..env import warn
@@ -2288,7 +2290,7 @@ class _KatYACC(Parser):
         pass
 
 
-class KatParserError(ValueError):  # __NODOC__
+class KatParserError(FinesseException):  # __NODOC__
     """Kat file parser error."""
 
     def __init__(self, errors, text, **kwargs):
