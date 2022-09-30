@@ -3636,22 +3636,31 @@ class Model(Freezable):
             if len(args) != 3:
                 raise ValueError(f"Unexpected port or node name format: {name}")
 
-        return self.network.nodes[name]["weakref"]()
+        # return self.network.nodes[name]["weakref"]()
+        # Issue 388: get full name node from model instead which avoids the issue
+        # of borrowed nodes full names not being stored in the model graph
+        return self.get(name)
 
     def __parse_path_nodes(self, from_node, to_node, via_node):
         if from_node is not None and not isinstance(from_node, OpticalNode):
             if isinstance(from_node, Port):
-                from_node = from_node.o
+                # Issue 388: bit hacky but to get around the borrowed node stuff
+                # as in the port here might be a space port which has the opposite
+                # i/o nodes to the port of an element which actually owns the nodes
+                # we get the original port and the output of that...
+                from_node = from_node.o.port.o
             elif isinstance(from_node, str):
                 from_node = self.__optical_node_from_str(from_node, dir_if_port="o")
+                from_node = from_node.o.port.o  # Issue 388 hack
             else:
                 raise TypeError("Unexpected type for from_node.")
 
         if to_node is not None and not isinstance(to_node, OpticalNode):
             if isinstance(to_node, Port):
-                to_node = to_node.i
+                to_node = to_node.i.port.i  # Issue 388 hack
             elif isinstance(to_node, str):
                 to_node = self.__optical_node_from_str(to_node, dir_if_port="i")
+                to_node = to_node.i.port.i  # Issue 388 hack
             else:
                 raise TypeError("Unexpected type for to_node.")
 
