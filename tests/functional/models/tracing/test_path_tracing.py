@@ -200,3 +200,39 @@ def test_fullpath_simple_michelson_with_via_nodes(simple_michelson):
         (simple_michelson.BS.p4.o, None),
     ]
     assert result_AS == target_AS
+
+
+def test_issue_388():
+    """Issue is because of borrowed space ports being used and converted into the owner
+    nodes in this case lens1 or l1, and being the wrong direction."""
+    import finesse
+
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=10
+        gauss g1 l1.p1.o w0=1.25e-3 z=-14e-3
+        s s1 l1.p1 len1.p1 L=0.097
+        lens len1  f=-76.16e-3
+        """
+    )
+
+    path = model.path("l1.p1", "s1.p2")
+
+    assert path.nodes_only[0] is model.l1.p1.o
+    assert path.nodes_only[1] is model.s1.p2.o  # Issue 388
+
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=10
+        gauss g1 l1.p1.o w0=1.25e-3 z=-14e-3
+        s s1 l1.p1 len1.p1 L=0.097
+        lens len1  f=-76.16e-3
+        """
+    )
+
+    path = model.path("s1.p2", "l1.p1")
+
+    assert path.nodes_only[0] is model.s1.p2.i
+    assert path.nodes_only[1] is model.l1.p1.i

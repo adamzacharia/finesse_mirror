@@ -3626,6 +3626,7 @@ class Model(Freezable):
 
     def __optical_node_from_str(self, name, dir_if_port="o", reject_ports=False):
         args = name.split(".")
+        is_port = False
         if len(args) == 2:  # name is a port string
             if reject_ports:
                 raise ValueError(
@@ -3633,6 +3634,7 @@ class Model(Freezable):
                     "direction. Please specify the full node string instead."
                 )
             name += "." + dir_if_port
+            is_port = True
         else:
             if len(args) != 3:
                 raise ValueError(f"Unexpected port or node name format: {name}")
@@ -3640,7 +3642,10 @@ class Model(Freezable):
         # return self.network.nodes[name]["weakref"]()
         # Issue 388: get full name node from model instead which avoids the issue
         # of borrowed nodes full names not being stored in the model graph
-        return self.get(name)
+        if is_port:
+            return getattr(self.get(name).port, dir_if_port)
+        else:
+            return self.get(name)
 
     def __parse_path_nodes(self, from_node, to_node, via_node):
         if from_node is not None and not isinstance(from_node, OpticalNode):
@@ -3652,7 +3657,6 @@ class Model(Freezable):
                 from_node = from_node.o.port.o
             elif isinstance(from_node, str):
                 from_node = self.__optical_node_from_str(from_node, dir_if_port="o")
-                from_node = from_node.o.port.o  # Issue 388 hack
             else:
                 raise TypeError("Unexpected type for from_node.")
 
@@ -3661,7 +3665,6 @@ class Model(Freezable):
                 to_node = to_node.i.port.i  # Issue 388 hack
             elif isinstance(to_node, str):
                 to_node = self.__optical_node_from_str(to_node, dir_if_port="i")
-                to_node = to_node.i.port.i  # Issue 388 hack
             else:
                 raise TypeError("Unexpected type for to_node.")
 
