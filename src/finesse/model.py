@@ -2408,6 +2408,8 @@ class Model(Freezable):
         items = grab_between(lambda x: isinstance(x, (ModelElement, Port, Node)), args)
         for objs, details in items:
             comps = [get_component(_) for _ in objs]
+            if verbose:
+                print("Connecting", " to ".join((_.name for _ in comps)))
             if all(comps[0] is _ for _ in comps):
                 if verbose:
                     print(
@@ -2544,7 +2546,7 @@ class Model(Freezable):
                     break
             if rtn is None:
                 raise FinesseException(
-                    f"No unconnected optcial ports left at {obj.name} to automatically choose from. Please specify an electrical or mechanical one if that was your aim."
+                    f"No unconnected optical ports left at {obj.name} to automatically choose from. Please specify an electrical or mechanical one if that was your aim."
                 )
             if verbose:
                 print(f"Selecting port {rtn!r} for {obj!r}")

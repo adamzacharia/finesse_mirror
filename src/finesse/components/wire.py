@@ -153,7 +153,7 @@ class Wire(Connector):
 
         if not (isinstance(A, SignalNode) and isinstance(B, SignalNode)):
             raise FinesseException(
-                f"Wires can only connect SignalNodes, not {A!r} to {B!r}"
+                f"Wires can only connect two SignalNodes, not {A!r} to {B!r}. If one is a Port type object then please specify which Node at the port to use."
             )
 
         self.__nodeA = A
@@ -164,23 +164,15 @@ class Wire(Connector):
         pB = self._add_port("pB", self.nodeB.type)
         B = pB._add_node("B", None, self.nodeB)
 
-        if (
-            A.direction
-            in (
-                NodeDirection.OUTPUT,
-                NodeDirection.BIDIRECTIONAL,
-            )
-            and B.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
-        ):
+        if A.direction in (
+            NodeDirection.OUTPUT,
+            NodeDirection.BIDIRECTIONAL,
+        ) and B.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL):
             self._register_node_coupling("WIRE", A, B)
-        elif (
-            B.direction
-            in (
-                NodeDirection.OUTPUT,
-                NodeDirection.BIDIRECTIONAL,
-            )
-            and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL)
-        ):
+        elif B.direction in (
+            NodeDirection.OUTPUT,
+            NodeDirection.BIDIRECTIONAL,
+        ) and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL):
             self._register_node_coupling("WIRE", B, A)
         else:
             raise FinesseException(f"Cannot connect signal nodes {A!r} to {B!r}")
