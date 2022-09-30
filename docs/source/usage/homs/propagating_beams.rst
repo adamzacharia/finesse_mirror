@@ -173,15 +173,12 @@ by simply printing the solution object. For our example here, this results in:
 
     print(ps)
 
-A matrix of distances, in metres, between all the optics in the propagation can also be
-printed:
+A matrix of distances between all the optics in the propagation can also be printed
+using :meth:`.PropagationSolution.distances_matrix_table`:
 
 .. jupyter-execute::
 
     print(ps.distances_matrix_table())
-
-These values can all be scaled to change the units, as described in
-:meth:`.PropagationSolution.distances_matrix_table`.
 
 .. rubric:: Accessing beam properties
 

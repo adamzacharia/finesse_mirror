@@ -8,6 +8,7 @@ from .env import warn
 from .config import config_instance
 from .symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
+from .utilities.text import scale_si
 from .exceptions import ConvergenceException
 from .cymath.gaussbeam import transform_q
 from .cymath.complex import ceq
@@ -651,14 +652,11 @@ class BeamParam:
             raise ValueError(err_msg)
 
     def __repr__(self):
-        return "<%s (w0=%s, w=%s, z=%s, nr=%s, λ=%s um) at %s>" % (
-            self.__class__.__name__,
-            self.w0,
-            self.w,
-            self.z,
-            self.nr,
-            self.wavelength / 1e-6,
-            hex(id(self)),
+        return (
+            f"<{self.__class__.__name__} ("
+            f"w0={scale_si(self.w0, units='m')}, w={scale_si(self.w, units='m')}, "
+            f"z={scale_si(self.z, units='m')}, nr={scale_si(self.nr)}, "
+            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}>"
         )
 
     @property
@@ -1257,9 +1255,11 @@ class BeamParam:
 
     def __str__(self):
         return (
-            f"BeamParam: q = {self.q}\n"
-            f"    w0 = {self.w0} m, z = {self.z} m\n"
-            f"     w = {self.w} m, Rc = {self.Rc} m"
+            f"{self.__class__.__name__}("
+            f"w0={scale_si(self.w0, units='m')}, "
+            f"z={scale_si(self.z, units='m')}, "
+            f"w={scale_si(self.w, units='m')}, "
+            f"Rc={scale_si(self.Rc, units='m')})"
         )
 
     def __mul__(self, a):
