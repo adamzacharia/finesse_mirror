@@ -55,6 +55,9 @@ def check_is_fsig(model, f: Parameter):
     """Checks if a frequency parameter `f` is dependant or the same value as
     the current model signal frequency.
     """
+    if model.fsig.f.value is None:
+        return False  # signal simulations disabled
+
     with simplification():
         if f.state == ParameterState.Symbolic:
             f_value = f.value.collect()
