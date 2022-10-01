@@ -3,6 +3,7 @@
 cimport numpy as np
 import numpy as np
 import cython
+from finesse.symbols import simplification
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
@@ -44,19 +45,32 @@ ctypedef (double*, double*, double*, double*, double*, double*, double*, double*
 IF UNAME_SYSNAME == "Windows":
     cdef extern from "<math.h>":
         double nan(const char* input)
-    
+
     cdef double NAN = nan('')
 ELSE:
     cdef double NAN = 0.0/0.0
+
 
 def check_is_fsig(model, f: Parameter):
     """Checks if a frequency parameter `f` is dependant or the same value as
     the current model signal frequency.
     """
-    if f.state == ParameterState.Symbolic:
-        return any(p.owner is model.fsig for p in f.value.parameters())
-    else:
-        return f.value is model.fsig.f.value
+    with simplification():
+        if f.state == ParameterState.Symbolic:
+            f_value = f.value.collect()
+        else:
+            f_value = float(f.value)
+
+        if model.fsig.f.state == ParameterState.Symbolic:
+            fsig_value = model.fsig.f.value.collect()
+        else:
+            fsig_value = float(model.fsig.f)
+
+    return (
+        fsig_value == f_value
+        or model.fsig.f.ref == f_value
+        or f.ref == fsig_value
+    )
 
 
 cdef inline void do_zcsrgecmv(
@@ -631,10 +645,12 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
                     f"pd2 {self.name} f1 cannot be an audio frequency, use f2 for audio demodulation"
                 )
             self.is_audio_mixing = check_is_fsig(sim.model, f2)
+
         if self.is_audio_mixing:
             super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True, needs_signal=True)
         else:
             super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True)
+
         self.cvalues = <PD2Values>self.values
         self.homs = sim.model_settings.homs_view
         self.dc_node_id = sim.carrier.node_id(self.oinfo.nodes[0])

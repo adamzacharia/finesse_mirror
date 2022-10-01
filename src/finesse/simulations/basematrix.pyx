@@ -1516,7 +1516,7 @@ cdef class CarrierSignalMatrixSimulation:
         """
         cdef:
             frequency_info_t freq
-        self.model_settings.fsig = self.model.fsig.f.value
+        self.model_settings.fsig = float(self.model.fsig.f.value)
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
             self.signal.run()
@@ -1704,7 +1704,7 @@ cdef class CarrierSignalMatrixSimulation:
         if self.model.fsig.f.value is None:
             self.model_settings.fsig = 0
         else:
-            self.model_settings.fsig = self.model.fsig.f.value
+            self.model_settings.fsig = float(self.model.fsig.f.value)
 
     cdef initialise_sim_config_data(self):
         # Nominal number of threads will be Nhoms / 10
