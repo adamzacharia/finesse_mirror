@@ -2,6 +2,7 @@
 
 import logging
 import typing
+from functools import partial
 
 import numpy as np
 
@@ -14,6 +15,7 @@ from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
 from ..utilities.misc import is_iterable, pairwise
 from ..utilities.tables import NumberTable
+from ..utilities.text import scale_si
 from ..exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
@@ -596,19 +598,12 @@ class PropagationSolution(BaseSolution):
         return deltas
 
     def distances_matrix_table(
-        self, scale=1, ztype="geometric", subs=None, numfmt="{:.4f}", **kwargs
+        self, ztype="geometric", subs=None, numfmt=None, **kwargs
     ):
         """Returns the distances between each optic, relative to each other, in a table.
 
-        Note that all distances are in metres by default. You can apply a scaling factor,
-        via the `scale` argument, to all values to change the units accordingly.
-
         Parameters
         ----------
-        scale : float, optional
-            Scaling factor to apply to distances. Defaults to unity such
-            that all distances are in metres.
-
         ztype : str, optional; default: "geometric":
             See :meth:`.PropagationSolution.compute_distances_matrix`.
 
@@ -621,7 +616,7 @@ class PropagationSolution(BaseSolution):
 
         numfmt : str or func, optional
             Either a function to format numbers or a formatting string. The
-            function must return a string. Defaults to "{:.4f}".
+            function must return a string. Defaults to using an SI scale function.
 
         **kwargs : dict, optional
             Additional arguments to create the table.
@@ -632,9 +627,12 @@ class PropagationSolution(BaseSolution):
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
-        table = [[scale * dz for dz in deltas[comp].values()] for comp in deltas]
+        table = [list(deltas[comp].values()) for comp in deltas]
         colnames = [comp.name for comp in self.components]
         rownames = [comp.name for comp in deltas]
+
+        if numfmt is None:
+            numfmt = partial(scale_si, units="m")
 
         return NumberTable(
             table,
@@ -751,30 +749,19 @@ class PropagationSolution(BaseSolution):
 
         table = []
         names = []
-        headers = [
-            "z [m]",
-            "w0 [mm]",
-            "zr [m]",
-            "w [mm]",
-            "RoC [m]",
-            "Acc. Gouy [deg]",
-            "q",
-        ]
+        headers = ["z", "w0", "zr", "w", "RoC", "Acc. Gouy", "q"]
 
         if numfmt is None:
-            format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
-
-            numfmt = [["{:.3f}"] * 6 + [format_q]]
+            numfmt = (
+                [partial(scale_si, units="m")] * 5
+                + [partial(scale_si, units="°")]
+                + [lambda q: f"{q.real:.3f} + {q.imag:.3f}j"]
+            )
 
         agouy = 0
         for node, info in self.node_info.items():
             z = self._eval_z_for_display(info, subs=subs)
             q = self._eval_q_for_display(info, subs=subs)
-
-            w0 = q.w0 / 1e-3
-            zr = q.zr
-            w = q.w / 1e-3
-            Rc = q.Rc
 
             if node.is_input:  # accumulate the Gouy phase
                 space_info = self.comp_info.get(node.space)
@@ -786,7 +773,7 @@ class PropagationSolution(BaseSolution):
             else:
                 agouy_val = agouy
 
-            table.append([z, w0, zr, w, Rc, agouy_val, q])
+            table.append([z, q.w0, q.zr, q.w, q.Rc, agouy_val, q])
             names.append(node.full_name)
         return NumberTable(table, headers, names, numfmt=numfmt)
 

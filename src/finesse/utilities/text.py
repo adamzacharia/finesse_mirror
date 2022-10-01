@@ -1,5 +1,7 @@
 """Text utilities."""
 
+from quantiphy import Quantity as _Quantity
+
 
 def ngettext(n, fsingle, fplural, sub=True):
     """Get the singular or plural form of the specified messages based on n.
@@ -130,3 +132,16 @@ def stringify_graph_gml(graph):
     graphbytes.seek(0)
 
     return graphbytes.read().decode("utf-8")
+
+
+def scale_si(number, units=None):
+    """Convert `number` to an SI-scaled string representation, with optional unit.
+
+    Examples
+    --------
+    >>> scale_si(123.45e-6)
+    '123.45u'
+    >>> scale_si(370e-6, units="m")
+    '370 um'
+    """
+    return str(_Quantity(number, units=units))
