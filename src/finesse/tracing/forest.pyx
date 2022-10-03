@@ -386,8 +386,9 @@ cdef class TraceForest:
 
                             # if the parent of parent has no remaining connections
                             # just remove the whole tree
-                            if fpp.left is None and fpp.right is None and fpp.parent is None:
-                                trees_to_remove.add(tree)
+                            if not fpp.is_source:
+                                if fpp.left is None and fpp.right is None and fpp.parent is None:
+                                    trees_to_remove.add(tree)
                     else: # parent node is an input (no space between parent -> gauss)
                         if found == fp.left:
                             tmp_tree = fp.remove_left()
@@ -396,8 +397,9 @@ cdef class TraceForest:
                             tmp_tree = fp.remove_right()
                             self.forest._update_after_sub_remove(tmp_tree)
 
-                        if fp.left is None and fp.right is None and fp.parent is None:
-                            trees_to_remove.add(tree)
+                        if not fp.is_source:
+                            if fp.left is None and fp.right is None and fp.parent is None:
+                                trees_to_remove.add(tree)
                 else: # found tree has no parent so just remove the whole tree
                     trees_to_remove.add(tree)
 

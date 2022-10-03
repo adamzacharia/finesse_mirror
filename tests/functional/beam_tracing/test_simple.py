@@ -2,6 +2,7 @@
 
 from collections import OrderedDict
 import pytest
+import finesse
 
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import Cavity, Laser, Mirror
@@ -10,8 +11,8 @@ from finesse.gaussian import BeamParam
 
 
 def test_laser_to_mirror_trace(model):
-    """Test beam tracing for a laser -> mirror configuration with a beam parameter set at the \
-    laser."""
+    """Test beam tracing for a laser -> mirror configuration with a beam parameter set
+    at the laser."""
     m_roc = 2.5
     L0_q = -0.5 + 1j
     model.chain(Laser("L0"), 1, Mirror("M", Rc=m_roc))
@@ -35,7 +36,10 @@ def test_laser_to_mirror_trace(model):
     )
     target[model.M.p1.o] = -target[model.M.p1.i].conjugate()
     target[model.M.p2.o] = transform_q(
-        model.M.ABCD(model.M.p1.i, model.M.p2.o), target[model.M.p1.i], 1, 1,
+        model.M.ABCD(model.M.p1.i, model.M.p2.o),
+        target[model.M.p1.i],
+        1,
+        1,
     )
     target[model.M.p2.i] = -target[model.M.p2.o].conjugate()
 
@@ -44,8 +48,8 @@ def test_laser_to_mirror_trace(model):
 
 
 def test_fabry_perot_no_cav_trace(model):
-    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a beam \
-    parameter set at the laser and no cavity object added."""
+    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a
+    beam parameter set at the laser and no cavity object added."""
     m_roc = 2.5
     L0_q = -0.9 + 1.3j
     model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
@@ -67,7 +71,10 @@ def test_fabry_perot_no_cav_trace(model):
     target[model.ITM.p1.o] = -target[model.ITM.p1.i].conjugate()
     # ITM p2
     target[model.ITM.p2.o] = transform_q(
-        model.ITM.ABCD(model.ITM.p1.i, model.ITM.p2.o), target[model.ITM.p1.i], 1, 1,
+        model.ITM.ABCD(model.ITM.p1.i, model.ITM.p2.o),
+        target[model.ITM.p1.i],
+        1,
+        1,
     )
     target[model.ITM.p2.i] = -target[model.ITM.p2.o].conjugate()
     # ETM p1
@@ -80,7 +87,10 @@ def test_fabry_perot_no_cav_trace(model):
     target[model.ETM.p1.o] = -target[model.ETM.p1.i].conjugate()
     # ETM p2
     target[model.ETM.p2.o] = transform_q(
-        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o), target[model.ETM.p1.i], 1, 1,
+        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o),
+        target[model.ETM.p1.i],
+        1,
+        1,
     )
     target[model.ETM.p2.i] = -target[model.ETM.p2.o].conjugate()
 
@@ -89,8 +99,8 @@ def test_fabry_perot_no_cav_trace(model):
 
 
 def test_fabry_perot_cav_trace(model):
-    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a cavity
-    object added."""
+    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a
+    cavity object added."""
     m_roc = 2.5
     model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
     model.add(Cavity("FPC", model.ITM.p2.o, model.ITM.p2.i))
@@ -111,12 +121,18 @@ def test_fabry_perot_cav_trace(model):
     target[model.ETM.p1.o] = -target[model.ETM.p1.i].conjugate()
     # ETM p2
     target[model.ETM.p2.o] = transform_q(
-        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o), target[model.ETM.p1.i], 1, 1,
+        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o),
+        target[model.ETM.p1.i],
+        1,
+        1,
     )
     target[model.ETM.p2.i] = -target[model.ETM.p2.o].conjugate()
     # ITM p1
     target[model.ITM.p1.o] = transform_q(
-        model.ITM.ABCD(model.ITM.p2.i, model.ITM.p1.o), target[model.ITM.p2.i], 1, 1,
+        model.ITM.ABCD(model.ITM.p2.i, model.ITM.p1.o),
+        target[model.ITM.p2.i],
+        1,
+        1,
     )
     target[model.ITM.p1.i] = -target[model.ITM.p1.o].conjugate()
     # L0 p1
@@ -133,8 +149,8 @@ def test_fabry_perot_cav_trace(model):
 
 
 def test_fabry_perot_cav_and_manual_trace(model):
-    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a cavity \
-    object added and a beam parameter set at the laser."""
+    """Test beam tracing for a laser -> mirror -> space -> mirror configuration with a
+    cavity object added and a beam parameter set at the laser."""
     m_roc = 2.5
     L0_q = -1.1 + 1.6j
     model.chain(Laser("L0"), 0.5, Mirror("ITM", Rc=-m_roc), 1, Mirror("ETM", Rc=m_roc))
@@ -160,7 +176,10 @@ def test_fabry_perot_cav_and_manual_trace(model):
     target[model.ETM.p1.o] = -target[model.ETM.p1.i].conjugate()
     # ETM p2
     target[model.ETM.p2.o] = transform_q(
-        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o), target[model.ETM.p1.i], 1, 1,
+        model.ETM.ABCD(model.ETM.p1.i, model.ETM.p2.o),
+        target[model.ETM.p1.i],
+        1,
+        1,
     )
     target[model.ETM.p2.i] = -target[model.ETM.p2.o].conjugate()
     # ITM p1
@@ -174,3 +193,19 @@ def test_fabry_perot_cav_and_manual_trace(model):
 
     for node, q in target.items():
         assert q == result[node]
+
+
+def test_issue_505():
+    script = """
+    laser i1 P=20.0
+    m m1 R=0.1 T=.9 Rc=10
+    m m2 R=0.1 T=.9 Rc=-1
+    link(i1, 1, m1, 1, m2)
+    gauss g1 m1.p1.i w0=0.01 z=1300
+    gauss g2 m2.p1.i w0=0.02 z=1300
+    """
+
+    ifo = finesse.Model()
+    ifo.parse(script)
+    ifo.modes(maxtem=0)
+    ifo.run()
