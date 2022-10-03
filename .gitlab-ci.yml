@@ -448,13 +448,10 @@ docs/pdf:
 #   https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
 pages:
   rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+    - if: $CI_SERVER_HOST == "git.ligo.org" && CI_COMMIT_BRANCH == "develop"
   stage: deploy
   needs:
     - job: docs/html
-  only:
-    refs:
-      - develop
   script:
     - mv docs/build/html public
   artifacts:
