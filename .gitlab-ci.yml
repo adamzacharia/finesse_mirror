@@ -35,6 +35,8 @@ stages:
   stage: windows
   image: mcr.microsoft.com/azure-cli
   tags: [ saas-linux-small-amd64 ]
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com" # only run from gitlab.com not git.ligo.org
   script:
     - az extension add --upgrade -n azure-devops
     - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
@@ -107,7 +109,8 @@ build/manylinux/x86_64/py38:
 build/manylinux/x86_64/py39:
   <<: *template-build-manylinux
   needs: []
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
@@ -120,7 +123,8 @@ build/manylinux/x86_64/py310:
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
 build/conda-linux/x86_64/py310:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
   extends:
     - .conda:base
@@ -138,7 +142,8 @@ build/conda-linux/x86_64/py310:
 
 # A build with special flags set on Cython extensions to enable debugging.
 build/linux-debug/x86_64/py38:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
   image: python:3.8
   needs: []
@@ -155,7 +160,8 @@ build/linux-debug/x86_64/py38:
       - wheelhouse
 
 build/conda-osx/x86_64/py38:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
   extends:
     - .conda:base
@@ -185,7 +191,8 @@ build/conda-osx/x86_64/py38:
       - wheelhouse
 
 build/conda-osx/arm64/py38:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
   extends:
     - .conda:base
@@ -246,6 +253,8 @@ test/linux-debian/x86_64/py310:
 # Test on OSX on x86_64.
 test/conda-osx/x86_64/py38:
   stage: test
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
     - build/conda-osx/x86_64/py38
   extends:
@@ -270,8 +279,9 @@ test/conda-osx/x86_64/py38:
 
 # Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py38:
-  when: manual # skip for now
   stage: test
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
     - build/conda-osx/arm64/py38
   extends:
@@ -328,7 +338,8 @@ test/coverage:
     #   - debug
 
 test/finesse-ligo:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: test
   trigger:
     project: finesse/finesse-ligo
@@ -341,7 +352,8 @@ test/finesse-ligo:
     - build/manylinux/x86_64/py310
 
 test/finesse-virgo:
-  when: manual # skip for now
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: test
   trigger:
     project: finesse/finesse-virgo
@@ -370,8 +382,9 @@ test/random-order:
 ##############
 
 docs/html:
-  when: manual # skip for now
   stage: docs
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
     - build/manylinux/x86_64/py38
   image: python:3.8
