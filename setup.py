@@ -39,7 +39,6 @@ def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[])
             *("-L" + _ for _ in fn(lib_paths)),
             *fn(libs),
         ]
-        print(args)
         result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
 
     os.chdir(curdir)
