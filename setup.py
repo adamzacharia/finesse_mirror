@@ -8,13 +8,77 @@ else is (and should be) in `setup.cfg`. Eventually it should be possible to get 
 import os
 import sys
 import platform
+import tempfile
+import subprocess
+import shutil
 from pathlib import Path
 from setuptools import setup
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
+from distutils.errors import CompileError
 
 SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
+
+
+def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[]):
+    fn = lambda x: [x] if type(x) is str else x
+    tmpdir = tempfile.mkdtemp()
+    curdir = os.getcwd()
+    os.chdir(tmpdir)
+
+    filename = r"test.c"
+    with open(filename, "w") as file:
+        file.write(code)
+    with open(os.devnull, "w") as fnull:
+        args = [
+            "cc",
+            filename,
+            *fn(args),
+            *("-I" + _ for _ in fn(include_paths)),
+            *("-L" + _ for _ in fn(lib_paths)),
+            *fn(libs),
+        ]
+        print(args)
+        result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
+
+    os.chdir(curdir)
+    # clean up
+    shutil.rmtree(tmpdir)
+    return result == 0
+
+
+def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+    return check_cc_compilation(
+        r"""
+        #include <omp.h>
+        #include <stdio.h>
+        int main() {
+        #pragma omp parallel
+        printf("Hello from thread %d, nthreads %d\n", omp_get_thread_num(), omp_get_num_threads());
+        }
+        """,
+        include_paths,
+        lib_paths,
+        libs,
+        args,
+    )
+
+
+def is_klu_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+    return check_cc_compilation(
+        r"""
+        #include "klu.h"
+        int main() {
+            klu_l_common klu;
+            klu_l_defaults(&klu);
+        }
+        """,
+        include_paths,
+        lib_paths,
+        libs,
+        args,
+    )
 
 
 def get_conda_paths():
@@ -95,11 +159,13 @@ def make_extension(relpath, **kwargs):
             if os.path.exists(CONDA_SUITESPARSE_PATH):
                 include_dirs.append(CONDA_SUITESPARSE_PATH)
             else:
-                raise FileNotFoundError("Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`")
+                raise FileNotFoundError(
+                    "Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`"
+                )
             include_dirs.append(conda_include)
             ext_args.get("library_dirs").append(conda_lib)
         else:
-            # Can try and use a local build, this is something a user will have to 
+            # Can try and use a local build, this is something a user will have to
             # fight with themselves for now
             raise NotImplementedError(
                 "User specificed Suitesparse installation required"
@@ -152,7 +218,7 @@ def make_extension(relpath, **kwargs):
                 # "-DCYTHON_WITHOUT_ASSERTIONS",
             ]
         )
-    if sys.maxsize > 2**32 and sys.platform == "win32": # 64-bit windows
+    if sys.maxsize > 2**32 and sys.platform == "win32":  # 64-bit windows
         extra_compile_args.append("-DMS_WIN64")
 
     ### Now adding the optional extra args needed for this specific extension ###
@@ -176,19 +242,66 @@ def make_extension(relpath, **kwargs):
     )
 
 
+def osx_openmp_check(open_mp_args, lib):
+    conda_include, conda_lib = get_conda_paths()
+    open_mp_args["extra_link_args"] = [lib]
+    # Using the above, check if openmp is actually available or not
+    return is_openmp_installed(
+        include_paths=conda_include,
+        lib_paths=conda_lib,
+        libs=open_mp_args["extra_link_args"],
+        args=open_mp_args["extra_compile_args"],
+    )
+
+
 def ext_modules():
-    # Argument pattern for extensions requiring OpenMP
+    conda_include, conda_lib = get_conda_paths()
+    cmatrix_args = {"libraries": "klu"}
+
+    # Argument pattern for extensions requiring OpenMP are annoying
+    # various openmp implementations exist. Generally ok on Linux and windows
+    # but OSX clang doesn't support openmp out of the box...
     if SYS_NAME == "Darwin":
-        open_mp_args = {
-            "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
-            "extra_link_args": ["-liomp5"],
-        }
+        open_mp_args = {"extra_compile_args": ["-Xpreprocessor", "-fopenmp"]}
+        # Try both the intel and llvm library, apparently exactly the same
+        # apart from one small difference. The osx_openmp_check will update the
+        # open_mp_args with the right library value to use
+        if not osx_openmp_check(open_mp_args, "-liomp5"):
+            if not osx_openmp_check(open_mp_args, "-lomp"):
+                raise CompileError("OSX OpenMP libraries not found.")
+
+        if not is_klu_installed(
+            include_paths=conda_include,
+            lib_paths=conda_lib,
+            libs="-lklu",
+        ):
+            raise CompileError("KLU Suitesparse libraries not found.")
     elif SYS_NAME == "Windows":
         open_mp_args = {"extra_compile_args": "/openmp"}
+        # No testing for dependencies on Windows for issue #271, msvc is too
+        # much of a nusiance to quickly just try and compile from subprocesses
+        # will need something like `from distutils.ccompiler import new_compiler`
+        # https://github.com/astropy/astropy-helpers/blob/master/astropy_helpers/openmp_helpers.py
     else:
-        open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
+        open_mp_args = {
+            "extra_compile_args": "-fopenmp",
+            "extra_link_args": "-fopenmp",
+        }
 
-    cmatrix_args = {"libraries": "klu"}
+        if not is_openmp_installed(
+            include_paths=conda_include,
+            lib_paths=conda_lib,
+            libs=open_mp_args["extra_link_args"],
+            args=open_mp_args["extra_compile_args"],
+        ):
+            raise CompileError("No OpenMP libraries not found.")
+
+        if not is_klu_installed(
+            include_paths=[conda_include, "/usr/include/suitesparse"],
+            lib_paths=conda_lib,
+            libs="-lklu",
+        ):
+            raise CompileError("KLU Suitesparse libraries not found.")
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
