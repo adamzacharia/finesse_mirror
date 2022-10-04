@@ -271,19 +271,26 @@ def ext_modules():
     else:
         if SYS_NAME == "Windows":
             open_mp_args = {"extra_compile_args": "/openmp"}
+
+            if not is_openmp_installed(
+                include_paths=conda_include,
+                lib_paths=conda_lib,
+                args=open_mp_args["extra_compile_args"],
+            ):
+                raise CompileError("No OpenMP libraries not found.")
         else:
             open_mp_args = {
                 "extra_compile_args": "-fopenmp",
                 "extra_link_args": "-fopenmp",
             }
 
-        if not is_openmp_installed(
-            include_paths=conda_include,
-            lib_paths=conda_lib,
-            libs=open_mp_args["extra_link_args"],
-            args=open_mp_args["extra_compile_args"],
-        ):
-            raise CompileError("No OpenMP libraries not found.")
+            if not is_openmp_installed(
+                include_paths=conda_include,
+                lib_paths=conda_lib,
+                libs=open_mp_args["extra_link_args"],
+                args=open_mp_args["extra_compile_args"],
+            ):
+                raise CompileError("No OpenMP libraries not found.")
 
     cmatrix_args = {"libraries": "klu"}
 
