@@ -33,7 +33,7 @@ def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[])
     with open(os.devnull, "w") as fnull:
         args = [
             "cc",
-            *args,
+            *fn(args),
             *("-I" + _ for _ in fn(include_paths)),
             *("-L" + _ for _ in fn(lib_paths)),
             *fn(libs),
