@@ -285,7 +285,7 @@ def ext_modules():
             }
 
             if not is_openmp_installed(
-                include_paths=[conda_include, "/usr/include/suitesparse"],
+                include_paths=conda_include,
                 lib_paths=conda_lib,
                 libs=open_mp_args["extra_link_args"],
                 args=open_mp_args["extra_compile_args"],
@@ -295,7 +295,7 @@ def ext_modules():
     cmatrix_args = {"libraries": "klu"}
 
     if not is_klu_installed(
-        include_paths=conda_include,
+        include_paths=[conda_include, "/usr/include/suitesparse"],
         lib_paths=conda_lib,
         libs="-lklu",
     ):
