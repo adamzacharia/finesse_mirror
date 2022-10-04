@@ -8,13 +8,53 @@ else is (and should be) in `setup.cfg`. Eventually it should be possible to get 
 import os
 import sys
 import platform
+import tempfile
+import subprocess
+import shutil
 from pathlib import Path
 from setuptools import setup
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
+from distutils.errors import CompileError
 
 SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
+
+
+def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+    """Based on https://stackoverflow.com/questions/16549893/programatically-testing-
+    for-openmp-support-from-a-python-setup-script."""
+    omp_test = r"""
+    #include <omp.h>
+    #include <stdio.h>
+    int main() {
+    #pragma omp parallel
+    printf("Hello from thread %d, nthreads %d\n", omp_get_thread_num(), omp_get_num_threads());
+    }
+    """
+    fn = lambda x: [x] if type(x) is str else x
+    tmpdir = tempfile.mkdtemp()
+    curdir = os.getcwd()
+    os.chdir(tmpdir)
+
+    filename = r"test.c"
+    with open(filename, "w") as file:
+        file.write(omp_test)
+    with open(os.devnull, "w") as fnull:
+        args = [
+            "cc",
+            *args,
+            *("-I" + _ for _ in fn(include_paths)),
+            *("-L" + _ for _ in fn(lib_paths)),
+            *fn(libs),
+            filename,
+        ]
+        result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
+
+    os.chdir(curdir)
+    # clean up
+    shutil.rmtree(tmpdir)
+    return result == 0
 
 
 def get_conda_paths():
@@ -95,11 +135,13 @@ def make_extension(relpath, **kwargs):
             if os.path.exists(CONDA_SUITESPARSE_PATH):
                 include_dirs.append(CONDA_SUITESPARSE_PATH)
             else:
-                raise FileNotFoundError("Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`")
+                raise FileNotFoundError(
+                    "Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`"
+                )
             include_dirs.append(conda_include)
             ext_args.get("library_dirs").append(conda_lib)
         else:
-            # Can try and use a local build, this is something a user will have to 
+            # Can try and use a local build, this is something a user will have to
             # fight with themselves for now
             raise NotImplementedError(
                 "User specificed Suitesparse installation required"
@@ -152,7 +194,7 @@ def make_extension(relpath, **kwargs):
                 # "-DCYTHON_WITHOUT_ASSERTIONS",
             ]
         )
-    if sys.maxsize > 2**32 and sys.platform == "win32": # 64-bit windows
+    if sys.maxsize > 2**32 and sys.platform == "win32":  # 64-bit windows
         extra_compile_args.append("-DMS_WIN64")
 
     ### Now adding the optional extra args needed for this specific extension ###
@@ -177,6 +219,8 @@ def make_extension(relpath, **kwargs):
 
 
 def ext_modules():
+    conda_include, conda_lib = get_conda_paths()
+
     # Argument pattern for extensions requiring OpenMP
     if SYS_NAME == "Darwin":
         open_mp_args = {
@@ -187,6 +231,15 @@ def ext_modules():
         open_mp_args = {"extra_compile_args": "/openmp"}
     else:
         open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
+
+    # Using the above, check if openmp is actually available or not
+    if not is_openmp_installed(
+        include_paths=conda_include,
+        lib_paths=conda_lib,
+        libs=open_mp_args["extra_link_args"],
+        args=open_mp_args["extra_compile_args"],
+    ):
+        raise CompileError("No OpenMP libraries found.")
 
     cmatrix_args = {"libraries": "klu"}
 
