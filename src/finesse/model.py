@@ -1900,6 +1900,10 @@ class Model(Freezable):
         if unremovable:
             self.__not_removable.add(obj)
 
+        # All model elements should be freezable so that users don't get confused
+        # when they misspell certain attributes and set to them, such as mirror.r
+        obj._freeze()
+
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
         self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))

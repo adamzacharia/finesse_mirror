@@ -15,10 +15,12 @@ from .parameter cimport (
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
 from .utilities.tables import Table
 from .symbols import Symbol
+from .freeze import canFreeze
 
 LOGGER = logging.getLogger(__name__)
 
 
+@canFreeze
 class ModelElement:
     """Base for any object which can be an element of a :class:`.Model`.
 
@@ -43,6 +45,7 @@ class ModelElement:
 
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
+        instance._unfreeze()
         instance._params = []
         instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
@@ -65,6 +68,8 @@ class ModelElement:
         from finesse.utilities import check_name
 
         self.__model = None
+        self._params_changing = None
+        self._params_evald = None
 
         try:
             self.__name = check_name(name)
