@@ -256,6 +256,7 @@ def osx_openmp_check(open_mp_args, lib):
 
 def ext_modules():
     conda_include, conda_lib = get_conda_paths()
+    cmatrix_args = {"libraries": "klu"}
 
     # Argument pattern for extensions requiring OpenMP are annoying
     # various openmp implementations exist. Generally ok on Linux and windows
@@ -268,38 +269,39 @@ def ext_modules():
         if not osx_openmp_check(open_mp_args, "-liomp5"):
             if not osx_openmp_check(open_mp_args, "-lomp"):
                 raise CompileError("OSX OpenMP libraries not found.")
+
+        if not is_klu_installed(
+            include_paths=conda_include,
+            lib_paths=conda_lib,
+            libs="-lklu",
+        ):
+            raise CompileError("KLU Suitesparse libraries not found.")
+    elif SYS_NAME == "Windows":
+        open_mp_args = {"extra_compile_args": "/openmp"}
+        # No testing for dependencies on Windows for issue #271, msvc is too
+        # much of a nusiance to quickly just try and compile from subprocesses
+        # will need something like `from distutils.ccompiler import new_compiler`
+        # https://github.com/astropy/astropy-helpers/blob/master/astropy_helpers/openmp_helpers.py
     else:
-        if SYS_NAME == "Windows":
-            open_mp_args = {"extra_compile_args": "/openmp"}
+        open_mp_args = {
+            "extra_compile_args": "-fopenmp",
+            "extra_link_args": "-fopenmp",
+        }
 
-            if not is_openmp_installed(
-                include_paths=conda_include,
-                lib_paths=conda_lib,
-                args=open_mp_args["extra_compile_args"],
-            ):
-                raise CompileError("No OpenMP libraries not found.")
-        else:
-            open_mp_args = {
-                "extra_compile_args": "-fopenmp",
-                "extra_link_args": "-fopenmp",
-            }
+        if not is_openmp_installed(
+            include_paths=conda_include,
+            lib_paths=conda_lib,
+            libs=open_mp_args["extra_link_args"],
+            args=open_mp_args["extra_compile_args"],
+        ):
+            raise CompileError("No OpenMP libraries not found.")
 
-            if not is_openmp_installed(
-                include_paths=conda_include,
-                lib_paths=conda_lib,
-                libs=open_mp_args["extra_link_args"],
-                args=open_mp_args["extra_compile_args"],
-            ):
-                raise CompileError("No OpenMP libraries not found.")
-
-    cmatrix_args = {"libraries": "klu"}
-
-    if not is_klu_installed(
-        include_paths=[conda_include, "/usr/include/suitesparse"],
-        lib_paths=conda_lib,
-        libs="-lklu",
-    ):
-        raise CompileError("KLU Suitesparse libraries not found.")
+        if not is_klu_installed(
+            include_paths=[conda_include, "/usr/include/suitesparse"],
+            lib_paths=conda_lib,
+            libs="-lklu",
+        ):
+            raise CompileError("KLU Suitesparse libraries not found.")
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
