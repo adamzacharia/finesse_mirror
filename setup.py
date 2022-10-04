@@ -21,17 +21,7 @@ SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 
 
-def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
-    """Based on https://stackoverflow.com/questions/16549893/programatically-testing-
-    for-openmp-support-from-a-python-setup-script."""
-    omp_test = r"""
-    #include <omp.h>
-    #include <stdio.h>
-    int main() {
-    #pragma omp parallel
-    printf("Hello from thread %d, nthreads %d\n", omp_get_thread_num(), omp_get_num_threads());
-    }
-    """
+def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[]):
     fn = lambda x: [x] if type(x) is str else x
     tmpdir = tempfile.mkdtemp()
     curdir = os.getcwd()
@@ -39,7 +29,7 @@ def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
 
     filename = r"test.c"
     with open(filename, "w") as file:
-        file.write(omp_test)
+        file.write(code)
     with open(os.devnull, "w") as fnull:
         args = [
             "cc",
@@ -55,6 +45,39 @@ def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
     # clean up
     shutil.rmtree(tmpdir)
     return result == 0
+
+
+def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+    return check_cc_compilation(
+        r"""
+        #include <omp.h>
+        #include <stdio.h>
+        int main() {
+        #pragma omp parallel
+        printf("Hello from thread %d, nthreads %d\n", omp_get_thread_num(), omp_get_num_threads());
+        }
+        """,
+        include_paths,
+        lib_paths,
+        libs,
+        args,
+    )
+
+
+def is_klu_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+    return check_cc_compilation(
+        r"""
+        #include "klu.h"
+        int main() {
+            klu_l_common klu;
+            klu_l_defaults(&klu);
+        }
+        """,
+        include_paths,
+        lib_paths,
+        libs,
+        args,
+    )
 
 
 def get_conda_paths():
@@ -218,30 +241,57 @@ def make_extension(relpath, **kwargs):
     )
 
 
-def ext_modules():
+def osx_openmp_check(open_mp_args, lib):
     conda_include, conda_lib = get_conda_paths()
-
-    # Argument pattern for extensions requiring OpenMP
-    if SYS_NAME == "Darwin":
-        open_mp_args = {
-            "extra_compile_args": ["-Xpreprocessor", "-fopenmp"],
-            "extra_link_args": ["-liomp5"],
-        }
-    elif SYS_NAME == "Windows":
-        open_mp_args = {"extra_compile_args": "/openmp"}
-    else:
-        open_mp_args = {"extra_compile_args": "-fopenmp", "extra_link_args": "-fopenmp"}
-
+    open_mp_args["extra_link_args"] = [lib]
     # Using the above, check if openmp is actually available or not
-    if not is_openmp_installed(
+    return is_openmp_installed(
         include_paths=conda_include,
         lib_paths=conda_lib,
         libs=open_mp_args["extra_link_args"],
         args=open_mp_args["extra_compile_args"],
-    ):
-        raise CompileError("No OpenMP libraries found.")
+    )
+
+
+def ext_modules():
+    conda_include, conda_lib = get_conda_paths()
+
+    # Argument pattern for extensions requiring OpenMP are annoying
+    # various openmp implementations exist. Generally ok on Linux and windows
+    # but OSX clang doesn't support openmp out of the box...
+    if SYS_NAME == "Darwin":
+        open_mp_args = {"extra_compile_args": ["-Xpreprocessor", "-fopenmp"]}
+        # Try both the intel and llvm library, apparently exactly the same
+        # apart from one small difference. The osx_openmp_check will update the
+        # open_mp_args with the right library value to use
+        if not osx_openmp_check(open_mp_args, "-liomp5"):
+            if not osx_openmp_check(open_mp_args, "-lomp"):
+                raise CompileError("No OSX OpenMP libraries found.")
+    else:
+        if SYS_NAME == "Windows":
+            open_mp_args = {"extra_compile_args": "/openmp"}
+        else:
+            open_mp_args = {
+                "extra_compile_args": "-fopenmp",
+                "extra_link_args": "-fopenmp",
+            }
+
+        if not is_openmp_installed(
+            include_paths=conda_include,
+            lib_paths=conda_lib,
+            libs=open_mp_args["extra_link_args"],
+            args=open_mp_args["extra_compile_args"],
+        ):
+            raise CompileError("No OpenMP libraries found.")
 
     cmatrix_args = {"libraries": "klu"}
+
+    if not is_klu_installed(
+        include_paths=conda_include,
+        lib_paths=conda_lib,
+        libs="-lklu",
+    ):
+        raise CompileError("KLU Suitesparse libraries found.")
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
