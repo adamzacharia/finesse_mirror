@@ -10,8 +10,11 @@ from .folder import Folder
 import logging
 import numpy as np
 import warnings
-from finesse.warnings import ModelParameterSettingWarning
-
+from finesse.warnings import (
+    InvalidSweepVariableWarning,
+    ModelParameterSettingWarning,
+)
+from finesse.env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -90,7 +93,9 @@ class Sweep(Action):
         self.parameters = tuple(process_input_parameter(p) for p in args[::3])
 
         self.axes = tuple(np.atleast_1d(_).astype(np.float64) for _ in args[1::3])
-        self.offsets = np.array(args[2::3], dtype=np.float64)
+        # Convert bool true or false to a 0 or 1, True meaning we sweep around the
+        # initial value of the parameter
+        self.fractional_offset = np.array(args[2::3], dtype=np.float64)
         self.out_shape = tuple(np.size(_) for _ in self.axes)
 
     def _requests(self, model, memo, first=True):
@@ -145,6 +150,23 @@ class Sweep(Action):
             initial = tuple(
                 float(param.value) for param in state.sim.tunable_parameters
             )
+        float_params = np.array(params, dtype=np.float64)
+        nan_entries = np.isnan(float_params)
+        if np.any(nan_entries):
+            warn(
+                f"Parameters {np.array(params)[nan_entries]} have a NaN initial value and may cause issues",
+                InvalidSweepVariableWarning,
+            )
+
+        inf_entries = np.isinf(float_params)
+        inf_offset_sweep_entries = inf_entries & (
+            self.fractional_offset[inf_entries] != 0
+        )
+        if np.any(inf_offset_sweep_entries):
+            warn(
+                f"Parameters {np.array(params)[inf_offset_sweep_entries]} have a Inf initial value and are being swept relative to it's self which may result in errors.",
+                InvalidSweepVariableWarning,
+            )
 
         sol = ArraySolution(
             self.name,
@@ -154,7 +176,13 @@ class Sweep(Action):
             params,
         )
         sol.enable_update(state.sim.detector_workspaces)
-        offsets = np.array(params, dtype=np.float64) * self.offsets
+        # compute actual offsets. As from issue 400 need to be more careful when
+        # computing offsets as inf * 0 gives nans, and you can't really offset
+        # sweep around an inf anyway
+        idx = self.fractional_offset != 0
+        offsets = np.zeros_like(float_params)
+        offsets[idx] = float_params[idx] * self.fractional_offset[idx]
+
         # Make new folder structure in solution if we have any actions
         # that branch off.
         pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None

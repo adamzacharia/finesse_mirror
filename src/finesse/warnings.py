@@ -24,3 +24,12 @@ class KeywordUsedWarning(FinesseWarning):
     """A KatScript keyword was used as a name for some element in the model."""
 
     pass
+
+
+class InvalidSweepVariableWarning(FinesseWarning):
+    """An invalid variable value was used during a sweep action.
+
+    Can occur when trying to sweep relative to an infinite value, or using a NaN.
+    """
+
+    pass
