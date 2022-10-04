@@ -33,12 +33,13 @@ def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[])
     with open(os.devnull, "w") as fnull:
         args = [
             "cc",
+            filename,
             *fn(args),
             *("-I" + _ for _ in fn(include_paths)),
             *("-L" + _ for _ in fn(lib_paths)),
             *fn(libs),
-            filename,
         ]
+        print(args)
         result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
 
     os.chdir(curdir)
@@ -266,7 +267,7 @@ def ext_modules():
         # open_mp_args with the right library value to use
         if not osx_openmp_check(open_mp_args, "-liomp5"):
             if not osx_openmp_check(open_mp_args, "-lomp"):
-                raise CompileError("No OSX OpenMP libraries found.")
+                raise CompileError("OSX OpenMP libraries not found.")
     else:
         if SYS_NAME == "Windows":
             open_mp_args = {"extra_compile_args": "/openmp"}
@@ -282,7 +283,7 @@ def ext_modules():
             libs=open_mp_args["extra_link_args"],
             args=open_mp_args["extra_compile_args"],
         ):
-            raise CompileError("No OpenMP libraries found.")
+            raise CompileError("No OpenMP libraries not found.")
 
     cmatrix_args = {"libraries": "klu"}
 
@@ -291,7 +292,7 @@ def ext_modules():
         lib_paths=conda_lib,
         libs="-lklu",
     ):
-        raise CompileError("KLU Suitesparse libraries found.")
+        raise CompileError("KLU Suitesparse libraries not found.")
 
     # The argument patterns that get passed to all extensions
     default_ext_args = {}
