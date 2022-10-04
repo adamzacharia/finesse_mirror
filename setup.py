@@ -285,7 +285,7 @@ def ext_modules():
             }
 
             if not is_openmp_installed(
-                include_paths=conda_include,
+                include_paths=[conda_include, "/usr/include/suitesparse"],
                 lib_paths=conda_lib,
                 libs=open_mp_args["extra_link_args"],
                 args=open_mp_args["extra_compile_args"],
