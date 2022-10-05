@@ -159,9 +159,7 @@ class Sweep(Action):
             )
 
         inf_entries = np.isinf(float_params)
-        inf_offset_sweep_entries = inf_entries & (
-            self.fractional_offset[inf_entries] != 0
-        )
+        inf_offset_sweep_entries = inf_entries & (self.fractional_offset != 0)
         if np.any(inf_offset_sweep_entries):
             warn(
                 f"Parameters {np.array(params)[inf_offset_sweep_entries]} have a Inf initial value and are being swept relative to it's self which may result in errors.",
