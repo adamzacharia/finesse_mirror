@@ -70,6 +70,7 @@ class ModelElement:
         self.__model = None
         self._params_changing = None
         self._params_evald = None
+        self._legacy_script_line_number = 0
 
         try:
             self.__name = check_name(name)
