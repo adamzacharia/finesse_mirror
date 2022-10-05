@@ -241,8 +241,8 @@ file:
     m m1 R=0.5 T=0.4
     free_mass m1_sus m1.mech 0.5e-3
 
-    ad upper s1.p1.o &fsig.f
-    ad lower s1.p1.o -&fsig.f
+    ad upper s1.p1.o fsig.f
+    ad lower s1.p1.o -fsig.f
 
     sgen sig l1.amp.i 0.1
     fsig(0.1)
@@ -308,8 +308,8 @@ file:
 
     free_mass m1_sus m1.mech 0.5e-3
 
-    ad upper s2.p2.o &fsig.f
-    ad lower s2.p2.o -&fsig.f
+    ad upper s2.p2.o fsig.f
+    ad lower s2.p2.o -fsig.f
 
     sgen sig l1.amp.i 0.1
     fsig(0.1)

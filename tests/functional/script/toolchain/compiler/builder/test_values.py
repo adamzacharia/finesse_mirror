@@ -90,7 +90,7 @@ def test_lazy_numerical_array(compiler, finesse_binop_mul):
         dedent_multiline(
             """
             fake_element myel1 a=1
-            fake_element_noparam myel2 -2*[1, &myel1.a]
+            fake_element_noparam myel2 -2*[1, myel1.a]
             """
         )
     )

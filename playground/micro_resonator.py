@@ -83,7 +83,7 @@ class MicroResonator(Connector):
         wm = 2 * np.pi * ws.values.f
 
         Hz = lambda w: 1 / (
-            self.mass.value * (wm ** 2 - w ** 2 + 1j * w * wm / ws.values.Q)
+            self.mass.value * (wm**2 - w**2 + 1j * w * wm / ws.values.Q)
         )
 
         for fi in ws.Fz_frequencies.frequencies:
@@ -109,11 +109,11 @@ m m1 R=1 T=0
 fsig 1
 sgen sg1 l2.amp.i 1 0
 
-# ad z m1.mech.z &fsig
-ad probe_l m1.p1.o &l1.f-&fsig
-ad probe_u m1.p1.o &l1.f+&fsig
-ad pump_l m1.p1.o &l2.f-&fsig
-ad pump_u m1.p1.o &l2.f+&fsig
+# ad z m1.mech.z fsig
+ad probe_l m1.p1.o l1.f-fsig
+ad probe_u m1.p1.o l1.f+fsig
+ad pump_l m1.p1.o l2.f-fsig
+ad pump_u m1.p1.o l2.f+fsig
 
 xaxis fsig.f log 1 1e3 1000
 """

@@ -111,7 +111,7 @@ def test_laser_gouy_phase_fsig():
     fsig(1)
     sgen sig l1.amp
     l l1 P=1
-    fd E l1.p1.o &fsig
+    fd E l1.p1.o fsig
     modes(x, maxtem=1)
     gauss g1 l1.p1.o w0=1e-3 z=1e15
     """

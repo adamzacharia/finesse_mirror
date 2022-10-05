@@ -53,10 +53,10 @@ def test_bs_pitch_yaw_mode_content():
     a01 = 2 * IFO.m1.ybeta / q.divergence
 
     # 00 power should be 1 - the power in ecah 10 01 mode
-    assert abs(abs(out["u100"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
-    assert abs(abs(out["u200"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
-    assert abs(abs(out["u300"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
-    assert abs(abs(out["u400"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
+    assert abs(abs(out["u100"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
+    assert abs(abs(out["u200"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
+    assert abs(abs(out["u300"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
+    assert abs(abs(out["u400"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
 
     # right-handed rotation pitch yaw tilts beam in negative directions
     # after propagation 1e15m it should all be real valued, so a pure displacement
@@ -90,9 +90,9 @@ def test_z_pitch_yaw_forces_side1(port):
         ad u110 {port}.i 0 n=1 m=0
         ad u101 {port}.i 0 n=0 m=1
 
-        ad Fz m1.mech.F_z &fsig.f
-        ad Fyaw m1.mech.F_yaw &fsig.f
-        ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z fsig.f
+        ad Fyaw m1.mech.F_yaw fsig.f
+        ad Fpitch m1.mech.F_pitch fsig.f
 
         sgen signal l1.amp
 

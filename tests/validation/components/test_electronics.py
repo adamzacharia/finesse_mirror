@@ -15,11 +15,11 @@ def test_zpk_filter():
 
     variable R 1
     variable C 1
-    zpk ZPK_RC [] [-1/(&R*&C)]
+    zpk ZPK_RC [] [-1/(R*C)]
     link(PD.DC, ZPK_RC)
-    ad lpf ZPK_RC.p2.o f=&fsig
+    ad lpf ZPK_RC.p2.o f=fsig
 
-    fsig(1/(2*pi*&R*&C))
+    fsig(1/(2*pi*R*C))
     """
     )
 

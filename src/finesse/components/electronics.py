@@ -191,34 +191,34 @@ class ZPKFilter(Filter):
     ...
     ... zpk ZPK_unity [] []
     ... link(PD.DC, ZPK_unity)
-    ... ad unity ZPK_unity.p2.o f=&fsig
+    ... ad unity ZPK_unity.p2.o f=fsig
     ...
     ... zpk ZPK_1 [] [-10*2*pi]
     ... link(PD.DC, ZPK_1)
-    ... ad zpk1 ZPK_1.p2.o f=&fsig
+    ... ad zpk1 ZPK_1.p2.o f=fsig
     ...
     ... zpk ZPK_2 [-10*2*pi] []
     ... link(PD.DC, ZPK_2)
-    ... ad zpk2 ZPK_2.p2.o f=&fsig
+    ... ad zpk2 ZPK_2.p2.o f=fsig
     ...
     ... # Using symbolics
     ... variable a 20*2*pi
-    ... zpk ZPK_symbol [] [-1j*&a, 1j*&a] -1
+    ... zpk ZPK_symbol [] [-1j*a, 1j*a] -1
     ... link(PD.DC, ZPK_symbol)
-    ... ad symbol ZPK_symbol.p2.o f=&fsig
+    ... ad symbol ZPK_symbol.p2.o f=fsig
     ...
     ... # Using gain parameter instead of k keeps the unity response at DC but
     ... # just flips the sign
-    ... zpk ZPK_symbol2 [] [-1j*&a, 1j*&a] gain=-1
+    ... zpk ZPK_symbol2 [] [-1j*a, 1j*a] gain=-1
     ... link(PD.DC, ZPK_symbol2)
-    ... ad symbol_gain ZPK_symbol2.p2.o f=&fsig
+    ... ad symbol_gain ZPK_symbol2.p2.o f=fsig
     ...
     ... # Symbolics for an RC low pass filter
     ... variable R 100
     ... variable C 10u
-    ... zpk ZPK_RC [] [-1/(&R*&C)]
+    ... zpk ZPK_RC [] [-1/(R*C)]
     ... link(PD.DC, ZPK_RC)
-    ... ad RC ZPK_RC.p2.o f=&fsig
+    ... ad RC ZPK_RC.p2.o f=fsig
     ...
     ... fsig(1)
     ... xaxis(fsig, log, 0.1, 10k, 1000)
@@ -280,12 +280,15 @@ class ZPKFilter(Filter):
         """
         import scipy.signal as signal
 
-        return float(self.gain) * signal.freqs_zpk(
-            np.array(self.z, dtype=complex),
-            np.array(self.p, dtype=complex),
-            float(self.k),
-            2 * np.pi * f,
-        )[1]
+        return (
+            float(self.gain)
+            * signal.freqs_zpk(
+                np.array(self.z, dtype=complex),
+                np.array(self.p, dtype=complex),
+                float(self.k),
+                2 * np.pi * f,
+            )[1]
+        )
 
 
 @float_parameter("gain", "Gain")

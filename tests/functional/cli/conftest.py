@@ -3,7 +3,6 @@
 See the `Click testing documentation <https://click.palletsprojects.com/en/7.x/testing/>`__.
 """
 
-from tempfile import NamedTemporaryFile
 import pytest
 from click.testing import CliRunner
 
@@ -13,7 +12,7 @@ laser l0 P=1
 space s1 l0.p1 itm.p1
 mirror itm R=0.99 T=0.01 Rc=-0.6
 space scav itm.p2 etm.p1 L=1
-mirror etm R=&itm.R T=&itm.T phi=&itm.phi Rc=0.6
+mirror etm R=itm.R T=itm.T phi=itm.phi Rc=0.6
 cav cav1 itm.p2.o
 pd pdcav itm.p1.o
 """

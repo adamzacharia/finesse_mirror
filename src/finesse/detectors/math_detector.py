@@ -68,7 +68,7 @@ class MathDetector(Detector):
 
         l l1 P=1
         pd P l1.p1.o
-        fd E l1.p1.o f=&l1.f
+        fd E l1.p1.o f=l1.f
         bp qx l1.p1.o q x
         modes(maxtem=3)
         gauss g1 l1.p1.o w0=1m z=0

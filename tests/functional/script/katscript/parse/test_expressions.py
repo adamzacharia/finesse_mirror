@@ -71,7 +71,7 @@ def test_expressions_lazy(expression, expected):
             dedent_multiline(
                 """
                 var order 2
-                modulator mod1 10M 0.1 1+&order
+                modulator mod1 10M 0.1 1+order
                 """
             ),
             "mod1.order",

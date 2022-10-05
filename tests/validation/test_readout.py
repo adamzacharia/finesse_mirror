@@ -19,9 +19,9 @@ def test_rf_readout_vs_pd2_cavity_length(R, f, fsig, phase):
     m m2 R=1 T=0
     link(l1, mod1, m1, 10, m2)
 
-    readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase}
-    ad REFL9_X_I_signal REFL9_X.I f=&fsig
-    pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig
+    readout_rf REFL9_X m1.p1.o f=mod1.f phase={phase}
+    ad REFL9_X_I_signal REFL9_X.I f=fsig
+    pd2 REFL9_X_I_signal_pd m1.p1.o f1=mod1.f phase1=REFL9_X.phase f2=fsig
 
     fsig({fsig})
     sgen sig m2.mech.z
@@ -50,9 +50,9 @@ def test_rf_readout_vs_pd2_cavity_length_freq_sweep(R, f, phase):
     m m2 R=1 T=0
     link(l1, mod1, m1, 10, m2)
 
-    readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase}
-    ad REFL9_X_I_signal REFL9_X.I f=&fsig
-    pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig
+    readout_rf REFL9_X m1.p1.o f=mod1.f phase={phase}
+    ad REFL9_X_I_signal REFL9_X.I f=fsig
+    pd2 REFL9_X_I_signal_pd m1.p1.o f1=mod1.f phase1=REFL9_X.phase f2=fsig
 
     fsig(1)
     sgen sig m2.mech.z
@@ -90,12 +90,12 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
     link(l1, mod1, m1, 10, m2)
     cav c m2.p1
     modes(maxtem=1)
-    readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase} output_detectors=True pdtype=single
-    ad REFL9_X_I_signal REFL9_X.I f=&fsig
-    readout_rf REFL9_X2 m1.p1.o f=&mod1.f phase={phase} output_detectors=True
-    ad REFL9_X2_I_signal REFL9_X2.I f=&fsig
-    pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig pdtype=single
-    pd2 REFL9_X_I_signal_pd2 m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig
+    readout_rf REFL9_X m1.p1.o f=mod1.f phase={phase} output_detectors=True pdtype=single
+    ad REFL9_X_I_signal REFL9_X.I f=fsig
+    readout_rf REFL9_X2 m1.p1.o f=mod1.f phase={phase} output_detectors=True
+    ad REFL9_X2_I_signal REFL9_X2.I f=fsig
+    pd2 REFL9_X_I_signal_pd m1.p1.o f1=mod1.f phase1=REFL9_X.phase f2=fsig pdtype=single
+    pd2 REFL9_X_I_signal_pd2 m1.p1.o f1=mod1.f phase1=REFL9_X.phase f2=fsig
 
     fsig(1M)
     sgen sig m2.mech.yaw
@@ -126,7 +126,10 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
 
 @pytest.mark.parametrize(
     ("pdtype", "node", "beta"),
-    [("xsplit", "yaw", "xbeta"), ("ysplit", "pitch", "ybeta"),],
+    [
+        ("xsplit", "yaw", "xbeta"),
+        ("ysplit", "pitch", "ybeta"),
+    ],
 )
 @pytest.mark.parametrize("phase", (0, 33.4123, 90))
 def test_rf_readout_vs_pd2_cavity_tilt(pdtype, node, beta, phase):
@@ -142,9 +145,9 @@ def test_rf_readout_vs_pd2_cavity_tilt(pdtype, node, beta, phase):
     link(l1, mod1, m1, 10, m2)
     cav c m2.p1
     modes(maxtem=1)
-    readout_rf REFL9_X m1.p1.o f=&mod1.f phase={phase} output_detectors=True pdtype={pdtype}
-    ad REFL9_X_I_signal REFL9_X.I f=&fsig
-    pd2 REFL9_X_I_signal_pd m1.p1.o f1=&mod1.f phase1=&REFL9_X.phase f2=&fsig pdtype={pdtype}
+    readout_rf REFL9_X m1.p1.o f=mod1.f phase={phase} output_detectors=True pdtype={pdtype}
+    ad REFL9_X_I_signal REFL9_X.I f=fsig
+    pd2 REFL9_X_I_signal_pd m1.p1.o f1=mod1.f phase1=REFL9_X.phase f2=fsig pdtype={pdtype}
 
     fsig(1M)
     sgen sig m2.mech.{node}

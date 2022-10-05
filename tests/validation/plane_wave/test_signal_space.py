@@ -37,8 +37,8 @@ def test_space_strain_signal(L, P):
         l l1 P={P}
         s s1 l1.p1 n1.p1 L={L}
         nothing n1
-        ad upper n1.p1.i &fsig.f
-        ad lower n1.p1.i -&fsig.f
+        ad upper n1.p1.i fsig.f
+        ad lower n1.p1.i -fsig.f
         sgen sig s1.h
         xaxis(fsig.f, lin, 1, 100k, 1000)
         """

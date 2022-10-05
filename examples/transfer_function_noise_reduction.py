@@ -20,11 +20,11 @@ ligo_triple m2_sus m2.mech
 
 fsig 1
 
-ad z1 m1.mech.z &fsig.f
-ad z2 m2.mech.z &fsig.f
+ad z1 m1.mech.z fsig.f
+ad z2 m2.mech.z fsig.f
 
-ad p1 m1.mech.pitch &fsig.f
-ad p2 m2.mech.pitch &fsig.f
+ad p1 m1.mech.pitch fsig.f
+ad p2 m2.mech.pitch fsig.f
 
 sgen sig m1.mech.F_z 1 0
 xaxis sig.f log 0.3 0.6 200

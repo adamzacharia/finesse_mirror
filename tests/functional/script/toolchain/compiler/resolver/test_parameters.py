@@ -110,7 +110,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
             dedent_multiline(
                 """
                 fake_element myelement1
-                fake_element myelement2 &myelement1.a
+                fake_element myelement2 myelement1.a
                 """
             ),
             dedent_multiline(
@@ -142,7 +142,7 @@ def test_parameter(assert_graphs_match, script, graph_definition):
                     node [
                         id 3
                         label "kat.1.0"
-                        token "'&myelement1.a'"
+                        token "'myelement1.a'"
                         type "REFERENCE"
                     ]
                     edge [

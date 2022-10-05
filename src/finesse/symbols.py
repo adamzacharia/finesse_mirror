@@ -178,7 +178,7 @@ def reduce_mul_args(args):
         pow_args = reduce(
             _reduce_mul_args_pows, scalars[1:], [list(base_exponent(scalars[0]))]
         )
-        args = list(b ** e for b, e in pow_args)
+        args = list(b**e for b, e in pow_args)
         args.extend(matrices)
 
     return args
@@ -271,7 +271,7 @@ def MAKE_simplify_pow():
         elif np.all(exp == 1):
             return self
         elif type(self) is Constant and type(exp) is Constant:
-            return Constant(self.value ** exp.value)
+            return Constant(self.value**exp.value)
         else:
             return Function("**", operator.pow, self, exp)
 
@@ -779,8 +779,8 @@ class Symbol(abc.ABC):
         ...     '''
         ...     var d 300
         ...     var c 6000
-        ...     var b &c+&d
-        ...     var a &b+1
+        ...     var b c+d
+        ...     var a b+1
         ...     '''
         ... )
         >>> model.a.value.value.expand_symbols()
@@ -1258,7 +1258,7 @@ def expand_pow(y):
         try:
             if base.op is operator_mul:
                 for _ in base.args:
-                    z *= _ ** exp
+                    z *= _**exp
                 return z
             elif base.op is operator_add:
                 if type(exp) is Constant and is_integer(exp.value):

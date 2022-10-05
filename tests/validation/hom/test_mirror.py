@@ -23,11 +23,11 @@ def sol():
         ad a ITM.p1.o 0 n=0 m=0
         ad b ITM.p1.o 0 n=0 m=1
 
-        ad c ITM.p1.o &fsig.f n=0 m=0
-        ad d ITM.p1.o &fsig.f n=0 m=1
+        ad c ITM.p1.o fsig.f n=0 m=0
+        ad d ITM.p1.o fsig.f n=0 m=1
 
-        ad e ITM.p1.o -&fsig.f n=0 m=0
-        ad f ITM.p1.o -&fsig.f n=0 m=1
+        ad e ITM.p1.o -fsig.f n=0 m=0
+        ad f ITM.p1.o -fsig.f n=0 m=1
 
         gauss g1 L0.p1.o z=0 w0=1e-3
 

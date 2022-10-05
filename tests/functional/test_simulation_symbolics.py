@@ -12,7 +12,7 @@ def test_mirror_refl_trns_self_ref():
         """
     l L0 P=1
     link(L0, ITM)
-    m ITM R=1 T=1-&ITM.R
+    m ITM R=1 T=1-ITM.R
 
     pd refl ITM.p1.o
     pd trns ITM.p2.o
@@ -33,7 +33,7 @@ def test_mirror_refl_trns_via_variable():
         """
     l L0 P=1
     link(L0, ITM)
-    m ITM R=&v T=1-&v
+    m ITM R=v T=1-v
 
     pd refl ITM.p1.o
     pd trns ITM.p2.o
@@ -50,14 +50,16 @@ def test_mirror_refl_trns_via_variable():
 
 
 def test_zero_expression():
-    """When b is zero then c simplifies to `0` eventually when the sim is run
-    this checks this is handled properly and it doesn't get cythonised"""
+    """When b is zero then c simplifies to `0` eventually when the sim is run this
+    checks this is handled properly and it doesn't get cythonised."""
     model = Model()
-    model.parse("""
+    model.parse(
+        """
     variable a 25.5
     variable b 0
-    variable c &b*&a
-    """)
+    variable c b*a
+    """
+    )
     model.a.value.is_tunable = True
     try:
         model.run()

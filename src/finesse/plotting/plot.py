@@ -1401,8 +1401,8 @@ class Plotter:
 
                 xaxis L0.f (-100M) 100M 1000 lin
 
-                ad ad00 ETM.p1.i f=&L0.f n=0 m=0
-                ad ad02 ETM.p1.i f=&L0.f n=0 m=2
+                ad ad00 ETM.p1.i f=L0.f n=0 m=0
+                ad ad02 ETM.p1.i f=L0.f n=0 m=2
 
                 pd C ETM.p1.i
                 \""")

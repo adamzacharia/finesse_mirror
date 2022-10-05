@@ -8,14 +8,14 @@ def coupled_cavity_input_telescope():
     model.parse(
         """
     laser l1 P=40
-    bs bs1 Rc=[inf, &bs1.Rcx]
-    bs bs2 Rc=[inf, &bs2.Rcx]
-    bs bs3 Rc=[inf, &bs3.Rcx]
-    m m1 T=0.04835 L=30u Rc=[-1430.0, &m1.Rcx]
+    bs bs1 Rc=[inf, bs1.Rcx]
+    bs bs2 Rc=[inf, bs2.Rcx]
+    bs bs3 Rc=[inf, bs3.Rcx]
+    m m1 T=0.04835 L=30u Rc=[-1430.0, m1.Rcx]
     s s1 m1.p2 m2.p1 L=5.9399
-    m m2 T=0.01377 L=27u Rc=[-1424.6, &m2.Rcx]
+    m m2 T=0.01377 L=27u Rc=[-1424.6, m2.Rcx]
     s s2 m2.p2 m3.p1 L=2999.8
-    m m3 T=4.4u L=27u Rc=[1790.0, &m3.Rcx]
+    m m3 T=4.4u L=27u Rc=[1790.0, m3.Rcx]
     link(l1,bs1,bs2,bs3,m1)
     cav cav1 m1.p2.o
     cav cav2 m2.p2.o

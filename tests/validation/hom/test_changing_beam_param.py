@@ -27,7 +27,7 @@ def test_initial_beam_param(initial_z0):
         space s1 l1.p1 bs1.p1 L=1000
         beamsplitter bs1 R=1 T=0 alpha=30 xbeta=1e-5
         space s2 bs1.p2 bs2.p1 L=400
-        beamsplitter bs2 R=1 T=0 alpha=30 xbeta=&bs1.xbeta
+        beamsplitter bs2 R=1 T=0 alpha=30 xbeta=bs1.xbeta
         space s3 bs2.p2 n1.p1 L=600
         nothing n1
 

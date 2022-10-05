@@ -22,8 +22,8 @@ def model_plane_wave():
 
         sgen sig ETM.mech.z 1 0
 
-        pd1 REFL_I ITM.p1.o &EOM.f 0
-        pd2 REFL_I_fsig ITM.p1.o &EOM.f 0 &fsig.f
+        pd1 REFL_I ITM.p1.o EOM.f 0
+        pd2 REFL_I_fsig ITM.p1.o EOM.f 0 fsig.f
 
         fsig(1)
         xaxis(ETM.phi, lin, -10, 10, 10000)
@@ -99,20 +99,20 @@ def fp_cavity_model(model):
     ###   laser
     ###########################################################################
     laser L0 P=125
-    mod mod1 f=&f1 midx=0.18 order=1 mod_type=pm
+    mod mod1 f=f1 midx=0.18 order=1 mod_type=pm
     link(L0, mod1)
     ###########################################################################
     ###   Xarm
     ###########################################################################
     # Distance from beam splitter to X arm input mirror
     s lx1 mod1.p2 ITMXAR.p1
-    m ITMXAR R=0 L=20u xbeta=&ITMX.xbeta ybeta=&ITMX.ybeta phi=&ITMX.phi
-    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=&nsilica
-    m ITMX T=0.014 L=&Mloss Rc=-1934
-    s LX ITMX.p2 ETMX.p1 L=&Larm
-    m ETMX T=5u L=&Mloss Rc=2245 phi=0
-    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=&nsilica
-    m ETMXAR 0 500u xbeta=&ETMX.xbeta ybeta=&ETMX.ybeta phi=&ETMX.phi
+    m ITMXAR R=0 L=20u xbeta=ITMX.xbeta ybeta=ITMX.ybeta phi=ITMX.phi
+    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=nsilica
+    m ITMX T=0.014 L=Mloss Rc=-1934
+    s LX ITMX.p2 ETMX.p1 L=Larm
+    m ETMX T=5u L=Mloss Rc=2245 phi=0
+    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=nsilica
+    m ETMXAR 0 500u xbeta=ETMX.xbeta ybeta=ETMX.ybeta phi=ETMX.phi
     ###########################################################################
     dof DARM ITMX.dofs.z +1 ETMX.dofs.z -1
     dof HARDP ITMX.dofs.pitch +1 ETMX.dofs.pitch +1
@@ -120,11 +120,11 @@ def fp_cavity_model(model):
     dof HARDY ITMX.dofs.yaw +1 ETMX.dofs.yaw +1
     dof SOFTY ITMX.dofs.yaw +1 ETMX.dofs.yaw -1
 
-    readout_rf REFL9 ITMXAR.p1.o f=&f1 phase=90 output_detectors=true
+    readout_rf REFL9 ITMXAR.p1.o f=f1 phase=90 output_detectors=true
 
     sgen sig DARM.AC
-    pd2 TF_I REFL9.p1.i f1=&REFL9.f phase1=&REFL9.phase f2=&fsig.f
-    pd2 TF_Q REFL9.p1.i f1=&REFL9.f phase1=&REFL9.phase+90 f2=&fsig.f
+    pd2 TF_I REFL9.p1.i f1=REFL9.f phase1=REFL9.phase f2=fsig.f
+    pd2 TF_Q REFL9.p1.i f1=REFL9.f phase1=REFL9.phase+90 f2=fsig.f
     """
     )
 

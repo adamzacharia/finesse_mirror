@@ -19,10 +19,10 @@ def test_angular_spring_phi_dependence():
         pendulum m2_sus m2.mech I_pitch=1 fpitch=0.6 Qpitch=1000 I_yaw=1 fyaw=0.6 Qyaw=1000
 
         pd P m1.p2.o
-        ad y1 m1.mech.yaw &fsig.f
-        ad y2 m2.mech.yaw &fsig.f
-        ad a00 m2.p1.o f=&fsig.f n=0 m=0
-        ad a10 m2.p1.o f=&fsig.f n=0 m=1
+        ad y1 m1.mech.yaw fsig.f
+        ad y2 m2.mech.yaw fsig.f
+        ad a00 m2.p1.o f=fsig.f n=0 m=0
+        ad a10 m2.p1.o f=fsig.f n=0 m=1
 
         sgen signal m2.mech.F_yaw
 

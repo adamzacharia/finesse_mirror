@@ -73,7 +73,7 @@ def names_to_nodes(model, names, default_hints=()):
         >>> model.parse('''
         ... l l1 P=100k
         ... mod mod1 f=10M midx=0.1 order=1 mod_type=pm
-        ... m m1 R=1-&m1.T T=0.014 Rc=-1984 xbeta=0n
+        ... m m1 R=1-m1.T T=0.014 Rc=-1984 xbeta=0n
         ... m m2 R=1 T=0 Rc=2245 xbeta=0n phi=0
         ... link(l1, mod1, m1, 3994, m2)
         ... dof DARM m1.dofs.z -1 m2.dofs.z +1

@@ -58,7 +58,7 @@ def spec(
             # el2 is a dependency to el1.
             dedent_multiline(
                 """
-                fake_element el1 &el2.a
+                fake_element el1 el2.a
                 fake_element el2
                 """
             ),
@@ -71,7 +71,7 @@ def spec(
             dedent_multiline(
                 """
                 fake_element el1 1 2
-                fake_element el2 &el1.a 1-&el2.a
+                fake_element el2 el1.a 1-el2.a
                 """
             ),
             ["kat.0", "kat.1"],
@@ -90,7 +90,7 @@ def spec(
         pytest.param(
             dedent_multiline(
                 """
-                fake_analysis(a=-5000+&el1.a)
+                fake_analysis(a=-5000+el1.a)
                 fake_element el1 1e5
                 """
             ),

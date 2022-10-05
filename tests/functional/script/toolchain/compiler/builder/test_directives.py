@@ -59,7 +59,7 @@ def test_element(model_matcher, fake_element_cls, script, element_def):
             dedent_multiline(
                 """
                 fake_element myelement1 1
-                fake_element myelement2 1-&myelement1.a
+                fake_element myelement2 1-myelement1.a
                 """
             ),
             [("myelement1", 1), ("myelement2", 0)],
@@ -74,38 +74,38 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
     "script,error",
     (
         pytest.param(
-            "fake_element myelement1 &myelement1.a",
+            "fake_element myelement1 myelement1.a",
             (
                 "\nline 1: cannot set myelement1.a to self-referencing value myelement1.a\n"
-                "-->1: fake_element myelement1 &myelement1.a\n"
-                "                              ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 myelement1.a\n"
+                "                              ^^^^^^^^^^^^"
             ),
             id="arg-self-ref",
         ),
         pytest.param(
-            "fake_element myelement1 1-&myelement1.a",
+            "fake_element myelement1 1-myelement1.a",
             (
                 "\nline 1: cannot set myelement1.a to self-referencing value (1-myelement1.a)\n"
-                "-->1: fake_element myelement1 1-&myelement1.a\n"
-                "                                ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 1-myelement1.a\n"
+                "                                ^^^^^^^^^^^^"
             ),
             id="arg-expr-self-ref",
         ),
         pytest.param(
-            "fake_element myelement1 a=&myelement1.a",
+            "fake_element myelement1 a=myelement1.a",
             (
                 "\nline 1: cannot set myelement1.a to self-referencing value myelement1.a\n"
-                "-->1: fake_element myelement1 a=&myelement1.a\n"
-                "                                ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 a=myelement1.a\n"
+                "                                ^^^^^^^^^^^^"
             ),
             id="kwarg-self-ref",
         ),
         pytest.param(
-            "fake_element myelement1 a=1-&myelement1.a",
+            "fake_element myelement1 a=1-myelement1.a",
             (
                 "\nline 1: cannot set myelement1.a to self-referencing value (1-myelement1.a)\n"
-                "-->1: fake_element myelement1 a=1-&myelement1.a\n"
-                "                                  ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 a=1-myelement1.a\n"
+                "                                  ^^^^^^^^^^^^"
             ),
             id="kwarg-expr-self-ref",
         ),
@@ -120,25 +120,25 @@ def test_directly_self_referencing_parameter_invalid(compiler, script, error):
     "script,element_values",
     (
         pytest.param(
-            "fake_element myelement1 1 0.5-&myelement1.a",
+            "fake_element myelement1 1 0.5-myelement1.a",
             {"a": 1, "b": -0.5},
             id="arg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement1 1 b=0.5-&myelement1.a",
+            "fake_element myelement1 1 b=0.5-myelement1.a",
             {"a": 1, "b": -0.5},
             id="kwarg-self-ref-to-arg",
         ),
         pytest.param(
-            "fake_element myelement1 a=1 b=0.5-&myelement1.a",
+            "fake_element myelement1 a=1 b=0.5-myelement1.a",
             {"a": 1, "b": -0.5},
             id="kwarg-self-ref-to-kwarg",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_element myelement1 a=&myelement2.a b=0.5-&myelement1.a
-                fake_element myelement2 a=0.5-&myelement2.b b=1
+                fake_element myelement1 a=myelement2.a b=0.5-myelement1.a
+                fake_element myelement2 a=0.5-myelement2.b b=1
                 """
             ),
             {"a": -0.5, "b": 1},

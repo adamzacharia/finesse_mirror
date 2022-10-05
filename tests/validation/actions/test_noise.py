@@ -19,8 +19,8 @@ def siso_laser_amplitude():
     readout_dc witness
     link(bs1, witness)
 
-    noise laser_amp l1.amp.i 1m/&fsig
-    noise amplifier G.p2.o &G.gain*(0.2m/&fsig + 0.0001u*&fsig**2)
+    noise laser_amp l1.amp.i 1m/fsig
+    noise amplifier G.p2.o G.gain*(0.2m/fsig + 0.0001u*fsig**2)
     noise pd1_dark_noise pd1.DC.o 0.33n
 
     noise_projection(

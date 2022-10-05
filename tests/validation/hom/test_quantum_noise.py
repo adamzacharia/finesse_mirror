@@ -65,7 +65,7 @@ def mismatch_model(model, request):
         var g1w0 1
         var g1z 1
 
-        gauss g1 comp.p1.o w0=&g1w0 z=&g1z
+        gauss g1 comp.p1.o w0=g1w0 z=g1z
         gauss g2 comp.{port}.o w0=1 z=1
 
         pd pd_out comp.{port}.o
@@ -84,10 +84,10 @@ def modulator_model(model):
         mod mod1 f=10M midx=0.8 mod_type=am
 
         qnoised qd1 mod1.p2.o
-        qnoised1 qd2 mod1.p2.o &mod1.f 0
+        qnoised1 qd2 mod1.p2.o mod1.f 0
 
         pd pd1 mod1.p2.o
-        pd1 pd2 mod1.p2.o &mod1.f 0
+        pd1 pd2 mod1.p2.o mod1.f 0
 
         fsig(1)
         modes(maxtem=2)
@@ -113,10 +113,10 @@ def squeezer_model(model):
         free_mass fm m2.mech mass=1
 
         qnoised qd1 m1.p1.o
-        qnoised1 qd2 m1.p1.o &mod.f 0
-        qnoised1 qd3 m1.p1.o -&mod.f 0
-        qnoised1 qd4 m1.p1.o &mod.f 0
-        qnoised1 qd5 m1.p1.o -&mod.f 0
+        qnoised1 qd2 m1.p1.o mod.f 0
+        qnoised1 qd3 m1.p1.o -mod.f 0
+        qnoised1 qd4 m1.p1.o mod.f 0
+        qnoised1 qd5 m1.p1.o -mod.f 0
 
         fsig(1)
         modes(maxtem=2)

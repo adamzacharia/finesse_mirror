@@ -12,8 +12,8 @@ def kat(model):
 
         sgen sig l1.amp.i 1 0
 
-        ad adz m1.mech.z &fsig.f
-        ad adF_z m1.mech.F_z &fsig.f
+        ad adz m1.mech.z fsig.f
+        ad adF_z m1.mech.F_z fsig.f
 
         fsig(1)
         """
@@ -28,5 +28,5 @@ def test_amplitude(kat):
     P = kat.l1.P.value
     M = kat.m1_sus.mass.value
     w = 2 * pi * kat.fsig.f.value
-    analytic = -2 * P / c * 1 / (-M * w ** 2)
+    analytic = -2 * P / c * 1 / (-M * w**2)
     assert abs(sol["adz"] - analytic) < 1e-15

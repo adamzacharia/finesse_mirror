@@ -20,7 +20,7 @@ token_value_parameters = pytest.mark.parametrize(
         NUMBER(1, 1, "1"),
         # Parameters.
         NAME(1, 1, "m1.T"),
-        NAME(1, 1, "&m1.T"),
+        NAME(1, 1, "m1.T"),
         # Constants.
         NAME(1, 1, "A"),
         # Keywords.
@@ -43,7 +43,7 @@ def test_value(unfiller, graph, token):
         (NAME(1, 1, "a"), EQUALS(1, 2), NUMBER(1, 3, "1")),
         # Parameters.
         (NAME(1, 1, "a"), EQUALS(1, 2), NAME(1, 3, "m1.T")),
-        (NAME(1, 1, "a"), EQUALS(1, 2), NAME(1, 3, "&m1.T")),
+        (NAME(1, 1, "a"), EQUALS(1, 2), NAME(1, 3, "m1.T")),
         # Constants.
         (NAME(1, 1, "a"), EQUALS(1, 2), NAME(1, 3, "A")),
         # Keywords.

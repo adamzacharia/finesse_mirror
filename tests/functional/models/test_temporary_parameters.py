@@ -71,7 +71,7 @@ def test_symbolic():
     model.parse(
         """
     l l1 P=1
-    l l2 P=&l1.P
+    l l2 P=l1.P
     """
     )
     with model.temporary_parameters():
@@ -86,7 +86,7 @@ def test_symbolic_increment():
     model.parse(
         """
     l l1 P=1
-    l l2 P=&l1.P
+    l l2 P=l1.P
     """
     )
     with model.temporary_parameters():

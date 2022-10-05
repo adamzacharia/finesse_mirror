@@ -3,7 +3,7 @@ from finesse.script.containers import KatScript, KatElement
 from testutils.tokens import NAME, SPACE
 
 
-@pytest.mark.parametrize("reference", ("&m1.T", "&l1.P", "&mod1.p1.o.q"))
+@pytest.mark.parametrize("reference", ("m1.T", "l1.P", "mod1.p1.o.q"))
 def test_binary_expression(parser, reference):
     assert parser.parse(f"fake_element el1 {reference}") == KatScript(
         arguments=[

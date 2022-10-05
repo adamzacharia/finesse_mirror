@@ -146,7 +146,7 @@ class ModelParameterDefaultValueError(FinesseException):
     """Error indicating a model element has no default model parameter.
 
     Some model parameters have defaults, such that they can be referenced in kat script
-    using e.g. `&myvar` instead of `&myvar.value`. This error indicates a model element
+    using e.g. `myvar` instead of `myvar.value`. This error indicates a model element
     without such a default was referenced directly.
     """
 

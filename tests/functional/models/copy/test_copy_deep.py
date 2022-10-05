@@ -21,7 +21,7 @@ def model_reference_expression():
         """
         l L0 P=1
         s s1 L0.p1 ITM.p1
-        m ITM R=1-&ETM.T T=&ETM.T
+        m ITM R=1-ETM.T T=ETM.T
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=0.99 T=0.01
 

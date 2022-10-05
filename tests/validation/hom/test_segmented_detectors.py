@@ -11,7 +11,7 @@ def dc_xysplit_model():
     model.parse(
         """
     l l1
-    bs bs1 R=1 T=0 ybeta=&bs1.xbeta
+    bs bs1 R=1 T=0 ybeta=bs1.xbeta
     nothing n1
     pd X n1.p1.i pdtype=xsplit
     pd Y n1.p1.i pdtype=ysplit
@@ -37,7 +37,7 @@ def test_pd_split():
     model.parse(
         f"""
     l l1
-    bs bs1 R=1 T=0 ybeta=-&bs1.xbeta # Steering mirror
+    bs bs1 R=1 T=0 ybeta=-bs1.xbeta # Steering mirror
     nothing n1
     pd qpdx n1.p1.i pdtype=xsplit
     pd qpdy n1.p1.i pdtype=ysplit

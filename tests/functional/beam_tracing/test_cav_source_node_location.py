@@ -23,17 +23,17 @@ def recycle_plus_arm():
     ###########################################################################
     m PRM R=0 L=40u Rc=11.009
     s lp1 PRM.p2 PR2.p1 L=16.6107
-    bs PR2 T=250u L=&Mloss alpha=-0.79 Rc=-4.545
+    bs PR2 T=250u L=Mloss alpha=-0.79 Rc=-4.545
     s lp2 PR2.p2 PR3.p1 L=16.1647
-    bs PR3 T=0 L=&Mloss alpha=0.615 Rc=36.027
+    bs PR3 T=0 L=Mloss alpha=0.615 Rc=36.027
     s lp3 PR3.p2 BS.p1 L=19.5381
 
     ###########################################################################
     ###   BS
     ###########################################################################
-    bs BS R=0.5 L=&Mloss alpha=45
-    s BSsub1 BS.p3 BSAR1.p1 L=0.0687 nr=&nsilica
-    s BSsub2 BS.p4 BSAR2.p2 L=0.0687 nr=&nsilica
+    bs BS R=0.5 L=Mloss alpha=45
+    s BSsub1 BS.p3 BSAR1.p1 L=0.0687 nr=nsilica
+    s BSsub2 BS.p4 BSAR2.p2 L=0.0687 nr=nsilica
     bs BSAR1 L=50u R=0 alpha=-29.195
     bs BSAR2 L=50u R=0 alpha=29.195
 
@@ -44,15 +44,15 @@ def recycle_plus_arm():
     s lx1 BSAR1.p3 ITMXlens.p1 L=4.993
     lens ITMXlens f=34500
     s lx2 ITMXlens.p2 ITMXAR.p1
-    m ITMXAR R=0 L=20u xbeta=&ITMX.xbeta ybeta=&ITMX.ybeta phi=&ITMX.phi
-    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=&nsilica
-    m ITMX T=0.014 L=&Mloss Rc=-1934
+    m ITMXAR R=0 L=20u xbeta=ITMX.xbeta ybeta=ITMX.ybeta phi=ITMX.phi
+    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=nsilica
+    m ITMX T=0.014 L=Mloss Rc=-1934
 
-    s LX ITMX.p2 ETMX.p1 L=&Larm
+    s LX ITMX.p2 ETMX.p1 L=Larm
 
-    m ETMX T=5u L=&Mloss Rc=2245
-    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=&nsilica
-    m ETMXAR 0 500u xbeta=&ETMX.xbeta ybeta=&ETMX.ybeta phi=&ETMX.phi
+    m ETMX T=5u L=Mloss Rc=2245
+    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=nsilica
+    m ETMXAR 0 500u xbeta=ETMX.xbeta ybeta=ETMX.ybeta phi=ETMX.phi
     """
     )
 

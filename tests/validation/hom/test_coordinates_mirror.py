@@ -43,8 +43,8 @@ def test_mirror_pitch_yaw_mode_content():
     a01 = 2 * IFO.m1.ybeta / q.divergence
 
     # 00 power should be 1 - the power in ecah 10 01 mode
-    assert abs(abs(out["u100"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
-    assert abs(abs(out["u200"]) ** 2 - (1 - a10 ** 2 - a01 ** 2)) < 1e-15
+    assert abs(abs(out["u100"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
+    assert abs(abs(out["u200"]) ** 2 - (1 - a10**2 - a01**2)) < 1e-15
 
     # right-handed rotation pitch yaw tilts beam in negative directions
     # after propagation 1e15m it should all be real valued, so a pure displacement
@@ -77,9 +77,9 @@ def test_mirror_z_pitch_yaw_forces_side1():
         ad u101 m1.p1.i 0 n=0 m=1
         ad u201 m1.p2.i 0 n=0 m=1
 
-        ad Fz m1.mech.F_z &fsig.f
-        ad Fyaw m1.mech.F_yaw &fsig.f
-        ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z fsig.f
+        ad Fyaw m1.mech.F_yaw fsig.f
+        ad Fpitch m1.mech.F_pitch fsig.f
 
         sgen signal l1.amp
 
@@ -133,9 +133,9 @@ def test_mirror_z_pitch_yaw_forces_side2():
         ad u101 m1.p1.i 0 n=0 m=1
         ad u201 m1.p2.i 0 n=0 m=1
 
-        ad Fz m1.mech.F_z &fsig.f
-        ad Fyaw m1.mech.F_yaw &fsig.f
-        ad Fpitch m1.mech.F_pitch &fsig.f
+        ad Fz m1.mech.F_z fsig.f
+        ad Fyaw m1.mech.F_yaw fsig.f
+        ad Fpitch m1.mech.F_pitch fsig.f
 
         sgen signal l2.amp
 

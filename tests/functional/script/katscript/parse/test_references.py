@@ -16,8 +16,8 @@ def model_with_references(model):
 
         l L0 P=1
         s s1 L0.p1 ITM.p1
-        m ITM R=1-&ETM.T L=0
-        s sCAV ITM.p2 ETM.p1 L=&L
+        m ITM R=1-ETM.T L=0
+        s sCAV ITM.p2 ETM.p1 L=L
         m ETM R=0.99 T=0.01
         """
     )
@@ -78,7 +78,7 @@ def test_default_reference():
         """
         var myvar 180
         l l1
-        l l2 P=l1.P phase=&myvar
+        l l2 P=l1.P phase=myvar
         """
     )
     assert model.l2.phase.eval() == 180
@@ -162,7 +162,7 @@ def test_geometric_parameters_as_references():
         s s0 L0.p1 ITM.p1
 
         m ITM R=0.99 T=0.01 Rc=-10
-        s CAV ITM.p2 ETM.p1 L=&L    # <-------
+        s CAV ITM.p2 ETM.p1 L=L    # <-------
         m ETM R=0.99 T=0.01 Rc=10
 
         cav FP ITM.p2.o

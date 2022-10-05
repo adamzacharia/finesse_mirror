@@ -19,21 +19,21 @@ def modulator_model_out():
         fsig(10)
         sgen sig L0.amp.i 1 0
 
-        ad icu  EOM1.p1.i &fsig.f
+        ad icu  EOM1.p1.i fsig.f
         ad ic   EOM1.p1.i 0
-        ad icl  EOM1.p1.i -&fsig.f
+        ad icl  EOM1.p1.i -fsig.f
 
-        ad am9u EOM1.p2.o -&EOM1.f+&fsig.f
-        ad am9  EOM1.p2.o -&EOM1.f
-        ad am9l EOM1.p2.o -&EOM1.f-&fsig.f
+        ad am9u EOM1.p2.o -EOM1.f+fsig.f
+        ad am9  EOM1.p2.o -EOM1.f
+        ad am9l EOM1.p2.o -EOM1.f-fsig.f
 
-        ad ap9u EOM1.p2.o &EOM1.f+&fsig.f
-        ad ap9  EOM1.p2.o &EOM1.f
-        ad ap9l EOM1.p2.o &EOM1.f-&fsig.f
+        ad ap9u EOM1.p2.o EOM1.f+fsig.f
+        ad ap9  EOM1.p2.o EOM1.f
+        ad ap9l EOM1.p2.o EOM1.f-fsig.f
 
-        ad acu  EOM1.p2.o &fsig.f
+        ad acu  EOM1.p2.o fsig.f
         ad ac   EOM1.p2.o 0
-        ad acl  EOM1.p2.o -&fsig.f
+        ad acl  EOM1.p2.o -fsig.f
         """
     )
 

@@ -32,70 +32,70 @@ def spec(
         pytest.param(
             dedent_multiline(
                 """
-                fake_element myelement1 &myelement2.a
-                fake_element myelement2 &myelement1.a
+                fake_element myelement1 myelement2.a
+                fake_element myelement2 myelement1.a
                 """
             ),
             (
                 "\nlines 1-2: cyclic parameters\n"
-                "-->1: fake_element myelement1 &myelement2.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->2: fake_element myelement2 &myelement1.a\n"
-                "                              ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 myelement2.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->2: fake_element myelement2 myelement1.a\n"
+                "                              ^^^^^^^^^^^^"
             ),
             id="cycle between two elements",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_element myelement1 &myelement2.a
-                fake_element myelement2 1-&myelement1.a
+                fake_element myelement1 myelement2.a
+                fake_element myelement2 1-myelement1.a
                 """
             ),
             (
                 "\nlines 1-2: cyclic parameters\n"
-                "-->1: fake_element myelement1 &myelement2.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->2: fake_element myelement2 1-&myelement1.a\n"
-                "                                ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 myelement2.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->2: fake_element myelement2 1-myelement1.a\n"
+                "                                ^^^^^^^^^^^^"
             ),
             id="cycle between two elements (one inside expression)",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_element myelement1 &myelement2.a
-                fake_element myelement2 -&myelement1.a
+                fake_element myelement1 myelement2.a
+                fake_element myelement2 -myelement1.a
                 """
             ),
             (
                 "\nlines 1-2: cyclic parameters\n"
-                "-->1: fake_element myelement1 &myelement2.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->2: fake_element myelement2 -&myelement1.a\n"
-                "                               ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 myelement2.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->2: fake_element myelement2 -myelement1.a\n"
+                "                               ^^^^^^^^^^^^"
             ),
             id="cycle between two elements (one inside unary function)",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_element myelement1 &myelement2.a
-                fake_element myelement2 &myelement3.a
-                fake_element myelement3 &myelement4.a
-                fake_element myelement4 &myelement1.a
+                fake_element myelement1 myelement2.a
+                fake_element myelement2 myelement3.a
+                fake_element myelement3 myelement4.a
+                fake_element myelement4 myelement1.a
                 """
             ),
             (
                 "\nlines 1-4: cyclic parameters\n"
-                "-->1: fake_element myelement1 &myelement2.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->2: fake_element myelement2 &myelement3.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->3: fake_element myelement3 &myelement4.a\n"
-                "                              ^^^^^^^^^^^^^\n"
-                "-->4: fake_element myelement4 &myelement1.a\n"
-                "                              ^^^^^^^^^^^^^"
+                "-->1: fake_element myelement1 myelement2.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->2: fake_element myelement2 myelement3.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->3: fake_element myelement3 myelement4.a\n"
+                "                              ^^^^^^^^^^^^\n"
+                "-->4: fake_element myelement4 myelement1.a\n"
+                "                              ^^^^^^^^^^^^"
             ),
             id="cycle between four elements",
         ),

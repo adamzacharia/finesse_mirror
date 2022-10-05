@@ -48,8 +48,8 @@ def test_mirror_transmissivity_forward(forward_model):
 
     out = forward_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    transmitted = 1j * xaxis ** 0.5
-    reflected = np.ones(101) * 0.5 ** 0.5
+    transmitted = 1j * xaxis**0.5
+    reflected = np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -65,8 +65,8 @@ def test_mirror_transmissivity_reverse(reverse_model):
 
     out = reverse_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    transmitted = 1j * xaxis ** 0.5
-    reflected = np.ones(101) * 0.5 ** 0.5
+    transmitted = 1j * xaxis**0.5
+    reflected = np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -82,8 +82,8 @@ def test_mirror_reflectivity_forward(forward_model):
 
     out = forward_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    reflected = xaxis ** 0.5
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = xaxis**0.5
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -99,8 +99,8 @@ def test_mirror_reflectivity_reverse(reverse_model):
 
     out = reverse_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    reflected = xaxis ** 0.5
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = xaxis**0.5
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -153,8 +153,8 @@ def test_mirror_tuning_forward(forward_model):
     )
 
     out = forward_model.run()
-    reflected = 0.5 ** 0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = 0.5**0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -169,8 +169,8 @@ def test_mirror_tuning_reverse(reverse_model):
     )
 
     out = reverse_model.run()
-    reflected = 0.5 ** 0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = 0.5**0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected.conj(), rtol=1e-5, atol=1e-8)
@@ -190,8 +190,8 @@ def signal_refl_mech_z_model():
         m m1 R=0.9 T=0.1 phi=100
 
         ad carrier m1.p1.o 0
-        ad upper m1.p1.o &fsig.f
-        ad lower m1.p1.o -&fsig.f
+        ad upper m1.p1.o fsig.f
+        ad lower m1.p1.o -fsig.f
 
         sgen sig m1.mech.z
         """
