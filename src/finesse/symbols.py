@@ -86,7 +86,18 @@ def MAKE_simplify_add(dir):
         elif np.all(other == 0):
             return self
         elif type(self) is Constant and type(other) is Constant:
-            return Constant(self.value + other.value)
+            if self.is_named and other.is_named:
+                if self == other:
+                    return 2 * self
+                else:
+                    return self + other
+            elif self.is_named ^ other.is_named:
+                if dir == "LOP":
+                    return Function("+", operator_add, self, other)
+                else:
+                    return Function("+", operator_add, other, self)
+            else:
+                return Constant(self.value + other.value)
         else:
 
             def process(a):
@@ -134,7 +145,10 @@ def reduce_mul_args(args):
         # store all constants there
         if type(b) is Constant:
             if len(a) >= 1:
-                a[0][0] = Constant(a[0][0].value * b.value)
+                if b.is_named:
+                    a[0].append(b)
+                else:
+                    a[0][0] = Constant(a[0][0].value * b.value)
             else:
                 a[0].append(b)
         elif type(b) is Matrix:
@@ -270,7 +284,11 @@ def MAKE_simplify_pow():
             return Constant(1)
         elif np.all(exp == 1):
             return self
-        elif type(self) is Constant and type(exp) is Constant:
+        elif (
+            type(self) is Constant
+            and type(exp) is Constant
+            and not (self.is_named ^ exp.is_named)
+        ):
             return Constant(self.value**exp.value)
         else:
             return Function("**", operator.pow, self, exp)
@@ -906,6 +924,11 @@ class Constant(Symbol):
             return self.__value
 
     @property
+    def is_named(self):
+        """Was this constant given a specific name."""
+        return self.__name is not None
+
+    @property
     def name(self):
         return str(self.value) if self.__name is None else self.__name
 
@@ -1078,7 +1101,7 @@ class Function(Symbol):
             raise FinesseException(msg)
 
     @property
-    def _simplified_expression_tree(self):
+    def _is_narg_expression_tree(self):
         """Was this symbol built with the global `_SIMPLIFICATION_ENABLED` set to
         `False`."""
         return self.__simplified_expr_tree
@@ -1102,9 +1125,9 @@ class Function(Symbol):
     def __eq__(self, obj):
         if isinstance(obj, Function):
             # Can only compare equality between nary trees
-            if not self._simplified_expression_tree:
+            if not self._is_narg_expression_tree:
                 self = self.to_nary_add_mul()
-            if not obj._simplified_expression_tree:
+            if not obj._is_narg_expression_tree:
                 obj = obj.to_nary_add_mul()
 
             if self.op == obj.op:
@@ -1157,8 +1180,10 @@ class LazySymbol(Symbol):
 
 def collect(y):
     if hasattr(y, "op"):
-        if not y._simplified_expression_tree:
+        if not y._is_narg_expression_tree:
             y = y.to_nary_add_mul()  # simplification happens on nary trees
+            if not hasattr(y, "op"):
+                return y
         with simplification(allow_flagged=True):
             if y.op is operator_add:
                 args = {}
@@ -1184,7 +1209,7 @@ def collect(y):
 def coefficient_and_term(y):
     try:
         if y.op is operator_mul:
-            if not y._simplified_expression_tree:
+            if not y._is_narg_expression_tree:
                 y = y.to_nary_add_mul()  # simplification happens on nary trees
             args = reduce_mul_args(y.args)
             if type(args[0]) is not Constant:
@@ -1207,7 +1232,7 @@ def coefficient_and_term(y):
 def expand_mul(y):
     if not hasattr(y, "op"):
         return y
-    elif not y._simplified_expression_tree:
+    elif not y._is_narg_expression_tree:
         y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator_mul:
@@ -1247,7 +1272,7 @@ def is_integer(n):
 def expand_pow(y):
     if not hasattr(y, "op"):
         return y
-    elif not y._simplified_expression_tree:
+    elif not y._is_narg_expression_tree:
         y = y.to_nary_add_mul()  # simplification happens on nary trees
 
     if y.op is operator.pow:
@@ -1290,8 +1315,10 @@ def expand(y):
     if not isinstance(y, Function):
         return y  # Nothing to expand
     else:
-        if not y._simplified_expression_tree:
+        if not y._is_narg_expression_tree:
             y = y.to_nary_add_mul()  # simplification happens on nary trees
+            if not isinstance(y, Function):
+                return y  # Nothing to expand
         if y.op is operator_mul:
             # Run through and expand any pows before the
             # full mul expansion

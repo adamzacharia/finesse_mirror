@@ -78,8 +78,8 @@ def test_collect():
     with finesse.symbols.simplification():
         a = finesse.symbols.Variable("a")
         b = finesse.symbols.Variable("b")
-        assert collect(a * a) == a ** 2
-        assert collect(a * a ** -1) == 1
+        assert collect(a * a) == a**2
+        assert collect(a * a**-1) == 1
         assert collect(a - a) == 0
         assert collect(2 / a - 2 / a) == 0
         assert collect(-2 / a - 3 / a) == -5 / a
@@ -131,9 +131,9 @@ def test_coefficient_and_term():
 def test_expand_pow():
     with finesse.symbols.simplification():
         a = finesse.symbols.Variable("a")
-        assert expand_pow((2 * a) ** 2) == 4 * a ** 2
+        assert expand_pow((2 * a) ** 2) == 4 * a**2
         assert (
-            expand_pow(1 + (2 * a) ** 2 + 2 * (4 * a) ** 2).collect() == 1 + 36 * a ** 2
+            expand_pow(1 + (2 * a) ** 2 + 2 * (4 * a) ** 2).collect() == 1 + 36 * a**2
         )
 
 
@@ -233,3 +233,28 @@ def test_equality_add():
     d = a + 20 + b + c
     assert (d.value.collect() - 10).collect() == (10 + a + b + c)
     assert (d.value.collect() - 10).collect() == (10 + b + a + c)
+
+
+def test_named_constant_collect():
+    pi = finesse.symbols.CONSTANTS["pi"]
+    y = pi + pi
+    assert y.collect() == 2 * pi
+
+
+def test_nary_keep_named_constants_add():
+    pi = finesse.symbols.CONSTANTS["pi"]
+    y = 2 + pi + pi
+    z = y.to_nary_add_mul()
+    assert z.args == [2, pi, pi]
+
+
+def test_nary_keep_named_constants_mul():
+    pi = finesse.symbols.CONSTANTS["pi"]
+    y = 2 * pi
+    assert y.to_nary_add_mul() == 2 * pi
+
+
+def test_nary_keep_named_constants_pow():
+    pi = finesse.symbols.CONSTANTS["pi"]
+    y = pi * 2 * pi
+    assert y.to_nary_add_mul() == 2 * pi**2
