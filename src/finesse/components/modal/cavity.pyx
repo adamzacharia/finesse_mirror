@@ -33,7 +33,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         self.abcd_x = owner.ABCDx
         self.abcd_y = owner.ABCDy
 
-        ch_sym_length = owner._length.expand_symbols().eval(keep_changing_symbols=True)
+        ch_sym_length = owner._optical_length.expand_symbols().eval(keep_changing_symbols=True)
         self.length = float(ch_sym_length)
         if isinstance(ch_sym_length, Symbol):
             self.sym_length = cy_expr_new()

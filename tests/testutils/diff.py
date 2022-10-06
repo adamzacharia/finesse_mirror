@@ -93,7 +93,7 @@ def assert_cavities_equivalent(cav_a, cav_b):
     assert isinstance(cav_a, Cavity), f"{cav_a!r} is not a Cavity"
     assert isinstance(cav_b, Cavity), f"{cav_b!r} is not a Cavity"
     assert (
-        cav_a.round_trip_length == cav_b.round_trip_length
+        cav_a.round_trip_optical_length == cav_b.round_trip_optical_length
     ), f"{cav_a!r} round trip length != {cav_b!r} round trip length"
     assert np.all(
         cav_a.gouy == cav_b.gouy

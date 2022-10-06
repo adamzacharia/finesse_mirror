@@ -21,7 +21,7 @@ def equivalent_cavities():
     m11 = Mirror("m11", T=T1, L=0, Rc=12)
     m12 = Mirror("m12", T=T2, L=0)
     model_linear = Model()
-    model_linear.connect(m11.p1, m12.p1, L=9)
+    model_linear.connect(m11.p1, m12.p1, L=9, nr=2)
 
     # 10 m triple cavity model.
     # Needs to use beam splitters because the incoming and outgoing beams are separate.
@@ -29,9 +29,9 @@ def equivalent_cavities():
     m22 = Beamsplitter("m22", T=T2T, L=0)
     m23 = Beamsplitter("m23", T=T2T, L=0)
     model_triple = Model()
-    model_triple.connect(m21.p1, m22.p2, L=6)
-    model_triple.connect(m22.p1, m23.p2, L=6)
-    model_triple.connect(m23.p1, m21.p2, L=6)
+    model_triple.connect(m21.p1, m22.p2, L=6, nr=2)
+    model_triple.connect(m22.p1, m23.p2, L=6, nr=2)
+    model_triple.connect(m23.p1, m21.p2, L=6, nr=2)
 
     # 10 m quadruple cavity model.
     # Needs to use beam splitters because the incoming and outgoing beams are separate.
@@ -40,10 +40,10 @@ def equivalent_cavities():
     m33 = Beamsplitter("m33", T=T2Q, L=0)
     m34 = Beamsplitter("m34", T=T2Q, L=0)
     model_quad = Model()
-    model_quad.connect(m31.p1, m32.p2, L=4.5)
-    model_quad.connect(m32.p1, m33.p2, L=4.5)
-    model_quad.connect(m33.p1, m34.p2, L=4.5)
-    model_quad.connect(m34.p1, m31.p2, L=4.5)
+    model_quad.connect(m31.p1, m32.p2, L=4.5, nr=2)
+    model_quad.connect(m32.p1, m33.p2, L=4.5, nr=2)
+    model_quad.connect(m33.p1, m34.p2, L=4.5, nr=2)
+    model_quad.connect(m34.p1, m31.p2, L=4.5, nr=2)
 
     # Cavity models.
     cav_linear = Cavity("cav_linear", m11.p1.o)
@@ -63,14 +63,24 @@ def equivalent_cavities():
     )
 
 
+def test_absolute_cavities_round_trip_length(equivalent_cavities):
+    (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
+    assert (
+        float(cav_linear.round_trip_optical_length)
+        == float(cav_triple.round_trip_optical_length)
+        == float(cav_quad.round_trip_optical_length)
+        == 36
+    )
+
+
 def test_equivalent_cavities_round_trip_length(equivalent_cavities):
     """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same round
     trip length."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
     assert (
-        cav_linear.round_trip_length
-        == cav_triple.round_trip_length
-        == cav_quad.round_trip_length
+        cav_linear.round_trip_optical_length
+        == cav_triple.round_trip_optical_length
+        == cav_quad.round_trip_optical_length
         != 0
     )
 

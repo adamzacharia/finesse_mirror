@@ -34,7 +34,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("FWHM", "FWHM", units="Hz")
 @info_parameter("storage_time", "Storage time", units="s")
 @info_parameter("pole", "Pole", units="Hz")
-@info_parameter("round_trip_length", "Round trip length", units="m")
+@info_parameter("round_trip_optical_length", "Round trip length", units="m")
 @info_parameter("w0", "Waist size", units="m")
 @info_parameter("waistpos", "Waist position", units="m")
 @info_parameter("m", "Stability (m-factor)")
@@ -307,12 +307,12 @@ class Cavity(TraceDependency):
     ### Geometric properties ###
 
     @property
-    def round_trip_length(self):
-        """The round-trip length of the cavity (in metres).
+    def round_trip_optical_length(self):
+        """The round-trip optical path length of the cavity (in metres).
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """
-        return self._length.eval()
+        return self._optical_length.eval()
 
     @property
     def ABCD(self):
@@ -898,13 +898,13 @@ class Cavity(TraceDependency):
 
     ### Methods for setting up the symbolic equations for each property ###
 
-    def __symbolise_round_trip_length(self):
-        self._length = 0.0
+    def __symbolise_round_trip_optical_length(self):
+        self._optical_length = 0.0
         for comp in self.__path.spaces:
-            self._length += comp.L.ref
+            self._optical_length += comp.L.ref * comp.nr.value
 
     def __symbolise_FSR(self):
-        self._FSR = constants.C_LIGHT / self._length
+        self._FSR = constants.C_LIGHT / self._optical_length
 
     def __symbolise_loss(self):
         from finesse.components.general import InteractionType
@@ -938,10 +938,9 @@ class Cavity(TraceDependency):
         # adf 13.05.2022
         # switching to approximate equation as this does not break down
         # for low values of high losses. The difference to the eact
-        # equation is minimal, see 
+        # equation is minimal, see
         # https://en.wikipedia.org/wiki/Fabry%E2%80%93P%C3%A9rot_interferometer
-        self._finesse = np.pi * np.sqrt(_loss)/(1-_loss)
-
+        self._finesse = np.pi * np.sqrt(_loss) / (1 - _loss)
 
     def __symbolise_FWHM(self):
         self._FWHM = self._FSR / self._finesse
@@ -987,7 +986,7 @@ class Cavity(TraceDependency):
 
         self.__initialise_ABCD()
         # Set up all the symbolic equations for each property
-        self.__symbolise_round_trip_length()
+        self.__symbolise_round_trip_optical_length()
         self.__symbolise_loss()
         self.__symbolise_finesse()
         self.__symbolise_FSR()
