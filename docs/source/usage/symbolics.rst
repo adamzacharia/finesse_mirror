@@ -8,12 +8,11 @@ Symbolics
 
 |Finesse| 3 introduces a new symbolic math feature that can be used to easily
 define mathematical expressions, transformations, and build mode complex models.
-For those coming from |Finesse| 2, this engine has effectively replaced
-commands such as `func`, `var`, `put`, and `set` which were clumsy to use and
-difficult to use in more complicated scenarios.
+For those coming from |Finesse| 2, this engine has replaced
+commands such as `func`, `var`, `put`, and `set` with a more powerful framework.
 
-The symbolic engine provided in |Finesse| is cutom written and whilst similar
-to packages such as Mathematica and Sympy, is no where near as feature complete
+The symbolic engine provided in |Finesse| is custom written and, whilst similar
+to packages such as Mathematica and Sympy, is not as feature complete
 or powerful. The symbolics have both a KatScript and Python interface to provide
 maximum flexibility. Here we will detail some of the main use cases for symbolic
 expressions in |Finesse|.
@@ -22,8 +21,8 @@ Referencing parameters
 ~~~~~~~~~~~~~~~~~~~~~~
 
 The most common use case for symbols is to quickly allow you to link different
-element's parameters together. Take this simple example of two lasers, using
-KatScript we can quickly make `l2` always have the same power as `l1` by
+elements' parameters together. Take this simple example of two lasers, using
+KatScript, we can quickly make `l2` always have the same power as `l1` by
 simply writing:
 
 .. jupyter-execute::
@@ -94,11 +93,12 @@ Python and also in KatScript:
     l l2 P=10*cos(l1.P)
     """)
 
-KatScript will always assume you are making a symbolic, there is no need to
-specify `.ref` in KatScript. The benefit of this is that when you run simulations
-the second laser power will automatically follow the expressions.
+KatScript will always assume you are making a symbolic operation, there is no need to
+specify `.ref` in KatScript. The benefit of this behaviour is that when you run simulations
+the second laser power will automatically follow the expressions when the power of `l1` 
+is changed.
 
-Another common use case is if you wanted to vary the reflectivity or transmissitvity
+Another common use case is if you wanted to vary the reflectivity or transmission
 of a mirror. For example, you can sweep the transmission of a mirror and always
 keep the reflectivity the correct value:
 
@@ -143,7 +143,7 @@ or operators accepting only two arguments, and a general tree structure, where
 operators can have N-arguments. The |Finesse| symbolic feature actually support
 both. The binary-tree structure is used by default, and generates an expression
 tree that fully preserves the original intent of the user. The binary type of tree
-is not ideal for performing symbolic simplification procedures on though. Therefore
+is not ideal for performing symbolic simplification procedures though. Therefore
 there is also a generic tree structure option as well. General |Finesse| users
 should not really be able to tell which is being used at any particular time,
 nor should it make large differences in the behaviour of the code. It may be
@@ -172,8 +172,8 @@ only really applies to the add and multiplication operator.
     y.to_nary_add_mul()
 
 During the above conversion processes some obvious simplification happens. Negation
-and division operators also do not exist in the N-argument trees. These can always
-be represented by multiply and power opertors, and makes simplification and
+and division operators also do not exist in the N-argument trees. Those can always
+be represented by multiply and power operators which makes simplification and
 comparing two expressions significantly easier.
 
 .. jupyter-execute::
