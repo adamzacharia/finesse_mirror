@@ -90,6 +90,9 @@ from finesse.script import unparse
         ),
     ),
 )
+@pytest.xfail(
+    reason="See issue https://gitlab.com/ifosim/finesse/finesse3/-/issues/494"
+)
 def test_gauss(spec, model, beam_params, argument_defaults, prefer_keywords, expected):
     adapter = spec.elements["gauss"]
     model.add(Mirror("m1"))
