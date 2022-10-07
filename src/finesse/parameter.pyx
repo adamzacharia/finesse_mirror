@@ -89,13 +89,17 @@ class ParameterRef(Symbol):
     def owner(self):
         return self.parameter.component
 
-    def __eq__(self, obj):
+    def __symeq__(self, obj):
         if isinstance(obj, ParameterRef):
             if obj.parameter is self.parameter:
                 return True
         elif isinstance(obj, Parameter):
             if obj is self.parameter:
                 return True
+        else:
+            # Otherwise it's not another parameter ref, I guess we could
+            # also check for numeric equality?
+            return False
 
     def __hash__(self):
         return hash(self.parameter)

@@ -115,6 +115,17 @@ def test_expand():
         assert expand(2 / a - 6 / (3 * a)).collect() == 0
 
 
+def test_expand_mul():
+    from finesse.symbols import expand_mul
+
+    a = finesse.symbols.Variable("a")
+    # Shouldn't do anything to the expression here
+    assert expand_mul(4 * a).args == [4, a]
+    y = expand_mul(4 * a + a)
+    assert y.args[0].args == [4, a]
+    assert y.args[1] == a
+
+
 def test_coefficient_and_term():
     with finesse.symbols.simplification():
         a = finesse.symbols.Variable("a")
@@ -235,6 +246,28 @@ def test_equality_add():
     assert (d.value.collect() - 10).collect() == (10 + b + a + c)
 
 
+def test_constant():
+    y = Constant(1) + Constant(4)
+    assert y == 5
+    # should retain operator without simplification
+    assert y.op == operator.add
+
+    y = Constant(1) * Constant(4)
+    assert y == 4
+    assert y.op == operator.mul
+
+    with finesse.symbols.simplification():
+        # Results should be the same but more simplification
+        # should happen, end up with a reduced constant
+        y = Constant(1) + Constant(4)
+        assert y == 5
+        assert type(y) == Constant
+
+        y = Constant(1) * Constant(4)
+        assert y == 4
+        assert type(y) == Constant
+
+
 def test_named_constant_collect():
     pi = finesse.symbols.CONSTANTS["pi"]
     y = pi + pi
@@ -258,3 +291,21 @@ def test_nary_keep_named_constants_pow():
     pi = finesse.symbols.CONSTANTS["pi"]
     y = pi * 2 * pi
     assert y.to_nary_add_mul() == 2 * pi**2
+
+
+def test_param_ref_equality():
+    # issue 514
+    model = finesse.script.parse("var test 1e-3")
+    assert (model.test.value.ref == model.test.value.ref) is True
+    assert (-model.test.value.ref == model.test.value.ref) is False
+    assert (model.test.value.ref == -model.test.value.ref) is False
+    assert (model.test.value.ref == -(-model.test.value.ref)) is True
+    assert (-(-model.test.value.ref) == model.test.value.ref) is True
+
+
+def test_function_arg_expand_collect():
+    with finesse.symbols.simplification():
+        a = finesse.symbols.Variable("a")
+        assert np.cos(a + a).collect().args == [2 * a]
+        assert np.cos(2 * (a + a)).collect().args == [4 * a]
+        assert np.cos(2 * (a + a) - 4 * a).expand().collect() == 1
