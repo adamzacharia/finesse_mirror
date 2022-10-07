@@ -1,6 +1,6 @@
 .. include:: /defs.hrst
 
-.. _syntax:
+.. _symbolics:
 
 =========
 Symbolics
