@@ -680,6 +680,23 @@ class Symbol(abc.ABC):
     def imag(self):
         return FUNCTIONS["imag"](self)
 
+    def __eq__(self, obj):
+        """Inheriting classes should implement __symeq__ and do any symbol specific
+        equality checks there.
+
+        This top level handles initial n-arg conversion before symbolic comparison.
+        """
+        # Need to convert any symbolic expressions (Functions)
+        # to nary form for equality checks
+        if isinstance(obj, Function) and not obj._is_narg_expression_tree:
+            obj = obj.to_nary_add_mul()
+        if isinstance(self, Function) and not self._is_narg_expression_tree:
+            self = self.to_nary_add_mul()
+        return self.__symeq__(obj)
+
+    def __symeq__(self, obj):
+        return id(self) == id(obj)
+
     def __float__(self):
         v = self.eval()
         if np.isscalar(v):
@@ -848,7 +865,8 @@ class Symbol(abc.ABC):
 
     def to_nary_add_mul(self):
         """Converts a symbolic expression to use n-ary forms of operator_add and
-        operator_mul operators, rather than the binaryary operator.add and operator.mul.
+        operator_mul operators, rather than the binary-ary operator.add and
+        operator.mul.
 
         Returns
         -------
@@ -856,9 +874,9 @@ class Symbol(abc.ABC):
         """
         if hasattr(self, "op"):
             with simplification(allow_flagged=True):
-                # calling to_binary_add_mul here as it's basically the same but
+                # calling to_nary_add_mul here as it's basically the same but
                 # just won't keep opening a new context manager each time
-                return self.op(*(_.to_binary_add_mul() for _ in self.args))
+                return self.op(*(_.to_nary_add_mul() for _ in self.args))
         else:
             return self
 
@@ -898,7 +916,7 @@ class Constant(Symbol):
     def __repr__(self):
         return str(self.__name or self.__value)
 
-    def __eq__(self, obj):
+    def __symeq__(self, obj):
         if isinstance(obj, Constant):
             return obj.value == self.value
         else:
@@ -989,6 +1007,9 @@ class Variable(Symbol):
             raise ValueError("Name must be provided")
         self.__name = str(name)
 
+    def __hash__(self):
+        return hash((Variable, self.name))
+
     @property
     def name(self):
         return self.__name
@@ -1037,15 +1058,6 @@ class Function(Symbol):
         import numpy as np
         angle = lambda x: finesse.symbols.Function("angle", np.angle, x)
         print(f"{angle(1+1j)} = {angle(1+1j).eval()}")
-
-    The equality operator is overridden to provide a very basic
-    symbolic equality test. It only tests whether two symbolic
-    statements are *exactly* the same, e.g.:
-
-        >>> y+x == y+x # True
-        >>> y+x == x+y # False
-
-    This could be fixed by making operators more
 
     Parameters
     ----------
@@ -1122,14 +1134,8 @@ class Function(Symbol):
 
         return False
 
-    def __eq__(self, obj):
+    def __symeq__(self, obj):
         if isinstance(obj, Function):
-            # Can only compare equality between nary trees
-            if not self._is_narg_expression_tree:
-                self = self.to_nary_add_mul()
-            if not obj._is_narg_expression_tree:
-                obj = obj.to_nary_add_mul()
-
             if self.op == obj.op:
                 return all([a == b for a, b in zip(self.args, obj.args)])
             else:
@@ -1138,7 +1144,7 @@ class Function(Symbol):
             return False
 
     def __hash__(self):
-        return hash((self.op, *(hash(_) for _ in self.args)))
+        return hash((Function, self.op, *(hash(_) for _ in self.args)))
 
 
 class LazySymbol(Symbol):
@@ -1200,6 +1206,9 @@ def collect(y):
                 for k, v in args.items():
                     out += k * v
                 return out
+            elif len(y.args) > 0:
+                # y is some other operator, which may have args that need collecting
+                return y.op(*(collect(_) for _ in y.args))
             else:
                 return y
     else:
@@ -1230,27 +1239,30 @@ def coefficient_and_term(y):
 
 
 def expand_mul(y):
-    if not hasattr(y, "op"):
-        return y
-    elif not y._is_narg_expression_tree:
-        y = y.to_nary_add_mul()  # simplification happens on nary trees
+    with simplification(allow_flagged=True):
+        if not hasattr(y, "op"):
+            return y
+        elif not y._is_narg_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
 
-    if y.op is operator_mul:
-        terms = np.array([1], dtype="O")
-        for x in y.args:
-            try:
-                if x.op is operator_add:
-                    terms = np.outer(terms, x.args)
-                else:
+        if y.op is operator_mul:
+            terms = np.array([1], dtype="O")
+            for x in y.args:
+                try:
+                    if x.op is operator_add:
+                        terms = np.outer(terms, x.args)
+                    else:
+                        terms *= x
+                except AttributeError:
                     terms *= x
-            except AttributeError:
-                terms *= x
-        res = np.sum(terms)
-        return res
-    elif y.op is operator_add:
-        return sum(expand_mul(_) for _ in y.args)
-    else:
-        return y
+
+            res = np.sum(terms)
+
+            return res
+        elif y.op is operator_add:
+            return sum(expand_mul(_) for _ in y.args)
+        else:
+            return y
 
 
 def is_integer(n):
@@ -1270,94 +1282,100 @@ def is_integer(n):
 
 
 def expand_pow(y):
-    if not hasattr(y, "op"):
-        return y
-    elif not y._is_narg_expression_tree:
-        y = y.to_nary_add_mul()  # simplification happens on nary trees
+    with simplification(allow_flagged=True):
+        if not hasattr(y, "op"):
+            return y
+        elif not y._is_narg_expression_tree:
+            y = y.to_nary_add_mul()  # simplification happens on nary trees
 
-    if y.op is operator.pow:
-        z = 1
-        exp = y.args[1]
-        base = y.args[0]
+        if y.op is operator.pow:
+            z = 1
+            exp = y.args[1]
+            base = y.args[0]
 
-        try:
-            if base.op is operator_mul:
-                for _ in base.args:
-                    z *= _**exp
-                return z
-            elif base.op is operator_add:
-                if type(exp) is Constant and is_integer(exp.value):
-                    n = int(exp.value)
-                    if n == 0:
-                        return 1
-                    terms = np.array([1], dtype="O")
-                    for i in range(abs(n)):
-                        terms = np.outer(terms, base.args)
-                    if n > 0:
-                        return terms.sum().collect()
+            try:
+                if base.op is operator_mul:
+                    for _ in base.args:
+                        z *= _**exp
+                    return z
+                elif base.op is operator_add:
+                    if type(exp) is Constant and is_integer(exp.value):
+                        n = int(exp.value)
+                        if n == 0:
+                            return 1
+                        terms = np.array([1], dtype="O")
+                        for i in range(abs(n)):
+                            terms = np.outer(terms, base.args)
+                        if n > 0:
+                            return terms.sum().collect()
+                        else:
+                            return (terms.sum().collect()) ** -1
                     else:
-                        return (terms.sum().collect()) ** -1
+                        return y
                 else:
                     return y
-            else:
+            except AttributeError:
                 return y
-        except AttributeError:
+        elif y.op is operator_add:
+            return sum(expand_pow(_) for _ in y.args)
+        elif y.op is operator_mul:
+            return np.prod(tuple(expand_pow(_) for _ in y.args))
+        else:
             return y
-    elif y.op is operator_add:
-        return sum(expand_pow(_) for _ in y.args)
-    elif y.op is operator_mul:
-        return np.prod(tuple(expand_pow(_) for _ in y.args))
-    else:
-        return y
 
 
 def expand(y):
-    if not isinstance(y, Function):
-        return y  # Nothing to expand
-    else:
-        if not y._is_narg_expression_tree:
-            y = y.to_nary_add_mul()  # simplification happens on nary trees
-            if not isinstance(y, Function):
-                return y  # Nothing to expand
-        if y.op is operator_mul:
-            # Run through and expand any pows before the
-            # full mul expansion
-            y = Function(y.name, y.op, *[expand_pow(_) for _ in y.args])
-            y = expand_mul(y)
-            # Nothing left to expand as no add operator
-            if y.op is operator_mul:
-                return y
-        elif y.op is operator.pow:
-            y = expand_pow(y)
-            # Nothing left to expand as no add operator
-            if y.op is operator.pow:
-                return y
-
-        if y.op is not operator_add:
-            return y
+    with simplification(allow_flagged=True):
+        if not isinstance(y, Function):
+            return y  # Nothing to expand
         else:
-            # We have a summation of terms from the initial expansion
-            # so expand each term
-            out = []
-            for x in y.args:
-                try:
-                    if x.op is operator_mul:
-                        x = Function(x.name, x.op, *[expand_pow(_) for _ in x.args])
-                        z = expand_mul(x)
-                    elif x.op is operator.pow:
-                        z = expand_pow(x)
-                    else:
-                        z = x
+            if not y._is_narg_expression_tree:
+                y = y.to_nary_add_mul()  # simplification happens on nary trees
+                if not isinstance(y, Function):
+                    return y  # Nothing to expand
+            if y.op is operator_mul:
+                # Run through and expand any pows before the
+                # full mul expansion
+                y = Function(y.name, y.op, *[expand_pow(_) for _ in y.args])
+                y = expand_mul(y)
+                # Nothing left to expand as no add operator
+                if y.op is operator_mul:
+                    return y
+            elif y.op is operator.pow:
+                y = expand_pow(y)
+                # Nothing left to expand as no add operator
+                if y.op is operator.pow:
+                    return y
 
-                    if hasattr(z, "op") and z.op is operator_add:
-                        out.extend(z.args)
-                    else:
-                        out.append(z)
-                except AttributeError:
-                    out.append(x)
-
-            z = Function(y.name, y.op, *out)
-            if y == z:
-                return z
+            if y.op is not operator_add:
+                # some other type of operator expand it's args
+                if len(y.args) > 0:
+                    return y.op(*(expand(_) for _ in y.args))
+                else:
+                    return y
             else:
-                return expand(z)
+                # We have a summation of terms from the initial expansion
+                # so expand each term
+                out = []
+                for x in y.args:
+                    try:
+                        if x.op is operator_mul:
+                            x = Function(x.name, x.op, *[expand_pow(_) for _ in x.args])
+                            z = expand_mul(x)
+                        elif x.op is operator.pow:
+                            z = expand_pow(x)
+                        else:
+                            z = x
+
+                        if hasattr(z, "op") and z.op is operator_add:
+                            out.extend(z.args)
+                        else:
+                            out.append(z)
+                    except AttributeError:
+                        out.append(x)
+
+                z = Function(y.name, y.op, *out)
+                if y == z:
+                    return z
+                else:
+                    return expand(z)
