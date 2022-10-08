@@ -643,19 +643,6 @@ class KatCompiler:
         assert len(arguments) == 2
         lhs, rhs = arguments
         value = operator(lhs, rhs)
-
-        # Eagerly evaluate the expression if its arguments don't depend on anything
-        # else.
-        if self.graph.is_independent(node):
-            try:
-                value = value.eval()
-            except AttributeError:
-                pass  # Ignore if no eval method present
-            LOGGER.debug(
-                f"eagerly evaluated dependencyless expression '{node}' to a "
-                f"{type(value)}"
-            )
-
         return value
 
     @_do_build.register(KatNodeType.GROUPED_EXPRESSION)
@@ -709,23 +696,9 @@ class KatCompiler:
                 # name.
                 args = list(e.args)
                 args[0] = re.sub(
-                    r"(\<lambda\>(\d+)?|\w+)\(\)",
-                    f"'{function_name}'",
-                    args[0],
+                    r"(\<lambda\>(\d+)?|\w+)\(\)", repr(function_name), args[0]
                 )
                 raise TypeError(*args)
-
-            # Eagerly evaluate the function if its arguments don't depend on
-            # anything else.
-            if self.graph.is_independent(node):
-                try:
-                    value = value.eval()
-                except AttributeError:
-                    pass  # Ignore if no eval method present
-                LOGGER.debug(
-                    f"eagerly evaluated dependencyless function '{node}' to a "
-                    f"{type(value)}"
-                )
         else:
             # A directive function.
             adapter = self._function_adapter(data["token"].value)
