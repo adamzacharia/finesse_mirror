@@ -1,13 +1,12 @@
 """Kat compiler expression unit tests."""
-import numpy as np
 import pytest
 from hypothesis import given, settings, note, assume
 from finesse.script import parse
 from testutils.text import dedent_multiline
 from testutils.data import (
-    EAGER_EXPRESSIONS,
-    EAGER_EXPRESSIONS_COMPLEX as _EAGER_EXPRESSIONS_COMPLEX,
-    LAZY_EXPRESSIONS,
+    INDEPENDENT_EXPRESSIONS,
+    INDEPENDENT_EXPRESSIONS_COMPLEX as _INDEPENDENT_EXPRESSIONS_COMPLEX,
+    DEPENDENT_EXPRESSIONS,
 )
 from testutils.fuzzing import DEADLINE, recursive_expressions
 
@@ -31,35 +30,35 @@ ALLOWED_EXPRESSION_ERRORS = [
 
 # Only use positive complex numbers for parser tests because the parameter used in the tests (a q
 # parameter) doesn't allow negative numbers.
-EAGER_EXPRESSIONS_COMPLEX = (
-    (script, expected)
-    for script, expected in _EAGER_EXPRESSIONS_COMPLEX
-    if expected.imag > 0 and expected.imag != float("inf")
+INDEPENDENT_EXPRESSIONS_COMPLEX = (
+    (script, expected, _)
+    for script, expected, _ in _INDEPENDENT_EXPRESSIONS_COMPLEX
+    if expected.imag.eval() > 0 and expected.imag != float("inf")
 )
 
 
-@pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS)
-def test_expressions_eager(expression, expected):
-    """Expressions that should be eagerly evaluated."""
+@pytest.mark.parametrize("expression,expected,_", INDEPENDENT_EXPRESSIONS)
+def test_independent_expressions(expression, expected, _):
+    """Expressions that evaluate to numbers."""
     model = parse(f"var myvar {expression}")
-    assert np.allclose(model.myvar.value.value, expected)
+    assert model.myvar.value.value == expected
 
 
-@pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
-def test_expressions_eager_complex(expression, expected):
-    """Complex expressions that should be eagerly evaluated."""
+@pytest.mark.parametrize("expression,expected,_", INDEPENDENT_EXPRESSIONS_COMPLEX)
+def test_independent_expressions_complex(expression, expected, _):
+    """Complex expressions that evaluate to complex numbers."""
     model = parse(
         f"""
         laser l1
         gauss mygauss l1.p1.o q={expression}
         """
     )
-    assert np.allclose(model.mygauss.qx.q, expected) or model.mygauss.qx.q == expected
+    assert model.mygauss.qx.q == expected
 
 
-@pytest.mark.parametrize("expression,expected", LAZY_EXPRESSIONS)
-def test_expressions_lazy(expression, expected):
-    """Expressions that should be lazily evaluated."""
+@pytest.mark.parametrize("expression,expected", DEPENDENT_EXPRESSIONS)
+def test_dependent_expressions(expression, expected):
+    """Expressions that evaluate to expressions still containing symbols."""
     model = parse(f"var myvar {expression}")
     assert model.myvar.value.value == expected
 

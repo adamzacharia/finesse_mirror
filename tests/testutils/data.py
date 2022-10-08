@@ -79,155 +79,61 @@ INTEGERS = (
     ("1_0_0_0_0_0_0", "1000000", 1000000),
 )
 
-# Unary literals are eagerly evaluated.
 UNARY_INTEGERS = (
-    ("+0", +0),
-    ("-0", +0),
-    ("+15", +15),
-    ("-15", -15),
-    ("+50505", +50505),
-    ("-50505", -50505),
+    ("+0", _POS(0), 0),
+    ("-0", _NEG(0), 0),
+    ("+15", _POS(15), 15),
+    ("-15", _NEG(15), -15),
+    ("+50505", _POS(50505), 50505),
+    ("-50505", _NEG(50505), -50505),
 )
 UNARY_FLOATS = (
-    ("+0.", +0.0),
-    ("-0.", -0.0),
-    ("+0.0", +0.0),
-    ("-0.0", -0.0),
-    ("+50505.0112", +50505.0112),
-    ("-50505.0112", -50505.0112),
-    # Scientific.
-    ("+0.e7", +0e7),
-    ("+0.0e7", +0e7),
-    ("-0.e7", -0e7),
-    ("-0.0e7", -0e7),
-    ("+1.23e7", +1.23e7),
-    ("+1.23e+7", +1.23e7),
-    ("+1.23e-7", +1.23e-7),
-    ("-1.23e7", -1.23e7),
-    ("-1.23e+7", -1.23e7),
-    ("-1.23e-7", -1.23e-7),
+    ("+0.", _POS(0.0), 0.0),
+    ("-0.", _NEG(0.0), 0.0),
+    ("+0.0", _POS(0.0), 0.0),
+    ("-0.0", _NEG(0.0), 0.0),
+    ("+50505.0112", _POS(50505.0112), 50505.0112),
+    ("-50505.0112", _NEG(50505.0112), -50505.0112),
+    # # Scientific.
+    ("+0.e7", _POS(0.0e7), +0e7),
+    ("+0.0e7", _POS(0.0e7), +0e7),
+    ("-0.e7", _NEG(0.0e7), -0e7),
+    ("-0.0e7", _NEG(0.0e7), -0e7),
+    ("+1.23e7", _POS(1.23e7), +1.23e7),
+    ("+1.23e+7", _POS(1.23e7), +1.23e7),
+    ("+1.23e-7", _POS(1.23e-7), +1.23e-7),
+    ("-1.23e7", _NEG(1.23e7), -1.23e7),
+    ("-1.23e+7", _NEG(1.23e7), -1.23e7),
+    ("-1.23e-7", _NEG(1.23e-7), -1.23e-7),
     # Infinities.
-    ("+inf", float("+inf")),
-    ("-inf", float("-inf")),
+    ("+inf", _POS(float("inf")), float("+inf")),
+    ("-inf", _NEG(float("inf")), float("-inf")),
 )
 UNARY_IMAGINARIES = (
-    ("+0j", +0j),
-    ("+0.j", +0j),
-    ("+0.0j", +0j),
-    ("-0j", -0j),
-    ("-0.j", -0j),
-    ("-0.0j", -0j),
-    ("+1.32j", +1.32j),
-    ("-1.32j", -1.32j),
+    ("+0j", _POS(0j), +0j),
+    ("+0.j", _POS(0.0j), +0j),
+    ("+0.0j", _POS(0.0j), +0j),
+    ("-0j", _NEG(0j), -0j),
+    ("-0.j", _NEG(0.0j), -0.0j),
+    ("-0.0j", _NEG(0.0j), -0.0j),
+    ("+1.32j", _POS(1.32j), +1.32j),
+    ("-1.32j", _NEG(1.32j), -1.32j),
     # Scientific.
-    ("+0e7j", +0e7j),
-    ("+0.e7j", +0e7j),
-    ("+0.0e7j", +0e7j),
-    ("-0e7j", -0e7j),
-    ("-0.e7j", -0e7j),
-    ("-0.0e7j", -0e7j),
-    ("+1.23e7j", +1.23e7j),
-    ("+1.23e+7j", +1.23e7j),
-    ("+1.23e-7j", +1.23e-7j),
-    ("-1.23e7j", -1.23e7j),
-    ("-1.23e+7j", -1.23e7j),
-    ("-1.23e-7j", -1.23e-7j),
+    ("+0e7j", _POS(0e7j), +0e7j),
+    ("+0.e7j", _POS(0.0e7j), +0e7j),
+    ("+0.0e7j", _POS(0.0e7j), +0e7j),
+    ("-0e7j", _NEG(0e7j), -0e7j),
+    ("-0.e7j", _NEG(0.0e7j), -0e7j),
+    ("-0.0e7j", _NEG(0.0e7j), -0e7j),
+    ("+1.23e7j", _POS(1.23e7j), +1.23e7j),
+    ("+1.23e+7j", _POS(1.23e7j), +1.23e7j),
+    ("+1.23e-7j", _POS(1.23e-7j), +1.23e-7j),
+    ("-1.23e7j", _NEG(1.23e7j), -1.23e7j),
+    ("-1.23e+7j", _NEG(1.23e7j), -1.23e7j),
+    ("-1.23e-7j", _NEG(1.23e-7j), -1.23e-7j),
     # Infinities.
-    ("+infj", complex("+infj")),
-    ("-infj", complex("-infj")),
-)
-UNARY_COMPLEX = (
-    ("+0+0j", +0 + 0j),
-    ("+0-0j", +0 - 0j),
-    ("+0+1.23j", +0 + 1.23j),
-    ("+0-1.23j", +0 - 1.23j),
-    ("+0.+0j", +0.0 + 0j),
-    ("+0.-0j", +0.0 - 0j),
-    ("+0.+1.23j", +0.0 + 1.23j),
-    ("+0.-1.23j", +0.0 - 1.23j),
-    ("+0.0+0j", +0.0 + 0j),
-    ("+0.0-0j", +0.0 - 0j),
-    ("+0.0+1.23j", +0.0 + 1.23j),
-    ("+0.0-1.23j", +0.0 - 1.23j),
-    ("-0+0j", -0 + 0j),
-    ("-0-0j", -0 - 0j),
-    ("-0+1.23j", -0 + 1.23j),
-    ("-0-1.23j", -0 - 1.23j),
-    ("-0.+0j", -0.0 + 0j),
-    ("-0.-0j", -0.0 - 0j),
-    ("-0.+1.23j", -0.0 + 1.23j),
-    ("-0.-1.23j", -0.0 - 1.23j),
-    ("-0.0+0j", -0.0 + 0j),
-    ("-0.0-0j", -0.0 - 0j),
-    ("-0.0+1.23j", -0.0 + 1.23j),
-    ("-0.0-1.23j", -0.0 - 1.23j),
-    ("+1.23+10j", +1.23 + 10j),
-    ("+1.23-10j", +1.23 - 10j),
-    ("+1.23+1.23j", +1.23 + 1.23j),
-    ("+1.23-1.23j", +1.23 - 1.23j),
-    ("-1.23+10j", -1.23 + 10j),
-    ("-1.23-10j", -1.23 - 10j),
-    ("-1.23+1.23j", -1.23 + 1.23j),
-    ("-1.23-1.23j", -1.23 - 1.23j),
-    # Scientific.
-    ("+1.23e7+10j", +1.23e7 + 10j),
-    ("+1.23e+7+10j", +1.23e7 + 10j),
-    ("+1.23e-7+10j", +1.23e-7 + 10j),
-    ("+1.23e7-10j", +1.23e7 - 10j),
-    ("+1.23e+7-10j", +1.23e7 - 10j),
-    ("+1.23e-7-10j", +1.23e-7 - 10j),
-    ("+1.23e7+1.23j", +1.23e7 + 1.23j),
-    ("+1.23e+7+1.23j", +1.23e7 + 1.23j),
-    ("+1.23e-7+1.23j", +1.23e-7 + 1.23j),
-    ("+1.23e7-1.23j", +1.23e7 - 1.23j),
-    ("+1.23e+7-1.23j", +1.23e7 - 1.23j),
-    ("+1.23e-7-1.23j", +1.23e-7 - 1.23j),
-    ("-1.23e7+10j", -1.23e7 + 10j),
-    ("-1.23e+7+10j", -1.23e7 + 10j),
-    ("-1.23e-7+10j", -1.23e-7 + 10j),
-    ("-1.23e7-10j", -1.23e7 - 10j),
-    ("-1.23e+7-10j", -1.23e7 - 10j),
-    ("-1.23e-7-10j", -1.23e-7 - 10j),
-    ("-1.23e7+1.23j", -1.23e7 + 1.23j),
-    ("-1.23e+7+1.23j", -1.23e7 + 1.23j),
-    ("-1.23e-7+1.23j", -1.23e-7 + 1.23j),
-    ("-1.23e7-1.23j", -1.23e7 - 1.23j),
-    ("-1.23e+7-1.23j", -1.23e7 - 1.23j),
-    ("-1.23e-7-1.23j", -1.23e-7 - 1.23j),
-    # Infinities.
-    ("+1.23+infj", +1.23 + complex("infj")),
-    ("+1.23-infj", -1.23 - complex("infj")),
-    ("-1.23+infj", -1.23 + complex("infj")),
-    ("-1.23-infj", -1.23 - complex("infj")),
-    ("+inf+infj", float("+inf") + complex("infj")),
-    ("+inf-infj", float("+inf") - complex("infj")),
-    ("-inf+infj", float("-inf") + complex("infj")),
-    ("-inf-infj", float("-inf") - complex("infj")),
-    # Infinities with scientific.
-    ("+1.23e7+infj", +1.23e7 + complex("infj")),
-    ("+1.23e7-infj", +1.23e7 - complex("infj")),
-    ("+1.23e+7+infj", +1.23e7 + complex("infj")),
-    ("+1.23e+7-infj", +1.23e7 + complex("infj")),
-    ("+1.23e-7+infj", +1.23e-7 + complex("infj")),
-    ("+1.23e-7-infj", +1.23e-7 - complex("infj")),
-    ("-1.23e7+infj", -1.23e7 + complex("infj")),
-    ("-1.23e7-infj", -1.23e7 - complex("infj")),
-    ("-1.23e+7+infj", -1.23e7 + complex("infj")),
-    ("-1.23e+7-infj", -1.23e7 - complex("infj")),
-    ("-1.23e-7+infj", -1.23e-7 + complex("infj")),
-    ("-1.23e-7-infj", -1.23e-7 - complex("infj")),
-    ("+inf+1.23e7j", float("+inf") + 1.23e7j),
-    ("+inf-1.23e7j", float("+inf") - 1.23e7j),
-    ("+inf+1.23e+7j", float("+inf") + 1.23e7j),
-    ("+inf-1.23e+7j", float("+inf") - 1.23e7j),
-    ("+inf+1.23e-7j", float("+inf") + 1.23e-7j),
-    ("+inf-1.23e-7j", float("+inf") - 1.23e-7j),
-    ("-inf+1.23e7j", float("-inf") + 1.23e7j),
-    ("-inf-1.23e7j", float("-inf") - 1.23e7j),
-    ("-inf+1.23e+7j", float("-inf") + 1.23e7j),
-    ("-inf-1.23e+7j", float("-inf") - 1.23e7j),
-    ("-inf+1.23e-7j", float("-inf") + 1.23e-7j),
-    ("-inf-1.23e-7j", float("-inf") - 1.23e-7j),
+    ("+infj", _POS(complex("infj")), complex("+infj")),
+    ("-infj", _NEG(complex("infj")), complex("-infj")),
 )
 
 # No signs allowed!
@@ -333,98 +239,213 @@ ARRAYS_WHITESPACE = (
 ARRAYS = (*ARRAYS_STD, *ARRAYS_WHITESPACE)
 
 NUMBER_EXPRESSIONS = (
-    ("2+3", 2 + 3),
-    ("2-3", 2 - 3),
-    ("2*3", 2 * 3),
-    ("2/3", 2 / 3),
-    ("2//3", 2 // 3),
-    ("2**3", 2 ** 3),
-    ("2+3*4", 2 + 3 * 4),
-    ("3*4+2", 3 * 4 + 2),
-    ("3+5**2", 3 + 5 ** 2),
-    ("3*5**2", 3 * 5 ** 2),
-    ("sqrt(1+3)+5", (_SQRT(1 + 3) + 5).eval()),
-    ("4**3**2", 4 ** 3 ** 2),
-    ("10/5/2", 10 / 5 / 2),
+    ("2+3", _ADD(2, 3), 2 + 3),
+    ("2-3", _SUB(2, 3), 2 - 3),
+    ("2*3", _MUL(2, 3), 2 * 3),
+    ("2/3", _DIV(2, 3), 2 / 3),
+    ("2//3", _FLOORDIV(2, 3), 2 // 3),
+    ("2**3", _POW(2, 3), 2**3),
+    ("2+3*4", _ADD(2, _MUL(3, 4)), 2 + 3 * 4),
+    ("3*4+2", _ADD(_MUL(3, 4), 2), 3 * 4 + 2),
+    ("3+5**2", _ADD(3, _POW(5, 2)), 3 + 5**2),
+    ("3*5**2", _MUL(3, _POW(5, 2)), 3 * 5**2),
+    ("sqrt(1+3)+5", (_SQRT(1 + 3) + 5), (_SQRT(1 + 3) + 5).eval()),
+    ("4**3**2", _POW(4, _POW(3, 2)), 4**3**2),
+    ("10/5/2", _DIV(_DIV(10, 5), 2), 10 / 5 / 2),
 )
 
 COMPLEX_NUMBER_EXPRESSIONS = (
-    ("0+0j", 0 + 0j),
-    ("0-0j", 0 - 0j),
-    ("0+1.23j", 0 + 1.23j),
-    ("0-1.23j", 0 - 1.23j),
-    ("0.+0j", 0.0 + 0j),
-    ("0.-0j", 0.0 - 0j),
-    ("0.+1.23j", 0.0 + 1.23j),
-    ("0.-1.23j", 0.0 - 1.23j),
-    ("0.0+0j", 0.0 + 0j),
-    ("0.0-0j", 0.0 - 0j),
-    ("0.0+1.23j", 0.0 + 1.23j),
-    ("0.0-1.23j", 0.0 - 1.23j),
-    ("1.23+10j", 1.23 + 10j),
-    ("1.23-10j", 1.23 - 10j),
-    ("1.23+1.23j", 1.23 + 1.23j),
-    ("1.23-1.23j", 1.23 - 1.23j),
+    ("+0+0j", _ADD(_POS(0), 0j), +0 + 0j),
+    ("+0-0j", _SUB(_POS(0), 0j), +0 - 0j),
+    ("+0+1.23j", _ADD(_POS(0), 1.23j), +0 + 1.23j),
+    ("+0-1.23j", _SUB(_POS(0), 1.23j), +0 - 1.23j),
+    ("+0.+0j", _ADD(_POS(0.0), 0j), +0.0 + 0j),
+    ("+0.-0j", _SUB(_POS(0.0), 0j), +0.0 - 0j),
+    ("+0.+1.23j", _ADD(_POS(0.0), 1.23j), +0.0 + 1.23j),
+    ("+0.-1.23j", _SUB(_POS(0.0), 1.23j), +0.0 - 1.23j),
+    ("+0.0+0j", _ADD(_POS(0.0), 0j), +0.0 + 0j),
+    ("+0.0-0j", _SUB(_POS(0.0), 0j), +0.0 - 0j),
+    ("+0.0+1.23j", _ADD(_POS(0.0), 1.23j), +0.0 + 1.23j),
+    ("+0.0-1.23j", _SUB(_POS(0.0), 1.23j), +0.0 - 1.23j),
+    ("-0+0j", _ADD(_NEG(0), 0j), -0 + 0j),
+    ("-0-0j", _SUB(_NEG(0), 0j), -0 - 0j),
+    ("-0+1.23j", _ADD(_NEG(0), 1.23j), -0 + 1.23j),
+    ("-0-1.23j", _SUB(_NEG(0), 1.23j), -0 - 1.23j),
+    ("-0.+0j", _ADD(_NEG(0.0), 0j), -0.0 + 0j),
+    ("-0.-0j", _SUB(_NEG(0.0), 0j), -0.0 - 0j),
+    ("-0.+1.23j", _ADD(_NEG(-0.0), 1.23j), -0.0 + 1.23j),
+    ("-0.-1.23j", _SUB(_NEG(0.0), 1.23j), -0.0 - 1.23j),
+    ("-0.0+0j", _ADD(_NEG(0.0), 0j), -0.0 + 0j),
+    ("-0.0-0j", _SUB(_NEG(0.0), 0j), -0.0 - 0j),
+    ("-0.0+1.23j", _ADD(_NEG(0.0), 1.23j), -0.0 + 1.23j),
+    ("-0.0-1.23j", _SUB(_NEG(0.0), 1.23j), -0.0 - 1.23j),
+    ("+1.23+10j", _ADD(_POS(1.23), 10j), +1.23 + 10j),
+    ("+1.23-10j", _SUB(_POS(1.23), 10j), +1.23 - 10j),
+    ("+1.23+1.23j", _ADD(_POS(1.23), 1.23j), +1.23 + 1.23j),
+    ("+1.23-1.23j", _SUB(_POS(1.23), 1.23j), +1.23 - 1.23j),
+    ("-1.23+10j", _ADD(_NEG(1.23), 10j), -1.23 + 10j),
+    ("-1.23-10j", _SUB(_NEG(1.23), 10j), -1.23 - 10j),
+    ("-1.23+1.23j", _ADD(_NEG(1.23), 1.23j), -1.23 + 1.23j),
+    ("-1.23-1.23j", _SUB(_NEG(1.23), 1.23j), -1.23 - 1.23j),
     # Scientific.
-    ("1.23e7+10j", 1.23e7 + 10j),
-    ("1.23e+7+10j", 1.23e7 + 10j),
-    ("1.23e-7+10j", 1.23e-7 + 10j),
-    ("1.23e7-10j", 1.23e7 - 10j),
-    ("1.23e+7-10j", 1.23e7 - 10j),
-    ("1.23e-7-10j", 1.23e-7 - 10j),
-    ("1.23e7+1.23j", 1.23e7 + 1.23j),
-    ("1.23e+7+1.23j", 1.23e7 + 1.23j),
-    ("1.23e-7+1.23j", 1.23e-7 + 1.23j),
-    ("1.23e7-1.23j", 1.23e7 - 1.23j),
-    ("1.23e+7-1.23j", 1.23e7 - 1.23j),
-    ("1.23e-7-1.23j", 1.23e-7 - 1.23j),
+    ("+1.23e7+10j", _ADD(_POS(1.23e7), 10j), +1.23e7 + 10j),
+    ("+1.23e+7+10j", _ADD(_POS(1.23e7), 10j), +1.23e7 + 10j),
+    ("+1.23e-7+10j", _ADD(_POS(1.23e-7), 10j), +1.23e-7 + 10j),
+    ("+1.23e7-10j", _SUB(_POS(1.23e7), 10j), +1.23e7 - 10j),
+    ("+1.23e+7-10j", _SUB(_POS(1.23e7), 10j), +1.23e7 - 10j),
+    ("+1.23e-7-10j", _SUB(_POS(1.23e-7), 10j), +1.23e-7 - 10j),
+    ("+1.23e7+1.23j", _ADD(_POS(1.23e7), 1.23j), +1.23e7 + 1.23j),
+    ("+1.23e+7+1.23j", _ADD(_POS(1.23e7), 1.23j), +1.23e7 + 1.23j),
+    ("+1.23e-7+1.23j", _ADD(_POS(1.23e-7), 1.23j), +1.23e-7 + 1.23j),
+    ("+1.23e7-1.23j", _SUB(_POS(1.23e7), 1.23j), +1.23e7 - 1.23j),
+    ("+1.23e+7-1.23j", _SUB(_POS(1.23e7), 1.23j), +1.23e7 - 1.23j),
+    ("+1.23e-7-1.23j", _SUB(_POS(1.23e-7), 1.23j), +1.23e-7 - 1.23j),
+    ("-1.23e7+10j", _ADD(_NEG(1.23e7), 10j), -1.23e7 + 10j),
+    ("-1.23e+7+10j", _ADD(_NEG(1.23e7), 10j), -1.23e7 + 10j),
+    ("-1.23e-7+10j", _ADD(_NEG(1.23e-7), 10j), -1.23e-7 + 10j),
+    ("-1.23e7-10j", _SUB(_NEG(1.23e7), 10j), -1.23e7 - 10j),
+    ("-1.23e+7-10j", _SUB(_NEG(1.23e7), 10j), -1.23e7 - 10j),
+    ("-1.23e-7-10j", _SUB(_NEG(1.23e-7), 10j), -1.23e-7 - 10j),
+    ("-1.23e7+1.23j", _ADD(_NEG(1.23e7), 1.23j), -1.23e7 + 1.23j),
+    ("-1.23e+7+1.23j", _ADD(_NEG(1.23e7), 1.23j), -1.23e7 + 1.23j),
+    ("-1.23e-7+1.23j", _ADD(_NEG(1.23e-7), 1.23j), -1.23e-7 + 1.23j),
+    ("-1.23e7-1.23j", _SUB(_NEG(1.23e7), 1.23j), -1.23e7 - 1.23j),
+    ("-1.23e+7-1.23j", _SUB(_NEG(1.23e7), 1.23j), -1.23e7 - 1.23j),
+    ("-1.23e-7-1.23j", _SUB(_NEG(1.23e-7), 1.23j), -1.23e-7 - 1.23j),
     # Infinities.
-    ("1.23+infj", 1.23 + complex("infj")),
-    ("1.23-infj", 1.23 - complex("infj")),
-    ("inf+infj", float("inf") + complex("infj")),
-    ("inf-infj", float("inf") - complex("infj")),
+    ("+1.23+infj", _ADD(_POS(1.23), complex("infj")), +1.23 + complex("infj")),
+    ("+1.23-infj", _SUB(_POS(1.23), complex("infj")), -1.23 - complex("infj")),
+    ("-1.23+infj", _ADD(_NEG(1.23), complex("infj")), -1.23 + complex("infj")),
+    ("-1.23-infj", _SUB(_NEG(1.23), complex("infj")), -1.23 - complex("infj")),
+    (
+        "+inf+infj",
+        _ADD(_POS(float("inf")), complex("infj")),
+        float("+inf") + complex("infj"),
+    ),
+    (
+        "+inf-infj",
+        _SUB(_POS(float("inf")), complex("infj")),
+        float("+inf") - complex("infj"),
+    ),
+    (
+        "-inf+infj",
+        _ADD(_NEG(float("inf")), complex("infj")),
+        float("-inf") + complex("infj"),
+    ),
+    (
+        "-inf-infj",
+        _SUB(_NEG(float("inf")), complex("infj")),
+        float("-inf") - complex("infj"),
+    ),
     # Infinities with scientific.
-    ("1.23e7+infj", 1.23e7 + complex("infj")),
-    ("1.23e7-infj", 1.23e7 - complex("infj")),
-    ("1.23e+7+infj", 1.23e7 + complex("infj")),
-    ("1.23e+7-infj", 1.23e7 - complex("infj")),
-    ("1.23e-7+infj", 1.23e-7 + complex("infj")),
-    ("1.23e-7-infj", 1.23e-7 - complex("infj")),
-    ("inf+1.23e7j", float("inf") + 1.23e7j),
-    ("inf-1.23e7j", float("inf") - 1.23e7j),
-    ("inf+1.23e+7j", float("inf") + 1.23e7j),
-    ("inf-1.23e+7j", float("inf") - 1.23e7j),
-    ("inf+1.23e-7j", float("inf") + 1.23e-7j),
-    ("inf-1.23e-7j", float("inf") - 1.23e-7j),
+    ("+1.23e7+infj", _ADD(_POS(1.23e7), complex("infj")), +1.23e7 + complex("infj")),
+    ("+1.23e7-infj", _SUB(_POS(1.23e7), complex("infj")), +1.23e7 - complex("infj")),
+    ("+1.23e+7+infj", _ADD(_POS(1.23e7), complex("infj")), +1.23e7 + complex("infj")),
+    ("+1.23e+7-infj", _SUB(_POS(1.23e7), complex("infj")), +1.23e7 + complex("infj")),
+    ("+1.23e-7+infj", _ADD(_POS(1.23e-7), complex("infj")), +1.23e-7 + complex("infj")),
+    ("+1.23e-7-infj", _SUB(_POS(1.23e-7), complex("infj")), +1.23e-7 - complex("infj")),
+    ("-1.23e7+infj", _ADD(_NEG(1.23e7), complex("infj")), -1.23e7 + complex("infj")),
+    ("-1.23e7-infj", _SUB(_NEG(1.23e7), complex("infj")), -1.23e7 - complex("infj")),
+    ("-1.23e+7+infj", _ADD(_NEG(1.23e7), complex("infj")), -1.23e7 + complex("infj")),
+    ("-1.23e+7-infj", _SUB(_NEG(1.23e7), complex("infj")), -1.23e7 - complex("infj")),
+    ("-1.23e-7+infj", _ADD(_NEG(1.23e-7), complex("infj")), -1.23e-7 + complex("infj")),
+    ("-1.23e-7-infj", _SUB(_NEG(1.23e-7), complex("infj")), -1.23e-7 - complex("infj")),
+    (
+        "+inf+1.23e7j",
+        _ADD(_POS(float("inf")), complex("1.23e7j")),
+        float("+inf") + 1.23e7j,
+    ),
+    (
+        "+inf-1.23e7j",
+        _SUB(_POS(float("inf")), complex("1.23e7j")),
+        float("+inf") - 1.23e7j,
+    ),
+    (
+        "+inf+1.23e+7j",
+        _ADD(_POS(float("inf")), complex("1.23e+7j")),
+        float("+inf") + 1.23e7j,
+    ),
+    (
+        "+inf-1.23e+7j",
+        _SUB(_POS(float("inf")), complex("1.23e+7j")),
+        float("+inf") - 1.23e7j,
+    ),
+    (
+        "+inf+1.23e-7j",
+        _ADD(_POS(float("inf")), complex("1.23e-7j")),
+        float("+inf") + 1.23e-7j,
+    ),
+    (
+        "+inf-1.23e-7j",
+        _SUB(_POS(float("inf")), complex("1.23e-7j")),
+        float("+inf") - 1.23e-7j,
+    ),
+    (
+        "-inf+1.23e7j",
+        _ADD(_NEG(float("inf")), complex("1.23e7j")),
+        float("-inf") + 1.23e7j,
+    ),
+    (
+        "-inf-1.23e7j",
+        _SUB(_NEG(float("inf")), complex("1.23e7j")),
+        float("-inf") - 1.23e7j,
+    ),
+    (
+        "-inf+1.23e+7j",
+        _ADD(_NEG(float("inf")), complex("1.23e+7j")),
+        float("-inf") + 1.23e7j,
+    ),
+    (
+        "-inf-1.23e+7j",
+        _SUB(_NEG(float("inf")), complex("1.23e+7j")),
+        float("-inf") - 1.23e7j,
+    ),
+    (
+        "-inf+1.23e-7j",
+        _ADD(_NEG(float("inf")), complex("1.23e-7j")),
+        float("-inf") + 1.23e-7j,
+    ),
+    (
+        "-inf-1.23e-7j",
+        _SUB(_NEG(float("inf")), complex("1.23e-7j")),
+        float("-inf") - 1.23e-7j,
+    ),
 )
 
-FUNCTION_EXPRESSIONS_EAGER = (
+INDEPENDENT_FUNCTION_EXPRESSIONS = (
     # Single argument.
-    ("cos(0)", _COS(0).eval()),
-    ("cos(3.141)", _COS(3.141).eval()),
+    ("cos(0)", _COS(0), _COS(0).eval()),
+    ("cos(3.141)", _COS(3.141), _COS(3.141).eval()),
     (
         "cos(1.8446744073709552923592595329252523523e+19)",
+        _COS(1.8446744073709552923592595329252523523e19),
         _COS(1.8446744073709552923592595329252523523e19).eval(),
     ),
     # Multiple arguments.
-    ("arctan2(0, 0)", _ATAN2(0, 0).eval()),
-    ("arctan2(1, 1)", _ATAN2(1, 1).eval()),
+    ("arctan2(0, 0)", _ATAN2(0, 0), _ATAN2(0, 0).eval()),
+    ("arctan2(1, 1)", _ATAN2(1, 1), _ATAN2(1, 1).eval()),
     (
         "arctan2(1.23e-5, 6.43e-7)",
+        _ATAN2(1.23e-5, 6.43e-7),
         _ATAN2(1.23e-5, 6.43e-7).eval(),
     ),
     # Nested functions.
     (
         "(1-cos(2*8.8))/2",
+        ((1 - _COS(2 * 8.8)) / 2),
         ((1 - _COS(2 * 8.8)) / 2).eval(),
     ),
     # Compound expressions.
-    ("3.141*sin(3.141)", (3.141 * _SIN(3.141)).eval()),
-    ("-3.141*tan(3.141)", (-3.141 * _TAN(3.141)).eval()),
-    ("-10*abs(1.82)*pos(3.141)", (-10 * _ABS(1.82) * 3.141).eval()),
+    ("3.141*sin(3.141)", (3.141 * _SIN(3.141)), (3.141 * _SIN(3.141)).eval()),
+    ("-3.141*tan(3.141)", (-3.141 * _TAN(3.141)), (-3.141 * _TAN(3.141)).eval()),
+    (
+        "-10*abs(1.82)*pos(3.141)",
+        (-10 * _ABS(1.82) * 3.141),
+        (-10 * _ABS(1.82) * 3.141).eval(),
+    ),
 )
 
-FUNCTION_EXPRESSIONS_LAZY = (
+DEPENDENT_FUNCTION_EXPRESSIONS = (
     # Single argument.
     ("cos(pi)", _COS(_PI)),
     ("cos(pi/2)", _COS(_PI / 2)),
@@ -440,54 +461,54 @@ FUNCTION_EXPRESSIONS_LAZY = (
     ("arcsin(sin(pi/2))", _ASIN(_SIN(_PI / 2))),
 )
 
-PARENTHESISED_EXPRESSIONS_EAGER = (
-    ("(3*5)**2", (3 * 5) ** 2),
-    ("(2+3)*4", (2 + 3) * 4),
-    ("(4**3)**2", (4 ** 3) ** 2),
-    ("10/(5/2)", 10 / (5 / 2)),
+INDEPENDENT_PARENTHESISED_EXPRESSIONS = (
+    ("(3*5)**2", _POW(_MUL(3, 5), 2), (3 * 5) ** 2),
+    ("(2+3)*4", _MUL(_ADD(2, 3), 4), (2 + 3) * 4),
+    ("(4**3)**2", _POW(_POW(4, 3), 2), (4**3) ** 2),
+    ("10/(5/2)", _DIV(10, _DIV(5, 2)), 10 / (5 / 2)),
     # With whitespace.
-    ("(1 + 1)", (1 + 1)),
-    ("((1 + 1))", ((1 + 1))),
-    ("(((1 + 1)))", (((1 + 1)))),
-    ("(1+ 1)", (1 + 1)),
-    ("(1 +1)", (1 + 1)),
-    ("( 1 + 1)", (1 + 1)),
-    ("(1 + 1 )", (1 + 1)),
-    ("( 1 + 1 )", (1 + 1)),
-    ("(1   +  1 )", (1 + 1)),
-    ("( 1   +  1)", (1 + 1)),
-    ("(  (1 + (2 - 3) ) * 5)", ((1 + (2 - 3)) * 5)),
+    ("(1 + 1)", _ADD(1, 1), (1 + 1)),
+    ("((1 + 1))", _ADD(1, 1), ((1 + 1))),
+    ("(((1 + 1)))", _ADD(1, 1), (((1 + 1)))),
+    ("(1+ 1)", _ADD(1, 1), (1 + 1)),
+    ("(1 +1)", _ADD(1, 1), (1 + 1)),
+    ("( 1 + 1)", _ADD(1, 1), (1 + 1)),
+    ("(1 + 1 )", _ADD(1, 1), (1 + 1)),
+    ("( 1 + 1 )", _ADD(1, 1), (1 + 1)),
+    ("(1   +  1 )", _ADD(1, 1), (1 + 1)),
+    ("( 1   +  1)", _ADD(1, 1), (1 + 1)),
+    ("(  (1 + (2 - 3) ) * 5)", _MUL(_ADD(1, _SUB(2, 3)), 5), ((1 + (2 - 3)) * 5)),
 )
 
-PARENTHESISED_EXPRESSIONS_LAZY = (
-    # The 10//4 branch gets eagerly evaluated, but the rest is left as symbolic because of `pi`.
-    ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5)),
-    # With whitespace.
+DEPENDENT_PARENTHESISED_EXPRESSIONS = (
+    # The 10//4 branch gets eagerly evaluated, but the rest is left as symbolic because
+    # of `pi`.
+    ("(cos(pi)+(10//4)-3)*5", _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5)),
+    # Same as above, but with whitespace.
     (
         "((( cos(  pi ) + (10//4) - 3) ) * 5)",
-        _MUL(_SUB(_ADD(_COS(_PI), 2), 3), 5),
+        _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5),
     ),
 )
 
-# Expressions that are eagerly evaluated by the compiler.
-# Note: we separate out complex/imaginary numbers here; they're not allowed as model element values
-# so we apply a separate test.
-EAGER_EXPRESSIONS = (
+# Expressions that can be evaluated directly to a number.
+# Note: we separate out complex/imaginary numbers here; they're not allowed as model
+# element values so we apply a separate test.
+INDEPENDENT_EXPRESSIONS = (
     UNARY_INTEGERS
     + UNARY_FLOATS
     + NUMBER_EXPRESSIONS
-    + FUNCTION_EXPRESSIONS_EAGER
-    + PARENTHESISED_EXPRESSIONS_EAGER
+    + INDEPENDENT_FUNCTION_EXPRESSIONS
+    + INDEPENDENT_PARENTHESISED_EXPRESSIONS
 )
-EAGER_EXPRESSIONS_COMPLEX = (
-    UNARY_IMAGINARIES + UNARY_COMPLEX + COMPLEX_NUMBER_EXPRESSIONS
-)
+INDEPENDENT_EXPRESSIONS_COMPLEX = UNARY_IMAGINARIES + COMPLEX_NUMBER_EXPRESSIONS
 
-# Expressions that are kept as symbols due to dependencies on other symbols.
-LAZY_EXPRESSIONS = (
+# Expressions that evalulate to expressions containing symbols due to dependencies on
+# other symbols.
+DEPENDENT_EXPRESSIONS = (
     tuple(CONSTANTS.items())
-    + FUNCTION_EXPRESSIONS_LAZY
-    + PARENTHESISED_EXPRESSIONS_LAZY
+    + DEPENDENT_FUNCTION_EXPRESSIONS
+    + DEPENDENT_PARENTHESISED_EXPRESSIONS
 )
 
 # Reflectivity, transmissivity and loss sets (all add up to 1).
