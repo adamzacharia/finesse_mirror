@@ -174,18 +174,18 @@ build/conda-osx/x86_64/py38:
     # only has conda-forge channel).
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
+    - pip install delocate
     - python --version
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
     - mamba install -y gfortran pkg-config
+    - export FINESSE3_DISABLE_OPENMP=1 # see $450
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    # This is disabled for now as packaging up libomp on osx causes errors
-    # see issue #450
-    #- pip install delocate
-    #- delocate-wheel -vv wheelhouse/*.whl
+    - delocate-list wheelhouse/*.whl
+    - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
@@ -205,18 +205,18 @@ build/conda-osx/arm64/py38:
     # only has conda-forge channel).
     - mamba env create -n finesse -f environment.yml
     - conda activate finesse
+    - pip install delocate
     - python --version
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
     - mamba install -y gfortran pkg-config
+    - export FINESSE3_DISABLE_OPENMP=1 # see $450
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    # This is disabled for now as packaging up libomp on osx causes errors
-    # see issue #450
-    #- pip install delocate
-    #- delocate-wheel -vv wheelhouse/*.whl
+    - delocate-list wheelhouse/*.whl
+    - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
