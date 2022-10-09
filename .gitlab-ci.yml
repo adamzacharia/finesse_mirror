@@ -512,4 +512,5 @@ pypi:
     - python -V
     - python -m pip install twine
     - ls wheelhouse
-    - python -m twine upload --repository testpypi -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
+    - python -m twine upload --repository testpypi -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
+    - python -m twine upload --repository testpypi -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macosx*.whl
