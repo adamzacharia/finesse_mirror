@@ -198,7 +198,7 @@ build/conda-osx/x86_64/py38:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.8"
-  
+
 build/conda-osx/arm64/py38:
   <<: *template-build-osx
   needs: []
@@ -208,7 +208,7 @@ build/conda-osx/arm64/py38:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.8"
-    
+
 build/conda-osx/x86_64/py39:
   <<: *template-build-osx
   needs: []
@@ -218,7 +218,7 @@ build/conda-osx/x86_64/py39:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.9"
-  
+
 build/conda-osx/arm64/py39:
   <<: *template-build-osx
   needs: []
@@ -238,7 +238,7 @@ build/conda-osx/x86_64/py310:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.10"
-  
+
 build/conda-osx/arm64/py310:
   <<: *template-build-osx
   needs: []
@@ -294,15 +294,16 @@ test/conda-osx/x86_64/py38:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.8
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
-    - mamba list --name finesse
+    - mamba list --name finesse_test
     - pytest tests
 
 # Test on OSX on ARM64 (M1).
@@ -321,15 +322,16 @@ test/conda-osx/arm64/py38:
     - !reference [".conda:base", before_script]
     # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.8
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
-    - mamba list --name finesse
+    - mamba list --name finesse_test
     - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
