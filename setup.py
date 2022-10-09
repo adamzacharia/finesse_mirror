@@ -261,19 +261,22 @@ def ext_modules():
     # various openmp implementations exist. Generally ok on Linux and windows
     # but OSX clang doesn't support openmp out of the box...
     if SYS_NAME == "Darwin":
-        open_mp_args = {
-            "extra_compile_args": ["-Xpreprocessor", "-fopenmp"]
-        }
-        # Try both the intel and llvm library, apparently exactly the same
-        # apart from one small difference. The osx_openmp_check will update the
-        # open_mp_args with the right library value to use
-        if not osx_openmp_check(open_mp_args, "-liomp5"):
-            if not osx_openmp_check(open_mp_args, "-lomp"):
-                # Empty the openmp compile arugments, this removes the build time
-                # linking to the libomp and allows for OSX to build and run perfectly
-                # fine without any. See issue #450 for some discussions
-                open_mp_args = {}
-                #raise CompileError("OSX OpenMP libraries not found.")
+        if "FINESSE3_DISABLE_OPENMP" in os.environ:
+            open_mp_args = {} # empty so no openmp linked
+        else:
+            open_mp_args = {
+                "extra_compile_args": ["-Xpreprocessor", "-fopenmp"]
+            }
+            # Try both the intel and llvm library, apparently exactly the same
+            # apart from one small difference. The osx_openmp_check will update the
+            # open_mp_args with the right library value to use
+            if not osx_openmp_check(open_mp_args, "-liomp5"):
+                if not osx_openmp_check(open_mp_args, "-lomp"):
+                    # Empty the openmp compile arugments, this removes the build time
+                    # linking to the libomp and allows for OSX to build and run perfectly
+                    # fine without any. See issue #450 for some discussions
+                    open_mp_args = {}
+                    #raise CompileError("OSX OpenMP libraries not found.")
 
         if not is_klu_installed(
             include_paths=conda_include,
