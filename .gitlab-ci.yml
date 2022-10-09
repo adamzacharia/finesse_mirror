@@ -199,7 +199,7 @@ build/conda-osx/x86_64/py38:
   variables:
     PYBIN: 3.8
   
-build/conda-osx/x86_64/py38:
+build/conda-osx/arm64/py38:
   <<: *template-build-osx
   needs: []
   tags:
@@ -219,7 +219,7 @@ build/conda-osx/x86_64/py39:
   variables:
     PYBIN: 3.9
   
-build/conda-osx/x86_64/py39:
+build/conda-osx/arm64/py39:
   <<: *template-build-osx
   needs: []
   tags:
@@ -229,7 +229,7 @@ build/conda-osx/x86_64/py39:
   variables:
     PYBIN: 3.9
 
-build/conda-osx/x86_64/py39:
+build/conda-osx/x86_64/py310:
   <<: *template-build-osx
   needs: []
   tags:
@@ -239,7 +239,7 @@ build/conda-osx/x86_64/py39:
   variables:
     PYBIN: 3.10
   
-build/conda-osx/x86_64/py39:
+build/conda-osx/arm64/py310:
   <<: *template-build-osx
   needs: []
   tags:
