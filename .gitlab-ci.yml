@@ -186,7 +186,7 @@ build/conda-osx/x86_64/py38:
     - export FINESSE3_DISABLE_OPENMP=1 # see $450
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-list wheelhouse/*.whl
+    - delocate-listdeps wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
@@ -218,7 +218,7 @@ build/conda-osx/arm64/py38:
     - export FINESSE3_DISABLE_OPENMP=1 # see $450
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-list wheelhouse/*.whl
+    - delocate-listdeps wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
