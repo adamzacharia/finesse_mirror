@@ -3,20 +3,12 @@
 from finesse.cymath.math cimport ceil, floor
 from finesse.cymath.math cimport nmin
 
+IF FINESSE3_DISABLE_OPENMP == 0:
+    cimport openmp
 
 cpdef int determine_nthreads_even(int pts, int divisor) nogil:
     """Determine the number of threads to use for a routine
     with an outer loop of size `pts`.
-
-    The `divisor` arg defines the nominal number of threads
-    via ``nominal = pts // divisor``. Hence, this argument
-    should correspond to the best-estimate of multi-threaded
-    performance scaling behaviour of the routine to follow.
-
-    The actual value returned will be either unity or an even
-    number (depending on values of `pts` and `divisor`) which
-    is clipped by the maximum number of threads as given by
-    the OpenMP routine ``omp_get_max_threads``.
 
     Parameters
     ----------
@@ -30,14 +22,33 @@ cpdef int determine_nthreads_even(int pts, int divisor) nogil:
     Returns
     -------
     nthreads : int
-        Determined thread count.
-    """
-    # Nominal number of threads as pts // divisor
-    cdef int nominal = int(ceil(pts / float(divisor)))
-    # If nominal is not unity then ensure it's even
-    if nominal != 1:
-        nominal = int(2 * floor(nominal / 2.0))
+        Determined thread count. Or 1 if no openmp support
+        available.
 
-    # Note that if OMP_NUM_THREADS is set then omp_get_max_threads
-    # will return the value defined in that variable
-    return nmin(nominal, openmp.omp_get_max_threads())
+    Notes
+    -----
+    The `divisor` arg defines the nominal number of threads
+    via ``nominal = pts // divisor``. Hence, this argument
+    should correspond to the best-estimate of multi-threaded
+    performance scaling behaviour of the routine to follow.
+
+    The actual value returned will be either unity or an even
+    number (depending on values of `pts` and `divisor`) which
+    is clipped by the maximum number of threads as given by
+    the OpenMP routine ``omp_get_max_threads``.
+
+    If Finesse was compiled without OpenMP support then this
+    always returns 1.
+    """
+    IF FINESSE3_DISABLE_OPENMP == 1:
+        return 1
+    ELSE:
+        # Nominal number of threads as pts // divisor
+        cdef int nominal = int(ceil(pts / float(divisor)))
+        # If nominal is not unity then ensure it's even
+        if nominal != 1:
+            nominal = int(2 * floor(nominal / 2.0))
+
+        # Note that if OMP_NUM_THREADS is set then omp_get_max_threads
+        # will return the value defined in that variable
+        return nmin(nominal, openmp.omp_get_max_threads())

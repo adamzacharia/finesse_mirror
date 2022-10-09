@@ -256,13 +256,17 @@ def osx_openmp_check(open_mp_args, lib):
 def ext_modules():
     conda_include, conda_lib = get_conda_paths()
     cmatrix_args = {"libraries": "klu"}
+    compile_time_env = {"FINESSE3_DISABLE_OPENMP": 0}
 
     # Argument pattern for extensions requiring OpenMP are annoying
     # various openmp implementations exist. Generally ok on Linux and windows
     # but OSX clang doesn't support openmp out of the box...
     if SYS_NAME == "Darwin":
-        if "FINESSE3_DISABLE_OPENMP" in os.environ:
+        FINESSE3_DISABLE_OPENMP = os.environ.get('FINESSE3_DISABLE_OPENMP', 0)
+
+        if FINESSE3_DISABLE_OPENMP == '1':
             open_mp_args = {} # empty so no openmp linked
+            compile_time_env["FINESSE3_DISABLE_OPENMP"] = 1
         else:
             open_mp_args = {
                 "extra_compile_args": ["-Xpreprocessor", "-fopenmp"]
@@ -275,8 +279,9 @@ def ext_modules():
                     # Empty the openmp compile arugments, this removes the build time
                     # linking to the libomp and allows for OSX to build and run perfectly
                     # fine without any. See issue #450 for some discussions
-                    open_mp_args = {}
-                    #raise CompileError("OSX OpenMP libraries not found.")
+                    #open_mp_args = {}
+                    compile_time_env["FINESSE3_DISABLE_OPENMP"] = 1
+                    raise CompileError("OSX OpenMP libraries not found.")
 
         if not is_klu_installed(
             include_paths=conda_include,
@@ -389,6 +394,7 @@ def ext_modules():
         nthreads=NUM_JOBS,
         compiler_directives=compiler_directives,
         gdb_debug=False,
+        compile_time_env=compile_time_env
     )
 
 
