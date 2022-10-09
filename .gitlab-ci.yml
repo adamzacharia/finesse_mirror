@@ -160,20 +160,17 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
-build/conda-osx/x86_64/py38:
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+
+.template/build/osx: &template-build-osx
   stage: build
   extends:
     - .conda:base
-  tags:
-    - macos_x86_64
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
     # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba create -n finesse python=3.8
+    - mamba create -n finesse python=${PYBIN}
     - conda activate finesse
     - mamba env update -f environment.yml
     - mamba install delocate
@@ -192,37 +189,65 @@ build/conda-osx/x86_64/py38:
     paths:
       - wheelhouse
 
-build/conda-osx/arm64/py38:
+build/conda-osx/x86_64/py38:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
-  stage: build
-  extends:
-    - .conda:base
+  variables:
+    PYBIN: 3.8
+  
+build/conda-osx/x86_64/py38:
+  <<: *template-build-osx
+  needs: []
   tags:
     - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba create -n finesse python=3.8
-    - conda activate finesse
-    - mamba env update -f environment.yml
-    - mamba install delocate
-    - python --version
-  script:
-    # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
-    - python ./scripts/osx_fix_so.py
-    # The isolated build wants to compile scipy and others from source
-    - mamba install -y gfortran pkg-config
-    - export FINESSE3_DISABLE_OPENMP=1 # see $450
-    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
-    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    - delocate-listdeps wheelhouse/*.whl
-    - delocate-wheel -vv wheelhouse/*.whl
-  artifacts:
-    paths:
-      - wheelhouse
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: 3.8
+    
+build/conda-osx/x86_64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: 3.9
+  
+build/conda-osx/x86_64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: 3.9
+
+build/conda-osx/x86_64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: 3.10
+  
+build/conda-osx/x86_64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: 3.10
 
 ##############
 # Test stage #
