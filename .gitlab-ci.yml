@@ -197,9 +197,9 @@ build/conda-osx/x86_64/py38:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.8
+    PYBIN: "3.8"
   
-build/conda-osx/x86_64/py38:
+build/conda-osx/arm64/py38:
   <<: *template-build-osx
   needs: []
   tags:
@@ -207,7 +207,7 @@ build/conda-osx/x86_64/py38:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.8
+    PYBIN: "3.8"
     
 build/conda-osx/x86_64/py39:
   <<: *template-build-osx
@@ -217,9 +217,9 @@ build/conda-osx/x86_64/py39:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.9
+    PYBIN: "3.9"
   
-build/conda-osx/x86_64/py39:
+build/conda-osx/arm64/py39:
   <<: *template-build-osx
   needs: []
   tags:
@@ -227,9 +227,9 @@ build/conda-osx/x86_64/py39:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.9
+    PYBIN: "3.9"
 
-build/conda-osx/x86_64/py39:
+build/conda-osx/x86_64/py310:
   <<: *template-build-osx
   needs: []
   tags:
@@ -237,9 +237,9 @@ build/conda-osx/x86_64/py39:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.10
+    PYBIN: "3.10"
   
-build/conda-osx/x86_64/py39:
+build/conda-osx/arm64/py310:
   <<: *template-build-osx
   needs: []
   tags:
@@ -247,7 +247,7 @@ build/conda-osx/x86_64/py39:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: 3.10
+    PYBIN: "3.10"
 
 ##############
 # Test stage #
