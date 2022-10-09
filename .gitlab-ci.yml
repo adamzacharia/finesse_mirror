@@ -109,8 +109,6 @@ build/manylinux/x86_64/py38:
 build/manylinux/x86_64/py39:
   <<: *template-build-manylinux
   needs: []
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
@@ -506,6 +504,8 @@ pypi:
     build/conda-osx/arm64/py310,
   ]
   script:
+  # Suggest we don't push sdist here as people just get confusing error messages
+  # when the sdist can't compile
     - echo $CI_COMMIT_TAG
     - echo $CI_COMMIT_BRANCH
     - echo $CI_PROJECT_PATH

@@ -9,13 +9,10 @@ allows users to switch between software environments on their computers, which e
 software with different, possibly conflicting requirements to be run independently of
 each other.
 
-A preview release of |Finesse| is available as a `conda-forge
-<https://anaconda.org/conda-forge/finesse>`__ package.
+|Finesse| is available as a `conda-forge <https://anaconda.org/conda-forge/finesse>`__ package.
 
 Installation instructions can be found in the following section. It is not required, but
-recommended, to first create a new environment in which to install |Finesse|. Users in
-the IGWN community may alternatively wish to use one of the `curated IGWN computing
-environments <https://computing.docs.ligo.org/conda/usage/>`__.
+recommended, to first create a new environment in which to install |Finesse|. 
 
 Linux / macOS
 ~~~~~~~~~~~~~
@@ -48,3 +45,5 @@ Install the |Finesse| package from conda-forge:
 .. code-block:: doscon
 
     (finesse) C:\> conda install -c conda-forge finesse
+
+
