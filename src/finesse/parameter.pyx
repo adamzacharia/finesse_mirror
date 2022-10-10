@@ -258,6 +258,7 @@ cdef class Parameter:
             # happens when tuning some variable from say `pi` to some other value
             if not(
                 prev_state == ParameterState.SymbolicConstant and self.state == ParameterState.Numeric
+                or self.state == ParameterState.SymbolicConstant and prev_state == ParameterState.Numeric
                 ):
                 raise RuntimeError(f"Trying to chanage {repr(self)} from state {prev_state} to {self.state} which should not be happening.")
 

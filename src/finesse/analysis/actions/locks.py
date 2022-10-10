@@ -309,7 +309,7 @@ class RunLocks(Action):
                     acc = locks[i].accuracy
                     if abs(err) >= acc:
                         # adjust the feedback
-                        feedback = locks[i].gain * err * self.scale_factor
+                        feedback = float(locks[i].gain) * err * self.scale_factor
                         deref(locks[i].feedback).value += feedback
 
                         # store it
