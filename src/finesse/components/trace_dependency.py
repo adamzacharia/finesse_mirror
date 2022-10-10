@@ -3,6 +3,7 @@
 from numbers import Number
 
 from finesse.element import ModelElement
+from finesse.symbols import is_scalar
 
 
 class TraceDependency(ModelElement):
@@ -47,21 +48,24 @@ class TraceDependency(ModelElement):
     def take_priority(self):
         """Give this trace dependency the highest priority in the model.
 
-        Internally this will set the priority of this dependency to the
-        current highest priority in the model plus one.
+        Internally this will set the priority of this dependency to the current highest
+        priority in the model plus one.
         """
         self.priority = 1 + self._model.trace_order[0].priority
 
     def make_final(self):
         """Give this trace dependency the lowest priority in the model.
 
-        Internally this will set the priority of this dependency to the
-        current lowest priority in the model minus one.
+        Internally this will set the priority of this dependency to the current lowest
+        priority in the model minus one.
         """
         self.priority = self._model.trace_order[-1].priority - 1
 
 
 def _check_priority(value):
+    if is_scalar(value):
+        value = float(value)
+
     if not isinstance(value, Number):
         raise TypeError("Expected priority value to be a number.")
 
