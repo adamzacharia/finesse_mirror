@@ -6,8 +6,9 @@ import numpy as np
 
 from finesse.element import ModelElement
 from finesse.parameter import float_parameter
-from finesse.symbols import Symbol
+from finesse.symbols import Symbol, is_scalar
 from finesse.components.general import unique_element
+from finesse.exceptions import FinesseException
 
 from libc.stdlib cimport free, malloc
 
@@ -234,9 +235,16 @@ class Fsig(ModelElement):
 
     def _validate_fsig(self, value):
         if value is None or isinstance(value, Symbol):
-            return value
+            if is_scalar(value):
+                _value = value.eval()
+                if _value <= 0:
+                    raise FinesseException("fsig value must be > 0 Hz")
+                else:
+                    return value
+            else:
+                return value
         elif value <= 0:
-            raise Exception("fsig value must be > 0 Hz")
+            raise FinesseException("fsig value must be > 0 Hz")
         else:
             return value
 
