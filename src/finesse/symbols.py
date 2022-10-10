@@ -1379,3 +1379,28 @@ def expand(y):
                     return z
                 else:
                     return expand(z)
+
+
+def is_scalar(symbol):
+    """Determines if a symbol is a scalar (numeric) value. General objects get treated
+    with the `numpy.isscalar` method.
+
+    Parameters
+    ----------
+    symbol : object
+        Symbol to test
+
+    Returns
+    -------
+    is_scalar : bool
+        True if object is a float, complex, int, etc., numeric value.
+    """
+    if isinstance(symbol, Symbol):
+        if isinstance(symbol, Constant):
+            return True
+        elif hasattr(symbol, "args"):
+            return all(is_scalar(arg) for arg in symbol.args)
+        else:
+            return False
+    else:
+        return np.isscalar(symbol)

@@ -8,7 +8,7 @@ import numpy as np
 from finesse.parameter import float_parameter
 from more_itertools import roundrobin
 
-from finesse.symbols import Symbol
+from finesse.symbols import Symbol, is_scalar
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -61,6 +61,10 @@ class DegreeOfFreedom(Connector):
         for amp in self.amplitudes:
             if not (np.isscalar(amp) and np.real(amp)):
                 if not isinstance(amp, Symbol):
+                    raise Exception(
+                        f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
+                    )
+                elif not is_scalar(amp):
                     raise Exception(
                         f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
                     )

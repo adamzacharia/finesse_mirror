@@ -531,6 +531,7 @@ cdef class ElementWorkspace:
         of this elements parameters.
         """
         cdef unicode p
+        cdef Parameter param
 
         if self.first or not self.is_c_values:
             # First go just fill everything.
@@ -549,18 +550,20 @@ cdef class ElementWorkspace:
             for i in range(self.num_changing_parameters):
                 if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
                     raise MemoryError()
-
-                if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
-                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__cvalue
-                elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
+                param = (<Parameter>self.chprm[i])
+                if param.state == ParameterState.Numeric:
+                    self.chprm_target[i][0] = param.__cvalue
+                elif param.state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
-                elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                elif param.state == ParameterState.SymbolicConstant:
+                    self.chprm_target[i][0] = float(param.value)
+                elif param.state == ParameterState.Symbolic:
                     if self.chprm_expr[i] == NULL:
-                        raise MemoryError(repr(<Parameter>self.chprm[i]))
+                        raise MemoryError(repr(param))
                     self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
                     # Make sure __cvalue of symbolic parameters get updated too so that
                     # anything that relies on address of this uses correct value
-                    (<Parameter>self.chprm[i]).__cvalue = self.chprm_target[i][0]
+                    param.__cvalue = self.chprm_target[i][0]
                 else:
                     raise ValueError("Parameter state was unexpected")
 

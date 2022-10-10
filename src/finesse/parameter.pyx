@@ -15,7 +15,7 @@ from .exceptions import (
 )
 from .env import warn
 from .warnings import  ModelParameterSettingWarning
-from .symbols import PYFUNCTION_MAP, Symbol, Resolving
+from .symbols import PYFUNCTION_MAP, Symbol, Resolving, is_scalar
 from .utilities import is_iterable
 
 LOGGER = logging.getLogger(__name__)
@@ -244,14 +244,22 @@ cdef class Parameter:
         elif self.__value is None:
             self.state = ParameterState.NONE
         elif isinstance(self.__value, Symbol):
-            self.state = ParameterState.Symbolic
+            if is_scalar(self.__value):
+                self.state = ParameterState.SymbolicConstant
+            else:
+                self.state = ParameterState.Symbolic
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
             raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))})")
 
         if self.__disable_state_type_change and prev_state != self.state:
-            raise RuntimeError(f"Trying to chanage {repr(self)} from state {prev_state} to {self.state} which should not be happening.")
+            # can change from an initial symbolic constant to a numeric, as this
+            # happens when tuning some variable from say `pi` to some other value
+            if not(
+                prev_state == ParameterState.SymbolicConstant and self.state == ParameterState.Numeric
+                ):
+                raise RuntimeError(f"Trying to chanage {repr(self)} from state {prev_state} to {self.state} which should not be happening.")
 
     @property
     def units(self):
@@ -372,9 +380,11 @@ cdef class Parameter:
         if len(self.external_setters) > 0:
             raise Exception(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned explicitly.")
         if self.state == ParameterState.Symbolic:
-            raise Exception(
-                f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
-            )
+            # Scalar values will be converted into
+            if not is_scalar(self.value):
+                raise Exception(
+                    f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
+                )
 
         self.__is_tunable = value
 
@@ -407,6 +417,8 @@ cdef class Parameter:
                 ARGS.append(arg.full_name.replace('.', '__'))
                 sym_str = sym_str.replace(arg.full_name, ARGS[-1])
             return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
+        elif self.state == ParameterState.SymbolicConstant:
+            return lambda *x: self.value.value
         else:
             # if len(args) > 0:
             #     raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
@@ -423,7 +435,7 @@ cdef class Parameter:
         if self.state == ParameterState.Unresolved:
             self.resolve()
 
-        if self.state == ParameterState.Symbolic:
+        if self.state == ParameterState.Symbolic or self.state == ParameterState.SymbolicConstant:
             y = self.value.eval(keep_changing_symbols=keep_changing_symbols)
             if self.__validator is None:
                 return y

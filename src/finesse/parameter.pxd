@@ -4,7 +4,8 @@ cpdef enum ParameterState:
     Numeric = 1,
     Unresolved = 2,
     Symbolic = 3,
-    NONE =  4
+    SymbolicConstant = 4,
+    NONE = 5
 
 
 cdef class Parameter:
