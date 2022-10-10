@@ -132,8 +132,9 @@ build/conda-linux/x86_64/py310:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
     # Set up the environment.
-    - mamba env create -n finesse -f environment.yml
+    - mamba create -n finesse python=3.8
     - conda activate finesse
+    - mamba env update -f environment.yml
     - python --version
     - make install-conda
   script:
@@ -159,67 +160,94 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
-build/conda-osx/x86_64/py38:
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+
+.template/build/osx: &template-build-osx
   stage: build
   extends:
     - .conda:base
-  tags:
-    - macos_x86_64
   before_script:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
     # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse -f environment.yml
+    - mamba create -n finesse python=${PYBIN}
     - conda activate finesse
+    - mamba env update -f environment.yml
+    - mamba install delocate
     - python --version
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
     # The isolated build wants to compile scipy and others from source
     - mamba install -y gfortran pkg-config
+    - export FINESSE3_DISABLE_OPENMP=1 # see $450
     # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    # This is disabled for now as packaging up libomp on osx causes errors
-    # see issue #450
-    #- pip install delocate
-    #- delocate-wheel -vv wheelhouse/*.whl
+    - delocate-listdeps wheelhouse/*.whl
+    - delocate-wheel -vv wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
 
-build/conda-osx/arm64/py38:
+build/conda-osx/x86_64/py38:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
-  stage: build
-  extends:
-    - .conda:base
+  variables:
+    PYBIN: "3.8"
+
+build/conda-osx/arm64/py38:
+  <<: *template-build-osx
+  needs: []
   tags:
     - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse -f environment.yml
-    - conda activate finesse
-    - python --version
-  script:
-    # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
-    - python ./scripts/osx_fix_so.py
-    # The isolated build wants to compile scipy and others from source
-    - mamba install -y gfortran pkg-config
-    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
-    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
-    # This is disabled for now as packaging up libomp on osx causes errors
-    # see issue #450
-    #- pip install delocate
-    #- delocate-wheel -vv wheelhouse/*.whl
-  artifacts:
-    paths:
-      - wheelhouse
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.8"
+
+build/conda-osx/x86_64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.9"
+
+build/conda-osx/arm64/py39:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.9"
+
+build/conda-osx/x86_64/py310:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.10"
+
+build/conda-osx/arm64/py310:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.10"
 
 ##############
 # Test stage #
@@ -266,15 +294,16 @@ test/conda-osx/x86_64/py38:
     - !reference [".conda:base", before_script]
     # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.8
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
-    - mamba list --name finesse
+    - mamba list --name finesse_test
     - pytest tests
 
 # Test on OSX on ARM64 (M1).
@@ -293,15 +322,16 @@ test/conda-osx/arm64/py38:
     - !reference [".conda:base", before_script]
     # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
-    - mamba env create -n finesse python=3.8
-    - conda activate finesse
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.8
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install wheelhouse/finesse-*macosx*.whl
   script:
     # Temporary - debugging
-    - mamba list --name finesse
+    - mamba list --name finesse_test
     - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
@@ -462,9 +492,19 @@ pypi:
   stage: deploy
   rules:
     # Only run on main finesse project, not forks, the maser branch, and when a tag is commited
-    - if: $CI_COMMIT_TAG && $CI_PROJECT_PATH == "finesse/finesse3"
+    - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_TAG && $CI_PROJECT_PATH == "finesse/finesse3"
   image: python:slim
-  needs: [build/manylinux/x86_64/py38, build/manylinux/x86_64/py39, build/manylinux/x86_64/py310]
+  needs: [
+    build/manylinux/x86_64/py38,
+    build/manylinux/x86_64/py39,
+    build/manylinux/x86_64/py310,
+    build/conda-osx/x86_64/py38,
+    build/conda-osx/arm64/py38,
+    build/conda-osx/x86_64/py39,
+    build/conda-osx/arm64/py39,
+    build/conda-osx/x86_64/py310,
+    build/conda-osx/arm64/py310,
+  ]
   script:
     - echo $CI_COMMIT_TAG
     - echo $CI_COMMIT_BRANCH
@@ -472,4 +512,5 @@ pypi:
     - python -V
     - python -m pip install twine
     - ls wheelhouse
-    #- python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*
+    - python -m twine upload --repository testpypi -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
+    - python -m twine upload --repository testpypi -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macosx*.whl

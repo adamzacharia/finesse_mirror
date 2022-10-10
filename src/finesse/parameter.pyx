@@ -183,6 +183,7 @@ cdef class Parameter:
         self.is_geometric = False
         self.__validator = ModelElement._validators[self.__component_type][self.name]
         self.__resolving = False
+        self.__disable_state_type_change = False
 
         # TODO: (jwp) temporary solution to work around deepcopy complications with Cython inheritance. This would ideally be defined in GeometricParameter which inherits from Parameter. We should determine if a separate class for GeometricParameter is necessary.
         self.is_nr = False
@@ -203,6 +204,7 @@ cdef class Parameter:
         new.__component_type = self.__component_type
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
+        new.__disable_state_type_change = self.__disable_state_type_change
 
         # TODO: (jwp) temporary solution, see above.
         new.is_geometric = self.is_geometric
@@ -236,6 +238,7 @@ cdef class Parameter:
         return new
 
     cdef __update_state(self):
+        prev_state = self.state
         if issubclass(type(self.__value), allowed_datatypes):
             self.state = ParameterState.Numeric
         elif self.__value is None:
@@ -246,6 +249,9 @@ cdef class Parameter:
             self.state = ParameterState.Unresolved
         else:
             raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))})")
+
+        if self.__disable_state_type_change and prev_state != self.state:
+            raise RuntimeError(f"Trying to chanage {repr(self)} from state {prev_state} to {self.state} which should not be happening.")
 
     @property
     def units(self):
