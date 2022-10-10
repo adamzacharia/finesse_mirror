@@ -15,8 +15,9 @@ from .exceptions import (
 )
 from .env import warn
 from .warnings import  ModelParameterSettingWarning
-from .symbols import PYFUNCTION_MAP, Symbol, Resolving, is_scalar
+from .symbols import PYFUNCTION_MAP, Symbol, Resolving, is_scalar, Constant
 from .utilities import is_iterable
+import re
 
 LOGGER = logging.getLogger(__name__)
 
@@ -412,14 +413,30 @@ cdef class Parameter:
         """
         if self.state == ParameterState.Symbolic:
             refs = {**self.component._model.elements, **PYFUNCTION_MAP}
-            sym_str = str(self.value)
+            # Make sure all parameter values are fully evaluated when called
+            # First turn any constants into its numeric value, as things like `pi`
+            # aren't in the namespace
+            sym_str = str(evaluate_constants(self.value))
+            # Replace any of the args we want ot use in the lambdify
             ARGS = []
             for i, arg in enumerate(args):
-                ARGS.append(arg.full_name.replace('.', '__'))
+                ARGS.append(arg.full_name.replace('.', '___'))
                 sym_str = sym_str.replace(arg.full_name, ARGS[-1])
+            # Next need to intelligently replace any parameter `Y.value` with
+            # Y.value.eval(). Need to make sure we don't replace YY.value.eval()
+            # and get double replacements. Therefore we look for math symbols
+            for p in self.value.parameters():
+                # math start of string, or some mathy chars, or end of str
+                # Matching start of end incase of single Y.value -> Y.value.eval()
+                char_sel = '(^|[\d\(\)\+\-\*\/\.]|$)'
+                sym_str = re.sub(
+                    char_sel+p.name+char_sel,
+                    r"\g<1>" + p.name+r".eval()\g<2>",
+                    sym_str
+                )
             return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
         elif self.state == ParameterState.SymbolicConstant:
-            return lambda *x: self.value.value
+            return lambda *x: self.value.eval()
         else:
             # if len(args) > 0:
             #     raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
@@ -985,3 +1002,11 @@ def deref(parameter):
         parameter = parameter.parameter
 
     return parameter
+
+def evaluate_constants(symbol):
+    if hasattr(symbol, 'args'):
+        return symbol.op(*[evaluate_constants(arg) for arg in symbol.args])
+    elif isinstance(symbol, Constant):
+        return symbol.eval()
+    else:
+        return symbol

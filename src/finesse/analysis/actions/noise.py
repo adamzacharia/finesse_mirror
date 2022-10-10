@@ -5,6 +5,8 @@ from collections import defaultdict
 
 import numpy as np
 
+from finesse.symbols import Symbol
+
 from ...env import warn
 from ...detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
 from ...solutions import BaseSolution
@@ -52,8 +54,10 @@ class NoiseProjection(Action):
             )
         super().__init__(name)
         process = lambda x: x.full_name if type(x) is not str else x
-
-        self.f = f
+        if isinstance(f, Symbol):
+            self.f = f.eval()
+        else:
+            self.f = f
         self.scaling = process(scaling) if scaling is not None else None
         self.output_nodes = tuple(process(o) for o in output_nodes)
 
@@ -120,6 +124,7 @@ class NoiseProjection(Action):
         for k, v in noise_node_map.items():
             for n in v:
                 inv_noise_node_map[n] = self.input_nodes.index(k)
+        sol.noise_ASDs = noise_ASDs
         # Convert all the ASDs into PSDs
         sol.PSDs = np.array(
             tuple(np.ones_like(self.f) * fn(self.f) ** 2 for fn in noise_ASDs.values()),
