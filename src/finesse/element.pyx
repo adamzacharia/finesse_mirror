@@ -50,6 +50,7 @@ class ModelElement:
         instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
         instance._unique_element = bool(cls._unique_element)
+        instance._ModelElement__model = None
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
@@ -67,7 +68,6 @@ class ModelElement:
     def __init__(self, name):
         from finesse.utilities import check_name
 
-        self.__model = None
         self._params_changing = None
         self._params_evald = None
         self._legacy_script_line_number = 0
@@ -501,6 +501,11 @@ cdef class ElementWorkspace:
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
                         i += 1
+                        # Stop this changing parameter from changing the type of
+                        # variable it is (See #476). Problem comes about when a
+                        # non-symbolic changes to a symbolic after this code has
+                        # run, so then things like cy_expr_new have not been run.
+                        p.__disable_state_type_change = True
 
     cpdef int compile_cy_exprs(self) except -1:
         if not self.num_changing_parameters:

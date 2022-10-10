@@ -28,6 +28,7 @@ cdef class Parameter:
         object __validator
         bint __resolving
         bint __changeable_during_simulation
+        bint __disable_state_type_change
 
         # TODO: (jwp) moved from GeometricParameter as temporary solution, see parameter.pyx
         readonly bint is_nr

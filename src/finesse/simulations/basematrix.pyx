@@ -35,6 +35,7 @@ from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.warnings import CavityUnstableWarning
 from finesse.utilities.cyomp cimport determine_nthreads_even
+from finesse.parameter cimport Parameter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1035,6 +1036,10 @@ cdef class CarrierSignalMatrixSimulation:
             self.carrier.destruct()
         if self.signal is not None:
             self.signal.destruct()
+
+        for p in self.changing_parameters:
+            # Reset all changing parameters so their type can change again
+            (<Parameter>p).__disable_state_type_change = False
 
         # self._unbuild()
         # self._clear_workspace()
