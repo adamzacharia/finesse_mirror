@@ -550,6 +550,8 @@ cdef class ElementWorkspace:
                 elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
                     self.chprm_target[i][0] = 0 # maybe should be NaN?
                 elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
+                    if self.chprm_expr[i] == NULL:
+                        raise MemoryError()
                     self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
                     # Make sure __cvalue of symbolic parameters get updated too so that
                     # anything that relies on address of this uses correct value
