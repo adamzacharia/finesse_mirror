@@ -473,7 +473,7 @@ cdef class Parameter:
             raise Exception(f"{repr(element)} is not an external setter of {repr(self)}")
         self.external_setters.remove(element)
         # Use sympy to simplify the expression to remove the symbol
-        self._set_value((self.value - symbol).sympy_simplify())
+        self._set_value((self.value - symbol).expand().collect())
 
     def _reset_cvalue(self):
         """Resets the C-level value. To be used in clean-up stage of an action."""

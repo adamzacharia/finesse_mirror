@@ -8,6 +8,8 @@ import numpy as np
 from finesse.parameter import float_parameter
 from more_itertools import roundrobin
 
+from finesse.symbols import Symbol
+
 
 class DOFWorkspace(ConnectorWorkspace):
     def __init__(self, owner, sim):
@@ -58,9 +60,10 @@ class DegreeOfFreedom(Connector):
 
         for amp in self.amplitudes:
             if not (np.isscalar(amp) and np.real(amp)):
-                raise Exception(
-                    f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
-                )
+                if not isinstance(amp, Symbol):
+                    raise Exception(
+                        f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
+                    )
 
         if AC_type:
             # Only add an AC port if there are some AC drives
@@ -126,7 +129,7 @@ class DegreeOfFreedom(Connector):
             ws = DOFWorkspace(self, sim)
             ws.signal.add_fill_function(self.__fill, False)
             ws.drives = self.drives
-            ws.amplitudes = np.array(self.amplitudes)
+            ws.amplitudes = np.array(self.amplitudes, dtype=float)
 
             return ws
         else:
