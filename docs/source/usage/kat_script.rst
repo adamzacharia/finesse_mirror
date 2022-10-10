@@ -491,13 +491,18 @@ can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this do
 Registering custom KatScript directives
 =======================================
 
-New elements, commands and analyses can be registered at runtime using the
+New elements, commands and analyses can be registered using the
 :meth:`~.KatSpec.register_element`, :meth:`~.KatSpec.register_command`, and
 :meth:`~.KatSpec.register_analysis` methods of :class:`.KatSpec`, respectively. These
 methods require :class:`.ItemAdapter` instances as their first argument, which are
 low-level objects that give a large degree of control over how the new directive should
 behave. For ordinary elements and analyses the convenience functions
-:func:`.make_element` and :func:`.make_analysis` are available to simplify the process:
+:func:`.make_element` and :func:`.make_analysis` are available to simplify the process.
+
+The module variable :data:`~finesse.script.spec.KATSPEC` holds an instance of
+:class:`.KatSpec` intended for use in user code to register new elements, commands, and
+analyses at runtime. Directives registered using this object become available in the
+parse/unparse functions and methods throughout |Finesse| automatically:
 
 .. jupyter-kernel:: python3
     :id: custom_directives
@@ -506,29 +511,26 @@ behave. For ordinary elements and analyses the convenience functions
 
     from finesse import Model
     from finesse.components.nothing import Nothing
-    from finesse.script.spec import make_element, KatSpec
+    from finesse.script.spec import KATSPEC, make_element
 
     # Create a new element type.
     class MyElement(Nothing):
         """My custom element."""
 
-    # Get the KatSpec instance.
-    spec = KatSpec()
+    # Register a KatScript directive for the new element.
+    KATSPEC.register_element(make_element(MyElement, "myelement"))
 
-    # Register a new element.
-    spec.register_element(make_element(MyElement, "myelement"))
-
-    # Try it out.
+    # It's now available in `Model.parse()`:
     model = Model()
     model.parse("myelement myel1")
 
     print(model.info())
 
-The registered directive will be available for the rest of the current Python kernel's
+The registered directive is available for the rest of the current Python kernel's
 lifetime.
 
 .. warning::
 
     If you :ref:`serialize KatScript <generating_katscript>` that uses custom
-    directives, before unserializing it later you must ensure the directives are again
+    directives, before parsing it later you must ensure the directives are again
     registered with the same arguments.

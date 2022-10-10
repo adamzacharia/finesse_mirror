@@ -13,6 +13,8 @@ code and pushed to the git repository, but can also be run manually with the con
 command ``pytest``. Pytest is installed automatically as part of the :ref:`development
 dependencies <dev_get_started>` for |Finesse|.
 
+.. _pytest:
+
 Pytest
 ******
 

@@ -2,8 +2,8 @@
 
 .. _radiation_pressure_testing:
 
-Plane-wave Radiation Pressure Effects
-=====================================
+Plane-wave radiation pressure effects tests
+===========================================
 
 This section contains derivations of analytical formulas for radiation pressure induced
 modulation of a plane-wave laser beam, in various setups. Test cases simulating these

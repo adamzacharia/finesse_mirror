@@ -89,9 +89,7 @@ class KatCompiler:
 
     def __init__(self, spec=None):
         if spec is None:
-            from .spec import KatSpec
-
-            spec = KatSpec()
+            from .spec import KATSPEC as spec
 
         self.spec = spec
         self.graph = None

@@ -1,12 +1,10 @@
 """Shared utilities for Finesse tests."""
 
-from finesse.script.spec import KatSpec
+from finesse.script.spec import KATSPEC
 
-
-_SPEC = KatSpec()
 
 # Supported KatScript operators.
-BINARY_OPERATORS = _SPEC.binary_operators
-UNARY_OPERATORS = _SPEC.unary_operators
-CONSTANTS = _SPEC.constants
-EXPRESSION_FUNCTIONS = _SPEC.expression_functions
+BINARY_OPERATORS = KATSPEC.binary_operators
+UNARY_OPERATORS = KATSPEC.unary_operators
+CONSTANTS = KATSPEC.constants
+EXPRESSION_FUNCTIONS = KATSPEC.expression_functions

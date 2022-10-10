@@ -9,6 +9,7 @@ from spellchecker import SpellChecker
 
 from ..utilities import opened_file
 from ..env import TERMINAL_WIDTH, INDENT
+from .spec import KATSPEC
 
 # Match fnmatch wildcards.
 WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
@@ -26,7 +27,8 @@ def parse(text, model=None, spec=None):
         The Finesse model to add the parsed objects to. Defaults to a new, empty model.
 
     spec : :class:`.KatSpec`, optional
-        The language specification to use. Defaults to :class:`.KatSpec`.
+        The language specification to use. Defaults to the shared :class:`.KatSpec`
+        instance.
 
     Returns
     -------
@@ -53,7 +55,8 @@ def parse_file(path, model=None, spec=None):
         The Finesse model to add the parsed objects to. Defaults to a new, empty model.
 
     spec : :class:`.KatSpec`, optional
-        The language specification to use. Defaults to :class:`.KatSpec`.
+        The language specification to use. Defaults to the shared :class:`.KatSpec`
+        instance.
 
     Returns
     -------
@@ -206,7 +209,8 @@ def help_(directive, spec=None):
         The directive to retrieve help for.
 
     spec : :class:`.KatSpec`, optional
-        The KatScript specification to use. Defaults to :class:`.KatSpec`.
+        The language specification to use. Defaults to the shared :class:`.KatSpec`
+        instance.
 
     Raises
     ------
@@ -216,9 +220,7 @@ def help_(directive, spec=None):
     import pydoc
 
     if spec is None:
-        from .spec import KatSpec
-
-        spec = KatSpec()
+        from .spec import KATSPEC as spec
 
     invalid_directive = ValueError(
         f"Cannot interpret {repr(directive)} as a valid Finesse or KatScript item."
@@ -320,7 +322,8 @@ def syntax(
         The directive to retrieve syntax for.
 
     spec : :class:`.KatSpec`, optional
-        The KatScript specification to use. Defaults to :class:`.KatSpec`.
+        The language specification to use. Defaults to the shared :class:`.KatSpec`
+        instance.
 
     verbose : bool
         Show documentation for the directive.
@@ -351,9 +354,7 @@ def syntax(
         The syntax for `directive`.
     """
     if spec is None:
-        from .spec import KatSpec
-
-        spec = KatSpec()
+        from .spec import KATSPEC as spec
 
     directives = {}
 
@@ -448,6 +449,7 @@ def syntax(
 
 
 __all__ = (
+    "KATSPEC",
     "KatParserError",
     "KatReferenceError",
     "parse",

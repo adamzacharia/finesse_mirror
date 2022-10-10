@@ -1,5 +1,5 @@
 import pytest
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.mark.parametrize(
@@ -22,7 +22,6 @@ from finesse.script import unparse
     ),
 )
 def test_lambda(
-    spec,
     model,
     kwargs,
     directive_defaults,
@@ -30,7 +29,7 @@ def test_lambda(
     prefer_keywords,
     expected,
 ):
-    adapter = spec.commands["lambda"]
+    adapter = KATSPEC.commands["lambda"]
 
     if kwargs:
         adapter.setter(model, ((), kwargs))

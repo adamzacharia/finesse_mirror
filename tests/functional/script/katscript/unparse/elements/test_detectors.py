@@ -1,7 +1,7 @@
 import pytest
 from finesse.components import Mirror
 from finesse.detectors import PowerDetector
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 # names = pytest.mark.parametrize("name", ("pd1", "pd2", "PD0", "_pd_"))
@@ -170,7 +170,6 @@ pdtypexfail = pytest.mark.xfail(
     ),
 )
 def test_power_detector(
-    spec,
     detector_model,
     name,
     args,
@@ -179,7 +178,7 @@ def test_power_detector(
     prefer_keywords,
     expected,
 ):
-    adapter = spec.elements["power_detector_dc"]
+    adapter = KATSPEC.elements["power_detector_dc"]
 
     if "node" in kwargs:
         kwargs["node"] = detector_model.get(kwargs["node"])
