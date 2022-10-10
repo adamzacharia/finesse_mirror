@@ -41,7 +41,7 @@ INDEPENDENT_EXPRESSIONS_COMPLEX = (
 def test_independent_expressions(expression, expected, _):
     """Expressions that evaluate to numbers."""
     model = parse(f"var myvar {expression}")
-    assert model.myvar.value.value == expected
+    assert model.myvar.value == expected
 
 
 @pytest.mark.parametrize("expression,expected,_", INDEPENDENT_EXPRESSIONS_COMPLEX)
@@ -60,7 +60,7 @@ def test_independent_expressions_complex(expression, expected, _):
 def test_dependent_expressions(expression, expected):
     """Expressions that evaluate to expressions still containing symbols."""
     model = parse(f"var myvar {expression}")
-    assert model.myvar.value.value == expected
+    assert model.myvar.value == expected
 
 
 @pytest.mark.parametrize(
