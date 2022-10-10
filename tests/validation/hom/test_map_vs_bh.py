@@ -160,9 +160,9 @@ def test_mirror_RoC_in_map(Rcx, Rcy):
     gauss g1 m1.p1.i wx=10e-3 wy=10e-3 Rcx=m1.Rcx Rcy=m1.Rcy
     """
     )
-    x = y = np.linspace(-0.05, 0.05, 1000)
+    x = y = np.linspace(-0.05, 0.05, 120)
     X, Y = np.meshgrid(x, y)
-    Z = X ** 2 / 2 / model.m1.Rcx.value + Y ** 2 / 2 / model.m1.Rcy.value
+    Z = X**2 / 2 / float(model.m1.Rcx.value) + Y**2 / 2 / float(model.m1.Rcy.value)
 
     model.m1.surface_map = Map(x, y, opd=Z, is_focusing_element=True)
 
@@ -190,7 +190,7 @@ def test_mirror_map_bh_tilt_cancel():
     gauss g1 m1.p1.i w=10e-3 Rc=inf
     """
     )
-    x = y = np.linspace(-0.05, 0.05, 1000)
+    x = y = np.linspace(-0.05, 0.05, 120)
     X, Y = np.meshgrid(x, y)
     # mirror surface has positive z in port 1 surface normal direction
     # pitching surface means surface moves in +z direction in +y
