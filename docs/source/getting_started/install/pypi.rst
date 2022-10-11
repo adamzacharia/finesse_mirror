@@ -4,18 +4,7 @@
 From PyPI (with e.g. pip)
 -------------------------
 
-.. warning::
-
-    The `current version <https://pypi.org/project/finesse/>`__ of |Finesse| hosted on
-    PyPi is a pre-release which is still under heavy development. This means extra care
-    is required in both installing it and interpreting its results. In particular, the
-    current package is a `source distribution
-    <https://medium.com/ochrona/understanding-python-package-distribution-types-25d53308a9a>`__
-    which means you must already have the :ref:`build requirements <requirements_guide>`
-    installed. If you wish to preview |Finesse| without managing the build requirements
-    yourself, install the :ref:`conda package <installation-conda>` instead.
-
-When installing using `pip` this approach, it is recommended to install |Finesse| in a
+When installing using `pip` it is recommended to install |Finesse| in a
 virtual environment. This ensures that dependencies required for |Finesse| to run do not
 conflict with other packages installed on your computer.
 
@@ -31,28 +20,12 @@ managers available for Python but the most common is `pip
 environment and installing |Finesse| via pip are given for each supported platform
 below.
 
+If you are using `Conda` then please follow the Conda installation instructions instead!
+
 Linux / macOS
 ~~~~~~~~~~~~~
 
-|Finesse| is not a pure python package needs to be compiled. Currently there are no
-compiled binaries uploaded to Pypi. Before installing on Linux or MacOS you need to
-install some system dependencies. If you do not have administrator rights or do not
-want to install system packages then please install finesse using Conda.
-
-On Linux systems you need to have installed the Suitesparse libraries.
-
-.. code-block:: console
-
-    $ apt install libsuitesparse-dev # On Debian based systems
-    $ yum install suitesparse # On Redhat based systems
-
-On MacOS you will need to install Suitesparse and the OpenMP libraries. These can be
-installed using the third party package managers `Homebrew <https://brew.sh/>`__
-or `MacPorts <https://www.macports.org/>`__.
-
-.. code-block:: console
-
-    $ brew install suitesparse libomp
+|Finesse| is not a pure python package needs to be compiled.
 
 To create a virtual environment, open up a terminal and run:
 
@@ -81,33 +54,36 @@ You can quickly verify Finesse is installed correctly by running:
 
 If it lists the Finesse version, everything should be set up.
 
+Known issues
+------------
+
+If you are using MacOS with Apple Silicon and do not want to use Conda then there is currently (as of Oct 2022) no compiled Scipy wheels.
+This means when you install |Finesse| it will try and compile Scipy from source which will give you many
+errors. You can install Scipy from the Homebrew package manager (recommended) or (if you understand the consequences)
+cherry-pick it from the Anaconda nightly, for the latest Scipy version:
+```
+pip install --pre -i https://pypi.anaconda.org/scipy-wheels-nightly/simple scipy
+```
+
+
 Windows
 ~~~~~~~
 
-To create a virtual environment, open up a command prompt or powershell terminal and
-run:
+Installation of |Finesse| on Windows using `pip` is not supported.
+We recommend that you install |Finesse| using Conda or directly compile
+it yourself from source.
 
-.. code-block:: doscon
 
-    C:\> py -m venv finesse
+Limitations
+~~~~~~~~~~~
 
-Activate the virtual environment in your current prompt using:
+The packaged versions of |Finesse| hosted on PyPi(pip) should be compatiable with
+most systems: Many Linux distros 64-bit and MacOS (Intel and Apple Silicon). As
+these packages are built to work on a vast array of different systems you may not
+get optimal performance for running complex simulations. 
 
-.. code-block:: doscon
+* The PyPi MacOS wheels have OpenMP disabled as it isn't included by default on OSX systems
+* Specific CPU optimisations have been disabled so that they run on as many different CPUs as possible
 
-    C:\> finesse\Scripts\activate.bat
-
-You should now see ``(finesse)`` before the prompt symbol in your console. Finally
-install |Finesse| using pip with:
-
-.. code-block:: doscon
-
-    (finesse) C:\> pip install finesse
-
-You can quickly verify |Finesse| is installed correctly by running:
-
-.. code-block:: doscon
-
-    (finesse) C:\> kat3 --version
-
-If it lists the |Finesse| version, everything should be set up.
+If you want the highest performance you can get in |Finesse| we recommend you install 
+it from source code, where it can then make system specific optimisations.
