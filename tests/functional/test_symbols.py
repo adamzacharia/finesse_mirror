@@ -309,3 +309,71 @@ def test_function_arg_expand_collect():
         assert np.cos(a + a).collect().args == [2 * a]
         assert np.cos(2 * (a + a)).collect().args == [4 * a]
         assert np.cos(2 * (a + a) - 4 * a).expand().collect() == 1
+
+
+def test_aligo_path_eval():
+    # Seems that some complicated expressions don't eval fully. This tests that
+    # this case does.
+    model = finesse.Model()
+    model.parse(
+        """
+    variable f1 9099471
+    variable f2 5*f1
+    variable nsilica 1.45
+    variable Mloss 30u
+
+    ###############################################################################
+    ###   length definitions
+    ###############################################################################
+    variable Larm 3994.47
+    variable LPR23 16.164  # distance between PR2 and PR3
+    variable LSR23 15.443  # distance between SR2 and SR3
+    variable LPR3BS 19.538 # distance between PR3 and BS
+    variable LSR3BS 19.366 # distance between SR3 and BS
+    variable lmich 5.342   # average length of MICH
+    variable lschnupp 0.08 # double pass schnupp length
+    variable lPRC (3+0.5)*c0/(2*f1) # T1000298 Eq2.1, N=3
+    variable lSRC (17)*c0/(2*f2) # T1000298 Eq2.2, M=3
+
+    ###############################################################################
+    ###   PRC
+    ###############################################################################
+
+    m PRMAR R=0 L=40u xbeta=PRM.xbeta ybeta=PRM.ybeta phi=PRM.phi
+    s sPRMsub1 PRMAR.p2 PRM.p1 L=0.0737 nr=nsilica
+    m PRM T=0.03 L=8.5u Rc=11.009
+    s lp1 PRM.p2 PR2.p1 L=lPRC-LPR3BS-LPR23-lmich
+    bs PR2 T=250u L=Mloss alpha=-0.79 Rc=-4.545
+    s lp2 PR2.p2 PR3.p1 L=LPR23
+    bs PR3 T=0 L=Mloss alpha=0.615 Rc=36.027
+    s lp3 PR3.p2 BS.p1 L=LPR3BS
+
+    ###############################################################################
+    ###   BS
+    ###############################################################################
+    bs BS R=0.5 L=Mloss alpha=45
+    s BSsub1 BS.p3 BSAR1.p1 L=60m/cos(radians(BSAR1.alpha)) nr=nsilica
+    s BSsub2 BS.p4 BSAR2.p2 L=60m/cos(radians(BSAR1.alpha)) nr=nsilica
+    bs BSAR1 L=50u R=0 alpha=-29.186885954108114
+    bs BSAR2 L=50u R=0 alpha=BSAR1.alpha
+
+    ###############################################################################
+    ###   Xarm
+    ###############################################################################
+    # Distance from beam splitter to X arm input mirror
+    s lx1 BSAR1.p3 ITMXlens.p1 L=lmich+lschnupp/2-ITMXsub.L*ITMXsub.nr-BSsub1.L*BSsub1.nr
+    lens ITMXlens f=34500
+    s lx2 ITMXlens.p2 ITMXAR.p1
+    m ITMXAR R=0 L=20u xbeta=ITMX.xbeta ybeta=ITMX.ybeta phi=ITMX.phi
+    s ITMXsub ITMXAR.p2 ITMX.p1 L=0.2 nr=nsilica
+    m ITMX T=0.014 L=Mloss Rc=-1934
+    s LX ITMX.p2 ETMX.p1 L=Larm
+    m ETMX T=5u L=Mloss Rc=2245
+    s ETMXsub ETMX.p2 ETMXAR.p1 L=0.2 nr=nsilica
+    m ETMXAR 0 500u xbeta=ETMX.xbeta ybeta=ETMX.ybeta phi=ETMX.phi
+    """
+    )
+    path = model.path("PRM.p2.o", "ITMX.p1.i")
+    y = sum(s.L * s.nr for s in path.spaces)
+    # just check that indeed a float is returned when eval'd
+    assert type(y.eval()) == float

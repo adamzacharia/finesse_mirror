@@ -938,6 +938,8 @@ class Constant(Symbol):
         """
         if subs and self in subs:
             return subs[self]
+        elif hasattr(self.__value, "eval"):
+            return self.__value.eval()
         else:
             return self.__value
 
@@ -1114,7 +1116,7 @@ class Function(Symbol):
 
     @property
     def _is_narg_expression_tree(self):
-        """Was this symbol built with the global `_SIMPLIFICATION_ENABLED` set to
+        """Was this expressions built with the global `_SIMPLIFICATION_ENABLED` set to
         `False`."""
         return self.__simplified_expr_tree
 
