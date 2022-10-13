@@ -376,4 +376,4 @@ def test_aligo_path_eval():
     path = model.path("PRM.p2.o", "ITMX.p1.i")
     y = sum(s.L * s.nr for s in path.spaces)
     # just check that indeed a float is returned when eval'd
-    assert type(y.eval()) == float
+    assert type(y.eval()) == np.float64
