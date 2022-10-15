@@ -1,5 +1,5 @@
 import pytest
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,6 @@ from finesse.script import unparse
     ),
 )
 def test_modes(
-    spec,
     model,
     kwargs,
     directive_defaults,
@@ -99,7 +98,7 @@ def test_modes(
     prefer_keywords,
     expected,
 ):
-    adapter = spec.commands["modes"]
+    adapter = KATSPEC.commands["modes"]
 
     if kwargs:
         adapter.setter(model, ((), kwargs))

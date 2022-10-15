@@ -18,7 +18,7 @@ from hypothesis.strategies import (
 )
 from finesse import Model
 from finesse.symbols import OPERATORS
-from finesse.script.spec import KatSpec
+from finesse.script.spec import KATSPEC
 
 
 # Deadline setting for fuzzing; see #292.
@@ -31,11 +31,10 @@ MIN_CINT = _INT_DTYPE_INFO.min
 MAX_CINT = _INT_DTYPE_INFO.max
 
 
-_SPEC = KatSpec()
 _MODEL = Model()
 
 # Names that cannot be used for elements.
-RESERVED_NAMES = {*dir(_MODEL), *_SPEC.reserved_names}
+RESERVED_NAMES = {*dir(_MODEL), *KATSPEC.reserved_names}
 
 
 # FIXME: don't hard-code these.
@@ -211,7 +210,7 @@ def kat_scalar(draw, nonnegative=False):
 
 @composite
 def kat_laser(draw):
-    directive = draw(sampled_from(_SPEC.elements["laser"].aliases))
+    directive = draw(sampled_from(KATSPEC.elements["laser"].aliases))
     name = draw(kat_name())
     params = draw(
         dictionaries(keys=sampled_from(("P", "f", "phase")), values=kat_scalar())
@@ -222,7 +221,7 @@ def kat_laser(draw):
 
 @composite
 def kat_mirror(draw):
-    directive = draw(sampled_from(_SPEC.elements["mirror"].aliases))
+    directive = draw(sampled_from(KATSPEC.elements["mirror"].aliases))
     name = draw(kat_name())
     R, T, L = draw(rtl_sets())
     return f"{directive} {name} R={R} T={T} L={L}"
@@ -230,7 +229,7 @@ def kat_mirror(draw):
 
 @composite
 def kat_beamsplitter(draw):
-    directive = draw(sampled_from(_SPEC.elements["beamsplitter"].aliases))
+    directive = draw(sampled_from(KATSPEC.elements["beamsplitter"].aliases))
     name = draw(kat_name())
     R, T, L = draw(rtl_sets())
     return f"{directive} {name} R={R} T={T} L={L}"

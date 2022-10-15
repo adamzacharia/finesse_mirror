@@ -5,4 +5,4 @@ Testing
     :maxdepth: 3
 
     running_and_writing_tests
-    analytics/index
+    suite_guide/index

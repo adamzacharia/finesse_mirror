@@ -1,7 +1,7 @@
 import pytest
 from finesse.components import Mirror
 from finesse.analysis.actions import Noxaxis, Xaxis
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.fixture
@@ -19,9 +19,9 @@ def sweep_model(model):
         (True, True, "noxaxis(pre_step=none, post_step=none, name='noxaxis')"),
     ),
 )
-def test_noxaxis(spec, sweep_model, argument_defaults, prefer_keywords, expected):
+def test_noxaxis(sweep_model, argument_defaults, prefer_keywords, expected):
     sweep_model.analysis = Noxaxis()
-    adapter = spec.analyses["noxaxis"]
+    adapter = KATSPEC.analyses["noxaxis"]
     dump = next(iter(adapter.getter(adapter, sweep_model)))
     script = unparse(
         dump,
@@ -72,7 +72,6 @@ def test_noxaxis(spec, sweep_model, argument_defaults, prefer_keywords, expected
     ),
 )
 def test_xaxis(
-    spec,
     sweep_model,
     parameter,
     mode,
@@ -85,7 +84,7 @@ def test_xaxis(
     expected,
 ):
     parameter = sweep_model.get(parameter)
-    adapter = spec.analyses["xaxis"]
+    adapter = KATSPEC.analyses["xaxis"]
     sweep_model.analysis = Xaxis(parameter, mode, start, stop, steps, **kwargs)
     dump = next(iter(adapter.getter(adapter, sweep_model)))
     script = unparse(

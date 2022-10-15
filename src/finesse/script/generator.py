@@ -34,7 +34,6 @@ from .containers import (
     KatArray,
 )
 from .tokens import LITERALS
-from .spec import KatSpec
 from .adapter import ArgumentDump, ArgumentType, ElementDump, CommandDump, AnalysisDump
 from .graph import ROOT_NODE_NAME, KatNodeType, KatEdgeType, KatGraph
 from .util import scriptsorted, merge_attributes
@@ -128,7 +127,7 @@ class KatUnbuilder:
 
     def __init__(self, spec=None):
         if spec is None:
-            spec = KatSpec()
+            from .spec import KATSPEC as spec
 
         self.spec = spec
         self.graph = None
