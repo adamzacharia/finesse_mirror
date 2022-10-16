@@ -12,7 +12,6 @@ from ..config import config_instance
 from ..model import Model
 from ..components import mechanical, electronics
 from ..analysis import actions, noise
-from ..utilities.types import Singleton
 from .adapter import (
     Argument,
     ArgumentDump,
@@ -278,7 +277,7 @@ class TEMDocumenter(CommandMethodDocumenter):
         }
 
 
-class KatSpec(metaclass=Singleton):
+class KatSpec:
     """KatScript language specification.
 
     This defines the available KatScript elements, commands, and analyses that the
@@ -287,15 +286,13 @@ class KatSpec(metaclass=Singleton):
 
     Additional directives can be registered at runtime using :meth:`.register_element`,
     :meth:`.register_command`, and :meth:`.register_analysis`. These adapters will
-    remain for the rest of the lifetime of the KatSpec object, which, as it is a
-    singleton, is usually equivalent to the rest of the lifetime of the current Python
-    kernel.
+    remain for the rest of the lifetime of the object.
 
     Supported KatScript keywords, constants, operators, and functions are not modifiable
     by users.
 
-    This class is a singleton and as such calls return the existing instance if one
-    exists. The instance is stored in the :mod:`Finesse datastore <finesse.datastore>`.
+    This class should not normally be instantiated by user code; the shared instance in
+    :data:`.KATSPEC` should instead be used.
     """
 
     # Fixed language constructs. These are not modifiable by the user.
@@ -816,3 +813,7 @@ class KatSpec(metaclass=Singleton):
         }
 
         return descriptors.get(_type, default)
+
+
+# Shared KatSpec instance.
+KATSPEC = KatSpec()

@@ -1,7 +1,7 @@
 import pytest
 from finesse.components import Mirror
 from finesse.components.gauss import Gauss
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.mark.parametrize(
@@ -93,8 +93,8 @@ from finesse.script import unparse
 @pytest.mark.xfail(
     reason="See issue https://gitlab.com/ifosim/finesse/finesse3/-/issues/494"
 )
-def test_gauss(spec, model, beam_params, argument_defaults, prefer_keywords, expected):
-    adapter = spec.elements["gauss"]
+def test_gauss(model, beam_params, argument_defaults, prefer_keywords, expected):
+    adapter = KATSPEC.elements["gauss"]
     model.add(Mirror("m1"))
     model.add(Gauss("g1", model.m1.p1.o, **beam_params))
     dump = next(iter(adapter.getter(adapter, model)))

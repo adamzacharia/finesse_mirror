@@ -1,6 +1,6 @@
 import pytest
 from finesse.components.laser import Laser
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.fixture
@@ -106,7 +106,6 @@ def laser_model(model):
     ),
 )
 def test_tem(
-    spec,
     laser_model,
     kwargs,
     directive_defaults,
@@ -114,7 +113,7 @@ def test_tem(
     prefer_keywords,
     expected,
 ):
-    adapter = spec.commands["tem"]
+    adapter = KATSPEC.commands["tem"]
 
     if kwargs:
         laser_model.l1.tem(**kwargs)

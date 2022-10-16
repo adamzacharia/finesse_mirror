@@ -1958,9 +1958,9 @@ class Model(Freezable):
         text : :py:class:`str`
             The kat script to parse.
 
-        spec : :class:`.spec.KatSpec`, optional
-            The language specification to use. Defaults to
-            :class:`..KatSpec`.
+        spec : :class:`.KatSpec`, optional
+            The language specification to use. Defaults to the shared :class:`.KatSpec`
+            instance.
 
         See Also
         --------
@@ -1984,7 +1984,8 @@ class Model(Freezable):
             opened, read from, then closed.
 
         spec : :class:`.KatSpec`, optional
-            The language specification to use. Defaults to :class:`.KatSpec`.
+            The language specification to use. Defaults to the shared :class:`.KatSpec`
+            instance.
 
         See Also
         --------

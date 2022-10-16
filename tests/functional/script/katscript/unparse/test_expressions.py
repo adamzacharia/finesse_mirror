@@ -1,11 +1,11 @@
 """Expression unparsing tests."""
 
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 from finesse.components import Variable
 from finesse.symbols import simplification
 
 
-def test_expression_references__unsimplified(model, spec):
+def test_expression_references__unsimplified(model):
     """Test expressions containing references, without simplification.
 
     Without simplification (the default), Finesse will leave the expression for variable
@@ -20,14 +20,14 @@ def test_expression_references__unsimplified(model, spec):
         )
     )
 
-    adapter = spec.elements["variable"]
+    adapter = KATSPEC.elements["variable"]
     # Get the dump for the last variable.
     dump = list(adapter.getter(adapter, model))[2]
     script = unparse(dump)
     assert script == "variable c value=((((a/b)+(a*b))+2)-b)"
 
 
-def test_expression_references__simplified(model, spec):
+def test_expression_references__simplified(model):
     """Test expressions containing references, with simplification.
 
     With simplification, Finesse will convert the expression for variable 'c' to a
@@ -50,7 +50,7 @@ def test_expression_references__simplified(model, spec):
             )
         )
 
-    adapter = spec.elements["variable"]
+    adapter = KATSPEC.elements["variable"]
     # Get the dump for the last variable.
     dump = list(adapter.getter(adapter, model))[2]
     script = unparse(dump)

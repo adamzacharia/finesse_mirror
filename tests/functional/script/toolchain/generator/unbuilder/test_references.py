@@ -1,5 +1,5 @@
 import pytest
-import finesse
+from finesse.symbols import simplification
 
 
 # Override default element to take two model parameter arguments.
@@ -48,7 +48,7 @@ def test_reference_unsimplified(unbuilder, model, element_dump, fake_element_cls
 
 
 def test_reference_simplified(unbuilder, model, element_dump, fake_element_cls):
-    with finesse.symbols.simplification():
+    with simplification():
         model.add(fake_element_cls("myel1"))
         model.add(fake_element_cls("myel2"))
         model.myel1.b.value = 0

@@ -44,16 +44,14 @@ from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
 from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
-from finesse.script.spec import KatSpec
+from finesse.script.spec import KATSPEC
 
 __version__ = "0.9.1"
-
-_SPEC = KatSpec()
 
 
 def kat_syntax(adapter):
     """Build kat syntax string for `adapter`."""
-    return adapter.documenter.syntax(_SPEC, adapter)
+    return adapter.documenter.syntax(KATSPEC, adapter)
 
 
 class IssueRole(ReferenceRole):
@@ -146,7 +144,7 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         directive = self.arguments[0]
         try:
-            self.adapter = _SPEC.directives[directive]
+            self.adapter = KATSPEC.directives[directive]
         except KeyError:
             raise ValueError(
                 f"directive {directive} doesn't exist in KatScript language spec"
@@ -436,19 +434,19 @@ class KatDomain(Domain):
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Command" and target in _SPEC.commands[sig].aliases)
+                if (otyp == "Command" and target in KATSPEC.commands[sig].aliases)
             ]
         elif typ == "element":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Element" and target in _SPEC.elements[sig].aliases)
+                if (otyp == "Element" and target in KATSPEC.elements[sig].aliases)
             ]
         elif typ == "analysis":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Analysis" and target in _SPEC.analyses[sig].aliases)
+                if (otyp == "Analysis" and target in KATSPEC.analyses[sig].aliases)
             ]
         else:
             match = []

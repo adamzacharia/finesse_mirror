@@ -1,7 +1,7 @@
 import pytest
 from finesse.components import Mirror, ReadoutRF
 from finesse.locks import Lock
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.fixture
@@ -111,7 +111,6 @@ def lock_model(model):
     ),
 )
 def test_lock(
-    spec,
     lock_model,
     name,
     args,
@@ -132,7 +131,7 @@ def test_lock(
         # Assume feedback is second arg.
         args[1] = lock_model.get(args[1])
 
-    adapter = spec.elements["lock"]
+    adapter = KATSPEC.elements["lock"]
     lock_model.add(Lock(name, *args, **kwargs))
     dump = next(iter(adapter.getter(adapter, lock_model)))
     script = unparse(

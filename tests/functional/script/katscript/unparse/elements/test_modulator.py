@@ -1,6 +1,6 @@
 import pytest
 from finesse.components import Modulator
-from finesse.script import unparse
+from finesse.script import KATSPEC, unparse
 
 
 # names = pytest.mark.parametrize("name", ("mod", "mod1"))
@@ -69,9 +69,9 @@ from finesse.script import unparse
     ),
 )
 def test_modulator(
-    spec, model, f, midx, kwargs, argument_defaults, prefer_keywords, expected
+    model, f, midx, kwargs, argument_defaults, prefer_keywords, expected
 ):
-    adapter = spec.elements["modulator"]
+    adapter = KATSPEC.elements["modulator"]
     model.add(Modulator("mod1", f=f, midx=midx, **kwargs))
     dump = next(iter(adapter.getter(adapter, model)))
     script = unparse(
