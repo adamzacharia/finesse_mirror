@@ -287,6 +287,17 @@ NUMBER_EXPRESSIONS = (
     _numeric_test_data("sqrt(1+3)+5", "sqrt(1+3)+5", 7.0, _SQRT(1 + 3) + 5),
     _numeric_test_data("4**3**2", "4**3**2", 4**3**2, _POW(4, _POW(3, 2))),
     _numeric_test_data("10/5/2", "10/5/2", 10 / 5 / 2, _DIV(_DIV(10, 5), 2)),
+    # Nested unaries.
+    _numeric_test_data("--1", "1", 1, _NEG(_NEG(1))),
+    _numeric_test_data("-+1", "-1", -1, _NEG(_POS(1))),
+    _numeric_test_data("++1", "1", 1, _POS(_POS(1))),
+    _numeric_test_data("+-1", "-1", -1, _POS(_NEG(1))),
+    _numeric_test_data("---1", "-1", -1, _NEG(_NEG(_NEG(1)))),
+    _numeric_test_data("-+-1", "1", 1, _NEG(_POS(_NEG(1)))),
+    _numeric_test_data("-+-+1", "1", 1, _NEG(_POS(_NEG(_POS(1))))),
+    _numeric_test_data(
+        "-+-+---1", "-1", -1, _NEG(_POS(_NEG(_POS(_NEG(_NEG(_NEG(1)))))))
+    ),
 )
 
 COMPLEX_NUMBER_EXPRESSIONS = (
