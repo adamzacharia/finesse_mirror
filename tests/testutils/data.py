@@ -674,10 +674,10 @@ FUNCTION_EXPRESSIONS = (
 )
 
 PARENTHESISED_EXPRESSIONS = (
-    _numeric_test_data("(3*5)**2", "225", 225, _POW(_MUL(3, 5), 2)),
-    _numeric_test_data("(2+3)*4", "20", 20, _MUL(_ADD(2, 3), 4)),
-    _numeric_test_data("(4**3)**2", "4096", 4096, _POW(_POW(4, 3), 2)),
-    _numeric_test_data("10/(5/2)", "4.0", 4.0, _DIV(10, _DIV(5, 2))),
+    _numeric_test_data("(3*5)**2", "(3*5)**2", 225, _POW(_MUL(3, 5), 2)),
+    _numeric_test_data("(2+3)*4", "(2+3)*4", 20, _MUL(_ADD(2, 3), 4)),
+    _numeric_test_data("(4**3)**2", "(4**3)**2", 4096, _POW(_POW(4, 3), 2)),
+    _numeric_test_data("10/(5/2)", "10/(5/2)", 4.0, _DIV(10, _DIV(5, 2))),
     _numeric_test_data(
         "(cos(pi)+(10//4)-3)*5",
         "(cos(pi)-1)*5",
@@ -685,20 +685,22 @@ PARENTHESISED_EXPRESSIONS = (
         _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5),
     ),
     # With whitespace.
-    _numeric_test_data("(1 + 1)", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("((1 + 1))", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(((1 + 1)))", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(1+ 1)", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(1 +1)", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("( 1 + 1)", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(1 + 1 )", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("( 1 + 1 )", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(1   +  1 )", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("( 1   +  1)", "2", 2, _ADD(1, 1)),
-    _numeric_test_data("(  (1 + (2 - 3) ) * 5)", "0", 0, _MUL(_ADD(1, _SUB(2, 3)), 5)),
+    _numeric_test_data("(1 + 1)", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("((1 + 1))", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("(((1 + 1)))", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("(1+ 1)", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("(1 +1)", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("( 1 + 1)", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("(1 + 1 )", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("( 1 + 1 )", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("(1   +  1 )", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data("( 1   +  1)", "(1+1)", 2, _ADD(1, 1)),
+    _numeric_test_data(
+        "(  (1 + (2 - 3) ) * 5)", "((1+(2-3))*5)", 0.0, _MUL(_ADD(1, _SUB(2, 3)), 5)
+    ),
     _numeric_test_data(
         "((( cos(  pi ) + (10//4) - 3) ) * 5)",
-        "(cos(pi)-1)*5",
+        "(((cos(pi)+(10//4)-3))*5)",
         -10.0,
         _MUL(_SUB(_ADD(_COS(_PI), _FLOORDIV(10, 4)), 3), 5),
     ),
