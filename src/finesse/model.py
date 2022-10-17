@@ -1412,7 +1412,7 @@ class Model(Freezable):
             # Get the current values of all parameters
             initial_values = {p: copy(p.value) for p in params}
             initial_settings = deepcopy(self._settings)
-            yield
+            yield self
         except Exception as ex:
             raise ex
         finally:
