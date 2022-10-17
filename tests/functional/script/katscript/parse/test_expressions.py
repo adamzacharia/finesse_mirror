@@ -1,13 +1,10 @@
 """Kat compiler expression unit tests."""
+
 import pytest
 from hypothesis import given, settings, note, assume
 from finesse.script import parse
 from testutils.text import dedent_multiline
-from testutils.data import (
-    INDEPENDENT_EXPRESSIONS,
-    INDEPENDENT_EXPRESSIONS_COMPLEX as _INDEPENDENT_EXPRESSIONS_COMPLEX,
-    DEPENDENT_EXPRESSIONS,
-)
+from testutils.data import EXPRESSIONS
 from testutils.fuzzing import DEADLINE, recursive_expressions
 
 
@@ -26,41 +23,6 @@ ALLOWED_EXPRESSION_ERRORS = [
     "unsupported operand type(s) for //: 'complex' and 'float'",
     "unsupported operand type(s) for //: 'complex' and 'complex'",
 ]
-
-
-# Only use positive complex numbers for parser tests because the parameter used in the tests (a q
-# parameter) doesn't allow negative numbers.
-INDEPENDENT_EXPRESSIONS_COMPLEX = (
-    (script, expected, _)
-    for script, expected, _ in _INDEPENDENT_EXPRESSIONS_COMPLEX
-    if expected.imag.eval() > 0 and expected.imag != float("inf")
-)
-
-
-@pytest.mark.parametrize("expression,expected,_", INDEPENDENT_EXPRESSIONS)
-def test_independent_expressions(expression, expected, _):
-    """Expressions that evaluate to numbers."""
-    model = parse(f"var myvar {expression}")
-    assert model.myvar.value == expected
-
-
-@pytest.mark.parametrize("expression,expected,_", INDEPENDENT_EXPRESSIONS_COMPLEX)
-def test_independent_expressions_complex(expression, expected, _):
-    """Complex expressions that evaluate to complex numbers."""
-    model = parse(
-        f"""
-        laser l1
-        gauss mygauss l1.p1.o q={expression}
-        """
-    )
-    assert model.mygauss.qx.q == expected
-
-
-@pytest.mark.parametrize("expression,expected", DEPENDENT_EXPRESSIONS)
-def test_dependent_expressions(expression, expected):
-    """Expressions that evaluate to expressions still containing symbols."""
-    model = parse(f"var myvar {expression}")
-    assert model.myvar.value == expected
 
 
 @pytest.mark.parametrize(
@@ -87,10 +49,17 @@ def test_expressions_with_info_parameter_arguments(script, attr, expected):
     assert model.get(attr).eval() == expected
 
 
+@pytest.mark.parametrize("data", EXPRESSIONS)
+def test_expressions(data):
+    """Expressions that evaluate to numbers."""
+    model = parse(f"var myvar {data.script}")
+    assert model.myvar.value == data.symrepr
+
+
 @given(value=recursive_expressions())
 @settings(deadline=DEADLINE)
 @pytest.mark.xfail(
-    reason="I don't see why the Zero division exception is not being ignored in the symbolics"
+    reason="I don't see why the zero division exception is not being ignored in the symbolics"
 )
 def test_expression_fuzzing(fuzz_argument, value):
     note(f"Expression: {value}")

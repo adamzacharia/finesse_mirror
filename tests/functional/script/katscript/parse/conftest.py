@@ -41,8 +41,8 @@ def fuzz_argument():
             self.p2._add_node("o", NodeDirection.OUTPUT)
 
     # Note: this breaks the "rule" not to modify the default KatSpec in the
-    # /tests/script/katscript tree, but it's the simplest way to test parsing of
-    # arbitrary arguments.
+    # /tests/functional/script/katscript tree, but it's the simplest way to test parsing
+    # of arbitrary arguments.
     spec = KatSpec()
 
     # Register fuzz element.

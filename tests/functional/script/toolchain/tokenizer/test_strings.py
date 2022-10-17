@@ -4,11 +4,11 @@ from testutils.data import STRINGS
 from testutils.tokens import IMPLICITLINEEND, ENDMARKER, STRING
 
 
-@pytest.mark.parametrize("string,_a,_b", STRINGS)
-def test_strings(tokenizer, string, _a, _b):
-    assert list(tokenizer.tokenize(string)) == [
-        STRING(1, 1, string),
-        IMPLICITLINEEND(1, 1 + len(string)),
+@pytest.mark.parametrize("data", STRINGS)
+def test_strings(tokenizer, data):
+    assert list(tokenizer.tokenize(data.script)) == [
+        STRING(1, 1, data.script),
+        IMPLICITLINEEND(1, 1 + len(data.script)),
         ENDMARKER(2),
     ]
 

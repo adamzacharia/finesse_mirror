@@ -20,7 +20,7 @@ def test_analysis_name_fuzzing(name):
         dedent_multiline(
             f"""
             mirror m1
-            xaxis(m1.phi, lin, 0, 90, 100, name='{name}')
+            xaxis(m1.phi, lin, 0, 90, 100, name={repr(name)})
             """
         )
     )

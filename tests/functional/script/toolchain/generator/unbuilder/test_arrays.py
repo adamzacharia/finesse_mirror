@@ -19,10 +19,10 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
     return spec
 
 
-@pytest.mark.parametrize("_,array", ARRAYS)
-def test_array(unbuilder, model, element_dump, fake_element_cls, array, _):
-    model.add(fake_element_cls("myel", a=array))
+@pytest.mark.parametrize("data", ARRAYS)
+def test_array(unbuilder, model, element_dump, fake_element_cls, data):
+    model.add(fake_element_cls("myel", a=data.pyrepr))
     dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(dump)
-    reference = f"fake_element myel a={array}"
+    reference = f"fake_element myel a={data.generated}"
     assert script == reference

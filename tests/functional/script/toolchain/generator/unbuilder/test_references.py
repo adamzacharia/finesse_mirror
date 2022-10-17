@@ -22,14 +22,14 @@ def spec(
     set_spec_constructs,
     fake_element_adapter_factory,
     fake_element_cls,
-    finesse_binop_add,
-    finesse_binop_sub,
-    finesse_binop_mul,
+    binop_add,
+    binop_sub,
+    binop_mul,
 ):
     spec.register_element(fake_element_adapter_factory(fake_element_cls))
     set_spec_constructs(
         "binary_operators",
-        {"+": finesse_binop_add, "-": finesse_binop_sub, "*": finesse_binop_mul},
+        {"+": binop_add, "-": binop_sub, "*": binop_mul},
     )
 
     return spec

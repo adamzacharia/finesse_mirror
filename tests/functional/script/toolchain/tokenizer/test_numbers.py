@@ -121,19 +121,19 @@ def test_imaginary(tokenizer, string, expected):
     assert list(tokenizer.tokenize(string)) == expected
 
 
-@pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
-def test_numbers(tokenizer, number, _a, _b):
-    assert list(tokenizer.tokenize(number)) == [
-        NUMBER(1, 1, number),
-        IMPLICITLINEEND(1, 1 + len(str(number))),
+@pytest.mark.parametrize("data", INTEGERS + FLOATS + IMAGINARIES)
+def test_numbers(tokenizer, data):
+    assert list(tokenizer.tokenize(data.script)) == [
+        NUMBER(1, 1, data.script),
+        IMPLICITLINEEND(1, 1 + len(str(data.script))),
         ENDMARKER(2),
     ]
 
 
-@pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS_STD)
+@pytest.mark.parametrize("data", INTEGERS + FLOATS_STD)
 @pytest.mark.parametrize("prefix,exponent", SI_PREFICES.items())
-def test_numbers_with_si_prefices(tokenizer, number, _a, _b, prefix, exponent):
-    string = f"{number}{prefix}"
+def test_numbers_with_si_prefices(tokenizer, data, prefix, exponent):
+    string = f"{data.script}{prefix}"
     assert list(tokenizer.tokenize(string)) == [
         NUMBER(1, 1, string),
         IMPLICITLINEEND(1, 1 + len(str(string))),

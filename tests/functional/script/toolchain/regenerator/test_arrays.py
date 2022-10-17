@@ -19,9 +19,9 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
     return spec
 
 
-@pytest.mark.parametrize("katarray,_", ARRAYS)
-def test_array(compiler, regenerate, katarray, _):
-    script = f"fake_element  myelement  {katarray}"
+@pytest.mark.parametrize("data", ARRAYS)
+def test_array(compiler, regenerate, data):
+    script = f"fake_element  myelement  {data.script}"
     model = compiler.compile(script)
     regenerated = regenerate(model)
     assert regenerated == script

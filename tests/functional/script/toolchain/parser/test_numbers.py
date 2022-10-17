@@ -5,14 +5,14 @@ from testutils.tokens import NAME, NUMBER, SPACE
 from testutils.data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
 
 
-@pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
-def test_number(parser, number, _a, _b):
-    assert parser.parse(f"fake_element el1 {number}") == KatScript(
+@pytest.mark.parametrize("data", INTEGERS + FLOATS + IMAGINARIES)
+def test_number(parser, data):
+    assert parser.parse(f"fake_element el1 {data.script}") == KatScript(
         arguments=[
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[NUMBER(1, 18, number)],
+                arguments=[NUMBER(1, 18, data.script)],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],

@@ -99,8 +99,8 @@ def spec(
     fake_command_keyword_args_func,
     fake_command_mixed_args_func,
     fake_command_variadic_mixed_args_func,
-    finesse_binop_add,
-    finesse_unop_neg,
+    binop_add,
+    unop_neg,
 ):
     spec.register_element(
         fake_element_adapter_factory(
@@ -142,9 +142,9 @@ def spec(
     # operations.
     set_spec_constructs(
         "binary_operators",
-        {"+": finesse_binop_add},
+        {"+": binop_add},
         "unary_operators",
-        {"-": finesse_unop_neg},
+        {"-": unop_neg},
     )
 
     return spec

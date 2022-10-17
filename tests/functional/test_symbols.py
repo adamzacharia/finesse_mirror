@@ -1,9 +1,11 @@
-import finesse
 import operator
-import numpy as np
 from functools import reduce
 from itertools import permutations
+import pytest
+import numpy as np
+import finesse
 from finesse.symbols import expand, collect, coefficient_and_term, Constant, expand_pow
+from testutils.data import EXPRESSIONS, EXPRESSIONS_COMPLEX
 
 
 def test_multiply_reordering():
@@ -309,6 +311,11 @@ def test_function_arg_expand_collect():
         assert np.cos(a + a).collect().args == [2 * a]
         assert np.cos(2 * (a + a)).collect().args == [4 * a]
         assert np.cos(2 * (a + a) - 4 * a).expand().collect() == 1
+
+
+@pytest.mark.parametrize("data", EXPRESSIONS + EXPRESSIONS_COMPLEX)
+def test_eval(data):
+    assert data.symrepr.eval() == data.pyrepr
 
 
 def test_aligo_path_eval():

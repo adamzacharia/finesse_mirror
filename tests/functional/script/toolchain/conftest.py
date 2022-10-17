@@ -1,7 +1,9 @@
+import math
+import cmath
+import operator
 import pytest
 from finesse.model import Model
 from finesse.parameter import float_parameter
-from finesse.symbols import OPERATORS, FUNCTIONS
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
 from finesse.analysis.actions import Action
@@ -253,30 +255,95 @@ def fake_noop():
 
 
 @pytest.fixture
-def finesse_binop_add():
-    return OPERATORS["__add__"]
+def binop_add():
+    return operator.add
 
 
 @pytest.fixture
-def finesse_binop_sub():
-    return OPERATORS["__sub__"]
+def binop_sub():
+    return operator.sub
 
 
 @pytest.fixture
-def finesse_binop_mul():
-    return OPERATORS["__mul__"]
+def binop_mul():
+    return operator.mul
 
 
 @pytest.fixture
-def finesse_binop_div():
-    return OPERATORS["__truediv__"]
+def binop_div():
+    return operator.truediv
 
 
 @pytest.fixture
-def finesse_binop_pow():
-    return OPERATORS["__pow__"]
+def binop_floordiv():
+    return operator.floordiv
 
 
 @pytest.fixture
-def finesse_unop_neg():
-    return FUNCTIONS["neg"]
+def binop_pow():
+    return operator.pow
+
+
+@pytest.fixture
+def unop_pos():
+    return operator.pos
+
+
+@pytest.fixture
+def unop_neg():
+    return operator.neg
+
+
+@pytest.fixture
+def exprfunc_abs():
+    return abs
+
+
+@pytest.fixture
+def exprfunc_pos():
+    return operator.pos
+
+
+@pytest.fixture
+def exprfunc_neg():
+    return operator.neg
+
+
+@pytest.fixture
+def exprfunc_sqrt():
+    return math.sqrt
+
+
+@pytest.fixture
+def exprfunc_exp():
+    return cmath.exp
+
+
+@pytest.fixture
+def exprfunc_sin():
+    return math.sin
+
+
+@pytest.fixture
+def exprfunc_cos():
+    return math.cos
+
+
+@pytest.fixture
+def exprfunc_tan():
+    return math.tan
+
+
+@pytest.fixture
+def exprfunc_arcsin():
+    return math.asin
+
+
+@pytest.fixture
+def exprfunc_arccos():
+    return math.acos
+
+
+@pytest.fixture
+def exprfunc_arctan2():
+    return math.atan2

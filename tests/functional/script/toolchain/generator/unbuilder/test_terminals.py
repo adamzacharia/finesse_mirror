@@ -20,13 +20,11 @@ def spec(spec, fake_element_adapter_factory, fake_element_cls):
 
 
 @pytest.mark.parametrize(
-    "_,expected,arg", NONE + BOOLEANS + STRINGS + INTEGERS + FLOATS + IMAGINARIES
+    "data", (NONE,) + BOOLEANS + STRINGS + INTEGERS + FLOATS + IMAGINARIES
 )
-def test_terminal_value(
-    unbuilder, model, element_dump, fake_element_cls, _, expected, arg
-):
+def test_terminal_value(unbuilder, model, element_dump, fake_element_cls, data):
     """Values like ints, floats, strings; those without additional dependencies."""
-    model.add(fake_element_cls("myel", a=arg))
+    model.add(fake_element_cls("myel", a=data.pyrepr))
     dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(dump)
-    assert script == f"fake_element myel a={expected}"
+    assert script == f"fake_element myel a={data.generated}"

@@ -4,14 +4,14 @@ from testutils.tokens import NAME, STRING, SPACE
 from testutils.data import STRINGS
 
 
-@pytest.mark.parametrize("string,_a,_b", STRINGS)
-def test_string(parser, string, _a, _b):
-    assert parser.parse(f"fake_element el1 {string}") == KatScript(
+@pytest.mark.parametrize("data", STRINGS)
+def test_string(parser, data):
+    assert parser.parse(f"fake_element el1 {data.script}") == KatScript(
         arguments=[
             KatElement(
                 directive=NAME(1, 1, "fake_element"),
                 name=NAME(1, 14, "el1"),
-                arguments=[STRING(1, 18, string)],
+                arguments=[STRING(1, 18, data.script)],
                 extra=[SPACE(1, 13), SPACE(1, 17)],
             )
         ],
