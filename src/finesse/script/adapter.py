@@ -1072,7 +1072,7 @@ class CommandPropertyDocumenter(CommandMethodDocumenter):
 class CommandPropertySetter(CommandMethodSetter):
     def __init__(self, *, item_type, **kwargs):
         assert isinstance(item_type, property)
-        super().__init__(item_type=item_type, **kwargs)
+        super().__init__(item_type=item_type, sig_type=item_type.fset, **kwargs)
 
     def __call__(self, model, argskwargs):
         args, kwargs = argskwargs
