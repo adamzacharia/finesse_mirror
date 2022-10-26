@@ -23,29 +23,57 @@ from finesse.cymath import zernike
 
 
 class AxisymmetricFEAData:
-    def __init__(self, filepath=None):
+    """An object that contains the finite element analysis data required to perform
+    Axisymmetric thermal reciprocity calculations. This data can either be loaded from a
+    numpy npz file that contains the r, z, V, and material data or can be provided
+    directly to the the constructor.
+
+    Attributes
+    ----------
+    a : float
+        Radius of optic in meter
+    h : float
+        Thickness of optic in meter
+    r : array_like
+        1D radial point vector ranging from [0, a] with Nr elements
+    z : array_like
+        1D thickness point vector ranging from [0, h] with Nz elements
+    R, Z : array_like
+        2D meshgrid arrays of self.r, self.z
+    V : array_like
+        An (NV, Nz, Nr) shaped array representing the 2D basis functions for
+        this reciprocity.
+    material : :class:`finesse.materials.Material`
+        An object containing various thermal and mechanical properties for the
+        optic being modelled. Must match the values being used in the finite
+        element model generating `self.V`.
+    """
+
+    def __init__(self, r=None, z=None, V=None, material=None, filepath=None):
         if filepath:
             load = np.load(filepath, allow_pickle=True)
             self.r = load["r"]
             self.z = load["z"]
             self.V = load["V"]
-            if self.V.shape[1:] != (self.z.size, self.r.size):
-                raise RuntimeError(
-                    f"Shape of {self.V.shape} is not correct for the r and z vector"
-                )
-
-            self.a = self.r.max()
-            self.h = self.z.max()
-            self.R, self.Z = np.meshgrid(self.r, self.z)
             self.material = load["material"][()]
+        elif r is not None and z is not None and V is not None and material is not None:
+            self.r = r
+            self.z = z
+            self.V = V
+            self.material = material
         else:
-            self.r = None
-            self.z = None
-            self.V = None
-            self.a = None
-            self.h = None
-            self.R = None
-            self.Z = None
+            raise RuntimeError(
+                "Please specify r, z, V, and material or provide a .npz filename that does contain them."
+            )
+
+        if self.V.shape[1:] != (self.z.size, self.r.size):
+            raise RuntimeError(
+                f"Shape of {self.V.shape} is not correct for the r and z vector"
+            )
+
+        self.a = self.r.max()
+        self.h = self.z.max()
+        self.R, self.Z = np.meshgrid(self.r, self.z)
 
     @property
     def NV(self):
@@ -53,6 +81,7 @@ class AxisymmetricFEAData:
 
     @property
     def Nr(self):
+        """Number of points in the radial vector."""
         return self.r.size
 
     @property
@@ -89,7 +118,7 @@ def zernike_coefficients_axisymmetric(data: AxisymmetricFEAData, T):
     dr = data.a * (1 / (data.Nr))
     dz = data.h * (1 / (data.Nz))
     CZern = (
-        (1 / data.a ** 2)
+        (1 / data.a**2)
         * data.material.E
         * data.material.alpha
         / (1 - 2 * data.material.poisson)
