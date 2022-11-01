@@ -4,6 +4,7 @@ import logging
 import numbers
 
 import numpy as np
+import scipy.special
 
 from ..env import warn
 from ..exceptions import ContextualValueError
@@ -309,3 +310,139 @@ def _check_maxtem(maxtem):
         )
     ):
         raise ValueError("Argument maxtem must be a non-negative integer.")
+
+
+def jacobi_real_x(n, a, b, x):
+    r"""Jacobi Polynomial P_n^{a,b}(x) for real x.
+
+                    n    / n+a \ / n+b \ / x-1 \^(s) / x+1 \^(n-s)
+    P_n^{a,b}(x)= Sum    |     | |     | | --- |     | --- |
+                    s=0  \ n-s / \   s / \  2  /     \  2  /
+
+    Parameters
+    ----------
+    n, a, b : int
+        Polynomial coefficients
+    x : float
+        Polynomial argument
+
+    Notes
+    -----
+    Implementation of Jacobi fucntion using binominal coefficients.
+    This can handle values of alpha, beta < -1 which the special.eval_jacobi
+    function does not.
+    """
+    P = 0.0
+    for s in np.arange(0, n + 1):
+        P += (
+            scipy.special.binom(n + a, n - s)
+            * scipy.special.binom(n + b, s)
+            * ((x - 1.0) / 2) ** (s)
+            * ((x + 1.0) / 2) ** (n - s)
+        )
+    return P
+
+
+def HG_to_LG(n, m):
+    """Returns the coefficients and mode indices of the Laguerre-Gaussian modes required
+    to create a particular Hermote-Gaussian mode.
+
+    Parameters
+    ----------
+    n, m: integer
+        Indices of the HG mode to re-create.
+
+    Returns
+    -------
+    coeffcients: array_like
+        Complex coefficients for each order=n+m LG mode required to
+        re-create HG_n,m.
+    ps, ls: array_like
+        LG mode indices corresponding to coefficients.
+    """
+    factorial = np.math.factorial
+    # Mode order
+    N = n + m
+    # Create empty vectors for LG coefficients/ indices
+    coefficients = np.linspace(0, 0, N + 1, dtype=np.complex128)
+    ps = np.linspace(0, 0, N + 1)
+    ls = np.linspace(0, 0, N + 1)
+    # Calculate coefficients
+    for j in np.arange(0, N + 1):
+        # Indices for coefficients
+        l = 2 * j - N
+        p = int((N - np.abs(l)) / 2)
+        ps[j] = p
+        ls[j] = l
+        signl = np.sign(l)
+        if l == 0:
+            signl = 1.0
+        # Coefficient
+        c = (signl * 1j) ** m * np.sqrt(
+            factorial(N - m)
+            * factorial(m)
+            / (2**N * factorial(np.abs(l) + p) * factorial(p))
+        )
+        c = (
+            c
+            * (-1.0) ** p
+            * (-2.0) ** m
+            * jacobi_real_x(m, np.abs(l) + p - m, p - m, 0.0)
+        )
+
+        coefficients[j] = c
+
+    return tuple(zip(coefficients, np.array(tuple(zip(ps, ls)))))
+
+
+def make_modes_LG(maxtem):
+    """Returns an array of LG modes ordered in increasing polynomial order, 2p+|l|.
+
+    Parameters
+    ----------
+    maxtem : int
+        Maximum LG order to include, maxtem > 0.
+
+    Returns
+    -------
+    pl : array_like
+        array of (p,l) indicies
+    """
+    modes = []
+    orders = []
+    for p in np.arange(maxtem + 1):
+        for l in np.arange(-maxtem, maxtem + 1):
+            order = 2 * p + abs(l)
+            if order <= maxtem:
+                modes.append((p, l))
+                orders.append(order)
+    return np.array(modes)[np.argsort(orders)]
+
+
+def HG_to_LG_matrix(hgs, lgs):
+    """Returns a matrix that will convert a Hermite-Gaussian mode vector into Laguerre-
+    Gaussian modes. The HG and LG modes provided to this function must contain all the
+    required modes. A 2nd order HG mode will require 2nd order LG modes.
+
+    Parameters
+    ----------
+    hgs : array_like
+        Array of (n,m) indicies
+    lgs : array_like
+        Array of (p,l) indicies
+
+    Returns
+    -------
+    K : matrix
+        Matrix to multiply with a HG mode vector to get the equivalent LG modes.
+    """
+    hg_idx = {(n, m): i for i, (n, m) in enumerate(hgs)}
+    lg_idx = {(p, l): i for i, (p, l) in enumerate(lgs)}
+    K = np.zeros((hgs.shape[0], lgs.shape[0]), dtype=complex)
+    for nm in hgs:
+        fpl = HG_to_LG(*nm)
+        h = hg_idx[nm[0], nm[1]]
+        for factor, pl in fpl:
+            l = lg_idx[pl[0], pl[1]]
+            K[l, h] = factor
+    return K
