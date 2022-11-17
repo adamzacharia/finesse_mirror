@@ -41,9 +41,9 @@ stages:
     - az extension add --upgrade -n azure-devops
     - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
     # Save returned output json to parse some useful information from
-    #- az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} >> json
-    # NOTE: THIS IS JUST FOR DEBUGGING NOW, THIS IS MOST PROBABLY GOING TO FAIL ANYWAY
-    - az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} --debug | tee json
+    - az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} >> json
+    # NOTE: USE NEXT LINE FOR DEBUGGING ONLY, IT MOST PROBABLY WILL CAUSE THE PIPELINE TO FAIL
+    #- az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} --debug | tee json
     - cat json | jq
     - ID=$(cat json | jq '.id')
     - echo "https://dev.azure.com/a1223695/finesse/_build/results?buildId=${ID}&view=logs"
