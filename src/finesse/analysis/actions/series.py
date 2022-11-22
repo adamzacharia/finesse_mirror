@@ -63,9 +63,6 @@ class Series(Action):
         return first
 
     def _requests(self, model, memo, first=True):
-        if not first:
-            return
-
         for action in self.actions:
             action._requests(model, memo, False)
 
@@ -181,8 +178,5 @@ class For(Action):
         return first
 
     def _requests(self, model, memo, first=True):
-        if not first:
-            return
-
         for action in self.actions:
             action._requests(model, memo, False)
