@@ -43,7 +43,7 @@ class Printer(Action):
     def _do(self, state):
         if self._eval:
             out = []
-            for _ in args:
+            for _ in self.args:
                 if hasattr(_, "eval"):
                     out.append(f"{_.eval()}")
                 else:
