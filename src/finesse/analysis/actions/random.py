@@ -32,15 +32,25 @@ class Plot(Action):
 
 
 class Printer(Action):
-    def __init__(self, *args, name="printer"):
+    def __init__(self, *args, name="printer", eval=True):
         super().__init__(name)
         self.args = args
+        self._eval = eval
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        print(*(f"{_}" for _ in self.args))
+        if self._eval:
+            out = []
+            for _ in args:
+                if hasattr(_, "eval"):
+                    out.append(f"{_.eval()}")
+                else:
+                    out.append("{_}")
+            print(*out)
+        else:
+            print(*(f"{_}" for _ in self.args))
 
 
 class PrintModel(Action):
