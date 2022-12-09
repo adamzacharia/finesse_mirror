@@ -47,7 +47,7 @@ class Printer(Action):
                 if hasattr(_, "eval"):
                     out.append(f"{_.eval()}")
                 else:
-                    out.append("{_}")
+                    out.append(f"{_}")
             print(*out)
         else:
             print(*(f"{_}" for _ in self.args))
