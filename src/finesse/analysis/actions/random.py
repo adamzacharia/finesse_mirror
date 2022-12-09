@@ -44,7 +44,7 @@ class Printer(Action):
         if self._eval:
             out = []
             for _ in self.args:
-                if hasattr(_, "eval"):
+                if hasattr(_, "is_symbolic") and _.is_symbolic:
                     out.append(f"{_.eval()}")
                 else:
                     out.append(f"{_}")
@@ -101,15 +101,26 @@ class PrintModelAttr(Action):
     >>> PrintModelAttr("m1.R", "bs.phi")
     """
 
-    def __init__(self, *args):
+    def __init__(self, *args, eval=True):
         super().__init__(self.__class__.__name__)
         self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
+        self._eval = eval
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        print(*(f"{_}={state.model.get(_)}" for _ in self.args))
+        if self._eval:
+            out = []
+            for _ in self.args:
+                obj = state.model.get(_)
+                if hasattr(obj, "is_symbolic") and obj.is_symbolic:
+                    out.append(f"{_}={obj.eval()}")
+                else:
+                    out.append(f"{_}={obj}")
+            print(*out)
+        else:
+            print(*(f"{_}={state.model.get(_)}" for _ in self.args))
 
 
 class Change(Action):
