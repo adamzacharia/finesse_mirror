@@ -92,7 +92,11 @@ class PrintModelAttr(Action):
     Parameters
     ----------
     *args : (str,)
-        Strings input for the attribute to print.
+        Strings input for the attribute to print
+    
+    eval: bool, optional
+        When `True` symbolic expressions will be evaluated before printing.
+        Defaults to `True`.
 
     Examples
     --------
