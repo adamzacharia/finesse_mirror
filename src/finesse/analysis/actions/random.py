@@ -44,13 +44,13 @@ class Printer(Action):
         if self._eval:
             out = []
             for _ in self.args:
-                if hasattr(_, "is_symbolic") and _.is_symbolic:
-                    out.append(f"{_.eval()}")
+                if hasattr(_, "eval"):
+                    out.append(_.eval())
                 else:
-                    out.append(f"{_}")
+                    out.append(_)
             print(*out)
         else:
-            print(*(f"{_}" for _ in self.args))
+            print(*(_ for _ in self.args))
 
 
 class PrintModel(Action):
@@ -118,7 +118,7 @@ class PrintModelAttr(Action):
             out = []
             for _ in self.args:
                 obj = state.model.get(_)
-                if hasattr(obj, "is_symbolic") and obj.is_symbolic:
+                if hasattr(obj, "eval"):
                     out.append(f"{_}={obj.eval()}")
                 else:
                     out.append(f"{_}={obj}")
