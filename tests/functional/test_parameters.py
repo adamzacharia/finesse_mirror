@@ -12,7 +12,7 @@ from finesse.frequency import Fsig
         (Laser, ["l1"], {k: False for k in ("P", "phase", "f")}),
         (Mirror, ["m1"], {k: False for k in ("R", "T", "L", "phi")}),
         # Components with default parameters.
-        (Variable, ["var1", 1], {"value": True}),
+        (Variable, ["var1", 1], {"_param": True}),
         (Fsig, ["signal", 1e6], {"f": True}),
     ),
 )
