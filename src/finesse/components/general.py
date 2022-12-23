@@ -793,37 +793,111 @@ class Connector(ModelElement):
         return Mn
 
 
-@float_parameter("value", "Value", is_default=True)
+# @float_parameter("value", "Value", is_default=True)
+# class Variable(ModelElement):
+#     """A Variable is a model element which can be a symbolic expression. This can be a
+#     simple constant, like the refractive index of glass, or something more complicated
+#     like an full symbolic expression.
+
+#     The `value` attribute contains the value of this Variable. `ref` can
+#     be used to make a symbolic reference to this variables value.
+
+#     Attributes
+#     ----------
+#     name : str
+#         Name of variable
+#     value
+#         Symbolic or numeric value of this variable
+#     ref
+#         Symbolic reference to this variable value
+#     """
+
+@float_parameter("_param", "Variable", is_default=True)
 class Variable(ModelElement):
-    """A Variable is a model element which can be a symbolic expression. This can be a
-    simple constant, like the refractive index of glass, or something more complicated
-    like an full symbolic expression.
-
-    The `value` attribute contains the value of this Variable. `ref` can
-    be used to make a symbolic reference to this variables value.
-
-    Attributes
-    ----------
-    name : str
-        Name of variable
-    value
-        Symbolic or numeric value of this variable
-    ref
-        Symbolic reference to this variable value
-    """
-
     def __init__(self, name, value):
         super().__init__(name)
-        self.value = value
-
+        self._param = value
+    
     def _get_workspace(self, sim):
         return VariableWorkspace(self)
+    
+    def __str__(self):
+        return str(self._param)
+    
+    def __repr__(self):
+        return f"<(Variable) {self.name}={self.value} @ {id(self)}>"
 
-    def __float__(self):
-        return float(self.value)
+    def __pow__(self, power):
+        return self._param ** power
+    
+    def __rpow__(self, other):
+        return other ** self._param
 
-    def __int__(self):
-        return int(self.value)
+    def __mul__(A, B):
+        return A._param * B
+    
+    def __rmul__(A, B):
+        return B * A._param
+
+    def __add__(A, B):
+        return A._param + B
+    
+    def __radd__(A, B):
+        return B + A._param
+
+    def __sub__(A, B):
+        return A._param - B
+    
+    def __rsub__(A, B):
+        return B - A._param
+
+    def __pos__(self):
+        return self._param
+
+    def __neg__(self):
+        return -1 * self._param
+
+    def __floordiv__(A, B):
+        return A._param // B
+    
+    def __rfloordiv__(A, B):
+        return B // A._param
+
+    def __truediv__(A, B):
+        return A._param / B
+    
+    def __rtruediv__(A, B):
+        return B / A._param
 
     def __complex__(self):
-        return complex(self.value)
+        return complex(self._param)
+
+    def __float__(self):
+        return float(self._param)
+
+    def __int__(self):
+        return int(self._param)
+
+    def __hash__(self):
+        return id(self)
+
+    def __eq__(A, B):
+        return A._param == B
+
+    def __ge__(A, B):
+        return A._param >= B
+
+    def __gt__(A, B):
+        return A._param > B
+
+    def __le__(A, B):
+        return A._param <= B
+
+    def __lt__(A, B):
+        return A._param < B
+
+    def __getattr__(self, name):
+        try:
+            return getattr(self._param, name)
+        except AttributeError as e:
+            raise AttributeError(f"type object {type(self)} has no attribute {name}") from e
