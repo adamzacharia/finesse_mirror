@@ -548,9 +548,7 @@ cdef class ElementWorkspace:
             # First go just fill everything.
             # This is fairly slow but robust for any python object...
             vals, _ = self.owner._eval_parameters()
-            print(vals)
             for p in vals:
-                print(self.values)
                 if vals[p] is not None:
                     setattr(self.values, p, vals[p])
                 else:
