@@ -342,7 +342,7 @@ cdef class Map:
 
     def get_radius_of_curvature_reflection(self, spot_size : float):
         r"""
-        Assuming this map's OPD decscribes a reflecting surface, this function will
+        Assuming this map's OPD array describes a surface, this function will
         compute the equivalent radius of curvature from it. Uses :meth:`get_quadratic_terms`.
 
         Returns
@@ -352,13 +352,13 @@ cdef class Map:
 
         Notes
         -----
-        An ideal parabolic reflecting surface has an optical path depth of
+        An ideal parabolic reflecting surface has a surface shape:
 
         .. math::
             z = \\frac{1}{4 f} r^{2} = a r^{2}
 
-        where :math:`a` is the quadratic component of the OPD, and :math:`f` is
-        the focal length of the mirror. The radius of curvature of a mirror is
+        where :math:`a` is the quadratic component of the surface, and :math:`f` is
+        the focal length of the reflecting surface. The radius of curvature of a mirror is
         related to the focal length by :math:`2f=R`, therefore the optical path
         depth is
 
