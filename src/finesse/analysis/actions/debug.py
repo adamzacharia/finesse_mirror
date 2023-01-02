@@ -4,7 +4,10 @@ import textwrap
 
 
 class Debug(Action):
-    """An action that will start an IPython debug shell."""
+    """An action that will start an IPython debug shell.
+    
+    To access the current model use `state.model`.
+    """
 
     def __init__(self, name="Debug"):
         super().__init__(name)
@@ -13,7 +16,7 @@ class Debug(Action):
     def _requests(self, model, memo, first=True):
         pass
 
-    def do(self, state):
+    def _do(self, state):
         if not self.cancel:
             from IPython.terminal.embed import InteractiveShellEmbed
 
@@ -24,6 +27,7 @@ class Debug(Action):
 
             To stop future debug calls set : self.cancel = True
             To continue analyis            : exit
+            
             """
             )
             self.shell = InteractiveShellEmbed(banner1=banner)

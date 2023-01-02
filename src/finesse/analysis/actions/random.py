@@ -32,15 +32,25 @@ class Plot(Action):
 
 
 class Printer(Action):
-    def __init__(self, *args, name="printer"):
+    def __init__(self, *args, name="printer", eval=True):
         super().__init__(name)
         self.args = args
+        self._eval = eval
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        print(*(f"{_}" for _ in self.args))
+        if self._eval:
+            out = []
+            for _ in self.args:
+                if hasattr(_, "eval"):
+                    out.append(_.eval())
+                else:
+                    out.append(_)
+            print(*out)
+        else:
+            print(*(_ for _ in self.args))
 
 
 class PrintModel(Action):
@@ -82,7 +92,11 @@ class PrintModelAttr(Action):
     Parameters
     ----------
     *args : (str,)
-        Strings input for the attribute to print.
+        Strings input for the attribute to print
+    
+    eval: bool, optional
+        When `True` symbolic expressions will be evaluated before printing.
+        Defaults to `True`.
 
     Examples
     --------
@@ -91,15 +105,26 @@ class PrintModelAttr(Action):
     >>> PrintModelAttr("m1.R", "bs.phi")
     """
 
-    def __init__(self, *args):
+    def __init__(self, *args, eval=True):
         super().__init__(self.__class__.__name__)
         self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
+        self._eval = eval
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        print(*(f"{_}={state.model.get(_)}" for _ in self.args))
+        if self._eval:
+            out = []
+            for _ in self.args:
+                obj = state.model.get(_)
+                if hasattr(obj, "eval"):
+                    out.append(f"{_}={obj.eval()}")
+                else:
+                    out.append(f"{_}={obj}")
+            print(*out)
+        else:
+            print(*(f"{_}={state.model.get(_)}" for _ in self.args))
 
 
 class Change(Action):
