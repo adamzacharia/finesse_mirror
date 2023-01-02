@@ -3,8 +3,8 @@ ctypedef (double*, ) ptr_tuple_1
 
 cdef class VariableValues(BaseCValues):
     def __init__(VariableValues self):
-        cdef ptr_tuple_1 ptr = (&self.value, )
-        cdef tuple params = ("value", )
+        cdef ptr_tuple_1 ptr = (&self._param, )
+        cdef tuple params = ("_param", )
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
