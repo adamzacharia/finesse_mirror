@@ -39,7 +39,7 @@ dependencies:
   - pytest
   - faker
   - hypothesis
-  - sphinx
+  - sphinx < 6
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
   - sphinxcontrib-programoutput
