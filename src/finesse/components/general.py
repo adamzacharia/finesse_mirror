@@ -827,74 +827,98 @@ class Variable(ModelElement):
     def __repr__(self):
         return f"<(Variable) {self.name}={self.value} @ {id(self)}>"
 
-    def __pow__(self, power):
-        return self._param ** power
+    def __add__(self, other):
+        return self._param + other
     
-    def __rpow__(self, other):
-        return other ** self._param
+    def __radd__(self, other):
+        return other + self._param
 
-    def __mul__(A, B):
-        return A._param * B
+    def __sub__(self, other):
+        return self._param - other
     
-    def __rmul__(A, B):
-        return B * A._param
+    def __rsub__(self, other):
+        return other - self._param
 
-    def __add__(A, B):
-        return A._param + B
+    def __mul__(self, other):
+        return self._param * other
     
-    def __radd__(A, B):
-        return B + A._param
+    def __rmul__(self, other):
+        return other * self._param
 
-    def __sub__(A, B):
-        return A._param - B
+    def __truediv__(self, other):
+        return self._param / other
     
-    def __rsub__(A, B):
-        return B - A._param
+    def __rtruediv__(self, other):
+        return other / self._param
 
-    def __pos__(self):
-        return self._param
+    def __floordiv__(self, other):
+        return self._param // other
+    
+    def __rfloordiv__(self, other):
+        return other // self._param
+
+    def __mod__(self, other):
+        return self._param % other
+
+    def __rmod__(self, other):
+        return other % self._param
+
+    def __divmod__(self, other):
+        return divmod(self._param, other)
+    
+    def __rdivmod__(self, other):
+        return divmod(other, self._param)
+
+    def __pow__(self, power, modulo=None):
+        return pow(self._param, power, modulo)
+    
+    def __rpow__(self, other, modulo=None):
+        return pow(other, self._param, modulo)
 
     def __neg__(self):
         return -1 * self._param
 
-    def __floordiv__(A, B):
-        return A._param // B
-    
-    def __rfloordiv__(A, B):
-        return B // A._param
+    def __pos__(self):
+        return +self._param
 
-    def __truediv__(A, B):
-        return A._param / B
-    
-    def __rtruediv__(A, B):
-        return B / A._param
+    def __abs__(self):
+        return abs(self._param)
+
+    def __invert__(self):
+        return ~ self._param
 
     def __complex__(self):
         return complex(self._param)
 
-    def __float__(self):
-        return float(self._param)
-
     def __int__(self):
         return int(self._param)
 
+    def __float__(self):
+        return float(self._param)
+
+    def __round__(self, ndigits=None):
+        return round(self._param, ndigits)
+    
+    def __lt__(self, other):
+        return self._param < other
+    
+    def __le__(self, other):
+        return self._param <= other
+
+    def __eq__(self, other):
+        return self._param == other
+    
+    def __ne__(self, other):
+        return self._param != other
+    
+    def __gt__(self, other):
+        return self._param > other
+
+    def __ge__(self, other):
+        return self._param >= other
+
     def __hash__(self):
         return id(self)
-
-    def __eq__(A, B):
-        return A._param == B
-
-    def __ge__(A, B):
-        return A._param >= B
-
-    def __gt__(A, B):
-        return A._param > B
-
-    def __le__(A, B):
-        return A._param <= B
-
-    def __lt__(A, B):
-        return A._param < B
 
     def __getattr__(self, name):
         try:
