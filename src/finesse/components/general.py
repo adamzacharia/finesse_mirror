@@ -5,6 +5,7 @@ from copy import copy
 from collections import OrderedDict
 import enum
 import logging
+import math
 import numbers
 
 import numpy as np
@@ -898,6 +899,15 @@ class Variable(ModelElement):
 
     def __round__(self, ndigits=None):
         return round(self._param, ndigits)
+    
+    def __trunc__(self):
+        return math.trunc(self._param)
+    
+    def __floor__(self):
+        return math.floor(self._param)
+    
+    def __ceil__(self):
+        return math.ceil(self._param)
     
     def __lt__(self, other):
         return self._param < other
