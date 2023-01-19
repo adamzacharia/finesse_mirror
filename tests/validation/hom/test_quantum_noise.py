@@ -164,7 +164,7 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
     )
 )
 @pytest.mark.parametrize("maxtem", (0, 2, 4))
-@pytest.mark.parametrize("axis", ("w0", "z"))
+@pytest.mark.parametrize("axis", ("g1w0", "g1z"))
 def test_vacuum_quantum_noise_mismatch(mismatch_model, axis, maxtem):
     """Test quantum noise generation with a mismatch across various components."""
     model = mismatch_model
