@@ -10,6 +10,7 @@ from .cli import (
     run,
     info,
     syntax,
+    help,
     config,
     convert,
     print_banner,
@@ -35,5 +36,6 @@ def cli(ctx):
 cli.add_command(run)
 cli.add_command(info)
 cli.add_command(syntax)
+cli.add_command(help)
 cli.add_command(config)
 cli.add_command(convert)
