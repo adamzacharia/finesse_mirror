@@ -81,7 +81,7 @@ class MathDetector(Detector):
     """
 
     def __init__(self, name, expression):
-        super().__init__(name, dtype="O")
+        super().__init__(name)
         self.expression = expression
 
     @property
