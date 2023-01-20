@@ -1,3 +1,5 @@
+import numpy as np
+
 from .general import Detector
 from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
@@ -81,7 +83,7 @@ class MathDetector(Detector):
     """
 
     def __init__(self, name, expression):
-        super().__init__(name)
+        super().__init__(name, dtype=np.complex128)
         self.expression = expression
 
     @property
