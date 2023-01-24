@@ -184,11 +184,12 @@ class Model(Freezable):
         self.__network = nx.DiGraph()
         # The optical graph. We need to store optical network separately for tracing
         # correct paths through optical-optical couplings only.
-        self.__opt_net_view = nx.subgraph_view(
-            self.__network,
+        self.__make_opt_net_view = lambda x: nx.subgraph_view(
+            x,
             filter_edge=lambda i, o: self.__network[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
+        self.__opt_net_view = self.__make_opt_net_view(self.__network)
         # The syntax used to build the model, if parsed from KatScript.
         self.syntax_graph = None
         self.__is_built = False
@@ -397,11 +398,7 @@ class Model(Freezable):
                 memo[id(self.network.edges[e]["owner"]())]
             )
 
-        new.__opt_net_view = nx.subgraph_view(
-            new.network,
-            filter_edge=lambda i, o: new.network[i][o]["coupling_type"]
-            == CouplingType.OPTICAL_TO_OPTICAL,
-        )
+        new.__opt_net_view = self.__make_opt_net_view(new.network)
         new.__trace_forest = TraceForest(
             new, self.sim_trace_config["symmetric"], self.trace_forest.forest.trees
         )
@@ -506,6 +503,9 @@ class Model(Freezable):
 
         :getter: Returns the optical-only directed graph-view (read-only).
         """
+        # This always needs to be True otherwise we're referencing some other
+        # graph and can mix up nodes/edges that may or may not exist
+        assert self.__opt_net_view._graph is self.network
         return self.__opt_net_view
 
     def to_component_network(self):
@@ -2126,6 +2126,8 @@ class Model(Freezable):
         for cav in other.cavities:
             self.add(cav)
 
+        # check self.__opt_net_view correctly points to correct new graph if this
+        # is ever reused
         self.__network = nx.compose(self.__network, other.network)
 
         self.connect(from_comp, from_port, to_comp, to_port, name=name, L=L, nr=nr)
@@ -2743,6 +2745,9 @@ class Model(Freezable):
 
         # To unfreeze a graph you have to rebuild it
         self.__network = nx.DiGraph(self.__network)
+        # Need to make a new view too otherwise we miss new additions to the graph
+        self.__opt_net_view = self.__make_opt_net_view(self.__network)
+
         self.__toggle_param_locks(False)
         self.__is_built = False
         self._on_unbuild()  # fire event
