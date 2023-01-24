@@ -1,3 +1,5 @@
+elements_to_name = lambda x: tuple([_ if type(_) is str else _.name for _ in x])
+
 from .base import Action
 from .series import Series, For
 from .parallel import Parallel
@@ -24,7 +26,7 @@ from .sensing import (
     CheckLinearity,
 )
 from .operator import Operator, Eigenmodes
-from .locks import RunLocks, DragLocks
+from .locks import RunLocks, DragLocks, SetLockGains
 from .noise import NoiseProjection
 from .optimisation import Maximize, Minimize, Optimize
 from .temporary import Temporary, TemporaryParameters
@@ -74,4 +76,5 @@ __all__ = (
     "Optimize",
     "Execute",
     "AntiSqueezing",
+    "SetLockGains",
 )

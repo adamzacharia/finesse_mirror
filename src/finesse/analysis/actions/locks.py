@@ -11,7 +11,7 @@ from .random import Change
 from .base import Action, convert_str_to_parameter
 from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
 from ...simulations import CarrierSignalMatrixSimulation
-
+from . import elements_to_name
 from tqdm.auto import tqdm
 
 import finesse.config
@@ -741,8 +741,8 @@ class DragLocks(Action):
 
 class SetLockGains(Action):
     """An action that (optionally) optimizes phases for lock readouts with
-    OptimiseRFReadoutPhaseDC, then sets optimal lock gains using the sensing matrix
-    found with SensingMatrixDC.
+    :class:`OptimiseRFReadoutPhaseDC`, then sets optimal lock gains using the
+    sensing matrix found with :class:`SensingMatrixDC`.
 
     Parameters
     ----------
@@ -751,15 +751,18 @@ class SetLockGains(Action):
         Acts like *locks parameter in RunLocks:
         if not provided, all locks in model are used.
 
-    d_dof_phase : float
+    d_dof_phase : float, optional
         Step size to use when optimizing the RF
         readout phase.
 
-    d_dof_gain : float
+    d_dof_gain : float, optional
         Step size to use when calculating the gain
         for each error signal/DOF pair.
 
-    optimize_phase : boolean
+    gain_scale : float, optional
+        Extra gain scaling factor applied to -1/sensing calculation.
+
+    optimize_phase : boolean, optional
         Whether or not to optimize readout phases.
 
     name : str
@@ -769,16 +772,18 @@ class SetLockGains(Action):
     def __init__(
         self,
         *locks,
-        d_dof_phase=1e-9,
-        d_dof_gain=1e-9,
+        d_dof_phase=1e-10,
+        d_dof_gain=1e-10,
+        gain_scale=1,
         optimize_phase=True,
         name="set gains",
     ):
         super().__init__(name)
-        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.locks = elements_to_name(locks)
         self.d_dof_phase = d_dof_phase
         self.d_dof_gain = d_dof_gain
         self.optimize_phase = optimize_phase
+        self.gain_scale = gain_scale
 
     def _do(self, state):
         if state.sim is None:
@@ -818,7 +823,7 @@ class SetLockGains(Action):
                 gain = val.imag
             else:
                 gain = val.real
-            locks[idx].gain = -1 / gain
+            locks[idx].gain = -self.gain_scale / gain
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:

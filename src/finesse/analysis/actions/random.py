@@ -93,7 +93,7 @@ class PrintModelAttr(Action):
     ----------
     *args : (str,)
         Strings input for the attribute to print
-    
+
     eval: bool, optional
         When `True` symbolic expressions will be evaluated before printing.
         Defaults to `True`.
@@ -128,7 +128,27 @@ class PrintModelAttr(Action):
 
 
 class Change(Action):
-    """Changes a model Parameter to some value during an analysis."""
+    """Changes a model Parameter to some value during an analysis.
+
+    Parameters
+    ----------
+    change_dict : dict, optional
+        Dictionary of parameter:value pairs to change.
+    relative : bool, optional
+        Whether to increment from the parameters current value or not
+    **kwargs
+        Alternative method to specify parameter:value pairs to change
+
+    Examples
+    --------
+    A simple change of a parameter between running two `noxaxis` analyses:
+
+    >>> model = finesse.script.parse("l L1 P=1")
+    >>> model.run('series(noxaxis(), change(L1.P=2), noxaxis())')
+
+    Or increment from the current value:
+    >>> model.run('series(noxaxis(), change(L1.P=1, relative=True), noxaxis())')
+    """
 
     def __init__(self, change_dict=None, *, relative=False, **kwargs):
         super().__init__(None)

@@ -7,6 +7,7 @@ from ...solutions import BaseSolution
 from ...simulations import CarrierSignalMatrixSimulation
 from ...parameter import deref
 from ...utilities.tables import NumberTable
+from . import elements_to_name
 
 import numpy as np
 import logging
@@ -44,8 +45,8 @@ class OptimiseRFReadoutPhaseDC(Action):
     def __init__(self, *args, d_dof=1e-9, name="optimise_demod_phases_dc"):
         super().__init__(name)
         self.args = args
-        self.dofs = args[::2]
-        self.readouts = args[1::2]
+        self.dofs = elements_to_name(args[::2])
+        self.readouts = elements_to_name(args[1::2])
         self.d_dof = d_dof
 
         if len(self.dofs) != len(self.readouts):
@@ -339,8 +340,9 @@ class SensingMatrixDC(Action):
 
     def __init__(self, dofs, readouts, d_dof=1e-9, name="sensing_matrix_dc"):
         super().__init__(name)
-        self.dofs = dofs
-        self.readouts = readouts
+        # only store string names
+        self.dofs = elements_to_name(dofs)
+        self.readouts = elements_to_name(readouts)
         self.d_dof = d_dof
 
     def _do(self, state):
@@ -443,8 +445,9 @@ class SensingMatrixAC(Action):
 
     def __init__(self, dofs, readouts, f=1e-3, name="sensing_matrix_ac"):
         super().__init__(name)
-        self.dofs = dofs
-        self.readouts = readouts
+        # only store string names
+        self.dofs = elements_to_name(dofs)
+        self.readouts = elements_to_name(readouts)
         self.f = f
 
         self.nodes = []
@@ -513,7 +516,7 @@ class CheckLinearity(Action):
         self, *locks, num_points=10, plot_results=True, xlim=None, name="run locks"
     ):
         super().__init__(name)
-        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.locks = elements_to_name(locks)
         # Round up to the nearest odd integer, so that the plot always
         # includes the current points.
         self.num_points = num_points + 1 if num_points % 2 == 0 else num_points
@@ -678,14 +681,14 @@ class GetErrorSignalsSolution(BaseSolution):
 
 
 class GetErrorSignals(Action):
-    """An action that quickly calculates the error signals for locks in a model.
+    """An action that quickly calculates the current  error signals for all or a subset
+    of locks in a model.
 
     Parameters
     ----------
     *locks : list, optional
-        A list of locks to use in each RunLocks step.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
+        A list of lock names to compute the error signals for.
+        If not provided, all locks in model are used.
 
     name : str
         Name of the action.
@@ -693,7 +696,7 @@ class GetErrorSignals(Action):
 
     def __init__(self, *locks, name="get error signals"):
         super().__init__(name)
-        self.locks = tuple((l if isinstance(l, str) else l.name) for l in locks)
+        self.locks = elements_to_name(locks)
 
     def _do(self, state):
         if state.sim is None:
@@ -706,7 +709,7 @@ class GetErrorSignals(Action):
         else:
             locks = tuple(state.model.elements[name] for name in self.locks)
 
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = set(  # workspaces can be in both lists so combine them
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 

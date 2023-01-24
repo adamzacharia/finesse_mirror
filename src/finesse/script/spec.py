@@ -633,6 +633,10 @@ class KatSpec:
         self.register_analysis(
             make_analysis(actions.SensingMatrixDC, "sensing_matrix_dc")
         )
+        self.register_analysis(make_analysis(actions.SetLockGains, "set_lock_gains"))
+        self.register_analysis(
+            make_analysis(actions.GetErrorSignals, "get_error_signals")
+        )
         ## Model physics.
         self.register_analysis(make_analysis(actions.Eigenmodes, "eigenmodes"))
         self.register_analysis(make_analysis(actions.Operator, "operator"))
