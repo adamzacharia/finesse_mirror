@@ -1,5 +1,5 @@
 from .model import run, info
-from .docs import syntax
+from .docs import syntax, help
 from .config import config
 from .script import convert
 from .util import (
@@ -20,6 +20,7 @@ __all__ = (
     "run",
     "info",
     "syntax",
+    "help",
     "config",
     "convert",
     "print_banner",
