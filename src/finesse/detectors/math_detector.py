@@ -83,7 +83,7 @@ class MathDetector(Detector):
     """
 
     def __init__(self, name, expression):
-        super().__init__(name, dtype=np.complex128)
+        super().__init__(name, dtype="O")
         self.expression = expression
 
     @property
@@ -95,4 +95,35 @@ class MathDetector(Detector):
         return False
 
     def _get_workspace(self, sim):
+        shape = tuple()
+        dtype = np.int8
+        if isinstance(self.expression, Symbol):
+            expression = self.expression
+        else:
+            expression = Constant(self.expression)
+        for a in expression.all(
+            lambda a: isinstance(a.value, (Detector, ReadoutDetectorOutput))
+        ):
+            if len(a.value.dtype_shape) > len(shape):
+                shape = a.value.dtype_shape
+            elif len(a.value.dtype_shape) == len(shape):
+                if np.any(a.value.dtype_shape > shape):
+                    shape = a.value.dtype_shape
+
+            if dtype != "O":
+                new_dtype = a.value.dtype(0)
+                curr_dtype = dtype(0)
+                if isinstance(new_dtype, np.complex_):
+                    if not isinstance(curr_dtype, np.complex_) or curr_dtype.itemsize < new_dtype.itemsize:
+                        dtype = a.value.dtype
+                elif isinstance(a.value.dtype, np.float_):
+                    if not isinstance(curr_dtype, np.float_) or curr_dtype.itemsize < new_dtype.itemsize:
+                        dtype = a.value.dtype
+                elif isinstance(a.value.dtype, np.int_):
+                    if not isinstance(curr_dtype, np.int_) or curr_dtype.itemsize < new_dtype.itemsize:
+                        dtype = a.value.dtype
+                else:
+                    dtype = "O"
+        self._update_dtype_shape(shape)
+        self._update_dtype(dtype)
         return MathDetectorWorkspace(self, sim)
