@@ -1,9 +1,12 @@
+from numbers import Number
+
 import numpy as np
 
 from .general import Detector
 from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.symbols import Symbol, Constant
+from finesse.parameter import ParameterRef
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -93,37 +96,79 @@ class MathDetector(Detector):
     @property
     def needs_trace(self):
         return False
+    
+    @property
+    def expression(self):
+        return self._expression
+    
+    @expression.setter
+    def expression(self, expr):
+        if isinstance(expr, Symbol):
+            self._expression = expr
+        else:
+            self._expression = Constant(expr)
+        
+        shape = tuple()
+        curr_dtype = np.int_
+        a = None
+        for a in self.expression.all(lambda a: True):
+            if isinstance(a.value, (Detector, ReadoutDetectorOutput)):
+                new_shape = a.value.dtype_shape
+                new_dtype = a.value.dtype
+            elif isinstance(a, ParameterRef):
+                new_shape = tuple()
+                new_dtype = np.float_
+            elif isinstance(a, Constant):
+                if isinstance(a.value, np.number):
+                    new_dtype = a.value.dtype
+                    new_shape = tuple()
+                elif isinstance(a.value, complex):
+                    new_dtype = np.complex_
+                    new_shape = tuple()
+                elif isinstance(a.value, float):
+                    new_dtype = np.float_
+                    new_shape = tuple()
+                elif isinstance(a.value, int):
+                    new_dtype = np.int_
+                    new_shape = tuple()
+                else:
+                    new_dtype = "O"
+                    new_shape = tuple()
+            else:
+                curr_dtype = "O"
+
+            if len(new_shape) > len(shape):
+                shape = new_shape
+            elif len(new_shape) == len(shape):
+                if np.any(new_shape > shape):
+                    shape = new_shape
+
+            if curr_dtype != "O":
+                new_dtype_obj = new_dtype(0)
+                curr_dtype_obj = curr_dtype(0)
+                if isinstance(curr_dtype_obj, np.complexfloating):
+                    if (isinstance(new_dtype_obj, np.complexfloating) and
+                     curr_dtype_obj.itemsize < new_dtype_obj.itemsize):
+                        curr_dtype = new_dtype
+                elif isinstance(curr_dtype_obj, np.floating):
+                    if (isinstance(new_dtype_obj, np.complexfloating) or 
+                        (isinstance(new_dtype_obj, np.floating) and
+                         curr_dtype_obj.itemsize < new_dtype_obj.itemsize)
+                        ):
+                        curr_dtype = new_dtype
+                elif isinstance(curr_dtype_obj, np.integer):
+                    if (isinstance(new_dtype_obj, np.complexfloating) or
+                    isinstance(new_dtype_obj, np.floating) or
+                    (isinstance(new_dtype, np.integer) and
+                     curr_dtype_obj.itemsize < new_dtype_obj.itemsize)
+                    ):
+                        curr_dtype = new_dtype
+                else:
+                    curr_dtype = "O"
+        if a is None:
+            curr_dtype = "O"
+        self._update_dtype_shape(shape)
+        self._update_dtype(curr_dtype)
 
     def _get_workspace(self, sim):
-        shape = tuple()
-        dtype = np.int8
-        if isinstance(self.expression, Symbol):
-            expression = self.expression
-        else:
-            expression = Constant(self.expression)
-        for a in expression.all(
-            lambda a: isinstance(a.value, (Detector, ReadoutDetectorOutput))
-        ):
-            if len(a.value.dtype_shape) > len(shape):
-                shape = a.value.dtype_shape
-            elif len(a.value.dtype_shape) == len(shape):
-                if np.any(a.value.dtype_shape > shape):
-                    shape = a.value.dtype_shape
-
-            if dtype != "O":
-                new_dtype = a.value.dtype(0)
-                curr_dtype = dtype(0)
-                if isinstance(new_dtype, np.complex_):
-                    if not isinstance(curr_dtype, np.complex_) or curr_dtype.itemsize < new_dtype.itemsize:
-                        dtype = a.value.dtype
-                elif isinstance(a.value.dtype, np.float_):
-                    if not isinstance(curr_dtype, np.float_) or curr_dtype.itemsize < new_dtype.itemsize:
-                        dtype = a.value.dtype
-                elif isinstance(a.value.dtype, np.int_):
-                    if not isinstance(curr_dtype, np.int_) or curr_dtype.itemsize < new_dtype.itemsize:
-                        dtype = a.value.dtype
-                else:
-                    dtype = "O"
-        self._update_dtype_shape(shape)
-        self._update_dtype(dtype)
         return MathDetectorWorkspace(self, sim)
