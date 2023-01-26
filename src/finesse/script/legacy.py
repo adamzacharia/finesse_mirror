@@ -1101,6 +1101,9 @@ class KatParser:
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
+    # Set case-insensitive flag for re in sly's Lexer class
+    reflags=re.IGNORECASE
+
     tokens = {
         "AMPLITUDE_DETECTOR",
         "ATTRIBUTE",
@@ -1220,7 +1223,10 @@ class _KatLEX(Lexer):
     FTBLOCK_START = r"FTblock"
     FUNCTION = r"func\s"
     GAUSS = r"gauss\*?\s"
-    GNUPLOT_START = r"(?i)GNUPLOT"
+    # Note: see issue #529: we cannot use (?i) flag at the beginning of patterns
+    # here, we now instead use global case-insensitive matching for tokens by
+    # setting reflags.
+    GNUPLOT_START = r"GNUPLOT"
     GOUY = r"gouy\s"
     ISOLATOR = r"(isol|diode)\s"
     LAMBDA = r"lambda0?\s"
