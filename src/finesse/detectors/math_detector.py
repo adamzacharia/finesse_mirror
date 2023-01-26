@@ -107,7 +107,10 @@ class MathDetector(Detector):
             self._expression = expr
         else:
             self._expression = Constant(expr)
-        
+        self._update_dtype_from_expression()
+    
+
+    def _update_dtype_from_expression(self):    
         shape = tuple()
         curr_dtype = np.int_
         a = None
@@ -171,4 +174,5 @@ class MathDetector(Detector):
         self._update_dtype(curr_dtype)
 
     def _get_workspace(self, sim):
+        self._update_dtype_from_expression()
         return MathDetectorWorkspace(self, sim)
