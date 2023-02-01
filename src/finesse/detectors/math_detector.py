@@ -174,6 +174,10 @@ class MathDetector(Detector):
         self._update_dtype(curr_dtype)
         if self.has_model and not self._model.is_built:
             self._model.move_detector_to_end(self)
+            for detector in self._model.detectors:
+                if isinstance(detector, MathDetector):
+                    if self in (_.value for _ in detector.expression.all(lambda a: isinstance(a.value, Detector))):
+                        self._model.move_detector_to_end(detector)
 
     def _get_workspace(self, sim):
         self._update_dtype_from_expression()
