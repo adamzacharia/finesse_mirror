@@ -1676,6 +1676,30 @@ class Model(Freezable):
         raise ModelAttributeError(self, attrs)
 
     @locked_when_built
+    def move_detector_to_end(self, obj):
+        """Moves a detector element to the end of the detectors list.
+
+        This is necessary if the detector must be initialized after all existing
+        detectors because it might depend on them.
+
+        Parameters
+        ----------
+        obj : Sub-class of :class:`Detector` or str
+            The detector to move or its name.
+        """
+        if self.__lock_model_change:
+            raise FinesseException("Model is locked and the component ordering cannot be changed")
+        
+        if isinstance(obj, str):
+            obj = self.elements[obj]
+
+        from finesse.detectors import Detector
+        if not isinstance(obj, Detector):
+            raise TypeError(f"Object must be of type `finesse.detectors.Detector` not {type(obj)}")
+        
+        self.__detectors.move_to_end(obj)
+
+    @locked_when_built
     def add(self, obj, *, unremovable=False):
         """Adds an element (or sequence of elements) to the model - these can be
         :class:`.ModelElement` sub-class instances.

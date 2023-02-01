@@ -172,8 +172,8 @@ class MathDetector(Detector):
             curr_dtype = "O"
         self._update_dtype_shape(shape)
         self._update_dtype(curr_dtype)
-        if self.has_model():
-            self._model.__Model__detectors.move_to_end(self)
+        if self.has_model and not self._model.is_built:
+            self._model.move_detector_to_end(self)
 
     def _get_workspace(self, sim):
         self._update_dtype_from_expression()
