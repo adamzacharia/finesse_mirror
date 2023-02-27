@@ -28,7 +28,7 @@ repos:
           # Don't format some of the parser code, which would just become a mess with
           # black.
           exclude: ^src/finesse/script/(parser.py|tokens.py)
-    - repo: https://gitlab.com/pycqa/flake8
+    - repo: https://github.com/pycqa/flake8
       rev: 3.9.2
       hooks:
         - id: flake8
