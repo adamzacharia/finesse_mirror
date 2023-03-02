@@ -18,6 +18,7 @@ from ..env import warn
 LOGGER = logging.getLogger(__name__)
 
 # Mapping of some alternate legacy attribute names to finesse 3 versions
+# Use a list type for 1:n mappings
 attribute_map = {
     "M": "mass",
     "m": "mass",
@@ -32,6 +33,9 @@ attribute_map = {
     "rcy": "Rcy",
     "rocy": "Rcy",
     "ROCy": "Rcy",
+    "g": ["user_gouy_x", "user_gouy_y"],
+    "gx": "user_gouy_x",
+    "gy": "user_gouy_y",
 }
 
 
@@ -518,7 +522,12 @@ class KatParser:
                             components.mechanical.FreeMass(name, component.mech, val)
                         )
                     else:
-                        setattr(component, attr, val)
+                        # accept 1:n mappings
+                        if type(attr) is list:
+                            for a in attr:
+                                setattr(component, a, val)
+                        else:
+                            setattr(component, attr, val)
 
         cavities = []
         # Create cavities
@@ -1102,7 +1111,7 @@ class _KatLEX(Lexer):
     """Kat file lexer, default state."""
 
     # Set case-insensitive flag for re in sly's Lexer class
-    reflags=re.IGNORECASE
+    reflags = re.IGNORECASE
 
     tokens = {
         "AMPLITUDE_DETECTOR",
@@ -1249,7 +1258,7 @@ class _KatLEX(Lexer):
     SCALE = r"scale\s"
     SET = r"set\s"
     SQUEEZER = r"sq\s"
-    SPACE = r"s\s"
+    SPACE = r"(space|s)\s"
     TEM = r"tem\s"
     VARIABLE = r"variable\s"
     X3AXIS = r"x3axis\*?\s"
@@ -1808,7 +1817,7 @@ class _KatYACC(Parser):
         params = ["name", "R", "T", "L", "phi", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
 
-        if p[0] == "m":
+        if p[0] == "m" or p[0] == "mirror":
             # R / T
             values.insert(3, None)
         elif p[0] == "m1":
