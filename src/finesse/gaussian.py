@@ -1015,7 +1015,13 @@ class BeamParam:
 
         Returns
         -------
-        The accumulated Gouy phase using the specified properties.
+        The instantaneous Gouy phase (atan2(z/zr)) using the specified properties.
+
+        .. hint::
+
+            Use :func:`.tracing.tools.propagate_beam`  to compute the accumulated
+            Gouy phase over a path
+
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
 
