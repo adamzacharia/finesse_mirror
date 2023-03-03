@@ -262,6 +262,7 @@ build/conda-osx/arm64/py310:
   script:
     - python3 -V
     - python3 -m pytest tests
+    - python3 -V
     # test if any child processes left dangling
     - ps
     - top -bn1
