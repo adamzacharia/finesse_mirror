@@ -411,7 +411,7 @@ test/finesse-virgo:
 test/random-order:
   needs:
     - build/manylinux/x86_64/py310
-  image: python:3.10
+  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
