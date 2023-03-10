@@ -283,7 +283,7 @@ test/linux-debian/x86_64/py38:
 test/linux-debian/x86_64/py310:
   needs:
     - build/manylinux/x86_64/py310
-  image: python:3.10
+  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
   <<: *template-test-linux-debian
 
 # Test on OSX on x86_64.
