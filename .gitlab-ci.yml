@@ -95,7 +95,7 @@ build/windows/x64/py310:
   before_script:
     - yum install -y suitesparse-devel
     - git tag
-    - ${PYBIN} -V
+    - ${PYBIN}/python -V
   script:
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     - auditwheel repair wheelhouse/*.whl
