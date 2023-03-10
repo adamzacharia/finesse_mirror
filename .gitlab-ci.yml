@@ -110,6 +110,12 @@ build/manylinux/x86_64/py38:
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
 
+build/manylinux/x86_64/py39:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp39-cp39/bin
+
 build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
   needs: []
