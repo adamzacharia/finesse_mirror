@@ -94,6 +94,8 @@ build/windows/x64/py310:
   image: quay.io/pypa/manylinux2014_x86_64
   before_script:
     - yum install -y suitesparse-devel
+    - git tag
+    - ${PYBIN} -V
   script:
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     - auditwheel repair wheelhouse/*.whl
@@ -107,12 +109,6 @@ build/manylinux/x86_64/py38:
   needs: []
   variables:
     PYBIN: /opt/python/cp38-cp38/bin
-
-build/manylinux/x86_64/py39:
-  <<: *template-build-manylinux
-  needs: []
-  variables:
-    PYBIN: /opt/python/cp39-cp39/bin
 
 build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
@@ -132,7 +128,7 @@ build/conda-linux/x86_64/py310:
     # Run the `before_script` from the template.
     - !reference [".conda:base", before_script]
     # Set up the environment.
-    - mamba create -n finesse python=3.8
+    - mamba create -n finesse python=3.10
     - conda activate finesse
     - mamba env update -f environment.yml
     - python --version
@@ -175,6 +171,7 @@ build/linux-debug/x86_64/py38:
     - mamba env update -f environment.yml
     - mamba install delocate
     - python --version
+    - git tag
   script:
     # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
     - python ./scripts/osx_fix_so.py
