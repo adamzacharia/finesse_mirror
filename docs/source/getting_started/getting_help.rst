@@ -4,7 +4,16 @@
 Getting help
 ============
 
-.. todo:: finish writing help section (for LSC members and for public)
+For general or technical questions on using Finesse we have a user chat channel
+on `Matrix https://matrix.org/`_ `https://matrix.to/#/#finesse:matrix.org https://matrix.to/#/#finesse:matrix.org`_.
+This is open to the general public and is the easiest way to get
+
+There is also a mailing list which can also be used for those that prefer email
+over Matrix, finesse-users AT nikhef.nl.
+
+For users within the gravitational wave community we also have an `active chat
+channel https://chat.ligo.org/ligo/channels/finesse`. This will require you to
+log in with your Albert.Einstein credentials.
 
 Finesse and KatScript objects
 -----------------------------
