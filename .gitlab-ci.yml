@@ -512,11 +512,17 @@ pypi:
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/conda-osx/x86_64/py38,
-    build/conda-osx/arm64/py38,
     build/conda-osx/x86_64/py39,
-    build/conda-osx/arm64/py39,
     build/conda-osx/x86_64/py310,
+    build/conda-osx/arm64/py38,
+    build/conda-osx/arm64/py39,
     build/conda-osx/arm64/py310,
+    test/finesse-ligo,
+    test/finesse-virgo,
+    test/conda-osx/x86_64/py38,
+    test/conda-osx/arm64/py38,
+    test/linux-debian/x86_64/py38,
+    test/linux-debian/x86_64/py310,
   ]
   script:
   # Suggest we don't push sdist here as people just get confusing error messages
