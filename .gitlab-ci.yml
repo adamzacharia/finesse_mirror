@@ -20,6 +20,18 @@ include:
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/conda.yml'  # 2022-01-27
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/macports.yml'  # 2022-01-27
 
+
+# Provide a default project prefix for multi-project jobs
+variables:
+  PROJECT_PREFIX: "finesse"
+
+workflow:
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com"
+      variables:
+        PROJECT_PREFIX: "ifosim/finesse"
+    - when: always
+
 stages:
   - build
   - windows
@@ -70,9 +82,6 @@ stages:
 build/windows/x64/py38:
   <<: *template-windows
   needs: []
-  variables:
-    PYMIN: 8
-
 build/windows/x64/py39:
   <<: *template-windows
   needs: []
@@ -378,11 +387,9 @@ test/coverage:
     #   - debug
 
 test/finesse-ligo:
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: test
   trigger:
-    project: finesse/finesse-ligo
+    project: ${PROJECT_PREFIX}/finesse-ligo
     branch: main
     strategy: depend # ensure this job fails if the downstream fails
   variables:
@@ -392,11 +399,9 @@ test/finesse-ligo:
     - build/manylinux/x86_64/py310
 
 test/finesse-virgo:
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: test
   trigger:
-    project: finesse/finesse-virgo
+    project: ${PROJECT_PREFIX}/finesse-virgo
     branch: main
     strategy: depend # ensure this job fails if the downstream fails
   variables:
@@ -500,7 +505,7 @@ pypi:
   stage: deploy
   rules:
     # Only run on main finesse project, not forks, the maser branch, and when a tag is commited
-    - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_TAG && $CI_PROJECT_PATH == "finesse/finesse3"
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_TAG && $CI_PROJECT_PATH == "${PROJECT_PREFIX}/finesse3"
   image: python:slim
   needs: [
     build/manylinux/x86_64/py38,
