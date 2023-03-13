@@ -151,6 +151,10 @@ cdef class Map:
             if x.size != self.opd.shape[1] or y.size != self.opd.shape[0]:
                 raise FinesseException("2D opd data and x/y vector shape do not match")
 
+            # raise exception if map contains any NaNs
+            if np.isnan(self.opd).any():
+                raise FinesseException("OPD map contains NaN values")
+
         if amplitude is None:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
         elif callable(amplitude):
@@ -163,6 +167,10 @@ cdef class Map:
 
             if x.size != self.amplitude.shape[1] or y.size != self.amplitude.shape[0]:
                 raise FinesseException("2D amplitude data and x/y vector shape do not match")
+
+            # raise exception if map contains any NaNs
+            if np.isnan(self.amplitude).any():
+                raise FinesseException("Amplitude map contains NaN values")
 
     @property
     def dx(self):
