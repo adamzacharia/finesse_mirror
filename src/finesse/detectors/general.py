@@ -8,6 +8,7 @@ from ..element import ModelElement
 from ..components import Node
 from ..exceptions import ContextualTypeError
 from ..utilities.homs import make_modes, insert_modes, remove_modes
+from ..env import warn
 
 
 class Detector(ABC, ModelElement):
@@ -49,6 +50,13 @@ class Detector(ABC, ModelElement):
 
         if not isinstance(node, (Node, type(None))):
             try:  # try and grab a node
+                if len(node.nodes) > 1:
+                    # node selection not obvious, inform user about assumption
+                    warn(
+                        "Detector node not specified. Assuming "
+                        f"'{node.component.name}.{node.name}.{node.nodes[0].name}'."
+                    )
+
                 node = node.nodes[0]
             except Exception:
                 raise ContextualTypeError("node", node, allowed_types=(Node,))
