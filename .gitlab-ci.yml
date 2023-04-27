@@ -94,6 +94,12 @@ build/windows/x64/py310:
   variables:
     PYMIN: 10
 
+build/windows/x64/py311:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 11
+
 ###############
 # Build stage #
 ###############
@@ -131,6 +137,12 @@ build/manylinux/x86_64/py310:
   needs: []
   variables:
     PYBIN: /opt/python/cp310-cp310/bin
+
+build/manylinux/x86_64/py311:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp311-cp311/bin
 
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
@@ -265,6 +277,26 @@ build/conda-osx/arm64/py310:
   variables:
     PYBIN: "3.10"
 
+build/conda-osx/x86_64/py311:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.11"
+
+build/conda-osx/arm64/py311:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.11"
+
 ##############
 # Test stage #
 ##############
@@ -293,6 +325,12 @@ test/linux-debian/x86_64/py310:
   needs:
     - build/manylinux/x86_64/py310
   image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
+  <<: *template-test-linux-debian
+
+test/linux-debian/x86_64/py311:
+  needs:
+    - build/manylinux/x86_64/py311
+  image: python:3.11
   <<: *template-test-linux-debian
 
 # Test on OSX on x86_64.
