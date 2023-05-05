@@ -27,9 +27,73 @@ class EigenmodesSolution(BaseSolution):
 
     eigvalues, eigvectors : array, array
         Eigen values and vectors of the round trip matrix
+
+    cavity_planewave_loss : float
+        Round trip loss for a planewave
+
+    homs : array_like
+        Array of HOMs used in the model at the time this was computed
     """
 
-    pass
+    def plot_roundtrip_loss(self, remove_planewave_loss=False, ax=None, **kwargs):
+        """Plots the roundtrip loss of the cavity for each eigenmode.
+
+        Parameters
+        ----------
+        remove_planewave_loss : bool, optional
+            If True, remove the loss a planewave would experience to just see the
+            effects from higher order modes.
+
+        ax : Matplotlib.Axis, optional
+            The axis to plot on to, if `None` a new figure is made
+
+        **kwargs
+            Keyword arguments passed to matplotlib.pyplot.semilogy for styling trace
+        """
+        import matplotlib.pyplot as plt
+
+        if ax is not None:
+            plt.sca(ax)
+
+        idx = np.argsort(1 - abs(self.eigvalues) ** 2)
+        eigx_values = self.eigvalues[idx]
+        loss = 1 - abs(eigx_values) ** 2
+        if remove_planewave_loss:
+            loss = loss - self.cavity_planewave_loss
+
+        plt.semilogy(loss / 1e-6, **kwargs)
+        plt.xlabel("Eigenvalue index")
+        if not remove_planewave_loss:
+            plt.ylabel("Roundtrip loss [ppm]")
+        else:
+            plt.ylabel("Loss excess from planewave [ppm]")
+
+    def plot_phase(self, scale=None, ax=None, **kwargs):
+        """Plots the eigenmode phases.
+
+        Parameters
+        ----------
+        scale : float
+            Scale of scatter point size
+
+        ax : Matplotlib.Axis, optional
+            The axis to plot on to, if `None` a new figure is made
+
+        **kwargs
+            Keyword arguments passed to matplotlib.pyplot.scatter for styling trace
+        """
+        import matplotlib.pyplot as plt
+
+        if ax is not None:
+            plt.sca(ax)
+
+        idx = np.argsort(1 - abs(self.eigvalues) ** 2)
+        eigx_values = self.eigvalues[idx]
+        eigx_phase = np.angle(eigx_values)
+        eigx_phase = eigx_phase - eigx_phase[0]
+        plt.scatter(np.arange(eigx_values.size), eigx_phase, scale, **kwargs)
+        plt.xlabel("Eigenvalue index")
+        plt.ylabel("Eigenvalue phase [rad]")
 
 
 class Eigenmodes(Action):
@@ -82,6 +146,8 @@ class Eigenmodes(Action):
             )
 
         sol = EigenmodesSolution(self.name)
+        sol.cavity_planewave_loss = cav.loss
+        sol.homs = model.homs.copy()
         sol.connections = tuple(
             (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
         )
