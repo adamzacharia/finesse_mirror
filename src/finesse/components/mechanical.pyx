@@ -21,6 +21,7 @@ from libc.stdlib cimport free, calloc
 cimport numpy as np
 import numpy as np
 
+import types
 import itertools
 
 
@@ -312,6 +313,26 @@ class Pendulum(Connector):
         self._register_node_coupling(
             "F_to_PITCH", self.mech.F_pitch, self.mech.pitch,
             enabled_check=lambda: float(self.I_pitch) < np.inf and not self.I_pitch.is_changing
+        )
+
+        self.dofs = types.SimpleNamespace()
+        self.dofs.z = DOFDefinition(
+            f"{self.name}.dofs.z", None, self.mech.z, 1
+        )
+        self.dofs.F_z = DOFDefinition(
+            f"{self.name}.dofs.F_z", None, self.mech.F_z, 1
+        )
+        self.dofs.pitch = DOFDefinition(
+            f"{self.name}.dofs.pitch", None, self.mech.pitch, 1
+        )
+        self.dofs.F_pitch= DOFDefinition(
+            f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, 1
+        )
+        self.dofs.yaw = DOFDefinition(
+            f"{self.name}.dofs.yaw", None, self.mech.yaw, 1
+        )
+        self.dofs.F_yaw= DOFDefinition(
+            f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, 1
         )
 
     @property
