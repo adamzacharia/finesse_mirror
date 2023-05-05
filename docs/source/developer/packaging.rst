@@ -13,7 +13,38 @@ information on |Finesse| dependencies.
 Conda
 -----
 
-.. todo:: document the packaging procedure for Conda
+We expect that conda packages will be the main way that users get hold of |Finesse|.
+The standard Anaconda channel does not contain all the packages we need. Instead we
+use Conda-Forge, which incidentally is also what IGWN as well as LIGO laboratory
+also uses to distribute and maintain their packages.
+
+Conda-Forge packaging can be relatively straight forward however with the complicated
+|Finesse| compilation it can throw various issues. All the Conda-Forge package
+management happens on GitHub. When making a new package you have to work with the
+`staging repository <https://github.com/conda-forge/staged-recipes>`_ first to get
+the package initially made and signed off. Once that is done a "feedstock" is made.
+The main |Finesse| feedstock is also on `Github <https://github.com/conda-forge/finesse-feedstock>`_.
+You must be made a maintainer to work with it and push new fixes.
+
+The workflow with the feedstock is
+    - Make a new release tag and push it to the |Finesse|
+    - Push a new source to PyPi
+    - The feedstock bot will see this sometime in the next day or so and a new pull-request
+      will be made
+    - Hopefully, this pull-request will just work and all the tests will pass
+    - If new packages or build changes have been made the feedstock `recipe/meta.yaml`
+      might need updating
+    - If there are new package requirements this must be reflected in the `meta.yaml` file
+
+It is very important you read the `Conda-Forge packaging instructions <https://conda-forge.org/docs/maintainer/updating_pkgs.html>`_
+first before doing much, as there are various ways things should be done. Overall
+the process isn't too painful.
+
+If a new PyPi package dependency is added to |Finesse| we must also ensure that the
+same package is available in Conda-Forge. It will not use PyPi as a dependency. For simple
+python packages you can use Grayskull to quickly make a conda package and get it
+approved.
+
 
 .. _packaging_wheels:
 
