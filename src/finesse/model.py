@@ -186,7 +186,7 @@ class Model(Freezable):
         # correct paths through optical-optical couplings only.
         self.__make_opt_net_view = lambda x: nx.subgraph_view(
             x,
-            filter_edge=lambda i, o: self.__network[i][o]["coupling_type"]
+            filter_edge=lambda i, o: x[i][o]["coupling_type"]
             == CouplingType.OPTICAL_TO_OPTICAL,
         )
         self.__opt_net_view = self.__make_opt_net_view(self.__network)
@@ -1911,7 +1911,6 @@ class Model(Freezable):
 
     @locked_when_built
     def __add_node_to_graph(self, node, owner):
-
         if not self.network.has_node(node.full_name):
             ref = node.full_name
             self.network.add_node(
@@ -1932,7 +1931,6 @@ class Model(Freezable):
 
     @locked_when_built
     def __add_connection_to_graph(self, name, From, To, owner):
-
         for _ in [From, To]:
             if not self.network.has_node(_.full_name):
                 raise Exception("Node {} hasn't been added".format(_))
