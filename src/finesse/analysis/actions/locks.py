@@ -61,6 +61,46 @@ class RunLocksSolution(BaseSolution):
         self.num_locks = 0
         self.sensing_matrix = None
 
+    def plot_error_signals(self, ax=None):
+        """Plots how the error signals vary during this lock attempt.
+
+        Parameters
+        ----------
+        ax : Matplotlib.Axes, optional
+            Axes to plot on, if no current axis is set then a new one
+            is generated
+        """
+        import matplotlib.pyplot as plt
+
+        if ax is not None:
+            plt.sca(ax)
+        plt.semilogy(abs(self.error_signals.T[: self.iters, :]))
+        plt.legend(self.lock_names)
+        plt.xlabel("steps")
+        plt.ylabel("Error signal [arb]")
+
+    plot = plot_error_signals  # Default plot option
+
+    def plot_control_signals(self, ax=None):
+        """Plots how the controls signals vary during this lock attempt. If `0` gaps
+        will be shown when no change has been made to that degree of freedom for that
+        step (As it was within the locks accuracy setting).
+
+        Parameters
+        ----------
+        ax : Matplotlib.Axes, optional
+            Axes to plot on, if no current axis is set then a new one
+            is generated
+        """
+        import matplotlib.pyplot as plt
+
+        if ax is not None:
+            plt.sca(ax)
+        plt.semilogy(abs(self.control_signals.T[: self.iters, :]))
+        plt.legend(self.lock_names)
+        plt.xlabel("steps")
+        plt.ylabel("Error signal [arb]")
+
 
 class RunLocks(Action):
     """An action that iteratively moves the system to lock. Currently, lock error
