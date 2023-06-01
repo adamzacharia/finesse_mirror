@@ -87,6 +87,15 @@ class Beamsplitter(Surface):
     xbeta, ybeta : float, optional
         Angle of misalignment in the yaw plane (xbeta) and pitch
         (ybeta), respectively (in radians); defaults to `0`.
+
+    Attributes
+    ----------
+    Attributes are set via the Python API and not available via KatScript.
+
+    surface_map : :class:`finesse.knm.Map`
+        Decsribes the surface distortion of this beamsplitter component.
+        Coordinate system to the map is right-handed with the postive-z
+        direction as the surface normal on the port 1 side of the beamsplitter.
     """
 
     def __init__(
@@ -200,7 +209,7 @@ class Beamsplitter(Surface):
         # NOTE (pjj) temporarily moved after add_port, as validator depends on ports
         #            being present. Same fix as below.
         self.alpha = alpha
-
+        self.surface_map = None
         self.__changing_check = set(
             (self.R, self.T, self.L, self.phi, self.alpha, self.xbeta, self.ybeta)
         )
@@ -695,6 +704,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=-2 * cos_alpha,
                 abcd_x=ws.abcd_p1p2_x,
                 abcd_y=ws.abcd_p1p2_y,
+                apply_map=self.surface_map,
+                map_phase_factor=-2 * ws.nr1,
+                map_fliplr=False,
             )
             ws.set_knm_info(
                 "P2i_P1o",
@@ -708,6 +720,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=-2 * cos_alpha,
                 abcd_x=ws.abcd_p2p1_x,
                 abcd_y=ws.abcd_p2p1_y,
+                apply_map=self.surface_map,
+                map_phase_factor=-2 * ws.nr1,
+                map_fliplr=False,
             )
             ws.set_knm_info(
                 "P3i_P4o",
@@ -721,6 +736,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=2 * cos_alpha2,
                 abcd_x=ws.abcd_p3p4_x,
                 abcd_y=ws.abcd_p3p4_y,
+                apply_map=self.surface_map,
+                map_phase_factor=2 * ws.nr2,
+                map_fliplr=True,
             )
             ws.set_knm_info(
                 "P4i_P3o",
@@ -734,6 +752,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=2 * cos_alpha2,
                 abcd_x=ws.abcd_p4p3_x,
                 abcd_y=ws.abcd_p4p3_y,
+                apply_map=self.surface_map,
+                map_phase_factor=2 * ws.nr2,
+                map_fliplr=True,
             )
             ws.set_knm_info(
                 "P1i_P3o",
@@ -747,6 +768,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=(1 - ws.nr1 / ws.nr2),
                 abcd_x=ws.abcd_p1p3_x,
                 abcd_y=ws.abcd_p1p3_y,
+                apply_map=self.surface_map,
+                map_phase_factor=(ws.nr2 - ws.nr1),
+                map_fliplr=False,
             )
             ws.set_knm_info(
                 "P3i_P1o",
@@ -760,6 +784,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                 abcd_x=ws.abcd_p3p1_x,
                 abcd_y=ws.abcd_p3p1_y,
+                apply_map=self.surface_map,
+                map_phase_factor=-(ws.nr1 - ws.nr2),
+                map_fliplr=True,
             )
             ws.set_knm_info(
                 "P2i_P4o",
@@ -773,6 +800,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=(1 - ws.nr1 / ws.nr2),
                 abcd_x=ws.abcd_p2p4_x,
                 abcd_y=ws.abcd_p2p4_y,
+                apply_map=self.surface_map,
+                map_phase_factor=(ws.nr2 - ws.nr1),
+                map_fliplr=False,
             )
             ws.set_knm_info(
                 "P4i_P2o",
@@ -786,6 +816,9 @@ class Beamsplitter(Surface):
                 beta_y_factor=-(1 - ws.nr2 / ws.nr1),
                 abcd_x=ws.abcd_p4p2_x,
                 abcd_y=ws.abcd_p4p2_y,
+                apply_map=self.surface_map,
+                map_phase_factor=-(ws.nr1 - ws.nr2),
+                map_fliplr=True,
             )
 
         if sim.signal:
