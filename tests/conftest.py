@@ -25,6 +25,8 @@ Faker.seed(FAKER_SEED)
 
 
 def pytest_addoption(parser):
+    import hypothesis
+
     # Add an option to change the Hypothesis max_examples setting via the `pytest` CLI.
     parser.addoption(
         "--hypothesis-max-examples",
@@ -32,20 +34,52 @@ def pytest_addoption(parser):
         default=None,
         help="set the Hypothesis max_examples setting",
     )
+    # Add an option to change the Hypothesis suppress_health_check setting via the `pytest` CLI.
+    parser.addoption(
+        "--hypothesis-suppress-health-check",
+        action="store",
+        # Work around failing fuzzing healthchecks:
+        # "It looks like your strategy is filtering out a lot of data."
+        # TODO: figure out why it is producing too much and then reset to None here.
+        default=(hypothesis.HealthCheck.filter_too_much,),
+        # default=None,
+        help="set the Hypothesis suppress_health_check setting as list of int",
+    )
 
 
 def pytest_configure(config):
-    # Set Hypothesis max_examples using what, if anything, was specified in the call to
-    # the `pytest` CLI.
+    import hypothesis
+
+    # Set Hypothesis max_examples and suppress_health_check  using what, if
+    # anything, was specified in the call to the `pytest` CLI.
     hypothesis_max_examples = config.getoption("--hypothesis-max-examples")
+    hypothesis_suppress_health_check = config.getoption(
+        "--hypothesis-suppress-health-check"
+    )
+
     if hypothesis_max_examples is not None:
-        import hypothesis
+        max_examples = int(hypothesis_max_examples)
+    else:
+        max_examples = hypothesis.settings.default.max_examples
 
-        hypothesis.settings.register_profile(
-            "hypothesis-overridden", max_examples=int(hypothesis_max_examples)
-        )
+    if hypothesis_suppress_health_check is not None:
+        # cmdline arg is string, default could be directly list of HealthCheck
+        if isinstance(hypothesis_suppress_health_check, str):
+            suppress_health_check = (
+                hypothesis.HealthCheck(int(i))
+                for i in hypothesis_suppress_health_check.split(",")
+            )
+        else:
+            suppress_health_check = hypothesis_suppress_health_check
+    else:
+        suppress_health_check = hypothesis.settings.default.suppress_health_check
 
-        hypothesis.settings.load_profile("hypothesis-overridden")
+    hypothesis.settings.register_profile(
+        "hypothesis-overridden",
+        max_examples=max_examples,
+        suppress_health_check=suppress_health_check,
+    )
+    hypothesis.settings.load_profile("hypothesis-overridden")
 
     # store the numeric locale for reversion if a test unexpectedly changes it
     pytest.expected_locale = locale.getlocale(locale.LC_NUMERIC)

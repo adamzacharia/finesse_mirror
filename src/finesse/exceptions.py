@@ -135,10 +135,12 @@ class ModelAttributeError(FinesseException):
             spell = SpellChecker(language=None, case_sensitive=True)
             spell.word_frequency.load_words(dir(curr))
             candidates = spell.candidates(key)
-            if key not in spell.candidates(key):
+            if candidates and key not in candidates:
                 # Ensure suggestions are sorted alphabetically.
                 suggestions = sorted([correct + option for option in candidates])
                 msg += f"\n\nDid you mean: {', '.join(suggestions)}?"
+            else:
+                msg += f"\n\nNo suggestions found for '{key}'"
         super().__init__(msg)
 
 
