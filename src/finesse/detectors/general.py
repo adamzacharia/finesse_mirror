@@ -122,6 +122,11 @@ class Detector(ABC, ModelElement):
         """Only to be used internally by detectors like Cameras for updating the shape
         if resolution is changed."""
         self.__output_information._update_dtype_shape(shape)
+    
+    def _update_dtype(self, dtype):
+        """Only to be used internally by detectors like MathDetectors for updating the
+        dtype if the expression is changed."""
+        self.__output_information._set_dtype(dtype)
 
     @property
     def dtype_size(self):
@@ -137,10 +142,16 @@ class Detector(ABC, ModelElement):
     @property
     def unit(self):
         return self.__output_information.unit
+    
+    def _update_unit(self, unit):
+        self.__output_information._update_unit(unit)
 
     @property
     def label(self):
         return self.__output_information.label
+    
+    def _update_label(self, label):
+        self.__output_information._update_label(label)
 
 
 class MaskedDetector(Detector, ABC):
