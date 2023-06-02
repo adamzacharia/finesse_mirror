@@ -504,8 +504,8 @@ pages:
 pypi:
   stage: deploy
   rules:
-    # Only run on main finesse project, not forks, the maser branch, and when a tag is commited
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_TAG && $CI_PROJECT_PATH == "${PROJECT_PREFIX}/finesse3"
+    # Only run on LIGO finesse project for the Linux and OSX runners, not forks and when a tag is commited
+    - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_TAG
   image: python:slim
   needs: [
     build/manylinux/x86_64/py38,
