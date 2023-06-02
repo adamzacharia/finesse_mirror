@@ -32,7 +32,7 @@ def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[])
         file.write(code)
     with open(os.devnull, "w") as fnull:
         args = [
-            "cc",
+            os.environ.get("CC", "cc"),
             filename,
             *fn(args),
             *("-I" + _ for _ in fn(include_paths)),
@@ -262,15 +262,13 @@ def ext_modules():
     # various openmp implementations exist. Generally ok on Linux and windows
     # but OSX clang doesn't support openmp out of the box...
     if SYS_NAME == "Darwin":
-        FINESSE3_DISABLE_OPENMP = os.environ.get('FINESSE3_DISABLE_OPENMP', 0)
+        FINESSE3_DISABLE_OPENMP = os.environ.get("FINESSE3_DISABLE_OPENMP", 0)
 
-        if FINESSE3_DISABLE_OPENMP == '1':
-            open_mp_args = {} # empty so no openmp linked
+        if FINESSE3_DISABLE_OPENMP == "1":
+            open_mp_args = {}  # empty so no openmp linked
             compile_time_env["FINESSE3_DISABLE_OPENMP"] = 1
         else:
-            open_mp_args = {
-                "extra_compile_args": ["-Xpreprocessor", "-fopenmp"]
-            }
+            open_mp_args = {"extra_compile_args": ["-Xpreprocessor", "-fopenmp"]}
             # Try both the intel and llvm library, apparently exactly the same
             # apart from one small difference. The osx_openmp_check will update the
             # open_mp_args with the right library value to use
@@ -279,7 +277,7 @@ def ext_modules():
                     # Empty the openmp compile arugments, this removes the build time
                     # linking to the libomp and allows for OSX to build and run perfectly
                     # fine without any. See issue #450 for some discussions
-                    #open_mp_args = {}
+                    # open_mp_args = {}
                     compile_time_env["FINESSE3_DISABLE_OPENMP"] = 1
                     raise CompileError("OSX OpenMP libraries not found.")
 
@@ -394,7 +392,7 @@ def ext_modules():
         nthreads=NUM_JOBS,
         compiler_directives=compiler_directives,
         gdb_debug=False,
-        compile_time_env=compile_time_env
+        compile_time_env=compile_time_env,
     )
 
 
