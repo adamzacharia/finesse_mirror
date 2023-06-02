@@ -437,19 +437,27 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
                     self.pre_set_beats[0],
                     self.num_pre_set_beats
                 )
+                if not self.pre_set_beats[0]:
+                    raise MemoryError()
                 self.pre_set_beats[1] = <Py_ssize_t*>realloc(
                     self.pre_set_beats[1],
                     self.num_pre_set_beats
                 )
+                if not self.pre_set_beats[1]:
+                    raise MemoryError()
             else:
                 self.pre_set_beats[0] = <Py_ssize_t*>calloc(
                     self.num_pre_set_beats,
                     sizeof(Py_ssize_t)
                 )
+                if not self.pre_set_beats[0]:
+                    raise MemoryError()
                 self.pre_set_beats[1] = <Py_ssize_t*>calloc(
                     self.num_pre_set_beats,
                     sizeof(Py_ssize_t)
                 )
+                if not self.pre_set_beats[1]:
+                    raise MemoryError()
 
             for n in range(self.num_pre_set_beats):
                 self.pre_set_beats[0][n] = beats[n][0]

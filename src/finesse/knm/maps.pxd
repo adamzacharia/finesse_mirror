@@ -48,10 +48,10 @@ cdef struct knm_map_workspace:
     int Ny
     complex_t *z # map values [:, ::1] (Ny, Nx)
     int Nm # number of modes
-    complex_t* Un # complex_t[:, ::1]  (Nm, Nx)
-    complex_t* Um # complex_t[:, ::1]  (Nm, Ny)
-    complex_t* Un_ # complex_t[:, ::1]  (Nm, Nx)
-    complex_t* Um_ # complex_t[:, ::1]  (Nm, Ny)
+    complex_t* Un   # complex_t[:, ::1]  (Nm, Nx)
+    complex_t* Um   # complex_t[:, ::1]  (Nm, Ny)
+    complex_t* Un_  # complex_t[:, ::1]  (Nm, Nx)
+    complex_t* Um_  # complex_t[:, ::1]  (Nm, Ny)
     complex_t* Unn_ # complex_t[:, :, ::1]  (Nm, Nm, Nx)
     complex_t* Umm_ # complex_t[:, :, ::1]  (Nm, Nm, Ny)
     complex_t* tmp  # complex_t[:, :, ::1]  (Nm, Nm, Ny)

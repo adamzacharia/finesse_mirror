@@ -1,7 +1,7 @@
 """Kat compiler expression unit tests."""
 import numpy as np
 import pytest
-from hypothesis import given, settings, note, assume
+from hypothesis import given, settings, note, assume, HealthCheck
 from finesse.script import parse
 from testutils.text import dedent_multiline
 from testutils.data import (
@@ -89,7 +89,10 @@ def test_expressions_with_info_parameter_arguments(script, attr, expected):
 
 
 @given(value=recursive_expressions())
-@settings(deadline=DEADLINE)
+@settings(
+    deadline=DEADLINE,
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 @pytest.mark.xfail(
     reason="I don't see why the Zero division exception is not being ignored in the symbolics"
 )

@@ -76,10 +76,16 @@ cdef class OutputInformation:
     @property
     def unit(self):
         return self.__unit
+    
+    def _update_unit(self, unit):
+        self.__unit = unit
 
     @property
     def label(self):
         return self.__label
+    
+    def _update_label(self, label):
+        self.__label = label
 
 
 cdef class OutputFuncWrapper:

@@ -8,6 +8,7 @@ from ..element import ModelElement
 from ..components import Node
 from ..exceptions import ContextualTypeError
 from ..utilities.homs import make_modes, insert_modes, remove_modes
+from ..env import warn
 
 
 class Detector(ABC, ModelElement):
@@ -49,6 +50,13 @@ class Detector(ABC, ModelElement):
 
         if not isinstance(node, (Node, type(None))):
             try:  # try and grab a node
+                if len(node.nodes) > 1:
+                    # node selection not obvious, inform user about assumption
+                    warn(
+                        "Detector node not specified. Assuming "
+                        f"'{node.component.name}.{node.name}.{node.nodes[0].name}'."
+                    )
+
                 node = node.nodes[0]
             except Exception:
                 raise ContextualTypeError("node", node, allowed_types=(Node,))
@@ -114,6 +122,11 @@ class Detector(ABC, ModelElement):
         """Only to be used internally by detectors like Cameras for updating the shape
         if resolution is changed."""
         self.__output_information._update_dtype_shape(shape)
+    
+    def _update_dtype(self, dtype):
+        """Only to be used internally by detectors like MathDetectors for updating the
+        dtype if the expression is changed."""
+        self.__output_information._set_dtype(dtype)
 
     @property
     def dtype_size(self):
@@ -129,10 +142,16 @@ class Detector(ABC, ModelElement):
     @property
     def unit(self):
         return self.__output_information.unit
+    
+    def _update_unit(self, unit):
+        self.__output_information._update_unit(unit)
 
     @property
     def label(self):
         return self.__output_information.label
+    
+    def _update_label(self, label):
+        self.__output_information._update_label(label)
 
 
 class MaskedDetector(Detector, ABC):

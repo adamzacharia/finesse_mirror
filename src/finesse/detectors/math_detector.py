@@ -2,6 +2,7 @@ from .general import Detector
 from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.symbols import Symbol, Constant
+from finesse.parameter import ParameterRef
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -61,6 +62,31 @@ class MathDetector(Detector):
 
     expression : Symbol
         Symbolic expression to evaluate as the detectors output
+    
+    dtype : numpy.dtype, optional
+        The expected data type when evaluating expression. Defaults to "O".
+    
+    dtype_shape : tuple
+        The expected array shape when evaluating `expression`. Defaults to an empty tuple.
+        This must be an empty tuple if `dtype` is a scalar type or "O".
+
+    unit : str
+        The unit of the output for plotting. Defaults to "arb."
+    
+    label : str or None
+        How to label the axis when plotting this detector. Defaults to `None`.
+
+    Notes
+    -----
+    If `dtype` does not match the result when `expression` is evaluated the values will be
+    silently cast to `dtype`.
+    `dtype_shape` is used to create a numpy array in which the results are written, if this
+    doesn't match this should raise some Exception when running a simulation, but this is
+    not guaranteed.
+    If one isn't sure of what type `expression` will produce, one should leave the default "O",
+    the generic numpy type `object`, and convert the data after inspecting the result.
+    When using the default type, some functions like `Solution.plot` might not be able to
+    convert the data to an appropiate type internally, in which case they cannot be used.
 
     Examples
     --------
@@ -80,9 +106,12 @@ class MathDetector(Detector):
         mathd Y5 qx+1
     """
 
-    def __init__(self, name, expression):
-        super().__init__(name, dtype="O")
-        self.expression = expression
+    def __init__(self, name, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None):
+        super().__init__(name, dtype=dtype)
+        self._expression = expression
+        self._update_dtype_shape(dtype_shape)
+        self._update_unit(unit)
+        self._update_label(label)
 
     @property
     def needs_fields(self):
@@ -91,6 +120,17 @@ class MathDetector(Detector):
     @property
     def needs_trace(self):
         return False
+    
+    def set_expression(self, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None):
+        self._expression = expression
+        self._update_dtype(dtype)
+        self._update_dtype_shape(dtype_shape)
+        self._update_unit(unit)
+        self._update_label(label)
+    
+    @property
+    def expression(self):
+        return self._expression
 
     def _get_workspace(self, sim):
         return MathDetectorWorkspace(self, sim)

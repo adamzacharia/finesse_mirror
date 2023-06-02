@@ -250,6 +250,8 @@ cdef class NoiseInfo:
         self.num_nodes = num_nodes
         self.nodes = SubCCSView2DArray(num_nodes, num_frequencies)
         self.node_info = <node_noise_info *>calloc(num_nodes, sizeof(node_noise_info))
+        if not self.node_info:
+            raise MemoryError()
         self.ptrs = self.nodes.views
 
     def __del__(self):
