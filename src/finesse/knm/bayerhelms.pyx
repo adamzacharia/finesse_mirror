@@ -219,10 +219,20 @@ cdef void knm_bh_ws_init(
 
     kws.pow_cache_size = maxtem + 1
     kws.F_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.F_pow_cache:
+        raise MemoryError()
     kws.FS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.FS_pow_cache:
+        raise MemoryError()
     kws.X_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.X_pow_cache:
+        raise MemoryError()
     kws.XS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.XS_pow_cache:
+        raise MemoryError()
     kws.K0_plus1_pow_cache = <double*> calloc(kws.pow_cache_size, sizeof(double))
+    if not kws.K0_plus1_pow_cache:
+        raise MemoryError()
 
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the

@@ -1,7 +1,7 @@
 """Tests for making sure that order in KatScript doesn't matter."""
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, settings, HealthCheck
 from hypothesis.strategies import permutations
 from finesse.script import parse
 from testutils.diff import assert_models_equivalent
@@ -91,7 +91,10 @@ def reference_model():
 
 
 @given(scriptlines=permutations(CAV_SCRIPT.splitlines()))
-@settings(deadline=DEADLINE)
+@settings(
+    deadline=DEADLINE,
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 def test_script_order_doesnt_matter(scriptlines, reference_model):
     """Test that script order does not matter.
 

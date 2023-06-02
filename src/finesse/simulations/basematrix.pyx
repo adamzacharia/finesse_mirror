@@ -1968,6 +1968,13 @@ cdef class CarrierSignalMatrixSimulation:
 
 
 cdef class MatrixSystemWorkspaces:
+    def __cinit__(self):
+        self.ptr_to_refill = NULL
+        self.ptr_to_rhs_refill = NULL
+        self.ptr_to_noise_refill = NULL
+        self.ptr_to_noise_input_refill = NULL
+        self.ptr_noise_detectors = NULL
+
     def __init__(self):
         self.to_initial_fill = []
         self.to_refill = []
@@ -1980,6 +1987,14 @@ cdef class MatrixSystemWorkspaces:
         """Converts the python lists of workspaces into C Pyobject arrays for
         fast loop access.
         """
+        if (
+            self.ptr_to_refill != NULL
+            or self.ptr_to_rhs_refill != NULL
+            or self.ptr_to_noise_refill != NULL
+            or self.ptr_to_noise_input_refill != NULL
+        ):
+            raise MemoryError()
+
         self.num_to_refill = len(self.to_refill)
         self.ptr_to_refill = <PyObject**> malloc(self.num_to_refill * sizeof(PyObject*))
         if not self.ptr_to_refill:
@@ -2019,6 +2034,8 @@ cdef class MatrixSystemWorkspaces:
 
     def detector_list_to_C(self):
         self.num_noise_detectors = len(self.noise_detectors)
+        if self.ptr_noise_detectors != NULL:
+            raise MemoryError()
         self.ptr_noise_detectors = <PyObject**> malloc(self.num_noise_detectors * sizeof(PyObject*))
         if not self.ptr_noise_detectors:
             raise MemoryError()

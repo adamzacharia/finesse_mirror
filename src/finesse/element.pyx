@@ -488,9 +488,21 @@ cdef class ElementWorkspace:
 
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
+                if self.chprm != NULL or self.chprm_target != NULL or self.chprm_expr != NULL:
+                    raise MemoryError()
+
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                if not self.chprm:
+                    raise MemoryError()
+
                 self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
+                if not self.chprm_target:
+                    raise MemoryError()
+
                 self.chprm_expr = <cy_expr**> calloc(self.num_changing_parameters, sizeof(cy_expr*))
+                if not self.chprm_expr:
+                    raise MemoryError()
+
                 i = 0
                 for p in params:
                     if p.is_changing:
@@ -563,14 +575,16 @@ cdef class ElementWorkspace:
                     raise ValueError("Parameter state was unexpected")
 
     def __dealloc__(self):
+        errors = []
         if self.num_changing_parameters > 0:
             for i in range(self.num_changing_parameters):
                 if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                     cy_expr_free(self.chprm_expr[i])
 
                 if self.chprm[i] == NULL:
-                    raise MemoryError()
-                Py_XDECREF(self.chprm[i])
+                    errors.append(i)
+                else:
+                    Py_XDECREF(self.chprm[i])
 
             if self.chprm != NULL:
                 free(self.chprm)
@@ -581,6 +595,9 @@ cdef class ElementWorkspace:
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL
+
+            if len(errors) > 0:
+                raise MemoryError(f"unexpected self.chprm indices {errors} were NULL")
 
     def __repr__(self):
         try:

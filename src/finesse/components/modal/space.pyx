@@ -104,6 +104,8 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
 
         self.couplings = <complex_t*> calloc(sim.model_settings.num_HOMs, sizeof(complex_t))
+        if not self.couplings:
+            raise MemoryError()
         self.sym_abcd_B = NULL
 
     def __dealloc__(self):

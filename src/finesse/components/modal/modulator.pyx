@@ -92,6 +92,8 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
     items = tuple(coupling_orders.items())
     N[0] = len(items)
     rtn[0] = <modulator_coupling_order*>calloc(N[0], sizeof(modulator_coupling_order))
+    if not rtn[0]:
+        raise MemoryError()
 
     for i, ((f1, f2), _order) in enumerate(items):
         rtn[0][i].f1_index = f1.index
@@ -171,6 +173,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.signal_frequency_couplings
             )
             self.increment_sig = <bint*>calloc(self.sim.signal.optical_frequencies.size, sizeof(bint))
+            if not self.increment_sig:
+                raise MemoryError()
             self.eye = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
 
     def __dealloc__(self):

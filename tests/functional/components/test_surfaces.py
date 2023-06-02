@@ -4,7 +4,7 @@ This tests the common parts shared by beamsplitter and mirrors in :class:`.Surfa
 """
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, settings, HealthCheck
 from finesse.components import Beamsplitter, Mirror
 from testutils.data import RADII_OF_CURVATURES, RADII_OF_CURVATURE_PAIRS, RTL_SETS
 from testutils.fuzzing import DEADLINE, rtl_sets
@@ -23,7 +23,10 @@ def test_rtl(surface, R, T, L):
 
 
 @given(RTL=rtl_sets())
-@settings(deadline=DEADLINE)
+@settings(
+    deadline=DEADLINE,
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 @surfaces
 def test_rtl_fuzzing(surface, RTL):
     """Test that a surface's R, T and L are correctly set by the constructor."""

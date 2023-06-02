@@ -204,6 +204,8 @@ cdef class ArraySolution(BaseSolution):
         self.num_workspaces = len(detector_workspaces)
 
         if self.num_workspaces > 0:
+            if self.workspaces != NULL:
+                raise MemoryError()
             self.workspaces = <PyObject**>calloc(self.num_workspaces, sizeof(PyObject*))
             if not self.workspaces:
                 raise MemoryError()
@@ -291,7 +293,7 @@ cdef class ArraySolution(BaseSolution):
     @cython.boundscheck(False)
     @cython.initializedcheck(False)
     @cython.wraparound(False)
-    cpdef int update(self, int index, bint mask):
+    cpdef int update(self, int index, bint mask) except -1:
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
