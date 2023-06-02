@@ -371,8 +371,10 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
         cdef list spaces = owner.spaces
         self.Nspaces = len(spaces)
 
+        if self.gouy_targets != NULL:
+            raise MemoryError()
         self.gouy_targets = <double**> calloc(self.Nspaces, sizeof(double*))
-        if self.gouy_targets == NULL:
+        if not self.gouy_targets:
             raise MemoryError()
 
         cdef SpaceWorkspace sws

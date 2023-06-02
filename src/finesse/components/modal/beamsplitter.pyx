@@ -234,6 +234,9 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
             <cy_expr**> calloc(4, sizeof(cy_expr*)), <cy_expr**> calloc(4, sizeof(cy_expr*)),
         ]
+        for ptr in self.sym_abcd_elements:
+            if not ptr:
+                raise MemoryError()
         self.abcd_elements[:] = [
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
             NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL

@@ -50,6 +50,11 @@ cdef double[:,::1] abcd_unity = np.eye(2, dtype=float)
 
 
 cdef class KnmConnectorWorkspace(ConnectorWorkspace):
+    def __cinit__(self, *args, **kwargs):
+        self.onode_ids = NULL
+        self.oconn_info = NULL
+        self.Kws = NULL
+
     def __init__(self, object owner, object sim, *args, **kwargs):
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
         assert(isinstance(sim, CarrierSignalMatrixSimulation))
@@ -69,6 +74,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         self.N_opt_ports = len(oports)
         self.N_opt_conns = len(self.o2o)
+
+        if self.onode_ids != NULL or self.oconn_info != NULL or self.Kws != NULL:
+            raise MemoryError()
 
         self.onode_ids = <Py_ssize_t*> malloc(sizeof(Py_ssize_t) * self.N_opt_ports * 2)
         if not self.onode_ids:

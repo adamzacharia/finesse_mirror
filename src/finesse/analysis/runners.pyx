@@ -191,7 +191,7 @@ def run_axes_scan(
         # with accessing cdefs of extension types in a memory view we
         # make an array of PyObjects
         ptr_params = <PyObject**> malloc(Np*sizeof(PyObject*))
-        if not ptr_axes:
+        if not ptr_params:
             raise MemoryError()
         for i in range(Np):
             ptr_params[i] = <PyObject*>(<Parameter?>params[i])
@@ -247,7 +247,8 @@ def run_axes_scan(
 
                 LOGGER.error("Masking simulation outputs at: %s", values_str)
 
-            solution.update(step, mask_this_point)
+            if solution.update(step, mask_this_point) == -1:
+                raise RuntimeError("Exception calling solution update")
 
             if post_step is not None:
                 post_step._do(state)

@@ -4,7 +4,7 @@ Tests for the code shared with :class:`.Surface` are in test_surface.py.
 """
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, settings, HealthCheck
 import numpy as np
 from finesse import Model
 from finesse.components import Mirror, Laser, Space
@@ -60,7 +60,10 @@ def test_abcd(Rcx, Rcy):
 
 
 @given(RTL=rtl_sets(), P=laser_powers)
-@settings(deadline=DEADLINE)
+@settings(
+    deadline=DEADLINE,
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 @pytest.mark.parametrize(
     "inport,reflnode,trnsnode",
     (

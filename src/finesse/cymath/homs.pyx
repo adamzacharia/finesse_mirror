@@ -129,7 +129,11 @@ cdef void unm_factor_store_init(
     ufs.nsize = 1 + max_n
     ufs.msize = 1 + max_m
     ufs.xpre_factor_cache = <complex_t*> calloc(ufs.nsize, sizeof(complex_t))
+    if not ufs.xpre_factor_cache:
+        raise MemoryError()
     ufs.ypre_factor_cache = <complex_t*> calloc(ufs.msize, sizeof(complex_t))
+    if not ufs.ypre_factor_cache:
+        raise MemoryError()
 
     unm_factor_store_recache(ufs, uws, remove_gouy, flip_odd_x_modes)
 

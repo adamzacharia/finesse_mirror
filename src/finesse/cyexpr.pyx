@@ -17,8 +17,11 @@ based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea
 from libc.stdlib cimport malloc, free
 
 
-cdef cy_expr* cy_expr_new() nogil:
+cdef cy_expr* cy_expr_new() nogil except NULL:
     cdef cy_expr* ce_p = <cy_expr*> malloc(sizeof(cy_expr))
+    if not ce_p:
+        with gil:
+            raise MemoryError()
     ce_p.expr = NULL
     ce_p.variables = NULL
     ce_p.byte_op_str = NULL

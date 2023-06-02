@@ -300,9 +300,17 @@ cdef class CCSMatrix:
                     raise Exception("Unhandled")
 
         self.col_ptr  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * (self.num_eqs + 1))
+        if not self.col_ptr:
+            raise MemoryError()
         self.row_idx  = <SuiteSparse_long*> malloc(sizeof(SuiteSparse_long) * nnz)
+        if not self.row_idx:
+            raise MemoryError()
         self.values   = <complex_t*>        calloc(nnz, sizeof(complex_t))
+        if not self.values:
+            raise MemoryError()
         self.rhs      = <complex_t*>       calloc(self.num_eqs * self.num_rhs, sizeof(complex_t))
+        if not self.rhs:
+            raise MemoryError()
         self.rhs_view = <complex_t[:self.num_rhs, :self.num_eqs]>self.rhs
 
         for i, col in enumerate(self.sub_columns.values()): # For each subcolumn...
@@ -1286,6 +1294,8 @@ cdef class SubCCSView1DArray:
     def __cinit__(self, Py_ssize_t size):
         self.size = size
         self.views = <PyObject**> calloc(size, sizeof(PyObject*))
+        if not self.views:
+            raise MemoryError()
 
     @property
     def ndim(self):
@@ -1361,8 +1371,13 @@ cdef class SubCCSView2DArray:
         self.cols = cols
         self.shape = (rows, cols)
         self.views = <PyObject***> calloc(rows, sizeof(PyObject**))
+        if not self.views:
+            raise MemoryError()
         for i in range(rows):
             self.views[i] = <PyObject**> calloc(cols, sizeof(PyObject*))
+            if not self.views[i]:
+                raise MemoryError()
+
 
     @property
     def ndim(self):

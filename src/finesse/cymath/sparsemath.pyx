@@ -27,8 +27,14 @@ cdef class CSRMatrix:
         rows, cols = np.nonzero(A)
         self.M.nnz = len(rows)
         self.M.row_ptr = <unsigned int*> malloc(sizeof(unsigned int) * (self.M.rows+1))
+        if not self.M.row_ptr:
+            raise MemoryError()
         self.M.col_index = <unsigned int*> malloc(sizeof(unsigned int) * self.M.nnz)
+        if not self.M.col_index:
+            raise MemoryError()
         self.M.values = <complex*> malloc(sizeof(complex) * self.M.nnz)
+        if not self.M.values:
+            raise MemoryError()
 
         cdef Py_ssize_t i, j = 0
         for i in range(self.M.nnz):

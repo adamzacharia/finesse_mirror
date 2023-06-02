@@ -1,7 +1,7 @@
 """Parse function tests."""
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given, settings, HealthCheck
 from finesse.script import parse, parse_file
 from testutils.text import dedent_multiline
 from testutils.diff import assert_models_equivalent
@@ -53,6 +53,9 @@ def test_parse_is_same_as_parse_file(tmp_path, model_via_string, model_via_file)
 
 
 @given(line=kat_script_line())
-@settings(deadline=DEADLINE)
+@settings(
+    deadline=DEADLINE,
+    suppress_health_check=[HealthCheck.filter_too_much, HealthCheck.too_slow],
+)
 def test_script_line_fuzzing(line):
     parse(line)

@@ -35,7 +35,7 @@ cdef struct cy_expr:
 
     PyObject* byte_op_str
 
-cdef cy_expr* cy_expr_new() nogil
+cdef cy_expr* cy_expr_new() nogil except NULL
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1
 
