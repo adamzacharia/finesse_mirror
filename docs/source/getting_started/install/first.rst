@@ -98,7 +98,7 @@ Make sure Conda itself is up-to-date::
 
 Create and activate a new environment for |Finesse|::
 
-    conda create -n finesse
+    conda create -n finesse python=3.10
     conda activate finesse
 
 Install the |Finesse| and Jupyter packages from conda-forge::
