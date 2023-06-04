@@ -96,6 +96,8 @@ Make sure Conda itself is up-to-date::
 
     conda update -n base conda
 
+Note: If your conda installation in sufficiently old, it may need to be reinstalled.
+
 Create and activate a new environment for |Finesse|::
 
     conda create -n finesse python=3.10
