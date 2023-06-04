@@ -15,6 +15,7 @@ package manager.
 
 .. toctree::
 
+    first
     pypi
     conda
     source/index.rst
