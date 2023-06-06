@@ -190,7 +190,7 @@ def plot_field(
         plt.colorbar(p, ax=ax, label=r"Intensity [$\mathrm{W}\mathrm{m}^{-2}$]")
 
 
-def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
+def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, **kwargs):
     """Create a Bode plot for a complex array.
 
     Parameters
@@ -202,6 +202,8 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     axs : Axes, optional
         Axes to use to plot transfer functions on. Magnitude plotted on axs[0]
         and phase on axs[1].
+    db : bool, optional
+        Plot magnitude in dB
     figsize : tuple
         Figure size
     **kwargs
@@ -218,7 +220,11 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
     if axs is None:
         fig, axs = plt.subplots(2, 1, sharex=True, figsize=figsize)
 
-    axs[0].set_ylabel("Magnitude [dB]")
+    if db:
+        axs[0].set_ylabel("Magnitude [dB]")
+    else:
+        axs[0].set_ylabel("Magnitude")
+
     axs[1].set_xlabel("Frequency [Hz]")
     axs[1].set_ylabel("Phase [Deg]")
 
@@ -226,7 +232,11 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), **kwargs):
         # Ignore warnings when y=0 in log10
         warnings.filterwarnings("ignore", category=RuntimeWarning)
         for y in Y:
-            mag = 20.0 * np.log10(abs(y))
+            if db:
+                mag = 20.0 * np.log10(abs(y))
+            else:
+                mag = abs(y)
+
             phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
             axs[0].semilogx(f, mag, **kwargs)
             axs[1].semilogx(f, phase, **kwargs)
