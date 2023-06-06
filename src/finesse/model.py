@@ -2684,16 +2684,19 @@ class Model(Freezable):
 
         raise ValueError(f"Unrecognised network type: '{network_type}'.")
 
-    def plot_graph(self, network_type, **kwargs):
+    def plot_graph(self, network_type="components", layout="spring", **kwargs):
         """Plot the node network.
 
         Parameters
         ----------
         network_type : str
-            The network type to plot (see :meth:`.Model.get_network`).
-
-        Other Parameters
-        ----------------
+            What type of network to show: components, optical, full
+        layout : str
+            The networkx plotting layout engine, see NetworkX manual for more details.
+            Choose from:
+                circular, fruchterman_reingold, kamada_kawai, multipartite,
+                planar, random, shell, spectral, spiral, spring, neato, dot,
+                fdp, sfdp, or circo
         **kwargs
             Keywords supported by :func:`.plot_nx_graph`.
         """
