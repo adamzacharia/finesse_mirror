@@ -401,6 +401,7 @@ class SuspensionZPK(Connector):
     --------
         import matplotlib.pyplot as plt
         import finesse
+        from finesse.components.mechanical import SuspensionZPK
 
         model = finesse.Model()
         model.fsig.f = 1
