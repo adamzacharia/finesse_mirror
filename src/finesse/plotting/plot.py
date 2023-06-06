@@ -1367,8 +1367,8 @@ class Plotter:
         separate=True,
         _test_fig_handles=None,
     ):
-        r"""Plots the outputs from the specified `detectors` of a given solution `out`, or all
-        detectors in the executed model if `detectors` is `None`.
+        r"""Plots the outputs from the specified `detectors` of a given solution `out`,
+        or all detectors in the executed model if `detectors` is `None`.
 
         Detectors are sorted by their type and the outputs of each are plotted on their own figure
         accordingly - i.e. all amplitude detector outputs are plotted on one figure, all power
@@ -1382,31 +1382,31 @@ class Plotter:
 
             For example::
 
-                import finesse
-                finesse.plotting.init()
-
-                model = finesse.parse(\"""
-                l L0 P=1
-
-                s s0 L0.p1 ITM.p1
-
-                m ITM R=0.99 T=0.01 Rc=inf
-                s CAV ITM.p2 ETM.p1 L=1
-                m ETM R=0.99 T=0.01 Rc=10
-
-                modes maxtem=4
-
-                gauss L0.p1.o q=(-0.4+2j)
-                cav FP ITM.p2.o ITM.p2.i
-
-                xaxis L0.f (-100M) 100M 1000 lin
-
-                ad ad00 ETM.p1.i f=L0.f n=0 m=0
-                ad ad02 ETM.p1.i f=L0.f n=0 m=2
-
-                pd C ETM.p1.i
-                \""")
-                model.run().plot(logy=True, figsize_scale=2)
+                >>> import finesse
+                >>> finesse.plotting.init()
+                >>>
+                >>> model = finesse.parse('''
+                ... l L0 P=1
+                ...
+                ... s s0 L0.p1 ITM.p1
+                ...
+                ... m ITM R=0.99 T=0.01 Rc=inf
+                ... s CAV ITM.p2 ETM.p1 L=1
+                ... m ETM R=0.99 T=0.01 Rc=10
+                ...
+                ... modes maxtem=4
+                ...
+                ... gauss L0.p1.o q=(-0.4+2j)
+                ... cav FP ITM.p2.o ITM.p2.i
+                ...
+                ... xaxis L0.f (-100M) 100M 1000 lin
+                ...
+                ... ad ad00 ETM.p1.i f=L0.f n=0 m=0
+                ... ad ad02 ETM.p1.i f=L0.f n=0 m=2
+                ...
+                ... pd C ETM.p1.i
+                ... ''')
+                >>> model.run().plot(logy=True, figsize_scale=2)
 
             will produce two figures (one for the power-detector output and another for the
             amplitude detectors) which use rcParams from the `default` style-sheet. Using
@@ -1575,13 +1575,13 @@ def rescale_axes_SI_units(
 
     Examples
     --------
-    Recsale a plot into units of milli on the xaxis and kilo on the y
+    Rescale a plot into units of milli on the xaxis and kilo on the y
     with 2 decimal places on x and 3 on y:
 
-    rescale_axes_SI_units(
-        xaxis='m', fmt_xaxis="{:.2f}",
-        yaxis='k', fmt_yaxis="{:.3f}"
-    )
+        >>> rescale_axes_SI_units(
+        ...     xaxis='m', fmt_xaxis="{:.2f}",
+        ...     yaxis='k', fmt_yaxis="{:.3f}"
+        ... )
     """
     import matplotlib.pyplot as plt
     from matplotlib import ticker

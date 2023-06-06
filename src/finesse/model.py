@@ -140,6 +140,7 @@ class Event(list):
     call to each item in the list in ascending order by index.
 
     Example Usage:
+
     >>> def f(x):
     ...     print 'f(%s)' % x
     >>> def g(x):
@@ -2780,6 +2781,7 @@ class Model(Freezable):
         Examples
         --------
         Run a model with the analysis specified in the original KatScript
+
         >>> import finesse
         >>> model = finesse.Model()
         >>> model.parse('''
@@ -2791,6 +2793,7 @@ class Model(Freezable):
         >>> model.run()
 
         Or you can run a separate analysis
+
         >>> model.run("noxaxis()")
         """
         from .analysis.actions import Noxaxis, Action

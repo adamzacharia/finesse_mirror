@@ -38,7 +38,9 @@ class OptimiseRFReadoutPhaseDC(Action):
 
     Examples
     --------
-    Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
+
+    Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimally:
+
     >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
     """
 

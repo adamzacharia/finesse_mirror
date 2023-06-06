@@ -296,12 +296,10 @@ def graphviz_draw(
 
     Examples
     --------
-    .. code-block::
-
-        import finesse.ligo
-        import finesse.plotting
-        kat = finesse.ligo.make_aligo()
-        finesse.plotting.graph.graphviz_draw(kat)
+    >>> import finesse.ligo
+    >>> import finesse.plotting
+    >>> kat = finesse.ligo.make_aligo()
+    >>> finesse.plotting.graph.graphviz_draw(kat)
     """
     from ..env import has_pygraphviz
 
