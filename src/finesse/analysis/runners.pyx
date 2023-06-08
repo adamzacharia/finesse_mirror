@@ -131,6 +131,105 @@ cpdef run_fsig_sweep(
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
+cpdef run_fsig_sweep2(
+        CarrierSignalMatrixSimulation sim,
+        double[::1] axis,
+        long[::1] input_rhs_indices,
+        long[::1] output_rhs_indices,
+        double[::1] input_scaling,
+        double[::1] output_scaling,
+        bint[::1] conjugate_outputs,
+        complex_t[:, :, :, ::1] out,
+        tuple fsig_independant_outputs = None,
+        tuple fsig_dependant_outputs = None,
+    ):
+    """ Runs a simulation to sweep over a signal frequency axis.
+    It does this in an optimised way for multiple inputs and outputs.
+
+    `run_fsig_sweep2` differs to `run_fsig_sweep` in that the inputs should be
+    optical nodes. The transfer functions from each HOM at the input to every
+    output will then be calculated. Outputs should be some readout signal nodes.
+
+    Transfer functions for lower audio sides must be requested to conjugate, as
+    internally the conjugate of the lower is solved for.
+
+    Returns
+    -------
+    transfer_functions : array_like
+        shape of (frequencies, outputs, inputs, HOMs)
+    """
+    cdef:
+        int Nm = sim.signal.nhoms
+        int Na = len(axis)
+        int Ni = len(input_rhs_indices)
+        int No = len(output_rhs_indices)
+        int i, o, j
+        complex_t denom
+        Parameter f = sim.model.fsig.f
+        bint cast_out = False
+        DetectorWorkspace dws
+        dict other_outputs = None
+
+    if out is None:
+        out = np.zeros((Na, No, Ni, Nm), dtype=np.complex128)
+        cast_out = True
+    else:
+        assert(out.shape[0] == Ni)
+        assert(out.shape[1] == Na)
+        assert(out.shape[2] == No)
+        assert(out.shape[3] == Nm)
+
+    if fsig_independant_outputs or fsig_dependant_outputs:
+        other_outputs = {}
+
+    # We'll be making our own RHS inputs for this simulation
+    sim.signal.manual_rhs = True
+    cdef double ifsig = sim.model_settings.fsig
+
+    for j in range(Na):
+        f.set_double_value(axis[j])
+        sim.model_settings.fsig = axis[j]
+        sim.signal.refill()
+        # For each output that is fsig independant get and store the output
+        if fsig_independant_outputs:
+            for dws in fsig_independant_outputs:
+                other_outputs[dws.oinfo.name] = dws.get_output()
+
+        for i in range(Ni):
+            for k in range(Nm):
+                sim.signal.clear_rhs()
+                # Loop over each mode at this node
+                sim.signal.set_source_fast_2(
+                    input_rhs_indices[i] + k, 1 * input_scaling[i]
+                )
+                sim.signal.solve()
+                for o in range(No):
+                    out[j][o][i][k] = sim.signal.out_view[output_rhs_indices[o]]
+                    # scale output
+                    out[j][o][i][k] *= output_scaling[o]
+                    if conjugate_outputs[i]:
+                        out[j][o][i][k].imag *= -1
+
+    out /= np.sqrt(2) # normalise for the correct amplitude
+    sim.signal.manual_rhs = False
+    sim.model_settings.fsig = ifsig
+    f.set_double_value(ifsig)
+
+    if other_outputs is not None:
+        if cast_out:
+            return np.array(out), other_outputs
+        else:
+            return out, other_outputs
+    else:
+        if cast_out:
+            return np.array(out)
+        else:
+            return out
+
+
+@cython.boundscheck(False)
+@cython.wraparound(False)
+@cython.initializedcheck(False)
 def run_axes_scan(
         object state,
         tuple axes,
