@@ -144,6 +144,13 @@ of the intensity with a :class:`.CCD` detector.
 Producing animated beam images
 ``````````````````````````````
 
+.. warning::
+
+    Depending on your working environment, animations may not be enabled for displaying.
+    If you are working in a Jupyter Notebook you may need to use `%matplotlib notebook`
+    or `%matplotlib qt` to set up your environment, other wise a single fixed image
+    will be displayed.
+
 Animated plots of beam distributions can be created by adding a full image detector
 (i.e. a :class:`.CCD` or :class:`.FieldCamera`) to a model, then scan over a model
 parameter (using the ``xaxis`` command for example) to produce 3D data which will be
