@@ -285,6 +285,11 @@ class FrequencyResponse2(Action):
     This action does not alter the model state. This action will ignore any currently
     definied signal generator elements in the model.
 
+    Produces an output transfer matrix from each HOM at a particular frequency and
+    optical node to some readout output. The shape of the output matrix is:
+
+    [frequencies, outputs, inputs, HOMs]
+
     Parameters
     ----------
     f : array, double
