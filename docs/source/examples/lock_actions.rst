@@ -133,16 +133,19 @@ either the `proportional` method or the more advanced `newton` method
 					    max_iterations=100,
 						optimize_phase=True,
 					    scale_factor=1))
-    print()
+    print(sol_runlocks)
 
-Use :class:`.DragLocks` to gradually introduce a substantial defect in your
-model, which you might not be able to lock to immediately.
+.. Use :class:`.DragLocks` to gradually introduce a substantial defect in your
+.. model, which you might not be able to lock to immediately.
 
-.. jupyter-execute::
+.. .. jupyter-execute::
 
-    print("Results of dragging locks:")
-    sol_draglocks = kat.run(DragLocks(method="newton",
-						parameters=["NE.Rcx"],
-						stop_points=[1.8],
-				      	relative=True,
-						max_iterations=100))
+..     print("Results of dragging locks:")
+..     sol_draglocks = kat.run(
+.. 		DragLocks(
+.. 			parameters=["NE.Rcx"],
+.. 			stop_points=[1.8],
+.. 			relative=True,
+.. 			max_iterations=1000,
+.. 		)
+.. 	)
