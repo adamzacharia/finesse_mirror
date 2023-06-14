@@ -51,6 +51,19 @@ class Beamsplitter(Surface):
     side of this surface. p1 and p2 are on side 1 and p3 and p4 are on side 2. A 100%
     transmissive beamsplitter will transmit all of the light incident at p1 to p3.
 
+    .. asciiart::
+
+                  ▲  │
+             p2.o │  │ p2.i
+                  │  ▼
+        p1.i         /     p3.o
+        ────►       /     ────►
+        ◄────      /       ◄────
+        p1.o      /         p3.i
+                  ▲  │
+             p4.i │  │ p4.o
+                  │  ▼
+
     It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
     These mechanical nodes are purely for exciting small signal oscillations of the mirror.
     Static offsets in longitudinal displacements are set by the `phi` parameter (in units of degrees),

@@ -44,7 +44,19 @@ class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. It has two optical
     ports `p1` and `p2` which decsribe the two beams incident on either side of this
-    surface. It also has a mechanical port `mech` which has nodes for longitudinal, yaw,
+    surface.
+
+    .. asciiart::
+
+        Positive radius of curvature    Negative radius of curvature
+
+            p1.i   \     p2.o               p1.i     /   p2.o
+            ────►   \   ────►               ────►   /   ────►
+                    |                               |
+            ◄────   /   ◄────               ◄────   \   ◄────
+            p1.o   /    p2.i                p1.o     \   p2.i
+
+    It also has a mechanical port `mech` which has nodes for longitudinal, yaw,
     and pitch motions. These mechanical nodes are purely for exciting small signal
     oscillations of the mirror. Static offsets in longitudinal displacements are set by
     the `phi` parameter (in units of degrees), yaw by the `xbeta` parameter, and pitch

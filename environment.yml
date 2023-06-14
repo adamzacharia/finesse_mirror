@@ -57,3 +57,4 @@ dependencies:
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter
     - quantiphy
+    - sphinxcontrib-asciiart

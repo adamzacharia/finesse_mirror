@@ -82,9 +82,11 @@ extensions = [
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
     "sphinxcontrib.programoutput",
+    "sphinxcontrib.asciiart",
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
+    "sphinxcontrib.asciiart",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -551,7 +553,9 @@ try:
         print(
             "Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__)
         )
-    except AttributeError:  # numpydoc.__version__ not defined in some old versions for some reason
+    except (
+        AttributeError
+    ):  # numpydoc.__version__ not defined in some old versions for some reason
         print(
             "Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
         is outdated, please upgrade your numpydoc package."

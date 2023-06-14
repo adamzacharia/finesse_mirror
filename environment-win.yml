@@ -55,4 +55,5 @@ dependencies:
     - reslate
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter
+    - sphinxcontrib-asciiart
     - quantiphy
