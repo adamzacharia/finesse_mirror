@@ -526,6 +526,26 @@ cdef class HGModes:
         Un, Um = self.c_compute_1d_modes(x, y)
         return np.asarray(Un), np.asarray(Um)
 
+    cdef c_compute_1d_modes_T(self, double[::1] x, double[::1] y):
+        cdef Py_ssize_t i, j, Nx, Ny
+        cdef complex_t[:, ::1] Un = np.zeros((len(x), len(self.unique_n)), dtype=np.complex128)
+        cdef complex_t[:, ::1] Um = np.zeros((len(y), len(self.unique_m)), dtype=np.complex128)
+
+        Nx = len(x)
+        Ny = len(y)
+        Nux = len(self.unique_n)
+        Nuy = len(self.unique_m)
+
+        for i in range(Nx):
+            for j in range(Nux):
+                Un[i, j] = u_n__fast(&self.unm_ws, &self.unm_factor_ws, self.unique_n[i], x[j])
+
+        for i in range(Ny):
+            for j in range(Nuy):
+                Um[i, j] = u_m__fast(&self.unm_ws, &self.unm_factor_ws, self.unique_m[i], y[j])
+
+        return Un, Um
+
     cdef c_compute_1d_modes(self, double[::1] x, double[::1] y):
         cdef Py_ssize_t i, j, Nx, Ny
         cdef complex_t[:, ::1] Un = np.zeros((len(self.unique_n), len(x)), dtype=np.complex128)
@@ -563,6 +583,40 @@ cdef class HGModes:
         cdef complex_t[:, :, ::1] Unm
         Unm = self.c_compute_2d_modes(x, y)
         return np.asarray(Unm)
+
+    cpdef compute_points(self, double[::1] x, double[::1] y):
+        """Calculates the Unm modes over a set of (x,y) points.
+
+        Parameters
+        ----------
+        x, y : ndarray
+            Array of x and y data points to compute the modes over, size of x
+            and y must be the same.
+
+        Returns
+        -------
+        Unm : ndarray(shape=(x.size, N), dtype=complex)
+            A 2D array of all the modes over the x and y domain
+        """
+        if x.size != y.size:
+            raise Exception("x and y array must be the same size")
+        cdef:
+            complex_t[:, ::1] Un
+            complex_t[:, ::1] Um
+            complex_t[:, ::1] Unm = np.empty((len(self.modes), len(y)), dtype=np.complex128)
+            Py_ssize_t i, j, k, l, N
+            np.ndarray arr = np.asarray(Unm)
+
+        Un, Um = self.compute_1d_modes(x, y)
+        N = len(x)
+
+        for i in range(len(self.modes)):
+            j = self.unique_map[i, 0]
+            k = self.unique_map[i, 1]
+            for l in range(N):
+                arr[i, l] = Um[k, l] * Un[j, l]
+
+        return Unm
 
     cdef c_compute_2d_modes(self, double[::1] x, double[::1] y):
         cdef:

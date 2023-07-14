@@ -378,15 +378,24 @@ cdef class Map:
         Rc_y = 1/(2*b)
         return Rc_x, Rc_y
 
-    def get_thin_lens_f(self, spot_size : float):
+    def get_thin_lens_f(self, spot_size : float, *, average=False):
         r"""
         Computes the equivalent thin lens focal length from the optical path
         depth (OPD) in this map. Uses :meth:`get_quadratic_terms`.
 
+        Parameters
+        ----------
+        spot_size : float
+            Circular spot size weighting for curvature removal [m]
+        average : bool, optional
+            Whether to return the average in x and y of the focal length
+
         Returns
         -------
-        focal_length_x, focal_length_y
-            Focal length in each direction.
+        focal_length : tuple|float
+            If `average==False` returns focal_length_x, focal_length_y
+            Focal length in each direction. Otherwise a singular average of the
+            values
 
         Notes
         -----
@@ -401,9 +410,12 @@ cdef class Map:
 
         """
         a, b = self.get_quadratic_terms(spot_size)
-        f_a = -1/(2*a)
-        f_b = -1/(2*b)
-        return f_a, f_b
+        if not average:
+            f_a = -1/(2*a) if a != 0 else -np.inf
+            f_b = -1/(2*b) if b != 0 else -np.inf
+            return f_a, f_b
+        else:
+            return -1/(2*(a+b)/2) if a+b != 0 else -np.inf
 
     def remove_curvatures(self, spot_size : float, mode:str="average", model=None):
         """

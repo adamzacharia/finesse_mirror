@@ -1874,6 +1874,7 @@ class Model(Freezable):
             # Can add objects to multiple namespaces for collecting
             # together like components as well as easy access
             assert isinstance(obj._namespace, tuple)
+
             for namespace in obj._namespace:
                 parent = self
                 for _ in namespace.split("."):
@@ -1882,9 +1883,9 @@ class Model(Freezable):
                             curr = getattr(parent, _)
                         else:
                             curr = Freezable()
-                        parent._unfreeze()
-                        setattr(parent, _, curr)
-                        parent._freeze()
+                            parent._unfreeze()
+                            setattr(parent, _, curr)
+                            parent._freeze()
                         parent = curr
 
                 parent._unfreeze()
