@@ -11,9 +11,8 @@ LOGGER = logging.getLogger(__name__)
 
 
 class DirectionalBeamsplitter(Connector):
-    """Represents a directional beamsplitter optical component.
-
-    Connections made between ports:
+    """Represents a directional beamsplitter optical component. Connections made between
+    ports:
 
     * port 1 to port 3
     * port 3 to port 4
