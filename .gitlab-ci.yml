@@ -52,8 +52,15 @@ stages:
   script:
     - az extension add --upgrade -n azure-devops
     - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
+    - echo ${CI_COMMIT_REF_NAME}
+    - echo ${CI_COMMIT_TAG}
     # Save returned output json to parse some useful information from
-    - az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} >> json
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        az pipelines run --name=${AZURE_PIPELINE} --branch=refs/tags/${CI_COMMIT_TAG} --variables pyminor=${PYMIN} >> json
+      else
+        az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} >> json
+      fi
     # NOTE: USE NEXT LINE FOR DEBUGGING ONLY, IT MOST PROBABLY WILL CAUSE THE PIPELINE TO FAIL
     #- az pipelines run --name=${AZURE_PIPELINE} --branch=${CI_COMMIT_REF_NAME} --variables pyminor=${PYMIN} --debug | tee json
     - cat json | jq
