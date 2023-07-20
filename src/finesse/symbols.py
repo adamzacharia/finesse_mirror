@@ -1100,6 +1100,10 @@ class Function(Symbol):
             A collection of names of variables to keep as variables when
             evaluating.
 
+        Notes
+        -----
+        A division by zero will return a NaN, rather than raise an exception.
+
         Returns
         -------
         result : number or array-like
@@ -1111,6 +1115,8 @@ class Function(Symbol):
         try:
             args = tuple(_.eval(**kwargs) for _ in self.args)
             return self.op(*args)
+        except ZeroDivisionError:
+            return np.nan  # return
         except TypeError as ex:
             msg = f"Whilst evaluating {self.op}{self.args} this error was raised:\n`    {ex}`"
             for _ in self.args:
