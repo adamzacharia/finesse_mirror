@@ -1347,7 +1347,9 @@ def expand(y):
                 y = Function(y.name, y.op, *[expand_pow(_) for _ in y.args])
                 y = expand_mul(y)
                 # Nothing left to expand as no add operator
-                if y.op is operator_mul:
+                if not isinstance(y, Function):
+                    return y
+                elif y.op is operator_mul:
                     return y
             elif y.op is operator.pow:
                 y = expand_pow(y)
