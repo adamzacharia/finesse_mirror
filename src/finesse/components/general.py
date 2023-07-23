@@ -425,8 +425,9 @@ class Connector(ModelElement):
         Returns
         -------
         nodes : tuple(:class:`.Node`)
+            Copy of nodes dictionary
         """
-        return self.__nodes
+        return self.__nodes.copy()
 
     def _register_node_coupling(
         self,
