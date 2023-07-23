@@ -4,7 +4,7 @@ cimport cython
 
 from finesse.cymath.homs cimport in_mask
 from finesse.detectors.general import Detector
-
+from copy import copy
 
 cdef class OutputInformation:
     def __init__(self, name, detector_type, nodes, dtype, unit, shape, label, needs_fields, needs_trace):
@@ -47,7 +47,7 @@ cdef class OutputInformation:
 
         :getter: Returns copy of detected nodes.
         """
-        return self.__nodes.copy()
+        return copy(self.__nodes)
 
     @property
     def dtype(self):

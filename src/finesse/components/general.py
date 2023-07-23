@@ -427,11 +427,11 @@ class Connector(ModelElement):
         nodes : tuple(:class:`.Node`)
             Copy of nodes dictionary
         """
-        return self.__nodes.copy()
+        return copy(self.__nodes)
 
     def _register_node_coupling(
         self,
-        connection_id: int,
+        connection_id: str,
         from_node,
         to_node,
         interaction_type=None,
