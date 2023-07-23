@@ -26,9 +26,9 @@ class DegreeOfFreedom(Connector):
         self._add_to_model_namespace = True
         self.__drives = tuple(node_amplitude_pairs[::2])
         if len(node_amplitude_pairs) > 1:
-            self.__amplitudes = tuple(node_amplitude_pairs[1::2])
+            self.__amplitudes = np.array(node_amplitude_pairs[1::2])
         else:
-            self.__amplitudes = tuple((1, *node_amplitude_pairs[1::2]))
+            self.__amplitudes = np.array((1, *node_amplitude_pairs[1::2]))
         self.DC = DC
 
         if len(self.drives) != len(self.amplitudes):
@@ -114,7 +114,7 @@ class DegreeOfFreedom(Connector):
     @property
     def amplitudes(self):
         ":getter: Returns the node amplitudes which a node is driven."
-        return tuple(self.__amplitudes)
+        return np.asarray(self.__amplitudes)
 
     @property
     def dc_enabled(self):
