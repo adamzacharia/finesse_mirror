@@ -16,6 +16,7 @@ using |Finesse|.
     4_geometrical_params
     5_modulation
     6_radiation_pressure
+    angular_radiation_pressure
     7_homodyne
     8_optical_spring
     9_aligo_sensitivity

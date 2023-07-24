@@ -238,7 +238,10 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, **kwargs):
                 mag = abs(y)
 
             phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
-            axs[0].semilogx(f, mag, **kwargs)
+            if db is True:
+                axs[0].semilogx(f, mag, **kwargs)
+            else:
+                axs[0].loglog(f, mag, **kwargs)
             axs[1].semilogx(f, phase, **kwargs)
 
     if "label" in kwargs:
