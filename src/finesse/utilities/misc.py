@@ -281,3 +281,30 @@ def doc_element_parameter_table(cls):
         else:
             a.color[index + 1, 4] = (255, 0, 0)
     return HTML(a.generate_html_table())
+
+
+class DeprecationHelper(object):
+    """Used for depreciating classes."""
+
+    def __init__(self, old_name, new_name, new_target, until_version):
+        self.new_target = new_target
+        self.old_name = old_name
+        self.new_name = new_name
+        self.until_version = until_version
+
+        self.msg = f"{self.old_name} is depreciated as of version {self.until_version}"
+        self.msg += f": use instead {self.new_name}"
+
+    def _warn(self):
+        from warnings import warn
+        from packaging import version
+        import finesse
+
+        if version.parse(finesse.__version__) >= version.parse(self.until_version):
+            raise DeprecationWarning(self.msg)
+        else:
+            warn(self.msg)
+
+    def __call__(self, *args, **kwargs):
+        self._warn()
+        return self.new_target(*args, **kwargs)
