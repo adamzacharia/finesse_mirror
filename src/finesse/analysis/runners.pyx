@@ -304,7 +304,8 @@ cpdef run_fsig_sweep3(
                         # select output mode and scale output
                         out[j][o][i][l][k] = sim.signal.out_view[output_rhs_indices[o]+l] * output_scaling[o]
 
-    out /= np.sqrt(2) # normalise for the correct amplitude
+    # Do not need this 1/sqrt{2} scaling as we're just doing optical to optical
+    #out /= np.sqrt(2) # normalise for the correct amplitude
     sim.signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
     f.set_double_value(ifsig)

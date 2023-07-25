@@ -92,6 +92,7 @@ def test_sqz_sideband_frequency_response_3_phase():
     l2l = sol.out[:, 1, 1]
     assert np.allclose(u2l, l2u)
     assert np.allclose(u2u, l2l)
-
-
-# %%
+    assert np.allclose(abs(u2u), 1)
+    assert np.allclose(abs(l2l), 1)
+    assert np.allclose(abs(u2l), 0)
+    assert np.allclose(abs(l2u), 0)
