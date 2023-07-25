@@ -273,14 +273,10 @@ class FrequencyResponse(Action):
 
 
 class FrequencyResponse2(Action):
-    """Computes the frequency response of a signal injceted at various nodes to compute
-    transfer functions to multiple output nodes. Inputs and outputs should be electrical
-    or mechanical nodes. It does this in an efficient way by using the same model and
-    solving for multiple RHS input vectors.
-
-    This differs from :class:`FrequencyResponse` in the way the inputs and outputs are
-    prescribed. For :class:`FrequencyResponse2` you specify optical nodes, frequencies,
-    and higher order modes to inject at arbitrary points.
+    """Computes the frequency response of a signal injected at an optical port at a
+    particular optical frequency. This differs from :class:`FrequencyResponse` in the
+    way the inputs and outputs are prescribed. For :class:`FrequencyResponse2` you
+    specify optical input nodes and a signal output node.
 
     This action does not alter the model state. This action will ignore any currently
     definied signal generator elements in the model.
@@ -297,7 +293,7 @@ class FrequencyResponse2(Action):
     inputs : iterable[tuple[str or Node, Frequency]]
         Optical node and frequency tuple to inject at
     outputs : iterable[str or Element]
-        Mechanical or electrical nodes to measure output at
+        Mechanical or electrical (signal)nodes to measure output to
     name : str, optional
         Solution name
 
