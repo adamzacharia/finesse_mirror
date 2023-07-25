@@ -1,7 +1,11 @@
 # %%
 import numpy as np
 import finesse
-from finesse.analysis.actions import FrequencyResponse, FrequencyResponse2
+from finesse.analysis.actions import (
+    FrequencyResponse,
+    FrequencyResponse2,
+    FrequencyResponse3,
+)
 
 
 def test_sqz_sideband_frequency_response_phase():
@@ -58,6 +62,36 @@ def test_sqz_sideband_frequency_response_2_phase():
         upper,
         lower.conj(),
     )
+
+
+def test_sqz_sideband_frequency_response_3_phase():
+    model = finesse.script.parse(
+        """
+    sq SQZ 0
+    bs BS L=0 T=1e-14
+    laser L0 P=1/1e-14 phase=-90
+    readout_dc PD
+    link(SQZ, 1000, BS.p1, BS.p2, PD)
+    link(L0, BS.p4)
+    fsig(1)
+    """
+    )
+    f_u = +model.fsig.f.value
+    f_l = -model.fsig.f.value
+
+    sol = model.run(
+        FrequencyResponse3(
+            np.geomspace(0.1, 1000, 10),
+            [(model.SQZ.p1.o, f_u), (model.SQZ.p1.o, f_l)],
+            [(model.PD.p1.i, f_u), (model.PD.p1.i, f_l)],
+        )
+    )
+    u2u = sol.out[:, 0, 0]
+    u2l = sol.out[:, 1, 0]
+    l2u = sol.out[:, 0, 1]
+    l2l = sol.out[:, 1, 1]
+    assert np.allclose(u2l, l2u)
+    assert np.allclose(u2u, l2l)
 
 
 # %%

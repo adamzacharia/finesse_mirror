@@ -1,6 +1,6 @@
 """Collection of Actions that deal linear time invariant (LTI) modelling tasks."""
 
-from ..runners import run_fsig_sweep, run_fsig_sweep2
+from ..runners import run_fsig_sweep, run_fsig_sweep2, run_fsig_sweep3
 from ...solutions import BaseSolution
 from ...components import DegreeOfFreedom
 from .base import Action, names_to_nodes
@@ -424,6 +424,179 @@ class FrequencyResponse2(Action):
             input_scaling,
             output_scaling,
             conjugate,
+            None,
+            tuple(fsig_independant_outputs)
+            if fsig_independant_outputs is not None
+            else None,
+            tuple(fsig_dependant_outputs)
+            if fsig_dependant_outputs is not None
+            else None,
+        )
+        if len(rtn) == 2:
+            sol.out = rtn[0]
+            sol.extra_outputs = rtn[1]
+        else:
+            sol.out = rtn
+
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append("fsig.f")
+        memo["keep_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
+        memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
+
+
+class FrequencyResponse3(Action):
+    """Computes the frequency response of a signal injected at an optical port at a
+    particular optical frequency. This differs from :class:`FrequencyResponse` in the
+    way the inputs and outputs are prescribed. For :class:`FrequencyResponse3` you
+    specify optical input nodes and a signal output node.
+
+    This action does not alter the model state. This action will ignore any currently
+    definied signal generator elements in the model.
+
+    Produces an output transfer matrix from each HOM at a particular frequency and
+    optical node to some other optical node and frequency.
+
+    The shape of the output matrix is: [frequencies, outputs, inputs, HOMs, HOMs]
+
+    Parameters
+    ----------
+    f : array, double
+        Frequencies to compute the transfer functions over
+    inputs : iterable[tuple[str or Node, Frequency]]
+        Optical node and frequency tuple to inject at
+    outputs : iterable[tuple[str or Node, Frequency]]
+        Optical node and frequency tuple to inject at
+    name : str, optional
+        Solution name
+
+    Examples
+    --------
+    >>> import finesse
+    >>> from finesse.analysis.actions import FrequencyResponse3
+    >>> model = finesse.script.parse('''
+    ... l l1
+    ... bs bs1 R=1 T=0 xbeta=1e-6 ybeta=1e-9
+    ... readout_dc A
+    ... link(l1, bs1, A)
+    ... fsig(1)
+    ... modes(maxtem=1)
+    ... gauss g1 l1.p1.o w=1m Rc=inf
+    ... ''')
+    >>> sol = model.run(
+    ...     FrequencyResponse3(
+    ...         [1, 10, 100],
+    ...         [
+    ...             ('bs1.p2.o', +model.fsig.f),
+    ...             ('bs1.p2.o', -model.fsig.f)
+    ...         ],
+    ...         [
+    ...             ('A.p1.i', +model.fsig.f),
+    ...             ('A.p1.i', -model.fsig.f)
+    ...         ]
+    ...     )
+    ... )
+    """
+
+    def __init__(self, f, inputs, outputs, *, name="frequency_response2"):
+        super().__init__(name)
+
+        if f is None:
+            raise FinesseException("A frequency vector must be provided")
+        try:
+            self.f = np.array(f, dtype=np.float64, copy=True)
+        except Exception:
+            # If the f is a symbol...
+            self.f = np.array(f.eval(), dtype=np.float64, copy=True)
+        if self.f.size == 0:
+            raise FinesseException("Frequency vector has size 0")
+        if any(self.f <= 0):
+            raise FinesseException(
+                "Frequency vector must contain values greater than 0"
+            )
+
+        self.inputs = inputs
+        self.outputs = outputs
+
+        self.input_nodes = []
+        self.input_freqs = []
+        for node, freq in inputs:
+            self.input_nodes.append(node)
+            self.input_freqs.append(freq)
+
+        self.output_nodes = []
+        self.output_freqs = []
+        for node, freq in outputs:
+            self.output_nodes.append(node)
+            self.output_freqs.append(freq)
+
+        def process_node(x, input):
+            if isinstance(x, DegreeOfFreedom):
+                if input:
+                    return x.AC.i.full_name
+                else:
+                    return x.AC.o.full_name
+            elif isinstance(x, (str, np.str_)):
+                return x
+            else:  # Try and get full_name
+                return x.full_name
+
+        self.input_nodes = list(process_node(i, True) for i in self.input_nodes)
+        self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
+
+    def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
+        input_rhs_indices = np.zeros(len(self.input_nodes), dtype=int)
+        output_rhs_indices = np.zeros(len(self.output_nodes), dtype=int)
+
+        # some signals will need to be scaled
+        input_scaling = np.ones(len(self.input_nodes), dtype=float)
+        output_scaling = np.ones(len(self.output_nodes), dtype=float)
+
+        for i, (node, freq) in enumerate(
+            zip(
+                names_to_nodes(state.model, self.input_nodes, default_hints=("input",)),
+                self.input_freqs,
+            )
+        ):
+            if node.type is NodeType.OPTICAL:
+                freq_obj = state.sim.signal.get_frequency_object(freq, node)
+                freq_idx = freq_obj.index
+                input_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
+            else:
+                raise FinesseException(
+                    f"Optical nodes ({node}) must be used with the FrequencyResponse3 action"
+                )
+
+        for i, (node, freq) in enumerate(
+            zip(
+                names_to_nodes(
+                    state.model, self.output_nodes, default_hints=("output",)
+                ),
+                self.output_freqs,
+            )
+        ):
+            if node.type is NodeType.OPTICAL:
+                freq_obj = state.sim.signal.get_frequency_object(freq, node)
+                freq_idx = freq_obj.index
+                output_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
+            else:
+                raise FinesseException(
+                    f"Optical nodes ({node}) must be used with the FrequencyResponse3 action"
+                )
+
+        sol = FrequencyResponseSolution(self.name)
+        sol.f = self.f
+        sol.inputs = self.inputs
+        sol.outputs = self.outputs
+        state.sim.run_carrier()
+        rtn = run_fsig_sweep3(
+            state.sim,
+            self.f,
+            input_rhs_indices,
+            output_rhs_indices,
+            input_scaling,
+            output_scaling,
             None,
             tuple(fsig_independant_outputs)
             if fsig_independant_outputs is not None
