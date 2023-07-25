@@ -552,7 +552,7 @@ def sympy2finesse(expr, symbol_dict={}, iter_num=0):
 
     iter_num += 1
     if isinstance(expr, sympy.Mul):
-        return np.product(
+        return np.prod(
             [sympy2finesse(arg, symbol_dict, iter_num=iter_num) for arg in expr.args]
         )
     elif isinstance(expr, sympy.Add):
