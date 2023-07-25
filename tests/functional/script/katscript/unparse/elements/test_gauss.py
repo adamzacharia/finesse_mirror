@@ -7,6 +7,7 @@ from finesse.script import KATSPEC, unparse
 @pytest.mark.parametrize(
     "beam_params,argument_defaults,prefer_keywords,expected",
     (
+        # Non-astigmatic.
         ({"w0": 10e-3, "z": -1200}, False, False, "gauss g1 m1.p1.o w0=0.01 z=-1200.0"),
         (
             {"w0": 10e-3, "z": -1200},
@@ -87,6 +88,55 @@ from finesse.script import KATSPEC, unparse
             True,
             True,
             "gauss g1 node=m1.p1.o priority=0 w=0.001 Rc=inf",
+        ),
+        # Astigmatic.
+        (
+            {"w0x": 10e-3, "w0y": 11e-3, "zx": -1200, "zy": -1250},
+            False,
+            False,
+            "gauss g1 m1.p1.o w0x=0.01 w0y=0.011 zx=-1200.0 zy=-1250.0",
+        ),
+        (
+            {"w0x": 10e-3, "w0y": 11e-3, "zx": -1200, "zy": -1250},
+            False,
+            True,
+            "gauss g1 node=m1.p1.o w0x=0.01 w0y=0.011 zx=-1200.0 zy=-1250.0",
+        ),
+        (
+            {"w0x": 10e-3, "w0y": 11e-3, "zx": -1200, "zy": -1250},
+            True,
+            False,
+            "gauss g1 m1.p1.o 0 w0x=0.01 w0y=0.011 zx=-1200.0 zy=-1250.0",
+        ),
+        (
+            {"w0x": 10e-3, "w0y": 11e-3, "zx": -1200, "zy": -1250},
+            True,
+            True,
+            "gauss g1 node=m1.p1.o priority=0 w0x=0.01 w0y=0.011 zx=-1200.0 zy=-1250.0",
+        ),
+        (
+            {"zx": 100, "zy": 110, "zrx": 10000, "zry": 10100},
+            False,
+            False,
+            "gauss g1 m1.p1.o zx=100.0 zy=110.0 zrx=10000.0 zry=10100.0",
+        ),
+        (
+            {"zx": 100, "zy": 110, "zrx": 10000, "zry": 10100},
+            False,
+            True,
+            "gauss g1 node=m1.p1.o zx=100.0 zy=110.0 zrx=10000.0 zry=10100.0",
+        ),
+        (
+            {"zx": 100, "zy": 110, "zrx": 10000, "zry": 10100},
+            True,
+            False,
+            "gauss g1 m1.p1.o 0 zx=100.0 zy=110.0 zrx=10000.0 zry=10100.0",
+        ),
+        (
+            {"zx": 100, "zy": 110, "zrx": 10000, "zry": 10100},
+            True,
+            True,
+            "gauss g1 node=m1.p1.o priority=0 zx=100.0 zy=110.0 zrx=10000.0 zry=10100.0",
         ),
     ),
 )
