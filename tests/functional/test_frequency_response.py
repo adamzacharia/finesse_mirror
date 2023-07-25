@@ -60,7 +60,7 @@ def test_sqz_sideband_frequency_response_2_phase():
     # frequency response 2 will output the un-conjugate lower sideband
     assert np.allclose(
         upper,
-        lower.conj(),
+        lower,
     )
 
 

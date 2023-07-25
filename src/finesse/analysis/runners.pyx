@@ -138,7 +138,6 @@ cpdef run_fsig_sweep2(
         long[::1] output_rhs_indices,
         double[::1] input_scaling,
         double[::1] output_scaling,
-        bint[::1] conjugate_outputs,
         complex_t[:, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
@@ -207,8 +206,6 @@ cpdef run_fsig_sweep2(
                     out[j][o][i][k] = sim.signal.out_view[output_rhs_indices[o]]
                     # scale output
                     out[j][o][i][k] = out[j][o][i][k] * output_scaling[o]
-                    if conjugate_outputs[i]:
-                        out[j][o][i][k].imag = -out[j][o][i][k].imag
 
     out /= np.sqrt(2) # normalise for the correct amplitude
     sim.signal.manual_rhs = False

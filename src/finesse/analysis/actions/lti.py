@@ -286,6 +286,11 @@ class FrequencyResponse2(Action):
 
     [frequencies, outputs, inputs, HOMs]
 
+    It should be noted that when exciting a lower signal sideband frequency it will
+    actually return the operator for propagating the conjugate of the lower sideband.
+    This is because FINESSE is internally solving for the conjugate of the lower sideband
+    to linearise non-linear optical effects.
+
     Parameters
     ----------
     f : array, double
@@ -369,7 +374,6 @@ class FrequencyResponse2(Action):
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_rhs_indices = np.zeros(len(self.input_nodes), dtype=int)
         output_rhs_indices = np.zeros(len(self.output_nodes), dtype=int)
-        conjugate = np.zeros(len(self.input_nodes), dtype=np.int32)
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)
@@ -383,8 +387,6 @@ class FrequencyResponse2(Action):
         ):
             freq_obj = state.sim.signal.get_frequency_object(freq, node)
             freq_idx = freq_obj.index
-            if freq_obj.audio_order == -1:
-                conjugate[i] = 1
 
             if node.type is NodeType.OPTICAL:
                 input_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
@@ -423,7 +425,6 @@ class FrequencyResponse2(Action):
             output_rhs_indices,
             input_scaling,
             output_scaling,
-            conjugate,
             None,
             tuple(fsig_independant_outputs)
             if fsig_independant_outputs is not None
@@ -459,6 +460,11 @@ class FrequencyResponse3(Action):
     optical node to some other optical node and frequency.
 
     The shape of the output matrix is: [frequencies, outputs, inputs, HOMs, HOMs]
+
+    It should be noted that when exciting a lower signal sideband frequency it will
+    actually return the operator for propagating the conjugate of the lower sideband.
+    This is because FINESSE is internally solving for the conjugate of the lower sideband
+    to linearise non-linear optical effects.
 
     Parameters
     ----------
