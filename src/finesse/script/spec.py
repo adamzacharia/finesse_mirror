@@ -100,12 +100,26 @@ class GaussDumper(ItemDumper):
             # FIXME: move these to Gauss itself.
             gauss_attr_map = {
                 "w0": gauss.qx.w0,
+                "w0x": gauss.qx.w0,
+                "w0y": gauss.qy.w0,
                 "z": gauss.qx.z,
+                "zx": gauss.qx.z,
+                "zy": gauss.qy.z,
                 "zr": gauss.qx.zr,
+                "zrx": gauss.qx.zr,
+                "zry": gauss.qy.zr,
                 "w": gauss.qx.w,
+                "wx": gauss.qx.w,
+                "wy": gauss.qy.w,
                 "Rc": gauss.qx.Rc,
+                "Rcx": gauss.qx.Rc,
+                "Rcy": gauss.qy.Rc,
                 "S": gauss.qx.S,
+                "Sx": gauss.qx.S,
+                "Sy": gauss.qy.S,
                 "q": gauss.qx.q,
+                "qx": gauss.qx.q,
+                "qy": gauss.qy.q,
             }
 
             # Add additional parameters specified by the user.
