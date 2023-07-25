@@ -162,7 +162,7 @@ cpdef run_fsig_sweep2(
         int Na = len(axis)
         int Ni = len(input_rhs_indices)
         int No = len(output_rhs_indices)
-        int i, o, j
+        int i, o, j, k
         complex_t denom
         Parameter f = sim.model.fsig.f
         bint cast_out = False
