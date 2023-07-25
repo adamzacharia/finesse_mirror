@@ -308,3 +308,29 @@ class DeprecationHelper(object):
     def __call__(self, *args, **kwargs):
         self._warn()
         return self.new_target(*args, **kwargs)
+
+
+def depreciation_warning(msg, until_version):
+    """Function that warns a user about a depreciation. If the current version is past
+    when this feature is depreciated it will raise `DeprecationWarning` instead.
+
+    Parameters
+    ----------
+    msg : str
+        Message to warn user with
+    until_version : str
+        PEP 440 version string. After this version an exception is thrown
+
+    Raises
+    ------
+    DeprecationWarning
+        When current version is >= `until_version`
+    """
+    from warnings import warn
+    from packaging import version
+    import finesse
+
+    if version.parse(finesse.__version__) >= version.parse(until_version):
+        raise DeprecationWarning(msg)
+    else:
+        warn(msg)

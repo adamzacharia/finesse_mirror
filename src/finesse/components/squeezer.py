@@ -19,7 +19,8 @@ from finesse.components.node import NodeType, NodeDirection
 @float_parameter("angle", "Squeezing angle", units="degrees")
 class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
     """Represents a squeezer producing a squeezed-light beam with a given squeezing in
-    decibels and angle.
+    decibels and angle. The upper and conjugate of the lower sidebands can be excited in
+    a signal analysis by injecting into the `.upper` and `.lower_conj` signal nodes.
 
     Parameters
     ----------
@@ -50,8 +51,8 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
         # individually used for generating squeezing info
         self._add_port("upper", NodeType.ELECTRICAL)
         self.upper._add_node("i", NodeDirection.INPUT)
-        self._add_port("lower", NodeType.ELECTRICAL)
-        self.lower._add_node("i", NodeDirection.INPUT)
+        self._add_port("lower_conj", NodeType.ELECTRICAL)
+        self.lower_conj._add_node("i", NodeDirection.INPUT)
 
         self.db = db
         self.f = f
@@ -59,7 +60,17 @@ class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
 
         self._register_noise_output("P1o", self.p1.o, NoiseType.QUANTUM)
         self._register_node_coupling("UPPER_P1o", self.upper.i, self.p1.o)
-        self._register_node_coupling("LOWER_P1o", self.lower.i, self.p1.o)
+        self._register_node_coupling("LOWER_P1o", self.lower_conj.i, self.p1.o)
+
+    @property
+    def lower(self):
+        from finesse.utilities.misc import depreciation_warning
+
+        depreciation_warning(
+            "Squeezer lower node has been renamed to lower_conj as it excites the conjugate of the lower sideband",
+            "3.0.0",
+        )
+        return self.lower_conj
 
     def _source_frequencies(self):
         return [self.f.ref]
