@@ -16,7 +16,7 @@ from ..symbols import OPERATORS, FUNCTIONS, Function, Constant
 from ..enums import ModulatorType
 from ..components import Port, Node
 from ..utilities.functools import flagdispatchmethod
-from ..components.general import DOFDefinition
+from ..components.general import LocalDegreeOfFreedom
 from ..analysis.actions import Action
 from .containers import (
     KatCoordinate,
@@ -602,7 +602,7 @@ class KatUnbuilder:
             "type": KatNodeType.VALUE,
         }
 
-    @_do_fill.register(DOFDefinition)
+    @_do_fill.register(LocalDegreeOfFreedom)
     def _(self, definition, path, ref_node, ref_extras):
         return {
             "token": self._maybe_reuse_value(

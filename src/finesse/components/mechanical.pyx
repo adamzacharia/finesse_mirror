@@ -11,7 +11,7 @@ from ..components.workspace import Connections
 from ..cymath cimport complex_t
 from ..components import Connector, NodeType, NodeDirection
 from ..parameter import float_parameter, info_parameter, bool_parameter
-from ..components.general import DOFDefinition
+from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
@@ -216,12 +216,12 @@ class FreeMass(Connector):
         # Define typical degrees of freedom for this component
         import types
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z",None, self.mech.z, 1)
-        self.dofs.F_z = DOFDefinition(f"{self.name}.dofs.F_z",None, self.mech.F_z, 1)
-        self.dofs.yaw = DOFDefinition(f"{self.name}.dofs.yaw",None, self.mech.yaw, 1)
-        self.dofs.F_yaw = DOFDefinition(f"{self.name}.dofs.F_yaw",None, self.mech.F_yaw, 1)
-        self.dofs.pitch = DOFDefinition(f"{self.name}.dofs.pitch",None, self.mech.pitch, 1)
-        self.dofs.F_pitch = DOFDefinition(f"{self.name}.dofs.F_pitch",None, self.mech.F_pitch, 1)
+        self.dofs.z = LocalDegreeOfFreedom(f"{self.name}.dofs.z" ,None, self.mech.z, 1)
+        self.dofs.F_z = LocalDegreeOfFreedom(f"{self.name}.dofs.F_z", None, self.mech.F_z, 1, AC_OUT=self.mech.z)
+        self.dofs.yaw = LocalDegreeOfFreedom(f"{self.name}.dofs.yaw", None, self.mech.yaw, 1)
+        self.dofs.F_yaw = LocalDegreeOfFreedom(f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, 1, AC_OUT=self.mech.yaw)
+        self.dofs.pitch = LocalDegreeOfFreedom(f"{self.name}.dofs.pitch", None, self.mech.pitch, 1)
+        self.dofs.F_pitch = LocalDegreeOfFreedom(f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, 1, AC_OUT=self.mech.pitch)
 
     @property
     def connected_to(self):
@@ -316,23 +316,23 @@ class Pendulum(Connector):
         )
 
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(
+        self.dofs.z = LocalDegreeOfFreedom(
             f"{self.name}.dofs.z", None, self.mech.z, 1
         )
-        self.dofs.F_z = DOFDefinition(
-            f"{self.name}.dofs.F_z", None, self.mech.F_z, 1
+        self.dofs.F_z = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_z", None, self.mech.F_z, 1, AC_OUT=self.mech.z
         )
-        self.dofs.pitch = DOFDefinition(
+        self.dofs.pitch = LocalDegreeOfFreedom(
             f"{self.name}.dofs.pitch", None, self.mech.pitch, 1
         )
-        self.dofs.F_pitch= DOFDefinition(
-            f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, 1
+        self.dofs.F_pitch= LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, 1, AC_OUT=self.mech.pitch
         )
-        self.dofs.yaw = DOFDefinition(
+        self.dofs.yaw = LocalDegreeOfFreedom(
             f"{self.name}.dofs.yaw", None, self.mech.yaw, 1
         )
-        self.dofs.F_yaw= DOFDefinition(
-            f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, 1
+        self.dofs.F_yaw= LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, 1, AC_OUT=self.mech.yaw
         )
 
     @property

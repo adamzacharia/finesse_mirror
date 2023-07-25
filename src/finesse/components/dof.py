@@ -1,5 +1,5 @@
 from finesse.components.node import NodeType, NodeDirection
-from finesse.components.general import Connector, DOFDefinition
+from finesse.components.general import Connector, LocalDegreeOfFreedom
 from finesse.components.workspace import (
     ConnectorWorkspace,
     Connections,
@@ -38,23 +38,23 @@ class DegreeOfFreedom(Connector):
 
         AC_type = None
         for node in self.drives:
-            if not isinstance(node, DOFDefinition):
+            if not isinstance(node, LocalDegreeOfFreedom):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a {DOFDefinition.__name__}"
+                    f"Degree of freedom ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__}"
                 )
             if not (
-                node.AC.type == NodeType.ELECTRICAL
-                or node.AC.type == NodeType.MECHANICAL
+                node.AC_type == NodeType.ELECTRICAL
+                or node.AC_type == NodeType.MECHANICAL
             ):
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be an electrical or mechanical node"
                 )
-            if AC_type and AC_type != node.AC.type:
+            if AC_type and AC_type != node.AC_type:
                 raise Exception(
                     f"Degree of freedom ({name}) input `{node}` should be the same type as other nodes, {AC_type}"
                 )
             else:
-                AC_type = node.AC.type
+                AC_type = node.AC_type
 
         for amp in self.amplitudes:
             if not (np.isscalar(amp) and np.real(amp)):
@@ -70,9 +70,14 @@ class DegreeOfFreedom(Connector):
             self._add_port("out", AC_type)
 
             for i, node in enumerate(self.drives):
-                self.out._add_node(f"o{i}", None, node=self.drives[i].AC)
-                self._register_node_coupling(f"AC_out{i}", self.AC.i, self.drives[i].AC)
-                self._register_node_coupling(f"out{i}_AC", self.drives[i].AC, self.AC.o)
+                self.out._add_node(f"i{i}", None, node=self.drives[i].AC_IN)
+                self.out._add_node(f"o{i}", None, node=self.drives[i].AC_OUT)
+                self._register_node_coupling(
+                    f"AC_in{i}", self.AC.i, self.drives[i].AC_IN
+                )
+                self._register_node_coupling(
+                    f"out{i}_AC", self.drives[i].AC_OUT, self.AC.o
+                )
 
     @property
     def node_amplitude_pairs(self):
@@ -80,7 +85,7 @@ class DegreeOfFreedom(Connector):
 
     def _on_add(self, model):
         for dof in self.drives:
-            if model is not dof.AC._model:
+            if model is not dof.AC_IN._model and model is not dof.AC_OUT._model:
                 raise Exception(
                     f"{repr(self)} is using a node {self.node} from a different model"
                 )
@@ -136,12 +141,12 @@ class DegreeOfFreedom(Connector):
         for idx in range(len(ws.drives)):
             # Need to loop and determine if our connections have
             # been allocated or not
-            mat_views = getattr(ws.signal.connections, "AC_out" + str(idx))
+            mat_views = getattr(ws.signal.connections, "AC_in" + str(idx))
             if mat_views:
                 # All connections are just their amplitude value
                 # assumes no HOM couplings or anything between elec
                 # and mechanical nodes
-                if ws.drives[idx].AC.type == NodeType.MECHANICAL:
+                if ws.drives[idx].AC_IN.type == NodeType.MECHANICAL:
                     mat_views[0][:] = ws.amplitudes[idx] / ws.sim.model_settings.x_scale
                 else:
                     mat_views[0][:] = ws.amplitudes[idx]
@@ -149,7 +154,7 @@ class DegreeOfFreedom(Connector):
             # fill drives to AC output node
             mat_views = getattr(ws.signal.connections, "out" + str(idx) + "_AC")
             if mat_views:
-                if ws.drives[idx].AC.type == NodeType.MECHANICAL:
+                if ws.drives[idx].AC_OUT.type == NodeType.MECHANICAL:
                     mat_views[0][:] = ws.amplitudes[idx] * ws.sim.model_settings.x_scale
                 else:
                     mat_views[0][:] = ws.amplitudes[idx]

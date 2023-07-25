@@ -11,19 +11,67 @@ import numpy as np
 
 from finesse.components.node import NodeType, Port
 from finesse.components.modal.variable import VariableWorkspace
-from finesse.exceptions import ComponentNotConnected
+from finesse.exceptions import ComponentNotConnected, FinesseException
 from finesse.parameter import float_parameter
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
+from finesse.utilities.misc import DeprecationHelper
 
-from collections import namedtuple
-
-# DOFDefinition name should be the full-name of the
-# definition for a particular element, e.g. m1.dofs.z
-# if this is wrong, then unparsing will not work correctly
-DOFDefinition = namedtuple("DOFDefinition", ("name", "DC", "AC", "DC_2_AC_scaling"))
 
 LOGGER = logging.getLogger(__name__)
+
+
+class LocalDegreeOfFreedom:
+    """A local degree of freedom definition that combines a DC parameter and AC nodes at
+    some element. For example, this can pair a mirror tuning and it the AC mechanical
+    nodes into one "Degree of Freedom" that can be referenced to scan, drive, or
+    readout. Some DOFs do not have a DC equivalent so the DC part may be `None`. A DOF
+    can have a different input (drive) and output (readout) signal node. This is used in
+    more advanced cases such as suspension systems, where you drive some motion through
+    a force/torque actuation on some part of the suspension but the readout is in
+    displacement/rotation of the final optic.
+
+    Parameters
+    ----------
+    name : str
+        Name should be the full-name of the definition for a particular
+        element, e.g. `m1.dofs.z` if this is wrong, then unparsing will not work
+        correctly
+    DC : Parameter
+        The DC equivlent of the AC signal node of an element
+    AC_IN, AC_OUT : SignalNode
+        These are the signal equivalent of the DC parameter
+    DC_2_AC_scaling : float
+        Scaling factor relating the DC and AC parameter and nodes. For example, the
+        scaling between phi (degrees) and `mirror.mech.z` (meters).
+    """
+
+    def __init__(self, name, DC, AC_IN, DC_2_AC_scaling, AC_OUT=None):
+        self.name = name
+        self.DC = DC
+        self.AC_IN = AC_IN
+        self.DC_2_AC_scaling = DC_2_AC_scaling
+        if AC_OUT is None:
+            self.AC_OUT = AC_IN
+        else:
+            self.AC_OUT = AC_OUT
+
+        if self.AC_IN.type != self.AC_OUT.type:
+            raise FinesseException(
+                f"Nodes {self.AC_IN} and {self.AC_OUT} must be of the same type: {self.AC_IN.type}!={self.AC_OUT.type}"
+            )
+
+    @property
+    def AC_type(self):
+        return self.AC_IN.type
+
+
+DOFDefinition = DeprecationHelper(
+    "DOFDefinition",
+    "finesse.components.general.LocalDegreeOfFreedom",
+    LocalDegreeOfFreedom,
+    "3.b0",
+)
 
 
 def unique_element():

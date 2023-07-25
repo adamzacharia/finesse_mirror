@@ -12,7 +12,7 @@ from ..components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
-    DOFDefinition,
+    LocalDegreeOfFreedom,
 )
 from ..components.workspace import ConnectionSetting
 from ..components.node import NodeDirection, NodeType, Port
@@ -150,7 +150,7 @@ class Space(Connector):
         self.dofs = types.SimpleNamespace()
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
-        self.dofs.h = DOFDefinition(f"{self.name}.dofs.h", None, self.h.i, 1)
+        self.dofs.h = LocalDegreeOfFreedom(f"{self.name}.dofs.h", None, self.h.i, 1)
 
     @property
     def gouy_x(self):

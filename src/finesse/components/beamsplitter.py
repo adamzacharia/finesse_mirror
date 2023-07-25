@@ -8,7 +8,7 @@ from finesse.exceptions import TotalReflectionError
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, DOFDefinition, NoiseType
+from finesse.components.general import InteractionType, LocalDegreeOfFreedom, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
 from finesse.tracing import abcd
@@ -216,21 +216,31 @@ class Beamsplitter(Surface):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(f"{self.name}.dofs.z", self.phi, self.mech.z, 1)
-        self.dofs.yaw = DOFDefinition(
+        self.dofs.z = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.z", self.phi, self.mech.z, 1
+        )
+        self.dofs.yaw = LocalDegreeOfFreedom(
             f"{self.name}.dofs.yaw", self.xbeta, self.mech.yaw, 1
         )
-        self.dofs.pitch = DOFDefinition(
+        self.dofs.pitch = LocalDegreeOfFreedom(
             f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
         )
-        self.dofs.F_z = DOFDefinition(
-            f"{self.name}.dofs.F_z", None, self.mech.F_z, None
+        self.dofs.F_z = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_z", None, self.mech.F_z, None, AC_OUT=self.mech.z
         )
-        self.dofs.F_yaw = DOFDefinition(
-            f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, None
+        self.dofs.F_yaw = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_yaw",
+            self.xbeta,
+            self.mech.F_yaw,
+            None,
+            AC_OUT=self.mech.yaw,
         )
-        self.dofs.F_pitch = DOFDefinition(
-            f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, None
+        self.dofs.F_pitch = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_pitch",
+            self.ybeta,
+            self.mech.F_pitch,
+            None,
+            AC_OUT=self.mech.pitch,
         )
 
     def get_adjacent_port(self, p):
