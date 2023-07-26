@@ -118,10 +118,17 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             knm = KnmMatrix(self.sim.model_settings.homs_view, self.owner.name, coupling)
             self.oconn_info[i].knm_mtx = &knm.mtx
             self.__knm_matrices.append(knm) # store these objects for access later if needed
-            setattr(self, f"K{coupling}", knm)
+            try:
+                setattr(self, f"K{coupling}", knm)
+            except AttributeError:
+                raise AttributeError(f"Cannot set K{coupling} in {self}. Check that this workspace is a Python object or if it is a Cython workspace that K{coupling} is defined.")
+
             # Make the buffer of knm loss data
             scatter_loss = np.zeros(self.sim.model_settings.num_HOMs)
-            setattr(self, f"K{coupling}_loss", scatter_loss)
+            try:
+                setattr(self, f"K{coupling}_loss", scatter_loss)
+            except AttributeError:
+                raise AttributeError(f"Cannot set K{coupling}_loss in {self}. Check that this workspace is a Python object or if it is a Cython workspace that K{coupling}_loss is defined.")
             # Keep ptr to the buffer for use in compute_knm_losses
             self.oconn_info[i].loss = &scatter_loss[0]
 
