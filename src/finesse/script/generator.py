@@ -133,6 +133,7 @@ class KatUnbuilder:
         self.graph = None
         self._position = None
         self._stack = None  # Tracks _fill level.
+        self.__tmp_regen_warnings = set()  # Warnings for not-yet-implemented regens.
 
     def unbuild(self, *args, **kwargs):
         fobj = StringIO()
@@ -219,6 +220,7 @@ class KatUnbuilder:
         self.argument_defaults = argument_defaults
         self.prefer_keywords = prefer_keywords
         self.position = KatCoordinate(1, 1)
+        self.__tmp_regen_warnings.clear()
 
         # Fill the graph.
         if self._fill(item, ROOT_NODE_NAME, ref_node=ref_node):
@@ -227,6 +229,12 @@ class KatUnbuilder:
             unfiller.unfill_file(fobj, ROOT_NODE_NAME, self.graph)
         else:
             self._debug(f"no script generated for {repr(item)}")
+
+        # Trigger log messages for unimplemented intent-preserving unparsing behaviours.
+        # This should be removed eventually once regeneration works for all KatScript
+        # patterns.
+        for msg in self.__tmp_regen_warnings:
+            LOGGER.warning(msg)
 
     @property
     def position(self):
@@ -358,7 +366,7 @@ class KatUnbuilder:
                                 f"present"
                             )
                     else:
-                        LOGGER.warning(
+                        self.__tmp_regen_warnings.add(
                             "regeneration of original KatScript for nonsingular "
                             "commands not implemented yet"
                         )
@@ -739,7 +747,7 @@ class KatUnbuilder:
             )
 
         if ref_node is not None:
-            LOGGER.warning(
+            self.__tmp_regen_warnings.add(
                 "regeneration of original KatScript for operations not implemented yet"
             )
 
