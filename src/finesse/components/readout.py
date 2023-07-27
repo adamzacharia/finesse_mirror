@@ -355,7 +355,7 @@ class ReadoutRF(_Readout):
             True,
             False,
         )
-        ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
+        ws = PD0Workspace(self, sim, oinfo=oinfo)
         wss.append(ws)
 
         if sim.signal:
