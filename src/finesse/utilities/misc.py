@@ -283,8 +283,8 @@ def doc_element_parameter_table(cls):
     return HTML(a.generate_html_table())
 
 
-class DeprecationHelper(object):
-    """Used for depreciating classes."""
+class DeprecationHelper:
+    """Used for deprecating classes."""
 
     def __init__(self, old_name, new_name, new_target, until_version):
         self.new_target = new_target
@@ -292,7 +292,7 @@ class DeprecationHelper(object):
         self.new_name = new_name
         self.until_version = until_version
 
-        self.msg = f"{self.old_name} is depreciated as of version {self.until_version}"
+        self.msg = f"{self.old_name} is deprecated as of version {self.until_version}"
         self.msg += f": use instead {self.new_name}"
 
     def _warn(self):
@@ -310,16 +310,16 @@ class DeprecationHelper(object):
         return self.new_target(*args, **kwargs)
 
 
-def depreciation_warning(msg, until_version):
-    """Function that warns a user about a depreciation. If the current version is past
-    when this feature is depreciated it will raise `DeprecationWarning` instead.
+def deprecation_warning(msg, until_version):
+    """Function that warns a user about a deprecation. If the current version is past
+    when this feature is deprecated it will raise `DeprecationWarning` instead.
 
     Parameters
     ----------
     msg : str
-        Message to warn user with
+        Message to warn user with.
     until_version : str
-        PEP 440 version string. After this version an exception is thrown
+        PEP 440 version string. After this version an exception is thrown.
 
     Raises
     ------
@@ -328,9 +328,9 @@ def depreciation_warning(msg, until_version):
     """
     from warnings import warn
     from packaging import version
-    import finesse
+    from finesse import __version__ as finesse_version
 
-    if version.parse(finesse.__version__) >= version.parse(until_version):
+    if version.parse(finesse_version) >= version.parse(until_version):
         raise DeprecationWarning(msg)
     else:
         warn(msg)

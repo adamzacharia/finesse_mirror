@@ -899,6 +899,11 @@ class Model(Freezable):
         else:
             raise ValueError(f"Value is not valid {value}")
 
+    def phase_config(self, zero_k00=False, zero_tem00_gouy=False):
+        """Coupling coefficient and gouy phase scaling."""
+        self._settings.phase_config.zero_k00 = zero_k00
+        self._settings.phase_config.zero_tem00_gouy = zero_tem00_gouy
+
     @property
     def Nhoms(self):
         """Number of higher-order modes (HOMs) included in the model.
