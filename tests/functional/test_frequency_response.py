@@ -1,4 +1,5 @@
 # %%
+import pytest
 import numpy as np
 import finesse
 from finesse.analysis.actions import (
@@ -51,7 +52,7 @@ def test_sqz_sideband_frequency_response_2_phase():
     sol = model.run(
         FrequencyResponse2(
             np.geomspace(0.1, 1000),
-            [(model.SQZ.p1.o, model.fsig.f), (model.SQZ.p1.o, -model.fsig.f)],
+            [(model.SQZ.p1.o, model.fsig.f.ref), (model.SQZ.p1.o, -model.fsig.f.ref)],
             [model.PD.DC.o],
         )
     )
@@ -76,8 +77,8 @@ def test_sqz_sideband_frequency_response_3_phase():
     fsig(1)
     """
     )
-    f_u = +model.fsig.f.value
-    f_l = -model.fsig.f.value
+    f_u = +model.fsig.f.ref
+    f_l = -model.fsig.f.ref
 
     sol = model.run(
         FrequencyResponse3(
@@ -96,3 +97,66 @@ def test_sqz_sideband_frequency_response_3_phase():
     assert np.allclose(abs(l2l), 1)
     assert np.allclose(abs(u2l), 0)
     assert np.allclose(abs(l2u), 0)
+
+
+@pytest.mark.parametrize("f", [1, "fsig.f"])
+def test_frequency_response2_exception(f):
+    model = finesse.script.parse(
+        """
+    sq SQZ 0
+    bs BS L=0 T=1e-14
+    laser L0 P=1/1e-14 phase=-90
+    readout_dc PD
+    link(SQZ, 1000, BS.p1, BS.p2, PD)
+    link(L0, BS.p4)
+    fsig(1)
+    """
+    )
+    if isinstance(f, str):
+        f_u = "+" + f
+        f_l = "-" + f
+    else:
+        f_u = +f
+        f_l = -f
+
+    action = FrequencyResponse2(
+        np.geomspace(0.1, 1000, 1),
+        [(model.SQZ.p1.o, f_u), (model.SQZ.p1.o, f_l)],
+        ["PD.DC"],
+    )
+
+    with pytest.raises(finesse.exceptions.FinesseException):
+        model.run(action)
+
+
+@pytest.mark.parametrize("f", [1, "fsig.f"])
+def test_frequency_response3_exception(f):
+    model = finesse.script.parse(
+        """
+    sq SQZ 0
+    bs BS L=0 T=1e-14
+    laser L0 P=1/1e-14 phase=-90
+    readout_dc PD
+    link(SQZ, 1000, BS.p1, BS.p2, PD)
+    link(L0, BS.p4)
+    fsig(1)
+    """
+    )
+    if isinstance(f, str):
+        f_u = "+" + f
+        f_l = "-" + f
+    else:
+        f_u = +f
+        f_l = -f
+
+    action = FrequencyResponse3(
+        np.geomspace(0.1, 1000, 1),
+        [(model.SQZ.p1.o, f_u), (model.SQZ.p1.o, f_l)],
+        [(model.PD.p1.i, f_u), (model.PD.p1.i, f_l)],
+    )
+
+    with pytest.raises(finesse.exceptions.FinesseException):
+        model.run(action)
+
+
+# %%

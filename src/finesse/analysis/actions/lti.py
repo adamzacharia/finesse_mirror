@@ -8,6 +8,7 @@ import numpy as np
 import logging
 from finesse.components.node import NodeType
 from finesse.exceptions import FinesseException
+from finesse.components import Node
 
 LOGGER = logging.getLogger(__name__)
 
@@ -296,7 +297,9 @@ class FrequencyResponse2(Action):
     f : array, double
         Frequencies to compute the transfer functions over
     inputs : iterable[tuple[str or Node, Frequency]]
-        Optical node and frequency tuple to inject at
+        Optical node and frequency tuple to inject at. A symbolic refence to the
+        model's fsig.f parameter should always be used when defining a frequency to
+        look at.
     outputs : iterable[str or Element]
         Mechanical or electrical (signal)nodes to measure output to
     name : str, optional
@@ -304,6 +307,14 @@ class FrequencyResponse2(Action):
 
     Examples
     --------
+    It is advisable to use always use a reference to the symbolic reference to
+    the signal frequency `model.fsig.f.ref` instead of a fixed number incase it
+    changes. This action will look for an initial frequency bin of X Hz to track
+    during the frequency response analysis. A symbolic reference will always
+    ensure the right bin is used, in cases such as looking at RF signal sidebands,
+    `10e6+model.fsig.f.ref` and `10e6-model.fsig.f.ref` will always look at the
+    upper and lower signal sideband around the +10MHz sideband.
+
     >>> import finesse
     >>> from finesse.analysis.actions import FrequencyResponse2
     >>> model = finesse.script.parse('''
@@ -319,8 +330,8 @@ class FrequencyResponse2(Action):
     ...     FrequencyResponse2(
     ...         [1, 10, 100],
     ...         [
-    ...             ('bs1.p2.o', +model.fsig.f),
-    ...             ('bs1.p2.o', -model.fsig.f)
+    ...             ('bs1.p2.o', +model.fsig.f.ref),
+    ...             ('bs1.p2.o', -model.fsig.f.ref)
     ...         ],
     ...         ['A.DC']
     ...     )
@@ -350,11 +361,19 @@ class FrequencyResponse2(Action):
         self.input_nodes = []
         self.input_freqs = []
         for node, freq in inputs:
+            if not isinstance(node, (Node, str, np.str_)):
+                raise FinesseException(
+                    f"Inputs should be a node or a string name of a node, not {node}"
+                )
             self.input_nodes.append(node)
             self.input_freqs.append(freq)
 
         self.output_nodes = []
         for node in outputs:
+            if not isinstance(node, (Node, str, np.str_)):
+                raise FinesseException(
+                    f"Outputs should be a node or a string name of a node, not {node}"
+                )
             self.output_nodes.append(node)
 
         def process_node(x, input):
@@ -442,6 +461,15 @@ class FrequencyResponse2(Action):
         return sol
 
     def _requests(self, model, memo, first=True):
+        for freq in self.input_freqs:
+            try:
+                if model.fsig.f.ref not in freq.parameters():
+                    raise IndexError()
+            except (AttributeError, IndexError):  # catch if freq not a symbol
+                raise FinesseException(
+                    f"{self} requires frequencies to be specified as a symbolic expression which must include `model.fsig.f.ref`, not {freq}."
+                )
+
         memo["changing_parameters"].append("fsig.f")
         memo["keep_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
         memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
@@ -479,6 +507,14 @@ class FrequencyResponse3(Action):
 
     Examples
     --------
+    It is advisable to use always use a reference to the symbolic reference to
+    the signal frequency `model.fsig.f.ref` instead of a fixed number incase it
+    changes. This action will look for an initial frequency bin of X Hz to track
+    during the frequency response analysis. A symbolic reference will always
+    ensure the right bin is used, in cases such as looking at RF signal sidebands,
+    `10e6+model.fsig.f.ref` and `10e6-model.fsig.f.ref` will always look at the
+    upper and lower signal sideband around the +10MHz sideband.
+
     >>> import finesse
     >>> from finesse.analysis.actions import FrequencyResponse3
     >>> model = finesse.script.parse('''
@@ -494,12 +530,12 @@ class FrequencyResponse3(Action):
     ...     FrequencyResponse3(
     ...         [1, 10, 100],
     ...         [
-    ...             ('bs1.p2.o', +model.fsig.f),
-    ...             ('bs1.p2.o', -model.fsig.f)
+    ...             ('bs1.p2.o', +model.fsig.f.ref),
+    ...             ('bs1.p2.o', -model.fsig.f.ref)
     ...         ],
     ...         [
-    ...             ('A.p1.i', +model.fsig.f),
-    ...             ('A.p1.i', -model.fsig.f)
+    ...             ('A.p1.i', +model.fsig.f.ref),
+    ...             ('A.p1.i', -model.fsig.f.ref)
     ...         ]
     ...     )
     ... )
@@ -620,6 +656,16 @@ class FrequencyResponse3(Action):
         return sol
 
     def _requests(self, model, memo, first=True):
+        for flist in [self.input_freqs, self.output_freqs]:
+            for freq in self.input_freqs:
+                try:
+                    if model.fsig.f.ref not in freq.parameters():
+                        raise IndexError()
+                except (AttributeError, IndexError):  # catch if freq not a symbol
+                    raise FinesseException(
+                        f"{self} requires frequencies to be specified as a symbolic expression which must include `model.fsig.f.ref`, not {repr(freq)}."
+                    )
+
         memo["changing_parameters"].append("fsig.f")
         memo["keep_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
         memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
