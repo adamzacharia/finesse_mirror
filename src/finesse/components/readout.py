@@ -278,6 +278,7 @@ class ReadoutRF(_Readout):
 
     def _on_add(self, model):
         super()._on_add(model)
+        model.add(ReadoutDetectorOutput(self.name + "_DC", self))
         model.add(ReadoutDetectorOutput(self.name + "_I", self))
         model.add(ReadoutDetectorOutput(self.name + "_Q", self))
 
@@ -307,13 +308,30 @@ class ReadoutRF(_Readout):
 
     def _get_output_workspaces(self, sim):
         from finesse.detectors import (
+            PowerDetector,
             PowerDetectorDemod1,
             QuantumShotNoiseDetectorDemod1,
         )
         from finesse.detectors.workspace import OutputInformation
-        from finesse.detectors.compute.power import PD1Workspace
+        from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
 
         wss = []
+        # Setup a DC output photodiode detector for
+        # using for outputs
+        oinfo = OutputInformation(
+            self.name + "_DC",
+            PowerDetector,
+            (self.p1.i,),
+            np.float64,
+            "W",
+            None,
+            "W",
+            True,
+            False,
+        )
+        ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
+        wss.append(ws)
+
         for quadrature in ("I", "Q"):
             # Setup a single demodulation photodiode detector for
             # using for outputs
