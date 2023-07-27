@@ -711,6 +711,10 @@ class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
         """The item's summary, parsed from the docstring."""
         return self._docutils_implode(self._parsed_docstring_obj["Summary"])
 
+    def extended_summary(self):
+        """The item's extended summary, parsed from the docstring."""
+        return self._docutils_implode(self._parsed_docstring_obj["Extended Summary"])
+
     def argument_descriptions(self):
         """The types and descriptions for each argument as parsed from the docstring.
 

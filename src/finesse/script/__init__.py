@@ -205,7 +205,7 @@ def _search_syntax(
     exact=False,
 ):
     """Find all KatScript directives that could be meant by `query`.
-    
+
     \b
     Supports simple wildcard characters:
       - ``*`` matches 0 or more characters
@@ -234,18 +234,18 @@ def _search_syntax(
     Returns
     -------
     list
-        Tuples of :class:`ItemAdapter` objects that match 
+        Tuples of :class:`ItemAdapter` objects that match
         and either matching parameters or None if no `.` was present
     """
-    
+
     # split off possible parameters
     parts = query.split(".")
     directive = parts[0]
     if len(parts) > 1:
-        parameter= parts[1]
+        parameter = parts[1]
     else:
         parameter = None
-    
+
     if not exact:
         directive += "*"
 
@@ -257,7 +257,6 @@ def _search_syntax(
     except KeyError:
         pass
 
-    
     # find all matching directives
     for key, adapter in directives.items():
         if fnmatch(key, directive):
@@ -265,14 +264,13 @@ def _search_syntax(
     # Sort the directives in order they appear in the spec. This is better
     # than alphabetic sort, which puts `x2axis` ahead of `xaxis`.
     matches = sorted(
-        matches,
-        key=lambda adapter: list(directives.keys()).index(adapter.full_name)
+        matches, key=lambda adapter: list(directives.keys()).index(adapter.full_name)
     )
-    
+
     full_matches = []
     if not parameter:
         for match in matches:
-            full_matches.append((match,None))
+            full_matches.append((match, None))
     else:
         for adapter in matches:
             # find matching parameters for matched directives
@@ -280,21 +278,19 @@ def _search_syntax(
             for attr in dir(adapter.documenter.item_type):
                 # filter for only parameters, I'm not sure if this matches exactly
                 # what we want here, but it seems to give reasonable results
-                if isinstance(reduce(getattr, [attr], adapter.documenter.item_type), parameterproperty):
-                    if attr == parameter or fnmatch(attr, parameter+"*"):
+                if isinstance(
+                    reduce(getattr, [attr], adapter.documenter.item_type),
+                    parameterproperty,
+                ):
+                    if attr == parameter or fnmatch(attr, parameter + "*"):
                         matched_params.append(attr)
             if matched_params:
-                full_matches.append((adapter,tuple(matched_params)))
-    
+                full_matches.append((adapter, tuple(matched_params)))
+
     return tuple(full_matches)
 
-def _syntax(
-        matches,
-        spec=None,
-        verbosity=0,
-        keyword_arguments=True,
-        **kwargs
-    ):
+
+def _syntax(matches, spec=None, verbosity=0, keyword_arguments=True, **kwargs):
     """Create a string containing syntax help out of the adapters.
 
     Parameters
@@ -340,10 +336,12 @@ def _syntax(
         )
         if parameters:
             for parameter in parameters:
-                doc = inspect.getdoc(reduce(getattr, [parameter], adapter.documenter.item_type))
+                doc = inspect.getdoc(
+                    reduce(getattr, [parameter], adapter.documenter.item_type)
+                )
                 if doc is None:
                     doc = parameter
-                pieces.append(textwrap.indent(doc,prefix=INDENT))
+                pieces.append(textwrap.indent(doc, prefix=INDENT))
         elif verbosity == 1:
             # Add the instruction summary and descriptions of its arguments.
             summary = adapter.documenter.summary()
@@ -352,6 +350,18 @@ def _syntax(
                     textwrap.indent(
                         "\n".join(
                             textwrap.wrap(summary, width=TERMINAL_WIDTH - len(INDENT))
+                        ),
+                        prefix=INDENT,
+                    )
+                )
+            extended_summary = adapter.documenter.extended_summary()
+            if extended_summary is not None:
+                pieces.append(
+                    textwrap.indent(
+                        "\n".join(
+                            textwrap.wrap(
+                                extended_summary, width=TERMINAL_WIDTH - len(INDENT)
+                            )
                         ),
                         prefix=INDENT,
                     )
@@ -387,6 +397,7 @@ def _syntax(
 
     return "\n\n".join(pieces)
 
+
 def syntax(
     query="",
     spec=None,
@@ -413,10 +424,10 @@ def syntax(
 
     A ``*`` is added to the end of each query term, set `exact` to `False` to prevent
     this.
-    
+
     If no match is found some suggestions will be shown. Set `suggestions` to `False`
     to disable suggestions.
-    
+
     If `query` is an empty string all syntax documentation will be shown.
 
     For more detailed help try :func:`finesse.help`.
@@ -447,7 +458,7 @@ def syntax(
 
     exact : bool, default False
         If `True` only documentation for an exact match will be shown.
-    
+
     suggestions : bool, default True
         Whether to show suggestions if no match is found.
 
@@ -463,9 +474,10 @@ def syntax(
     """
     if not isinstance(query, str):
         raise TypeError(
-        f"""Directive must be of type str, not {type(query)}. For information
-         on finesse objects use `finesse.help`""")
-    
+            f"""Directive must be of type str, not {type(query)}. For information
+         on finesse objects use `finesse.help`"""
+        )
+
     if spec is None:
         from .spec import KATSPEC as spec
 
@@ -492,7 +504,7 @@ def syntax(
             if exact:
                 candidates = candidates.union(_search_syntax(word, directives))
             else:
-                candidates = candidates.union(_search_syntax(word+"*", directives))
+                candidates = candidates.union(_search_syntax(word + "*", directives))
         candidates = candidates.difference(matches)
 
     pieces = []
@@ -501,7 +513,8 @@ def syntax(
         pieces.append("Did you mean:")
         pieces.append(_syntax(candidates, spec, 0, keyword_arguments, **kwargs))
     pydoc.pager("\n\n".join(pieces))
-        
+
+
 def help_(directive, spec=None):
     """Get help for `directive`, which can be any of a KatScript instruction, a
     KatScript path (e.g. `mirror.T`), or a Finesse or Python object or type.
@@ -536,11 +549,7 @@ def help_(directive, spec=None):
 
     if isinstance(directive, str):
         # treat strings as (attempted) KatScript
-        matches = _search_syntax(
-            directive,
-            spec.directives,
-            exact=False
-        )
+        matches = _search_syntax(directive, spec.directives, exact=False)
         pydoc.pager(_syntax(matches, spec, verbosity=2, keyword_arguments=True))
 
     else:
@@ -575,8 +584,8 @@ def help_(directive, spec=None):
             # Add the corresponding KatScript syntax.
             pieces.append(
                 (
-                    f"KatScript (use 'finesse.help(\"{adapter.full_name}\" or"
-                    f" kat3 help \"{adapter.full_name})\" for "
+                    f'KatScript (use \'finesse.help("{adapter.full_name}" or'
+                    f' kat3 help "{adapter.full_name})" for '
                     f"more information):\n"
                 )
                 + textwrap.indent(
@@ -587,8 +596,6 @@ def help_(directive, spec=None):
             break
 
         pydoc.pager("\n\n".join(pieces))
-
-    
 
 
 __all__ = (

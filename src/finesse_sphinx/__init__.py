@@ -252,6 +252,15 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
             summary_rst.append(line, source)
         self.state.nested_parse(summary_rst, 0, content_node)
 
+        extended_summary = self.adapter.documenter.extended_summary()
+        if extended_summary is None:
+            extended_summary = ""
+        # Parse the docstring extended summary.
+        extended_summary_rst = ViewList()
+        for line in extended_summary.splitlines():
+            extended_summary_rst.append(line, source)
+        self.state.nested_parse(extended_summary_rst, 0, content_node)
+
         # Field list (mapping of entries like "Syntax" to corresponding content).
         fields = nodes.field_list()
         content_node += fields
