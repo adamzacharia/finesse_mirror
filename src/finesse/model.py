@@ -2703,7 +2703,7 @@ class Model(Freezable):
         """
         from .plotting import plot_nx_graph
 
-        plot_nx_graph(self.get_network(network_type), **kwargs)
+        plot_nx_graph(self.get_network(network_type), layout=layout, **kwargs)
 
     def __toggle_param_locks(self, state):
         """Togglin."""
