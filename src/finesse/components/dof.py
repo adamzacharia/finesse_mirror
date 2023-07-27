@@ -7,6 +7,7 @@ from finesse.components.workspace import (
 import numpy as np
 from finesse.parameter import float_parameter
 from more_itertools import roundrobin
+from finesse.symbols import Symbol
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -57,9 +58,9 @@ class DegreeOfFreedom(Connector):
                 AC_type = node.AC_type
 
         for amp in self.amplitudes:
-            if not (np.isscalar(amp) and np.real(amp)):
+            if not ((np.isscalar(amp) and np.real(amp)) or isinstance(amp, Symbol)):
                 raise Exception(
-                    f"Degree of freedom ({name}) amplitude `{amp}` is not a real number"
+                    f"Degree of freedom ({name}) amplitude `{amp}` is not a real number or a symbolic value"
                 )
 
         if AC_type:
@@ -128,8 +129,13 @@ class DegreeOfFreedom(Connector):
 
     def _get_workspace(self, sim):
         if sim.signal:
+            # Check if any of the drive amplitudes are changing because
+            # they are symbolic
+            refill = any(
+                isinstance(a, Symbol) and a.is_changing for a in self.amplitudes
+            )
             ws = DOFWorkspace(self, sim)
-            ws.signal.add_fill_function(self.__fill, False)
+            ws.signal.add_fill_function(self.__fill, refill)
             ws.drives = self.drives
             ws.amplitudes = np.array(self.amplitudes)
 
