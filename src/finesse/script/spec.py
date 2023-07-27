@@ -176,6 +176,13 @@ class FsigDocumenter(FsigArgumentsMixin, CommandMethodDocumenter):
     def __init__(self):
         super().__init__(item_type=frequency.Fsig)
 
+    def argument_descriptions(self):
+        descriptions = super().argument_descriptions()
+        # The KatScript call to fsig doesn't use the name.
+        descriptions.pop("name")
+
+        return descriptions
+
 
 class ModesDumper(SignatureArgumentMixin, ItemDumper):
     def __init__(self):
