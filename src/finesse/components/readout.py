@@ -316,22 +316,6 @@ class ReadoutRF(_Readout):
         from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
 
         wss = []
-        # Setup a DC output photodiode detector for
-        # using for outputs
-        oinfo = OutputInformation(
-            self.name + "_DC",
-            PowerDetector,
-            (self.p1.i,),
-            np.float64,
-            "W",
-            None,
-            "W",
-            True,
-            False,
-        )
-        ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
-        wss.append(ws)
-
         for quadrature in ("I", "Q"):
             # Setup a single demodulation photodiode detector for
             # using for outputs
@@ -357,6 +341,22 @@ class ReadoutRF(_Readout):
                 pdtype=self.pdtype,
             )
             wss.append(ws)
+
+        # Setup a DC output photodiode detector for
+        # using for outputs
+        oinfo = OutputInformation(
+            self.name + "_DC",
+            PowerDetector,
+            (self.p1.i,),
+            np.float64,
+            "W",
+            None,
+            "W",
+            True,
+            False,
+        )
+        ws = PD0Workspace(self, sim, oinfo=oinfo, pdtype=self.pdtype)
+        wss.append(ws)
 
         if sim.signal:
             oinfo = OutputInformation(
