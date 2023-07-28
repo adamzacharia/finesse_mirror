@@ -190,7 +190,9 @@ def plot_field(
         plt.colorbar(p, ax=ax, label=r"Intensity [$\mathrm{W}\mathrm{m}^{-2}$]")
 
 
-def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, **kwargs):
+def bode(
+    f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, wrap=True, **kwargs
+):
     """Create a Bode plot for a complex array.
 
     Parameters
@@ -204,6 +206,8 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, **kwargs):
         and phase on axs[1].
     db : bool, optional
         Plot magnitude in dB
+    wrap : bool, optional
+        Wrap phase
     figsize : tuple
         Figure size
     **kwargs
@@ -237,7 +241,10 @@ def bode(f, *Y, axs=None, return_axes=True, figsize=(6, 6), db=True, **kwargs):
             else:
                 mag = abs(y)
 
-            phase = np.unwrap(np.arctan2(y.imag, y.real)) * 180.0 / np.pi
+            phase = np.arctan2(y.imag, y.real)
+            if not wrap:
+                phase = np.unwrap(phase)
+            phase *= 180.0 / np.pi
             if db is True:
                 axs[0].semilogx(f, mag, **kwargs)
             else:
