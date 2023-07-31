@@ -899,11 +899,6 @@ class Model(Freezable):
         else:
             raise ValueError(f"Value is not valid {value}")
 
-    def phase_config(self, zero_k00=False, zero_tem00_gouy=False):
-        """Coupling coefficient and gouy phase scaling."""
-        self._settings.phase_config.zero_k00 = zero_k00
-        self._settings.phase_config.zero_tem00_gouy = zero_tem00_gouy
-
     @property
     def Nhoms(self):
         """Number of higher-order modes (HOMs) included in the model.
@@ -1621,7 +1616,13 @@ class Model(Freezable):
 
     def get(self, attr):
         """Get an attribute of the model using a string path representation like
-        `l1.p1.o.q`.
+        `l1.p1.o.q`. If a :class:`ModelElement`, :class:`Node`, or a :class:`Port` is
+        given it will try to return the equivalent object in this model.
+
+        Parameters
+        ----------
+        attr : [str | ModelElement | Node | Port]
+            An object to get from the model. Could be a generic string, or
 
         Examples
         --------
@@ -1629,17 +1630,32 @@ class Model(Freezable):
 
         >>> import finesse
         >>> kat = finesse.Model()
-        >>> kat.parse(\"\"\"
+        >>> kat.parse('''
         ... l l1 P=2
         ... s s1 l1.p1 m1.p1
         ... m m1 R=0.5 T=0.5
         ... pd Pr m1.p1
         ... pd Pt m1.p2
-        ... \"\"\")
+        ... ''')
         >>> kat.get("l1.P")
         <l1.P=2.0 @ 0x11aa56588>
+
+        See Also
+        --------
+        :method:`Model.get_element`
         """
-        return self._reduce_attr(attr.strip().split("."))
+        if isinstance(attr, str):
+            return self._reduce_attr(attr.strip().split("."))
+        elif isinstance(attr, ModelElement):
+            return self.get_element(attr)
+        elif hasattr(attr, "full_name"):
+            return self.get(attr.full_name)
+        elif hasattr(attr, "name"):
+            return self.get(attr.name)
+        else:
+            raise FinesseException(
+                f"model.get() should be provided with a str, ModelElement, Node, or Port, or some object that has a name or full_name attribute. Not {repr(attr)}"
+            )
 
     @deprecated(reason="Use `Model.get`.")
     def reduce_get_attr(self, attr):
