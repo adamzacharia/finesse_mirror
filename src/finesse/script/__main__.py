@@ -299,18 +299,5 @@ def normalise(
         )
 
 
-@kat_script.command()
-@verbose_option
-@quiet_option
-@debug_option
-@click.pass_context
-def shell(ctx):
-    """Start an interactive Finesse shell."""
-    from ..script.shell import KatShell
-
-    repl = KatShell()
-    repl.cmdloop()
-
-
 if __name__ == "__main__":
     kat_script()
