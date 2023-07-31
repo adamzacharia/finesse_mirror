@@ -22,6 +22,14 @@ class FrequencyResponseSolution(BaseSolution):
     ----------
     f : array_like
         Frequency vector [Hz]
+    inputs : array_like
+        The input names injected into for this analysis
+    outputs : array_like
+        The output names read out for this analysis
+    out : arrray_like[dtype=np.complex128]
+        A matrix of transfer functions for each input to every output over the
+        array of frequencies requested. Depending on which frequency response
+        action was run will decide what shape this output matrix actually is.
     """
 
     def __getitem__(self, key):

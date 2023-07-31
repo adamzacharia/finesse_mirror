@@ -8,6 +8,20 @@ from tqdm.auto import tqdm
 LOGGER = logging.getLogger(__name__)
 
 
+class SeriesSolution(BaseSolution):
+    """SeriesSolution is a solution object that contains the results from running the
+    requested actions by a :class:`Series`. You can see what solutions are contained by
+    printing this object or by inspecting the `SeriesSolution.children` attribute.
+
+    Attributes
+    ----------
+    children : iterable
+        The solutions returned from each action in a series analysis
+    """
+
+    pass
+
+
 class Series(Action):
     """A sequential series of actions to apply during a simulation.
 
@@ -37,7 +51,7 @@ class Series(Action):
             state.build_model(params, rq["keep_nodes"])
 
         if self.flatten:
-            first = BaseSolution(self.name)
+            first = SeriesSolution(self.name)
         else:
             first = None
 
@@ -72,6 +86,8 @@ class ForSolution(BaseSolution):
 
     Attributes
     ----------
+    parameter : object | str
+        Model parameter that was varied by the For action
     values : array_like
         Array of values that were iterated over
 
@@ -152,6 +168,7 @@ class For(Action):
             state.build_model(params, rq["keep_nodes"])
 
         first = ForSolution(self.name)
+        first.parameter = self.param
         first.values = self.values
 
         curr_sol = None
