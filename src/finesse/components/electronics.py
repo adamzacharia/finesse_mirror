@@ -158,10 +158,10 @@ class ZPKFilter(Filter):
         Name of element in the model
     z : array_like[float | Symbols]
         A 1D-array of zeros. Use `[]` if none are required. By default these are provided
-        in units of radians, not Hz.
+        in units of radians/s, not Hz.
     p : array_like[float | Symbols]
         A 1D-array of poles. Use `[]` if none are required. By default these are provided
-        in units of radians, not Hz.
+        in units of radians/s, not Hz.
     k : [float | Symbol], optional
         Gain factor for the zeros and poles. If `None` then its value is automatically
         set to generate a unity gain at DC.

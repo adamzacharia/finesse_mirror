@@ -386,7 +386,7 @@ class SuspensionZPK(Connector):
     The user must ensure that minus signs are correct for this transfer function as well as defining
     complex conjugae pairs for physically correct behaviour.
 
-    ZPK terms are in units of radians.
+    ZPK terms are in units of radians/s.
 
     Parameters
     ----------
