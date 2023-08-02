@@ -51,7 +51,7 @@ from .gaussian import BeamParam, transform_beam_param
 from .locks import Lock
 from .paths import OpticalPath
 from .tree import TreeNode
-from .solutions import BaseSolution, BeamTraceSolution
+from .solutions import BaseSolution, BeamTraceSolution, SeriesSolution
 from .tracing.forest import TraceForest
 from .tracing import tools as tracetools
 from .utilities import valid_name, pairwise, ngettext, is_iterable
@@ -2472,7 +2472,17 @@ class Model(Freezable):
 
     @locked_when_built
     def connect(
-        self, A, B, L=0, nr=1, *, delay=None, name=None, verbose=False, connector=None
+        self,
+        A,
+        B,
+        L=0,
+        nr=1,
+        gain=1,
+        *,
+        delay=None,
+        name=None,
+        verbose=False,
+        connector=None,
     ):
         """Connects two ports in a model together. The ports should be of the same type,
         e.g. both optical ports.
@@ -2500,6 +2510,9 @@ class Model(Freezable):
 
         nr : float, optional
             Index of refraction of newly created :class:`.Space`.
+
+        gain : float, symbol, optional
+            Gain of a wire connection for simply scaling between two signals
 
         delay : float, optional
             Delay time for electrical connections.
@@ -2646,7 +2659,7 @@ class Model(Freezable):
                 elif all(isinstance(p, SignalNode) for p in ports):
                     # User specified signal nodes so just wire them up directly
                     connector = Wire(
-                        name, *ports, delay=(delay if delay is None else L)
+                        name, *ports, delay=(delay if delay is None else L), gain=gain
                     )
                 elif (
                     ports[0].type == NodeType.ELECTRICAL
@@ -2658,7 +2671,7 @@ class Model(Freezable):
                         )
                     if delay is None:
                         delay = L
-                    connector = Wire(name, *ports, delay=delay)
+                    connector = Wire(name, *ports, delay=delay, gain=gain)
                 else:
                     raise FinesseException(
                         f"Do not know how to connect {ports[0]!r} to {ports[1]!r}"
@@ -2845,7 +2858,9 @@ class Model(Freezable):
 
             # Return first actual solution for something rather than base
             # unless there's multiple children
-            while type(s) is BaseSolution and len(s.children) == 1:
+            while (type(s) is BaseSolution or type(s) is SeriesSolution) and len(
+                s.children
+            ) == 1:
                 _s = s.children[0]
                 _s.parent = None
                 s.children.clear()

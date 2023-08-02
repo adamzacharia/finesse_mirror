@@ -11,6 +11,7 @@ from finesse.solutions.beamtrace import (
     AstigmaticPropagationSolution,
     BeamTraceSolution,
 )
+from finesse.analysis.actions.series import SeriesSolution
 
 
 class SimpleSolution(BaseSolution):
@@ -22,6 +23,7 @@ class SimpleSolution(BaseSolution):
 
 __all__ = (
     "BaseSolution",
+    "SeriesSolution",
     "ArraySolution",
     "ABCDSolution",
     "PropagationSolution",
