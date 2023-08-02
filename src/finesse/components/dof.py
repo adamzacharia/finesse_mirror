@@ -8,6 +8,7 @@ import numpy as np
 from finesse.parameter import float_parameter
 from more_itertools import roundrobin
 from finesse.symbols import Symbol
+from finesse.parameter import Parameter
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -19,13 +20,15 @@ class DOFWorkspace(ConnectorWorkspace):
 
 @float_parameter("DC", "DC state of degree of freedom")
 class DegreeOfFreedom(Connector):
+    """"""
+
     def __init__(self, name, *node_amplitude_pairs, DC=0):
         Connector.__init__(self, name)
         if len(node_amplitude_pairs) == 0:
             raise RuntimeError("Must specify at least one node to define this DOF")
 
         self._add_to_model_namespace = True
-        self.__drives = tuple(node_amplitude_pairs[::2])
+        self.__drives = list(node_amplitude_pairs[::2])
         if len(node_amplitude_pairs) > 1:
             self.__amplitudes = np.array(node_amplitude_pairs[1::2])
         else:
@@ -38,10 +41,14 @@ class DegreeOfFreedom(Connector):
             )
 
         add_AC = False
-        for node in self.drives:
-            if not isinstance(node, LocalDegreeOfFreedom):
+        for i, node in enumerate(self.drives):
+            if not isinstance(node, (LocalDegreeOfFreedom, Parameter)):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__}"
+                    f"Degree of freedom ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__} or a component Parameter"
+                )
+            elif isinstance(node, Parameter):
+                self.__drives[i] = LocalDegreeOfFreedom(
+                    f"{self.name}.dofs.{node.full_name}", DC=node
                 )
             elif node.AC_IN_type is not None and not (
                 (
