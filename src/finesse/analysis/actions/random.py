@@ -136,6 +136,8 @@ class Change(Action):
         Dictionary of parameter:value pairs to change.
     relative : bool, optional
         Whether to increment from the parameters current value or not
+    name : str, optional
+        Name of action
     **kwargs
         Alternative method to specify parameter:value pairs to change
 
@@ -150,8 +152,8 @@ class Change(Action):
     >>> model.run('series(noxaxis(), change(L1.P=1, relative=True), noxaxis())')
     """
 
-    def __init__(self, change_dict=None, *, relative=False, **kwargs):
-        super().__init__(None)
+    def __init__(self, change_dict=None, *, relative=False, name="change", **kwargs):
+        super().__init__(name)
         self.change_dict = change_dict
         self.kwargs = kwargs
         self.relative = relative

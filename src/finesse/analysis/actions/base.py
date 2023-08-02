@@ -270,7 +270,7 @@ class Action(metaclass=abc.ABCMeta):
         if previous is None:
             previous = TreeNode("start")
 
-        me = TreeNode(self.name)
+        me = TreeNode(f"{self.name} - {self.__class__.__name__}")
         me.empty = not self.analysis_state_manager
         previous.add(me)
 

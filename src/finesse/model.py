@@ -474,6 +474,11 @@ class Model(Freezable):
         self.__analysis = action
 
     @property
+    def readouts(self):
+        """Returns all readouts in the model."""
+        return tuple(self.get_elements_of_type(_Readout))
+
+    @property
     def elements(self):
         """Dictionary of all the model elements with the keys as their names."""
         return self.__elements.copy()
