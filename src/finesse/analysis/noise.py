@@ -31,7 +31,7 @@ class NoiseSolution(BaseSolution):
         }
 
     def total_ASD(self, output_node):
-        return np.sqrt(sum(v ** 2 for v in self.noises[output_node].values()))
+        return np.sqrt(sum(v**2 for v in self.noises[output_node].values()))
 
     def plot(
         self,
@@ -95,7 +95,11 @@ def get_loop_network(model):
             d["out_ref"]().type == NodeType.ELECTRICAL
             or d["in_ref"]().type == NodeType.ELECTRICAL
         ):
-            if d["in_ref"]().connection or i in noise_nodes or o in noise_nodes:
+            if (
+                len(d["in_ref"]().connections) > 0
+                or i in noise_nodes
+                or o in noise_nodes
+            ):
                 # Store the nodes that inject into an optical node
                 # and those optical nodes that feed into the electronics
                 if d["in_ref"]().type == NodeType.OPTICAL:
