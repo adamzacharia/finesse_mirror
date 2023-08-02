@@ -220,7 +220,7 @@ class ItemAdapter:
         return aliases
 
     def __repr__(self):
-        return f"<{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}>"
+        return f"❮{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}❯"
 
 
 class ItemHandler(metaclass=abc.ABCMeta):

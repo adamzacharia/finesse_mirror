@@ -90,7 +90,7 @@ class ModelElement:
         return f"{self.__class__.__name__}({', '.join(values)})"
 
     def __repr__(self):
-        return "<'{}' @ {} ({})>".format(
+        return "❮'{}' @ {} ({})❯".format(
             self.name, hex(id(self)), self.__class__.__name__
         )
 
@@ -601,7 +601,7 @@ cdef class ElementWorkspace:
 
     def __repr__(self):
         try:
-            return "<'{}' @ {} ({})>".format(
+            return "❮'{}' @ {} ({})❯".format(
                 self.owner.name, hex(id(self)), self.__class__.__name__
             )
         except:

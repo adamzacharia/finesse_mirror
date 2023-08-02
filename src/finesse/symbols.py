@@ -476,7 +476,7 @@ def display(a):
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
         return a.name
     elif type(a) is Symbol:
-        return f"<Symbol @ {hex(id(a))}>"
+        return f"❮Symbol @ {hex(id(a))}❯"
     else:
         return str(a)
 
@@ -732,7 +732,7 @@ class Symbol(abc.ABC):
         return display(self)
 
     def __repr__(self):
-        return f"<Symbolic='{display(self)}' @ {hex(id(self))}>"
+        return f"❮Symbolic='{display(self)}' @ {hex(id(self))}❯"
 
     @property
     def is_changing(self):

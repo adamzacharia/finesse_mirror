@@ -291,12 +291,12 @@ cdef class Frequency:
 
     def __repr__(self):
         return (
-            f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
-            f"{ hex(id(self)) }>"
+            f"❮{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
+            f"{ hex(id(self)) }❯"
         )
 
     def __str__(self):
-        return f"<{self.name} is {self.f}Hz (Frequency)>"
+        return f"❮{self.name} is {self.f}Hz (Frequency)❯"
 
     def __deepcopy__(self, memo):
         raise Exception(

@@ -573,9 +573,9 @@ cdef class Parameter:
 
     def __repr__(self):
         if self.__component() is None:
-            return f"<LOST WEAKREF.{self.name}={str(self.value)}>"
+            return f"❮LOST WEAKREF.{self.name}={str(self.value)}❯"
         else:
-            return f"<{self.__component().name}.{self.name}={str(self.value)} @ {hex(id(self))}>"
+            return f"❮{self.__component().name}.{self.name}={str(self.value)} @ {hex(id(self))}❯"
 
     def __pow__(self, power, order):
         return self.value ** power

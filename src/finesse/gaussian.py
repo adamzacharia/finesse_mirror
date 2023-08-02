@@ -152,16 +152,16 @@ def ws_overlap(W, S, Wp, Sp, wavelength=None):
         wavelength = config_instance()["constants"].getfloat("lambda0")
 
     k = 2 * np.pi / wavelength
-    A = 4 / (W ** 2 * Wp ** 2)
-    B = 1 / W ** 2 + 1 / Wp ** 2
+    A = 4 / (W**2 * Wp**2)
+    B = 1 / W**2 + 1 / Wp**2
     C = (k / 2) * (S - Sp)
 
-    return A / (B ** 2 + C ** 2)
+    return A / (B**2 + C**2)
 
 
 def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
-    r"""Computes the WS phase space overlap with the primary beam parameter `qp`
-    over a grid of W, S data.
+    r"""Computes the WS phase space overlap with the primary beam parameter `qp` over a
+    grid of W, S data.
 
     See :func:`.ws_overlap` for a definition of the overlap quantity.
 
@@ -653,10 +653,10 @@ class BeamParam:
 
     def __repr__(self):
         return (
-            f"<{self.__class__.__name__} ("
+            f"❮{self.__class__.__name__} ("
             f"w0={scale_si(self.w0, units='m')}, w={scale_si(self.w, units='m')}, "
             f"z={scale_si(self.z, units='m')}, nr={scale_si(self.nr)}, "
-            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}>"
+            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}❯"
         )
 
     @property
@@ -839,10 +839,10 @@ class BeamParam:
     @w0.setter
     def w0(self, value):
         if self.__symbolic:
-            self.__q = self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+            self.__q = self.z + 1j * value**2 * (self.__nr * math.pi) / self.__lambda
         else:
             self.__q = complex(
-                self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+                self.z + 1j * value**2 * (self.__nr * math.pi) / self.__lambda
             )
 
     @property
@@ -948,7 +948,7 @@ class BeamParam:
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
+        q = z + 1j * math.pi * w0**2 / (wavelength / nr)
 
         if not return_modified_args:
             return q
@@ -1021,7 +1021,6 @@ class BeamParam:
 
             Use :func:`.tracing.tools.propagate_beam`  to compute the accumulated
             Gouy phase over a path
-
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
 
@@ -1108,9 +1107,8 @@ class BeamParam:
 
     @staticmethod
     def overlap(q1, q2):
-        r"""
-        Computes the projection from one beam parameter to another to give a measure of the
-        overlap between the two beam parameters. The quantity computed is,
+        r"""Computes the projection from one beam parameter to another to give a measure
+        of the overlap between the two beam parameters. The quantity computed is,
 
         .. math::
             \mathcal{O} = \frac{4|\Im{\{q_1\}}\,\Im{\{q_2\}}|}{|q_1^* - q_2|^2}.
@@ -1310,7 +1308,7 @@ class BeamParam:
         return self
 
     def __pow__(self, q):
-        return BeamParam(self.wavelength, self.nr, self.q ** q)
+        return BeamParam(self.wavelength, self.nr, self.q**q)
 
     def __neg__(self):
         return BeamParam(self.wavelength, self.nr, -self.q)
