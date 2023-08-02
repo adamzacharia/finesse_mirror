@@ -11,7 +11,7 @@ import numpy as np
 
 from finesse.components.node import NodeType, Port
 from finesse.components.modal.variable import VariableWorkspace
-from finesse.exceptions import ComponentNotConnected, FinesseException
+from finesse.exceptions import ComponentNotConnected
 from finesse.parameter import float_parameter
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
@@ -37,16 +37,20 @@ class LocalDegreeOfFreedom:
         Name should be the full-name of the definition for a particular
         element, e.g. `m1.dofs.z` if this is wrong, then unparsing will not work
         correctly
-    DC : Parameter
-        The DC equivlent of the AC signal node of an element
-    AC_IN, AC_OUT : SignalNode
-        These are the signal equivalent of the DC parameter
-    DC_2_AC_scaling : float
+    DC : Parameter, optional
+        The DC equivlent of the AC signal node of an element, setting to `None` means
+        no DC actuation happens.
+    AC_IN : SignalNode
+        The node that is driven for this degree of freedom, cannot be None.
+    DC_2_AC_scaling : float, optional
         Scaling factor relating the DC and AC parameter and nodes. For example, the
         scaling between phi (degrees) and `mirror.mech.z` (meters).
+    AC_OUT : SignalNode, optional
+        The node that is read out to describe this degree of freedom, if `None` there is
+        nothing to readout here.
     """
 
-    def __init__(self, name, DC, AC_IN, DC_2_AC_scaling, AC_OUT=None):
+    def __init__(self, name, DC=None, AC_IN=None, DC_2_AC_scaling=None, AC_OUT=None):
         self.name = name
         self.DC = DC
         self.AC_IN = AC_IN
@@ -56,14 +60,27 @@ class LocalDegreeOfFreedom:
         else:
             self.AC_OUT = AC_OUT
 
-        if self.AC_IN.type != self.AC_OUT.type:
-            raise FinesseException(
-                f"Nodes {self.AC_IN} and {self.AC_OUT} must be of the same type: {self.AC_IN.type}!={self.AC_OUT.type}"
-            )
+        # if self.AC_IN.type != self.AC_OUT.type:
+        #     raise FinesseException(
+        #         f"Nodes {self.AC_IN} and {self.AC_OUT} must be of the same type: {self.AC_IN.type}!={self.AC_OUT.type}"
+        #     )
 
     @property
-    def AC_type(self):
-        return self.AC_IN.type
+    def AC_IN_type(self):
+        if self.AC_IN:
+            return self.AC_IN.type
+        else:
+            return None
+
+    @property
+    def AC_OUT_type(self):
+        if self.AC_OUT:
+            return self.AC_OUT.type
+        else:
+            return None
+
+    def __repr__(self):
+        return f"<'{self.name}' @ {hex(id(self))} ({self.__class__.__name__}) DC={self.DC} AC_IN={self.AC_IN} AC_OUT={self.AC_OUT}>"
 
 
 DOFDefinition = DeprecationHelper(
