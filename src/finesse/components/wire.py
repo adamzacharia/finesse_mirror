@@ -23,6 +23,7 @@ class WireWorkspace(ConnectorWorkspace):
 
 
 @float_parameter("delay", "Delay", validate="_check_delay", units="s")
+@float_parameter("gain", "Gain", units=None)
 @borrows_nodes()
 class Wire(Connector):
     """A wire represents a flow of information between signal nodes. It connects two
@@ -54,9 +55,13 @@ class Wire(Connector):
 
     delay : float, optional
         A delay time for the signal to flow from A to B in seconds
+
+    gain : float, optional
+        An scaling factor that can be used to scale the output relative to the
+        input.
     """
 
-    def __init__(self, name=None, nodeA=None, nodeB=None, delay=0):
+    def __init__(self, name=None, nodeA=None, nodeB=None, delay=0, gain=1):
         given_name = name
         if (nodeA is None) != (nodeB is None):
             warn(
@@ -92,6 +97,8 @@ class Wire(Connector):
 
         super().__init__(name)
         self.delay = delay
+        self.gain = gain
+
         if given_name is None:
             self._namespace = (".wires",)
         else:
@@ -175,7 +182,7 @@ class Wire(Connector):
         ) and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL):
             self._register_node_coupling("WIRE", B, A)
         else:
-            raise FinesseException(f"Cannot connect signal nodes {A!r} to {B!r}")
+            raise FinesseException("Cannot connect signal nodes {} to {}".format(A, B))
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -185,7 +192,8 @@ class Wire(Connector):
                 (sim.model.fsig.f.is_changing or sim.signal.any_frequencies_changing)
                 and self.delay.is_changing
                 and self.delay != 0
-            )
+            ) or self.gain.is_changing
+
             ws = WireWorkspace(self, sim)
             ws.signal.add_fill_function(self.fill, refill)
             return ws
@@ -212,4 +220,4 @@ class Wire(Connector):
         delay = np.exp(-1j * ws.values.delay * ws.sim.model_settings.fsig)
         key = (ws.owner_id, 0, 0, 0)
         if key in ws.sim.signal._submatrices:
-            ws.sim.signal._submatrices[key][:] = delay * ws.scaling
+            ws.sim.signal._submatrices[key][:] = delay * ws.scaling * ws.values.gain
