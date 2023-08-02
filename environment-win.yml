@@ -33,6 +33,7 @@ dependencies:
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
   - more-itertools >= 8.7
+  - blockdiag >= 3.0.0
   # Extra dependencies. Keep these up-to-date with the options.extras_require section in
   # `setup.cfg`.
   - pytest

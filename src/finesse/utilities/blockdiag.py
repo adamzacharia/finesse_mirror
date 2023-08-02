@@ -1,155 +1,81 @@
 import sys
 import io
-import networkx
 import re
 
 from finesse.components.node import NodeType
-from finesse.components import Connector, SignalGenerator, Wire
-
-from functools import reduce
 
 
-def dfs_edges_to_paths(a, b):
-    if b[-1] in ("forward", "nontree"):
-        if b[0] == b[1]:
-            return a
+def get_loops_blockdiag_code(model, f=sys.stdout, remove_mechanical_to_mechanical=True):
+    from finesse.components.node import SignalNode
+    from copy import deepcopy
+    import networkx as nx
 
-        if len(a) == 0:
-            a.append([b[0]])
-        if b[0] != a[-1][-1]:
-            a.append([b[0]])
-
-        a[-1].append(b[1])
-
-    return a
-
-
-def get_loops_network(model):
-    """Reduces a Model network down to an electronic loop network.
-
-    This can be used for drawing diagrams or computing loops if needed.
-    """
-    net = networkx.digraph.DiGraph()
-
-    is_electric = lambda x: all(p.type == NodeType.ELECTRICAL for p in x.ports)
-    in_sig = set()
-    out_optics = set()
-    in_optics = set()
-
-    for el in model.elements.values():
-        if isinstance(el, Connector):
-            conn_elec_ports = tuple(
-                p.type == NodeType.ELECTRICAL for p in el.ports if p.is_connected
-            )
-            if len(conn_elec_ports) > 1 and all(conn_elec_ports):
-                if isinstance(el, SignalGenerator):
-                    if is_electric(el.node.component):
-                        OUT = el.node.port.full_name
-                    else:
-                        OUT = "__in_optics_" + el.node.port.full_name
-                        in_optics.add(OUT)
-
-                    in_sig.add(el.name)
-                    net.add_edge(
-                        el.name,
-                        OUT,
-                        owner=el,
-                        port_A=None,
-                        port_B=el.node.port.full_name,
-                    )
-                elif isinstance(el, Wire):
-                    A_electric = is_electric(el.nodeA.component)
-                    B_electric = is_electric(el.nodeA.component)
-
-                    if A_electric:
-                        IN = el.nodeA.component.name
-                    else:
-                        IN = "__out_optics_" + el.nodeA.port_name
-                        out_optics.add(IN)
-
-                    if B_electric:
-                        OUT = el.nodeB.component.name
-                    else:
-                        OUT = "__in_optics_" + el.nodeB.port_name
-                        in_optics.add(OUT)
-
-                    net.add_edge(
-                        IN,
-                        OUT,
-                        owner=el,
-                        port_A=el.nodeA.port_name,
-                        port_B=el.nodeB.port_name,
-                    )
-                else:
-                    net.add_node(el.name, owner=el)
-
-    # Change where multiple edges are combined into a summing node
-    for n in tuple(net.nodes):
-        in_edges = tuple(net.in_edges(n))
-        if len(in_edges) > 1:
-            nsum = "__sum_" + n
-            net.add_node(nsum)
-            net.add_edge(nsum, n)
-            for edge in in_edges:
-                a, b = edge
-                net.add_edge(a, nsum)
-                net.remove_edge(a, b)
-
-    # optic_couplings = []
-
-    # Could add in optic-optic coupling if needed
-    # for o in set(in_optics):
-    #     for i in set(out_optics):
-    #         optic_couplings.append((o,i))
-    #         net.add_edge(o, i)
-    return net, in_optics, out_optics, in_sig
-
-
-def get_loops_blockdiag_code(kat, f=sys.stdout):
     re1 = re.compile(
         "(?P<sum>__sum_)*(?:__(?P<optics_dir>in|out)_optics_)*(?P<name>.*)"
     )
+    signal_network = model.network.copy()
+    for node in deepcopy(signal_network.nodes):
+        N = model.get(node)
+        if not isinstance(N, SignalNode):
+            signal_network.remove_node(node)
 
-    net, in_optics, out_optics, in_sig = get_loops_network(kat)
-    print("{", file=f)
-    print("default_shape = roundedbox;", file=f)
+    signal_network.remove_nodes_from(list(nx.isolates(signal_network)))
+
+    # remove mechanical to mechanical couplings as there are many
+    # and are complicated to look at anyway
+    if remove_mechanical_to_mechanical:
+        for i, o in deepcopy(signal_network.edges):
+            if (
+                model.get(i).type == NodeType.MECHANICAL
+                and model.get(i).type == NodeType.MECHANICAL
+            ):
+                signal_network.remove_edge(i, o)
+
+    mapping = {}
+    for i, o in deepcopy(signal_network.edges):
+        I = model.get(i)
+        O = model.get(o)
+        if I.component is O.component and I.type == O.type == NodeType.ELECTRICAL:
+            net = signal_network = nx.contracted_nodes(
+                signal_network, i, o, self_loops=False
+            )
+            mapping[i] = I.component.name
+
+    signal_network = nx.relabel_nodes(signal_network, mapping)
+    signal_network.remove_nodes_from(list(nx.isolates(signal_network)))
+    net = signal_network
+
+    print("blockdiag {", file=f)
+    print("default_shape = box;", file=f)
     for n in net.nodes:
         res = re1.match(n).groupdict()
         if res is None:
             raise Exception(f"Unexpected {n}")
         if res["sum"] is not None:
-            print(f"{n} [ shape = circle , label='+', width=20, height=20];", file=f)
+            print(f"{n} [shape = circle , label='+', width=20, height=20];", file=f)
         elif res["optics_dir"] == "out":
-            print(f"{n} [ shape = beginpoint, label = '{res['name']}'];", file=f)
+            print(f"{n} [shape = beginpoint, label = '{res['name']}'];", file=f)
         elif res["optics_dir"] == "in":
-            print(f"{n} [ shape = endpoint, label = '{res['name']}'];", file=f)
+            print(f"{n} [shape = endpoint, label = '{res['name']}'];", file=f)
         else:
-            print(f"{n} [ width = {40} , label = '{res['name']}'];", file=f)
+            print(f"{n} [label = '{res['name']}'];", file=f)
 
-    print(
-        f"""
-    # Inputs into the optics model
-    group {{
-        {" ".join(in_optics)}
-    }}
-    # Outputs into the optics model
-    group {{
-        {" ".join(out_optics)}
-    }}
-    """,
-        file=f,
-    )
-    for o in set(out_optics) | set(in_sig):
-        paths = reduce(
-            dfs_edges_to_paths, networkx.dfs_labeled_edges(net, source=o), []
-        )
-        for p in paths:
-            print(" -> ".join(p) + ";", file=f)
+    for i, o in signal_network.edges():
+        print(f"{i} -> {o};", file=f)
 
     print("}", file=f)
 
 
-def display_blockdiag_output(cell, output_format="png", return_svg=False):
+def display_blockdiag_output(cell, output_format="svg", return_svg=False):
+    """When called in a Jupyter/Ipython environment the block diagram is displayed.
+
+    Parameters
+    ----------
+    output_format : str
+        svg or png
+    return_svg : bool
+        Returns SVG data if requested
+    """
     import tempfile
     import blockdiag.command
     from IPython.core.displaypub import publish_display_data
@@ -160,12 +86,12 @@ def display_blockdiag_output(cell, output_format="png", return_svg=False):
         "svg": "image/svg+xml",
     }
 
-    with tempfile.NamedTemporaryFile(suffix=".diag", delete=True) as f:
+    with tempfile.NamedTemporaryFile(suffix=".diag", delete=False) as f:
         cell += "\n"
         f.write(cell.encode("utf-8"))
         f.flush()
-        with tempfile.NamedTemporaryFile(suffix="." + output_format, delete=True) as p:
-            args = ["-T", output_format, "-o", p.name, f.name]
+        with tempfile.NamedTemporaryFile(suffix="." + output_format, delete=False) as p:
+            args = [f"-T{output_format}", "-o", p.name, f.name]
             command.main(args=args)
             p.seek(0)
             data = p.read()
@@ -179,11 +105,25 @@ def display_blockdiag_output(cell, output_format="png", return_svg=False):
         return data
 
 
-def print_loops_blockdiag(kat):
-    get_loops_blockdiag_code(kat)
+def display_loops_blockdiag(model, remove_mechanical_to_mechanical=True, **kwargs):
+    """Displays a block diagram of a model using the `blockdiag` package. Only signal
+    path (electronic and mechanical) connections are shown.
 
+    Parameters
+    ----------
+    model : :class:`Model`
+        Model to display
+    remove_mechanical_to_mechanical : bool, optional
+        If true, mechanical to mechanical node edges
+    **kwargs
+        options to pass to :function:`get_loops_blockdiag_code`.
 
-def display_loops_blockdiag(kat):
+    Returns
+    -------
+    Nothing if return_svg=False
+    """
     f = io.StringIO()
-    get_loops_blockdiag_code(kat, f)
-    display_blockdiag_output(f.getvalue())
+    get_loops_blockdiag_code(
+        model, f, remove_mechanical_to_mechanical=remove_mechanical_to_mechanical
+    )
+    return display_blockdiag_output(f.getvalue(), **kwargs)

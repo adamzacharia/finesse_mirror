@@ -2719,6 +2719,21 @@ class Model(Freezable):
 
         raise ValueError(f"Unrecognised network type: '{network_type}'.")
 
+    def display_signal_blockdiagram(self, **kwargs):
+        """Displays a block diagram of the signal paths in this model. It will only
+        contain electrical and mechanical connections made. Optical couplings are not
+        shown.
+
+        Parameters
+        ----------
+        remove_mechanical_to_mechanical : bool, optional
+            If true, mechanical to mechanical node edges are removed. On by
+            default as the result block diagram is complicated.
+        """
+        from finesse.utilities.blockdiag import display_loops_blockdiag
+
+        display_loops_blockdiag(self, **kwargs)
+
     def plot_graph(self, network_type="components", layout="spring", **kwargs):
         """Plot the node network.
 
