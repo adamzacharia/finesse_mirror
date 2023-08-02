@@ -203,18 +203,17 @@ class Port(Freezable):
 
         :getter: Returns true if this port is attached to another component (read-only).
         """
-        first = self.nodes[0].connection
-        if first is None:
-            return False
-        else:
-            return all(first is n.connection for n in self.nodes)
+        return any(len(n.connections) > 0 for n in self.nodes)
 
     @property
     def attached_to(self):
-        """Component that the port is attached to.
+        """Components that this port is attached to. Optical ports are only ever
+        connected to :class:`Space` elements. Ports containing signal nodes can have
+        multiple connections and returns a Set.
 
         :getter: Returns the component this port is attached to, or returns None
-                 if no such connected component exists (read-only).
+                 if no such connected component exists. Signal ports return a Set
+                 of components attached (read-only).
         """
         if self.type == NodeType.OPTICAL:
             spaces = [_.space for _ in self.nodes]
@@ -226,7 +225,11 @@ class Port(Freezable):
                     "spaces which should not happen"
                 )
         else:
-            raise NotImplementedError()
+            attached_to = set()
+            for n in self.nodes:
+                for c in n.connections:
+                    attached_to.add(c)
+            return attached_to
 
     @property
     def refractive_index(self):
@@ -475,15 +478,10 @@ class Node:
         #         node in self._model.network.neighbors(self))
 
     @property
-    def connection(self):
-        """A reference to the :class:`.Space` or :class:`.Wire` object attached to this
-        node.
-
-        :getter: Returns a reference to the :class:`.Space` or :class:`.Wire`
-                object attached to the node (read-only).
+    def connections(self):
+        """:getter: Returns a collection of :class:`.Space`, :class:`.Wire`,
+        or :class:`DegreeOfFreedom` objects attached to this node (read-only).
         """
-        # if self.__connection is not None:
-        #    return self.__connection()
 
         try:
             if self.direction == NodeDirection.INPUT:
@@ -491,8 +489,9 @@ class Node:
             elif self.direction == NodeDirection.OUTPUT:
                 edges = self._model.network.out_edges(self.full_name)
             else:
-                raise NotImplementedError(f"{self}, {self.direction}")
+                edges = self._model.network.edges(self.full_name)
 
+            objects = []
             for edge in edges:
                 edge_data = self._model.network.get_edge_data(*edge)
                 owner = edge_data["owner"]()
@@ -504,12 +503,13 @@ class Node:
                         components.DegreeOfFreedom,
                     ),
                 ):
-                    # self.__connection = edge_data["owner"]
-                    return owner
+                    objects.append(owner)
+
+            return objects
         except ComponentNotConnected:
             pass
 
-        return None
+        return tuple()
 
 
 class SignalNode(Node):
