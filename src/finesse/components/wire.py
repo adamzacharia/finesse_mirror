@@ -7,12 +7,10 @@ import numpy as np
 from finesse.exceptions import FinesseException
 
 from .general import Connector, borrows_nodes
-from .node import NodeType, NodeDirection, SignalNode, Port
+from .node import NodeType, SignalNode, Port
 from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
-
-# from ..exceptions import FinesseException
 
 
 LOGGER = logging.getLogger(__name__)
@@ -29,21 +27,8 @@ class Wire(Connector):
     """A wire represents a flow of information between signal nodes. It connects two
     specific signal nodes. Signal nodes have a direction associated with them: input,
     output, or bidirectional. Depending on what direction each node has depends on what
-    the wire will setup when it is connected. The rules for node-to-node connections
-    are:
-
-    - input and output: a connection will be formed from the input to the output
-      node
-    - input to input or output to output: is not allowed.
-    - input to bidirectional: a connection will be made from the input node into
-      the bidirectional node
-    - output to bidirectional: a connection will be made from the bidirectional
-      node into the output node
-    - bidirectional to bidirectional: two connections will be made that lets
-      information flow in both directions between the two nodes.
-
-    When connecting ports the wire will look at the name of each node in the port
-    and connect nodes with the same name
+    the wire will setup when it is connected. When connecting ports the wire will look
+    at the name of each node in the port and connect nodes with the same name.
 
     Parameters
     ----------
@@ -126,14 +111,16 @@ class Wire(Connector):
         return value
 
     def connect(self, A, B):
-        """Connects two signal nodes together. One must be an INPUT and the other and
-        OUTPUT node. Or one or both might be BIDIRECTIONAL.
+        """Connects A to B signal nodes together with a :class:`Wire` element. If A or B
+        are ports then the first node is selected from the port to connect. If A or B
+        have more than one node then you should specify.
+
+        explicitly which one to use - an exception will be raised in this case.
 
         Parameters
         ----------
         A : :class:`.SignalNode` or :class:`.Port`
             First signal node or Electrical port with a single node
-
         B : :class:`.SignalNode` or :class:`.Port`
             Second signal node or Electrical port with a single node
         """
@@ -145,7 +132,7 @@ class Wire(Connector):
         if isinstance(A, Port) and A.type == NodeType.ELECTRICAL:
             if len(A.nodes) != 1:
                 raise FinesseException(
-                    f"{A!r} has more than one port, please specify which to use"
+                    f"{A!r} has more than one node, please specify which to use: {A.nodes}"
                 )
             else:
                 A = A.nodes[0]
@@ -153,7 +140,7 @@ class Wire(Connector):
         if isinstance(B, Port) and B.type == NodeType.ELECTRICAL:
             if len(B.nodes) != 1:
                 raise FinesseException(
-                    f"{B!r} has more than one port, please specify which to use"
+                    f"{B!r} has more than one node, please specify which to use: {B.nodes}"
                 )
             else:
                 B = B.nodes[0]
@@ -170,19 +157,7 @@ class Wire(Connector):
         A = pA._add_node("A", None, self.nodeA)
         pB = self._add_port("pB", self.nodeB.type)
         B = pB._add_node("B", None, self.nodeB)
-
-        if A.direction in (
-            NodeDirection.OUTPUT,
-            NodeDirection.BIDIRECTIONAL,
-        ) and B.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL):
-            self._register_node_coupling("WIRE", A, B)
-        elif B.direction in (
-            NodeDirection.OUTPUT,
-            NodeDirection.BIDIRECTIONAL,
-        ) and A.direction in (NodeDirection.INPUT, NodeDirection.BIDIRECTIONAL):
-            self._register_node_coupling("WIRE", B, A)
-        else:
-            raise FinesseException("Cannot connect signal nodes {} to {}".format(A, B))
+        self._register_node_coupling("WIRE", A, B)
 
     def _get_workspace(self, sim):
         if sim.signal:
