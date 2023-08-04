@@ -625,10 +625,10 @@ def substrate_thermal_expansion_depth(data, z, h):
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
 
     omega_0 = material.alpha * material.E * chi /(np.pi*material.kappa*h)
-    omega_0 *= p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * sinh_gamma_d1 # Eq 3.113
+    omega_0 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * sinh_gamma_d1).sum(1) # Eq 3.113
 
     omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
-    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
+    omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**4) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.117
     u_z = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
     u_z *= (p_n_s/eta_n_s * (1/d2_n_s + (sinh_d1 - cosh_d2) * jv(0, eta_n_s_r_a))).sum(2)
