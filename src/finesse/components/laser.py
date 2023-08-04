@@ -1,11 +1,11 @@
 """Laser-type optical components for producing beams."""
 
 import logging
-import warnings
 import math
 import types
 
 import numpy as np
+from finesse.env import warn
 
 from .general import Connector, FrequencyGenerator, NoiseType, LocalDegreeOfFreedom
 from .node import NodeType, NodeDirection
@@ -230,7 +230,7 @@ class Laser(Connector, FrequencyGenerator):
                 ws.power_coeffs[i] /= np.sqrt(scaling)
 
             if coeffs:
-                warnings.warn(
+                warn(
                     f"The following modes, included in the coeffs of "
                     f"{repr(self.name)}, are not being modelled and will be ignored: "
                     f"{list(coeffs.keys())}"

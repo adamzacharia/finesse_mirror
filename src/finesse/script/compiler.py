@@ -10,7 +10,6 @@ import logging
 from collections import defaultdict, ChainMap
 from io import StringIO
 import re
-import warnings
 from functools import singledispatchmethod
 from networkx import (
     selfloop_edges,
@@ -21,6 +20,7 @@ from networkx import (
 )
 import numpy as np
 from ..warnings import KeywordUsedWarning
+
 from .. import Model
 from ..env import warn
 from ..symbols import Resolving
@@ -608,7 +608,7 @@ class KatCompiler:
         target = data["token"].value
 
         if target.startswith("&"):
-            warnings.warn(
+            warn(
                 "Parameter references should no longer start with '&'; support for "
                 "this syntax will be removed in a future release.",
                 FutureWarning,

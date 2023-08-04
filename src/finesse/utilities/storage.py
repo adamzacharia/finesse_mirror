@@ -3,10 +3,9 @@
 Currently just uses pickles until HDF is working.
 """
 
-from ast import Import
 import numpy as np
 import pickle
-import warnings
+from finesse.env import warn
 import json
 from collections import defaultdict
 import importlib
@@ -110,7 +109,7 @@ def to_generic_hdf(obj, grp):
     dataset.
     """
     if not hasattr(obj, "__dict__"):
-        warnings.warn(f"Nothing to write for {repr(obj)}")
+        warn(f"Nothing to write for {repr(obj)}")
         return
 
     for key, value in obj.__dict__.items():
@@ -145,7 +144,6 @@ def dump_solution_hdf(sol, filename):
     for _ in sol.get_all_children():
         data[_.get_path()].append(_)
     with h5py.File(filename, "w") as f:
-
         # Every solution object has its own group
         for path, sols in data.items():
             grp = f.create_group(path)
@@ -212,7 +210,7 @@ def load_solution_hdf(filename):
         groups = list(filter(lambda x: type(x[1]) == h5py.Group, f.items()))
         datasets = list(filter(lambda x: type(x[1]) == h5py.Dataset, f.items()))
         if len(datasets):
-            warnings.warn("Found datasets in root which wasn't expected")
+            warn("Found datasets in root which wasn't expected")
         if len(groups) != 1:
             raise Exception("Unexpected number of groups in root")
         return _load_group(groups[0][1], None)

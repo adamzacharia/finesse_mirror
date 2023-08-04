@@ -5,8 +5,7 @@ from pathlib import Path
 import pytest
 from faker import Faker
 import locale
-import warnings
-
+from finesse.env import warn
 
 # Add the test root directory to the path so test scripts can import the testutil
 # package directly.
@@ -90,7 +89,7 @@ def pytest_runtest_teardown(item, nextitem):
     curr_locale = locale.getlocale(locale.LC_NUMERIC)
 
     if curr_locale != pytest.expected_locale:
-        warnings.warn(
+        warn(
             f"locale unexpectedly changed from {pytest.expected_locale} to {curr_locale}",
             RuntimeWarning,
         )

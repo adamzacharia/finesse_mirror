@@ -3,8 +3,8 @@
 import logging
 
 import numpy as np
-import warnings
 
+from finesse.env import warn
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
 from finesse.parameter import float_parameter
@@ -112,7 +112,7 @@ class FieldDetector(Detector):
 
     def _get_workspace(self, sim):
         if not sim.is_modal:
-            warnings.warn(
+            warn(
                 f"FieldDetector {self} needs higher order modes to be enabled.",
                 FinesseWarning,
             )

@@ -20,10 +20,10 @@ import inspect
 from textwrap import indent as _indent, wrap
 from pathlib import Path
 from importlib import import_module
-import warnings
 from numpydoc.docscrape import FunctionDoc, ClassDoc
 import finesse
-
+from finesse.env import warn
+import warnings
 
 indent = lambda text: _indent("\n".join(wrap(str(text))) + "\n", prefix=" " * 4)
 
@@ -70,7 +70,7 @@ def check_module(path):
         elif inspect.isfunction(obj):
             functions.append(obj)
         else:
-            warnings.warn(f"don't know how to handle member {repr(obj)}")
+            warn(f"don't know how to handle member {repr(obj)}")
             continue
 
     for class_ in classes:
