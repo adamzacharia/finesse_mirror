@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import finesse.thermal.hello_vinet as hv
 from finesse.thermal.hello_vinet import (
     zeros_of_xjn_1_chi_jn,
     thermal_lenses_HG00,
@@ -114,3 +115,25 @@ def test_numerical_p_n_s_fit():
     I = E * E
     fit = get_p_n_s_numerical(I, a, 20, FusedSilica)
     assert abs(I - eval_p_n_s_numerical(fit)).max() < 1
+
+
+def test_substrate_deformation_vs_surface():
+    def subtract_min(arr):
+        return arr - arr.min()
+
+    w = 53e-3  # beam radius in metres
+    a = 170e-3  # radius of optic
+    h = 0.2  # thickness of itm
+
+    r = np.linspace(-a, a, 100)  # radial points along optic
+    z = np.linspace(-h / 2, +h / 2, 1000)  # depth points along optic
+    # @@@ using the full 2d substrate_thermal_expansion_depth_HG00 function @@@
+    # 2d array of displacements of the optic due to CP AR1 coating heating
+    Uz_method2 = hv.surface_deformation_coating_heating_HG00(
+        r, a, h, w, FusedSilica
+    ) * (FusedSilica.nr - 1)
+    Uz_2d_method1 = hv.substrate_thermal_expansion_depth_HG00(
+        r, z, a, h, w, FusedSilica, s_max=20
+    ) * (FusedSilica.nr - 1)
+
+    assert np.allclose(subtract_min(Uz_method2), subtract_min(Uz_2d_method1[0, :]))
