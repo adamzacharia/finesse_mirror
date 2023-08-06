@@ -17,6 +17,7 @@ from .env import warn
 from .warnings import  ModelParameterSettingWarning
 from .symbols import PYFUNCTION_MAP, Symbol, Resolving
 from .utilities import is_iterable
+from .exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -366,14 +367,14 @@ cdef class Parameter:
     @is_tunable.setter
     def is_tunable(self, bint value):
         if not self.changeable_during_simulation:
-            raise Exception(f"The property {self.full_name} cannot be changed during a simulation")
+            raise FinesseException(f"The parameter {self.full_name} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
-            raise Exception(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned explicitly.")
+            raise FinesseException(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned directly.")
         if self.state == ParameterState.Symbolic:
-            raise Exception(
-                f"Tunable state of {repr(self)} cannot be set to True when its value is symbolic."
+            raise FinesseException(
+                f"{repr(self)} depends on a symbolic value so it cannot be directly changed. Instead try changing one of its dependencies: {self.value.parameters()}"
             )
 
         self.__is_tunable = value
