@@ -734,6 +734,9 @@ class Symbol(abc.ABC):
     def __repr__(self):
         return f"❮Symbolic='{display(self)}' @ {hex(id(self))}❯"
 
+    def __bool__(self):
+        return bool(self.eval())
+
     @property
     def is_changing(self):
         """Returns True if one of the arguements of this symbolic object is varying

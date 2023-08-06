@@ -663,6 +663,9 @@ cdef class Parameter:
             return A.value < B
         return A < B.value
 
+    def __bool__(self):
+        return bool(self.value)
+
 
 cdef class GeometricParameter(Parameter):
     """Specialised parameter class for variables which are dependencies
