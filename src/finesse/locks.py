@@ -2,6 +2,7 @@
 
 import logging
 
+from finesse.parameter import ParameterRef
 from finesse.element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
@@ -65,7 +66,10 @@ class Lock(ModelElement):
     @property
     def feedback(self):
         """A handle to the parameter which the feedback signal is applied to."""
-        return self.__feedback
+        if isinstance(self.__feedback, ParameterRef):
+            return self.__feedback.parameter
+        else:
+            return self.__feedback
 
     @feedback.setter
     def feedback(self, value):
