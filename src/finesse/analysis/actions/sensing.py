@@ -8,11 +8,30 @@ from ...simulations import CarrierSignalMatrixSimulation
 from ...parameter import deref
 from ...utilities.tables import NumberTable
 from . import elements_to_name
+from finesse.components import DegreeOfFreedom
+from finesse.components.readout import _Readout, ReadoutDetectorOutput, ReadoutRF
+from finesse.utilities.misc import deprecation_warning
+from finesse.exceptions import FinesseException
+from finesse.parameter import Parameter, ParameterRef
 
 import numpy as np
 import logging
 
 LOGGER = logging.getLogger(__name__)
+
+
+def get_readout_workspace(readouts, output, readout_workspaces):
+    """Return the readout workspaces for a particular readout's quadrature outputs.
+    Parameters
+    ----------
+    readouts : iterable
+        :class:`ReadoutRF` elements
+    output : str
+        Quadrature output to try and select, 'I', 'Q', 'DC'
+    readout_workspaces : dict
+        Workspaces of the readouts in the simulation
+    """
+    return tuple(readout_workspaces[rd.name + "_" + output] for rd in readouts)
 
 
 class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
@@ -21,94 +40,173 @@ class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
 
 class OptimiseRFReadoutPhaseDC(Action):
     """This optimises the demodulation phase of ReadoutRF elements relative to some
-    DegreeOfFreedom. This optimises the phases so that the ReadoutRF in-phase signal
-    will optimally sense the provided DegreeOfFreedom.
-
-    The phases are optimised by calculating the DC response of the readouts.
-
-    This Action changes the state of the model.
+    DegreeOfFreedom or driven Parameter in the model. The phases are optimised by
+    calculating the DC response of the readouts. This Action changes the state of the
+    model by varying the readout demodulation phases. If no arguments are given it will
+    try to automatically optimise any lock element in the model that is using an RF
+    readout with respect to the lock feedback parameter.
 
     Parameters
     ----------
     args
-        Pairs of DegreesOfFreedom and ReadoutRF elements, or pairs of their names.
+        Pairs of DegreesOfFreedom or Parameter and ReadoutRF elements, or pairs
+        of their names. If none are provided OptimiseRFReadoutPhaseDC will
+        automatically search for :class:`Lock` elements which have :class:`ReadoutRF`
+        error signal and optimise them.
     d_dof : float, optional
-        The small offset applied to the DOFs to compute the gradients of the error
-        signals.
+        A small offset applied to the DOFs to compute the gradients of the error
+        signals
 
     Examples
     --------
-    Here we optimise REFL9 I and AS45 I to sense CARM and DARM optimially:
-    >>> sol = OptimiseRFReadoutPhaseDC("CARM", "REFL9", "DARM", "AS45").run(aligo)
+    Take a typicaly Pound-Drever-Hall lock of a cavity. Here is some KatScript
+    to setup such a model:
+    >>> import finesse
+    >>> from finesse.analysis.actions import OptimiseRFReadoutPhaseDC
+    >>>
+    >>> model = finesse.Model()
+    >>> model.parse('''
+    >>> l l1
+    >>> mod mod1 10M 0.1 mod_type=pm
+    >>> readout_rf PD f=mod1.f phase=33 output_detectors=True optical_node=m1.p1.o
+    >>> m m1 R=0.99 T=0.01
+    >>> m m2 R=1 T=0
+    >>> link(l1, mod1, m1, 1, m2)
+    >>> lock cav_lock PD_I m2.phi 0.01 1e-3
+    >>> ''')
+
+    We have defined a `lock` above using the I quadrature RF demodulation and
+    feeding back to the `m2` mirror position. We can optimise this demodulation
+    phase by running. Here we manually provied which drives and readouts to use:
+    >>> sol = model.run(OptimiseRFReadoutPhaseDC("m2.phi", 'PD_I'))
+    >>> print(sol.phases)
+    {'PD': 181.3535303754581}
+    >>> print(model.PD.phase)
+    181.3535303754581
+
+    Alternatively, `PD_Q` could also be optimised for above. You can also just
+    optimise all locks that are using RF readouts by providing no arguments:
+    >>> sol = model.run(OptimiseRFReadoutPhaseDC())
+    >>> print(sol.phases)
+    {'PD': 181.3535303754581}
+
+    To tell what was optimised, see the `sol.phases` dictionary.
     """
 
     def __init__(self, *args, d_dof=1e-9, name="optimise_demod_phases_dc"):
         super().__init__(name)
         self.args = args
-        self.dofs = elements_to_name(args[::2])
-        self.readouts = elements_to_name(args[1::2])
         self.d_dof = d_dof
 
-        if len(self.dofs) != len(self.readouts):
-            raise ValueError(
-                "Pairs of Degrees of freedoms and readouts must be provided"
-            )
-
     def _do(self, state):
-        Idws = tuple(
-            next(
-                filter(
-                    lambda x: x.oinfo.name == rd + "_I", state.sim.readout_workspaces
-                ),
-                None,
-            )
-            for rd in self.readouts
-        )
-        Qdws = tuple(
-            next(
-                filter(
-                    lambda x: x.oinfo.name == rd + "_Q", state.sim.readout_workspaces
-                ),
-                None,
-            )
-            for rd in self.readouts
-        )
-        dcs = tuple(state.model.get(f"{dof}.DC") for dof in self.dofs)
+        readout_outputs = [
+            state.sim.model.elements[name] for name in self.readout_output_names
+        ]
+        readouts = [state.sim.model.elements[name] for name in self.readout_names]
+        drives = []
 
-        N = len(self.dofs)
+        Idws = get_readout_workspace(readouts, "I", state.sim.workspace_name_map)
+        Qdws = get_readout_workspace(readouts, "Q", state.sim.workspace_name_map)
+        drives = tuple(state.model.get(drive) for drive in self.drive_names)
+
+        assert len(drives) == len(readouts) == len(readout_outputs)
+
+        N = len(drives)
         sol = OptimiseRFReadoutPhaseDCSolution(self.name)
         sol.Ivals = np.zeros((N, 2), dtype=complex)
         sol.Qvals = np.zeros((N, 2), dtype=complex)
+
         # Here we compute the gradient of the error signals
         # with respect to some DOF change
         for i in range(N):
-            dcs[i].value -= self.d_dof
+            drives[i].value -= self.d_dof
             state.sim.run_carrier()
             sol.Ivals[i, 0] = Idws[i].get_output()
             sol.Qvals[i, 0] = Qdws[i].get_output()
-            dcs[i].value += 2 * self.d_dof
+            drives[i].value += 2 * self.d_dof
             state.sim.run_carrier()
             sol.Ivals[i, 1] = Idws[i].get_output()
             sol.Qvals[i, 1] = Qdws[i].get_output()
             # reset value
-            dcs[i].value -= self.d_dof
+            drives[i].value -= self.d_dof
+
         # Compute the gradients in both I and Q
-        sol.Igradients = (sol.Ivals[:, 1] - sol.Ivals[:, 0]) / 2e-6
-        sol.Qgradients = (sol.Qvals[:, 1] - sol.Qvals[:, 0]) / 2e-6
+        sol.I_gradients = (sol.Ivals[:, 1] - sol.Ivals[:, 0]) / 2e-6
+        sol.Q_gradients = (sol.Qvals[:, 1] - sol.Qvals[:, 0]) / 2e-6
+
         # We can use the complex angle to compute how much to change the
         # demod phase by to optimise it
-        sol.add_degrees = np.angle(sol.Igradients + 1j * sol.Qgradients, deg=True)
+        sol.add_degrees = np.angle(sol.I_gradients + 1j * sol.Q_gradients, deg=True)
         sol.phases = {}
+        sol.previous_phases = {}
+
         for i in range(N):
-            param = state.model.get(f"{self.readouts[i]}.phase")
-            param.value += sol.add_degrees[i]
-            sol.phases[self.readouts[i]] = float(param.value)
+            param = readouts[i].phase
+            sol.previous_phases[self.readout_names[i]] = float(param.value)
+            if self.readout_output_names[i].endswith("_Q"):
+                param.value += sol.add_degrees[i] + 90
+            else:
+                param.value += sol.add_degrees[i]
+            sol.phases[self.readout_names[i]] = float(param.value)
 
         return sol
 
     def _requests(self, model, memo, first=True):
-        memo["changing_parameters"].extend((f"{_}.DC" for _ in self.dofs))
-        memo["changing_parameters"].extend((f"{_}.phase" for _ in self.readouts))
+        if len(self.args) == 0:
+            rf_locks = tuple(
+                lock
+                for lock in model.locks
+                if isinstance(lock.error_signal, ReadoutDetectorOutput)
+                and isinstance(lock.error_signal.readout, ReadoutRF)
+            )
+            self.drive_names = list(lock.feedback.full_name for lock in rf_locks)
+            self.readout_output_names = list(
+                lock.error_signal.name for lock in rf_locks
+            )
+        else:
+            self.drive_names = list(elements_to_name(self.args[::2]))
+            self.readout_output_names = list(elements_to_name(self.args[1::2]))
+
+        self.readout_names = []
+
+        for i, name in enumerate(self.drive_names):
+            obj = model.get(name)
+            if isinstance(obj, DegreeOfFreedom):
+                self.drive_names[i] = obj.DC.full_name
+            elif isinstance(obj, Parameter):
+                self.drive_names[i] = obj.full_name
+            elif isinstance(obj, ParameterRef):
+                self.drive_names[i] = obj.parameter.full_name
+            else:
+                raise FinesseException(
+                    f"OptimiseRFReadoutPhaseDC: cannot drive {repr(obj)}"
+                )
+
+        for i, name in enumerate(self.readout_output_names):
+            obj = model.get(name)
+            if isinstance(obj, ReadoutDetectorOutput):
+                self.readout_names.append(obj.readout.name)
+            elif isinstance(obj, _Readout):
+                # first output defined, usually I
+                default = list(model.PD.outputs.__dict__.values())[0]
+                deprecation_warning(
+                    f"OptimiseRFReadoutPhaseDC should now be given a ReadoutDetectorOutput not ReadoutRF '{obj}'. Defaulting to output '{default}'",
+                    "3.0",
+                )
+                self.readout_output_names[i] = default
+                self.readout_names.append(obj.name)
+            else:
+                raise FinesseException(
+                    f"OptimiseRFReadoutPhaseDC: {repr(obj)} should be a ReadoutRF or a ReadoutDetectorOutput"
+                )
+
+        if len(self.drive_names) != len(self.readout_output_names):
+            raise FinesseException(
+                "OptimiseRFReadoutPhaseDC: matching pairs of drives and readouts should be provided"
+            )
+
+        memo["changing_parameters"].extend(_ for _ in self.drive_names)
+        memo["changing_parameters"].extend(_ + ".phase" for _ in self.readout_names)
         return memo
 
 
