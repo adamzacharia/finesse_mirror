@@ -9,7 +9,7 @@ from ...parameter import deref
 from ...utilities.tables import NumberTable
 from . import elements_to_name
 from finesse.components import DegreeOfFreedom
-from finesse.components.readout import _Readout, ReadoutDetectorOutput, ReadoutRF
+from finesse.components.readout import ReadoutDetectorOutput, ReadoutRF
 from finesse.utilities.misc import deprecation_warning
 from finesse.exceptions import FinesseException
 from finesse.parameter import Parameter, ParameterRef
@@ -186,9 +186,9 @@ class OptimiseRFReadoutPhaseDC(Action):
             obj = model.get(name)
             if isinstance(obj, ReadoutDetectorOutput):
                 self.readout_names.append(obj.readout.name)
-            elif isinstance(obj, _Readout):
+            elif isinstance(obj, ReadoutRF):
                 # first output defined, usually I
-                default = list(model.PD.outputs.__dict__.values())[0]
+                default = list(obj.outputs.__dict__.values())[0]
                 deprecation_warning(
                     f"OptimiseRFReadoutPhaseDC should now be given a ReadoutDetectorOutput not ReadoutRF '{obj}'. Defaulting to output '{default}'",
                     "3.0",
