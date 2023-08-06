@@ -42,6 +42,9 @@ class RunLocksSolution(BaseSolution):
     feedback_names : tuple[str]
         Names of feedback for each lock, shape [num_locks]
 
+    feedback_names : tuple[str]
+        Names of error signals for each lock, shape [num_locks]
+
     final : arrary_like
         Final control signals, shape [num_locks]
 
@@ -56,6 +59,7 @@ class RunLocksSolution(BaseSolution):
         self.control_signals = None
         self.lock_names = ()
         self.feedback_names = ()
+        self.error_signal_names = ()
         self.final = None
         self.max_iterations = 0
         self.num_locks = 0
@@ -75,7 +79,9 @@ class RunLocksSolution(BaseSolution):
         if ax is not None:
             plt.sca(ax)
         plt.semilogy(abs(self.error_signals.T[: self.iters, :]))
-        plt.legend(self.lock_names)
+        plt.legend(
+            tuple(f"{a}:{b}" for a, b in zip(self.lock_names, self.error_signal_names))
+        )
         plt.xlabel("steps")
         plt.ylabel("Error signal [arb]")
 
@@ -97,9 +103,11 @@ class RunLocksSolution(BaseSolution):
         if ax is not None:
             plt.sca(ax)
         plt.semilogy(abs(self.control_signals.T[: self.iters, :]))
-        plt.legend(self.lock_names)
+        plt.legend(
+            tuple(f"{a}:{b}" for a, b in zip(self.lock_names, self.feedback_names))
+        )
         plt.xlabel("steps")
-        plt.ylabel("Error signal [arb]")
+        plt.ylabel("Control signal [arb]")
 
 
 class RunLocks(Action):
@@ -292,6 +300,7 @@ class RunLocks(Action):
         sol.control_signals = np.zeros((len(locks), self.max_iterations + 1))
         sol.lock_names = tuple(lock.name for lock in locks)
         sol.feedback_names = tuple(deref(lock.feedback).full_name for lock in locks)
+        sol.error_signal_names = tuple(deref(lock.error_signal).name for lock in locks)
 
         # set up the progress bar using all enabled locks
         self.init_pbar(locks)
