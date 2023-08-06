@@ -195,5 +195,6 @@ class For(Action):
         return first
 
     def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].append(self.param)
         for action in self.actions:
             action._requests(model, memo, False)
