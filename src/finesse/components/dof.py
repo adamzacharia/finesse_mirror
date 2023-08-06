@@ -8,7 +8,7 @@ import numpy as np
 from finesse.parameter import float_parameter
 from more_itertools import roundrobin
 from finesse.symbols import Symbol
-from finesse.parameter import Parameter
+from finesse.parameter import Parameter, ParameterRef
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -42,9 +42,12 @@ class DegreeOfFreedom(Connector):
 
         add_AC = False
         for i, node in enumerate(self.drives):
+            if isinstance(node, ParameterRef):
+                node = node.parameter  # get actual parameter
+
             if not isinstance(node, (LocalDegreeOfFreedom, Parameter)):
                 raise Exception(
-                    f"Degree of freedom ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__} or a component Parameter"
+                    f"Input ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__} or a component Parameter not a {type(node)}"
                 )
             elif isinstance(node, Parameter):
                 self.__drives[i] = LocalDegreeOfFreedom(
