@@ -2,12 +2,16 @@
 
 import logging
 
-from finesse.parameter import ParameterRef
+from finesse.parameter import ParameterRef, bool_parameter, float_parameter
 from finesse.element import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
 
+@float_parameter("gain", "Gain of the lock")
+@float_parameter("accuracy", "Accuracy to reach for the lock")
+@float_parameter("offset", "Offset applied to the input of the error signal")
+@bool_parameter("disabled", "Whether the lock is disabled or not")
 class Lock(ModelElement):
     """A simple lock which computes and applies the feedback to a given parameter using
     an error signal.
@@ -45,8 +49,8 @@ class Lock(ModelElement):
 
         self.__errsig = error_signal
         self.__feedback = feedback
-        self.__gain = gain
-        self.__accuracy = accuracy
+        self.gain = gain
+        self.accuracy = accuracy
         self.offset = offset
         self.disabled = disabled
 
@@ -74,19 +78,3 @@ class Lock(ModelElement):
     @feedback.setter
     def feedback(self, value):
         self.__feedback = value
-
-    @property
-    def gain(self):
-        return self.__gain
-
-    @gain.setter
-    def gain(self, value):
-        self.__gain = float(value)
-
-    @property
-    def accuracy(self):
-        return self.__accuracy
-
-    @accuracy.setter
-    def accuracy(self, value):
-        self.__accuracy = float(value)
