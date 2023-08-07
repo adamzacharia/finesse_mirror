@@ -38,10 +38,7 @@ from .util import KatState
     is_flag=True,
     default=False,
     show_default=True,
-    help=(
-        "Don't append `*` to search queries."
-
-    ),
+    help=("Don't append `*` to search queries."),
 )
 @click.option(
     "--no-suggestions",
@@ -49,10 +46,7 @@ from .util import KatState
     is_flag=True,
     default=True,
     show_default=True,
-    help=(
-        "Don't show suggestions."
-
-    ),
+    help=("Don't show suggestions."),
 )
 @click.option(
     "-v",
@@ -63,10 +57,19 @@ from .util import KatState
     help="Show extended documentation for each directive.",
 )
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, suggestions, verbose):
+def syntax(
+    ctx,
+    query,
+    elements,
+    commands,
+    analyses,
+    keyword_arguments,
+    exact,
+    suggestions,
+    verbose,
+):
     """Query the KatScript syntax documentation for `query`.
 
-    \b
     Supports simple wildcard characters:
       - ``*`` matches 0 or more characters
       - ``?`` matches any single character
@@ -77,17 +80,17 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, s
     and everything after to be a parameter.
 
     A ``*`` is added to the end of each query term, pass `--exact` to prevent this.
-    
+
     If no match is found some suggestions will be shown. Pass `--no-suggestions` to
     disable suggestions.
-    
+
     If `directive` is an empty string all syntax documentation will be shown.
 
     For more detailed help try `kat3 help`.
     """
     from ..script import syntax
 
-    state = ctx.ensure_object(KatState)
+    ctx.ensure_object(KatState)
 
     # give all
     if len(query) == 0:
@@ -95,7 +98,15 @@ def syntax(ctx, query, elements, commands, analyses, keyword_arguments, exact, s
 
     for q in query:
         syntax(
-            q, None, verbose, elements, commands, analyses, keyword_arguments, exact, suggestions
+            q,
+            None,
+            verbose,
+            elements,
+            commands,
+            analyses,
+            keyword_arguments,
+            exact,
+            suggestions,
         )
 
 
@@ -109,7 +120,7 @@ def help(ctx, query):
     """
     from ..script import help_
 
-    state = ctx.ensure_object(KatState)
+    ctx.ensure_object(KatState)
 
     # give all
     if len(query) == 0:
@@ -117,6 +128,7 @@ def help(ctx, query):
 
     for q in query:
         help_(q, None)
+
 
 if __name__ == "__main__":
     syntax()

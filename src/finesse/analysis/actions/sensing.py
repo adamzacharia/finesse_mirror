@@ -22,6 +22,7 @@ LOGGER = logging.getLogger(__name__)
 
 def get_readout_workspace(readouts, output, readout_workspaces):
     """Return the readout workspaces for a particular readout's quadrature outputs.
+
     Parameters
     ----------
     readouts : iterable
