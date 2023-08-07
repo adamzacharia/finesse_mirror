@@ -77,7 +77,13 @@ def display_blockdiag_output(cell, output_format="svg", return_svg=False):
         Returns SVG data if requested
     """
     import tempfile
-    import blockdiag.command
+
+    try:
+        import blockdiag.command
+    except ImportError:
+        raise ImportError(
+            "blockdiag is not installed. Please install it via pip or conda."
+        )
     from IPython.core.displaypub import publish_display_data
 
     command = blockdiag.command
