@@ -535,6 +535,11 @@ docs/html:
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Unknown why but python3 kernel doesn't seemed to be installed after some
+    # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
+    # `Unable to find kernel (exception: No such kernel named python3)`
+    - pip install ipykernel
+    - ipython kernel install --name=python3 --user
   script:
     - cd docs
     # Build HTML docs in single process mode. Can go back to "make html" when the
@@ -567,6 +572,11 @@ docs/pdf:
     - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*manylinux*.whl
+    # Unknown why but python3 kernel doesn't seemed to be installed after some
+    # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
+    # `Unable to find kernel (exception: No such kernel named python3)`
+    - pip install ipykernel
+    - ipython kernel install --name=python3 --user
   script:
     - cd docs
     - make latexpdf
