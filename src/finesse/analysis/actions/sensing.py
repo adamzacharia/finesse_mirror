@@ -93,7 +93,7 @@ class OptimiseRFReadoutPhaseDC(Action):
     To tell what was optimised, see the `sol.phases` dictionary.
     """
 
-    def __init__(self, *args, d_dof=1e-9, name="optimise_demod_phases_dc"):
+    def __init__(self, *args, d_dof=1e-10, name="optimise_demod_phases_dc"):
         super().__init__(name)
         self.args = args
         self.d_dof = d_dof
