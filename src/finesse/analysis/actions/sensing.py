@@ -151,7 +151,7 @@ class OptimiseRFReadoutPhaseDC(Action):
 
         return sol
 
-    def _requests(self, model, memo, first=True):
+    def _setup(self, model):
         if len(self.args) == 0:
             rf_locks = tuple(
                 lock
@@ -205,6 +205,8 @@ class OptimiseRFReadoutPhaseDC(Action):
                 "OptimiseRFReadoutPhaseDC: matching pairs of drives and readouts should be provided"
             )
 
+    def _requests(self, model, memo, first=True):
+        self._setup(model)
         memo["changing_parameters"].extend(_ for _ in self.drive_names)
         memo["changing_parameters"].extend(_ + ".phase" for _ in self.readout_names)
         return memo
