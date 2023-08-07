@@ -21,7 +21,7 @@ def lock_model(model):
             {},
             False,
             False,
-            "lock lock1 pdh1_I m1.Rcx 1 1e-09",
+            "lock lock1 pdh1_I m1.Rcx 1.0 1e-09",
         ),
         (
             "lock1",
@@ -29,7 +29,7 @@ def lock_model(model):
             {},
             False,
             True,
-            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1 accuracy=1e-09",
+            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1.0 accuracy=1e-09",
         ),
         (
             "lock1",
@@ -37,7 +37,7 @@ def lock_model(model):
             {},
             True,
             False,
-            "lock lock1 pdh1_I m1.Rcx 1 1e-09 disabled=false offset=0",
+            "lock lock1 pdh1_I m1.Rcx 1.0 1e-09 disabled=false offset=0.0",
         ),
         (
             "lock1",
@@ -45,7 +45,7 @@ def lock_model(model):
             {},
             True,
             True,
-            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1 accuracy=1e-09 disabled=false offset=0",
+            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1.0 accuracy=1e-09 disabled=false offset=0.0",
         ),
         # Optional argument as keyword.
         (
@@ -61,7 +61,7 @@ def lock_model(model):
             },
             False,
             False,
-            "lock lock1 pdh1_I m1.Rcx 1 1e-09",
+            "lock lock1 pdh1_I m1.Rcx 1.0 1e-09",
         ),
         (
             "lock1",
@@ -76,7 +76,7 @@ def lock_model(model):
             },
             False,
             True,
-            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1 accuracy=1e-09",
+            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1.0 accuracy=1e-09",
         ),
         (
             "lock1",
@@ -91,7 +91,7 @@ def lock_model(model):
             },
             True,
             False,
-            "lock lock1 pdh1_I m1.Rcx 1 1e-09 disabled=false offset=0",
+            "lock lock1 pdh1_I m1.Rcx 1.0 1e-09 disabled=false offset=0.0",
         ),
         (
             "lock1",
@@ -106,7 +106,7 @@ def lock_model(model):
             },
             True,
             True,
-            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1 accuracy=1e-09 disabled=false offset=0",
+            "lock lock1 error_signal=pdh1_I feedback=m1.Rcx gain=1.0 accuracy=1e-09 disabled=false offset=0.0",
         ),
     ),
 )
