@@ -142,6 +142,12 @@ build/manylinux/x86_64/py310:
   variables:
     PYBIN: /opt/python/cp310-cp310/bin
 
+build/manylinux/x86_64/py311:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp311-cp311/bin
+
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
 build/conda-linux/x86_64/py310:
@@ -275,6 +281,26 @@ build/conda-osx/arm64/py310:
   variables:
     PYBIN: "3.10"
 
+build/conda-osx/x86_64/py311:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_x86_64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.11"
+
+build/conda-osx/arm64/py311:
+  <<: *template-build-osx
+  needs: []
+  tags:
+    - macos_arm64
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  variables:
+    PYBIN: "3.11"
+
 ##############
 # Test stage #
 ##############
@@ -305,6 +331,12 @@ test/linux-debian/x86_64/py310:
   image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
   <<: *template-test-linux-debian
 
+test/linux-debian/x86_64/py311:
+  needs:
+    - build/manylinux/x86_64/py311
+  image: python:3.11
+  <<: *template-test-linux-debian
+
 # Test on OSX on x86_64.
 test/conda-osx/x86_64/py38:
   stage: test
@@ -333,6 +365,33 @@ test/conda-osx/x86_64/py38:
     - mamba list --name finesse_test
     - pytest tests
 
+test/conda-osx/x86_64/py311:
+  stage: test
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  needs:
+    - build/conda-osx/x86_64/py311
+  extends:
+    - .conda:base
+  tags:
+    - macos_x86_64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.11
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*macosx*.whl
+  script:
+    # Temporary - debugging
+    - mamba list --name finesse_test
+    - pytest tests
+
 # Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py38:
   stage: test
@@ -352,6 +411,34 @@ test/conda-osx/arm64/py38:
     - mamba env create -n finesse_test
     - conda activate finesse_test
     - mamba install python=3.8
+    - python --version
+    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - pip install -r requirements-test.txt
+    - pip install wheelhouse/finesse-*macosx*.whl
+  script:
+    # Temporary - debugging
+    - mamba list --name finesse_test
+    - pytest tests
+
+# Test on OSX on ARM64 (M1).
+test/conda-osx/arm64/py311:
+  stage: test
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  needs:
+    - build/conda-osx/arm64/py311
+  extends:
+    - .conda:base
+  tags:
+    - macos_arm64
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
+    # only has conda-forge channel).
+    - mamba env create -n finesse_test
+    - conda activate finesse_test
+    - mamba install python=3.11
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
@@ -441,8 +528,8 @@ docs/html:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
-    - build/manylinux/x86_64/py38
-  image: python:3.8
+    - build/manylinux/x86_64/py311
+  image: python:3.11
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
@@ -521,18 +608,24 @@ pypi:
     build/manylinux/x86_64/py38,
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
+    build/manylinux/x86_64/py311,
     build/conda-osx/x86_64/py38,
     build/conda-osx/x86_64/py39,
     build/conda-osx/x86_64/py310,
+    build/conda-osx/x86_64/py311,
     build/conda-osx/arm64/py38,
     build/conda-osx/arm64/py39,
     build/conda-osx/arm64/py310,
+    build/conda-osx/arm64/py311,
     test/finesse-ligo,
     test/finesse-virgo,
     test/conda-osx/x86_64/py38,
+    test/conda-osx/x86_64/py311,
     test/conda-osx/arm64/py38,
+    test/conda-osx/arm64/py311,
     test/linux-debian/x86_64/py38,
     test/linux-debian/x86_64/py310,
+    test/linux-debian/x86_64/py311,
   ]
   script:
   # Suggest we don't push sdist here as people just get confusing error messages
