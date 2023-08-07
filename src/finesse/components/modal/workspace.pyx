@@ -245,15 +245,15 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_settings.k0, map_phase_factor)
             conn.map_fliplr = map_fliplr
 
-        if beta_x:
+        if beta_x is not None:
             conn.beta_x = &beta_x.__cvalue
-            conn.beta_x_is_changing = beta_x.is_changing if beta_x else False
+            conn.beta_x_is_changing = beta_x.is_changing if beta_x is not None else False
             conn.beta_x_factor = beta_x_factor
-        if beta_y:
+        if beta_y is not None:
             conn.beta_y = &beta_y.__cvalue
-            conn.beta_y_is_changing = beta_y.is_changing if beta_y else False
+            conn.beta_y_is_changing = beta_y.is_changing if beta_y is not None else False
             conn.beta_y_factor = beta_y_factor
-        if alpha:
+        if alpha is not None:
             conn.alpha = &alpha.__cvalue
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:

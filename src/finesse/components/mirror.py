@@ -173,10 +173,6 @@ class Mirror(Surface):
         self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
         self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
-        self.__changing_check = set(
-            (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
-        )
-
         self.surface_map = None
 
         # Define typical degrees of freedom for this component
