@@ -267,7 +267,7 @@ class RunLocks(Action):
             locks = tuple(
                 state.model.elements[name]
                 for name in self.locks
-                if not state.model.elements[name].disabled
+                # if not state.model.elements[name].disabled
             )
         else:
             # otherwise use all enabled locks
@@ -525,7 +525,9 @@ class RunLocks(Action):
 
             # display a warning?
             if not self.no_warning:
-                warn("Locks failed")
+                warn(
+                    "Locks failed to converge, try increasing maximum iterations, check gains/error signals. See RunLocks exception_on_fail=False to inspect solution for locking problems."
+                )
         else:
             # locks have successfully locked
             self.complete_pbar()
@@ -540,11 +542,11 @@ class RunLocks(Action):
     def _requests(self, model, memo, first=True):
         # gather locks from the model
         if len(self.locks) > 0:
-            # use specified locks if they are enabled
+            # use specified locks if they are not enabled
             locks = tuple(
                 model.elements[name]
                 for name in self.locks
-                if not model.elements[name].disabled
+                # if not model.elements[name].disabled
             )
         else:
             # otherwise use all enabled locks
@@ -789,30 +791,28 @@ class DragLocks(Action):
 
 
 class SetLockGains(Action):
-    """An action that (optionally) optimizes phases for lock readouts with
-    :class:`OptimiseRFReadoutPhaseDC`, then sets optimal lock gains using the
-    sensing matrix found with :class:`SensingMatrixDC`.
+    """An action that computes the optimal lock gains using the sensing matrix found
+    with :class:`SensingMatrixDC`. This action computes the error signal gradient for
+    each lock with respect to its drive and sets the gain as `-gain_scale/sensing`.
 
     Parameters
     ----------
     *locks : list, optional
-        A list of locks for which to set the gain.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
-
-    d_dof_phase : float, optional
-        Step size to use when optimizing the RF
-        readout phase.
+        A list of locks for which to set the gain. If none provided, all enabled
+        locks in model are used. Disabled locks that are explicitly listed will
+        have their gains set.
 
     d_dof_gain : float, optional
-        Step size to use when calculating the gain
-        for each error signal/DOF pair.
+        Step size to use when calculating the gain for each error signal/DOF pair.
 
     gain_scale : float, optional
-        Extra gain scaling factor applied to -1/sensing calculation.
+        Extra gain scaling factor applied to the gain calculation: `-gain_scale/sensing`
+        In multiple lock models where the locks are cross coupled using a `gain_scale` < 1
+        can improve the stability of the locking algorithm to stop excessively large
+        steps.
 
-    optimize_phase : boolean, optional
-        Whether or not to optimize readout phases.
+    optimize_phase : bool, optional,
+        Deprecated feature: Use :class:`OptimiseRFReadoutPhaseDC` instead
 
     name : str
         Name of the action.
@@ -821,78 +821,48 @@ class SetLockGains(Action):
     def __init__(
         self,
         *locks,
-        d_dof_phase=1e-10,
         d_dof_gain=1e-10,
         gain_scale=1,
-        optimize_phase=True,
         name="set gains",
+        optimize_phase=None,
     ):
         super().__init__(name)
         self.locks = elements_to_name(locks)
-        self.d_dof_phase = d_dof_phase
         self.d_dof_gain = d_dof_gain
-        self.optimize_phase = optimize_phase
         self.gain_scale = gain_scale
+        self.sensing_action = None
+        self.optimize_phase = optimize_phase
+        if optimize_phase is not None:
+            finesse.utilities.misc.deprecation_warning(
+                "SetLockGains: `optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action instead.",
+                "3.0.0",
+            )
 
     def _do(self, state):
-        if state.sim is None:
-            raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
-            raise NotImplementedError()
-
-        if len(self.locks) == 0:
-            locks = tuple(lck for lck in state.model.locks)
-        else:
-            locks = tuple(state.model.elements[name] for name in self.locks)
-
-        err_sigs = [lck.error_signal for lck in locks]
+        err_sigs = [lck.error_signal for lck in self.locks]
         err_sig_names = [sig.name for sig in err_sigs]
-        readout_names = [sig.readout.name for sig in err_sigs]
-        lock_dofs = [lck.feedback for lck in locks]
-        lock_dof_names = [deref(dof).component.name for dof in lock_dofs]
 
-        if self.optimize_phase:
-            readout_names_I = [
-                [lock_dof_names[i], readout_names[i]]
-                for i in range(len(readout_names))
-                if "_I" in err_sig_names[i]
-            ]
-            lck_rd_pairs = []
-            for i in readout_names_I:
-                lck_rd_pairs.extend(i)
-            state.apply(OptimiseRFReadoutPhaseDC(*lck_rd_pairs, d_dof=self.d_dof_phase))
-
-        gain_matrix = state.apply(
-            SensingMatrixDC(lock_dof_names, readout_names, d_dof=self.d_dof_gain)
-        )
-        for idx, _ in enumerate(lock_dof_names):
+        gain_matrix = state.apply(self.sensing_action)
+        for idx, _ in enumerate(self.locks):
             err_sig = err_sig_names[idx]
             val = gain_matrix.out[idx, idx]
             if "_Q" in err_sig:
                 gain = val.imag
             else:
                 gain = val.real
-            locks[idx].gain = -self.gain_scale / gain
+            self.locks[idx].gain = -self.gain_scale / gain
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:
-            # If none given lock everything
-            for lock in model.locks:
-                memo["changing_parameters"].append(deref(lock.feedback).full_name)
-                rd_name = lock.error_signal.name
-                if "_DC" not in rd_name:
-                    memo["changing_parameters"].append(
-                        lock.error_signal.readout.name + ".phase"
-                    )
+            self.locks = tuple(lck for lck in model.locks if not lck.disabled)
         else:
-            for name in self.locks:
-                if name not in model.elements:
-                    raise Exception(f"Model {model} does not have a lock called {name}")
-                memo["changing_parameters"].append(
-                    deref(model.elements[name].feedback).full_name
-                )
-                rd_name = model.elements[name].error_signal.name
-                if "_DC" not in rd_name:
-                    memo["changing_parameters"].append(
-                        model.elements[name].error_signal.readout.name + ".phase"
-                    )
+            self.locks = tuple(model.get(name) for name in self.locks)
+
+        self.sensing_action = SensingMatrixDC(
+            [deref(lock.feedback).component.name for lock in self.locks],
+            [lock.error_signal.readout.name for lock in self.locks],
+            d_dof=self.d_dof_gain,
+        )
+        self.sensing_action._requests(model, memo)
+        for lock in self.locks:
+            memo["changing_parameters"].append(lock.gain.full_name)
