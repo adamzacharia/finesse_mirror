@@ -1,7 +1,14 @@
+# %%
 import finesse
 from finesse.analysis.actions import (
-    RunLocks,
     DragLocks,
+    OptimiseRFReadoutPhaseDC,
+    SetLockGains,
+    RunLocks,
+    Series,
+    Maximize,
+    Change,
+    Noxaxis,
 )
 import pytest
 
@@ -57,7 +64,7 @@ def test_run_locks_newton_method(locks_model):
 def test_drag_locks_newton_method(locks_model):
     sol = locks_model.run(
         DragLocks(
-            method='newton',
+            method="newton",
             parameters=["BS.xbeta"],
             stop_points=[2e-6],
             display_progress=False,
@@ -65,3 +72,36 @@ def test_drag_locks_newton_method(locks_model):
         )
     )
     assert sol.iters < 10
+
+
+def test_pdh_lock_optimisation_action():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    mod mod1 10M 0.1 mod_type=pm
+    readout_rf PD f=mod1.f phase=37.3 output_detectors=True optical_node=m1.p1.o
+    m m1 R=0.9999 T=0.0001
+    m m2 R=1 T=0
+    link(l1, mod1, m1, 1, m2)
+    dof CAV m2.phi +1
+    lock cav_lock PD_I CAV.DC 0.01 1e-3
+
+    pd Pcirc m2.p1.o
+    ad Ecirc m2.p1.o f=0
+    ad Ein m1.p1.i f=0
+    """
+    )
+
+    test_lock = Series(
+        Maximize(model.Pcirc, model.CAV.DC),
+        OptimiseRFReadoutPhaseDC(),
+        SetLockGains(),
+        Change({model.CAV.DC: 0.1}, relative=True),
+        RunLocks(),
+        Noxaxis(),
+    )
+    sol = model.run(test_lock)
+    g = 4 / model.m1.T  # approximate cavity gain for high finesse
+    # model.CAV.DC, model.PD.phase, model.cav_lock.gain, abs(sol['noxaxis']['Ein'])**2 * g, sol['noxaxis']['Pcirc']
+    assert abs(abs(sol["noxaxis"]["Ein"]) ** 2 * g - sol["noxaxis"]["Pcirc"]) < 3
