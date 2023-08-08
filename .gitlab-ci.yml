@@ -528,7 +528,8 @@ test/random-order:
 docs/html:
   stage: docs
   rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+    - if: $CI_SERVER_HOST == "gitlab.com"
+  tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py311
   image: python:3.11
