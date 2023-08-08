@@ -113,7 +113,7 @@ build/windows/x64/py310:
   image: quay.io/pypa/manylinux2014_x86_64
   before_script:
     - yum install -y suitesparse-devel
-    - git fetch --tags
+    - git fetch --tags --prune --unshallow
     - git tag
     - git branch
     - ${PYBIN}/python -V
