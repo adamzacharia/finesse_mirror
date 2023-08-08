@@ -529,6 +529,8 @@ def finesse2sympy(expr, iter_num=0):
             op = sympy.Abs
         elif expr.op == operator.neg:
             op = lambda x: sympy.Mul(-1, x)
+        elif expr.op == operator.pos:
+            op = lambda x: sympy.Mul(+1, x)
         elif expr.op == np.imag:
             op = sympy.im
         elif expr.op == np.real:
