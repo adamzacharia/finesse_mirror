@@ -115,9 +115,12 @@ build/windows/x64/py310:
     - yum install -y suitesparse-devel
     - git fetch --tags
     - git tag
+    - git branch
+    - git describe
     - ${PYBIN}/python -V
   script:
     - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    - cat src/finesse/version.py
     - auditwheel repair wheelhouse/*.whl
   artifacts:
     paths:
