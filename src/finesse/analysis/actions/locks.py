@@ -9,7 +9,7 @@ from ...parameter import deref, Parameter
 from ...env import warn, is_interactive
 from .random import Change
 from .base import Action, convert_str_to_parameter
-from .sensing import OptimiseRFReadoutPhaseDC, SensingMatrixDC, SensingMatrixSolution
+from .sensing import SensingMatrixDC, SensingMatrixSolution
 from ...simulations import CarrierSignalMatrixSimulation
 from . import elements_to_name
 from tqdm.auto import tqdm
@@ -144,9 +144,7 @@ class RunLocks(Action):
         during locking iterations.
 
     optimize_phase : boolean
-        When true, optimize readout demodulation phases
-        between lock DOFs and their paired readouts
-        prior to running locks.
+        Deprecated: Use an action like OptimiseRFReadoutPhaseDC instead.
 
     d_dof_phase : float
         Step size to use when optimizing the demodulation
@@ -188,7 +186,7 @@ class RunLocks(Action):
         sensing_matrix=None,
         max_iterations=10000,
         display_progress=False,
-        optimize_phase=False,
+        optimize_phase=None,
         d_dof_phase=1e-9,
         set_gains=True,
         d_dof_gain=1e-9,
@@ -207,6 +205,11 @@ class RunLocks(Action):
         self.sensing_matrix = sensing_matrix
         self.display_progress = display_progress
         self.optimize_phase = optimize_phase
+        if optimize_phase is not None:
+            finesse.utilities.misc.deprecation_warning(
+                "DragLocks: `optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action before this one instead.",
+                "3.0.0",
+            )
         self.d_dof_phase = d_dof_phase
         self.set_gains = set_gains
         self.d_dof_gain = d_dof_gain
@@ -395,22 +398,6 @@ class RunLocks(Action):
                 for idx in range(len(locks)):
                     print(format(err_sig_names[idx] + "1", "^15s"), end="")
 
-            # optimize the phases?
-            if self.optimize_phase:
-                readout_names_I = [
-                    [lock_dof_names[i], readout_names[i]]
-                    for i in range(len(readout_names))
-                    if "_I" in err_sig_names[i]
-                ]
-
-                lock_rd_pairs = []
-                for i in readout_names_I:
-                    lock_rd_pairs.extend(i)
-
-                state.apply(
-                    OptimiseRFReadoutPhaseDC(*lock_rd_pairs, d_dof=self.d_dof_phase)
-                )
-
             # a sensing matrix is required
             if self.sensing_matrix is not None:
                 if type(self.sensing_matrix) == SensingMatrixSolution:
@@ -556,16 +543,6 @@ class RunLocks(Action):
             # the lock feedback values will be changing
             memo["changing_parameters"].append(deref(lock.feedback).full_name)
 
-            # readouts might also be changing their phase
-            if (
-                self.optimize_phase
-                and hasattr(lock.error_signal, "readout")
-                and hasattr(lock.error_signal.readout, "phase")
-            ):
-                memo["changing_parameters"].append(
-                    lock.error_signal.readout.name + ".phase"
-                )
-
         if self.pre_step:
             self.pre_step._requests(model, memo)
 
@@ -609,7 +586,7 @@ class DragLocks(Action):
         at the stop point.
 
     never_optimize_phase : boolean
-        When true, never optimize readout phases. When false,
+        Deprecated: When true, never optimize readout phases. When false,
         phases will be optimized anytime the previous step required
         more than 10 iterations.
 
@@ -636,7 +613,7 @@ class DragLocks(Action):
         method="proportional",
         scale_factor=1,
         num_steps=11,
-        never_optimize_phase=True,
+        never_optimize_phase=None,
         exception_on_fail=True,
         max_recursions=5,
         max_iterations=1000,
@@ -655,21 +632,21 @@ class DragLocks(Action):
         self.method = method
         self.scale_factor = scale_factor
         self.num_steps = num_steps
-        self.never_optimize_phase = never_optimize_phase
         self.exception_on_fail = exception_on_fail
         self.max_iterations = max_iterations
         self.show_progress_bar = show_progress_bar
         self.display_progress = display_progress
 
-    def _do(self, state):
-        # rq = self.get_requests(state.model)
-        # changing_params = tuple(
-        #     convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
-        # )
+        if never_optimize_phase is not None:
+            finesse.utilities.misc.deprecation_warning(
+                "DragLocks: `never_optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action before this one instead.",
+                "3.0.0",
+            )
 
+    def _do(self, state):
         def TryLocking(state, steps, recursion_num=0):
             sensing_matrix = None
-            optimize_phase = not self.never_optimize_phase
+
             for step_ind, step_vals in enumerate(steps):
                 # Change each parameter to its value at this step.
                 for p_ind, param_val in enumerate(step_vals):
@@ -692,7 +669,6 @@ class DragLocks(Action):
                             sensing_matrix=sensing_matrix,
                             exception_on_fail=True,
                             max_iterations=self.max_iterations,
-                            optimize_phase=optimize_phase,
                             display_progress=False,
                             show_progress_bar=self.show_progress_bar,
                         )
@@ -713,12 +689,8 @@ class DragLocks(Action):
                     # the next step.
                     if sol.iters <= 10:
                         sensing_matrix = sol.sensing_matrix
-                        optimize_phase = False
                     else:
                         sensing_matrix = None
-                        optimize_phase = (
-                            True if not self.never_optimize_phase else False
-                        )
                         if self.display_progress:
                             print(
                                 "\t" * recursion_num
