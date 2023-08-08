@@ -545,9 +545,7 @@ docs/html:
     - ipython kernel install --name=python3 --user
   script:
     - cd docs
-    # Build HTML docs in single process mode. Can go back to "make html" when the
-    # EOFError is fixed in Sphinx. See #270.
-    - make htmlsingleproc
+    - make html
     - cd ..
   # Temporary, see #270
   after_script:
