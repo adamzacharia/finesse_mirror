@@ -166,3 +166,30 @@ def test_rf_readout_vs_pd2_cavity_tilt(pdtype, node, beta, phase):
     dx = out3.x1[1] - out3.x1[0]
     grad = np.gradient(out3["REFL9_X_I"], dx)
     assert max(abs(grad - pd2.real)) < 900000
+
+
+@pytest.mark.parametrize("R", (0.9, 0.999))
+@pytest.mark.parametrize("f", (100e3, 1e6, 100e6))
+@pytest.mark.parametrize("phase", (0, 33.4123, 90))
+@pytest.mark.parametrize("phi", (0, 0.2, -6.53))
+def test_readout_rf_vs_pd1(R, f, phase, phi):
+    model = finesse.Model()
+    model.parse(
+        f"""
+    l l1
+    mod mod1 f={f} midx=0.1 order=1 mod_type=pm
+    m m1 R={R} T={1-R}
+    m m2 R=1 T=0 phi={phi}
+    link(l1, mod1, m1, 10, m2)
+
+    readout_rf REFL9_X m1.p1.o f=mod1.f phase={phase} output_detectors=True
+    pd1 REFL9_X_I_pd1 m1.p1.o f=mod1.f phase=REFL9_X.phase
+
+    xaxis(REFL9_X.phase, lin, -1, 1, 100)
+    """
+    )
+
+    out = model.run()
+    pd1 = out["REFL9_X_I_pd1"]
+    rout = out["REFL9_X_I"]
+    assert np.allclose(pd1, rout)
