@@ -971,7 +971,7 @@ class PropagationSolution(BaseSolution):
         dS_per_space = {}
         via_waists = {}
         end_node = self.end_node
-        for (node1, node2) in pairwise(self.nodes):
+        for node1, node2 in pairwise(self.nodes):
             if node1.is_input or node1 is end_node:
                 continue
 
@@ -1193,14 +1193,14 @@ class PropagationSolution(BaseSolution):
         self,
         *args,
         filename=None,
-        show=True,
+        show=False,
         ignore=None,
         name_xoffsets=None,
         name_yoffsets=None,
         ylims=None,
         npts=1000,
         resolution="adaptive",
-        single_sided=False,
+        single_sided=True,
         subs=None,
     ):
         """Plot any combination of the beam sizes, accumulated Gouy phases and / or
