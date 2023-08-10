@@ -292,8 +292,10 @@ class DeprecationHelper:
         self.new_name = new_name
         self.until_version = until_version
 
-        self.msg = f"{self.old_name} is deprecated as of version {self.until_version}"
-        self.msg += f": use instead {self.new_name}"
+        self.msg = (
+            f"{self.old_name} is deprecated as of version {self.until_version}: use "
+            f"instead {self.new_name}"
+        )
 
     def _warn(self):
         from warnings import warn

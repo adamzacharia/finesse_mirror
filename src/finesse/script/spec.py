@@ -298,6 +298,35 @@ class TEMDocumenter(CommandMethodDocumenter):
         }
 
 
+class PhaseConfigDumper(SignatureArgumentMixin, ItemDumper):
+    def __init__(self):
+        super().__init__(item_type=Model.phase_config)
+
+    def __call__(self, adapter, model):
+        # Grab the values from the model private settings (Cython) object but grab the
+        # defaults from the :meth:`.Model.phase_config` signature.
+        settings = {
+            "zero_k00": model._settings.phase_config.zero_k00,
+            "zero_tem00_gouy": model._settings.phase_config.zero_tem00_gouy,
+        }
+        sigparams = self.arguments()
+        parameters = {
+            key: ArgumentDump(
+                key,
+                value=value,
+                default=sigparams[key].default,
+                kind=sigparams[key].kind,
+            )
+            for key, value in settings.items()
+        }
+
+        yield CommandDump(
+            adapter=adapter,
+            parameters=parameters,
+            is_default=all(param.is_default for param in parameters.values()),
+        )
+
+
 class KatSpec:
     """KatScript language specification.
 
@@ -614,6 +643,14 @@ class KatSpec:
                 getter=TEMDumper(),
                 setter=TEMSetter(),
                 documenter=TEMDocumenter(),
+            )
+        )
+        self.register_command(
+            ItemAdapter(
+                full_name="phase_config",
+                getter=PhaseConfigDumper(),
+                setter=CommandMethodSetter(item_type=Model.phase_config),
+                documenter=CommandMethodDocumenter(item_type=Model.phase_config),
             )
         )
 
