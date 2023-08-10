@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 from testutils.data import NONE, BOOLEANS, STRINGS, INTEGERS, FLOATS, IMAGINARIES
 
 
@@ -30,3 +31,16 @@ def test_terminal_value(
     dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
     script = unbuilder.unbuild(dump)
     assert script == f"fake_element myel a={expected}"
+
+
+def test_nan(unbuilder, model, element_dump, fake_element_cls):
+    """A not-a-number value that yields a __FIXME__ KatScript value."""
+    model.add(fake_element_cls("myel", a=np.nan))
+    dump = next(iter(element_dump("fake_element", fake_element_cls, model)))
+
+    with pytest.warns(
+        UserWarning, match="The generated script contains invalid values"
+    ):
+        script = unbuilder.unbuild(dump)
+
+    assert script == "fake_element myel a=__FIXME__"

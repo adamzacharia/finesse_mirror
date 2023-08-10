@@ -606,8 +606,8 @@ class KatParser:
 
         self.reset(pos)
 
-        # value -> NONE / BOOLEAN / STRING
-        for token_type in ("NONE", "BOOLEAN", "STRING"):
+        # value -> NONE / FIXME / BOOLEAN / STRING
+        for token_type in ("NONE", "FIXME", "BOOLEAN", "STRING"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
 
@@ -896,8 +896,8 @@ class KatParser:
 
         self.reset(pos)
 
-        # array_value -> NONE / NUMBER / NAME / BOOLEAN / STRING
-        for token_type in ("NONE", "NUMBER", "NAME", "BOOLEAN", "STRING"):
+        # array_value -> NONE / FIXME / NUMBER / NAME / BOOLEAN / STRING
+        for token_type in ("NONE", "FIXME", "NUMBER", "NAME", "BOOLEAN", "STRING"):
             if (TOKEN := self.expect_token(token_type)) is not None:
                 return TOKEN
 

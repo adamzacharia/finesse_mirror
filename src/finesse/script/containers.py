@@ -12,6 +12,17 @@ from dataclasses import dataclass
 from ..env import INDENT
 
 
+class _fixme:
+    """Represents a value that requires user intervention.
+
+    This is used primarily by the unparser when it encounters a Python value that has no
+    KatScript analog.
+    """
+
+
+FixMeValue = _fixme()
+
+
 @total_ordering
 @dataclass(eq=True, frozen=True)
 class KatCoordinate:
@@ -568,6 +579,15 @@ class KatNoneToken(BaseCustomToken):
     @property
     def value(self):
         return None
+
+
+@dataclass(eq=True)
+class KatFixMeToken(BaseCustomToken):
+    """A "fixme" token used by the unparser to represent an invalid value."""
+
+    @property
+    def value(self):
+        return FixMeValue
 
 
 @dataclass(eq=True)

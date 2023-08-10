@@ -26,6 +26,7 @@ WHITESPACE = r"[ \f\t]+"
 NEWLINE = r"\r?\n+"
 COMMENT = r"#[^\r\n]*"
 NONE = group(r"None", r"none")
+FIXME = r"__FIXME__"
 BOOLEAN = group(r"True", r"true", r"False", r"false")
 NAME = r"&?[a-zA-Z_][a-zA-Z0-9_.]*"  # Element name or property.
 
