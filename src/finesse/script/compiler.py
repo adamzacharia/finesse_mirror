@@ -262,6 +262,14 @@ class KatCompiler:
                 # Assume this is a parameter reference like `l1.P`.
                 self._parameter_dependencies.append(path)
                 token_type = KatNodeType.REFERENCE
+        elif token.type == "FIXME":
+            # User has attempted to parse a script containing a __FIXME__ value.
+            raise KatSyntaxError(
+                "an invalid value (probably denoting something that cannot be "
+                "represented in KatScript) needs manually fixed",
+                self.script,
+                token,
+            )
         else:
             # This is some other token like a number or string.
             token_type = KatNodeType.VALUE

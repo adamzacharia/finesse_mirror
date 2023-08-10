@@ -17,6 +17,7 @@ from .tokens import (
     NEWLINE,
     COMMENT,
     NONE,
+    FIXME,
     BOOLEAN,
     NAME,
     NUMBER,
@@ -28,6 +29,7 @@ from .containers import (
     KatMetaToken,
     KatWhitespaceToken,
     KatNoneToken,
+    KatFixMeToken,
     KatBooleanToken,
     KatNumberToken,
     KatStringToken,
@@ -54,6 +56,7 @@ class KatTokenizer:
         "NEWLINE": NEWLINE,
         "COMMENT": COMMENT,
         "NONE": NONE,  # Has to be above NAME.
+        "FIXME": FIXME,
         "BOOLEAN": BOOLEAN,
         "NUMBER": NUMBER,  # Has to be above NAME (since it can match "inf")
         "STRING": STRING,
@@ -65,6 +68,7 @@ class KatTokenizer:
     _TOKEN_CLASSES = {
         "WHITESPACE": KatWhitespaceToken,
         "NONE": KatNoneToken,
+        "FIXME": KatFixMeToken,
         "BOOLEAN": KatBooleanToken,
         "NUMBER": KatNumberToken,
         "STRING": KatStringToken,

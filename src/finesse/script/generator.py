@@ -9,6 +9,7 @@ import inspect
 
 import numpy as np
 
+from ..env import warn
 from ..model import Model
 from ..element import ModelElement
 from ..parameter import Parameter, ParameterRef
@@ -25,6 +26,7 @@ from .containers import (
     KatStringToken,
     KatWhitespaceToken,
     KatNoneToken,
+    KatFixMeToken,
     KatScript,
     KatElement,
     KatFunction,
@@ -32,6 +34,7 @@ from .containers import (
     KatExpression,
     KatGroupedExpression,
     KatArray,
+    FixMeValue,
 )
 from .tokens import LITERALS
 from .adapter import ArgumentDump, ArgumentType, ElementDump, CommandDump, AnalysisDump
@@ -133,6 +136,7 @@ class KatUnbuilder:
         self.graph = None
         self._position = None
         self._stack = None  # Tracks _fill level.
+        self._has_fixmes = False
         self.__tmp_regen_warnings = set()  # Warnings for not-yet-implemented regens.
 
     def unbuild(self, *args, **kwargs):
@@ -220,6 +224,7 @@ class KatUnbuilder:
         self.argument_defaults = argument_defaults
         self.prefer_keywords = prefer_keywords
         self.position = KatCoordinate(1, 1)
+        self._has_fixmes = False
         self.__tmp_regen_warnings.clear()
 
         # Fill the graph.
@@ -234,7 +239,16 @@ class KatUnbuilder:
         # This should be removed eventually once regeneration works for all KatScript
         # patterns.
         for msg in self.__tmp_regen_warnings:
+            # User can't really do anything about this, so trigger a log message instead
+            # of a proper warning.
             LOGGER.warning(msg)
+
+        # Trigger a warning if a "fixme" value was dumped.
+        if self._has_fixmes:
+            warn(
+                "The generated script contains invalid values. Search the script for "
+                "__FIXME__ placeholders and replace appropriately."
+            )
 
     @property
     def position(self):
@@ -367,8 +381,11 @@ class KatUnbuilder:
                             )
                     else:
                         self.__tmp_regen_warnings.add(
-                            "regeneration of original KatScript for nonsingular "
-                            "commands not implemented yet"
+                            "Intent-preserving regeneration of KatScript for "
+                            "nonsingular commands has not been implemented yet. These "
+                            "have instead been generated using default formatting "
+                            "(this does not affect the validity of the generated "
+                            "KatScript)."
                         )
                         continue
                 else:
@@ -645,6 +662,12 @@ class KatUnbuilder:
     @_do_fill.register(float)
     @_do_fill.register(np.floating)
     def _(self, value, path, ref_node, ref_extras):
+        # Kinda strange, but isinstance(np.nan, float) == True, so we need to deal with
+        # that.
+        if np.isnan(value):
+            # Dump a "fixme" value instead.
+            return self._fill(FixMeValue, path, ref_node)
+
         value = float(value)
         if value < 0:
             return self._fill(FUNCTIONS["neg"](abs(value)), path, ref_node)
@@ -715,6 +738,17 @@ class KatUnbuilder:
             "type": KatNodeType.VALUE,
         }
 
+    @_do_fill.register(type(FixMeValue))
+    def _(self, value, path, ref_node, ref_extras):
+        self._has_fixmes = True
+
+        return {
+            "token": self._maybe_reuse_value(
+                FixMeValue, self._fixme_token, ref_node=ref_node
+            ),
+            "type": KatNodeType.VALUE,
+        }
+
     @_do_fill.register(Iterable)
     def _(self, array, path, ref_node, ref_extras):
         extra_tokens = self._fill_group(
@@ -748,7 +782,10 @@ class KatUnbuilder:
 
         if ref_node is not None:
             self.__tmp_regen_warnings.add(
-                "regeneration of original KatScript for operations not implemented yet"
+                "Intent-preserving regeneration of KatScript for operations has not "
+                "been implemented yet. These have instead been generated using default "
+                "formatting (this does not affect the validity of the generated "
+                "KatScript)."
             )
 
         if op in self.spec.binary_operators:
@@ -876,6 +913,11 @@ class KatUnbuilder:
         assert value is None
         value = "none"
         return KatNoneToken(0, 0, len(value), "NONE", value)
+
+    def _fixme_token(self, value):
+        assert value == FixMeValue
+        value = "__FIXME__"
+        return KatFixMeToken(0, 0, len(value), "FIXME", value)
 
     def _literal_token(self, literal):
         return KatToken(0, 0, len(literal), self.LITERAL_MAP[literal], literal)
