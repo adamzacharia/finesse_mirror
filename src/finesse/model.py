@@ -654,6 +654,7 @@ class Model(Freezable):
 
     @property
     def modes_setting(self):
+        # Used by unparser.
         return self.__mode_setting
 
     @property
@@ -879,6 +880,8 @@ class Model(Freezable):
         :setter: Sets the phase level - turns on/off specific flags
                  for the scaling of coupling coefficient and Gouy phases.
         """
+        warn("Use `Model.phase_config`.", DeprecationWarning)
+
         lvl = 0
         if self._settings.phase_config.zero_k00:
             lvl += 1
@@ -889,6 +892,9 @@ class Model(Freezable):
     @phase_level.setter
     @locked_when_built
     def phase_level(self, value):
+        # No public alternative...
+        warn("Use `Model._settings.phase_config`.", DeprecationWarning)
+
         if value == 0:
             self._settings.phase_config.zero_k00 = False
             self._settings.phase_config.zero_tem00_gouy = False
@@ -903,6 +909,32 @@ class Model(Freezable):
             self._settings.phase_config.zero_tem00_gouy = True
         else:
             raise ValueError(f"Value is not valid {value}")
+
+    def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
+        """Coupling coefficient and gouy phase scaling.
+
+        This can be used to change the computation of light field phases in the
+        Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
+        any more for the TEM00 mode because of the Gouy phase. Furthermore, the coupling
+        coefficients k_nmnm contribute to the phase when there is a mode mismatch. For
+        correct analysis these effects have to be taken into account. On the other hand,
+        these extra phase offsets make it very difficult to set a resonance condition or
+        operating point intuitively. In most cases another phase offset can be added to
+        all modes so that the phase of the TEM00 becomes zero. With this method these
+        phase offsets can be set for the propagation through free space, for the
+        coupling coefficients, or both. Regardless of setting, the phases for all higher
+        modes are changed accordingly such that the relative phases remain correct.
+
+        Parameters
+        ----------
+        zero_k00 : bool, optional
+            Scale phase for k0000 (TEM00 to TEM00) coupling coefficients to 0. Defaults
+            to True.
+        zero_tem00_gouy : bool, optional
+            Ensure that all Gouy phases for TEM00 are 0. Defaults to True.
+        """
+        self._settings.phase_config.zero_k00 = zero_k00
+        self._settings.phase_config.zero_tem00_gouy = zero_tem00_gouy
 
     @property
     def Nhoms(self):

@@ -1,6 +1,7 @@
 import finesse
 
 
+# Note: this tests a deprecated method. Remove eventually!
 def test_phase_level_change():
     # Issue 506
     model = finesse.Model()
