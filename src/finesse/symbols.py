@@ -274,8 +274,10 @@ def MAKE_simplify_neg():
     return simplify_neg
 
 
-def MAKE_simplify_pow():
+def MAKE_simplify_pow(dir):
     def simplify_pow(self, exp):
+        if dir == "ROP":
+            self, exp = exp, self
         global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             return Function("**", operator.pow, self, exp)
@@ -345,12 +347,15 @@ OPERATORS = {
     "__rsub__": MAKE_simplify_sub("ROP"),
     "__rmul__": MAKE_simplify_mul("ROP"),
     "__neg__": MAKE_simplify_neg(),
-    "__pow__": MAKE_simplify_pow(),
+    "__pow__": MAKE_simplify_pow("LOP"),
+    "__rpow__": MAKE_simplify_pow("ROP"),
     "__truediv__": MAKE_LOP_simplify_truediv(),
     "__rtruediv__": MAKE_ROP_simplify_truediv(),
     "__floordiv__": MAKE_LOP("//", operator.floordiv),
     "__rfloordiv__": MAKE_ROP("//", operator.floordiv),
     "__matmul__": MAKE_LOP("@", operator.matmul),
+    "__mod__": MAKE_LOP("%", operator.mod),
+    "__rmod__": MAKE_ROP("%", operator.mod),
 }
 
 
@@ -507,6 +512,8 @@ def finesse2sympy(expr, iter_num=0):
             op = sympy.Add
         elif expr.op == operator.truediv:
             op = lambda a, b: sympy.Mul(a, sympy.Pow(b, -1))
+        elif expr.op == operator.mod:
+            op = sympy.Mod
         elif expr.op == operator.pow:
             op = sympy.Pow
         elif expr.op == operator.sub:
@@ -565,6 +572,11 @@ def sympy2finesse(expr, symbol_dict={}, iter_num=0):
         return np.exp(sympy2finesse(*expr.args, symbol_dict))
     elif isinstance(expr, sympy.Pow):
         return np.power(
+            sympy2finesse(expr.args[0], symbol_dict),
+            sympy2finesse(expr.args[1], symbol_dict),
+        )
+    elif isinstance(expr, sympy.Mod):
+        return np.mod(
             sympy2finesse(expr.args[0], symbol_dict),
             sympy2finesse(expr.args[1], symbol_dict),
         )
@@ -653,13 +665,15 @@ class Symbol(abc.ABC):
     __rsub__ = OPERATORS["__rsub__"]
     __rmul__ = OPERATORS["__rmul__"]
     __pow__ = OPERATORS["__pow__"]
+    __rpow__ = OPERATORS["__rpow__"]
     __truediv__ = OPERATORS["__truediv__"]
     __rtruediv__ = OPERATORS["__rtruediv__"]
     __floordiv__ = OPERATORS["__floordiv__"]
     __rfloordiv__ = OPERATORS["__rfloordiv__"]
     __matmul__ = OPERATORS["__matmul__"]
     __neg__ = OPERATORS["__neg__"]
-
+    __mod__ = OPERATORS["__mod__"]
+    __rmod__ = OPERATORS["__rmod__"]
     __abs__ = FUNCTIONS["abs"]
     __pos__ = FUNCTIONS["pos"]
     conjugate = FUNCTIONS["conj"]
