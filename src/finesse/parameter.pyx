@@ -1,4 +1,5 @@
 cimport cython
+import math
 import numpy as np
 cimport numpy as np
 import textwrap
@@ -578,15 +579,6 @@ cdef class Parameter:
         else:
             return f"❮{self.__component().name}.{self.name}={str(self.value)} @ {hex(id(self))}❯"
 
-    def __pow__(self, power, order):
-        return self.value ** power
-
-    def __mul__(A, B):
-        if isinstance(A, Parameter):
-            return A.value * B
-        else:
-            return A * B.value
-
     def __add__(A, B):
         if isinstance(A, Parameter):
             return A.value + B
@@ -599,11 +591,17 @@ cdef class Parameter:
         else:
             return A - B.value
 
-    def __pos__(self):
-        return self
+    def __mul__(A, B):
+        if isinstance(A, Parameter):
+            return A.value * B
+        else:
+            return A * B.value
 
-    def __neg__(self):
-        return -1 * self
+    def __truediv__(A, B):
+        if isinstance(A, Parameter):
+            return A.value / B
+        else:
+            return A / B.value
 
     def __floordiv__(A, B):
         if isinstance(A, Parameter):
@@ -611,11 +609,34 @@ cdef class Parameter:
         else:
             return A // B.value
 
-    def __truediv__(A, B):
-        if isinstance(A, Parameter):
-            return A.value / B
+    def __mod__(A, B):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return A.value % B.value
+            return A.value % B
+        return A % B.value
+    
+    def __divmod__(A, B):
+        if hasattr(A, "value"):
+            return divmod(A.value, B)
         else:
-            return A / B.value
+            return divmod(A, B.value)
+
+    def __pow__(A, B, order):
+        if hasattr(A, "value"):
+            if hasattr(B, "value"):
+                return pow(A.value, B.value, order)
+            return pow(A.value, B, order)
+        return pow(A, B.value, order)
+
+    def __neg__(self):
+        return -1 * self.value
+
+    def __pos__(self):
+        return self.value
+    
+    def __abs__(self):
+        return abs(self.value)
 
     def __complex__(self):
         return complex(self.value)
@@ -625,6 +646,18 @@ cdef class Parameter:
 
     def __int__(self):
         return int(self.value)
+    
+    def __round__(self, ndigits=None):
+        return round(self.value, ndigits)
+    
+    def __trunc__(self):
+        return math.trunc(self.value)
+    
+    def __floor__(self):
+        return math.floor(self.value)
+    
+    def __ceil__(self):
+        return math.ceil(self.value)
 
     def __hash__(self):
         return id(self)
