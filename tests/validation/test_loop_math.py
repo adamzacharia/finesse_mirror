@@ -42,7 +42,7 @@ def test_AB_feedback_D_C():
     sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_loop=True)
     assert np.allclose(sol.out[:, 0, 0], _B * _D)
 
-    sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_loop=True)
+    sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_loop=False)
     assert np.allclose(sol.out[:, 0, 0], _B * _D / (1 - _D * _B))
 
     for open_loop in (True, False):
