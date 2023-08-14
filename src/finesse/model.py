@@ -2022,7 +2022,15 @@ class Model(Freezable):
             # saved anymore
             obj._add_to_model_namespace = False
             add_to_elements = False
-            return self.add_parameter(obj.name, obj.value)
+            return self.add_parameter(
+                obj.name,
+                obj.value,
+                description=obj.description,
+                units=obj.units,
+                is_geometric=obj.is_geometric,
+                changeable_during_simulation=obj.changeable_during_simulation,
+                dtype=float,
+            )
 
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
