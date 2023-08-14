@@ -37,7 +37,7 @@ def test_changing_map():
         power_absorbed = 20e-3
 
         return surface_point_absorber(
-            _map.x - float(model.offset.value), _map.y, w, h, power_absorbed
+            _map.x - float(model.offset), _map.y, w, h, power_absorbed
         )
 
     itm_map = Map(x, y, amplitude=circular_aperture(x, y, R_ap))
@@ -70,9 +70,7 @@ def test_remove_tilts():
     x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
-        return _map.X * float(model.tilt.value) + _map.Y * float(
-            -model.tilt.value * 0.033
-        )
+        return _map.X * float(model.tilt) + _map.Y * float(-model.tilt * 0.033)
 
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
@@ -106,8 +104,8 @@ def test_remove_astigmatism():
     x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
-        return _map.X ** 2 * float(model.tilt.value) + _map.Y ** 2 * float(
-            -model.tilt.value * 0.033
+        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(
+            -model.tilt * 0.033
         )
 
     # changing maps aren't picked up by refill checks
@@ -142,9 +140,7 @@ def test_remove_curvatures():
     x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
-        return _map.X ** 2 * float(model.tilt.value) + _map.Y ** 2 * float(
-            model.tilt.value
-        )
+        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(model.tilt)
 
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
@@ -203,7 +199,7 @@ def test_curved_map():
     x = np.linspace(-5e-3, 5e-3, num=200)
     y = np.linspace(-5e-3, 5e-3, num=200)
     xv, yv = np.meshgrid(x, y)
-    R2 = xv ** 2 + yv ** 2
+    R2 = xv**2 + yv**2
     Rc = 1
 
     model = finesse.Model()
@@ -229,7 +225,7 @@ def test_thin_lens():
     x = np.linspace(-5e-3, 5e-3, num=200)
     y = np.linspace(-5e-3, 5e-3, num=200)
     xv, yv = np.meshgrid(x, y)
-    R2 = xv ** 2 + yv ** 2
+    R2 = xv**2 + yv**2
 
     model = finesse.Model()
     model.parse(
@@ -257,7 +253,7 @@ def test_lens_remove_curvature_put_into_lens():
     x = np.linspace(-5e-3, 5e-3, num=200)
     y = np.linspace(-5e-3, 5e-3, num=200)
     xv, yv = np.meshgrid(x, y)
-    R2 = xv ** 2 + yv ** 2
+    R2 = xv**2 + yv**2
 
     model = finesse.Model()
     model.parse(

@@ -19,8 +19,8 @@ cdef class Parameter:
         str __description
         bint __is_tunable
         object __weakref__
-        type __component_type
-        public object __component
+        type __owner_type
+        public object __owner
         public bint _locked
         readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state

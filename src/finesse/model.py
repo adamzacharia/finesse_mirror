@@ -28,7 +28,7 @@ from .components import (
     Wire,
     Gauss,
 )
-from .components.general import InteractionType
+from .components.general import InteractionType, Variable
 from .components.readout import _Readout
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
@@ -60,6 +60,7 @@ from .utilities.homs import make_modes, insert_modes, remove_modes
 from .utilities.tables import NumberTable
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations.base import ModelSettings
+from .parameter import Parameter
 
 
 def locked_when_built(func):
@@ -262,6 +263,7 @@ class Model(Freezable):
 
         # List of all model elements.
         self.__elements = OrderedDict()
+        self.__model_parameters = OrderedDict()
 
         # Models always have a signal element.
         self.add(Fsig("fsig", None), unremovable=True)
@@ -274,6 +276,8 @@ class Model(Freezable):
         obj = self.__dict__.get(name)
         if obj is None:
             super().__setattr__(name, value)
+        elif isinstance(obj, Parameter):
+            obj.value = value
         elif isinstance(obj, ModelElement):
             raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
         else:
@@ -416,10 +420,105 @@ class Model(Freezable):
 
         return new
 
+    def add_parameter(
+        self,
+        name,
+        value,
+        *,
+        description=None,
+        dtype=float,
+        units="",
+        is_geometric=False,
+        changeable_during_simulation=True,
+    ):
+        """Adds a new parameter to the Model. This can be used to add a custom parameter
+        to the model that are not defined by elements themselves.
+
+        Parameters
+        ----------
+        name : str
+            Name of the parameter
+        value : numeric | symbolic
+            The initial value of the parameter, this can be a simple numeric value or some
+            FINESSE symbolic
+        desription : str, optional
+            A descritive text of what this parameter is
+        dtype : str, optional
+            The datatype, typically float, int, bool
+        units : str, optional
+            Units of the parameter for display purposes
+        is_geometric : bool, optional
+            Whether this parameter is being used to recompute what the ABCD state
+            of the model is. This should only be true if this is directly used to
+            set what the ABCD matrices are. If you are just using a reference of this
+            for another geometric parameter this does not have to be True.
+        changeable_during_simulation : bool, optional
+            Whether this parameter is allowed to be changed during the simulation
+        add_to_model_namespace : bool, optional
+            Whether to add this to the main model namespace or not
+
+        Examples
+        --------
+        Here we add some new parameters:
+
+        >>> import finesse
+        >>> model = finesse.Model()
+        >>> A = model.add_parameter('A', 1, units='W')
+        >>> B = model.add_parameter('B', A.ref +1)
+
+        These act like normal element parameters, so references can be made to
+        make symbolic equations and links between elements. These will be
+        unparsed as variables in KatScript:
+
+        >>> print(model.unparse())
+        variable A value=1.0 units='W'
+        variable B value=(A+1)
+        """
+        if name in self.__model_parameters:
+            raise FinesseException(f"A parameter with the name `{name}` already exists")
+
+        if hasattr(self, name):
+            raise FinesseException(
+                f"The `{name}` is already used by `{getattr(self, name)}` in this model, choose a different one"
+            )
+
+        from finesse.parameter import Parameter, ParameterInfo
+
+        pinfo = ParameterInfo(
+            name,
+            description,
+            dtype,
+            dtype,
+            units,
+            is_geometric,
+            changeable_during_simulation,
+        )
+
+        p = self.__model_parameters[name] = Parameter(pinfo, self)
+        p.value = value
+
+        # Store in the global model namespace for access
+        self._unfreeze()
+        setattr(self, name, p)
+        self._freeze()
+
+        return p
+
+    @property
+    def parameters(self):
+        "Returns any parameters added to this model, see also `.all_parameters`."
+        return tuple(self.__model_parameters.values())
+
     @property
     def all_parameters(self):
-        """Returns a generator of all the Model parameters."""
-        return (p for el in self.elements.values() for p in el.parameters)
+        """Returns a generator of all the parameters in this model and the elements
+        added to this model."""
+        from itertools import chain
+
+        return chain(
+            (p for el in self.elements.values() for p in el.parameters),
+            self.__model_parameters.values(),
+        )
 
     def sort_elements(self, key):
         """Sort the display order of the elements in the model.
@@ -911,7 +1010,12 @@ class Model(Freezable):
             raise ValueError(f"Value is not valid {value}")
 
     def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
-        """Coupling coefficient and gouy phase scaling.
+        """Coupling coefficient and Gouy phase scaling:
+
+            - phase_level 3 == zero_k00=True, zero_tem00_gouy=True
+            - phase_level 2 == zero_k00=False, zero_tem00_gouy=True
+            - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
+            - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
 
         This can be used to change the computation of light field phases in the
         Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
@@ -1376,8 +1480,7 @@ class Model(Freezable):
 
         return [  # get all parameters
             p
-            for el in self.elements.values()
-            for p in el.parameters
+            for p in self.all_parameters
             if all(pred(p.full_name) for pred in name_predicates)
             and all(pred(p) for pred in bool_predicates)
         ]
@@ -1691,7 +1794,7 @@ class Model(Freezable):
             return self.get(attr.name)
         else:
             raise FinesseException(
-                f"model.get() should be provided with a str, ModelElement, Node, or Port, or some object that has a name or full_name attribute. Not {repr(attr)}"
+                f"model.get() should be provided with a str, ModelElement, Node, or Port, or some object that has a name or full_name attribute. Not {repr(attr)} ({type(attr)})"
             )
 
     @deprecated(reason="Use `Model.get`.")
@@ -1791,6 +1894,7 @@ class Model(Freezable):
         assert isinstance(obj, ModelElement)
 
         obj._set_model(self)
+        add_to_elements = True
 
         if isinstance(obj, Space):
             for node in obj.nodes.values():
@@ -1912,6 +2016,14 @@ class Model(Freezable):
             if not self.is_modal:
                 self.modes(maxtem=0)
 
+        elif isinstance(obj, Variable):
+            # Variables are not normal model elements in this regard as they
+            # simply add a new parameter to the model but the elemnt isn't actually
+            # saved anymore
+            obj._add_to_model_namespace = False
+            add_to_elements = False
+            return self.add_parameter(obj.name, obj.value)
+
         elif isinstance(obj, ModelElement):
             # Model elements come in a variety of forms, which are dealt with above
             # if the object isn't any of these the bare minimum contract is that we
@@ -1955,7 +2067,8 @@ class Model(Freezable):
         if hasattr(obj, "_on_frequency_change"):
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
 
-        self.__elements[obj.name] = obj
+        if add_to_elements:
+            self.__elements[obj.name] = obj
         if unremovable:
             self.__not_removable.add(obj)
 

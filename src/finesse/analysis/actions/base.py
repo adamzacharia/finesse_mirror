@@ -39,11 +39,15 @@ def convert_str_to_parameter(model, attr):
         return model.get(attr.full_name)
     else:
         obj = model.get(attr)
+
         # If this attr string has no period in it, assume it is an element name
         # and try and get it
         if "." in attr:
             return obj
         else:
+            if isinstance(obj, finesse.parameter.Parameter):
+                return obj
+
             if obj.default_parameter_name is None:
                 raise ValueError(
                     f"{repr(obj)} does not have a default parameter, please specify one to use"

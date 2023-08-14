@@ -140,6 +140,54 @@ class GaussDumper(ItemDumper):
             )
 
 
+class VariableDumper(ItemDumper):
+    """Variable for :class:`.Variable`."""
+
+    def __init__(self):
+        super().__init__(item_type=components.Variable)
+
+    def __call__(self, adapter, model):
+        for variable in model.parameters:
+            parameters = {
+                "value": ArgumentDump(
+                    "value", value=variable.value, kind=ArgumentType.POS_ONLY
+                ),
+                "units": ArgumentDump(
+                    "units",
+                    value=variable.units,
+                    kind=ArgumentType.KEYWORD_ONLY,
+                    default="",
+                ),
+                "description": ArgumentDump(
+                    "description",
+                    value=variable.description,
+                    kind=ArgumentType.KEYWORD_ONLY,
+                    default=None,
+                ),
+                # Not sure how to handle dtype
+                # "dtype": ArgumentDump("dtype", value=variable.datatype, kind=ArgumentType.KEYWORD_ONLY),
+                "is_geometric": ArgumentDump(
+                    "is_geometric",
+                    value=variable.is_geometric,
+                    kind=ArgumentType.KEYWORD_ONLY,
+                    default=False,
+                ),
+                "changeable_during_simulation": ArgumentDump(
+                    "changeable_during_simulation",
+                    value=variable.changeable_during_simulation,
+                    kind=ArgumentType.KEYWORD_ONLY,
+                    default=True,
+                ),
+            }
+
+            yield ElementDump(
+                element=variable,
+                adapter=adapter,
+                parameters=parameters,
+                is_default=False,
+            )
+
+
 class FsigArgumentsMixin(metaclass=abc.ABCMeta):
     def arguments(self, **kwargs):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
@@ -454,9 +502,6 @@ class KatSpec:
         self.register_element(make_element(components.ReadoutDC, "readout_dc"))
         self.register_element(make_element(components.ReadoutRF, "readout_rf"))
         self.register_element(
-            make_element(components.Variable, "variable", short_name="var")
-        )
-        self.register_element(
             make_element(
                 components.SignalGenerator, "signal_generator", short_name="sgen"
             )
@@ -599,6 +644,18 @@ class KatSpec:
             )
         )
 
+        ## Variable.
+        self.register_element(
+            ItemAdapter(
+                full_name="variable",
+                getter=VariableDumper(),  # ElementDumper(item_type=components.Variable),
+                factory=ElementFactory(item_type=components.Variable),
+                setter=ElementSetter(item_type=components.Variable),
+                documenter=ElementDocumenter(item_type=components.Variable),
+                short_name="var",
+            )
+        )
+
         ## Commands
         self.register_command(
             ItemAdapter(
@@ -630,6 +687,14 @@ class KatSpec:
                 singular=True,
             )
         )
+        # self.register_command(
+        #     ItemAdapter(
+        #         full_name="add_parameter",
+        #         getter=CommandMethodSetter(item_type=Model.add_parameter),
+        #         setter=CommandMethodSetter(item_type=Model.add_parameter),
+        #         documenter=CommandMethodDocumenter(item_type=Model.add_parameter),
+        #     )
+        # )
         self.register_command(
             ItemAdapter(
                 full_name="link",

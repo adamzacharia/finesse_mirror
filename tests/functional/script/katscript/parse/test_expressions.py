@@ -42,7 +42,7 @@ EAGER_EXPRESSIONS_COMPLEX = (
 def test_expressions_eager(expression, expected):
     """Expressions that should be eagerly evaluated."""
     model = parse(f"var myvar {expression}")
-    assert np.allclose(model.myvar.value.value, expected)
+    assert np.allclose(model.myvar.value, expected)
 
 
 @pytest.mark.parametrize("expression,expected", EAGER_EXPRESSIONS_COMPLEX)
@@ -61,7 +61,7 @@ def test_expressions_eager_complex(expression, expected):
 def test_expressions_lazy(expression, expected):
     """Expressions that should be lazily evaluated."""
     model = parse(f"var myvar {expression}")
-    assert model.myvar.value.value == expected
+    assert model.myvar.value == expected
 
 
 @pytest.mark.parametrize(

@@ -8,7 +8,7 @@ and mechanical component types found in physical interferometers.
 
 # Note when adding in new elements here you can get circular imports if
 # you put them too high up this list.
-from .general import Connector, FrequencyGenerator, Variable
+from .general import Connector, FrequencyGenerator
 from .node import Node, NodeType, NodeDirection, Port
 from .surface import Surface
 from .beamsplitter import Beamsplitter
@@ -37,11 +37,12 @@ from .electronics import (
 )
 from .dof import DegreeOfFreedom
 from .mechanical import SuspensionTFPlant, FreeMass, Pendulum
+from .general import Variable
 
 __all__ = (
     "Connector",
-    "FrequencyGenerator",
     "Variable",
+    "FrequencyGenerator",
     "Surface",
     "Node",
     "NodeType",

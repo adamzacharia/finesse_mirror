@@ -298,14 +298,7 @@ class DeprecationHelper:
         )
 
     def _warn(self):
-        from warnings import warn
-        from packaging import version
-        import finesse
-
-        if version.parse(finesse.__version__) >= version.parse(self.until_version):
-            raise DeprecationWarning(self.msg)
-        else:
-            warn(self.msg)
+        deprecation_warning(self.msg, self.until_version)
 
     def __call__(self, *args, **kwargs):
         self._warn()
@@ -335,4 +328,4 @@ def deprecation_warning(msg, until_version):
     if version.parse(finesse_version) >= version.parse(until_version):
         raise DeprecationWarning(msg)
     else:
-        warn(msg)
+        warn(msg, DeprecationWarning, stacklevel=4)

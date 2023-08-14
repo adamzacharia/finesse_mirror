@@ -1,7 +1,7 @@
 """Sweep Action."""
 
 from finesse.exceptions import FinesseException
-from ...parameter import Parameter, GeometricParameter
+from ...parameter import Parameter, GeometricParameter, ParameterRef
 from ...element import ModelElement
 from ...solutions import ArraySolution
 from ..runners import run_axes_scan
@@ -80,6 +80,8 @@ class Sweep(Action):
                         f"{repr(p)} does not have a default parameter, please specify one to use"
                     )
                 p = getattr(p, p.default_parameter_name)
+            elif isinstance(p, ParameterRef):
+                p = p.parameter
 
             if isinstance(p, Parameter):
                 if not p.changeable_during_simulation:
@@ -100,6 +102,7 @@ class Sweep(Action):
 
     def _requests(self, model, memo, first=True):
         params = tuple(convert_str_to_parameter(model, _) for _ in self.parameters)
+
         if self.reset_parameter:
             # Get the actual parameter for this xaxis
             for p in params:
@@ -131,7 +134,7 @@ class Sweep(Action):
         all_params = tuple(
             convert_str_to_parameter(state.model, _) for _ in rq["changing_parameters"]
         )
-        # Get the actual parameter for this xaxis
+        # Get the actual parameter for this sweep
         params = tuple(
             convert_str_to_parameter(state.model, _) for _ in self.parameters
         )
@@ -141,15 +144,13 @@ class Sweep(Action):
                 f"Not all parameters {params} are tunable in this simulation {state.sim}"
             )
 
-        return self._run_sweep(state, *params)
+        return self._run_sweep(state, params, changing_parameters=all_params)
 
-    def _run_sweep(self, state, *params):
+    def _run_sweep(self, state, params, changing_parameters):
         # Record intial values of parameters before we go changing
         # anything so we can reset them later
         if self.reset_parameter:
-            initial = tuple(
-                float(param.value) for param in state.sim.tunable_parameters
-            )
+            initial = tuple(float(param.value) for param in changing_parameters)
         float_params = np.array(params, dtype=np.float64)
         nan_entries = np.isnan(float_params)
         if np.any(nan_entries):
@@ -203,7 +204,7 @@ class Sweep(Action):
 
                 # Reset all parameters and if we were changing a geometric parameter
                 # reset the beamtrace data to initial state
-                for i, param in zip(initial, state.sim.tunable_parameters):
+                for i, param in zip(initial, changing_parameters):
                     param.value = i
 
                 # Ensure the __cvalue of each symbolic parameter gets reset accordingly

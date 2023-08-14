@@ -172,6 +172,7 @@ def test_geometric_parameters_as_references():
     )
 
     # Check reference.
-    assert model.spaces.CAV.L.value == model.L.value
+    assert model.spaces.CAV.L == model.L
+    assert model.spaces.CAV.L.value == model.L
     # Check value.
     assert model.spaces.CAV.L.eval() == 1

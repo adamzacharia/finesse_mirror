@@ -26,8 +26,8 @@ def test_issue_163():
     model.fsig.f = -1 + model.pd.f2.ref + 1
     out1 = model.run("xaxis(pd.f2, log, 0.1, 100, 1)")
 
-    model.fsig.f = 1 + model.dummy.value.ref - 1
-    model.pd.f2 = model.dummy.value.ref
+    model.fsig.f = 1 + model.dummy.ref - 1
+    model.pd.f2 = model.dummy.ref
     out2 = model.run("xaxis(dummy, log, 0.1, 100, 1)")
 
     # Standard scanning
