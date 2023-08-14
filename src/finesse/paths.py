@@ -22,10 +22,14 @@ class OpticalPath:
     path : list
         A list of 2-tuples containing the path data; first element stores the
         :class:`.OpticalNode`, second element stores the component this node feeds into.
+
+    symbolic : bool, optional
+        Whether to compute symbolic lengths
     """
 
-    def __init__(self, path):
+    def __init__(self, path, symbolic=False):
         self.__path = path
+        self.symbolic = symbolic
 
     def __str__(self):
         return str(self.table())
@@ -88,7 +92,10 @@ class OpticalPath:
 
         :getter: Returns the total traversed length of the optical path (in metres).
         """
-        return sum([space.L * space.nr for space in self.spaces])
+        if self.symbolic:
+            return sum([space.L.ref * space.nr.ref for space in self.spaces])
+        else:
+            return sum([space.L * space.nr for space in self.spaces])
 
     @property
     def physical_length(self):
@@ -96,4 +103,7 @@ class OpticalPath:
 
         :getter: Returns the total length (in metres).
         """
-        return sum([space.L for space in self.spaces])
+        if self.symbolic:
+            return sum([space.L.ref for space in self.spaces])
+        else:
+            return sum([space.L for space in self.spaces])

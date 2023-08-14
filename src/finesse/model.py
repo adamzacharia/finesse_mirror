@@ -3276,7 +3276,7 @@ class Model(Freezable):
         if not self.network.has_node(node.full_name):
             raise NodeException("Node {} is not in the model".format(node), node)
 
-    def path(self, from_node, to_node, via_node=None):
+    def path(self, from_node, to_node, via_node=None, symbolic=False):
         """Retrieves an ordered container of the path trace between the specified nodes.
 
         The return type is an :class:`.OpticalPath` instance which stores an underlying
@@ -3292,6 +3292,9 @@ class Model(Freezable):
 
         via_node : :class:`.Node` (or sequence of)
             Node(s) to traverse via in the path.
+
+        symbolic : bool, optional
+            Whether to make a symbolic calculation of path lengths
 
         Returns
         -------
@@ -3342,7 +3345,7 @@ class Model(Freezable):
                 else:
                     fullpath.append((node, node.space))
 
-            return OpticalPath(fullpath)
+            return OpticalPath(fullpath, symbolic=symbolic)
 
         if not is_iterable(via_node):
             via_node = [via_node]
