@@ -430,7 +430,11 @@ class KatUnbuilder:
         # Components, detectors, etc.
         # Dump the elements in the order in which they were added to the model.
         sorted_element_dumps = sorted(
-            element_dumps.values(), key=lambda dump: model.element_order(dump.element)
+            element_dumps.values(),
+            # if item isn't in the element dict (a model parameter) then use -1?
+            key=lambda dump: model.element_order(dump.element)
+            if dump.element in model.elements
+            else -1,
         )
         for element_dump in sorted_element_dumps:
             if order > 0:

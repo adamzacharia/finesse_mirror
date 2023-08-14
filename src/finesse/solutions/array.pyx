@@ -153,7 +153,7 @@ cdef class ArraySolution(BaseSolution):
             for p in params:
                 self.axis_info[p.full_name] = {
                     "name" : p.full_name,
-                    "component" : p.component.name,
+                    "component" : p.owner.name if hasattr(p.owner, 'name') else "",
                     "unit" : p.units
                 }
 

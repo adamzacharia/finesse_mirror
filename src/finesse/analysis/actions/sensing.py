@@ -672,7 +672,7 @@ class CheckLinearity(Action):
         err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
         readout_names = [sig.readout.name for sig in err_sigs]
-        lock_dof_names = [deref(lck.feedback).component.name for lck in locks]
+        lock_dof_names = [deref(lck.feedback).owner.name for lck in locks]
 
         sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
         gain_matrix = np.zeros((N, N))

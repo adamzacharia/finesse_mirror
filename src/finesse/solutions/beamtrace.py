@@ -1689,8 +1689,7 @@ class PropagationSolution(BaseSolution):
                 comp_pos_lines.append(vline)
 
         anim_txt_former = lambda k: "\n".join(
-            f"{p.component.name} {p.name} = {v[k]:.2f} {p.units}"
-            for p, v in anim_params.items()
+            f"{p.full_name} = {v[k]:.2f} {p.units}" for p, v in anim_params.items()
         )
         anim_text = axs[-1].text(
             0.15,

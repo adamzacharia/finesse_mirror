@@ -5,8 +5,6 @@ import pytest
 import finesse
 from finesse.analysis.actions import RunLocks, Sweep
 
-finesse.plotting.init()
-
 
 @pytest.fixture(scope="module")
 def fabry_perot_with_length_lock():

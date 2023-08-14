@@ -18,7 +18,7 @@ def test_symbolic_dof_amplitude():
     values = [1, 2, 3, 4, 5]
     out = model.run(
         For(
-            model.Y.value,
+            model.Y,
             values,
             FrequencyResponse([1], [model.INT.AC.i], [model.PD.DC.o]),
         )

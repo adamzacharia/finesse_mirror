@@ -10,15 +10,41 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
-from finesse.components.modal.variable import VariableWorkspace
 from finesse.exceptions import ComponentNotConnected
-from finesse.parameter import float_parameter
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
 
 
 LOGGER = logging.getLogger(__name__)
+
+
+class Variable(ModelElement):
+    """The variable element acts slightly different to other elements. When added to a
+    model it creates a new :class:`finesse.parameter.Parameter` in the model it has been
+    added to. This does the same as calling
+    :function:`finesse.model.Model.add_parameter`. This new parameter can be used like a
+    variable for making symbolic links to or for storing some useful number about the
+    model.
+
+    See :function:`finesse.model.Model.add_parameter` for more details.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        value,
+        description: str = None,
+        units: str = "",
+        is_geometric: bool = False,
+        changeable_during_simulation: bool = True,
+    ):
+        super().__init__(name)
+        self.value = value
+        self.description = description
+        self.units = units
+        self.is_geometric = is_geometric
+        self.changeable_during_simulation = changeable_during_simulation
 
 
 class LocalDegreeOfFreedom:
@@ -791,39 +817,3 @@ class Connector(ModelElement):
             return Ms
 
         return Mn
-
-
-@float_parameter("value", "Value", is_default=True)
-class Variable(ModelElement):
-    """A Variable is a model element which can be a symbolic expression. This can be a
-    simple constant, like the refractive index of glass, or something more complicated
-    like an full symbolic expression.
-
-    The `value` attribute contains the value of this Variable. `ref` can
-    be used to make a symbolic reference to this variables value.
-
-    Attributes
-    ----------
-    name : str
-        Name of variable
-    value
-        Symbolic or numeric value of this variable
-    ref
-        Symbolic reference to this variable value
-    """
-
-    def __init__(self, name, value):
-        super().__init__(name)
-        self.value = value
-
-    def _get_workspace(self, sim):
-        return VariableWorkspace(self)
-
-    def __float__(self):
-        return float(self.value)
-
-    def __int__(self):
-        return int(self.value)
-
-    def __complex__(self):
-        return complex(self.value)

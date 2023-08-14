@@ -391,7 +391,7 @@ class RunLocks(Action):
             err_sigs = [lock.error_signal for lock in locks]
             err_sig_names = [sig.name for sig in err_sigs]
             readout_names = [sig.readout.name for sig in err_sigs]  # fails if pd
-            lock_dof_names = [deref(lock.feedback).component.name for lock in locks]
+            lock_dof_names = [deref(lock.feedback).owner.name for lock in locks]
 
             if self.display_progress:
                 print("\n" + format("", "23s"), end="")
@@ -831,7 +831,7 @@ class SetLockGains(Action):
             self.locks = tuple(model.get(name) for name in self.locks)
 
         self.sensing_action = SensingMatrixDC(
-            [deref(lock.feedback).component.name for lock in self.locks],
+            [deref(lock.feedback).owner.name for lock in self.locks],
             [lock.error_signal.readout.name for lock in self.locks],
             d_dof=self.d_dof_gain,
         )

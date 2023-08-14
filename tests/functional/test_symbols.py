@@ -296,11 +296,11 @@ def test_nary_keep_named_constants_pow():
 def test_param_ref_equality():
     # issue 514
     model = finesse.script.parse("var test 1e-3")
-    assert (model.test.value.ref == model.test.value.ref) is True
-    assert (-model.test.value.ref == model.test.value.ref) is False
-    assert (model.test.value.ref == -model.test.value.ref) is False
-    assert (model.test.value.ref == -(-model.test.value.ref)) is True
-    assert (-(-model.test.value.ref) == model.test.value.ref) is True
+    assert (model.test.ref == model.test.ref) is True
+    assert (-model.test.ref == model.test.ref) is False
+    assert (model.test.ref == -model.test.ref) is False
+    assert (model.test.ref == -(-model.test.ref)) is True
+    assert (-(-model.test.ref) == model.test.ref) is True
 
 
 def test_function_arg_expand_collect():

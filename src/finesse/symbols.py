@@ -843,7 +843,7 @@ class Symbol(abc.ABC):
         ...     var a b+1
         ...     '''
         ... )
-        >>> model.a.value.value.expand_symbols()
+        >>> model.a.value.expand_symbols()
         <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
 
         Parameters

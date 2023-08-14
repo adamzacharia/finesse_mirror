@@ -1588,12 +1588,7 @@ cdef class CarrierSignalMatrixSimulation:
             Py_ssize_t i
             # TODO (sjr) Should probably cache these or move away from
             #            lists for best performance
-            Py_ssize_t Nvws = len(self.variable_workspaces)
             Py_ssize_t Ncws = len(self.workspaces)
-
-        for i in range(Nvws):
-            ews = self.variable_workspaces[i]
-            ews.update_parameter_values()
 
         for i in range(Ncws):
             ws = self.workspaces[i]
@@ -1826,7 +1821,7 @@ cdef class CarrierSignalMatrixSimulation:
 
     cpdef initialise_workspaces(self):
         cdef ConnectorMatrixSimulationInfo info
-        from finesse.components import Connector, Cavity, Variable
+        from finesse.components import Connector, Cavity
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
         # over. Maybe once we have all the lists filled we can covert them into some PyObject
         # memoryview
@@ -1834,7 +1829,6 @@ cdef class CarrierSignalMatrixSimulation:
         self.workspaces = []
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
-        self.variable_workspaces = []
         self.gouy_phase_workspaces = []
 
         if self.is_modal and self.trace == NULL:
@@ -1902,11 +1896,6 @@ cdef class CarrierSignalMatrixSimulation:
                     # None means the component doesn't want anything
                     # to do with this simulation
                     raise Exception("Unexpected workspace type")
-            elif isinstance(el, Variable):
-                ws = el._get_workspace(self)
-                if ws is not None:
-                    self.variable_workspaces.append(ws)
-                    self.workspace_name_map[el.name] = ws
             elif isinstance(el, Cavity):
                 self.cavity_workspaces[el] = el._get_workspace(self)
                 self.workspace_name_map[el.name] = self.cavity_workspaces[el]
@@ -1922,9 +1911,6 @@ cdef class CarrierSignalMatrixSimulation:
             # changing elements
             if self.is_modal:
                 ws.compile_abcd_cy_exprs()
-
-        for vws in self.variable_workspaces:
-            vws.compile_cy_exprs()
 
         LOGGER.info("Refilling carrier elements:\n%s", self.carrier.workspaces.to_refill)
 

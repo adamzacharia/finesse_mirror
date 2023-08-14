@@ -39,7 +39,7 @@ def test_mirror_refl_trns_via_variable():
     pd trns ITM.p2.o
 
     var v 1
-    xaxis(v.value, lin, 0, 1, 2)
+    xaxis(v, lin, 0, 1, 2)
     """
     )
 
@@ -60,7 +60,7 @@ def test_zero_expression():
     variable c b*a
     """
     )
-    model.a.value.is_tunable = True
+    model.a.is_tunable = True
     try:
         model.run()
     except finesse.exceptions.NoLinearEquations:

@@ -8,6 +8,8 @@ from copy import deepcopy
 import logging
 import numbers
 import weakref
+import finesse
+
 from collections import namedtuple
 from finesse_numpydoc import ClassDoc
 from .element import ModelElement
@@ -40,7 +42,6 @@ ParameterInfo = namedtuple(
     )
 )
 
-
 class ParameterRef(Symbol):
     """
     A symbolic instance of a parameter in the model. A parameter
@@ -49,9 +50,12 @@ class ParameterRef(Symbol):
     """
 
     def __init__(self, param):
+        if param is None:
+            raise ValueError("ParameterRef cannot reference None")
         self.__param = weakref.ref(param)
-        self.__name = f"{self.owner.name}.{self.parameter.name}"
+        self.__name = self.parameter.full_name
         self.__cyexpr_name = self.__name.replace(".", "_").lower().encode("UTF-8")
+        self.__full_name = self.parameter.full_name
 
     @property
     def parameter(self):
@@ -63,7 +67,7 @@ class ParameterRef(Symbol):
 
     @property
     def full_name(self):
-        return self.parameter.full_name
+        return self.__full_name
 
     @property
     def cyexpr_name(self):
@@ -89,7 +93,7 @@ class ParameterRef(Symbol):
 
     @property
     def owner(self):
-        return self.parameter.component
+        return self.parameter.owner
 
     def __symeq__(self, obj):
         if isinstance(obj, ParameterRef):
@@ -107,12 +111,19 @@ class ParameterRef(Symbol):
         return hash(self.parameter)
 
     def __deepcopy__(self, memo):
+        from finesse.model import Model
+
         cls = self.__class__
         result = cls.__new__(cls)
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
         owner_id = id(self.parameter.owner)
-        new_model = memo.get(id(self.parameter.owner._model))
+        owner = memo.get(owner_id)
+
+        if type(owner) is Model:
+            new_model = memo.get(id(self.parameter.owner))
+        else:
+            new_model = memo.get(id(self.parameter.owner._model))
 
         # We need to update this reference later on
         # This will be called when the port property
@@ -136,20 +147,24 @@ class ParameterRef(Symbol):
 
         if keep_changing_symbols and p.is_changing:
             return self
+
         if keep is not None:
             if self.name == keep:
                 return self
             elif is_iterable(keep):
                 if self.name in keep or self in keep:
                     return self
+
         if subs is not None:
             if self.name in subs:
                 return subs[self.name]
             if self in subs:
                 return subs[self]
+
         if hasattr(p.value, "eval"):
             return p.value.eval()
-        return p.value
+        else:
+            return p.value
 
 
 cdef class Parameter:
@@ -158,36 +173,46 @@ cdef class Parameter:
     # so that when the `help` is used
     @property
     def __doc__(self):
-        doc = ClassDoc(type(self.__component()))
+        doc = ClassDoc(type(self.__owner()))
         bkp = '\n'
         for p in doc['Parameters']:
             if p.name == self.name:
                 return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
 
-    def __init__(self, parameter_info, component):
+    def __init__(self, parameter_info, owner):
         from finesse.element import ModelElement
+        from finesse.model import Model
+
         self.__value = None
         self.__cvalue = 0.0
-
         self.__units = parameter_info.units
         self.__name = parameter_info.name
         self.__datatype = parameter_info.dtype
         self.__datatype_cast = parameter_info.dtype_cast
-        self.__full_name = f"{component.name}.{parameter_info.name}"
         self.__description = parameter_info.description
-        self.__component = weakref.ref(component)
-        self.__component_type = type(component)
+        self.__owner = weakref.ref(owner)
+        self.__owner_type = type(owner)
         self.__changeable_during_simulation = parameter_info.changeable_during_simulation
         self._locked = False
         self.external_setters = []
         self.__is_tunable = False
         self.__update_state()
         self.is_geometric = False
-        self.__validator = ModelElement._validators[self.__component_type][self.name]
+
         self.__resolving = False
         self.__disable_state_type_change = False
 
-        # TODO: (jwp) temporary solution to work around deepcopy complications with Cython inheritance. This would ideally be defined in GeometricParameter which inherits from Parameter. We should determine if a separate class for GeometricParameter is necessary.
+        if self.__owner_type != Model:
+            self.__full_name = f"{owner.name}.{parameter_info.name}"
+            self.__validator = ModelElement._validators[self.__owner_type][self.name]
+        else:
+            # Model parameters don't have a full name as they are global
+            self.__full_name = parameter_info.name
+
+        # TODO: (jwp) temporary solution to work around deepcopy complications with Cython
+        # inheritance. This would ideally be defined in GeometricParameter which inherits
+        # from Parameter. We should determine if a separate class for GeometricParameter
+        # is necessary.
         self.is_nr = False
 
     cdef __cdeepcopy__(self, Parameter new, dict memo):
@@ -203,7 +228,7 @@ cdef class Parameter:
         new.state = self.state
         new.__value = deepcopy(self.__value, memo)
         new.__cvalue = self.__cvalue
-        new.__component_type = self.__component_type
+        new.__owner_type = self.__owner_type
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
         new.__disable_state_type_change = self.__disable_state_type_change
@@ -218,7 +243,7 @@ cdef class Parameter:
         self.__cdeepcopy__(new, memo)
 
         # Manually update the weakrefs to be correct
-        id_component = id(self.component)
+        id_component = id(self.owner)
 
         if id_component not in memo:
             # We need to update this reference later on
@@ -229,13 +254,13 @@ cdef class Parameter:
             # for this function should goto zero and be garbage
             # collected
             def update_later():
-                new.__component = weakref.ref(memo[id(self.component)])
+                new.__owner = weakref.ref(memo[id(self.owner)])
 
-            new.__component = update_later  # just in case something calls
+            new.__owner = update_later  # just in case something calls
             # this weakref in the meantime
-            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+            memo[id(self.__owner()._model)].after_deepcopy.append(update_later)
         else:
-            new.__component = weakref.ref(memo[id(self.component)])
+            new.__owner = weakref.ref(memo[id(self.owner)])
 
         return new
 
@@ -284,14 +309,11 @@ cdef class Parameter:
                 raise ex
 
     @property
-    def component(self):
-        """The component/element this parameter is associated with"""
-        return self.__component()
-
-    @property
     def owner(self):
-        """The component/element this parameter is associated with"""
-        return self.__component()
+        """The component/element this parameter is associated with, this could
+        be a :class:`finesse.element.ModelElement` or a :class:`finesse.model.Model`.
+        """
+        return self.__owner()
 
     @property
     def locked(self):
@@ -302,7 +324,7 @@ cdef class Parameter:
     def is_default_for_owner(self):
         """Whether this parameter is the default for the owning model element."""
         try:
-            return self.component.default_parameter_name == self.name
+            return self.owner.default_parameter_name == self.name
         except AttributeError:
             return False
 
@@ -314,9 +336,9 @@ cdef class Parameter:
     @property
     def _model(self):
         """
-        Returns the model that this component is connected to. Raises an exception if
+        Returns the model that this owner is connected to. Raises an exception if
         it is not connected to anything to stop code accidently using unconnected
-        components by accident.
+        owner by accident.
 
         Returns
         -------
@@ -326,10 +348,12 @@ cdef class Parameter:
         ------
         :class:`.exceptions.ComponentNotConnected`
         """
-        if self.__component() is None:
+        if self.__owner() is None:
             raise ComponentNotConnected("Lost weak reference")
+        elif isinstance(self.__owner(), finesse.model.Model):
+            return self.__owner()
         else:
-            return self.__component()._model
+            return self.__owner()._model
 
     @property
     def full_name(self):
@@ -388,7 +412,7 @@ cdef class Parameter:
         self.__resolving = True
 
         if callable(self.value):
-            self.value = self.value(self.component._model)
+            self.value = self.value(self.owner._model)
 
         self.__resolving = False
         self.__update_state()
@@ -402,7 +426,7 @@ cdef class Parameter:
         call time.
         """
         if self.state == ParameterState.Symbolic:
-            refs = {**self.component._model.elements, **PYFUNCTION_MAP}
+            refs = {**self.owner._model.elements, **PYFUNCTION_MAP}
             sym_str = str(self.value)
             ARGS = []
             for i, arg in enumerate(args):
@@ -574,10 +598,10 @@ cdef class Parameter:
         return f"{self.value}{units}"
 
     def __repr__(self):
-        if self.__component() is None:
+        if self.__owner() is None:
             return f"❮LOST WEAKREF.{self.name}={str(self.value)}❯"
         else:
-            return f"❮{self.__component().name}.{self.name}={str(self.value)} @ {hex(id(self))}❯"
+            return f"❮{self.full_name}={str(self.value)} @ {hex(id(self))}❯"
 
     def __add__(A, B):
         if isinstance(A, Parameter):
@@ -615,7 +639,7 @@ cdef class Parameter:
                 return A.value % B.value
             return A.value % B
         return A % B.value
-    
+
     def __divmod__(A, B):
         if hasattr(A, "value"):
             return divmod(A.value, B)
@@ -634,7 +658,7 @@ cdef class Parameter:
 
     def __pos__(self):
         return self.value
-    
+
     def __abs__(self):
         return abs(self.value)
 
@@ -646,16 +670,16 @@ cdef class Parameter:
 
     def __int__(self):
         return int(self.value)
-    
+
     def __round__(self, ndigits=None):
         return round(self.value, ndigits)
-    
+
     def __trunc__(self):
         return math.trunc(self.value)
-    
+
     def __floor__(self):
         return math.floor(self.value)
-    
+
     def __ceil__(self):
         return math.ceil(self.value)
 
@@ -663,39 +687,19 @@ cdef class Parameter:
         return id(self)
 
     def __eq__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value == B.value
-            return A.value == B
-        return A == B.value
+        return A.value == B or (A.value == B.value if hasattr(B, 'value') else False)
 
     def __ge__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value >= B.value
-            return A.value >= B
-        return A >= B.value
+        return A.value >= B or (A.value >= B.value if hasattr(B, 'value') else False)
 
     def __gt__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value > B.value
-            return A.value > B
-        return A > B.value
+        return A.value > B or (A.value > B.value if hasattr(B, 'value') else False)
 
     def __le__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value <= B.value
-            return A.value <= B
-        return A <= B.value
+        return A.value <= B or (A.value <= B.value if hasattr(B, 'value') else False)
 
     def __lt__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value < B.value
-            return A.value < B
-        return A < B.value
+        return A.value < B or (A.value < B.value if hasattr(B, 'value') else False)
 
     def __bool__(self):
         return bool(self.value)
@@ -712,8 +716,11 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, parameter_info, component):
-        super().__init__(parameter_info, component)
+    def __init__(self, parameter_info, owner):
+        if not isinstance(owner, finesse.element.ModelElement):
+            raise ValueError(f"owner of a geometric parmameter must be a ModelElement, not `{repr(owner)}`")
+
+        super().__init__(parameter_info, owner)
         self.is_geometric = True
         self.is_nr = self.name == "nr"
 
@@ -723,7 +730,7 @@ cdef class GeometricParameter(Parameter):
         self.__cdeepcopy__(new, memo)
 
         # Manually update the weakrefs to be correct
-        id_component = id(self.component)
+        id_component = id(self.owner)
 
         if id_component not in memo:
             # We need to update this reference later on
@@ -734,13 +741,13 @@ cdef class GeometricParameter(Parameter):
             # for this function should goto zero and be garbage
             # collected
             def update_later():
-                new.__component = weakref.ref(memo[id(self.component)])
+                new.__owner = weakref.ref(memo[id(self.owner)])
 
-            new.__component = update_later  # just in case something calls
+            new.__owner = update_later  # just in case something calls
             # this weakref in the meantime
-            memo[id(self.__component()._model)].after_deepcopy.append(update_later)
+            memo[id(self.__owner()._model)].after_deepcopy.append(update_later)
         else:
-            new.__component = weakref.ref(memo[id(self.component)])
+            new.__owner = weakref.ref(memo[id(self.owner)])
 
         return new
 
@@ -751,7 +758,7 @@ cdef class GeometricParameter(Parameter):
         """Method for updating dependent ABCD matrices of the parameter *outside*
         of a simulation."""
         cdef:
-            dict abcd_matrices = self.component._abcd_matrices
+            dict abcd_matrices = self.owner._abcd_matrices
             list matrix_handles = list(abcd_matrices.values())
 
             object full_symbolic # Full symbolic ABCD matrix
@@ -761,12 +768,12 @@ cdef class GeometricParameter(Parameter):
 
         if self.is_nr: # Parameter is a refractive index
             from finesse.components import Surface
-            if self.component.portA is not None:
-                p1_comp = self.component.portA.component
+            if self.owner.portA is not None:
+                p1_comp = self.owner.portA.component
             else:
                 p1_comp = None
-            if self.component.portB is not None:
-                p2_comp = self.component.portB.component
+            if self.owner.portB is not None:
+                p2_comp = self.owner.portB.component
             else:
                 p2_comp = None
             # and if either / both ports are associated with Surfaces

@@ -358,7 +358,7 @@ def run_axes_scan(
         raise Exception("Param, offsets, axes, and out_shape lengths are not the same")
 
     for p in params:
-        if p.datatype is not float:
+        if p.datatype not in (float, np.float64):
             raise Exception(f"Can only vary parameters with datatype float, not {p.full_name} with {p.datatype}")
 
     try:
