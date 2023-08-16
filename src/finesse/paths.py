@@ -1,6 +1,7 @@
 """Containers for paths traversed through a configuration."""
 
 from .utilities.tables import Table
+from .symbols import simplification
 
 
 class OpticalPath:
@@ -93,7 +94,8 @@ class OpticalPath:
         :getter: Returns the total traversed length of the optical path (in metres).
         """
         if self.symbolic:
-            return sum([space.L.ref * space.nr.ref for space in self.spaces])
+            with simplification(allow_flagged=True):
+                return sum([space.L.ref * space.nr.ref for space in self.spaces])
         else:
             return sum([space.L * space.nr for space in self.spaces])
 
@@ -104,6 +106,7 @@ class OpticalPath:
         :getter: Returns the total length (in metres).
         """
         if self.symbolic:
-            return sum([space.L.ref for space in self.spaces])
+            with simplification(allow_flagged=True):
+                return sum([space.L.ref for space in self.spaces])
         else:
             return sum([space.L for space in self.spaces])
