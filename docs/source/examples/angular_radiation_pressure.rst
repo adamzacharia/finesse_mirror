@@ -13,8 +13,9 @@ This refers to the fact that the optical torques modify the two suspension modes
 one mode harder (higher in resonant frequency) and the other softer (lower in resonant
 frequency).
 
-More can be read up on regarding angular instabilities shown here in :cite:`SIDLES2006167`
-and :cite:`Hirose:10`.
+More can be read up on regarding angular instabilities shown here in
+:cite:`SIDLES2006167`, :cite:`Hirose:10`, and more on Advanced LIGO angular control
+design in :cite:`T0900511`.
 
 First let us import the various features we will need. For this example
 we will use the Python API rather than KatScript as a demonstration.
@@ -61,38 +62,61 @@ dynamics. The pendulum has a resonance at 0.6 Hz and a moment of inertia of 0.75
     model.connect(M1.p1, M2.p1, L=L)
     model.connect(LASER.p1, M1.p2)
     model.add(fc.Cavity('cavARM', M2.p1.o))
-    model.add(det.PowerDetector('P', M1.p1.o)) # cavity power
+    model.add(det.PowerDetector('P', M1.p1.o)); # cavity power
 
 Next we need analyse the geometry of our cavity and determine how much of each mirror
-motion makes up HARD and SOFT, this requires computing the $r$ factor ()
+motion makes up HARD and SOFT, this requires computing the $r$ factor :cite:`T0900511`
 
 .. jupyter-execute::
 
     # Now we compute the decomposition of HARD and SOFT modes into motions of M1 and M2
     g_1 = 1 - float(L / np.abs(M1.Rcx.value)) # input mirror g-factor
     g_2 = 1 - float(L / np.abs(M2.Rcx.value)) # end mirror g-factor
-    r = 2 / ((g_1 - g_2) + np.sqrt((g_2 - g_1) ** 2 + 4))
+
+    r = model.add_parameter(
+        'r',
+        2 / ((g_1 - g_2) + np.sqrt((g_2 - g_1) ** 2 + 4)),
+        description='r term in eq.3.5 in T0900511',
+    )
+
+Above we have added a new parameter to the model using `model.add_parameter` so that
+later we can change its value and any other element that uses `model.r` will automatically
+update itself. This also means we can vary `r` with an action such as `Xaxis` to sweep
+through different values easily.
 
 Now we can define a new global degree of freedom in the model that combines the local
-motions of each cavity mirror.
+motions of each cavity mirror. Here we use `r.ref` to make a reference to the new parameter
+we added.
 
 .. jupyter-execute::
 
-    HARD = model.add(fc.DegreeOfFreedom("HARD", M1.dofs.F_pitch, -1, M2.dofs.F_pitch, +r))
-    SOFT = model.add(fc.DegreeOfFreedom("SOFT", M1.dofs.F_pitch, +r, M2.dofs.F_pitch, +1))
+    HARD = model.add(fc.DegreeOfFreedom("HARD", M1.dofs.F_pitch, -1, M2.dofs.F_pitch, +r.ref))
+    SOFT = model.add(fc.DegreeOfFreedom("SOFT", M1.dofs.F_pitch, +r.ref, M2.dofs.F_pitch, +1))
+
+    print(HARD.amplitudes)
+    print(SOFT.amplitudes)
+
+We can see our amplitudes now depend on a symbolic reference to `r`. You can see what the
+current numerical value is by simply casting this array to a float type which forces an
+evaluation of the
+
+.. jupyter-execute::
+
+    print("model.r = ", model.r.eval())
+    print("Current HARD amplutudes:", HARD.amplitudes.astype(float))
 
 It is worth stopping here to note that we are defining the HARD and SOFT mode to drive a
 pitch torque by using `M1.dofs.F_pitch`, a :class:`finesse.components.general.LocalDegreeOfFreedom`.
-A local degree of freedom collects together the any static (DC) and small signal (AC)
-states at an element is. In this case it's a degree of freedom that drives a pitch force
+A local degree of freedom collects together the static (DC) and small signal (AC)
+states of an element. In this case it's a degree of freedom that drives a pitch force
 (or torque, all forces/torque nodes are prepended with `F_`).
 
 We can see what this local degree of freedom is by outputing its `AC_IN`, `AC_OUT`, `DC` attributes.
 
 .. jupyter-execute::
 
-    print(model.M1.dofs.F_pitch.AC_IN)
-    print(model.M1.dofs.F_pitch.AC_OUT)
+    print(repr(model.M1.dofs.F_pitch.AC_IN))
+    print(repr(model.M1.dofs.F_pitch.AC_OUT))
     print(repr(model.M1.dofs.F_pitch.DC))
 
 The `AC_IN` defines which signal node will be excited by this DOF, for example  `HARD.AC.i`.
@@ -170,8 +194,10 @@ excite the other mode as well.
 .. jupyter-execute::
 
     LASER.P = 1410 * 3/2 # get to roughly 600kW
-    HARD.amplitudes[:] = [-1, +1]
-    SOFT.amplitudes[:] = [+1, +1]
+    model.r = 1
+    # Or alternatively you can replace the amplitudes directly with something like
+    # HARD.amplitudes[:] = [-1, +1]
+    # SOFT.amplitudes[:] = [+1, +1]
     sol = model.run(freq_resp)
     axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
     finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
