@@ -16,7 +16,7 @@ from libc.stdio cimport printf
 from finesse.cymath.complex cimport conj
 from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.exceptions import NoLinearEquations
-
+from finesse.env import warn
 
 cdef sortkey(x):
     return int(x.to)
@@ -1487,8 +1487,13 @@ cdef class KLUMatrix(CCSMatrix):
                          &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during refactor: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
-
+            # Occassionaly the refactor is not good enough and the matrix appears singular
+            # In some cases this can be fixed with a proper factorisation again
+            if self.Common.status == 1:
+                # warn("Matrix appears singular, trying factorisation again") # probably not worth warning user about
+                self.factor() # if the matrix is properly messed up this will raise an exception
+            else:
+                raise RuntimeError("An error occurred in KLU during refactor: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
 
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0):
