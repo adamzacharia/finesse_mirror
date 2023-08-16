@@ -5,7 +5,9 @@ import re
 from finesse.components.node import NodeType
 
 
-def get_loops_blockdiag_code(model, f=sys.stdout, remove_mechanical_to_mechanical=True):
+def get_loops_blockdiag_code(
+    model, *nodes, file=sys.stdout, remove_mechanical_to_mechanical=True
+):
     from finesse.components.node import SignalNode
     from copy import deepcopy
     import networkx as nx
@@ -27,7 +29,7 @@ def get_loops_blockdiag_code(model, f=sys.stdout, remove_mechanical_to_mechanica
         for i, o in deepcopy(signal_network.edges):
             if (
                 model.get(i).type == NodeType.MECHANICAL
-                and model.get(i).type == NodeType.MECHANICAL
+                and model.get(o).type == NodeType.MECHANICAL
             ):
                 signal_network.remove_edge(i, o)
 
@@ -45,25 +47,37 @@ def get_loops_blockdiag_code(model, f=sys.stdout, remove_mechanical_to_mechanica
     signal_network.remove_nodes_from(list(nx.isolates(signal_network)))
     net = signal_network
 
-    print("blockdiag {", file=f)
-    print("default_shape = box;", file=f)
-    for n in net.nodes:
+    sources = [node for node in net.nodes if net.in_degree(node) == 0]
+    sinks = [node for node in net.nodes if net.out_degree(node) == 0]
+
+    paths = []
+    nodes_added = set()
+    for source in sources:
+        for sink in sinks:
+            for path in nx.all_simple_paths(signal_network, source, sink):
+                if len(nodes) == 0 or any(n in set(path) for n in nodes):
+                    nodes_added.update(path)
+                    paths.append(path)
+
+    print("blockdiag {", file=file)
+    print("default_shape = box;", file=file)
+    for n in nodes_added:
         res = re1.match(n).groupdict()
         if res is None:
             raise Exception(f"Unexpected {n}")
         if res["sum"] is not None:
-            print(f"{n} [shape = circle , label='+', width=20, height=20];", file=f)
+            print(f"{n} [shape = circle , label='+', width=20, height=20];", file=file)
         elif res["optics_dir"] == "out":
-            print(f"{n} [shape = beginpoint, label = '{res['name']}'];", file=f)
+            print(f"{n} [shape = beginpoint, label = '{res['name']}'];", file=file)
         elif res["optics_dir"] == "in":
-            print(f"{n} [shape = endpoint, label = '{res['name']}'];", file=f)
+            print(f"{n} [shape = endpoint, label = '{res['name']}'];", file=file)
         else:
-            print(f"{n} [label = '{res['name']}'];", file=f)
+            print(f"{n} [label = '{res['name']}'];", file=file)
 
-    for i, o in signal_network.edges():
-        print(f"{i} -> {o};", file=f)
+    for path in paths:
+        print(" -> ".join(path), ";", file=file)
 
-    print("}", file=f)
+    print("}", file=file)
 
 
 def display_blockdiag_output(cell, output_format="svg", return_svg=False):
@@ -111,7 +125,9 @@ def display_blockdiag_output(cell, output_format="svg", return_svg=False):
         return data
 
 
-def display_loops_blockdiag(model, remove_mechanical_to_mechanical=True, **kwargs):
+def display_loops_blockdiag(
+    model, *nodes, remove_mechanical_to_mechanical=True, **kwargs
+):
     """Displays a block diagram of a model using the `blockdiag` package. Only signal
     path (electronic and mechanical) connections are shown.
 
@@ -119,6 +135,9 @@ def display_loops_blockdiag(model, remove_mechanical_to_mechanical=True, **kwarg
     ----------
     model : :class:`Model`
         Model to display
+    *nodes : iterable[str]
+        Nodes to include in the diagram. This will include any path that have the
+        nodes in
     remove_mechanical_to_mechanical : bool, optional
         If true, mechanical to mechanical node edges
     **kwargs
@@ -130,6 +149,9 @@ def display_loops_blockdiag(model, remove_mechanical_to_mechanical=True, **kwarg
     """
     f = io.StringIO()
     get_loops_blockdiag_code(
-        model, f, remove_mechanical_to_mechanical=remove_mechanical_to_mechanical
+        model,
+        *nodes,
+        file=f,
+        remove_mechanical_to_mechanical=remove_mechanical_to_mechanical,
     )
     return display_blockdiag_output(f.getvalue(), **kwargs)
