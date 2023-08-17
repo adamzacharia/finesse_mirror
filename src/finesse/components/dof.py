@@ -188,6 +188,7 @@ class DegreeOfFreedom(Connector):
                     else:
                         mat_views[0][:] = ws.amplitudes[idx]
 
+            if hasattr(ws.signal.connections, f"out{idx}_AC"):
                 # fill drives to AC output node
                 mat_views = getattr(ws.signal.connections, "out" + str(idx) + "_AC")
                 if mat_views:
