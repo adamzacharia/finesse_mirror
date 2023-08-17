@@ -18,6 +18,7 @@ class FDWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
         needs_carrier = False
         needs_signal = False
+        self.lower_audio = False
         self.is_f_changing = owner.f.is_changing
         if owner.f.eval() is None:
             raise ValueError(
@@ -36,6 +37,7 @@ class FDWorkspace(DetectorWorkspace):
             f = sim.signal.get_frequency_object(fval, owner.node)
             if f is not None:
                 needs_signal = True
+                self.lower_audio = f.audio_order < 0
                 fs.append((f, sim.signal))
 
         if len(fs) == 0:
@@ -58,9 +60,14 @@ class FDWorkspace(DetectorWorkspace):
 
     def __output(self, ws):
         if ws.sim.is_modal:
-            return np.asarray(
+            z = np.asarray(
                 ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
             ) / np.sqrt(2)
+
+            if self.lower_audio:
+                return z.conj()
+            else:
+                return z
         else:
             return np.nan
 
