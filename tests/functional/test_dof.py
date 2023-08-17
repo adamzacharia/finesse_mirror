@@ -75,7 +75,16 @@ def test_custom_local_dof(IN, OUT):
     if IN is not None:
         AC_IN = ldof.AC_IN.full_name
         assert (DOF.AC.i.full_name, AC_IN) in model.network.in_edges(AC_IN)
+        sol = model.run(
+            FrequencyResponse([1], IN, [DOF.AC.i]),
+        )
+        assert np.all(sol.out == 0)
 
     if OUT is not None:
         AC_OUT = ldof.AC_OUT.full_name
         assert (AC_OUT, DOF.AC.o.full_name) in model.network.out_edges(AC_OUT)
+        sol = model.run(
+            FrequencyResponse([1], OUT, [OUT, DOF.AC.o]),
+        )
+        assert np.all(sol.out == 1)
+    # %%
