@@ -528,7 +528,7 @@ test/random-order:
 docs/html:
   stage: docs
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com"
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_COMMIT_BRANCH == "develop")
   tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py311
@@ -556,6 +556,7 @@ docs/html:
     paths:
       - docs/build/html
       - sphinxlogs  # Temporary, see #270
+
 
 # NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
 # updated to the latest Python release, requiring the `needs` below to be periodically
