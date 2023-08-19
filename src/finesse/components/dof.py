@@ -118,12 +118,10 @@ class DegreeOfFreedom(Connector):
                 raise Exception(
                     f"{repr(self)} is using a node {self.node} from a different model"
                 )
-        # Setup this DOf to set itself as an external
-        # setter for the DC parameters it injects into
-        model._on_pre_build.append(self._pre_build)
-        model._on_unbuild.append(self._on_unbuild)
 
-    def _pre_build(self):
+        self.__apply_setters()
+
+    def __apply_setters(self):
         # Set up the DC parameters to be controlled externally, by this DOF element
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
@@ -133,7 +131,7 @@ class DegreeOfFreedom(Connector):
                 # mark that this element will be controlling the value of this parameter
                 node.DC.set_external_setter(self, amp * self.DC.ref)
 
-    def _on_unbuild(self):
+    def __remove_setters(self):
         # need to remove our
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
@@ -147,8 +145,15 @@ class DegreeOfFreedom(Connector):
 
     @property
     def amplitudes(self):
-        ":getter: Returns the node amplitudes which a node is driven."
-        return np.asarray(self.__amplitudes)
+        ":getter: Returns copy off the amplitudes which a node is driven."
+        return self.__amplitudes.copy()
+
+    @amplitudes.setter
+    def amplitudes(self, value):
+        self.__amplitudes[:] = value
+        # Need to re-apply setters
+        self.__remove_setters()
+        self.__apply_setters()
 
     @property
     def dc_enabled(self):

@@ -20,7 +20,7 @@ from .env import warn
 from .warnings import  ModelParameterSettingWarning
 from .symbols import PYFUNCTION_MAP, Symbol, Resolving
 from .utilities import is_iterable
-from .exceptions import FinesseException
+from .exceptions import FinesseException, ExternallyControlledExcetpion
 
 LOGGER = logging.getLogger(__name__)
 
@@ -195,6 +195,7 @@ cdef class Parameter:
         self.__changeable_during_simulation = parameter_info.changeable_during_simulation
         self._locked = False
         self.external_setters = []
+        self.__symbols_added = []
         self.__is_tunable = False
         self.__update_state()
         self.is_geometric = False
@@ -396,7 +397,7 @@ cdef class Parameter:
         if self._locked:
             raise ParameterLocked()
         if len(self.external_setters) > 0:
-            raise FinesseException(f"{repr(self)} is being externally controlled by {self.external_setters}, so it cannot be tuned directly.")
+            raise ExternallyControlledExcetpion(f"{repr(self)} is being controlled by {self.external_setters}, so it cannot be tuned directly.")
         if self.state == ParameterState.Symbolic:
             raise FinesseException(
                 f"{repr(self)} depends on a symbolic value so it cannot be directly changed. Instead try changing one of its dependencies: {self.value.parameters()}"
@@ -482,6 +483,7 @@ cdef class Parameter:
         if element in self.external_setters:
             raise Exception(f"{repr(element)} is already an external setter of {repr(self)}")
         self.external_setters.append(element)
+        self.__symbols_added.append(symbol)
         self._set_value(self.value + symbol)
 
     def remove_external_setter(self, element, symbol):
@@ -500,6 +502,18 @@ cdef class Parameter:
         self.external_setters.remove(element)
         # Use sympy to simplify the expression to remove the symbol
         self._set_value((self.value - symbol).sympy_simplify())
+
+    def _get_unset_value(self):
+        """Returns what the value of this parameter without any external setters"""
+        v = self.value
+        for s in self.__symbols_added:
+            v -= s
+        return (v).sympy_simplify()
+
+    @property
+    def is_externally_controlled(self):
+        "Whether this parameter is being externally controlled by another element"
+        return len(self.external_setters) > 0
 
     def _reset_cvalue(self):
         """Resets the C-level value. To be used in clean-up stage of an action."""
@@ -566,7 +580,7 @@ cdef class Parameter:
     @value.setter
     def value(self, value):
         if len(self.external_setters) > 0:
-            raise Exception(f"Model parameter {repr(self)} is being externally controlled by {self.external_setters}")
+            raise ExternallyControlledExcetpion(f"Model parameter {repr(self)} is being externally controlled by {self.external_setters}")
 
         self._set_value(value)
 

@@ -151,7 +151,7 @@ def freq_resp_noxaxis_fp_cavity(fp_cavity_model):
 @pytest.fixture
 def freq_resp_noxaxis_fp_cavity_detuned(fp_cavity_model):
     base = fp_cavity_model
-    base.ETMX.phi = 1
+    base.DARM.DC = 1
     base.fsig.f = 1e-3
 
     sol = base.run(

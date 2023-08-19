@@ -591,7 +591,10 @@ class KatUnbuilder:
 
     @_do_fill.register(Parameter)
     def _(self, parameter, path, ref_node, ref_extras):
-        return self._fill(parameter.value, path, ref_node)
+        if parameter.is_externally_controlled:
+            return self._fill(parameter._get_unset_value(), path, ref_node)
+        else:
+            return self._fill(parameter.value, path, ref_node)
 
     @_do_fill.register(ParameterRef)
     def _(self, reference, path, ref_node, ref_extras):

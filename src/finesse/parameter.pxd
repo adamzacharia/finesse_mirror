@@ -25,6 +25,7 @@ cdef class Parameter:
         readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state
         readonly bint is_geometric
+        list __symbols_added
         object __validator
         bint __resolving
         bint __changeable_during_simulation

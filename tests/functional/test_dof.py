@@ -87,4 +87,38 @@ def test_custom_local_dof(IN, OUT):
             FrequencyResponse([1], OUT, [OUT, DOF.AC.o]),
         )
         assert np.all(sol.out == 1)
-    # %%
+
+
+def test_external_set():
+    model = finesse.script.parse(
+        """
+        var Y 1
+        l l1
+        readout_dc PD
+        link(l1, PD)
+        dof INT l1.dofs.amp Y
+        fsig(1)
+        """
+    )
+
+    assert model.l1.P == 1 + model.Y.ref * model.INT.DC.ref
+
+
+def test_external_set_error():
+    from finesse.exceptions import ExternallyControlledExcetpion
+
+    model = finesse.script.parse(
+        """
+        var Y 1
+        l l1
+        readout_dc PD
+        link(l1, PD)
+        dof INT l1.dofs.amp Y
+        fsig(1)
+        """
+    )
+    with pytest.raises(ExternallyControlledExcetpion):
+        model.l1.P = 0
+
+
+# %%
