@@ -9,6 +9,7 @@ from finesse.parameter import float_parameter
 from more_itertools import roundrobin
 from finesse.symbols import Symbol
 from finesse.parameter import Parameter, ParameterRef
+from copy import copy
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -145,8 +146,8 @@ class DegreeOfFreedom(Connector):
 
     @property
     def amplitudes(self):
-        ":getter: Returns copy off the amplitudes which a node is driven."
-        return self.__amplitudes.copy()
+        ":getter: Returns copy of the amplitudes which a node is driven."
+        return copy(self.__amplitudes)
 
     @amplitudes.setter
     def amplitudes(self, value):
