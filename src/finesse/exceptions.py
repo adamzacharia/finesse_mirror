@@ -28,7 +28,7 @@ class FinesseException(Exception):
         return tb.get_stb()
 
 
-class ExternallyControlledExcetpion(FinesseException):
+class ExternallyControlledException(FinesseException):
     """Raised when a parameter value is changed but there are other elements that are
     controlling what the value is."""
 

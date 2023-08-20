@@ -22,10 +22,9 @@ cdef class Parameter:
         type __owner_type
         public object __owner
         public bint _locked
-        readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
+        dict __external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state
         readonly bint is_geometric
-        list __symbols_added
         object __validator
         bint __resolving
         bint __changeable_during_simulation

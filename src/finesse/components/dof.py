@@ -136,7 +136,7 @@ class DegreeOfFreedom(Connector):
         for node, amp in zip(self.drives, self.amplitudes):
             dc_param = node.DC
             if dc_param is not None:
-                node.DC.remove_external_setter(self, amp * self.DC.ref)
+                node.DC.remove_external_setter(self)
 
     @property
     def drives(self):

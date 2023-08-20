@@ -105,7 +105,7 @@ def test_external_set():
 
 
 def test_external_set_error():
-    from finesse.exceptions import ExternallyControlledExcetpion
+    from finesse.exceptions import ExternallyControlledException
 
     model = finesse.script.parse(
         """
@@ -117,8 +117,8 @@ def test_external_set_error():
         fsig(1)
         """
     )
-    with pytest.raises(ExternallyControlledExcetpion):
-        model.l1.P = 0
+    with pytest.raises(ExternallyControlledException):
+        model.run("xaxis(l1.P, lin, 0, 1, 1)")
 
 
 # %%
