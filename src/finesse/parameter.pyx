@@ -500,7 +500,13 @@ cdef class Parameter:
 
     def _get_unset_value(self):
         """Returns what the value of this parameter without any external setters"""
-        return self.__value
+        if not self.is_externally_controlled:
+            return self.__value
+        else:
+            v = self.__value
+            for x in self.__external_setters.values():
+                v -= x
+            return v.sympy_simplify()
 
     @property
     def is_externally_controlled(self):
