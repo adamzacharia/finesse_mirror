@@ -156,9 +156,7 @@ cdef class BaseSolution(ParameterChangingTreeNode):
                 r = ""
             return child.name + r
 
-        # Override default show_max_children to 3 so large nested solutions do not print
-        # huge trees.
-        return self.draw_tree(fn_name, title="Solution Tree", show_max_children=3)
+        return self.draw_tree(fn_name, title="Solution Tree")
 
     def __getitem__(self, key):
         try:
