@@ -74,6 +74,18 @@ cdef class Material(object):
         """The temperature materials properties are defined at [K]"""
         return self.values.T
 
+FusedSilica = Material(
+    0, # coefficient of linear expansion
+    1,   # refractive Index
+    0, # dn/dt
+    0,   # Thermal Conductivity
+    0,   # Emissivity
+    0,   # Poisson ratio
+    0, # Youngs Modulus
+    0,   # density
+    0,    # Specific heat
+    0,    # reference temperature
+)
 
 FusedSilica = Material(
     5.5e-7, # coefficient of linear expansion
@@ -117,7 +129,7 @@ CaF2_300K_2um = Material(
 
 # Fused silica used for iLIGO
 # reference CTE (NIST SRM  739)
-Corning7940 = Material( 
+Corning7940 = Material(
     4.869e-07,  # coefficient of linear expansio
     1.45,       # refractive Index
     9.6e-6,     # dn/dt
