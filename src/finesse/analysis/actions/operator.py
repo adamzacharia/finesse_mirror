@@ -35,6 +35,30 @@ class EigenmodesSolution(BaseSolution):
         Array of HOMs used in the model at the time this was computed
     """
 
+    def loss(self, remove_planewave_loss=False):
+        """Computes the round trip loss of all the eigenmodes of the cavity. Eigenmodes
+        are ordered by loss. Lowest loss may not be the fundamental mode.
+
+        Parameters
+        ----------
+        remove_planewave_loss : bool, optional
+            Whether to remove the roundtrip loss a plane wave would experience
+            to see the loss induced from HOM effects.
+
+        Returns
+        -------
+        index : array_like
+            Indicies of ordering for the eigvalues and eigvectors of this solution
+        loss : array_like
+            Roundtrip loss of modes
+        """
+        idx = np.argsort(1 - abs(self.eigvalues) ** 2)
+        eigx_values = self.eigvalues[idx]
+        loss = 1 - abs(eigx_values) ** 2
+        if remove_planewave_loss:
+            loss = loss - self.cavity_planewave_loss
+        return idx, loss
+
     def plot_roundtrip_loss(self, remove_planewave_loss=False, ax=None, **kwargs):
         """Plots the roundtrip loss of the cavity for each eigenmode.
 
