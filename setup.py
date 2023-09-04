@@ -20,6 +20,8 @@ from distutils.errors import CompileError
 SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 
+CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
+
 
 def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[]):
     fn = lambda x: [x] if type(x) is str else x
@@ -340,7 +342,7 @@ def ext_modules():
 
     # If debug mode is set then ensure profiling
     # is switched on for all extensions
-    if os.environ.get("CYTHON_DEBUG", False):
+    if CYTHON_DEBUG:
         compiler_directives["profile"] = True
 
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
@@ -391,7 +393,7 @@ def ext_modules():
         language_level=3,
         nthreads=NUM_JOBS,
         compiler_directives=compiler_directives,
-        gdb_debug=False,
+        gdb_debug=CYTHON_DEBUG,
         compile_time_env=compile_time_env,
     )
 
