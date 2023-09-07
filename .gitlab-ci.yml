@@ -564,7 +564,7 @@ docs/html:
 docs/pdf:
   stage: docs
   needs:
-    - build/manylinux/x86_64/py310  # See note above.
+    - build/manylinux/x86_64/py311  # See note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
