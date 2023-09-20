@@ -94,9 +94,12 @@ class PrintModelAttr(Action):
     *args : (str,)
         Strings input for the attribute to print
 
-    eval: bool, optional
+    eval : bool, optional
         When `True` symbolic expressions will be evaluated before printing.
         Defaults to `True`.
+
+    prefix : str, optional
+        Optional string to print before the attributes
 
     Examples
     --------
@@ -105,26 +108,24 @@ class PrintModelAttr(Action):
     >>> PrintModelAttr("m1.R", "bs.phi")
     """
 
-    def __init__(self, *args, eval=True):
+    def __init__(self, *args, eval=True, prefix=""):
         super().__init__(self.__class__.__name__)
         self.args = tuple(a if isinstance(a, str) else a.full_name for a in args)
+        self.prefix = prefix
         self._eval = eval
 
     def _requests(self, model, memo, first=True):
         pass
 
     def _do(self, state):
-        if self._eval:
-            out = []
-            for _ in self.args:
-                obj = state.model.get(_)
-                if hasattr(obj, "eval"):
-                    out.append(f"{_}={obj.eval()}")
-                else:
-                    out.append(f"{_}={obj}")
-            print(*out)
-        else:
-            print(*(f"{_}={state.model.get(_)}" for _ in self.args))
+        out = [self.prefix]
+        for _ in self.args:
+            obj = state.model.get(_)
+            if hasattr(obj, "eval") and self._eval:
+                out.append(f"{_}={obj.eval()}")
+            else:
+                out.append(f"{_}={obj}")
+        print(*out)
 
 
 class Change(Action):
