@@ -528,7 +528,7 @@ test/random-order:
 docs/html:
   stage: docs
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_COMMIT_BRANCH == "develop")
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_TAG)
   tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py311
