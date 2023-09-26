@@ -13,6 +13,7 @@ from .integrators import (
 from .. import BeamParam
 from ..env import warn
 from ..utilities.maps import (
+    overlap_piston_coefficient,
     overlap_curvature_coefficients,
     overlap_tilt_coefficients,
     rms
@@ -246,6 +247,43 @@ cdef class Map:
         y = np.asarray(self.y)
         disp = np.asarray(self.opd)
         return rms(x, y, disp, spot_size)
+
+    def remove_piston(self, spot_size: float = None):
+        """
+        Removes any piston term from the optical path difference data. This corresponds
+        to removing a constant term averaged over the spotsize.
+
+        Note this will only operate on data stored in the ``.opd``
+        attribute. If the OPD data is determined using a custom
+        function then this method will not work. Instead, you can specify the
+        map to auto-remove any tilts which ensures this method is called after
+        any update to the map is made during the simulation.
+
+        Parameters
+        ----------
+        spot_size : float, optional
+            spot size to use for weighting. If `None` then a full area average
+            is done.
+
+        Returns
+        -------
+        piston : float
+            Removed piston term
+        """
+        disp = np.asarray(self.opd)
+
+        if spot_size is not None:
+            if spot_size/self.dx < 10 or spot_size/self.dy < 10:
+                warn("Spot size/dx is low, increase map resolution or spot size")
+
+            x = np.asarray(self.x)
+            y = np.asarray(self.y)
+            piston = overlap_piston_coefficient(x, y, disp, spot_size)
+        else:
+            piston = np.nanmean(self.opd)
+
+        disp -= piston
+        return piston
 
     def remove_tilts(self, spot_size : float):
         """

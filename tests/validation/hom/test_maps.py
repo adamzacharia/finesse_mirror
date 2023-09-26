@@ -7,6 +7,7 @@ from finesse.knm.maps import (
     scattering_coefficients_to_KnmMatrix,
 )
 from finesse.knm.tools import make_bayerhelms_matrix
+import pytest
 
 
 def test_changing_map():
@@ -117,6 +118,32 @@ def test_remove_astigmatism():
     # roughly limit to make sure all the tilt is removed
     assert np.all(abs(out["a"]) < 1e-13)
     assert np.all(abs(out["b"]) < 1e-13)
+
+
+@pytest.mark.parametrize("w", [None, 0.01, 0.05])
+def test_remove_piston(w):
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    m m1 L=0 T=0
+    link(l1, m1)
+    gauss g1 l1.p1.o w0=0.05 z=0
+
+    ad a m1.p1.o n=0 m=2 f=0
+    ad b m1.p1.o n=2 m=0 f=0
+
+    modes(maxtem=2)
+    var tilt 0
+    """
+    )
+
+    R_ap = 0.4 / 2  # test mass radius
+    x = y = np.linspace(-R_ap, R_ap, 500)
+
+    model.m1.surface_map = Map(x, y, opd=10 * np.ones((500, 500)))
+    model.m1.surface_map.remove_piston(w)
+    assert np.all(model.m1.surface_map.opd < 1e-6)
 
 
 def test_remove_curvatures():
