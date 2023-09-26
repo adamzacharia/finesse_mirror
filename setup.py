@@ -402,6 +402,5 @@ if __name__ == "__main__":
     setup(
         ext_modules=ext_modules(),
         cmdclass={"build_ext": finesse_build_ext},
-        use_scm_version=True,
         setup_requires=["setuptools_scm"],
     )

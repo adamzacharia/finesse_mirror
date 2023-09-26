@@ -13,7 +13,7 @@ dependencies:
   # `pyproject.toml`.
   - setuptools
   - wheel
-  - setuptools_scm >= 6.2
+  - setuptools_scm >= 7.1.0
   - cython < 3.0
   - numpy >= 1.20
   - scipy >= 1.4
