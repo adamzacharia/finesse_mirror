@@ -79,11 +79,7 @@ sections later on.
 
         $ git push -u origin <feature-name>
 
-6. Once you are happy with the state of your changes, submit a merge request. If you are
-   a member of the LIGO / Virgo / KAGRA collaborations, you can go to the web page of
-   your fork of the |Finesse| repository and click "Merge Request" to send these changes
-   to the maintainers for review. If you are not a member, get in touch by sending an
-   email to the developers.
+6. Once you are happy with the state of your changes, submit a merge request for review.
 
 .. _installing_git:
 
