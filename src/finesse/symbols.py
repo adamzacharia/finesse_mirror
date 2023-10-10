@@ -693,6 +693,8 @@ class Symbol(abc.ABC):
     degrees = FUNCTIONS["degrees"]
     deg2rad = FUNCTIONS["deg2rad"]
     rad2deg = FUNCTIONS["rad2deg"]
+    log = FUNCTIONS["log"]
+    log10 = FUNCTIONS["log10"]
 
     @property
     def real(self):
