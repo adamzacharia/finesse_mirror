@@ -36,7 +36,7 @@ from .electronics import (
     Cheby1Filter,
 )
 from .dof import DegreeOfFreedom
-from .mechanical import SuspensionTFPlant, FreeMass, Pendulum
+from .mechanical import SuspensionTFPlant, FreeMass, Pendulum, SuspensionZPK
 
 __all__ = (
     "LocalDegreeOfFreedom",
@@ -75,4 +75,5 @@ __all__ = (
     "FreeMass",
     "Pendulum",
     "FrequencyLoss",
+    "SuspensionZPK",
 )
