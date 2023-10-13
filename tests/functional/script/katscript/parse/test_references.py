@@ -90,19 +90,25 @@ def test_default_reference():
         pytest.param(
             "l l1 P=l2.P",
             (
-                "\nline 1: model has no attribute 'l2.P'\n"
-                "\nDid you mean: f0, k0?\n"
+                "\nline 1: model has no attribute 'l2'\n"
+                "\nNo suggestions found for 'l2'\n"
                 "-->1: l l1 P=l2.P\n"
                 "             ^^^^"
             ),
             id="ref-to-non-existent-element-1",
         ),
         pytest.param(
-            "l l1 P=l2.P.",
+            dedent_multiline(
+                """
+                m m1
+                l l1 P=m1.
+                """
+            ),
             (
-                "\nline 1: 'l2.P.' should not end with a '.'\n"
-                "-->1: l l1 P=l2.P.\n"
-                "             ^^^^^"
+                "\nline 2: 'm1.' should not end with a '.'\n"
+                "   1: m m1\n"
+                "-->2: l l1 P=m1.\n"
+                "             ^^^"
             ),
             id="ref-to-non-existent-element-2",
         ),
@@ -119,11 +125,34 @@ def test_default_reference():
             "l l1 P=l1.A",
             (
                 "\nline 1: model has no attribute 'l1.A'\n"
-                "\nDid you mean: l1.P, l1.f?\n"
+                "\nDid you mean: 'l1.P' or 'l1.f'?\n"
                 "-->1: l l1 P=l1.A\n"
                 "             ^^^^"
             ),
             id="ref-to-nonexistent-same-element-arg",
+        ),
+        pytest.param(
+            # this used to suggest '__dict__', because it is a an attribute of Model
+            "l l1 P=__dic__",
+            (
+                "\nline 1: model has no attribute '__dic__'\n"
+                "\nNo suggestions found for '__dic__'\n"
+                "-->1: l l1 P=__dic__\n"
+                "             ^^^^^^^"
+            ),
+            id="ref-to-dunder-attribute-no-suggestion",
+        ),
+        # Make sure class attributes are not accepted as valid references
+        pytest.param(
+            # this used to suggest '__dict__', because it is a an attribute of Model
+            "l l1 P=__dict__",
+            (
+                "\nline 1: Forbidden word '__dict__' in this context (python class attribute)\n"
+                "\nNo suggestions found for '__dict__'\n"
+                "-->1: l l1 P=__dict__\n"
+                "             ^^^^^^^^"
+            ),
+            id="ref-to-class-attribute",
         ),
         # Components with constructors that contain **kwargs should also be handled.
         pytest.param(
@@ -135,7 +164,7 @@ def test_default_reference():
             ),
             (
                 "\nline 2: model has no attribute 'g1.zz'\n"
-                "\nDid you mean: g1.zx, g1.zy?\n"
+                "\nDid you mean: 'g1.zx' or 'g1.zy'?\n"
                 "   1: l l1\n"
                 "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=g1.zz\n"
                 "                                                   ^^^^^"
