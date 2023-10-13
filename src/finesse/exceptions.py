@@ -1,7 +1,11 @@
 """Custom exception types raised by different Finesse functions and class methods."""
 
+from __future__ import annotations
 import abc
+from typing import Any
+
 from .env import traceback_handler_instance
+from finesse.utilities.text import get_close_matches, option_list
 
 
 class FinesseException(Exception):
@@ -112,6 +116,41 @@ class TotalReflectionError(FinesseException):
 
 
 class ModelAttributeError(FinesseException):
+    pass
+
+    def _add_suggestions_to_msg(
+        self, target: Any, resolved_attrs: list[str], missing_name: str, msg: str
+    ) -> str | None:
+        # prevent circular imports
+        from finesse.model import Model
+        from finesse.element import ModelElement
+        from finesse.components import Connector
+
+        options = set()
+        if isinstance(target, Model):
+            options |= set(
+                x for x in dir(target) if (not x[0] == "_" and x not in dir(Model))
+            )
+        else:
+            if isinstance(target, ModelElement):
+                options |= set(par.name for par in target.parameters)
+            if isinstance(target, Connector):
+                options |= set(port.name for port in target.ports)
+            if not len(options):
+                options |= set(dir(target))
+        close_matches = get_close_matches(missing_name, options)
+        if close_matches:
+            prefix = ".".join(resolved_attrs) + "."
+            suggestions = option_list(
+                close_matches, quotechar="'", sort=True, prefix=prefix
+            )
+            msg += f"\n\nDid you mean: {suggestions}?"
+        else:
+            msg += f"\n\nNo suggestions found for '{missing_name}'"
+        return msg
+
+
+class ModelMissingAttributeError(ModelAttributeError):
     """Error indicating a model path was not found.
 
     Model paths can be e.g. `l1.P` or `s1.p1.o`.
@@ -119,36 +158,43 @@ class ModelAttributeError(FinesseException):
     This exists mainly so it can be caught by the parser.
     """
 
-    def __init__(self, model, pieces):
-        from spellchecker import SpellChecker
+    def __init__(self, target: Any, resolved_attrs: list[str], missing_name: str):
+        """Generate an error for a missing model attribute, including suggestions of
+        similar existing model attributes.
 
-        self.path = ".".join(pieces)
+        Parameters
+        ----------
+        model : Model
+            The model with the missing attribute
+        pieces : list[str]
+            List of strings resembling a model path
+        """
 
-        if self.path.endswith("."):
-            msg = f"'{self.path}' should not end with a '.'"
-        else:
-            msg = f"model has no attribute '{self.path}'"
-            # Try and guess some plausible options
-            curr = model
-            for i, key in enumerate(pieces):
-                if hasattr(curr, key):
-                    curr = getattr(curr, key)
-                else:
-                    break
-            correct = ".".join(pieces[:i])
-            if len(correct) > 0:
-                correct += "."
-
-            spell = SpellChecker(language=None, case_sensitive=True)
-            spell.word_frequency.load_words(dir(curr))
-            candidates = spell.candidates(key)
-            if candidates and key not in candidates:
-                # Ensure suggestions are sorted alphabetically.
-                suggestions = sorted([correct + option for option in candidates])
-                msg += f"\n\nDid you mean: {', '.join(suggestions)}?"
-            else:
-                msg += f"\n\nNo suggestions found for '{key}'"
+        path = ".".join([*resolved_attrs, missing_name])
+        if path.endswith("."):
+            super().__init__(f"'{path}' should not end with a '.'")
+            return
+        msg = self._add_suggestions_to_msg(
+            target, resolved_attrs, missing_name, msg=f"model has no attribute '{path}'"
+        )
         super().__init__(msg)
+
+
+class ModelClassAttributeError(ModelAttributeError):
+    """Error indicating that a model path resolves to a class attribute.
+
+    E.g. `l1.P.__dict__` or `parse` will resolve, but no usecase exists for referencing
+    these class attributes in katscript.
+    """
+
+    def __init__(self, target: Any, resolved_attrs: list[str], missing_name: str):
+        msg = self._add_suggestions_to_msg(
+            target,
+            resolved_attrs,
+            missing_name,
+            msg=f"Forbidden word '{missing_name}' in this context (python class attribute)",
+        )
+        FinesseException.__init__(self, msg)
 
 
 class ModelParameterDefaultValueError(FinesseException):

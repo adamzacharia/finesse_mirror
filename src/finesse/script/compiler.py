@@ -5,9 +5,11 @@ correct order.
 
 Sean Leavey <sean.leavey@ligo.org>
 """
+from __future__ import annotations
 
 import logging
 from collections import defaultdict, ChainMap
+from collections.abc import Iterable
 from io import StringIO
 import re
 from functools import singledispatchmethod
@@ -25,6 +27,7 @@ from .. import Model
 from ..env import warn
 from ..symbols import Resolving
 from ..utilities import option_list, ngettext
+from finesse.utilities.text import get_close_matches
 from ..utilities.functools import flagdispatchmethod
 from ..exceptions import (
     FinesseException,
@@ -82,6 +85,33 @@ def _user_arg_productions_by_name(name, statement_node, adapter, graph):
 
         if argument.name == name:
             yield _production(node, graph)
+
+
+def _get_unknown_token_message(
+    token_type: str, token_name: str, options: Iterable[str]
+) -> str:
+    """Utility function to build an error message for an unknown token, possibly
+    including suggestions for corrections.
+
+    Parameters
+    ----------
+    token_type : str
+        e.g. 'function', 'element' or 'command'
+    token_name : str
+        name of the unrecognized token
+    options : Iterable[str]
+        Iterable of options that are relevant in the current context
+
+    Returns
+    -------
+    str
+        Formatted error message, possibly including suggestions
+    """
+    msg = f"unknown {token_type} '{token_name}'"
+    if suggestions := get_close_matches(token_name, options):
+        suggestions_text = option_list(suggestions, quotechar="'", sort=True)
+        msg += f"\n\nDid you mean {suggestions_text}?"
+    return msg
 
 
 class KatCompiler:
@@ -293,8 +323,11 @@ class KatCompiler:
                 # Syntax error was on an command or analysis definition.
                 raise KatIncorrectFormError(directive_token, self.script, self.spec)
             else:
+                msg = _get_unknown_token_message(
+                    "element", directive_token.raw_value, self.spec.elements.keys()
+                )
                 raise KatSyntaxError(
-                    f"unknown element '{directive_token.raw_value}'",
+                    msg,
                     self.script,
                     directive_token,
                 )
@@ -309,8 +342,13 @@ class KatCompiler:
     def _(self, function, path):
         directive_token = function.directive
         if directive_token.value not in self._available_functions:
+            msg = _get_unknown_token_message(
+                "function",
+                directive_token.raw_value,
+                self.spec.function_directives.keys(),
+            )
             raise KatSyntaxError(
-                f"unknown function '{directive_token.raw_value}'",
+                msg,
                 self.script,
                 directive_token,
             )
@@ -1199,7 +1237,6 @@ class KatParameterBuildError(KatScriptError):
             pass
 
         msg = str(error).strip()
-
         if isinstance(error, ModelAttributeError):
             # Mark only the value.
             show_items = [value_token]

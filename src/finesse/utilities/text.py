@@ -1,5 +1,8 @@
 """Text utilities."""
 
+from __future__ import annotations
+from collections.abc import Iterable
+import spellchecker
 from quantiphy import Quantity as _Quantity
 
 
@@ -40,7 +43,7 @@ def ngettext(n, fsingle, fplural, sub=True):
     return fplural.format(n=n) if sub else fplural
 
 
-def option_list(sequence, final_sep="or", quotechar=None):
+def option_list(sequence, final_sep="or", quotechar=None, sort=False, prefix=None):
     """Build a list from `sequence` with commas and a final "or".
 
     As in Python's error messages (e.g. "'func' missing 3 requied positional arguments:
@@ -56,8 +59,16 @@ def option_list(sequence, final_sep="or", quotechar=None):
 
     quotechar : str, optional
         Quote the items in `sequence` with this character. Defaults to no quotes.
+
+    sort : bool, optional
+        Sort the items `sequence` alphabetically. Defaults to false.
+
+    prefix : str, optional
+        Concatenates the prefix with all items in `sequence`. Defaults to false.
     """
-    sequence = list(sequence)
+    sequence = sorted(sequence) if sort else list(sequence)
+    if prefix:
+        sequence = [prefix + item for item in sequence]
 
     if quotechar:
         sequence = [f"{quotechar}{item}{quotechar}" for item in sequence]
@@ -145,3 +156,35 @@ def scale_si(number, units=None):
     '370 um'
     """
     return str(_Quantity(number, units=units))
+
+
+def get_close_matches(
+    word: str,
+    options: Iterable[str],
+    edit_distance: int = 2,
+    case_sensitive: bool = True,
+) -> Iterable[str] | None:
+    """Wrapper around the py-spellchecker module. Filters words from `options` that are
+    similar to `word`, using the 'Levenshtein distance'
+
+    Parameters
+    ----------
+    word : str
+        word to match
+    options : Iterable[str]
+        Iterable to select matches from
+    edit_distance : int, optional
+        See https://en.wikipedia.org/wiki/Levenshtein_distance, by default 2
+    case_sensitive : bool, optional
+        Whether to consider different case different characters, by default True
+
+    Returns
+    -------
+    Iterable[str] | None
+        Words that are within `edit_distance` of `word`
+    """
+    checker = spellchecker.SpellChecker(
+        language=None, case_sensitive=case_sensitive, distance=edit_distance
+    )
+    checker.word_frequency.load_words(options)
+    return checker.candidates(word)

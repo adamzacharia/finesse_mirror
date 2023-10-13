@@ -1,8 +1,11 @@
 """A sub-module containing the configuration container class :class:`.Model` which is
 used for building and manipulating interferometer systems."""
 
+from __future__ import annotations
+
 from collections import OrderedDict, defaultdict
 from copy import copy, deepcopy
+from functools import reduce
 import inspect
 import math
 from numbers import Number
@@ -10,6 +13,7 @@ import weakref
 import logging
 from contextlib import contextmanager
 from functools import wraps
+from typing import Any
 import warnings
 
 import numpy as np
@@ -42,7 +46,8 @@ from .exceptions import (
     NodeException,
     ComponentNotConnected,
     BeamTraceException,
-    ModelAttributeError,
+    ModelMissingAttributeError,
+    ModelClassAttributeError,
     ContextualValueError,
 )
 from .freeze import Freezable
@@ -1785,7 +1790,7 @@ class Model(Freezable):
         :method:`Model.get_element`
         """
         if isinstance(attr, str):
-            return self._reduce_attr(attr.strip().split("."))
+            return self._reduce_model_path(attr.strip().split("."))
         elif isinstance(attr, ModelElement):
             return self.get_element(attr)
         elif hasattr(attr, "full_name"):
@@ -1808,7 +1813,7 @@ class Model(Freezable):
 
         # Set the final attribute.
         setattr(
-            self._reduce_attr(attrs[:-1]),
+            self._reduce_model_path(attrs[:-1]),
             attrs[-1],
             value,
         )
@@ -1817,24 +1822,87 @@ class Model(Freezable):
     def reduce_set_attr(self, attr, value):
         return self.set(attr, value)
 
-    def _reduce_attr(self, attrs):
-        """Get the final attribute found by following the sequence in `attrs` in order
-        starting at this model."""
-        from functools import reduce
+    def _reduce_model_path(
+        self,
+        attrs: list[str],
+        check_namespaces: bool = True,
+    ) -> Any:
+        """Recursively follow the attribute names in `attrs` by calling `getattr`,
+        starting at this model. Only meant to find object attributes, like `s1.p1.o`,
+        not class attributes like `parse`, `__dict__` etcetera.
 
-        # First try direct attributes (for components etc.).
-        try:
-            return reduce(getattr, attrs, self)
-        except AttributeError:
-            pass
+        Parameters
+        ----------
+        attrs : list[str]
+            List of attribute names describing a model path, e.g. `l1.P` as `['l1', 'P']
+        check_namespaces: bool
+            Whether to check namespaces such as `.spaces` or `.wires`. Defaults to True
 
-        # Now try spaces.
-        try:
-            return reduce(getattr, attrs, self.spaces)
-        except AttributeError:
-            pass
+        Returns
+        -------
+        Any
+            The resolved attribute
 
-        raise ModelAttributeError(self, attrs)
+        Raises
+        ------
+        ModelClassAttributeError
+            When the model path resolves to a class attribute that is not a property
+        ModelMissingAttributeError
+            When the model path fails to resolve
+        """
+        targets = [self]
+        if check_namespaces:
+            targets += self._get_namespaces()
+        orig_attrs = deepcopy(attrs)
+
+        while len(targets):
+            resolved_attrs = []
+            target = targets.pop(0)
+            attrs = deepcopy(orig_attrs)
+            while len(attrs):
+                attr_name = attrs.pop(0)
+                try:
+                    attribute = getattr(target, attr_name)
+                    try:
+                        class_attr = getattr(type(target), attr_name)
+                        if not isinstance(class_attr, property):
+                            raise ModelClassAttributeError(
+                                target, resolved_attrs, attr_name
+                            )
+                    except AttributeError:
+                        pass
+                    if len(attrs):
+                        target = attribute
+                    else:
+                        return attribute
+                except AttributeError:
+                    if not len(targets):
+                        raise ModelMissingAttributeError(
+                            target, resolved_attrs, attr_name
+                        )
+                resolved_attrs.append(attr_name)
+
+    def _get_namespace_paths(self) -> set[str]:
+        # namespaces are not really documented, but every ModelElement has a
+        # '_namespaces' attribute. This is (by convention) a tuple of strings
+        # starting with a '.', like '(".", ".spaces"). This tells the Model class
+        # to save the ModelElement under these namespaces, creating "Freezable"
+        # objects as parents where necessary.
+        namespace_paths: set[str] = set()
+        for element in self.__elements.values():
+            assert isinstance(element, ModelElement)
+            namespace_paths |= set(element._namespace)
+        if "." in namespace_paths:
+            namespace_paths.remove(".")
+        return namespace_paths
+
+    def _get_namespaces(self) -> list[Freezable]:
+        namespaces = []
+        for namespace in sorted(self._get_namespace_paths()):
+            if namespace.startswith("."):
+                namespace = namespace[1:]
+            namespaces.append(reduce(getattr, namespace.split("."), self))
+        return namespaces
 
     @locked_when_built
     def add(self, obj, *, unremovable=False):

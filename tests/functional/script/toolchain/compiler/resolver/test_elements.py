@@ -35,34 +35,67 @@ def spec(
     "script,error",
     (
         pytest.param(
-            "__undefined_element__ myelement 1 a=2",
-            "\nline 1: unknown element '__undefined_element__'\n"
-            "-->1: __undefined_element__ myelement 1 a=2\n"
-            "      ^^^^^^^^^^^^^^^^^^^^^",
+            "__undefined__ myelement 1 a=2",
+            "\nline 1: unknown element '__undefined__'\n"
+            "-->1: __undefined__ myelement 1 a=2\n"
+            "      ^^^^^^^^^^^^^",
             id="element",
         ),
         pytest.param(
-            "__undefined_function__(1, a=2)",
-            "\nline 1: unknown function '__undefined_function__'\n"
-            "-->1: __undefined_function__(1, a=2)\n"
-            "      ^^^^^^^^^^^^^^^^^^^^^^",
+            "fakke_element myelement 1 a=2",
+            "\nline 1: unknown element 'fakke_element'\n"
+            "\nDid you mean 'fake_element'?\n"
+            "-->1: fakke_element myelement 1 a=2\n"
+            "      ^^^^^^^^^^^^^",
+            id="element suggestion",
+        ),
+        pytest.param(
+            "__undefined__(1, a=2)",
+            "\nline 1: unknown function '__undefined__'\n"
+            "-->1: __undefined__(1, a=2)\n"
+            "      ^^^^^^^^^^^^^",
             id="function",
+        ),
+        pytest.param(
+            "fakke_command(1, a=2)",
+            "\nline 1: unknown function 'fakke_command'\n"
+            "\nDid you mean 'fake_command'?\n"
+            "-->1: fakke_command(1, a=2)\n"
+            "      ^^^^^^^^^^^^^",
+            id="function suggestion",
         ),
         pytest.param(
             dedent_multiline(
                 """
                 fake_command(
                     1,
-                    __undefined_function__(1, a=2)
+                    __undefined__(1, a=2)
                 )
                 """
             ),
-            "\nline 3: unknown function '__undefined_function__'\n"
+            "\nline 3: unknown function '__undefined__'\n"
             "   2:     1,\n"
-            "-->3:     __undefined_function__(1, a=2)\n"
-            "          ^^^^^^^^^^^^^^^^^^^^^^\n"
+            "-->3:     __undefined__(1, a=2)\n"
+            "          ^^^^^^^^^^^^^\n"
             "   4: )",
             id="nested function",
+        ),
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_command(
+                    1,
+                    fakke_command(1, a=2)
+                )
+                """
+            ),
+            "\nline 3: unknown function 'fakke_command'\n"
+            "\nDid you mean 'fake_command'?\n"
+            "   2:     1,\n"
+            "-->3:     fakke_command(1, a=2)\n"
+            "          ^^^^^^^^^^^^^\n"
+            "   4: )",
+            id="nested function suggestion",
         ),
     ),
 )
