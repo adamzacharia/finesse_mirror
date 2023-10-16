@@ -64,7 +64,7 @@ from testutils.text import dedent_multiline, escape_full
             "   2: m m2\n"
             "-->3: s s1 m1.p1 1 m2.p1\n"
             "                 ^\n"
-            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
+            "Syntax: s name portA portB L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
             id="space-int-as-port",
         ),
     ),
@@ -73,6 +73,9 @@ def test_type_error(model, script, error):
     """Incorrect parameter types should display an error that offers allowed types."""
     with pytest.raises(KatScriptError, match=escape_full(error)):
         model.parse(script)
+    # try:
+    # except Exception as e:
+    #     assert e.args[0] == error
 
 
 @pytest.mark.parametrize(
@@ -130,10 +133,9 @@ def test_call_value_error(model, script, error):
             "   2: m m2\n"
             "-->3: s s1 m1.p1 m2.mech\n"
             "                 ^^^^^^^\n"
-            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
+            "Syntax: s name portA portB L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
             id="mirror-mech-as-optical-port",
         ),
-        # Invalid element name. See #342.
         pytest.param(
             dedent_multiline(
                 """
@@ -142,12 +144,12 @@ def test_call_value_error(model, script, error):
                 s m1.p1 m2.p1
                 """
             ),
-            "\nline 3: invalid value for 's' argument 'name': can only contain alphanumeric and underscore characters\n"
+            "\nline 3: 's' missing 1 required positional argument: 'portB'\n"
             "   2: m m2\n"
             "-->3: s m1.p1 m2.p1\n"
-            "        ^^^^^\n"
-            "Syntax: s name portA=none portB=none L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
-            id="element-name",
+            "                    ^\n"
+            "Syntax: s name portA portB L=0.0 nr=1.0 user_gouy_x=none user_gouy_y=none",
+            id="missing-port",
         ),
     ),
 )

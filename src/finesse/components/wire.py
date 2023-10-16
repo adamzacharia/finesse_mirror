@@ -46,7 +46,7 @@ class Wire(Connector):
         input.
     """
 
-    def __init__(self, name=None, nodeA=None, nodeB=None, delay=0, gain=1):
+    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
         given_name = name
         if (nodeA is None) != (nodeB is None):
             warn(

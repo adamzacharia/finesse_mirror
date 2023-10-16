@@ -5,14 +5,14 @@ import numpy as np
 
 from finesse.analysis.actions import Noxaxis, Xaxis
 import finesse.constants as constants
-from finesse.components import Laser, Space, Mirror
+from finesse.components import Laser, Mirror
 from finesse.detectors import AmplitudeDetector
 
 
 @pytest.fixture
 def laser_and_mirror_with_ad(model):
     """Model with a laser and mirror separated by a space, with amplitude detector."""
-    model.chain(Laser("L0"), Space("s0"), Mirror("M", R=1, T=0))
+    model.chain(Laser("L0"), {"name": "s0"}, Mirror("M", R=1, T=0))
     model.add(AmplitudeDetector("ad_lsr", model.L0.p1.o, model.L0.f.ref))
     model.add(AmplitudeDetector("ad_in", model.M.p1.i, model.L0.f.ref))
     model.add(AmplitudeDetector("ad_refl", model.M.p1.o, model.L0.f.ref))
@@ -37,9 +37,9 @@ def test_propagation__frequency_offset(laser_and_mirror_with_ad, L):
 
     freqs = np.linspace(-1e3, 1e3, 100)
 
-    out = laser_and_mirror_with_ad.run(Xaxis(
-        "L0.f", "lin", freqs[0], freqs[-1], freqs.size - 1
-    ))
+    out = laser_and_mirror_with_ad.run(
+        Xaxis("L0.f", "lin", freqs[0], freqs[-1], freqs.size - 1)
+    )
 
     # Assert that field at L0.p1.o doesn't change.
     assert np.allclose(
@@ -56,4 +56,4 @@ def test_propagation__frequency_offset(laser_and_mirror_with_ad, L):
 
     # And test that the field propagation across the space in the other direction (back towards
     # laser L0) is equal to just another factor of the propagation term from above.
-    assert np.allclose(out["ad_back"], prop ** 2)
+    assert np.allclose(out["ad_back"], prop**2)
