@@ -81,14 +81,14 @@ a :class:`.Space` between different optical connections):
 .. jupyter-execute::
 
     from finesse import Model
-    from finesse.components import Mirror, Space
+    from finesse.components import Mirror
 
     M1 = Mirror("M1")
     M2 = Mirror("M2")
 
     model = Model()
     # connect M1 <-> M2 in a model via a Space of length 1m
-    model.chain(M1, Space("M1_M2", L=10), M2)
+    model.chain(M1, {"name": "M1_M2", "L":10}, M2)
 
     print(f"Port M1.p2 name = {M1.p2.name}")
     print(f"Port M1.p2 type = {M1.p2.type}")

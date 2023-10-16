@@ -2408,16 +2408,14 @@ class Model(Freezable):
 
         Examples
         --------
-        Make a quick 1m cavity and store the added components into
-        variables::
+        Make a quick 1m cavity and store the added components into variables::
 
             l1, m1, m2 = ifo.chain(Laser('l1'), Mirror('m1'), 1, Mirror('m2'))
 
-        Or be more specific about connection parameters by providing a
-        dictionary. This dictionary is passed to the
-        :meth:`Model.connect` method as kwargs so see there for which
-        options you can specify. For optical connections we can set
-        lengths and refractive index of the space::
+        Or be more specific about connection parameters by providing a dictionary. This
+        dictionary is passed to the :meth:`Model.connect` method as kwargs so see there
+        for which options you can specify. For optical connections we can set lengths
+        and refractive index of the space using a dictionary::
 
             ifo.chain(
                 Laser('l1'),
@@ -2426,17 +2424,11 @@ class Model(Freezable):
                 Mirror('HR')
             )
 
-        A pre-constructed :class:`.Space`, :class:`.Wire`:
+        In the above case a auto-generated space name will be made. If you want to
+        explicitly set a name use `{'L':1e-2, 'nr':1.45, 'name':"my_space"},`
 
-            ifo.chain(
-                Laser('l1'),
-                Mirror('AR'),
-                Space('scav', L=1e-2, nr=1.45),
-                Mirror('HR')
-            )
-
-        The starting point of the chain can be specfied for more
-        complicated setups like a Michelson::
+        The starting point of the chain can be specfied for more complicated setups like
+        a Michelson::
 
             ifo = Model()
             ifo.chain(Laser('lsr'), Beamsplitter('bs'))
@@ -2464,18 +2456,18 @@ class Model(Freezable):
         Parameters
         ----------
         start: component, optional
-            This is the component to start the chain from. If None, then
-            a completely new chain of components is generated.
+            This is the component to start the chain from. If None, then a completely
+            new chain of components is generated.
         port: int, optional (required if `start` defined)
-            The port number at the `start` component provided to start
-            the chain from. This must be a free unconnected port at the
-            `start` component or an exception will be thrown.
+            The port number at the `start` component provided to start the chain from.
+            This must be a free unconnected port at the `start` component or an
+            exception will be thrown.
 
         Returns
         -------
         tuple
-            A tuple containing the objects added. The `start` component
-            is never returned.
+            A tuple containing the objects added. The `start` component is never
+            returned.
         """
 
         connectors = []
