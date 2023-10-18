@@ -1,7 +1,7 @@
 """Test cases for selecting modes to include in a model."""
 
 import pytest
-from hypothesis import given, assume
+from hypothesis import given, assume, settings
 from hypothesis.strategies import one_of, composite, integers, complex_numbers, floats
 import numpy as np
 from finesse import Model
@@ -208,6 +208,8 @@ def non_whole_floats(draw):
     return value
 
 
+# see https://gitlab.com/ifosim/finesse/finesse3/-/issues/578
+@settings(deadline=500)
 @given(maxtem=integers(max_value=-1))
 def test_negative_integer_maxtem_is_invalid(maxtem):
     """Test that maxtem cannot be negative integer."""
@@ -216,6 +218,8 @@ def test_negative_integer_maxtem_is_invalid(maxtem):
         model.modes(maxtem=maxtem)
 
 
+# see https://gitlab.com/ifosim/finesse/finesse3/-/issues/578
+@settings(deadline=500)
 @given(maxtem=one_of(non_whole_floats(), complex_numbers()))
 def test_non_integer_maxtem_is_invalid_fuzzing(maxtem):
     """Test that maxtem cannot be non-integer."""
