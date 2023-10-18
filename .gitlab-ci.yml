@@ -455,7 +455,7 @@ test/coverage:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
-    - build/debian/debug
+    - build/linux-debug/x86_64/py38
   image: containers.ligo.org/finesse/docker/build-debian-debug:latest
   script:
     - build/linux-debug/x86_64/py38
