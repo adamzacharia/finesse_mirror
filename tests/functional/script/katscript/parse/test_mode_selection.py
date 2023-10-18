@@ -1,10 +1,9 @@
 """Kat file parser mode selection syntax tests."""
 
 import pytest
-import numpy as np
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from .....util import escape_full
+from testutils.text import escape_full
 
 
 @pytest.mark.parametrize(
@@ -16,12 +15,12 @@ from .....util import escape_full
         ("x, 5", [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]),
         ("y, 4", [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]]),
         # Arrays.
-        ("[[0, 0], [1, 1], [2, 2], [1, 1], [0, 0]]", [[0, 0], [1, 1], [2, 2]]),
+        ("[[0, 0], [1, 1], [2, 2]]", [[0, 0], [1, 1], [2, 2]]),
     ),
 )
 def test_modes(modes, expected):
     model = parse(f"modes({modes})")
-    assert np.all(model.homs == expected)
+    assert expected in model.homs
 
 
 # NOTE: these errors should ideally mark only the relevant parameters, not the full
@@ -41,7 +40,8 @@ def test_modes(modes, expected):
             "\nline 1: Expected n (= [0, 1]) and m (= [1, 0]) of element [[0, 1], [1, 0]] of mode "
             "list to be convertible to non-negative integers.\n"
             "-->1: modes([[[0, 1], [1, 0]], [1, 2], [3, 4], [5, 6]])\n"
-            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+            "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"
+            "Syntax: modes(modes=none, maxtem=none, include=none, remove=none)",
             id=">2D nested list",
         ),
         pytest.param(

@@ -7,12 +7,13 @@ import numpy as np
 from finesse.element import ModelElement
 from finesse.parameter import float_parameter
 from finesse.symbols import Symbol
+from finesse.components.general import unique_element
 
 from libc.stdlib cimport free, malloc
 
 cdef class FrequencyContainer:
     """Contains an array of frequency objects and their associated
-    faster access C struct information. 
+    faster access C struct information.
     """
     def __cinit__(self, *args, **kwargs):
         self.size = 0
@@ -22,6 +23,8 @@ cdef class FrequencyContainer:
     def __init__(self, frequencies, FrequencyContainer carrier_cnt=None):
         self.size = len(frequencies)
         self.frequencies = tuple(frequencies)
+        if self.frequency_info != NULL:
+            raise MemoryError()
         self.frequency_info = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
         if not self.frequency_info:
             raise MemoryError()
@@ -70,7 +73,7 @@ cdef class FrequencyContainer:
                     self.carrier_frequency_info[cidx].audio_lower_index = <Py_ssize_t>self.frequencies[i].index
                 else:
                     raise Exception("Unexpected")
-        
+
         # if self.is_audio:
         #     for i in range(len(self.unique_fcnt)):
         #         fcnt = self.unique_fcnt[i]
@@ -79,11 +82,41 @@ cdef class FrequencyContainer:
         #             fcnt.frequency_info[j].index = <Py_ssize_t>fcnt.frequencies[j].index
 
     cdef update_frequency_info(self):
+        """Updates the values of all frequencies in the c-type frequency_info struct."""
         cdef Py_ssize_t i, j, cidx
         cdef FrequencyContainer fcnt
 
         for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
+
+    def get_frequency_index(self, value):
+        """For a given value (either float or symbolic) return the index of the
+        frequency with the same value.
+
+        Parameters
+        ----------
+        value : [number | symbolic]
+            Frequency value to test for
+
+        Returns
+        -------
+        index : int
+            Index for this frequency container
+        """
+        try:
+            frequency = float(value)
+        except TypeError:
+            frequency = float(value.value)
+        # find the right frequency index
+        for freq in self.frequencies:
+            if freq.f == frequency:
+                f_idx = freq.index
+                break
+        if f_idx is None:
+            raise RuntimeError(
+                f"Could not find a frequency with a value of {frequency} Hz ({value!r})"
+            )
+        return f_idx
 
 def generate_frequency_list(model):
     """
@@ -178,8 +211,25 @@ def generate_frequency_list(model):
     return final[srt_idx]
 
 
-@float_parameter("f", "Frequency", units="Hz", validate="_validate_fsig", is_default=True)
+@unique_element() # only one fsig per model
+@float_parameter("f", "Signal frequency", units="Hz", validate="_validate_fsig", is_default=True)
 class Fsig(ModelElement):
+    """This element represents the signal frequency (``fsig``) used in a model. It is
+    a unique element, which means only one can be added to any given model. This is done
+    automatically with the name ``fsig``. It has a single parameter ``f`` for the frequency
+    of the signal.
+
+    The signal frequency must be set by the user to enable transfer functions and noise
+    projections to be simulated.
+
+    Parameters
+    ----------
+    name : str
+        Name of this element
+    f : [float|None]
+        Signal frequency to use in a model [Hz]. If set to ``None`` then no signal
+        frequencies will be modelled in the simulation.
+    """
     def __init__(self, name, value):
         super().__init__(name)
         self.f = value
@@ -234,18 +284,19 @@ cdef class Frequency:
 
             self.__order = audio_order
             self.__carrier = audio_carrier_index
+            self.__carrier_obj = sim.carrier.optical_frequencies.frequencies[audio_carrier_index]
         else:
             self.__order = 0
             self.__carrier = 0
 
     def __repr__(self):
         return (
-            f"<{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
-            f"{ hex(id(self)) }>"
+            f"❮{self.__class__.__name__} {self.name} (f={self.symbol}={self.f}) at "
+            f"{ hex(id(self)) }❯"
         )
 
     def __str__(self):
-        return f"<{self.name} is {self.f}Hz (Frequency)>"
+        return f"❮{self.name} is {self.f}Hz (Frequency)❯"
 
     def __deepcopy__(self, memo):
         raise Exception(
@@ -303,3 +354,15 @@ cdef class Frequency:
         :getter: Returns the index of the frequency (read-only).
         """
         return self.__index
+
+    @property
+    def audio_carrier(self):
+        """Frequency object for the carrier frequency of this sideband, if it
+        is a sideband.
+
+        :getter: Returns the index of the frequency (read-only).
+        """
+        if self.__is_audio:
+            return self.__carrier_obj
+        else:
+            return None

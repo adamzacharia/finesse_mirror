@@ -17,6 +17,18 @@ BP_KEYWORDS = {
     "q": BeamProperty.Q,
 }
 
+property_to_label = {
+    BeamProperty.SIZE: "Beam size",
+    BeamProperty.WAISTSIZE: "Beam waist-size",
+    BeamProperty.DISTANCE: "Distance to beam waist",
+    BeamProperty.RAYLEIGH: "Rayleigh range",
+    BeamProperty.GOUY: "Gouy phase",
+    BeamProperty.DIVERGENCE: "Divergence angle",
+    BeamProperty.ROC: "Beam radius of curvature",
+    BeamProperty.DEFOCUS: "Beam defocus",
+    BeamProperty.Q: "Beam parameter",
+}
+
 
 class BeamPropertyDetector(Detector):
     r"""Probe for detecting the properties of a beam at a given node.
@@ -88,20 +100,9 @@ class BeamPropertyDetector(Detector):
             else:
                 units = "m"
 
-        property_to_label = {
-            BeamProperty.SIZE: "Beam size",
-            BeamProperty.WAISTSIZE: "Beam waist-size",
-            BeamProperty.DISTANCE: "Distance to beam waist",
-            BeamProperty.RAYLEIGH: "Rayleigh range",
-            BeamProperty.GOUY: "Gouy phase",
-            BeamProperty.DIVERGENCE: "Divergence angle",
-            BeamProperty.ROC: "Beam radius of curvature",
-            BeamProperty.DEFOCUS: "Beam defocus",
-            BeamProperty.Q: "Beam parameter",
-        }
-        label = property_to_label[prop]
-
-        Detector.__init__(self, name, node, dtype=dtype, unit=units, label=label)
+        Detector.__init__(
+            self, name, node, dtype=dtype, unit=units, label=property_to_label[prop]
+        )
         self.__prop = prop
         self.direction = direction
 
@@ -131,3 +132,7 @@ class BeamPropertyDetector(Detector):
         ws = BPDetectorWorkspace(self, sim)
         ws.q_as_bp = self.q_as_bp
         return ws
+
+    def _set_plotting_variables(self, trace_info):
+        # Can't pickle enum so cast to int, which works the same
+        trace_info["detecting"] = int(self.detecting)

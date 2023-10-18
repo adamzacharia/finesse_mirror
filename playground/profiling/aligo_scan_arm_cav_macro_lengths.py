@@ -8,7 +8,7 @@ else:
 model = finesse.Model()
 model.parse_legacy_file("../aligo/design.kat")
 
-model.select_modes(maxtem=4)
+model.modes(maxtem=4)
 
 model.elements["LY"].L = model.elements["LX"].L.ref
 model.parse("xaxis LX.L lin 3800 4100 100")

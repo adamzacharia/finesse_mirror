@@ -15,8 +15,8 @@ m ETM R=0.99 T=0.01
 )
 
 # Define some math operations we'll need
-sqrt = lambda x: finesse.element.Operation("sqrt", math.sqrt, x)
-arcsin = lambda x: finesse.element.Operation("arcsin", math.asin, x)
+sqrt = lambda x: finesse.element.Function("sqrt", math.sqrt, x)
+arcsin = lambda x: finesse.element.Function("arcsin", math.asin, x)
 pi = finesse.element.Constant(math.pi, name="π")
 light_c = finesse.element.Constant(299792458, name="c")
 

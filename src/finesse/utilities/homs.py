@@ -1,11 +1,13 @@
-"""
-Functions for manipulating Higher Order Modes.
-"""
+"""Functions for manipulating Higher Order Modes."""
 
 import logging
 import numbers
 
 import numpy as np
+import scipy.special
+
+from ..env import warn
+from ..exceptions import ContextualValueError
 
 
 LOGGER = logging.getLogger(__name__)
@@ -36,7 +38,7 @@ def make_modes(select=None, maxtem=None):
     Raises
     ------
     ValueError
-        If either of the arguments `select`, `maxtem` are invalid.
+        If either of the arguments `select`, `maxtem` are invalid or non-unique.
 
     See Also
     --------
@@ -64,12 +66,14 @@ def make_modes(select=None, maxtem=None):
 
     >>> make_modes(["00", "11", "22"])
     array([[0, 0], [1, 1], [2, 2]], dtype=int32)
-
     """
     if select is None and maxtem is None:
-        raise ValueError(
-            f"Error in make_modes:\n"
-            f"    arguments select and maxtem cannot both be None"
+        raise ContextualValueError(
+            {
+                "select": ContextualValueError.empty,
+                "maxtem": ContextualValueError.empty,
+            },
+            "cannot both be empty",
         )
 
     if select is None:
@@ -78,13 +82,11 @@ def make_modes(select=None, maxtem=None):
         limit = 1 + int(maxtem)
         N = int(limit * (1 + limit) / 2)
         modes = np.zeros(N, dtype=(np.intc, 2))
-
         count = 0
-        for n in range(limit):
-            for m in range(limit):
-                if n + m <= maxtem:
-                    modes[count] = (n, m)
-                    count += 1
+        for i in range(0, limit):
+            for j in range(0, i + 1):
+                modes[count] = (i - j, j)
+                count += 1
 
     elif isinstance(select, str):
         switch = {
@@ -98,7 +100,7 @@ def make_modes(select=None, maxtem=None):
 
         if select.casefold() not in switch:
             msg = f"""
-            Mode argument (= {select}) not recognised as a valid identifier. It must be:
+            Mode arument (= {select}) not recognised as a valid identifier. It must be:
 
     - "even" for generating even modes up to the given maxtem,
     - "odd" for generating odd modes up to the given maxtem,
@@ -111,9 +113,9 @@ def make_modes(select=None, maxtem=None):
 
     else:
         if maxtem is not None:
-            LOGGER.warning(
-                "Ignoring maxtem argument given to make_modes as "
-                "an iterable has already been provided."
+            warn(
+                "Ignoring maxtem argument given to make_modes as an iterable has "
+                "already been provided."
             )
 
         modes = np.zeros(len(select), dtype=(np.intc, 2))
@@ -146,7 +148,11 @@ def make_modes(select=None, maxtem=None):
                 )
                 raise TypeError(msg)
 
-    return np.unique(modes, axis=0)
+    (_, counts) = np.unique(modes, axis=0, return_counts=True)
+    if np.any(counts > 1):
+        raise ValueError(f"Mode array has non-unique values: {modes}")
+
+    return modes
 
 
 def _make_even_modes(maxtem):
@@ -188,8 +194,8 @@ def _make_sagittal_modes(maxtem):
 
 
 def insert_modes(modes, new_modes):
-    """Inserts the mode indices in `new_modes` into the `modes` array
-    at the correct (sorted) position(s).
+    """Inserts the mode indices in `new_modes` into the `modes` array at the correct
+    (sorted) position(s).
 
     Parameters
     ----------
@@ -224,7 +230,6 @@ def insert_modes(modes, new_modes):
     array([[0, 0], [0, 2], [2, 0]], dtype=int32)
     >>> insert_modes(modes, ["11", "32"])
     array([[0, 0], [0, 2], [1, 1], [2, 0], [3, 2]], dtype=int32)
-
     """
     if not hasattr(new_modes, "__getitem__"):
         raise ValueError(
@@ -305,3 +310,139 @@ def _check_maxtem(maxtem):
         )
     ):
         raise ValueError("Argument maxtem must be a non-negative integer.")
+
+
+def jacobi_real_x(n, a, b, x):
+    r"""Jacobi Polynomial P_n^{a,b}(x) for real x.
+
+                    n    / n+a \ / n+b \ / x-1 \^(s) / x+1 \^(n-s)
+    P_n^{a,b}(x)= Sum    |     | |     | | --- |     | --- |
+                    s=0  \ n-s / \   s / \  2  /     \  2  /
+
+    Parameters
+    ----------
+    n, a, b : int
+        Polynomial coefficients
+    x : float
+        Polynomial argument
+
+    Notes
+    -----
+    Implementation of Jacobi fucntion using binominal coefficients.
+    This can handle values of alpha, beta < -1 which the special.eval_jacobi
+    function does not.
+    """
+    P = 0.0
+    for s in np.arange(0, n + 1):
+        P += (
+            scipy.special.binom(n + a, n - s)
+            * scipy.special.binom(n + b, s)
+            * ((x - 1.0) / 2) ** (s)
+            * ((x + 1.0) / 2) ** (n - s)
+        )
+    return P
+
+
+def HG_to_LG(n, m):
+    """Returns the coefficients and mode indices of the Laguerre-Gaussian modes required
+    to create a particular Hermote-Gaussian mode.
+
+    Parameters
+    ----------
+    n, m: integer
+        Indices of the HG mode to re-create.
+
+    Returns
+    -------
+    coeffcients: array_like
+        Complex coefficients for each order=n+m LG mode required to
+        re-create HG_n,m.
+    ps, ls: array_like
+        LG mode indices corresponding to coefficients.
+    """
+    factorial = np.math.factorial
+    # Mode order
+    N = n + m
+    # Create empty vectors for LG coefficients/ indices
+    coefficients = np.linspace(0, 0, N + 1, dtype=np.complex128)
+    ps = np.linspace(0, 0, N + 1)
+    ls = np.linspace(0, 0, N + 1)
+    # Calculate coefficients
+    for j in np.arange(0, N + 1):
+        # Indices for coefficients
+        l = 2 * j - N
+        p = int((N - np.abs(l)) / 2)
+        ps[j] = p
+        ls[j] = l
+        signl = np.sign(l)
+        if l == 0:
+            signl = 1.0
+        # Coefficient
+        c = (signl * 1j) ** m * np.sqrt(
+            factorial(N - m)
+            * factorial(m)
+            / (2**N * factorial(np.abs(l) + p) * factorial(p))
+        )
+        c = (
+            c
+            * (-1.0) ** p
+            * (-2.0) ** m
+            * jacobi_real_x(m, np.abs(l) + p - m, p - m, 0.0)
+        )
+
+        coefficients[j] = c
+
+    return tuple(zip(coefficients, np.array(tuple(zip(ps, ls)))))
+
+
+def make_modes_LG(maxtem):
+    """Returns an array of LG modes ordered in increasing polynomial order, 2p+|l|.
+
+    Parameters
+    ----------
+    maxtem : int
+        Maximum LG order to include, maxtem > 0.
+
+    Returns
+    -------
+    pl : array_like
+        array of (p,l) indicies
+    """
+    modes = []
+    orders = []
+    for p in np.arange(maxtem + 1):
+        for l in np.arange(-maxtem, maxtem + 1):
+            order = 2 * p + abs(l)
+            if order <= maxtem:
+                modes.append((p, l))
+                orders.append(order)
+    return np.array(modes)[np.argsort(orders)]
+
+
+def HG_to_LG_matrix(hgs, lgs):
+    """Returns a matrix that will convert a Hermite-Gaussian mode vector into Laguerre-
+    Gaussian modes. The HG and LG modes provided to this function must contain all the
+    required modes. A 2nd order HG mode will require 2nd order LG modes.
+
+    Parameters
+    ----------
+    hgs : array_like
+        Array of (n,m) indicies
+    lgs : array_like
+        Array of (p,l) indicies
+
+    Returns
+    -------
+    K : matrix
+        Matrix to multiply with a HG mode vector to get the equivalent LG modes.
+    """
+    hg_idx = {(n, m): i for i, (n, m) in enumerate(hgs)}
+    lg_idx = {(p, l): i for i, (p, l) in enumerate(lgs)}
+    K = np.zeros((hgs.shape[0], lgs.shape[0]), dtype=complex)
+    for nm in hgs:
+        fpl = HG_to_LG(*nm)
+        h = hg_idx[nm[0], nm[1]]
+        for factor, pl in fpl:
+            l = lg_idx[pl[0], pl[1]]
+            K[l, h] = factor
+    return K

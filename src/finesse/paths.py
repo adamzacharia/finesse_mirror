@@ -1,5 +1,8 @@
 """Containers for paths traversed through a configuration."""
 
+from .utilities.tables import Table
+from .symbols import simplification
+
 
 class OpticalPath:
     """Represents a path traversing through optical connections of a :class:`.Model`
@@ -20,19 +23,25 @@ class OpticalPath:
     path : list
         A list of 2-tuples containing the path data; first element stores the
         :class:`.OpticalNode`, second element stores the component this node feeds into.
+
+    symbolic : bool, optional
+        Whether to compute symbolic lengths
     """
 
-    def __init__(self, path):
+    def __init__(self, path, symbolic=False):
         self.__path = path
+        self.symbolic = symbolic
 
     def __str__(self):
-        from tabulate import tabulate
+        return str(self.table())
 
-        return tabulate(
-            [(node.full_name, comp.name) for node, comp in self.__path],
-            ["From optical node", "Into component"],
-            tablefmt="fancy_grid",
-            missingval="None",
+    def table(self):
+        """Show the components of the path in a table."""
+        return Table(
+            [("From optical node", "Into component")]
+            + [(node.full_name, comp.name) for node, comp in self.__path],
+            headerrow=True,
+            headercolumn=False,
         )
 
     def __iter__(self):
@@ -78,12 +87,26 @@ class OpticalPath:
                 yield to_comp
 
     @property
-    def length(self):
-        """The length of the optical path.
-
-        This returns the optical path length, i.e. the geometric length of each space scaled by its
-        refractive index.
+    def optical_length(self):
+        """This returns the optical path length, i.e. the geometric length of each space
+        scaled by its refractive index.
 
         :getter: Returns the total traversed length of the optical path (in metres).
         """
-        return sum([space.L / space.nr for space in self.spaces])
+        if self.symbolic:
+            with simplification(allow_flagged=True):
+                return sum([space.L.ref * space.nr.ref for space in self.spaces])
+        else:
+            return sum([space.L * space.nr for space in self.spaces])
+
+    @property
+    def physical_length(self):
+        """This returns the physical path length.
+
+        :getter: Returns the total length (in metres).
+        """
+        if self.symbolic:
+            with simplification(allow_flagged=True):
+                return sum([space.L.ref for space in self.spaces])
+        else:
+            return sum([space.L for space in self.spaces])

@@ -1,11 +1,11 @@
-"""Short file with a couple of tests for checking that model parameters
-get reset correctly after axis sweeps are performed."""
+"""Short file with a couple of tests for checking that model parameters get reset
+correctly after axis sweeps are performed."""
 
 import pytest
 import numpy as np
 
-from finesse.analysis import xaxis
 from finesse import Model
+from finesse.analysis.actions import Xaxis
 
 
 @pytest.fixture
@@ -13,26 +13,24 @@ def fp_cavity_model():
     IFO = Model()
     IFO.parse(
         """
-    l L0 P=1
-    s s0 L0.p1 ITM.p1
-
-    m ITM Rc=-2
-    s sc ITM.p2 ETM.p1 L=1
-    m ETM Rc=2
-
-    cav FP ITM.p2
-    """
+        l L0 P=1
+        s s0 L0.p1 ITM.p1
+        m ITM Rc=-2
+        s sc ITM.p2 ETM.p1 L=1
+        m ETM Rc=2
+        cav FP ITM.p2
+        """
     )
 
     return IFO
 
 
 @pytest.mark.parametrize(
-    "change", (("ITM.phi", -90, 90), ("L0.P", 1, 5), ("ETM.xbeta", 1e-9, 1e-6),)
+    "change", (("ITM.phi", -90, 90), ("L0.P", 1, 5), ("ETM.xbeta", 1e-9, 1e-6))
 )
 def test_non_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, change):
-    """Test that non GeometricParameter instances of a model get reset
-    correctly after an axis sweep."""
+    """Test that non GeometricParameter instances of a model get reset correctly after
+    an axis sweep."""
     IFO = fp_cavity_model
 
     change_name, start, stop = change
@@ -42,22 +40,22 @@ def test_non_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, chang
 
     initial_value = param.value
 
-    xaxis(param, "lin", start, stop, 2)
+    IFO.run(Xaxis(change_name, "lin", start, stop, 2))
 
     assert param.value == initial_value
 
 
 @pytest.mark.parametrize(
-    "change", (("ITM.Rcx", -1.5, -4), ("sc.L", 1, 5), ("ETM.Rcy", 2.4, 8.2),)
+    "change_name,start,stop",
+    (("ITM.Rcx", -1.5, -4), ("sc.L", 0.9, 1.9), ("ETM.Rcy", 2.4, 8.2)),
 )
-def test_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, change):
-    """Test that GeometricParameter instances of a model get reset
-    correctly after an axis sweep, and the associated ABCD matrices
-    are re-calculated to the same values too."""
+def test_geometric_parameter_reset__no_symbols(
+    fp_cavity_model: Model, change_name, start, stop
+):
+    """Test that GeometricParameter instances of a model get reset correctly after an
+    axis sweep, and the associated ABCD matrices are re-calculated to the same values
+    too."""
     IFO = fp_cavity_model
-
-    change_name, start, stop = change
-
     cname, pname = change_name.split(".")
     comp = IFO.elements[cname]
     param = getattr(comp, pname)
@@ -66,7 +64,7 @@ def test_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, change):
     # Get the direct refs initial numeric ABCD matrices
     initial_numeric_abcds = [M_num for _, M_num in comp._abcd_matrices.values()]
 
-    xaxis(param, "lin", start, stop, 2)
+    IFO.run(Xaxis(change_name, "lin", start, stop, 2))
 
     # Again, get the refs to numeric ABCD matrices
     final_numeric_abcds = [M_num for _, M_num in comp._abcd_matrices.values()]

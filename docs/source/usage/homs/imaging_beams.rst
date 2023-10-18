@@ -64,8 +64,8 @@ from a mirror whilst tilting the mirror in the x-direction.
     import finesse
     finesse.configure(plotting=True)
 
-    IFO = finesse.Model()
-    IFO.parse("""
+    model = finesse.Model()
+    model.parse("""
     l L0 P=1
     s s0 L0.p1 ITM.p1 L=1
     m ITM R=0.99 T=0.01
@@ -79,7 +79,7 @@ from a mirror whilst tilting the mirror in the x-direction.
     """
     )
 
-    out = IFO.run()
+    out = model.run()
     out.plot();
 
 Note that, as implied in the code above, the constructor for :class:`.FieldPixel` uses
@@ -97,8 +97,8 @@ x-axis of a beam image, in terms of the intensity, is computed and plotted using
 
 .. jupyter-execute::
 
-    IFO = finesse.Model()
-    IFO.parse("""
+    model = finesse.Model()
+    model.parse("""
     l L0 P=1
     s s0 L0.p1 ITM.p1 L=1
     m ITM R=0.99 T=0.01
@@ -111,7 +111,7 @@ x-axis of a beam image, in terms of the intensity, is computed and plotted using
     """
     )
 
-    out = IFO.run()
+    out = model.run()
     out.plot();
 
 A single value can be specified for x, y when either of these is the scanning axis -
@@ -130,19 +130,26 @@ of the intensity with a :class:`.CCD` detector.
 .. jupyter-execute::
 
     # Remove the CCDScanLine detector from above
-    IFO.remove(IFO.refl_x)
+    model.remove(model.refl_x)
 
     # Add a CCD with x in [-1, 1] and y in [-1, 1] with 300 pixels per axis
-    IFO.parse("""
+    model.parse("""
     ccd refl_im ITM.p1.o xlim=1 ylim=1 npts=80
     """)
 
-    out = IFO.run()
+    out = model.run()
     out.plot();
 
 
 Producing animated beam images
 ``````````````````````````````
+
+.. warning::
+
+    Depending on your working environment, animations may not be enabled for displaying.
+    If you are working in a Jupyter Notebook you may need to use `%matplotlib notebook`
+    or `%matplotlib qt` to set up your environment, other wise a single fixed image
+    will be displayed.
 
 Animated plots of beam distributions can be created by adding a full image detector
 (i.e. a :class:`.CCD` or :class:`.FieldCamera`) to a model, then scan over a model
@@ -156,8 +163,8 @@ mirror detuning, to produce a mode scan animation.
 .. jupyter-execute::
     :hide-output:
 
-    IFO = finesse.Model()
-    IFO.parse(
+    model = finesse.Model()
+    model.parse(
     """
     l L0 P=1
 
@@ -182,7 +189,7 @@ mirror detuning, to produce a mode scan animation.
     """
     )
 
-    out = IFO.run()
+    out = model.run()
     figures, animations = out.plot(cmap="hot")
 
 .. jupyter-execute::

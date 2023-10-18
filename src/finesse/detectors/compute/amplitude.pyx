@@ -3,26 +3,21 @@
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, cexp, carg
-from finesse.cymath.complex cimport cnorm
+import logging
 
-from finesse.cymath.math cimport sqrt
-
-from finesse.detectors.workspace cimport (
+from ...cymath cimport complex_t
+from ...cymath.complex cimport conj, cexp, carg
+from ...cymath.complex cimport cnorm, COMPLEX_0
+from ...cymath.math cimport sqrt
+from ...knm cimport KnmMatrix
+from ...components.node import NodeType
+from ...simulations.basematrix cimport MatrixSystemSolver
+from ...env import warn
+from ..workspace cimport (
     DetectorWorkspace,
     MaskedDetectorWorkspace,
     OutputFuncWrapper,
 )
-from finesse.knm cimport KnmMatrix
-
-import logging
-
-from finesse.components.node import NodeType
-from finesse.simulations.basematrix cimport MatrixSystemSolver
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0
 
 
 LOGGER = logging.getLogger(__name__)
@@ -38,7 +33,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         MatrixSystemSolver mtx
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
         self.is_f_changing = owner.f.is_changing
         if owner.f.eval() is None:
             raise ValueError(f"{owner.f}: frequency value is `None`, check values have been set correctly.")
@@ -50,7 +44,6 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f = mtx.get_frequency_object(fval, owner.node)
                 if f is not None:
                     fs.append((f, mtx))
-
         if len(fs) == 0:
             raise Exception(
                 f"Error in amplitude detector {owner.name}:\n"
@@ -63,6 +56,11 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
             )
 
         freq, self.mtx = fs[0]
+
+        if self.mtx is sim.carrier:
+            super().__init__(owner, sim, needs_carrier=True)
+        else:
+            super().__init__(owner, sim, needs_signal=True)
 
         cdef bint multi_field_mode = False
         cdef Py_ssize_t hom_idx = 0
@@ -83,14 +81,13 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
         if not multi_field_mode:
             if self.has_mask and not self.hom_in_modes(hom_idx):
                 self.set_output_fn(ad_single_field_output_masked)
-                LOGGER.warning(
-                    "Masking %s which is in single-frequency mode. This will always "
-                    "return values of complex zero in a simulation.",
-                    owner.name,
+                warn(
+                    f"Masking {repr(owner.name)} which is in single-frequency mode. "
+                    f"This will always return values of complex zero in a simulation."
                 )
             else:
                 if self.has_mask:
-                    LOGGER.warning("Mask applied to %s has no effect!", owner.name)
+                    warn(f"Mask applied to {repr(owner.name)} has no effect!")
 
                 if freq.audio_order == -1:
                     self.set_output_fn(ad_conj_single_field_output)
@@ -109,9 +106,9 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                     self.set_output_fn(ad_multi_field_output)
 
         if owner.node.type == NodeType.OPTICAL:
-            self.scaling = sqrt(0.5 * self.sim.model_data.EPSILON0_C)
+            self.scaling = sqrt(0.5 * self.sim.model_settings.EPSILON0_C)
         elif owner.node.type == NodeType.MECHANICAL:
-            self.scaling = self.sim.model_data.x_scale
+            self.scaling = self.sim.model_settings.x_scale
         else:
             self.scaling = 1
 
@@ -141,7 +138,7 @@ cdef c_ad_multi_field_output(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.sim.model_data.num_HOMs):
+    for i in range(ws.sim.model_settings.num_HOMs):
         field_amp = ws.mtx.out_view[ws.idx + i]
         fields_sum += field_amp
         amp += cnorm(field_amp)
@@ -180,7 +177,7 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
         double phase = 0.0
         Py_ssize_t i # field index
 
-    for i in range(ws.sim.model_data.num_HOMs):
+    for i in range(ws.sim.model_settings.num_HOMs):
         field_amp = conj(ws.mtx.out_view[ws.idx + i])
         fields_sum += field_amp
         amp += cnorm(field_amp)
@@ -219,7 +216,7 @@ cdef class KnmDetectorWorkspace(DetectorWorkspace):
         KnmMatrix knm_matrix
 
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
 knm_detector_scalar_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_scalar_output)
 cdef c_knm_detector_scalar_output(DetectorWorkspace dws):

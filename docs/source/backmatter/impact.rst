@@ -25,49 +25,126 @@ results.
 
 .. todo:: add preferred citation method
 
-.. todo:: update list below
+129. `Design, fabrication, and testing of an optical truss interferometer for the LISA telescope`
+     Jersey, Kylan and Zhang, Yanqi and Harley-Trochimczyk, Ian and Guzman, Felipe
+     Astronomical Optics: Design, Manufacture, and Test of Space and Ground Systems III, 2021
 
+128. `The Gravitational Wave Universe Toolbox: A software package to simulate observation of the Gravitational Wave Universe with different detectors`
+     Shu-Xu Yi, Gijs Nelemans, Christiaan Brinkerink, Zuzanna Kostrzewa-Rutkowska, Sjoerd T. Timmer, Fiorenzo Stoppa, Elena M. Rossi, Simon F. Portegies Zwart
 
-107. `Multi-spatial-mode effects in squeezed-light-enhanced interferometric
+127. `The analysis, experimental characterisation and prototyping of technologies for making quantum noise limited detections of gravitational waves`
+     Joseph Briggs, 2021 PhD Thesis
+
+126. `Controlling and Calibrating Interferometric Gravitational Wave Detectors`,
+     Craig Cahillane, 2021 PhD Thesis
+
+125. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
+     A.A. Ciobanu, D.D. Brown, P.J. Veitch, D.J. Ottaway (2021)
+
+124. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
+     J.W. Richardson, S. Pandey, E. Bytyqi, T. Edo and R.X. Adhikari (2021)
+
+123. `Two-Carrier Scheme: Evading the 3 dB Quantum Penalty of Heterodyne Readout in Gravitational-Wave Detectors
+     <https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.126.221301>`__, 
+     T. Zhang, P. Jones, J. Smetana, H. Miao, D. Martynov, A. Freise, and S. W. Ballmer, Phys. Rev. Lett. 126, 
+     221301 (2021)
+
+122. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
+     Aidan F. Brooks et al. (2021)
+
+121. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
+     <https://arxiv.org/abs/2008.04957>`__,  S. M. Vermeulen, L. Aiello, A. Ejlli, W. L. Griffiths, 
+     A. L. James, K. L. Dooley, H. Grote (2021)
+
+120. `Implications of the quantum noise target for the Einstein Telescope infrastructure design`
+     Jones, Philip and Zhang, Teng and Miao, Haixing and Freise, Andreas, PRD 2020
+
+119. `Higher-order Hermite-Gauss modes as a robust flat beam in interferometric gravitational wave detectors`,
+     Tao, Liu and Green, Anna and Fulda, Paul, PRD, 2020
+
+118. `Increased sensitivity of higher-order laser beams to mode mismatches`,
+     A. W. Jones and A. Freise, Opt. Lett. 45, 5876-5878 (2020)
+
+117. `Polarization-sensitive transfer matrix modeling for displacement measuring interferometry`,
+     Angus Bridges, Andrew Yacoot, Thomas Kissinger, and Ralph P. Tatam Appl. Opt. 59, 7694-7704 (2020)
+
+116. `Temperature Control for an Intra-Mirror Etalon in Interferometric Gravitational Wave Detector Fabry–Perot 
+     Cavities <https://doi.org/10.3390/galaxies8040080>`__, J. Brooks, M. Mantovani, A. Allocca, 
+     J. C. Diaz, V. Dattilo, A. Masserot and P. Ruggi, Galaxies 2020, 8(4), 80 
+     (2020)
+
+115. `Angular response of a triangular optical cavity analyzed by a linear approximation method
+     <https://arxiv.org/abs/2002.02703>`__, Satoshi Tanioka, Gui-guo Ge, Keiko Kokeyama, Masayuki Nakano,
+     Junegyu Park, Kiwamu Izumi (2020)
+
+114. `Pykat: Python package for modelling precision optical interferometers
+     <https://doi.org/10.1016/j.softx.2020.100613>`__, D.D. Brown, P. Jones, S. Rowlinson,
+     S. Leavey, A. Green, D. Toyra and A.Freise (2020)
+
+113. `Practical test mass and suspension configuration for a cryogenic kilohertz gravitational wave
+     detector <https://doi.org/10.1103/PhysRevD.102.122003>`__, J. Eichholz, N. A. Holland,
+     V. B. Adya, J. V. van Heijningen, R. L. Ward, B. J. J. Slagmolen, D. E. McClelland, and
+     D. J. Ottaway, Phys. Rev. D 102, 122003 (2020)
+
+112. `Simplified optical configuration for a sloshing-speedmeter-enhanced gravitational wave
+     detector <https://iopscience.iop.org/article/10.1088/1361-6382/ab5bb9>`__, A. Freise, H. Miao,
+     D.D. Brown (2019)
+
+111. `Neutron Star Extreme Matter Observatory: A kilohertz-band gravitational-wave detector in the
+     global network <https://doi.org/10.1017/pasa.2020.39>`__, K. Ackley et al.,
+     Publications of the Astronomical Society of Australia, 37, E047  (2020)
+
+110. `Active sorting of orbital angular momentum states of light with a cascaded tunable resonator
+     <https://doi.org/10.1038/s41377-020-0243-x>`__, Wei, S., Earl, S.K., Lin, J. et al. (2019)
+
+109. `Influence of nonuniformity in sapphire substrates for a gravitational wave telescope
+     <https://journals.aps.org/prd/abstract/10.1103/PhysRevD.100.082005>`__,
+     K. Somiya, E. Hirose, Y. Michimura, Physical Review D, Volume 100, Issue 8, id.082005 (2019)
+
+108. `Multi-spatial-mode effects in squeezed-light-enhanced interferometric
      gravitational wave detectors <https://arxiv.org/abs/1704.08237>`__, D. Töyrä et
      al., Phys. Rev. D 96, 022006 (2017)
 
-106. `Alignment sensing for optical cavities using radio-frequency jitter modulation
+107. `Alignment sensing for optical cavities using radio-frequency jitter modulation
      <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-56-13-3879>`__, P. Fulda et
      al., Applied Optics Vol. 56, Issue 13, pp. 3879-3888 (2017)
 
-105. `The Holometer: an instrument to probe Planckian quantum geometry
+106. `The Holometer: an instrument to probe Planckian quantum geometry
      <http://iopscience.iop.org/article/10.1088/1361-6382/aa5e5c/meta>`__, Aaron Chou et
      al., Classical and Quantum Gravity, Volume 34, Number 6 (2017)
 
-104. `Higher-order Laguerre–Gauss modes in (non-) planar four-mirror cavities for future
+105. `Higher-order Laguerre–Gauss modes in (non-) planar four-mirror cavities for future
      gravitational wave detectors
-     <https://www.osapublishing.org/ol/abstract.cfm?uri=ol-42-4-751>`__,, A. Noack, C.
+     <https://www.osapublishing.org/ol/abstract.cfm?uri=ol-42-4-751>`__, A. Noack, C.
      Bogan, and B. Willke, Optics Letters Vol. 42, Issue 4, pp. 751-754 (2017)
 
-103. `The influence of dual-recycling on parametric instabilities at Advanced LIGO
+104. `The influence of dual-recycling on parametric instabilities at Advanced LIGO
      <http://iopscience.iop.org/article/10.1088/1361-6382/aa8af8/meta>`__, A.G. Green et
      al., Classical and Quantum Gravity, Volume 34, Number 20 (2017)
 
-102. `Broadband sensitivity enhancement of detuned dual-recycled Michelson
+103. `Broadband sensitivity enhancement of detuned dual-recycled Michelson
      interferometers with EPR entanglement <https://arxiv.org/abs/1704.07173>`__, D. D.
      Brown et al., Phys. Rev. D 96, 062003 (2017)
 
-101. `Control of the gravitational wave interferometric detector Advanced Virgo
+102. `Control of the gravitational wave interferometric detector Advanced Virgo
      <https://tel.archives-ouvertes.fr/tel-01625376/>`__, J. C. Diaz, PhD Thesis,
      Université Paris-Saclay (2017)
 
-100. `Enhancing the sensitivity of future laser-interferometric gravitational wave
+101. `Enhancing the sensitivity of future laser-interferometric gravitational wave
      detectors <http://theses.gla.ac.uk/7902/>`__, S.S. Leavey, PhD Thesis, University
      of Glasgow (2017)
 
-99. `Interactions of light and mirrors: advanced techniques for modelling future
-    gravitational wave detectors <http://etheses.bham.ac.uk/6500/>`__, D. D. Brown, PhD
-    Thesis, University of Birmingham (2016)
+100. `Interactions of light and mirrors: advanced techniques for modelling future gravitational wave detectors <http://etheses.bham.ac.uk/6500/>`__,
+     D. D. Brown, PhD Thesis, University of Birmingham (2016)
 
-98. `Length Sensing and Control for AdLIGO
+99. `Length Sensing and Control for AdLIGO
     <https://labcit.ligo.caltech.edu/~rana/docs/AdLIGO-LSC.pdf>`__ , Kentaro Somiya,
     Osamu Miyakawa, Peter Fritschel, and Rana Adhikali (2016)
+
+98. `Searching for photon-sector Lorentz violation using gravitational-wave detectors
+    <https://www.sciencedirect.com/science/article/pii/S037026931630421X>`__,
+    V.A. Kostelecký, A.C. Melissinos, and M. Mewes, Physics Letters B, Volume 761, p. 1-7
+    (2016)
 
 97. `Design study and prototype experiment of the KAGRA output mode-cleaner
     <http://iopscience.iop.org/article/10.1088/1742-6596/716/1/012032/meta>`__ , K

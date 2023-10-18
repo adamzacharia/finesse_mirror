@@ -4,11 +4,23 @@
 # requires at least Python 3.9.
 from __future__ import annotations
 
-from typing import Any, Union
+from typing import Any, Union, List
 from functools import total_ordering
 import re
 import abc
 from dataclasses import dataclass
+from ..env import INDENT
+
+
+class _fixme:
+    """Represents a value that requires user intervention.
+
+    This is used primarily by the unparser when it encounters a Python value that has no
+    KatScript analog.
+    """
+
+
+FixMeValue = _fixme()
 
 
 @total_ordering
@@ -381,7 +393,8 @@ class KatMetaToken(TokenContainer):
     parser rules.
 
     By definition, the value of a meta token does not matter so the class doesn't
-    support having one.
+    support having one. Similarly, to help prevent bugs, an exception is raised if the
+    token is attempted to be displayed.
     """
 
     lineno: int
@@ -399,9 +412,6 @@ class KatMetaToken(TokenContainer):
             KatCoordinate(self.lineno, self.start_index),
             KatCoordinate(self.lineno, self.stop_index),
         )
-
-    def __str__(self):
-        return f"__{self.type}__"
 
 
 @dataclass(eq=True)
@@ -443,6 +453,39 @@ class KatToken(KatMetaToken):
             raw_value=tok.raw_value,
         )
 
+    def to_new_position(self, start):
+        """Copy token, updating its start (and stop) position.
+
+        Parameters
+        ----------
+        start : :class:`KatCoordinate`
+            The token's new start position.
+
+        Returns
+        -------
+        :class:`.KatToken`
+            New copy of `self`, with updated start position.
+        """
+        length = self.stop_index - self.start_index
+
+        return self.__class__(
+            lineno=start.lineno,
+            start_index=start.index,
+            stop_index=start.index + length,
+            type=self.type,
+            raw_value=self.raw_value,
+        )
+
+    def to_meta(self):
+        """Convert token to a meta token.
+
+        Returns
+        -------
+        :class:`.KatMetaToken`
+            The current token, as a meta token.
+        """
+        return KatMetaToken(self.lineno, self.start_index, self.stop_index, self.type)
+
     def __str__(self):
         return repr(self.display_value)
 
@@ -456,24 +499,21 @@ class BaseCustomToken(KatToken, metaclass=abc.ABCMeta):
         # thrown on instantiation rather than when later read.
         try:
             self.value
-        except ValueError:
+        except ValueError as e:
             # NOTE: the actual syntax that's incorrect will be added by the tokenizer
             # when it catches this.
-            raise SyntaxError("syntax error")
+            raise SyntaxError("syntax error") from e
 
 
 @dataclass(eq=True)
 class KatWhitespaceToken(BaseCustomToken):
     """A whitespace token."""
 
-    # Tab size, used for displaying parsed script.
-    TAB_SIZE = 4
-
     @property
     def display_value(self):
         # Convert tabs into the same number of spaces assumed by the tokenizer. This
         # avoids issues when displaying script inside error messaages.
-        return self.raw_value.replace("\t", "~" * self.TAB_SIZE)
+        return self.raw_value.replace("\t", "~" * len(INDENT))
 
 
 @dataclass(eq=True)
@@ -483,15 +523,6 @@ class KatBooleanToken(BaseCustomToken):
     @property
     def value(self):
         return self.raw_value == "True" or self.raw_value == "true"
-
-
-@dataclass(eq=True)
-class KatReferenceToken(BaseCustomToken):
-    """A reference token."""
-
-    @property
-    def value(self):
-        return self.raw_value.lstrip("&")
 
 
 @dataclass(eq=True)
@@ -517,16 +548,10 @@ class KatNumberToken(BaseCustomToken):
             value = value.replace("G", "e9")
             value = value.replace("T", "e12")
 
-        float_value = float(value)
-
-        if "e" not in value.lower() and float_value.is_integer():
-            # Only convert real integers
-            value = value.rstrip(".")
-            if value.endswith(".0"):
-                value = value[:-2]
+        try:
             return int(value)
-
-        return float_value
+        except ValueError:
+            return float(value)
 
 
 @dataclass(eq=True)
@@ -557,10 +582,19 @@ class KatNoneToken(BaseCustomToken):
 
 
 @dataclass(eq=True)
+class KatFixMeToken(BaseCustomToken):
+    """A "fixme" token used by the unparser to represent an invalid value."""
+
+    @property
+    def value(self):
+        return FixMeValue
+
+
+@dataclass(eq=True)
 class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain arguments."""
 
-    arguments: list[TokenContainer]
+    arguments: List[TokenContainer]
 
     @property
     def tokens(self):
@@ -574,11 +608,11 @@ class ArgumentContainer(TokenContainer, metaclass=abc.ABCMeta):
 class ExtraTokenContainer(TokenContainer, metaclass=abc.ABCMeta):
     """Mixin for containers that contain extra tokens."""
 
-    extra: list[KatToken]
+    extra: List[KatToken]
 
     @property
     def tokens(self):
-        return super().tokens + self.extra
+        return [*super().tokens, *self.extra]
 
 
 @dataclass(eq=True)
@@ -604,7 +638,16 @@ class KatScriptItem(TokenContainer, metaclass=abc.ABCMeta):
 
     @property
     def tokens(self):
-        return super().tokens + [self.directive]
+        return [self.directive, *super().tokens]
+
+    @abc.abstractmethod
+    def missing_argument_meta_token(self):
+        """A meta token at one position after that of the last argument token.
+
+        This is used to create error markers pointing to the location of missing
+        parameters.
+        """
+        raise NotImplementedError
 
 
 @dataclass(eq=True)
@@ -615,7 +658,7 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
 
     @property
     def tokens(self):
-        return super().tokens + [self.name]
+        return [self.name, *super().tokens]
 
     @property
     def node_name(self):
@@ -624,6 +667,16 @@ class KatElement(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
     @property
     def unique_name_token(self):
         return self.name
+
+    def missing_argument_meta_token(self):
+        if not self.arguments:
+            # Put the meta token one space after the name.
+            token = self.sorted_tokens[-1].to_meta()
+        else:
+            token = self.arguments[-1].last_token.to_meta()
+        token.start_index = token.stop_index + 1
+        token.stop_index = token.start_index + 1
+        return token
 
     def __str__(self):
         name = f"{self.directive.display_value} {self.name.display_value}"
@@ -651,37 +704,34 @@ class KatFunction(ArgumentContainer, ExtraTokenContainer, KatScriptItem):
     def unique_name_token(self):
         return self.directive
 
+    def missing_argument_meta_token(self):
+        if not self.arguments:
+            # Put the meta token at the last token (which should be the closing ")").
+            token = self.sorted_tokens[-1].to_meta()
+        else:
+            token = self.arguments[-1].last_token.to_meta()
+            token.start_index = token.stop_index
+        token.stop_index = token.start_index + 1
+        return token
+
     def __str__(self):
         return f"{self.directive}({', '.join([str(argument) for argument in self.arguments])})"
 
 
 @dataclass(eq=True)
-class KatKwarg(ExtraTokenContainer, TokenContainer):
+class KatKwarg(TokenContainer):
     """Represents a kat argument containing a key, value and '='."""
 
     key: KatToken
+    equals: KatToken
     value: Union[KatToken, KatFunction, KatExpression, KatGroupedExpression, KatArray]
 
     @property
     def tokens(self):
-        tokens = super().tokens
-        if self.key:
-            tokens.append(self.key)
-        tokens.extend(self.value.tokens)
-        return tokens
-
-    @property
-    def is_positional(self):
-        return self.key is None
-
-    @property
-    def is_keyword(self):
-        return self.key is not None
+        return [self.key, self.equals, *self.value.tokens]
 
     def __str__(self):
-        if self.is_keyword:
-            return f"{self.key}={self.value}"
-        return f"{self.value}"
+        return f"{self.key}={self.value}"
 
 
 @dataclass(eq=True)
@@ -692,7 +742,7 @@ class KatExpression(ArgumentContainer, ExtraTokenContainer, TokenContainer):
 
     @property
     def tokens(self):
-        return super().tokens + [self.operator]
+        return [*super().tokens, self.operator]
 
     @property
     def lhs(self):

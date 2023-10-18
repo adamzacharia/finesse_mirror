@@ -17,11 +17,11 @@ the |Finesse| 2 behaviour can be found in `the old syntax reference
 =======================  ========================
 Old ``trace`` option, n  New |Finesse| equivalent
 =======================  ========================
-1                        The :attr:`.Model.homs` attribute.
+1                        The :meth:`.Model.modes` method.
 2                        Print the :meth:`.ModelElement.info_parameter_table` of :class:`.Cavity` objects.
-4                        See :meth:`.Model.print_mismatches`.
+4                        See :meth:`.Model.mismatches_table`.
 8                        Display the :class:`.BeamTraceSolution` via printing return of :meth:`.Model.beam_trace`.
-16                       See :meth:`.Model.print_space_gouys`.
+16                       See :meth:`.Model.space_gouys_table`.
 32                       Use :class:`.KnmDetector` objects.
 64                       Use :class:`.ModeMismatchDetector` objects.
 128                      Draw the :class:`.TraceForest` via printing :attr:`.Model.trace_forest`.
@@ -37,8 +37,8 @@ for the arm cavities:
     import finesse
     finesse.configure(plotting=True)
 
-    IFO = finesse.Model()
-    IFO.parse("""
+    model = finesse.Model()
+    model.parse("""
     # Radii of curvature of arm cavity mirrors
     var XROC1 -1934
     var XROC2 2245
@@ -50,14 +50,14 @@ for the arm cavities:
     bs BS
 
     s sy BS.p2 ITMY.p1 L=10
-    m ITMY R=0.99 T=0.01 Rc=[&YROC1, &YROC1]
+    m ITMY R=0.99 T=0.01 Rc=[YROC1, YROC1]
     s LY ITMY.p2 ETMY.p1 L=4k
-    m ETMY R=0.99 T=0.01 Rc=[&YROC2, &YROC2]
+    m ETMY R=0.99 T=0.01 Rc=[YROC2, YROC2]
 
     s sx BS.p3 ITMX.p1 L=10
-    m ITMX R=0.99 T=0.01 Rc=[&XROC1, &XROC1]
+    m ITMX R=0.99 T=0.01 Rc=[XROC1, XROC1]
     s LX ITMX.p2 ETMX.p1 L=4k
-    m ETMX R=0.99 T=0.01 Rc=[&XROC2, &XROC2]
+    m ETMX R=0.99 T=0.01 Rc=[XROC2, XROC2]
 
     cav cavXARM ITMX.p2
     cav cavYARM ITMY.p2
@@ -76,23 +76,29 @@ in parentheses.*
 Listing TEM modes used ('trace 1')
 **********************************
 
-One can simply query the modes included in a model with the :attr:`.Model.homs`
-property. In the case of our example above, we have:
+One can simply query the modes included in a model with the :meth:`.Model.modes`
+function. In the case of our example above, we have:
 
 .. jupyter-execute::
 
-    print(IFO.homs)
+    print(model.modes())
 
 Note that the existence of the :class:`.Cavity` objects here automatically switches on
-the modal basis with only the fundamental (pure Gaussian) mode modelled.
+the modal basis with only the fundamental (pure Gaussian) mode modelled. The modal mode
+can be explicitly turned off also using :meth:`.Model.modes`:
 
-If we select additional modes via :meth:`.Model.select_modes` and print the attribute
+.. jupyter-execute::
+
+    print(model.modes("off"))
+
+
+If we select additional modes via :meth:`.Model.modes` and print the attribute
 again then we will see this reflected in the output:
 
 .. jupyter-execute::
 
-    IFO.select_modes(maxtem=2)
-    print(IFO.homs)
+    model.modes(maxtem=2)
+    print(model.modes())
 
 .. seealso::
 
@@ -107,7 +113,7 @@ verbose table of all the parameters (in their current state) associated with a c
 
 .. jupyter-execute::
 
-    print(IFO.cavXARM.info_parameter_table())
+    print(model.cavXARM.info_parameter_table())
 
 In this case this displays the parameters associated with our ``cavXARM`` cavity.
 
@@ -122,7 +128,7 @@ access the wavefront RoC of this mode), we can do:
 
 .. jupyter-execute::
 
-    qx_yarm = IFO.cavYARM.qx
+    qx_yarm = model.cavYARM.qx
     # Do something the the BeamParam qx_yarm, e.g. get the RoC of the wavefront
     print(qx_yarm.Rc)
 
@@ -141,7 +147,7 @@ description of the figure-of-merit mismatch quantity used) of a model is simple:
 
 .. jupyter-execute::
 
-    IFO.print_mismatches()
+    print(model.mismatches_table())
 
 Of course, this gives an empty table for this example currently as both arm cavities are
 equivalent in terms of geometric parameters and the interferometer is symmetric. For
@@ -151,11 +157,10 @@ intersect):
 
 .. jupyter-execute::
 
-    from finesse.utilities import changed_params
-
     # Temporarily change the RoC of ITMY using a context manager
-    with changed_params({IFO.YROC1: -2000}):
-        IFO.print_mismatches()
+    with model.temporary_parameters():
+        model.YROC1.value = -2000
+        print(model.mismatches_table())
 
 If you want to access the actual mismatch values themselves, you can use
 :meth:`.Model.detect_mismatches`. For example, we can access just the mismatch for the
@@ -163,9 +168,10 @@ coupling ``BS.p1.i -> BS.p2.o`` with:
 
 .. jupyter-execute::
 
-    with changed_params({IFO.spaces.LX.L: 4100}):
-        mismatches = IFO.detect_mismatches()
-        print(mismatches[(IFO.BS.p1.i, IFO.BS.p2.o)])
+    with model.temporary_parameters():
+        model.spaces.LX.L = 4100
+        mismatches = model.detect_mismatches()
+        print(mismatches[(model.BS.p1.i, model.BS.p2.o)])
 
 As you can see, this returns a dictionary of the mismatch values for this node coupling
 in both the tangential (x) and sagittal (y) planes.
@@ -183,7 +189,7 @@ Again, using our example:
 .. jupyter-execute::
 
     # Execute a beam trace using current model state
-    trace = IFO.beam_trace()
+    trace = model.beam_trace()
     # Draw the trace solution in a forest format
     print(trace)
 
@@ -198,11 +204,11 @@ parameter at the laser output from our above ``trace``:
 .. jupyter-execute::
 
     # Get the beam parameters in both planes
-    qx, qy = trace[IFO.L0.p1.o]
+    qx, qy = trace[model.L0.p1.o]
 
     # Equivalent but alternative syntax:
-    qx = trace[IFO.L0.p1.o].qx
-    qy = trace[IFO.L0.p1.o].qy
+    qx = trace[model.L0.p1.o].qx
+    qy = trace[model.L0.p1.o].qy
 
     # As both qx and qy are BeamParam instances we can then access any
     # beam parameter property of these or just print them, e.g:
@@ -217,11 +223,11 @@ the current state of the model, via:
 
 .. jupyter-execute::
 
-    IFO.print_space_gouys()
+    print(model.space_gouys_table())
 
 This shows each space in the model with the corresponding Gouy phases in both the
 tangential (x) and sagittal (y) planes. The values are in degrees by default, but
-can be switched to radians as shown by the parameter list of :meth:`.Model.print_space_gouys`.
+can be switched to radians as shown by the parameter list of :meth:`.Model.space_gouys_table`.
 
 If you want to access the actual Gouy phase values themselves, you can use
 :meth:`.Model.compute_space_gouys`. For example, we can access just the Gouy phase
@@ -229,8 +235,8 @@ accumulated over the space ``sy`` with:
 
 .. jupyter-execute::
 
-    gouys = IFO.compute_space_gouys()
-    print(gouys[IFO.spaces.sy])
+    gouys = model.compute_space_gouys()
+    print(gouys[model.spaces.sy])
 
 .. seealso::
 
@@ -256,13 +262,13 @@ at the inner-surface:
 
 .. jupyter-execute::
 
+    # Add a KnmDetector for K22 matrix of ITMX
+    model.parse("knmd K22_itmx ITMX 22")
     # Temporarily misalign ITM.xbeta by 0.5% of the cavXARM divergence angle
-    with changed_params({IFO.ITMX.xbeta: IFO.cavXARM.qx.divergence * 0.5 / 100}):
-        # Add a KnmDetector for K22 matrix of ITMX
-        IFO.parse("knmd K22_itmx ITMX 22")
-
+    with model.temporary_parameters():
+        model.ITMX.xbeta = model.cavXARM.qx.divergence * 0.5 / 100
         # Run the model with no parameter sweep
-        out = IFO.run()
+        out = model.run()
 
 Our ``out`` object now contains an entry ``"K22_itmx"`` which consists of the mode
 scattering matrix data for the specified coupling. We can wrap this up neatly using a
@@ -272,8 +278,8 @@ scattering matrix data for the specified coupling. We can wrap this up neatly us
 
     from finesse.knm.matrix import KnmMatrix
 
-    # The from_buffer method needs to know what HOMs were used so pass this as second arg
-    K22_itmx = KnmMatrix.from_buffer(out["K22_itmx"], IFO.homs)
+    # The from_buffer method needs to know what higher-order modes were used so pass this as second arg
+    K22_itmx = KnmMatrix.from_buffer(out["K22_itmx"], model.modes())
 
     print(K22_itmx)
 
@@ -292,7 +298,7 @@ intersecting trace trees from ``cavXARM`` and ``cavYARM`` at this component):
 
 .. jupyter-execute::
 
-    IFO.parse("""
+    model.parse("""
     # This will detect mode mismatch from BS.p2.i -> BS.p4.o
     mmd mm_bs_x BS.p2.i BS.p4.o direction=x
     mmd mm_bs_y BS.p2.i BS.p4.o direction=y
@@ -301,8 +307,8 @@ intersecting trace trees from ``cavXARM`` and ``cavYARM`` at this component):
     xaxis(XROC1, lin, -1900, -2000, 100)
     """)
 
-    out = IFO.run()
-    out.plot(detectors=["mm_bs_x", "mm_bs_y"]);
+    out = model.run()
+    out.plot("mm_bs_x", "mm_bs_y");
 
 The resulting plot shows the requested mode mismatch quantity as a function of the swept
 parameter. One can specify the plane to detect in via the ``direction`` argument of this
@@ -321,7 +327,7 @@ representation of how the beam traces are structured in the current model state:
 
 .. jupyter-execute::
 
-    print(IFO.trace_forest)
+    print(model.trace_forest)
 
 This gives all of the trace trees (with the associated optical nodes) in the order in
 which beam traces will traverse them during the beam tracing algorithms.
@@ -334,16 +340,16 @@ and see how this is reflected in the new forest structure. For example, here we 
 .. jupyter-execute::
 
     # Gives cavYARM the highest priority (one can also set
-    # priority manually via IFO.cavYARM.priority = value)
-    IFO.cavYARM.take_priority()
+    # priority manually via model.cavYARM.priority = value)
+    model.cavYARM.take_priority()
 
     # We can check the tracing order via this method call
-    print("Trace order = ", IFO.trace_order_names)
+    print("Trace order = ", model.trace_order_names)
 
     # Perform a new beam trace so that trace_forest gets re-planted
-    IFO.beam_trace()
+    model.beam_trace()
 
-    print(IFO.trace_forest)
+    print(model.trace_forest)
 
 And now we can see that the ordering has changed as expected.
 

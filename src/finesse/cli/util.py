@@ -4,32 +4,41 @@ import datetime
 import textwrap
 from itertools import chain
 import click
-import tabulate
-from .. import __version__, PROGRAM
-from ..environment import show_tracebacks
+from .. import __version__, PROGRAM, session
+from ..env import show_tracebacks
 from ..utilities import networkx_layouts, graphviz_layouts, add_linenos, ngettext
+from ..utilities.logging import FinesseStreamHandler
 from ..script.exceptions import KatScriptError
-from ..config import log_handler_instance
 
 LOGGER = logging.getLogger(PROGRAM)
 
 
 def set_verbosity(ctx, option, value):
-    """Callback to set stdout verbosity for root CLI command."""
+    """Callback to set verbosity for root CLI command."""
     # If neither -v nor -q is set, value is 0.
     if not value:
         return
 
-    state = ctx.ensure_object(KatState)
-
     if option.name == "verbose":
-        offset = -10 * value
+        setter = session.louder
     elif option.name == "quiet":
-        offset = 10 * value
+        setter = session.quieter
     else:
         raise ValueError("Unsupported option.")
 
-    state.verbosity = state.VERBOSITY_DEFAULT + offset
+    # If -v or -q was specified N times, we want to get increasingly louder/quieter by
+    # N times.
+    for _ in range(value):
+        setter()
+
+
+def set_log_display_level(ctx, option, value):
+    """Callback to set log verbosity for root CLI command."""
+    if not value:
+        return
+
+    state = ctx.ensure_object(KatState)
+    state.log_display_level = value
 
 
 def set_fancy_error_formatting(ctx, option, value):
@@ -86,7 +95,7 @@ def plot_graph(state, *args, **kwargs):
 
 def list_graph_layouts(ctx, option, value):
     """Callback to list available graph layouts."""
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     if not value:
         return
@@ -121,9 +130,7 @@ def _fancy_format_kat_error(exception):
     """Format each marked error in red."""
     assert isinstance(exception, KatScriptError)
 
-    error_msg = exception.rubric()
-
-    msg = f"{error_msg}\n"
+    error = f"{exception.rubric()}\n"
     errorlines = []
     linenos = []
     errorlinenos = set()
@@ -139,8 +146,8 @@ def _fancy_format_kat_error(exception):
                     # Error chunk is just spaces. Replace with interpunct.
                     chunktxt = click.style("·" * len(chunktxt), fg="red")
                 elif chunktxt == "\n":
-                    # Error is a newline. Replace with carriage return symbol. Also add the newline
-                    # anyway without colouring it red.
+                    # Error is a newline. Replace with carriage return symbol. Also add
+                    # the newline anyway without colouring it red.
                     chunktxt = click.style("↵", fg="red") + chunktxt
 
                 line += click.style(chunktxt, fg="red")
@@ -173,7 +180,13 @@ def _fancy_format_kat_error(exception):
         finallines.append(prefix + line)
         lastlineno = lineno
 
-    return msg + "\n".join(finallines)
+    syntax = ""
+    if exception.syntax is not None:
+        syntax = f"\n\nSyntax: {click.style(exception.syntax, fg='green')}"
+
+    message = error + "\n".join(finallines) + syntax
+
+    return message
 
 
 input_file_argument = click.argument("input_file", type=click.File("r"))
@@ -182,7 +195,7 @@ plot_option = click.option(
     "--plot/--no-plot",
     default=True,
     show_default=True,
-    help="Display results as figure.",
+    help="Display results as figure (if possible).",
 )
 trace_option = click.option(
     "--trace/--no-trace",
@@ -207,7 +220,10 @@ list_graph_layouts_option = click.option(
     help="Show available graph layouts and exit.",
 )
 graph_layout_argument = click.option(
-    "--layout", type=str, default="spring", help="Graph layout algorithm to use.",
+    "--layout",
+    type=str,
+    default="neato",
+    help="Graph layout algorithm to use.",
 )
 network_type_argument = click.option(
     "-t",
@@ -217,12 +233,6 @@ network_type_argument = click.option(
     default="full",
     help="Network to plot.",
 )
-table_format_argument = click.option(
-    "--table-format",
-    type=click.Choice(tabulate.tabulate_formats),
-    default="fancy_grid",
-    help="Table format to use.",
-)
 legacy_option = click.option(
     "--legacy",
     is_flag=True,
@@ -230,6 +240,7 @@ legacy_option = click.option(
     show_default=True,
     help="Specify that the input file uses Finesse 2 syntax.",
 )
+# The current default verbosity is already maximum, so this currently has no effect.
 verbose_option = click.option(
     "-v",
     "--verbose",
@@ -254,7 +265,26 @@ fancy_error_option = click.option(
     callback=set_fancy_error_formatting,
     expose_value=False,
     show_default=True,
-    help="Highlight script error locations in red rather than marking them on the following line.",
+    help=(
+        "Highlight script error locations in red rather than marking them on the "
+        "following line."
+    ),
+)
+log_display_level_option = click.option(
+    "--log-level",
+    type=click.Choice(("warning", "info", "debug")),
+    default="warning",
+    show_default=True,
+    callback=set_log_display_level,
+    expose_value=False,
+    help="Set minimum log severity level to display.",
+)
+log_exclude_option = click.option(
+    "--log-exclude",
+    multiple=True,
+    callback=set_log_excludes,
+    expose_value=False,
+    help="Ignore log records from a particular logger (wildcards allowed).",
 )
 debug_option = click.option(
     "--debug",
@@ -265,21 +295,14 @@ debug_option = click.option(
     show_default=True,
     help="Enable debug mode (print tracebacks).",
 )
-log_exclude_option = click.option(
-    "--log-exclude",
-    multiple=True,
-    callback=set_log_excludes,
-    expose_value=False,
-    help="Ignore log records from a particular logger (wildcards allowed).",
-)
 
 
 class ClickLogColorFormatter(logging.Formatter):
     """Stdout log formatter with colors."""
 
     # Log prefix format.
-    # NOTE: this is NOT a :py:class:`logging.Formatter` compatible format string, but rather a
-    # format specific to this class.
+    # NOTE: this is NOT a :py:class:`logging.Formatter` compatible format string, but
+    # rather a format specific to this class.
     PREFIX_FORMAT = "{short_name:>16s} [{record.levelname:>8s}]:"
 
     STYLES = {
@@ -320,7 +343,7 @@ class KatState:
     settings for use by individual commands/groups.
     """
 
-    VERBOSITY_DEFAULT = logging.WARNING
+    LOG_DISPLAY_DEFAULT_LEVEL = logging.WARNING
 
     def __init__(self):
         # Fancy error flag. This is NOT the default value for the CLI - it is set on by
@@ -328,33 +351,37 @@ class KatState:
         self.fancy_errors = False
 
         # Set up the Finesse logger.
-        handler = log_handler_instance()
-        handler.setFormatter(ClickLogColorFormatter())
-        handler.setStream(click.get_text_stream("stderr"))
-        LOGGER.addHandler(handler)
+        self._log_handler = FinesseStreamHandler()
+        self._log_handler.setFormatter(ClickLogColorFormatter())
+        self._log_handler.setStream(click.get_text_stream("stderr"))
+        LOGGER.addHandler(self._log_handler)
 
-        # Set *default* verbosity.
-        # NOTE: the user's requested verbosity is set by :func:`set_verbosity`.
-        self.verbosity = self.VERBOSITY_DEFAULT
+        # Set *default* log display level.
+        # NOTE: the user's requested log display level is set by
+        # :func:`set_log_display_level`.
+        self.log_display_level = self.LOG_DISPLAY_DEFAULT_LEVEL
 
     @property
-    def verbosity(self):
+    def log_display_level(self):
         """Log verbosity on stdout."""
         return LOGGER.getEffectiveLevel()
 
-    @verbosity.setter
-    def verbosity(self, verbosity):
-        verbosity = min(logging.CRITICAL, max(logging.DEBUG, verbosity))
-        LOGGER.setLevel(verbosity)
+    @log_display_level.setter
+    def log_display_level(self, log_display_level):
+        try:
+            log_display_level = log_display_level.upper()
+        except AttributeError:
+            # Probably an int.
+            pass
+        LOGGER.setLevel(log_display_level)
 
     @property
-    def verbose(self):
+    def isverbose(self):
         """Verbose output enabled.
 
-        Returns True if the verbosity is enough for INFO or DEBUG messages to be
-        displayed.
+        Returns True if the verbosity is enough for info messages to be displayed.
         """
-        return self.verbosity <= self.VERBOSITY_DEFAULT
+        return session.verbose_for("info")
 
     @property
     def debug(self):
@@ -366,7 +393,7 @@ class KatState:
 
     def exclude(self, pattern):
         """Exclude records from loggers with names matching the specified pattern."""
-        log_handler_instance().exclude(pattern)
+        self._log_handler.exclude(pattern)
 
     def print(self, text="", indent=0, error=False, exit_=False, exit_code=0, **kwargs):
         text = str(text)
@@ -389,9 +416,10 @@ class KatState:
             # Print the full traceback.
             from traceback import format_exception
 
-            # Only print the traceback part of the exception, because the message is printed below.
-            # FIXME: the `etype` is not used here, and the second parameter set to None results in
-            # "NoneType: None" being printed by `TracebackException` after the traceback...
+            # Only print the traceback part of the exception, because the message is
+            # printed below. FIXME: the `etype` is not used here, and the second
+            # parameter set to None results in "NoneType: None" being printed by
+            # `TracebackException` after the traceback...
             etype, _, tb = sys.exc_info()
             trace = "".join(format_exception(etype, None, tb))
             self.print(trace, indent=1)
@@ -411,7 +439,7 @@ class KatState:
 
     def print_banner(self, kat_file=None, **kwargs):
         """Print the Finesse banner."""
-        if not self.verbose:
+        if not self.isverbose:
             return
 
         input_file = f"Input file: {kat_file.name}" if kat_file else ""

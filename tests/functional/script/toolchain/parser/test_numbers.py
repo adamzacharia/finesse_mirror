@@ -1,8 +1,8 @@
 import pytest
 from finesse.script.containers import KatScript, KatElement
 from finesse.script.exceptions import KatScriptError
-from ..util import NAME, NUMBER, SPACE
-from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
+from testutils.tokens import NAME, NUMBER, SPACE
+from testutils.data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES
 
 
 @pytest.mark.parametrize("number,_a,_b", INTEGERS + FLOATS + IMAGINARIES)
@@ -49,7 +49,8 @@ def test_numbers_with_si_prefices(parser, prefix, exponent):
 def test_numbers_with_si_prefices_and_scientific_notation_invalid__first(
     parser, prefix
 ):
-    """Test that numbers with SI prefices and scientific notation together are invalid."""
+    """Test that numbers with SI prefices and scientific notation together are
+    invalid."""
     with pytest.raises(KatScriptError):
         parser.parse(f"fake_element el1 3.141{prefix}e-6")
 
@@ -65,7 +66,8 @@ def test_numbers_with_scientific_exponents_and_si_prefices_invalid(parser, prefi
 def test_numbers_with_si_prefices_and_scientific_notation_invalid__second(
     parser, prefix
 ):
-    """Test that numbers with SI prefices and scientific notation together are invalid."""
+    """Test that numbers with SI prefices and scientific notation together are
+    invalid."""
     with pytest.raises(KatScriptError):
         parser.parse(f"fake_element el1 3.141e-6{prefix}")
 

@@ -32,20 +32,9 @@ will ``cimport`` the `cexp <https://en.cppreference.com/w/c/numeric/complex/cexp
 function for use on ``complex_t`` data types in another Cython extension.
 """
 
-cdef extern from "complex.h" nogil:
-    double complex cexp(double complex z)
-    double complex clog(double complex z)
-    double cimag(double complex z)
-    double creal(double complex z)
-
 cdef extern from "math.h" nogil:
     double fabs(double arg)
     double fmax(double x, double y)
-
-cdef extern from "constants.h":
-    double complex COMPLEX_0 # 0 + 0i
-    double complex COMPLEX_1 # 1 + 0i
-
 
 cpdef bint ceq(complex_t z1, complex_t z2) nogil:
     cdef:
@@ -81,7 +70,7 @@ cpdef bint ceq(complex_t z1, complex_t z2) nogil:
 
 cpdef complex_t cpow_re(complex_t z, double n) nogil:
     if n == 0.0:
-        return COMPLEX_1
+        return 1
 
     if z == COMPLEX_0:
         return COMPLEX_0
@@ -91,13 +80,30 @@ cpdef complex_t cpow_re(complex_t z, double n) nogil:
 
     return cexp(n * clog(z))
 
+# Interface for testing cython functions
+def _test_cnorm(z):
+    return cnorm(z)
 
-cpdef void couter(complex_t[::1] x, complex_t[::1] y, complex_t[:, ::1] out) nogil:
-    cdef:
-        Py_ssize_t i, j
-        Py_ssize_t N = x.shape[0]
-        Py_ssize_t M = y.shape[0]
+def _test_inverse_unsafe(z):
+    return inverse_unsafe(z)
 
-    for i in range(N):
-        for j in range(M):
-            out[i][j] = x[i] * y[j]
+def _test_carg(z):
+    return carg(z)
+
+def _test_cabs(z):
+    return cabs(z)
+
+def _test_cexp(z):
+    return cexp(z)
+
+def _test_cimag(z):
+    return cimag(z)
+
+def _test_creal(z):
+    return creal(z)
+
+def _test_csqrt(z):
+    return csqrt(z)
+
+def _test_conj(z):
+    return conj(z)

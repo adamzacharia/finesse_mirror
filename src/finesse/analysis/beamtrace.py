@@ -20,7 +20,7 @@ def abcd(model, **kwargs):
         The solution object for the ABCD matrix calculation.
     """
     analysis = ABCD(**kwargs)
-    return analysis.run(model)
+    return model.run(analysis)
 
 
 def beam_trace(model, **kwargs):
@@ -38,7 +38,7 @@ def beam_trace(model, **kwargs):
         The solution object for the model beam trace.
     """
     analysis = BeamTrace(**kwargs)
-    return analysis.run(model)
+    return model.run(analysis)
 
 
 def propagate_beam(model, **kwargs):
@@ -56,7 +56,7 @@ def propagate_beam(model, **kwargs):
         The solution object for the single plane beam propagation.
     """
     analysis = PropagateBeam(**kwargs)
-    return analysis.run(model)
+    return model.run(analysis)
 
 
 def propagate_beam_astig(model, **kwargs):
@@ -74,4 +74,4 @@ def propagate_beam_astig(model, **kwargs):
         The solution object for the astigmatic beam propagation.
     """
     analysis = PropagateAstigmaticBeam(**kwargs)
-    return analysis.run(model)
+    return model.run(analysis)

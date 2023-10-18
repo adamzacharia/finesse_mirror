@@ -45,10 +45,11 @@ ctypedef struct fill_info_t:
     PyObject *fn_py # Python callable
     fptr_c_fill fn_c # C callable
     bint refill
-    
+
 
 ctypedef struct fill_list_t:
-    Py_ssize_t size    
+    Py_ssize_t size
+    Py_ssize_t num_refills # number of refills being done in this fill list
     fill_info_t[10] infos # 10 for now, can make this more adaptable with realloc if we want
 
 
@@ -66,7 +67,6 @@ cdef class ConnectorMatrixSimulationInfo:
         FillFuncWrapper fn_quantum_noise_input_c  # C noise empty node input fill function
         object fn_quantum_noise_input_py  # Python noise empty node input fill function
         readonly ConnectorCallbacks callback_flag # flag stating which fill methods are to be called
-        readonly bint refill # Should this matrix be refilled continuously
         readonly dict connection_settings
 
 

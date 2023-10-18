@@ -17,7 +17,7 @@ The primary function recommended for most beam propagation analyses is
 The 'propagate_beam' function
 `````````````````````````````
 
-As noted in the API documentation linked above, the :func:`~finesse.tracing.tools.propagate_beam` 
+As noted in the API documentation linked above, the :func:`~finesse.tracing.tools.propagate_beam`
 function can take any optical path
 of a defined model and propagate an arbitrary beam from the start node to the end node
 of the path.
@@ -32,8 +32,8 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
     import finesse
     finesse.configure(plotting=True)
 
-    IFO = finesse.Model()
-    IFO.parse("""
+    model = finesse.Model()
+    model.parse("""
     ### L0 -> BS -> YARM of ET-LF
     # input
     l L0 P=1
@@ -41,8 +41,8 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Main beam splitter
     bs BS T=0.5 L=37.5u alpha=60
-    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=&nsilica
-    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=&nsilica
+    s BSsub1 BS.p3 BSAR1.p1 L=0.07478 nr=nsilica
+    s BSsub2 BS.p4 BSAR2.p1 L=0.07478 nr=nsilica
     bs BSAR1 R=50u L=0 alpha=-36.6847
     bs BSAR2 R=50u L=0 alpha=36.6847
 
@@ -58,7 +58,7 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Y arm input mirror
     m ITMAR R=0 L=20u
-    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=&nsilicon
+    s ITMsub ITMAR.p2 ITM.p1 L=0.2 nr=nsilicon
     m ITM T=7000u L=37.5u Rc=-5580
 
     # Y arm length
@@ -66,14 +66,14 @@ via |Finesse| kat-file syntax (see :ref:`syntax`).
 
     # Y arm end mirror
     m ETM T=6u L=37.5u Rc=5580
-    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=&nsilicon
+    s ETMsub ETM.p2 ETMAR.p1 L=0.2 nr=nsilicon
     m ETMAR R=0 L=500u
 
     # SRM
     s lBS_SRM BSAR2.p3 SRM.p1 L=10
 
     m SRM T=0.2 L=0 Rc=-9410
-    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=&nsilicon
+    s SRMsub SRM.p2 SRMAR.p1 L=0.0749 nr=nsilicon
     m SRMAR R=0 L=50n
 
     # cavities
@@ -91,7 +91,7 @@ the targets, in this case we propagate the beam from the ITM to the SRM.
 
 .. jupyter-execute::
 
-    ps = IFO.propagate_beam(IFO.ITM.p1.o, IFO.SRM.p1.i)
+    ps = model.propagate_beam(model.ITM.p1.o, model.SRM.p1.i)
 
 Note that we can use :class:`.Port` objects as the end points too, in which case the
 `from_node` argument is deduced to be the output optical node of the port and `to_node`
@@ -100,7 +100,7 @@ equivalent to the above.
 
 .. jupyter-execute::
 
-    ps = IFO.propagate_beam(IFO.ITM.p1, IFO.SRM.p1)
+    ps = model.propagate_beam(model.ITM.p1, model.SRM.p1)
 
 By specifying the two end nodes / ports, the optical path between these points will be
 determined in the function. This is generally a fast operation, however it is likely the
@@ -112,8 +112,8 @@ again equivalent to the above.
 
 .. jupyter-execute::
 
-    ITM_TO_SRM = IFO.path(IFO.ITM.p1, IFO.SRM.p1)
-    ps = IFO.propagate_beam(path=ITM_TO_SRM)
+    ITM_TO_SRM = model.path(model.ITM.p1, model.SRM.p1)
+    ps = model.propagate_beam(path=ITM_TO_SRM)
 
 One thing you may note from this type of call to
 :func:`~finesse.tracing.tools.propagate_beam` is that no input beam parameter (`q_in`)
@@ -173,15 +173,12 @@ by simply printing the solution object. For our example here, this results in:
 
     print(ps)
 
-A matrix of distances, in metres, between all the optics in the propagation can also be
-printed:
+A matrix of distances between all the optics in the propagation can also be printed
+using :meth:`.PropagationSolution.distances_matrix_table`:
 
 .. jupyter-execute::
 
-    ps.print_distances_matrix()
-
-These values can all be scaled to change the units, as described in
-:meth:`.PropagationSolution.print_distances_matrix`.
+    print(ps.distances_matrix_table())
 
 .. rubric:: Accessing beam properties
 
@@ -195,45 +192,23 @@ parameter at this node:
 
 .. jupyter-execute::
 
-    print(ps.q(IFO.BS.p2.i))
+    print(ps.q(model.BS.p2.i))
 
 in the example above we grab the beam parameter at the input node of the second port of
-the beam splitter (coming from the ZM1 optic). Whilst ``IFO.BS.p2.o`` (i.e. the output
+the beam splitter (coming from the ZM1 optic). Whilst ``model.BS.p2.o`` (i.e. the output
 node of this port) is technically not traced in the given path, we can still access the
 beam parameter at this node as the beam tracing assumes that opposite node beam
 parameters are the reverse of the forward node (i.e. :math:`-q^*`):
 
 .. jupyter-execute::
 
-    print(ps.q(IFO.BS.p2.o))
+    print(ps.q(model.BS.p2.o))
 
-Beam parameters can also be accessed by passing components or component names. By
-default, this will result in the following for a component in the traced path:
-
-.. jupyter-execute::
-
-    zm1_qs = ps.q(IFO.ZM1)
-    print("Beam parameters at ZM1")
-    for k, v in zm1_qs.items():
-        print(f"q at {k} = {v.q}")
-
-Here we access the beam parameter(s) at the ZM1 optic. As there are two ports through
-which the beam propagates in this case, the return value of this method is a dict of the
-two optical nodes encountered and their associated beam parameters.
-
-When specifying components as the location argument, one can also use the ``which``
-keyword-argument to decide which beam parameter at the component to return. This
-argument, if given, can either be "in" or "out". We define "in" to mean the first node
-encountered in the propagation and "out" as the second. Taking the example of the ZM1
-optic again, if we use ``which="in"`` then we will get the beam parameter corresponding
-to ``IFO.ZM1.p2.i`` (as we propagated from ITM to SRM):
+One can also use the string representation of an optical node:
 
 .. jupyter-execute::
 
-    print(ps.q("ZM1", which="in"))
-
-Notice also that we used "ZM1" here rather than the component itself, as strings of the
-component name are allowed too.
+    print(ps.q("BS.p2.i"))
 
 .. note::
 
@@ -245,13 +220,13 @@ component name are allowed too.
 
     .. jupyter-execute::
 
-        ps.q(IFO.BS.p2.i).w
+        ps.q(model.BS.p2.i).w
 
     or like this:
 
     .. jupyter-execute::
 
-        ps.w(IFO.BS.p2.i)
+        ps.w(model.BS.p2.i)
 
 .. rubric:: Obtaining cumulative Gouy phases
 
@@ -298,7 +273,7 @@ Using the example file from above again, we can simply call:
 
 .. jupyter-execute::
 
-    ps_sym = IFO.propagate_beam(path=ITM_TO_SRM, symbolic=True)
+    ps_sym = model.propagate_beam(path=ITM_TO_SRM, symbolic=True)
 
 to compute a symbolic propagated beam solution. Accessing beam properties (such as the
 beam parameter via :meth:`.PropagationSolution.q`) will now return a symbolic expression
@@ -306,6 +281,20 @@ rather than just a numeric value. Note that in the case of
 :meth:`.PropagationSolution.q`, a :class:`.BeamParam` instance is still returned but
 this will be a symbolic beam parameter (as indicated by the :attr:`.BeamParam.symbolic`
 flag).
+
+Symbolic beam propagation can result in very long symbolic expressions. Rudimentary
+simplification routines are provided in Finesse but for large models keeping every
+parameter symbolic is unnecessary. If you only need specific parameters to be kept
+as symbols then you can specify which to keep, for example, `symbolic=('ITMX.Rcx',)`
+or `symbolic=('ITMX.Rcx', 'ITMYlens.f')`. If simplification of symbolic beam propagation
+is required you must specify `simplify=True`, it does not happen by default. This is
+because simplifying when using every single parameter takes too long and is to
+complicated to work with.
+
+.. jupyter-execute:
+
+    prop = model.propagate_beam(path=ITM_TO_SRM, symbolic=('lBS_SRM.L', ), simplify=True);
+    prop.abcd()
 
 .. rubric:: Plotting symbolic beam propagations
 
@@ -316,7 +305,7 @@ between the two telescope mirrors (ZM1 , ZM2) is reduced to 30 metres:
 
 .. jupyter-execute::
 
-    ps_sym.plot(subs={IFO.ZM1.Rcx: -70, IFO.elements['lZM1_ZM2'].L: 30});
+    ps_sym.plot(subs={model.ZM1.Rcx: -70, model.lZM1_ZM2.L: 30});
 
 If ``subs`` is not given, then the current value of each parameter will be used.
 
@@ -334,7 +323,7 @@ change as we scan over the telescope length via:
     # Vary telescope length from 20 m to 70 m
     tel_zs = np.linspace(20, 70, 60)
     fig, axes, anim = ps_sym.animate(
-        {IFO.elements['lZM1_ZM2'].L: tel_zs}, interval=50,
+        {model.lZM1_ZM2.L: tel_zs}, interval=50,
     )
 
 .. jupyter-execute::
@@ -354,8 +343,8 @@ As an example, we can obtain a symbolic expression for the beam size on ZM1 with
 
 .. jupyter-execute::
 
-    # Symbolic expr or w at input (relative to starting node of trace) to ZM1
-    w_zm1_sym = ps_sym.w(IFO.ZM1, which="in")
+    # Symbolic expr of w at ZM1
+    w_zm1_sym = ps_sym.w(model.ZM1.p2.i)
 
     # Evaluate this with current parameter values
     print(f"w_ZM1 = {w_zm1_sym.eval() / 1e-3} mm")
@@ -367,11 +356,11 @@ parameters:
 .. jupyter-execute::
 
     # Evaluate w_ZM1 with ZM2 RoC changed to -70 m
-    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ZM2.Rcx: -70}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ZM2.Rcx: -70}) / 1e-3} mm")
 
     # Evaluate w_ZM1 with ITM lens focal length changed to 100 m
     # and telescope length changed to 60 m
-    print(f"w_ZM1 = {w_zm1_sym.eval(subs={IFO.ITM_lens.f: 100, IFO.elements['lZM1_ZM2'].L: 60}) / 1e-3} mm")
+    print(f"w_ZM1 = {w_zm1_sym.eval(subs={model.ITM_lens.f: 100, model.lZM1_ZM2.L: 60}) / 1e-3} mm")
 
 These symbolic expressions also support :class:`numpy.ndarray` type arguments, allowing
 for evaluation over N-dimensional arrays. For example, we can evaluate the beam size at
@@ -382,7 +371,7 @@ ZM1 over a range of ITM lens focal lengths and plot the results:
     import matplotlib.pyplot as plt
 
     fs = np.linspace(50, 90, 100)
-    w_zm1s = w_zm1_sym.eval(subs={IFO.ITM_lens.f: fs}) / 1e-3 # scale to mm
+    w_zm1s = w_zm1_sym.eval(subs={model.ITM_lens.f: fs}) / 1e-3 # scale to mm
 
     plt.plot(fs, w_zm1s)
     plt.xlabel("ITM lens focal length [m]")
@@ -395,7 +384,7 @@ parameter space:
 
     acc_gouy_zm1_sym = ps_sym.acc_gouy_up_to("ZM1")
 
-    acc_gouys_zm1 = acc_gouy_zm1_sym.eval(subs={IFO.ITM_lens.f: fs})
+    acc_gouys_zm1 = acc_gouy_zm1_sym.eval(subs={model.ITM_lens.f: fs})
 
     plt.plot(fs, acc_gouys_zm1)
     plt.xlabel("ITM lens focal length [m]")

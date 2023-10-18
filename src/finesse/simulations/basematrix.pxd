@@ -1,7 +1,8 @@
 from finesse.cmatrix cimport CCSMatrix
 from finesse.cymath cimport complex_t
-from finesse.tracing.ctracer cimport TraceForest, TraceTree
-from finesse.simulations.base cimport ModelData, NodeBeamParam, NodeInfoEntry, SimConfigData
+from finesse.tracing.tree cimport TraceTree
+from finesse.tracing.forest cimport TraceForest
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
 from finesse.components.workspace cimport ConnectorWorkspace
@@ -10,7 +11,17 @@ from finesse.components.workspace cimport ConnectorWorkspace
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
-    double complex COMPLEX_0
+
+# Structure to store the various information about each individual node
+# such as where the node sits in the RHS vector, what the unique index is
+# in a given simulation.
+cdef struct NodeInfoEntry:
+    Py_ssize_t index # unique index
+    Py_ssize_t rhs_index # index node starts in RHS vector
+    Py_ssize_t freq_index
+    Py_ssize_t nfreqs # number of frequencies at this node
+    Py_ssize_t nhoms # number of HOMs at this node
+    frequency_info_t *frequencies # Frequencies array present at this node, size nfreqs
 
 
 cdef class MatrixSystemWorkspaces:
@@ -36,17 +47,19 @@ cdef class MatrixSystemWorkspaces:
 
 cdef class MatrixSystemSolver:
     cdef:
-        CCSMatrix _M
+        readonly CCSMatrix _M
+        readonly dict connections
         readonly dict _noise_matrices
         readonly dict _submatrices
+        readonly dict _diagonals
         readonly dict _noise_submatrices
         Py_ssize_t num_nodes
         readonly dict nodes
+        readonly dict node_map
         readonly dict nodes_idx
         NodeInfoEntry* _c_node_info
         readonly FrequencyContainer optical_frequencies
-        readonly dict mechanical_frequencies
-        readonly dict electrical_frequencies
+        readonly dict signal_frequencies
         readonly tuple unique_elec_mech_fcnts # Unique frequency containers for mech/elec
         readonly dict noise_sources
         readonly int nhoms
@@ -56,11 +69,15 @@ cdef class MatrixSystemSolver:
         readonly bint forced_refill
         public bint manual_rhs
         readonly MatrixSystemWorkspaces workspaces
+        readonly unsigned int num_solves # number of times solve has been called
 
-    cpdef setup_nodes(self, list nodes)
+        # Edges that have a changing mode mismatch, Node ID pair (in, out)
+        readonly int[:, ::1] changing_mismatch_node_ids
+
+    cpdef setup_nodes(self, list nodes, dict node_map)
     cpdef clear_rhs(self)
     cdef initial_fill(self)
-    cdef refill(self)
+    cpdef refill(self)
     cdef fill_rhs(self)
     cdef fill_noise_inputs(self)
     cdef refactor(self)
@@ -68,6 +85,7 @@ cdef class MatrixSystemSolver:
     cdef solve(self)
     cdef solve_noises(self)
     cdef construct(self)
+    cdef destruct(self)
     cdef initial_run(self)
     cpdef run(self)
 
@@ -97,9 +115,9 @@ cdef class MatrixSystemSolver:
     cpdef complex_t get_out(self, object node, Py_ssize_t freq=?, Py_ssize_t hom=?)
     cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=?, Py_ssize_t hom=?) nogil
 
-    cdef void set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?)
-    cdef void set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value)
-    cdef void set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index)
+    cdef int set_source_fast(self, Py_ssize_t node_id, Py_ssize_t freq_idx, Py_ssize_t hom_idx, complex_t value, unsigned rhs_index=?) except -1
+    cdef int set_source_fast_2(self, Py_ssize_t rhs_idx, complex_t value) except -1
+    cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1
 
     cpdef Py_ssize_t node_id(self, object node)
     cpdef get_node_info(self, name)
@@ -124,6 +142,7 @@ cdef class CarrierSignalMatrixSimulation:
         readonly list detector_workspaces
         readonly list readout_workspaces
 
+        public dict workspace_name_map
         public list workspaces
         public list variable_workspaces
         readonly list gouy_phase_workspaces
@@ -131,13 +150,18 @@ cdef class CarrierSignalMatrixSimulation:
         ### Tracing stuff ###
         public dict cavity_workspaces
         NodeBeamParam* trace
+        # Beam parameters in initial state as a BeamTraceSolution object
+        readonly object initial_trace_sol
         # The TraceForest of geometrically changing branches. This is an
         # empty forest for any simulation in which geometric parameters
         # are not changing.
         readonly TraceForest trace_forest
-        # Node couplings which will have potential mode mismatches,
+        # Node couplings which will have changing mode mismatches,
         # determined from trace_forest via tree intersection searching
-        readonly tuple mismatched_node_couplings
+        readonly tuple changing_mismatch_couplings
+        # Optical node id pairs (in, out) where mismatch is happening
+        readonly set changing_mismatch_edges
+        readonly set nodes_with_changing_q # Nodes that will potentially have a changing q
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
         # unstable -> invalidating self.trace_forest temporarily for that data point
@@ -147,12 +171,12 @@ cdef class CarrierSignalMatrixSimulation:
 
         # List of workspaces for components which scatter modes
         list to_scatter_matrix_compute
-        readonly ModelData model_data
+        readonly ModelSettings model_settings
         object __weakref__
 
         SimConfigData config_data
 
-    cdef initialise_model_data(self)
+    cdef initialise_model_settings(self)
     cdef initialise_sim_config_data(self)
 
     cpdef initialise_workspaces(self)
@@ -160,18 +184,18 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef initialise_noise_sources(self)
     cpdef initialise_noise_selection_vectors(self)
     cdef initialise_trace_forest(self, optical_nodes)
-    cdef void update_all_parameter_values(self)
-
+    cpdef update_all_parameter_values(self)
+    cpdef update_map_data(self)
     cdef void update_cavities(self)
     cdef void compute_knm_matrices(self)
     cdef int set_gouy_phases(self) except -1
-    cpdef int modal_update(self) except -1
+    cpdef modal_update(self)
 
     cpdef run_carrier(self)
-    cpdef run_signal(self)
+    cpdef run_signal(self, solve_noises=?)
 
     # Methods to construct the changing TraceForest for the simulation
-    cdef void _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
+    cdef _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
     cdef void _setup_trace_forest(self, TraceForest forest=?, bint set_tree_node_ids=?)
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=?)
 
@@ -181,4 +205,4 @@ cdef class CarrierSignalMatrixSimulation:
 
     # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree, bint symmetric)
-    cdef bint trace_beam(self)
+    cpdef trace_beam(self)

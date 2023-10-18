@@ -8,11 +8,35 @@ import re
 
 from sly import Lexer, Parser
 
-from .. import Model, analysis, components, constants, detectors, symbols, gaussian
+from finesse.exceptions import FinesseException
+
+from .. import Model, analysis, components, constants, detectors, symbols
 from ..frequency import Frequency
 from ..utilities import opened_file
+from ..env import warn
 
 LOGGER = logging.getLogger(__name__)
+
+# Mapping of some alternate legacy attribute names to finesse 3 versions
+# Use a list type for 1:n mappings
+attribute_map = {
+    "M": "mass",
+    "m": "mass",
+    "Mass": "mass",
+    "Rx": "Rcx",
+    "rx": "Rcx",
+    "rcx": "Rcx",
+    "rocx": "Rcx",
+    "ROCx": "Rcx",
+    "Ry": "Rcy",
+    "ry": "Rcy",
+    "rcy": "Rcy",
+    "rocy": "Rcy",
+    "ROCy": "Rcy",
+    "g": ["user_gouy_x", "user_gouy_y"],
+    "gx": "user_gouy_x",
+    "gy": "user_gouy_y",
+}
 
 
 def select_powerdetector(*args, **kwargs):
@@ -175,7 +199,7 @@ class KatParser:
             raise KatParserError(errors, text)
 
         for warning in lexer.warnings:
-            LOGGER.warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
+            warn(f"{warning[1]}:{find_column(text, warning[2])}: {warning[0]}")
 
         return parser
 
@@ -490,13 +514,20 @@ class KatParser:
             for k, v in d["attributes"].items():
                 component = get_model_element(model, k)
                 for attr, val in v:
+                    if attr in attribute_map:
+                        attr = attribute_map[attr]
                     if attr == "mass":
                         name = component.name + "_free_mass"
                         model.add(
                             components.mechanical.FreeMass(name, component.mech, val)
                         )
                     else:
-                        setattr(component, attr, val)
+                        # accept 1:n mappings
+                        if type(attr) is list:
+                            for a in attr:
+                                setattr(component, a, val)
+                        else:
+                            setattr(component, attr, val)
 
         cavities = []
         # Create cavities
@@ -577,7 +608,7 @@ class KatParser:
             if maxtem == "off" or maxtem is None:
                 model.switch_off_homs()
             else:
-                model.select_modes(maxtem=maxtem)
+                model.modes(maxtem=maxtem)
 
         # Phase command
         for block, d in blocks.items():
@@ -593,16 +624,16 @@ class KatParser:
             if d["retrace"] is None or d["retrace"] == "":
                 continue
             elif d["retrace"] == "off":
-                model.retrace = False
+                model.sim_trace_config["retrace"] = False
             else:
-                LOGGER.warning(f"Unknown retrace argument '{d['retrace']}', ignoring")
+                warn(f"Unknown retrace argument '{d['retrace']}'; ignoring")
 
         # Startnode command
         for block, d in blocks.items():
             if d["startnode"] is not None:
                 comp = nodes[d["startnode"]]
                 node = getattr(get_model_element(model, comp[0]), f"p{comp[1]}").o
-                associated_gauss = model.gauss_commands.get(node)
+                associated_gauss = model.gausses.get(node)
                 if associated_gauss is None:
                     LOGGER.error(
                         "startnode %s does not correspond to any Gauss command.",
@@ -627,32 +658,15 @@ class KatParser:
                 args = dict(pdtype)
                 detector = get_model_element(model, args.pop("detector"))
 
-                if not isinstance(detector, detectors.PowerDetector):
+                if not (
+                    isinstance(detector, detectors.PowerDetector)
+                    or isinstance(detector, detectors.PowerDetectorDemod1)
+                    or isinstance(detector, detectors.PowerDetectorDemod2)
+                ):
                     raise ValueError("Cannot apply pdtype to a non pd detector.")
 
-                name = detector.name
-                node = detector.node
-                # just getting the first letter of type now (either 'x' or 'y')
-                # to create a SplitPD with x-split or y-split beats
-                direction = args["type"][0]
-
-                # get the demodulation frequencies and phases
-                max_demodulations = 10
-                freqs = []
-                phases = []
-                for i in range(max_demodulations):
-                    f = getattr(detector, f"f{i}", None)
-                    p = getattr(detector, f"phase{i}", None)
-
-                    if f is not None and f.value is not None:
-                        freqs.append(f)
-                    if p is not None and p.value is not None:
-                        phases.append(p)
-
-                model.remove(detector)
-                model.add(
-                    detectors.SplitPD(name, node, direction, freqs=freqs, phases=phases)
-                )
+                # update the detector
+                detector.pdtype = args["type"][0] + "split"
 
         # Detector masks
         for block, d in blocks.items():
@@ -804,7 +818,11 @@ class KatParser:
 
                         if f is None:
                             camera_replacement = detectors.CCD(
-                                comp.name, node, xlim, ylim, npts,
+                                comp.name,
+                                node,
+                                xlim,
+                                ylim,
+                                npts,
                             )
                         else:
                             camera_replacement = detectors.FieldCamera(
@@ -1081,7 +1099,8 @@ class KatParser:
             has = hasattr(item[1], "_legacy_script_line_number")
             return (not has, item[1]._legacy_script_line_number if has else None)
 
-        model._Model__elements = dict(sorted(model.elements.items(), key=sort))
+        model.sort_elements(key=sort)
+
         for el in model.elements.values():
             if hasattr(el, "_legacy_script_line_number"):
                 del el._legacy_script_line_number
@@ -1090,6 +1109,9 @@ class KatParser:
 
 class _KatLEX(Lexer):
     """Kat file lexer, default state."""
+
+    # Set case-insensitive flag for re in sly's Lexer class
+    reflags = re.IGNORECASE
 
     tokens = {
         "AMPLITUDE_DETECTOR",
@@ -1210,7 +1232,10 @@ class _KatLEX(Lexer):
     FTBLOCK_START = r"FTblock"
     FUNCTION = r"func\s"
     GAUSS = r"gauss\*?\s"
-    GNUPLOT_START = r"(?i)GNUPLOT"
+    # Note: see issue #529: we cannot use (?i) flag at the beginning of patterns
+    # here, we now instead use global case-insensitive matching for tokens by
+    # setting reflags.
+    GNUPLOT_START = r"GNUPLOT"
     GOUY = r"gouy\s"
     ISOLATOR = r"(isol|diode)\s"
     LAMBDA = r"lambda0?\s"
@@ -1233,7 +1258,7 @@ class _KatLEX(Lexer):
     SCALE = r"scale\s"
     SET = r"set\s"
     SQUEEZER = r"sq\s"
-    SPACE = r"s\s"
+    SPACE = r"(space|s)\s"
     TEM = r"tem\s"
     VARIABLE = r"variable\s"
     X3AXIS = r"x3axis\*?\s"
@@ -1722,9 +1747,9 @@ class _KatYACC(Parser):
     @_("FTBLOCK_START STRING")
     def instruction(self, p):
         if self.block is not None:
-            LOGGER.warn(f"Already in FTblock {self.block}")
+            warn(f"Already in FTblock {self.block}")
         if p.STRING in self.blocks:
-            LOGGER.warn(f"Duplicate FTblock {p.STRING}")
+            warn(f"Duplicate FTblock {p.STRING}")
         self.block = p.STRING
         self.blocks[self.block] = self._default_components()
 
@@ -1792,7 +1817,7 @@ class _KatYACC(Parser):
         params = ["name", "R", "T", "L", "phi", "node1", "node2"]
         values = [p[i] for i in range(1, len(p))]
 
-        if p[0] == "m":
+        if p[0] == "m" or p[0] == "mirror":
             # R / T
             values.insert(3, None)
         elif p[0] == "m1":
@@ -1974,7 +1999,9 @@ class _KatYACC(Parser):
         self.blocks[block]["power_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["power_detectors"][-1]["lineno"] = p.lineno
 
-    @_("QUANTUM_NOISE_DETECTOR STRING number_list STRING",)
+    @_(
+        "QUANTUM_NOISE_DETECTOR STRING number_list STRING",
+    )
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]
@@ -1997,7 +2024,9 @@ class _KatYACC(Parser):
         self.blocks[block]["quantum_noise_detectors"].append(dict(zip(params, values)))
         self.blocks[block]["quantum_noise_detectors"][-1]["lineno"] = p.lineno
 
-    @_("QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",)
+    @_(
+        "QUANTUM_SHOT_NOISE_DETECTOR STRING number_list STRING",
+    )
     def instruction(self, p):
         # Parameters shared by all quantum noise detectors.
         params = ["name", "node"]
@@ -2276,7 +2305,7 @@ class _KatYACC(Parser):
         pass
 
 
-class KatParserError(ValueError):  # __NODOC__
+class KatParserError(FinesseException):  # __NODOC__
     """Kat file parser error."""
 
     def __init__(self, errors, text, **kwargs):

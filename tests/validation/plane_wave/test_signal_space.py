@@ -6,11 +6,9 @@ import numpy as np
 def FT_GW_sidebands(Lambda, h0, fsig, L, n, sb_sign, P0):
     """Reference for strain signal in a space.
 
-    Interferometer responses to gravitational waves:
-    Comparing Finesse simulations and analytical solutions
-    Charlotte Bond, Daniel Brown and Andreas Freise
-    LIGO DCC: T1300190
-    https://arxiv.org/pdf/1306.6752.pdf
+    Interferometer responses to gravitational waves: Comparing Finesse simulations and
+    analytical solutions Charlotte Bond, Daniel Brown and Andreas Freise LIGO DCC:
+    T1300190 https://arxiv.org/pdf/1306.6752.pdf
     """
     # Carrier light parameters
     c = 299792458
@@ -27,20 +25,21 @@ def FT_GW_sidebands(Lambda, h0, fsig, L, n, sb_sign, P0):
 
 
 @pytest.mark.parametrize(
-    "L,P", ((1, 1), (2, 10), (100, 4), (3, 1000)),
+    "L,P",
+    ((1, 1), (2, 10), (100, 4), (3, 1000)),
 )
 def test_space_strain_signal(L, P):
     IFO = finesse.Model()
 
     IFO.parse(
         f"""
+        fsig(10)
         l l1 P={P}
         s s1 l1.p1 n1.p1 L={L}
         nothing n1
-        ad upper n1.p1.i &fsig.f
-        ad lower n1.p1.i -&fsig.f
+        ad upper n1.p1.i fsig.f
+        ad lower n1.p1.i -fsig.f
         sgen sig s1.h
-        fsig(10)
         xaxis(fsig.f, lin, 1, 100k, 1000)
         """
     )

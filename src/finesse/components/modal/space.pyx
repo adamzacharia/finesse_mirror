@@ -1,10 +1,12 @@
+# cython: profile=False
+
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.symbols import Symbol
@@ -67,15 +69,15 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
 
 cdef class SpaceValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.gouy_x, &self.gouy_y)
-        cdef tuple params = ("L","nr","gouy_x","gouy_y")
+        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.user_gouy_x, &self.user_gouy_y)
+        cdef tuple params = ("L","nr","user_gouy_x","user_gouy_y") #
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
-            owner, sim, refill, refill,
+            owner, sim,
             SpaceOpticalConnections(sim.carrier),
             SpaceSignalConnections(sim.signal) if sim.signal else None,
             SpaceValues()
@@ -101,7 +103,9 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             self.phase_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
             self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
 
-        self.couplings = <complex_t*> calloc(sim.model_data.num_HOMs, sizeof(complex_t))
+        self.couplings = <complex_t*> calloc(sim.model_settings.num_HOMs, sizeof(complex_t))
+        if not self.couplings:
+            raise MemoryError()
         self.sym_abcd_B = NULL
 
     def __dealloc__(self):
@@ -176,23 +180,27 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *conns = <space_optical_connections*>&ws.sco.opt_ptrs
-        double f0 = ws.sim.model_data.f0
+        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
         double f_car
         double fs
         double phi
         complex_t factor
 
-        double gouy_x = radians(ws.sv.gouy_x)
-        double gouy_y = radians(ws.sv.gouy_y)
+        double gouy_x
+        double gouy_y
 
         Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
         frequency_info_t *freq
+
+    # use user gouy phase if set
+    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
+    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
 
     frequencies = ws.sim.carrier.optical_frequencies.frequency_info
     size = ws.sim.carrier.optical_frequencies.size
@@ -202,8 +210,8 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws):
         space_fill_optical_2_optical(
             conns, ws, freq, pre_factor,
             gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
+            ws.sim.model_settings.phase_config.zero_tem00_gouy,
+            ws.sim.model_settings.homs_view
         )
 
 @cython.boundscheck(False)
@@ -255,22 +263,26 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
         space_signal_connections *sconns = <space_signal_connections*>&ws.scs.sig_ptrs
-        double f0 = ws.sim.model_data.f0
+        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_data.EPSILON0_C
+        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
         double f_car
         double fs
         double phi
         complex_t factor
 
-        double gouy_x = radians(ws.sv.gouy_x)
-        double gouy_y = radians(ws.sv.gouy_y)
+        double gouy_x
+        double gouy_y
 
         Py_ssize_t field_idx, size
         int n, m, i
         double ni, mi, gouy
         frequency_info_t *frequencies
+
+    # use user gouy phase if set
+    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
+    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
 
     frequencies = ws.sim.signal.optical_frequencies.frequency_info
     size = ws.sim.signal.optical_frequencies.size
@@ -279,8 +291,8 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws):
         space_fill_optical_2_optical(
             oconns, ws, &frequencies[i], pre_factor,
             gouy_x, gouy_y,
-            ws.sim.model_data.zero_tem00_gouy,
-            ws.sim.model_data.homs_view
+            ws.sim.model_settings.phase_config.zero_tem00_gouy,
+            ws.sim.model_settings.homs_view
         )
 
     if ws.strain_signal_enabled:
@@ -405,10 +417,10 @@ cdef void strain_signal_fill(
     # Charlotte Bond, Daniel Brown and Andreas Freise
     # LIGO DCC: T1300190
     # https://arxiv.org/pdf/1306.6752.pdf
-    w_g = 2 * PI * ws.sim.model_data.fsig  # GW frequency [rad/s]
+    w_g = 2 * PI * ws.sim.model_settings.fsig  # GW frequency [rad/s]
     # What isn't really noted in the document is signals around multiple carrier
     # fields, but this is really just a scaling of w0
-    w_0 = 2 * PI * (ws.sim.model_data.f0 + freq.f_car[0])
+    w_0 = 2 * PI * (ws.sim.model_settings.f0 + freq.f_car[0])
     # 1/2 factor from Eq.7
     m_g = - 0.5 * w_0/w_g * sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
     phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
@@ -462,9 +474,6 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
         complex_t qx_p1o_propagated
         complex_t qy_p1o_propagated
 
-    if not q_p1o.is_changing and not q_p2i.is_changing:
-        return 0
-
     qx_p1o_propagated = transform_q(
         ws.abcd, q_p1o.qx.q, nr, nr
     )
@@ -501,10 +510,11 @@ cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
             )
         )
 
-    ws.owner.gouy_x = degrees(
+    # set workspace values
+    ws.sv.computed_gouy_x = degrees(
         fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
     )
-    ws.owner.gouy_y = degrees(
+    ws.sv.computed_gouy_y = degrees(
         fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
     )
 

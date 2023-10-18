@@ -1,8 +1,8 @@
 import pytest
 from finesse.script.containers import KatFile, KatElement, KatKwarg
 from finesse.script.exceptions import KatScriptError
-from .....util import dedent_multiline
-from ..util import NAME, NUMBER, SPACE, EQUALS
+from testutils.text import dedent_multiline
+from testutils.tokens import NAME, NUMBER, SPACE, EQUALS
 
 
 @pytest.fixture
@@ -97,13 +97,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 30),
                                 value=NUMBER(1, 31, "1"),
-                                extra=[EQUALS(1, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(1, 33, "B"),
+                                equals=EQUALS(1, 34),
                                 value=NUMBER(1, 35, "2"),
-                                extra=[EQUALS(1, 34)],
                             ),
                         ],
                         extra=[SPACE(1, 15), SPACE(1, 28)],
@@ -127,13 +127,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(2, 29, "A"),
+                                equals=EQUALS(2, 30),
                                 value=NUMBER(2, 31, "3"),
-                                extra=[EQUALS(2, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(2, 33, "B"),
+                                equals=EQUALS(2, 34),
                                 value=NUMBER(2, 35, "4"),
-                                extra=[EQUALS(2, 34)],
                             ),
                         ],
                         extra=[SPACE(2, 15), SPACE(2, 28)],
@@ -158,13 +158,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 30),
                                 value=NUMBER(3, 31, "5"),
-                                extra=[EQUALS(3, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(3, 33, "B"),
+                                equals=EQUALS(3, 34),
                                 value=NUMBER(3, 35, "6"),
-                                extra=[EQUALS(3, 34)],
                             ),
                         ],
                         extra=[SPACE(3, 15), SPACE(3, 28)],
@@ -189,13 +189,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(5, 29, "A"),
+                                equals=EQUALS(5, 30),
                                 value=NUMBER(5, 31, "7"),
-                                extra=[EQUALS(5, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(5, 33, "B"),
+                                equals=EQUALS(5, 34),
                                 value=NUMBER(5, 35, "8"),
-                                extra=[EQUALS(5, 34)],
                             ),
                         ],
                         extra=[SPACE(5, 15), SPACE(5, 28)],
@@ -220,13 +220,13 @@ def test_token_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 30),
                                 value=NUMBER(6, 31, "9"),
-                                extra=[EQUALS(6, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(6, 33, "B"),
+                                equals=EQUALS(6, 34),
                                 value=NUMBER(6, 35, "10"),
-                                extra=[EQUALS(6, 34)],
                             ),
                         ],
                         extra=[SPACE(6, 15), SPACE(6, 28)],
@@ -261,13 +261,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 30),
                                 value=NUMBER(1, 31, "1"),
-                                extra=[EQUALS(1, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(1, 29, "A"),
+                                equals=EQUALS(1, 34),
                                 value=NUMBER(1, 35, "2"),
-                                extra=[EQUALS(1, 34)],
                             ),
                         ],
                         extra=[SPACE(1, 15), SPACE(1, 28)],
@@ -292,13 +292,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(2, 29, "A"),
+                                equals=EQUALS(2, 30),
                                 value=NUMBER(2, 31, "3"),
-                                extra=[EQUALS(2, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(2, 33, "B"),
+                                equals=EQUALS(2, 34),
                                 value=NUMBER(2, 35, "4"),
-                                extra=[EQUALS(2, 34)],
                             ),
                         ],
                         extra=[SPACE(2, 15), SPACE(2, 28)],
@@ -324,13 +324,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 30),
                                 value=NUMBER(3, 31, "5"),
-                                extra=[EQUALS(3, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(3, 29, "A"),
+                                equals=EQUALS(3, 34),
                                 value=NUMBER(3, 35, "6"),
-                                extra=[EQUALS(3, 34)],
                             ),
                         ],
                         extra=[SPACE(3, 15), SPACE(3, 28)],
@@ -356,13 +356,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(5, 29, "A"),
+                                equals=EQUALS(5, 30),
                                 value=NUMBER(5, 31, "7"),
-                                extra=[EQUALS(5, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(5, 33, "A"),
+                                equals=EQUALS(5, 34),
                                 value=NUMBER(5, 35, "8"),
-                                extra=[EQUALS(5, 34)],
                             ),
                         ],
                         extra=[SPACE(5, 15), SPACE(5, 28)],
@@ -388,13 +388,13 @@ def test_element_error(three_components, error_items, error):
                         arguments=[
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 30),
                                 value=NUMBER(6, 31, "9"),
-                                extra=[EQUALS(6, 30)],
                             ),
                             KatKwarg(
                                 key=NAME(6, 29, "A"),
+                                equals=EQUALS(6, 34),
                                 value=NUMBER(6, 35, "10"),
-                                extra=[EQUALS(6, 34)],
                             ),
                         ],
                         extra=[SPACE(6, 15), SPACE(6, 28)],
@@ -464,5 +464,64 @@ def test_token_error_inside_element(three_components, error_items, error):
     ),
 )
 def test_errors_in_separate_locations(three_components, error_items, error):
+    exception = KatScriptError("__error_msg__", three_components, error_items)
+    assert exception.message() == error
+
+
+@pytest.mark.parametrize(
+    "error_items,error",
+    (
+        # Error on line 1: lines 1-3 shown.
+        (
+            [[NUMBER(1, 31, "1")]],
+            (
+                "line 1: __error_msg__\n"
+                "-->1: fake_component mycomponent1 A=1 B=2\n"
+                "                                    ^\n"
+                "   2: fake_component mycomponent2 A=3 B=4\n"
+                "   3: fake_component mycomponent3 A=5 B=6"
+            ),
+        ),
+        # Error on line 3: lines 1-5 shown.
+        (
+            [[NUMBER(3, 31, "1")]],
+            (
+                "line 3: __error_msg__\n"
+                "   1: fake_component mycomponent1 A=1 B=2\n"
+                "   2: fake_component mycomponent2 A=3 B=4\n"
+                "-->3: fake_component mycomponent3 A=5 B=6\n"
+                "                                    ^\n"
+                "   4: \n"
+                "   5: fake_component mycomponent4 A=7 B=8"
+            ),
+        ),
+        # Error on line 5: lines 3-6 shown.
+        (
+            [[NUMBER(5, 31, "1")]],
+            (
+                "line 5: __error_msg__\n"
+                "   3: fake_component mycomponent3 A=5 B=6\n"
+                "   4: \n"
+                "-->5: fake_component mycomponent4 A=7 B=8\n"
+                "                                    ^\n"
+                "   6: fake_component mycomponent5 A=9 B=10"
+            ),
+        ),
+        # Error on line 6: lines 4-6 shown.
+        (
+            [[NUMBER(6, 31, "1")]],
+            (
+                "line 6: __error_msg__\n"
+                "   4: \n"
+                "   5: fake_component mycomponent4 A=7 B=8\n"
+                "-->6: fake_component mycomponent5 A=9 B=10\n"
+                "                                    ^"
+            ),
+        ),
+    ),
+)
+def test_nondefault_max_buffer_lines(monkeypatch, three_components, error_items, error):
+    """Test setting to control extra lines shown before and after the error line."""
+    monkeypatch.setattr(KatScriptError, "MAX_BUFFER_LINES", 2, raising=True)
     exception = KatScriptError("__error_msg__", three_components, error_items)
     assert exception.message() == error

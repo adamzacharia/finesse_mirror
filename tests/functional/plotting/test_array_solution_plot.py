@@ -1,7 +1,8 @@
 """Tests for ensuring that ArraySolution.plot produces the expected figures
-corresponding to the output data. Note that these do not check that the output
-data are correct, only that the produced figures correspond to the expected
-figures given these data.
+corresponding to the output data.
+
+Note that these do not check that the output data are correct, only that the produced
+figures correspond to the expected figures given these data.
 """
 
 import builtins
@@ -13,7 +14,7 @@ import pytest
 
 from finesse import Model
 import finesse.detectors as detectors
-from finesse.analysis import xaxis
+from finesse.analysis.actions import Xaxis
 
 from matplotlib.testing.decorators import check_figures_equal
 
@@ -88,24 +89,29 @@ def fp_cavity_model():
 
 @check_figures_equal(extensions=("png",))
 @pytest.mark.parametrize(
-    "change", (("ITM.phi", -90, 90), ("L0.P", 1, 5), ("ETM.xbeta", 1e-9, 1e-6),)
+    "change",
+    (
+        ("ITM.phi", -90, 90),
+        ("L0.P", 1, 5),
+        ("ETM.xbeta", 1e-9, 1e-6),
+    ),
 )
 def test_scan_single_param__one_subplot(
     fig_test, fig_ref, fp_cavity_model: Model, change
 ):
-    """Test that scanning a single parameter whilst detecting the transmitted power through
-    a cavity produces a single figure consisting of one sub-plot with the correct label
-    on the x-axis."""
+    """Test that scanning a single parameter whilst detecting the transmitted power
+    through a cavity produces a single figure consisting of one sub-plot with the
+    correct label on the x-axis."""
     IFO = fp_cavity_model
     IFO.parse("pd P ETM.p2.o")
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
 
     change_name, start, stop = change
 
     cname, pname = change_name.split(".")
     param = getattr(IFO.elements[cname], pname)
 
-    out = xaxis(param, "lin", start, stop, 100)
+    out = IFO.run(Xaxis(change_name, "lin", start, stop, 100))
     figures = out.plot(
         show=False,
         tight_layout=False,
@@ -114,7 +120,7 @@ def test_scan_single_param__one_subplot(
 
     fig_ref.subplots().plot(out.x1, out["P"], label="P")
     fig_ref.axes[0].legend()
-    fig_ref.axes[0].set_xlabel(f"{cname} {pname} [{param.units}]")
+    fig_ref.axes[0].set_xlabel(f"{cname}.{pname} [{param.units}]")
     fig_ref.axes[0].set_ylabel("Power [W]")
 
     assert figures["P"] is fig_test
@@ -123,24 +129,29 @@ def test_scan_single_param__one_subplot(
 
 @check_figures_equal(extensions=("png",))
 @pytest.mark.parametrize(
-    "change", (("ITM.phi", -90, 90), ("L0.P", 1, 5), ("ETM.xbeta", 1e-9, 1e-6),)
+    "change",
+    (
+        ("ITM.phi", -90, 90),
+        ("L0.P", 1, 5),
+        ("ETM.xbeta", 1e-9, 1e-6),
+    ),
 )
 def test_scan_single_param__amplitude_phase_subplots(
     fig_test, fig_ref, fp_cavity_model: Model, change
 ):
-    """Test that scanning a single parameter whilst detecting the transmitted field through
-    a cavity produces a single figure consisting of two sub-plots, amplitude and phase, with
-    the correct label on the x-axis."""
+    """Test that scanning a single parameter whilst detecting the transmitted field
+    through a cavity produces a single figure consisting of two sub-plots, amplitude and
+    phase, with the correct label on the x-axis."""
     IFO = fp_cavity_model
     IFO.parse("ad ad00 ETM.p2.o f=0 n=0 m=0")
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
 
     change_name, start, stop = change
 
     cname, pname = change_name.split(".")
     param = getattr(IFO.elements[cname], pname)
 
-    out = xaxis(param, "lin", start, stop, 100)
+    out = IFO.run(Xaxis(change_name, "lin", start, stop, 100))
     figures = out.plot(
         show=False,
         tight_layout=False,
@@ -156,7 +167,7 @@ def test_scan_single_param__amplitude_phase_subplots(
     phase_axis.plot(out.x1, np.angle(out["ad00"], deg=True), label="ad00 (phase)")
     phase_axis.set_ylabel("Phase [deg]")
 
-    phase_axis.set_xlabel(f"{cname} {pname} [{param.units}]")
+    phase_axis.set_xlabel(f"{cname}.{pname} [{param.units}]")
 
     assert figures["ad00"] is fig_test
     assert figures[detectors.AmplitudeDetector] is fig_test

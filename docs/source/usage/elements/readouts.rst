@@ -16,10 +16,6 @@ DC readout
 **********
 .. kat:element:: readout_dc
 
-DC Quadrant photodetector readout
-*********************************
-.. kat:element:: readout_dc_qpd
-
 RF photodetector readout
 ************************
 .. kat:element:: readout_rf

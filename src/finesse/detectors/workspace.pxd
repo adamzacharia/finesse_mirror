@@ -10,6 +10,7 @@ ctypedef object (*fptr_c_output)(DetectorWorkspace)
 cdef class OutputInformation:
     cdef:
         readonly unicode name
+        object __detector_type
         object __nodes
         object __dtype
         object __dtype_shape
@@ -32,6 +33,10 @@ cdef class DetectorWorkspace(ElementWorkspace):
         readonly CarrierSignalMatrixSimulation sim
         readonly OutputInformation oinfo
         np.flatiter flatiter
+        readonly bint needs_carrier # Requires sim.run_carrier
+        readonly bint needs_signal # Requires sim.run_signal
+        readonly bint needs_noise # Requires sim.run_noise
+        readonly bint needs_modal_update # Requires sim.modal_update
 
         Py_ssize_t block_size # Size of output (typically unity)
         bint ignore_sim_mask # Whether to ignore masking and continue call to get_output

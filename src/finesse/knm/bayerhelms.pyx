@@ -11,7 +11,7 @@ from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
+from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt, COMPLEX_0 # Standard complex.h functions
 from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
 from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
@@ -19,8 +19,7 @@ from finesse.cymath.gaussbeam cimport gouy, waist_size
 
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
-
-from finesse.knm.matrix cimport KnmMatrix
+from finesse.knm.matrix cimport KnmMatrix, rev_gouy, c_reverse_gouy_phases
 
 
 ### Python functions for computing Bayer-Helms coefficients and matrices ###
@@ -94,7 +93,11 @@ def compute_bayerhelms_coeff(
 
     cdef complex_t coeff = k_nmnm(&kws_x, &kws_y, n1, m1, n2, m2)
     if reverse_gouy:
-        coeff = rev_gouy(&kws_x, &kws_y, coeff, n1, m1, n2, m2)
+        coeff = rev_gouy(
+            kws_x.gouy1, kws_y.gouy1,
+            kws_x.gouy2, kws_y.gouy2,
+            coeff, n1, m1, n2, m2
+        )
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -143,6 +146,9 @@ def make_bayerhelms_matrix(
     wavelength : float, optional; default: 1064 nm
         Wavelength of the beam (in metres).
 
+    reverse_gouy : bool, optional
+        Removing Gouy phase terms from calculated matrix
+
     parallel : bool, optional; default: True
         Whether to enable multi-threaded execution via OpenMP. The
         number of threads used scales with the number of modes;
@@ -178,7 +184,12 @@ def make_bayerhelms_matrix(
 
     compute_knm_matrix_bh(&kws_x, &kws_y, modes_view, kmat.data_view, parallel)
     if reverse_gouy:
-        reverse_gouy_phases(&kws_x, &kws_y, kmat.data_view, modes_view, kmat.data_view)
+        c_reverse_gouy_phases(
+            kws_x.gouy1, kws_y.gouy1,
+            kws_x.gouy2, kws_y.gouy2,
+            kmat.data_view, modes_view,
+            kmat.data_view
+        )
 
     knm_bh_ws_free(&kws_x)
     knm_bh_ws_free(&kws_y)
@@ -208,10 +219,20 @@ cdef void knm_bh_ws_init(
 
     kws.pow_cache_size = maxtem + 1
     kws.F_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.F_pow_cache:
+        raise MemoryError()
     kws.FS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.FS_pow_cache:
+        raise MemoryError()
     kws.X_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.X_pow_cache:
+        raise MemoryError()
     kws.XS_pow_cache = <complex_t*> calloc(kws.pow_cache_size, sizeof(complex_t))
+    if not kws.XS_pow_cache:
+        raise MemoryError()
     kws.K0_plus1_pow_cache = <double*> calloc(kws.pow_cache_size, sizeof(double))
+    if not kws.K0_plus1_pow_cache:
+        raise MemoryError()
 
     # Compute all of the workspace parameters - i.e. both mismatch
     # and misalignment terms, as well as other quantities like the
@@ -352,7 +373,7 @@ cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) n
 ###  function of KnmConnectorWorkspace, each is optimised to the extreme  ###
 
 
-cdef void fast_compute_refl_knm_matrix_bh(
+cdef void fast_compute_knm_matrix_bh(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     const int* homs,
     complex_t* out,
@@ -384,135 +405,12 @@ cdef void fast_compute_refl_knm_matrix_bh(
             # Compute the coefficent per BH
             coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
             # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
-            # Flip sign of odd-order tangential modes
-            coeff_y_refl = msign(n2) * coeff_rg
-
-            out[j*Nhoms + i] = coeff_y_refl
-
-cdef void fast_compute_trns_knm_matrix_bh(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-):
-    """Compute a transmission Bayer-Helms scattering matrix in a very highly
-    optimised way. Does a single pass over the matrix: computing
-    the coupling coefficients and reverse Gouy phases in-place.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
-    cdef:
-        Py_ssize_t i, j
-
-        int n1, m1, n2, m2
-        complex_t coeff, coeff_rg
-
-    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
-        n1 = homs[2 * i]
-        m1 = homs[2 * i + 1]
-        for j in range(Nhoms):
-            n2 = homs[2 * j]
-            m2 = homs[2 * j + 1]
-
-            # Compute the coefficent per BH
-            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
-            # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
-
+            coeff_rg = rev_gouy(
+                kws_x.gouy1, kws_y.gouy1,
+                kws_x.gouy2, kws_y.gouy2,
+                coeff, n1, m1, n2, m2
+            )
             out[j*Nhoms + i] = coeff_rg
-
-cdef void fast_compute_refl_knm_matrix_bh__k00_zeroed(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-):
-    """Compute a reflection Bayer-Helms scattering matrix in a very highly
-    optimised way. Does a single pass over the matrix: computing
-    the coupling coefficients, reverse Gouy phases in-place, zeroes
-    the phase of the k0000 coeff and flips sign of all odd couplings
-    in tangential plane.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
-    cdef:
-        Py_ssize_t i, j
-
-        int n1, m1, n2, m2
-        complex_t coeff, coeff_rg, coeff_rotate, coeff_y_refl
-
-        complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
-        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
-        double cph = cos(phase_k00)
-        double sph = -sin(phase_k00)
-
-    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
-        n1 = homs[2 * i]
-        m1 = homs[2 * i + 1]
-        for j in range(Nhoms):
-            n2 = homs[2 * j]
-            m2 = homs[2 * j + 1]
-
-            # Compute the coefficent per BH
-            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
-            # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
-            # Rotate the coefficient by the negative phase of k0000
-            coeff_rotate = crotate2(coeff_rg, cph, sph)
-            # Flip sign of odd-order tangential modes
-            coeff_y_refl = msign(n2) * coeff_rotate
-
-            out[j*Nhoms + i] = coeff_y_refl
-
-cdef void fast_compute_trns_knm_matrix_bh__k00_zeroed(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const int* homs,
-    complex_t* out,
-    Py_ssize_t Nhoms,
-    int nthreads,
-):
-    """Compute a transmission Bayer-Helms scattering matrix in a very highly
-    optimised way. Does a single pass over the matrix: computing
-    the coupling coefficients, reverse Gouy phases in-place and zeroes
-    the phase of the k0000 coeff.
-
-    Uses a flat pointer to output matrix rather than memory-view such
-    that KnmConnectorWorkspace.compute_scattering_matrices doesn't need
-    to do any slow converting to memory-views from matrix pointers.
-    """
-    cdef:
-        Py_ssize_t i, j
-
-        int n1, m1, n2, m2
-        complex_t coeff, coeff_rg, coeff_rotate
-
-        complex_t k00 = k_nmnm(kws_x, kws_y, 0, 0, 0, 0)
-        double phase_k00 = carg(rev_gouy(kws_x, kws_y, k00, 0, 0, 0, 0))
-        double cph = cos(phase_k00)
-        double sph = -sin(phase_k00)
-
-    for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
-        n1 = homs[2 * i]
-        m1 = homs[2 * i + 1]
-        for j in range(Nhoms):
-            n2 = homs[2 * j]
-            m2 = homs[2 * j + 1]
-
-            # Compute the coefficent per BH
-            coeff = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
-            # Reverse the Gouy phase in-place
-            coeff_rg = rev_gouy(kws_x, kws_y, coeff, n1, m1, n2, m2)
-            # Rotate the coefficient by the negative phase of k0000
-            coeff_rotate = crotate2(coeff_rg, cph, sph)
-
-            out[j*Nhoms + i] = coeff_rotate
 
 
 ### Function for computing BH matrix with no modifications. ###
@@ -554,95 +452,6 @@ cdef void compute_knm_matrix_bh(
             n2 = homs[j][0]
             m2 = homs[j][1]
             out[j][i] = k_nmnm(kws_x, kws_y, n1, m1, n2, m2)
-
-
-cdef void zero_tem00_phase(
-    const complex_t[:, ::1] knm_mat,
-    complex_t[:, ::1] out
-) nogil:
-    """Rotates all coupling coefficients in the matrix `knm_mat`
-    by the phase of the zeroth (00 -> 00) coupling coefficient.
-
-    This has the effect of zeroing the phase of the 00 -> 00 coupling
-    coefficient, resulting in cavities being resonant for the 00 mode
-    by default if this function (along with zeroing of space Gouy phase
-    for 00 mode) is applied."""
-    cdef:
-        Py_ssize_t i, j
-        Py_ssize_t N = knm_mat.shape[0]
-        double phase_k0000 = carg(knm_mat[0][0])
-        double cph = cos(phase_k0000)
-        double sph = -sin(phase_k0000)
-
-    for i in range(N):
-        for j in range(N):
-            out[i][j] = crotate2(knm_mat[i][j], cph, sph)
-
-
-cdef void flip_odd_horizontal(
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil:
-    """Flips the sign of all odd couplings in the sagittal plane."""
-    cdef:
-        Py_ssize_t i, j
-        int n2
-        Py_ssize_t N = knm_mat.shape[0]
-
-    for i in range(N):
-        for j in range(N):
-            n2 = homs[j][0]
-
-            if msign(n2) == -1:
-                out[j][i] = -knm_mat[j][i]
-
-
-cdef void reverse_gouy_phases(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    const complex_t[:, ::1] knm_mat,
-    const int[:, ::1] homs,
-    complex_t[:, ::1] out
-) nogil:
-    """
-    Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
-    respect to the Gouy phases.
-
-    This is required for :math:`k_{nmn'm'}` calculations because in Finesse the Gouy phase
-    is added explicitly to the amplitude coefficients in a :class:`.Space` whereas
-    the coupling coefficients are derived using a formula in which the Gouy phase
-    resides in the equation for the spatial profile.
-    """
-    cdef:
-        Py_ssize_t i, j
-        int n1, m1, n2, m2
-        Py_ssize_t N = knm_mat.shape[0]
-
-    for i in range(N):
-        n1 = homs[i][0]
-        m1 = homs[i][1]
-        for j in range(N):
-            n2 = homs[j][0]
-            m2 = homs[j][1]
-
-            out[j][i] = rev_gouy(
-                kws_x, kws_y,
-                knm_mat[j][i],
-                n1, m1, n2, m2,
-            )
-
-cdef complex_t rev_gouy(
-    const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
-    complex_t k,
-    int n1, int m1, int n2, int m2,
-) nogil:
-    cdef:
-        double phase1, phase2
-
-    phase1 = (n1 + 0.5) * kws_x.gouy1 + (m1 + 0.5) * kws_y.gouy1
-    phase2 = (n2 + 0.5) * kws_x.gouy2 + (m2 + 0.5) * kws_y.gouy2
-
-    return crotate(k, phase2 - phase1)
 
 
 ### The functions for computing the coefficients themselves ###

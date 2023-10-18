@@ -197,8 +197,8 @@ cdef class TreeNode:
                     s = branch + dash
                     pad = pipe + "  "
 
-                lines.append(lpad + s + char_empty(child) + " " + fn_name(child))
-                fill_tree(child, lpad + pad)
+                lines.append(str(lpad) + str(s) + str(char_empty(child)) + " " + str(fn_name(child)))
+                fill_tree(child, str(lpad) + str(pad))
 
         fill_tree(self, "")
 

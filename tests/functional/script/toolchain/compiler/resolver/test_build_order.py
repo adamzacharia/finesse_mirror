@@ -1,25 +1,54 @@
 import pytest
-from ......util import dedent_multiline
+from testutils.text import dedent_multiline
+
+
+# Override default element to take two arguments.
+@pytest.fixture
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a, b=None):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+
+    return FakeElement
+
+
+# Override default analysis to take one argument.
+@pytest.fixture
+def fake_analysis_cls(fake_analysis_cls):
+    class FakeAnalysis(fake_analysis_cls):
+        def __init__(self, a):
+            self.a = a
+
+    return FakeAnalysis
 
 
 @pytest.fixture
-def compiler(compiler, fake_binop_cls, fake_unop_cls):
-    element = lambda a, b: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
+def spec(
+    spec,
+    set_spec_constructs,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    fake_analysis_adapter_factory,
+    fake_analysis_cls,
+    fake_noop,
+):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.register_element(
+        fake_element_adapter_factory(
+            fake_element_cls, "fake_element_last", factory_kwargs={"last": True}
+        )
     )
-    compiler.spec.register_element(
-        "fake_build_last", {"setter": element, "getter": element, "build_last": True},
+    spec.register_analysis(fake_analysis_adapter_factory(fake_analysis_cls))
+    set_spec_constructs(
+        "binary_operators",
+        {"+": fake_noop, "-": fake_noop},
+        "unary_operators",
+        {"-": fake_noop},
     )
-    analysis = lambda a: None
-    compiler.spec.register_analysis(
-        "fake_analysis", {"setter": analysis, "getter": analysis}
-    )
-    compiler.spec.binary_operators["+"] = lambda a, b: fake_binop_cls("+", a, b)
-    compiler.spec.binary_operators["-"] = lambda a, b: fake_binop_cls("-", a, b)
-    compiler.spec.unary_operators["-"] = lambda a: fake_unop_cls("-", a)
 
-    return compiler
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -29,11 +58,11 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
             # el2 is a dependency to el1.
             dedent_multiline(
                 """
-                fake_element el1 &el2.a
+                fake_element el1 el2.a
                 fake_element el2
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.1", "kat.0"],
             id="dependency to another element",
         ),
         pytest.param(
@@ -42,10 +71,10 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
             dedent_multiline(
                 """
                 fake_element el1 1 2
-                fake_element el2 &el1.a 1-&el2.a
+                fake_element el2 el1.a 1-el2.a
                 """
             ),
-            [".script.0", ".script.1"],
+            ["kat.0", "kat.1"],
             id="dependency to another element and self",
         ),
         pytest.param(
@@ -55,35 +84,31 @@ def compiler(compiler, fake_binop_cls, fake_unop_cls):
                 fake_analysis(fake_analysis())
                 """
             ),
-            [".script.0"],
+            ["kat.0"],
             id="nested dependency",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_analysis(param=-5000+&el1.a)
+                fake_analysis(a=-5000+el1.a)
                 fake_element el1 1e5
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.1", "kat.0"],
             id="nested expression with dependency",
         ),
         pytest.param(
             dedent_multiline(
                 """
-                fake_build_last el1
+                fake_element_last el1
                 fake_element el2 1e5
                 """
             ),
-            [".script.1", ".script.0"],
+            ["kat.1", "kat.0"],
             id="directive with `build_last` flag",
         ),
     ),
 )
 def test_build_order(compiler, script, expected):
     compiler.compile(script)
-    build_order = sorted(
-        compiler.graph.dependent_argument_nodes(compiler.graph.ROOT_NODE_NAME),
-        key=compiler.graph.argument_node_order,
-    )
-    assert build_order == expected
+    assert compiler._build_order == expected

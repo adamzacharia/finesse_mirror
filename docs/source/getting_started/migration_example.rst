@@ -127,7 +127,7 @@ Simulations using Pykat and |Finesse| 2 often follow a similar pattern:
         return _kat.run()
 
     out = get_QNLS(base)
-    out.plot(["NSR"])
+    out.plot("NSR")
 
 .. figure:: images/migration_finesse2.*
     :align: center
@@ -189,14 +189,14 @@ differences here are:
     var imc_length_side 0.36
     var imc_length_diag 0.3635
 
-    bs IMC1 T=0.006 L=6e-6 alpha=&imc_alpha
-    s lIMC12 IMC1.p3 IMC2.p1 L=&imc_length_side
-    bs IMC2 T=0.006 L=6e-6 alpha=&imc_alpha
-    s lIMC23 IMC2.p2 IMC3.p1 L=&imc_length_diag
-    bs IMC3 T=7.5e-5 L=6e-6 alpha=&imc_alpha Rc=&RcIMC
-    s lIMC34 IMC3.p2 IMC4.p1 L=&imc_length_side
-    bs IMC4 T=7.5e-5 L=6e-6 alpha=&imc_alpha Rc=&RcIMC
-    s lIMC41 IMC4.p2 IMC1.p4 L=&imc_length_diag
+    bs IMC1 T=0.006 L=6e-6 alpha=imc_alpha
+    s lIMC12 IMC1.p3 IMC2.p1 L=imc_length_side
+    bs IMC2 T=0.006 L=6e-6 alpha=imc_alpha
+    s lIMC23 IMC2.p2 IMC3.p1 L=imc_length_diag
+    bs IMC3 T=7.5e-5 L=6e-6 alpha=imc_alpha Rc=RcIMC
+    s lIMC34 IMC3.p2 IMC4.p1 L=imc_length_side
+    bs IMC4 T=7.5e-5 L=6e-6 alpha=imc_alpha Rc=RcIMC
+    s lIMC41 IMC4.p2 IMC1.p4 L=imc_length_diag
 
     cav cav_IMC IMC1.p3.o
 
@@ -204,7 +204,7 @@ differences here are:
     ###   Modulator
     ###########################################################################
     s lModulatorIn IMC2.p3 modulator.p1
-    mod modulator f=&fmod midx=0.15 mod_type=pm order=1
+    mod modulator f=fmod midx=0.15 mod_type=pm order=1
 
     ###########################################################################
     ###   Central beamsplitter
@@ -217,12 +217,12 @@ differences here are:
     ###########################################################################
     s ly1 BS.p2 ITMy.p1 L=5.5
 
-    m ITMy T=0.005 L=5e-5 phi=90 Rc=-&Rcarm
-    s LY ITMy.p2 ETMy.p1 L=&Larm
-    m ETMy T=5e-6 L=5e-5 phi=90 Rc=&Rcarm
+    m ITMy T=0.005 L=5e-5 phi=90 Rc=-Rcarm
+    s LY ITMy.p2 ETMy.p1 L=Larm
+    m ETMy T=5e-6 L=5e-5 phi=90 Rc=Rcarm
 
-    free_mass sus_ITMy ITMy.mech mass=&mirror_mass
-    free_mass sus_ETMy ETMy.mech mass=&mirror_mass
+    free_mass sus_ITMy ITMy.mech mass=mirror_mass
+    free_mass sus_ETMy ETMy.mech mass=mirror_mass
 
     cav cACy ITMy.p2.o
 
@@ -231,12 +231,12 @@ differences here are:
     ###########################################################################
     s lx1 BS.p3 ITMx.p1 L=5.5005
 
-    m ITMx T=0.005 L=5e-5 Rc=-&Rcarm
-    s LX ITMx.p2 ETMx.p1 L=&Larm
-    m ETMx T=5e-6 L=5e-5 Rc=&Rcarm
+    m ITMx T=0.005 L=5e-5 Rc=-Rcarm
+    s LX ITMx.p2 ETMx.p1 L=Larm
+    m ETMx T=5e-6 L=5e-5 Rc=Rcarm
 
-    free_mass sus_ITMx ITMx.mech mass=&mirror_mass
-    free_mass sus_ETMx ETMx.mech mass=&mirror_mass
+    free_mass sus_ITMx ITMx.mech mass=mirror_mass
+    free_mass sus_ETMx ETMx.mech mass=mirror_mass
 
     cav cACx ITMx.p2.o
 
@@ -261,7 +261,7 @@ Performing the simulation is also very similar, with some more noticeable change
 
 .. jupyter-execute::
 
-    from finesse.analysis import xaxis
+    from finesse.analysis.actions import Xaxis
 
     def get_QNLS(kat, _xaxis=[0.1, 100, 100]):
         _kat = kat.deepcopy()
@@ -271,9 +271,9 @@ Performing the simulation is also very similar, with some more noticeable change
             fsig(1)
         """)
 
-        _kat.switch_off_homs()
+        _kat.modes("off")
 
-        return xaxis(_kat.fsig.f, "log", *_xaxis)
+        return _kat.run(Xaxis("fsig.f", "log", *_xaxis))
 
     out = get_QNLS(base)
-    out.plot(["NSR"], log=True);
+    out.plot("NSR", log=True);

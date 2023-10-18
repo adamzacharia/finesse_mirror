@@ -5,9 +5,11 @@ cimport numpy as np
 import logging
 import cython
 
+from finesse.env import warn
 from finesse.plotting import Plotter
 from finesse.detectors.workspace cimport DetectorWorkspace
 from finesse.solutions.base cimport BaseSolution
+from finesse.exceptions import FinesseException
 
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport calloc, free
@@ -15,6 +17,7 @@ from libc.stdlib cimport calloc, free
 LOGGER = logging.getLogger(__name__)
 
 from collections.abc import Set, Iterable
+
 
 class ArraySolutionSet(Set):
     """
@@ -50,6 +53,7 @@ class ArraySolutionSet(Set):
     def outputs(self):
         return self.solutions[0].outputs
 
+
 cdef class ArraySolution(BaseSolution):
     """Holds outputs from running a simulation.
 
@@ -76,67 +80,132 @@ cdef class ArraySolution(BaseSolution):
 
         output[['det1', 'det2']][a:b:c]
 
-    Parameters
+    Attributes
     ----------
     name : str
         Name to give to this analysis
 
-    parents : :class:`.BaseSolution`
-        Parent solutions that have preceeded this solution being calculated. Can be
-        `None`.
+    parent : :class:`.BaseSolution`
+        Parent solutions that have preceeded this solution being calculated.
+        Can be `None`.
 
-    model : :class:`.Model`
-        Model object to get simulation data from
+    x : tuple(ndarray)
+        Array of axes that have been scanned over
+
 
     shape : :class:`numpy.ndarray`
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
         (10,5,100) for a 3D array with the requested sizes.
+
+    params : [array_like(objects)|array_like(str)]
+        Parameters associtated with each dimension of the data
     """
+
     def __cinit__(self, *args, **kwargs):
         self.workspaces = NULL
         self.masked = False
+        self.enabled = False
+
+    def __reduce__(self):
+        return deserialize, (
+                (
+                    self.name,
+                    None,
+                    self.shape,
+                    self.x,
+                    self.params,
+                ),
+                self.dtype,
+                self.masked,
+                self._data,
+                self.detectors,
+                self._axes,
+                self._num,
+                self.trace_info,
+                self.axis_info,
+            )
+
 
     def __dealloc__(self):
         if self.workspaces != NULL:
             for i in range(self.num_workspaces):
                 if self.workspaces[i] != NULL:
                     Py_XDECREF(self.workspaces[i])
-
             free(self.workspaces)
             self.workspaces = NULL
 
-    def __init__(self, name, parents, detector_workspaces, shape, xs, params):
+    def __init__(self, name, parent, shape, xs, params):
         cdef Py_ssize_t i
-
-        super().__init__(name, parents)
+        super().__init__(name, parent)
         self._num = -1
-        self._units = []
         self.empty = False  # tree drawing fill circle
+        self.shape = shape
+        self.trace_info = {}
+        self.axis_info = {}
         self.x = tuple(xs)
-        self.params = tuple(params)
-        self.detectors = tuple(ws.owner for ws in detector_workspaces)
+        self.params = tuple((p if isinstance(p, str) else p.full_name for p in params))
+
+        # A quirk of the serialisation of these objects means the first time we
+        # create the solution we need to compute the axis info for plotting
+        # but when we are loading this solution then just use the existing data
+        if len(params) > 0 and not isinstance(params[0], str):
+            for p in params:
+                self.axis_info[p.full_name] = {
+                    "name" : p.full_name,
+                    "component" : p.owner.name if hasattr(p.owner, 'name') else "",
+                    "unit" : p.units
+                }
 
         if hasattr(shape, "__getitem__"):
             self._axes = len(shape)
         else:
             self._axes = 1
 
+    cpdef enable_update(self, detector_workspaces):
+        """This method will setup this solution to allow for fast C access for
+        updating the solution in simulations. It must be called before any update
+        calls are made. This will allocate memory for the workspaces to write
+        data too.
+
+        Parameters
+        ----------
+        detector_workspaces : iterable[:class:`DetectorWorkspaces`]
+            A collection of detector workspaces that should be called and the
+            output saved into this solution.
+        """
+        if self.enabled:
+            raise FinesseException("Solution has already enabled updates")
+
+        names = []
         dtypes = []
 
         for ws in detector_workspaces:
             oinfo = ws.oinfo
+            self.trace_info[oinfo.name] = {
+                "name": oinfo.name,
+                "detector_type": oinfo.detector_type,
+                "dtype": oinfo.dtype,
+                "unit": oinfo.unit,
+                "label": oinfo.label,
+            }
+            names.append(oinfo.name)
             dtypes.append((oinfo.name, oinfo.dtype, oinfo.dtype_shape))
 
-        LOGGER.info("Outputting shape=%s dtype=%s", shape, dtypes)
+            # Some detectors need extra information about what they are plotting
+            # it seems so here we call back to the object and get them
+            if hasattr(ws.owner, "_set_plotting_variables"):
+                ws.owner._set_plotting_variables(self.trace_info[oinfo.name])
 
-        self._dtype = np.dtype(dtypes)
-        self._outputs = np.zeros(shape, dtype=self._dtype)
-
+        self.detectors = tuple(names)
+        self.dtype = np.dtype(dtypes)
+        self._data = np.zeros(self.shape, dtype=self.dtype)
         # Setup the workspace pointers
         self.num_workspaces = len(detector_workspaces)
 
         if self.num_workspaces > 0:
+            if self.workspaces != NULL:
+                raise MemoryError()
             self.workspaces = <PyObject**>calloc(self.num_workspaces, sizeof(PyObject*))
             if not self.workspaces:
                 raise MemoryError()
@@ -145,7 +214,8 @@ cdef class ArraySolution(BaseSolution):
                 oinfo = detector_workspaces[i].oinfo
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
-                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._outputs[oinfo.name].flat
+                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._data[oinfo.name].flat
+        self.enabled = True
 
     def __getattr__(self, key):
         try:
@@ -164,7 +234,7 @@ cdef class ArraySolution(BaseSolution):
 
     @property
     def data(self):
-        return self._outputs
+        return self._data
 
     @property
     def axes(self):
@@ -178,15 +248,11 @@ cdef class ArraySolution(BaseSolution):
         return self._num + 1
 
     @property
-    def shape(self):
-        return self.data.shape
-
-    @property
     def outputs(self):
         """
         Returns all the outputs that have been stored.
         """
-        return self._outputs.dtype.names
+        return self._data.dtype.names
 
     def expand(self, shape):
         """
@@ -199,7 +265,7 @@ cdef class ArraySolution(BaseSolution):
         shape
             Shape of new array to make
         """
-        self._outputs = np.append(self._outputs, np.empty(shape, dtype=self._dtype))
+        self._data = np.append(self._data, np.empty(shape, dtype=self.dtype))
 
     def __getitem__(self, key):
         try:
@@ -210,7 +276,7 @@ cdef class ArraySolution(BaseSolution):
                 key = key.name
 
             # NOTE: indexing with empty tuple here to handle noxaxis type outputs
-            out = self._outputs[key][()]
+            out = self._data[key][()]
             if self.masked:
                 if out.dtype == object:
                     return np.ma.masked_object(out, np.nan)[()]
@@ -220,20 +286,24 @@ cdef class ArraySolution(BaseSolution):
                 return out
 
         except (ValueError, IndexError, TypeError):
+            # If no item for the given key can be found try the
+            # base class get item to look for outputs
             return super().__getitem__(key)
 
     @cython.boundscheck(False)
     @cython.initializedcheck(False)
     @cython.wraparound(False)
-    cpdef int update(self, int index, bint mask):
+    cpdef int update(self, int index, bint mask) except -1:
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
         the simulation will result in duplicate entries.
 
+        `enable_update` must be called to setup which detectors will be
+        written to this solution object.
+
         Parameters
         ----------
-
         index : (int, ...)
            Index to calculate the outputs for, use tuples of N-size for
            N-dimensional outputs
@@ -243,7 +313,19 @@ cdef class ArraySolution(BaseSolution):
             be used when a recoverable invalidity has occurred at some point
             in the scan of a parameter of a simulation - e.g. invalid beam
             tracing due to instabilities.
+
+        Returns
+        -------
+        num : int
+            Number of entries updated so far.
         """
+        if not self.enabled:
+            raise FinesseException("Update cannot be called on an ArraySolution which is not associated with a running simulation.")
+        if self.num_workspaces > 0 and self.workspaces == NULL:
+            raise MemoryError("workspaces NULL")
+        if self.num_workspaces == 0:
+            return 0
+
         cdef:
             Py_ssize_t i
             DetectorWorkspace dws
@@ -276,10 +358,11 @@ cdef class ArraySolution(BaseSolution):
                     dws.flatiter[index] = dws.get_output()
 
         self._num += 1
+        return self._num
 
     def plot(
         self,
-        detectors=None,
+        *detectors,
         log=False,
         logx=None,
         logy=None,
@@ -298,7 +381,7 @@ cdef class ArraySolution(BaseSolution):
         plotter.scale = figsize_scale
         plotter.tight_layout = tight_layout
 
-        return plotter.plot(detectors, log, logx, logy, degrees, cmap, show, separate, _test_fig_handles)
+        return plotter.plot(*detectors, log=log, logx=logx, logy=logy, degrees=degrees, cmap=cmap, show=show, separate=separate, _test_fig_handles=_test_fig_handles)
 
     def get_legacy_data(self, model):
         """Get legacy style data
@@ -504,7 +587,7 @@ cdef class ArraySolution(BaseSolution):
 
         if legacy_data is None or column_names is None or plot_type is None:
             if not (legacy_data is None and column_names is None and plot_type is None):
-                LOGGER.warning(
+                warn(
                     "legacy_data, column_names and plot_type are being recomputed."
                 )
             legacy_data, column_names, plot_type = self.get_legacy_data(model)
@@ -515,3 +598,96 @@ cdef class ArraySolution(BaseSolution):
         hdr += '\n'
 
         np.savetxt(filename, legacy_data, header=hdr,comments=r'%')
+
+
+#---------------------------------------------------------------------------------------
+# Deserialisation methods
+#---------------------------------------------------------------------------------------
+from finesse.utilities.storage import (
+    np_dtype_from_json, np_dtype_to_json,
+    type_from_json, type_to_json,
+    dict_to_json
+)
+from copy import deepcopy
+import json
+from finesse.utilities.storage import dump_mapping, load_mapping
+
+def deserialize(
+    args, dtype, masked, _data, detectors, _axes, _num, trace_info, axis_info
+):
+    """Generic deserialiser that maps a bunch of data back into an ArraySolution"""
+    assert(isinstance(dtype, np.dtype))
+    sol = ArraySolution(
+        args[0],
+        None,
+        args[2],
+        args[3],
+        args[4],
+    )
+    sol.dtype = dtype
+    sol.masked =  bool(masked)
+    sol._data = _data
+    sol.detectors = tuple(detectors)
+    sol.trace_info = trace_info
+    sol.axis_info = axis_info
+    sol._axes = _axes
+    sol._num = _num
+    sol.workspaces = NULL
+    sol.num_workspaces = 0
+    return sol
+
+
+def from_array_solution_hdf(data, parent):
+    _axes = data.attrs['_axes']
+    x = tuple(data.attrs[f'x{i}'] for i in range(_axes))
+    args = ( # __init__ args for ArraySolution
+        data.attrs['__solution__.name'],
+        parent,
+        tuple(data.attrs['shape'].tolist()),
+        x,
+        tuple(json.loads(data.attrs['params']))
+    )
+    trace_info = json.loads(data.attrs['trace_info'])
+    for det in trace_info:
+        trace_info[det]['detector_type'] = type_from_json(trace_info[det]['detector_type'])
+        trace_info[det]['dtype'] = type_from_json(trace_info[det]['dtype'])
+    dtype = np_dtype_from_json(data.attrs['dtype'])
+    return deserialize(
+        args,
+        dtype,
+        data.attrs['masked'],
+        np.asarray(data['data'], dtype=dtype),
+        json.loads(data.attrs['detectors']),
+        _axes,
+        data.attrs['_num'],
+        trace_info,
+        json.loads(data.attrs['axis_info']),
+    )
+
+
+def to_array_solution_hdf(sol, grp):
+    def plot_info_to_json(info):
+        info = deepcopy(info)
+        for key in info:
+            # Replace objects with string representation
+            info[key]['detector_type'] = type_to_json(info[key]['detector_type'])
+            info[key]['dtype'] = type_to_json(info[key]['dtype'])
+        return json.dumps(info)
+
+    grp.attrs['axis_info'] = dict_to_json(sol.axis_info)
+    grp.attrs['trace_info'] = plot_info_to_json(sol.trace_info)
+    grp.attrs['dtype'] = np_dtype_to_json(sol.dtype)
+    grp.attrs['masked'] = sol.masked
+    grp.attrs['shape'] = sol.shape
+    grp.attrs['detectors'] = json.dumps(sol.detectors)
+    grp.attrs['params'] = json.dumps(sol.params)
+    for i in range(sol._axes):
+        grp.attrs[f'x{i}'] = sol.x[i]
+    grp.attrs['_num'] = sol._num
+    grp.attrs['_axes'] = sol._axes
+    grp.create_dataset('data', data=sol.data)
+
+# Set that this type should use these load/dump methods
+dump_mapping[ArraySolution] = to_array_solution_hdf
+load_mapping[ArraySolution] = from_array_solution_hdf
+#---------------------------------------------------------------------------------------

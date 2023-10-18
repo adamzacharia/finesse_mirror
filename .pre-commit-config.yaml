@@ -1,14 +1,16 @@
 repos:
     - repo: https://github.com/pre-commit/pre-commit-hooks
-      rev: v2.4.0
+      rev: v4.4.0
       hooks:
         - id: check-yaml
+          # See https://github.com/pre-commit/pre-commit-hooks/issues/701
+          args: ['--unsafe']
         - id: end-of-file-fixer
         - id: mixed-line-ending
           args: ['--fix', 'lf']
         - id: trailing-whitespace
     - repo: https://github.com/myint/docformatter
-      rev: v1.4
+      rev: v1.5.1
       hooks:
         - id: docformatter
           args: ["--in-place", "--wrap-summaries", "88", "--wrap-descriptions", "88"]
@@ -21,14 +23,17 @@ repos:
           language: system
           types: [python]
     - repo: https://github.com/psf/black
-      rev: 19.10b0
+      rev: 23.1.0
       hooks:
         - id: black
-    - repo: https://gitlab.com/pycqa/flake8
-      rev: 3.8.4
+          # Don't format some of the parser code, which would just become a mess with
+          # black.
+          exclude: ^src/finesse/script/(parser.py|tokens.py)
+    - repo: https://github.com/pycqa/flake8
+      rev: 6.0.0
       hooks:
         - id: flake8
     - repo: https://github.com/kynan/nbstripout
-      rev: 0.3.9
+      rev: 0.6.1
       hooks:
         - id: nbstripout

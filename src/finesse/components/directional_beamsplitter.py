@@ -1,27 +1,23 @@
-"""
-Optical components performing directional redirection of beams.
-"""
+"""Optical components performing directional redirection of beams."""
 
 import logging
 import numpy as np
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
-from finesse.components.workspace import Connections
-from finesse.components.modal.workspace import KnmConnectorWorkspace
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
 
 
-class DBSWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
-        super().__init__(owner, sim, refill, refill)
-
-
 class DirectionalBeamsplitter(Connector):
-    """
-    Represents a directional beamsplitter optical component.
+    """Represents a directional beamsplitter optical component. Connections made between
+    ports:
+
+    * port 1 to port 3
+    * port 3 to port 4
+    * port 4 to port 2
+    * port 2 to port 1
 
     Parameters
     ----------
@@ -75,8 +71,14 @@ class DirectionalBeamsplitter(Connector):
         )
 
     def _get_workspace(self, sim):
-        ws = DBSWorkspace(self, sim, False)
-        ws.I = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+        from finesse.components.modal.workspace import KnmConnectorWorkspace
+
+        class DBSWorkspace(KnmConnectorWorkspace):
+            def __init__(self, owner, sim):
+                super().__init__(owner, sim)
+
+        ws = DBSWorkspace(self, sim)
+        ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
         ws.carrier.add_fill_function(self._fill_carrier, False)
         if sim.signal:
             ws.signal.add_fill_function(self._fill_signal, False)
@@ -102,20 +104,26 @@ class DirectionalBeamsplitter(Connector):
         return ws
 
     def _fill_carrier(self, ws):
-        self._fill_matrix(ws.owner_id, ws.sim.carrier, ws.carrier.connections, ws.I)
+        self._fill_matrix(ws, ws.sim.carrier, ws.carrier.connections)
 
     def _fill_signal(self, ws):
-        self._fill_matrix(ws.owner_id, ws.sim.signal, ws.signal.connections, ws.I)
+        self._fill_matrix(ws, ws.sim.signal, ws.signal.connections)
 
-    def _fill_matrix(self, owner_id, mtx, connections, I):
+    def _fill_matrix(self, ws, mtx, connections):
         for freq in mtx.optical_frequencies.frequencies:
-            for idx in (
-                connections.P1i_P3o_idx,
-                connections.P3i_P4o_idx,
-                connections.P4i_P2o_idx,
-                connections.P2i_P1o_idx,
+            for idx, K in zip(
+                (
+                    connections.P1i_P3o_idx,
+                    connections.P3i_P4o_idx,
+                    connections.P4i_P2o_idx,
+                    connections.P2i_P1o_idx,
+                ),
+                (ws.K13, ws.K34, ws.K42, ws.K21),
             ):
                 with mtx.component_edge_fill3(
-                    owner_id, idx, freq.index, freq.index,
+                    ws.owner_id,
+                    idx,
+                    freq.index,
+                    freq.index,
                 ) as mat:
-                    mat[:] = I
+                    mat[:] = K.data

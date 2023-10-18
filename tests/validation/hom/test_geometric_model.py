@@ -58,12 +58,12 @@ def make_model(L=0.1, RcM2=0.5, T=1e-6):
     laser laser P=1.0 f=0 phase=0
 
     # Mirrors
-    mirror M1 R=(1-&M1.T) T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
-    mirror M2 R=(1-&M1.T) T=&M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
+    mirror M1 R=(1-M1.T) T={T} L=0.0 phi=0 Rc=[inf, inf] xbeta=0 ybeta=0
+    mirror M2 R=(1-M1.T) T=M1.T L=0.0 phi=0 Rc=[{RcM2}, {RcM2}] xbeta=0 ybeta=0
 
     # Spaces
-    space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1 gouy_x=0 gouy_y=0
-    space s_cav portA=M1.p2 portB=M2.p1 L=0.1 nr=1 gouy_x=0 gouy_y=0
+    space s0 portA=laser.p1 portB=M1.p1 L=1 nr=1
+    space s_cav portA=M1.p2 portB=M2.p1 L=0.1 nr=1
 
     # Ampltitude Detectors
     amplitude_detector det00_1 node=M1.p2.i f=0 n=0 m=0
@@ -88,7 +88,7 @@ def make_model(L=0.1, RcM2=0.5, T=1e-6):
     tsy = finesse.tracing.tools.propagate_beam(
         to_node=kat.M2.p1.o, from_node=kat.M1.p2.o, direction="y"
     )
-    print(tsy.make_table(tablefmt="simple"))
+    print(tsy.table())
     return kat
 
 

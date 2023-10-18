@@ -92,6 +92,8 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
     items = tuple(coupling_orders.items())
     N[0] = len(items)
     rtn[0] = <modulator_coupling_order*>calloc(N[0], sizeof(modulator_coupling_order))
+    if not rtn[0]:
+        raise MemoryError()
 
     for i, ((f1, f2), _order) in enumerate(items):
         rtn[0][i].f1_index = f1.index
@@ -101,10 +103,10 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
         cdef Py_ssize_t i
         super().__init__(owner,
-            sim, refill, refill,
+            sim,
             ModulatorOpticalConnections(sim.carrier),
             ModulatorSignalConnections(sim.signal) if sim.signal else None,
             ModulatorValues()
@@ -149,8 +151,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             if self.phs_signal_enabled:
                 raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
 
-        self.factors_12 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
-        self.factors_21 = np.zeros((self.N_orders, sim.model_data.num_HOMs, sim.model_data.num_HOMs), dtype=np.complex128)
+        self.factors_12 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
+        self.factors_21 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
 
         self.carrier_frequency_couplings = {}
         self.signal_frequency_couplings = {}
@@ -171,7 +173,9 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                 self.signal_frequency_couplings
             )
             self.increment_sig = <bint*>calloc(self.sim.signal.optical_frequencies.size, sizeof(bint))
-            self.eye = np.eye(sim.model_data.num_HOMs, dtype=np.complex128)
+            if not self.increment_sig:
+                raise MemoryError()
+            self.eye = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
 
     def __dealloc__(self):
         if self.sig_coupling_orders:
@@ -311,7 +315,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
         mco = (ws.car_coupling_orders + i)
         # get audio sidebands
         f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
-        k = ws.sim.model_data.k0 * (1 + f.f_car[0]/ws.sim.model_data.f0)
+        k = ws.sim.model_settings.k0 * (1 + f.f_car[0]/ws.sim.model_settings.f0)
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]
         factor = 1j * k * midx * 0.5 # two half factor from two cosine gains

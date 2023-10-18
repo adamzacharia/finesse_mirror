@@ -1,11 +1,4 @@
-from finesse import Model
 import pytest
-
-
-@pytest.fixture()
-def model():
-    """Fixture with module scope for quick fuzzing tests."""
-    return Model()
 
 
 def test_remove_mirror(model):
@@ -15,7 +8,6 @@ def test_remove_mirror(model):
     assert "m1" not in model.elements
 
 
-@pytest.mark.xfail
 def test_remove_space(model):
     model.parse("mirror m1")
     model.parse("mirror m2")

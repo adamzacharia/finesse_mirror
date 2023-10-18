@@ -60,14 +60,21 @@ class Modulator(Connector, FrequencyGenerator):
         modulation<phase_mod>`). Defaults to 'pm'.
 
     phase : float, optional
-        Relative phase of modulation (in degrees). Defaults to 0.
+        Relative phase of modulation (in degrees). Defaults to 0.0.
 
     positive_only : bool, optional
         If True, only produce positive-frequency sidebands. Defaults to False.
     """
 
     def __init__(
-        self, name, f, midx, order=1, mod_type="pm", phase=0, positive_only=False
+        self,
+        name,
+        f,
+        midx,
+        order=1,
+        mod_type=ModulatorType.pm,
+        phase=0.0,
+        positive_only=False,
     ):
         Connector.__init__(self, name)
         FrequencyGenerator.__init__(self)
@@ -203,7 +210,7 @@ class Modulator(Connector, FrequencyGenerator):
             modulator_signal_amp_fill,
         )
 
-        ws = ModulatorWorkspace(self, sim, False)
+        ws = ModulatorWorkspace(self, sim)
 
         ws.carrier.add_fill_function(
             modulator_carrier_fill, self.midx.is_changing or self.phase.is_changing

@@ -1,40 +1,57 @@
 """Finesse Sphinx extension.
 
 This provides the `kat:command`, `kat:element` and `kat:analysis` directives and indices
-for use in the documentation to document and cross-reference KatScript instructions.
+to provide a means to automatically document and cross-reference KatScript instructions.
 
 Loosely based on https://www.sphinx-doc.org/en/master/development/tutorials/recipe.html
 and https://github.com/click-contrib/sphinx-click/blob/master/sphinx_click/ext.py.
+
+Short description of how Sphinx, Docutils and this module works:
+
+Sphinx ultimately relies upon the Python library `docutils` to generate the Finesse
+documentation. This provides a way to define the document structure independently from
+the target final format. By defining the document in this way, Sphinx (via docutils) can
+generate the various output formats (HTML, PDF, etc.) as required. The docutils library
+provides most of the low-level elements for building the document such as those that
+represent paragraphs, section headers, lists, etc. Sphinx adds some higher order classes
+that represent more complex structures such as class definitions, as well as providing
+support for generating indices, contents lists, cross-references, etc.
+
+Docutils documents are a tree of "nodes", similar to an HTML document. The node types
+that represent various types of textual, structural and decorative elements are defined
+in :mod:`docutils.nodes` and :mod:`sphinx.addnodes`.
+
+The `finesse_sphinx` package registers several new Sphinx objects for referencing and
+generating documentation for items such as KatScript elements. These are special classes
+that interact with Sphinx while the Finesse documentation is being generated to inject
+additional content and references and to create additional index entries.
+
+Documentation for building custom Sphinx extensions such as those in this module is
+unfortunately very limited. The main reference is the Sphinx source code itself,
+particularly the `autodoc` extension, which implements similar behaviours to those of
+the extensions here.
 
 Author: Sean Leavey
 """
 
 import abc
-from functools import partial
 from collections import defaultdict
 from inspect import getabsfile
 from docutils import nodes
-from docutils.statemachine import string2lines, ViewList
+from docutils.statemachine import ViewList
 from sphinx import addnodes
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
 from sphinx.util.docutils import SphinxDirective, ReferenceRole
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
-from numpydoc.docscrape_sphinx import get_doc_object
-from finesse.script.spec import KatSpec
-from finesse.script.generator import KatSyntaxUnparser
+from finesse.script.spec import KATSPEC
 
-__version__ = "0.8.0"
-
-_SPEC = KatSpec()
-_SYNTAXGEN = KatSyntaxUnparser()
-
-_lines = partial(string2lines, tab_width=4, convert_whitespace=True)
+__version__ = "0.9.1"
 
 
 def kat_syntax(adapter):
     """Build kat syntax string for `adapter`."""
-    return _SYNTAXGEN.syntax(adapter.short_name)
+    return adapter.documenter.syntax(KATSPEC, adapter)
 
 
 class IssueRole(ReferenceRole):
@@ -108,7 +125,11 @@ class SourceRole(ReferenceRole):
         return [index, target, reference], []
 
     def build_uri(self):
-        return self.config.finesse_source_uri % self.target
+        if self.target.startswith("/"):
+            # This is relative to the project root.
+            return self.config.finesse_source_root_uri % self.target.lstrip("/")
+        # This is relative to the Finesse package root.
+        return self.config.finesse_source_package_uri % self.target
 
 
 class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
@@ -123,16 +144,11 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         directive = self.arguments[0]
         try:
-            self.adapter = _SPEC.directives[directive]
+            self.adapter = KATSPEC.directives[directive]
         except KeyError:
             raise ValueError(
                 f"directive {directive} doesn't exist in KatScript language spec"
             )
-
-    @property
-    def doc_obj(self):
-        """The numpydoc object."""
-        return get_doc_object(self.adapter.docobj_type)
 
     def _description_slug(self):
         """Description type, usable as HTML attribute."""
@@ -141,42 +157,33 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
     def _alias_slug(self, alias):
         return nodes.make_id(f"kat-{self._description_slug()}-{alias}")
 
-    def _format_summary(self):
-        yield from _lines(" ".join(self.doc_obj["Summary"]))
-        yield ""
+    def _params(self):
+        required_params = []
+        optional_params = []
 
-    def _format_syntax(self):
-        yield f":Syntax: ``{kat_syntax(self.adapter)}``"
-        yield ""
+        descriptions = self.adapter.documenter.argument_descriptions()
+        for param_name, (param_type, param_doc) in descriptions.items():
+            param = param_name, param_doc
+            if "optional" in param_type:
+                optional_params.append(param)
+            else:
+                required_params.append(param)
 
-    def _format_param_text(self, name, params):
-        yield f":{name}:"
-        yield ""
-
-        for pnames, pdoc in params:
-            pnames = [f"``{pname.strip()}``" for pname in pnames.split(",")]
-            # Indent the line so we get an inner definition list.
-            line = f"  {', '.join(pnames)}"
-
-            if pdoc:
-                line += f": {pdoc}"
-
-            yield line
-            yield ""
-
-        yield ""
+        return required_params, optional_params
 
     def run(self):
-        """Main entry function, called by docutils upon encountering the directive.
+        """Generate the nodes that represent this directive.
 
-        This generates the signature line (directive aliases), description, parameter
-        lists and any other content specified in the restructuredText document.
+        This generates the signature line (directive aliases), summary, parameter lists
+        and any other content specified in the restructuredText document.
         """
+        doc_type = self.adapter.documenter.doc_type
+
         try:
-            source = getabsfile(self.adapter.call_signature_type)
+            source = getabsfile(doc_type)
         except TypeError:
             # This may be a Cythonised target. Use the string name instead.
-            source = self.adapter.call_signature_type.__name__
+            source = doc_type.__name__
 
         kat = self.env.get_domain("kat")
 
@@ -187,8 +194,9 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         self.domain, self.objtype = self.name.split(":", 1)
 
-        # Index entry.
-        indexnode = addnodes.index(entries=[])
+        # Create the index target for the instruction, just before the signature in the
+        # document.
+        index_node = addnodes.index(entries=[])
 
         node = addnodes.desc()
         node.document = self.state.document
@@ -198,83 +206,124 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
         node["classes"].append(self.domain)
         node["classes"].append(node["objtype"])
 
-        # Add each alias to the signature.
-        signode = addnodes.desc_signature("", "", is_multiline=True)
-        self.set_source_info(signode)
-        node.append(signode)
-
-        for i, alias in enumerate(self.adapter.aliases):
+        # Create the signature and index entries for each alias.
+        signature_node = addnodes.desc_signature("", "", is_multiline=True)
+        self.set_source_info(signature_node)
+        node += signature_node
+        for alias in self.adapter.aliases:
             is_primary = alias == self.adapter.full_name
 
-            # All signatures have anchors due to the signode["ids"] line below, but
-            # add_permalink shows a "#" next to the signature that users can copy.
-            sigline = addnodes.desc_signature_line("", add_permalink=is_primary)
-            sigline += addnodes.desc_name(text=alias)
-            signode += sigline
+            # All signatures have anchors due to the signature_node["ids"] line below,
+            # but add_permalink shows a "#" next to the signature that users can copy.
+            signature_line = addnodes.desc_signature_line("", add_permalink=is_primary)
+            signature_line += addnodes.desc_name(text=alias)
+            signature_node += signature_line
 
             # Map index entry.
             if not noindex:
                 anchor = self._alias_slug(alias)
 
                 # Register an anchor for this alias.
-                signode["ids"].append(anchor)
+                signature_node["ids"].append(anchor)
 
                 kat.add_instruction(anchor, self, alias)
 
                 if "noindexentry" not in self.options:
-                    indextext = f"{alias} (KatScript {self.description})"
-                    indexnode["entries"].append(("single", indextext, anchor, "", None))
+                    # Add an index entry for this alias.
+                    index_text = f"{alias} (KatScript {self.description})"
+                    entry = ("single", index_text, anchor, "", None)
+                    index_node["entries"].append(entry)
 
+        # Create a node to contain this instruction's documentation.
+        content_node = addnodes.desc_content()
+        self.set_source_info(content_node)
+        node += content_node
+
+        ##
+        # The summary.
+        ##
+
+        summary = self.adapter.documenter.summary()
+        if summary is None:
+            summary = ""
+        # Parse the docstring summary.
+        summary_rst = ViewList()
+        for line in summary.splitlines():
+            summary_rst.append(line, source)
+        self.state.nested_parse(summary_rst, 0, content_node)
+
+        extended_summary = self.adapter.documenter.extended_summary()
+        if extended_summary is None:
+            extended_summary = ""
+        # Parse the docstring extended summary.
+        extended_summary_rst = ViewList()
+        for line in extended_summary.splitlines():
+            extended_summary_rst.append(line, source)
+        self.state.nested_parse(extended_summary_rst, 0, content_node)
+
+        # Field list (mapping of entries like "Syntax" to corresponding content).
+        fields = nodes.field_list()
+        content_node += fields
+
+        ##
+        # The syntax.
+        ##
+
+        syntax = kat_syntax(self.adapter)
+        syntax_code_block = nodes.literal_block("", syntax)
+        # syntax_code_block["language"] = "KatScript"  # Doesn't work with variadic args.
+        syntax_code_block["classes"].append("kat-instruction-syntax")
+        syntax_node = nodes.field()
+        syntax_node += nodes.field_name("", "Syntax")
+        syntax_node += nodes.field_body("", syntax_code_block)
+        fields += syntax_node
+
+        ##
         # The parameters.
-        required_params = []
-        optional_params = []
+        ##
 
-        for param_name, param_type, param_doc in self.doc_obj["Parameters"]:
-            # Join together lines of pdoc.
-            if param_doc:
-                param_doc = " ".join(param_doc)
-            else:
-                param_doc = None
+        required_params, optional_params = self._params()
 
-            param = param_name, param_doc
+        def param_field(desc, params):
+            params_node = nodes.field()
+            params_node += nodes.field_name("", desc)
+            field_body = nodes.field_body()
+            params_node += field_body
 
-            if "optional" in param_type:
-                optional_params.append(param)
-            else:
-                required_params.append(param)
+            for pnames, description in params:
+                # Make the parameter(s) appear as literal text.
+                param_names = ""
+                for i, pname in enumerate(pnames.split(",")):
+                    if i > 0:
+                        param_names += ", "
+                    param_names += f"``{pname.strip()}``"
 
-        contentnode = addnodes.desc_content()
-        self.set_source_info(contentnode)
-        node.append(contentnode)
+                description = f"{param_names}: {description}"
+
+                # Parse the description rsT.
+                param_rst = ViewList()
+                for line in description.strip().splitlines():
+                    param_rst.append(line, source)
+                self.state.nested_parse(param_rst, 0, field_body)
+
+            return params_node
+
+        if required_params:
+            fields += param_field("Required", required_params)
+        if optional_params:
+            fields += param_field("Optional", optional_params)
+
+        ##
+        # Any extra rST specified in the rST file.
+        ##
 
         content = ViewList()
-
-        # The summary.
-        for line in self._format_summary():
-            content.append(line, source)
-        content.append("", source)
-
-        # The syntax.
-        for line in self._format_syntax():
-            content.append(line, source)
-        content.append("", source)
-
-        # Add parameters.
-        if required_params:
-            for line in self._format_param_text("Required", required_params):
-                content.append(line, source)
-        if optional_params:
-            for line in self._format_param_text("Optional", optional_params):
-                content.append(line, source)
-
-        # Any extra content specified in the rST file.
         for line in self.content:
             content.append(line, source)
         content.append("", source)
+        nested_parse_with_titles(self.state, content, content_node)
 
-        nested_parse_with_titles(self.state, content, contentnode)
-
-        return [indexnode, node]
+        return [index_node, node]
 
 
 class CommandDirective(InstructionDirective):
@@ -394,19 +443,19 @@ class KatDomain(Domain):
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Command" and target in _SPEC.commands[sig].aliases)
+                if (otyp == "Command" and target in KATSPEC.commands[sig].aliases)
             ]
         elif typ == "element":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Element" and target in _SPEC.elements[sig].aliases)
+                if (otyp == "Element" and target in KATSPEC.elements[sig].aliases)
             ]
         elif typ == "analysis":
             match = [
                 (docname, anchor)
                 for name, sig, otyp, docname, anchor, prio in self.get_objects()
-                if (otyp == "Analysis" and target in _SPEC.analyses[sig].aliases)
+                if (otyp == "Analysis" and target in KATSPEC.analyses[sig].aliases)
             ]
         else:
             match = []
@@ -429,14 +478,24 @@ class KatDomain(Domain):
             (name, signature, instruction.description, self.env.docname, anchor, 0)
         )
 
+    def merge_domaindata(self, docnames, otherdata):
+        self.data["instructions"].extend(otherdata["instructions"])
+
 
 def setup(app):
     app.add_config_value(
-        "finesse_issue_uri", "https://git.ligo.org/finesse/finesse3/-/issues/%d", "html"
+        "finesse_issue_uri",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/issues/%d",
+        "html",
     )
     app.add_config_value(
-        "finesse_source_uri",
-        "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s",
+        "finesse_source_root_uri",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s",
+        "html",
+    )
+    app.add_config_value(
+        "finesse_source_package_uri",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s",
         "html",
     )
     app.add_role("issue", IssueRole())

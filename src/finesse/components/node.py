@@ -1,29 +1,24 @@
-"""
-Objects for connecting and registering connections between components.
-"""
+"""Objects for connecting and registering connections between components."""
 
 import enum
 import logging
 import weakref
-
-import finesse
-
 from collections import OrderedDict
 from copy import deepcopy
-from finesse.exceptions import ComponentNotConnected
-from finesse.freeze import Freezable
-from .gauss import Gauss
-from finesse.utilities import check_name, is_iterable
 
+from .. import components
+from ..env import warn
+from ..exceptions import ComponentNotConnected, FinesseException
+from ..freeze import Freezable
+from ..utilities import check_name, is_iterable
+from ..symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
 
 @enum.unique
 class NodeType(enum.Enum):
-    """
-    Enum describing the physical connection type of a :class:`.Node`
-    """
+    """Enum describing the physical connection type of a :class:`.Node`"""
 
     OPTICAL = 0
     ELECTRICAL = 1
@@ -32,9 +27,7 @@ class NodeType(enum.Enum):
 
 @enum.unique
 class NodeDirection(enum.Enum):
-    """
-    Enum describing the direction that information at a :class:`.Node`
-    flows.
+    """Enum describing the direction that information at a :class:`.Node` flows.
 
     This is largely a description to help understand how external information
     flows in and out of a component. Inside a component all nodes will
@@ -87,9 +80,7 @@ class Port(Freezable):
         return new
 
     def _add_node(self, name, direction=None, node=None, **kwargs):
-        """
-        Adds a new node to this port. Once called the new node
-        can be access with:
+        """Adds a new node to this port. Once called the new node can be access with:
 
             obj.port.name
 
@@ -99,6 +90,10 @@ class Port(Freezable):
             Name of the new node
         dof_parameter : ModelParameter
             A model parameter to be associated with this node
+
+        Returns
+        -------
+        Node object added
         """
         if name in self.__nodes:
             raise Exception("Node already added to this component")
@@ -110,20 +105,23 @@ class Port(Freezable):
                         "Node direction must be specified for optical nodes"
                     )
                 node = OpticalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.MECHANICAL:
-                node = MechanicalNode(name, self, direction, **kwargs)
-            elif self.__type == NodeType.ELECTRICAL:
-                node = ElectricalNode(name, self, direction, **kwargs)
+            elif (
+                self.__type == NodeType.MECHANICAL or self.__type == NodeType.ELECTRICAL
+            ):
+                node = SignalNode(name, self, direction, self.__type, **kwargs)
             else:
                 raise Exception("Unexpected node type")
-
         elif len(kwargs) != 0:
-            raise Exception("Cannot use kwargs when node is not None")
+            raise Exception(f"Cannot use kwargs when node ({node!r}) is not None")
 
-        assert node is not None
-        
-        if node.type != self.type:
-            raise Exception("Node and port type must be the same")
+        if node is None:
+            raise RuntimeError("Node unexpectedly None")
+
+        if node.type == NodeType.OPTICAL or self.type == NodeType.OPTICAL:
+            if node.type != self.type:
+                raise Exception(
+                    f"Node ({node.type}) and port type ({self.type}) must be the same ({node!r}, {self!r})"
+                )
 
         self.__nodes[name] = node
         # Update Elements node dict so it doesn't have to keep checking
@@ -133,9 +131,32 @@ class Port(Freezable):
         assert not hasattr(self, name)
         setattr(self, name, node)
         self._freeze()
+        return node
+
+    def _replace_node(self, name, new_node):
+        """Replaces a node at this port with a new one.
+
+        This can be used to change connections between elements but care must be taken.
+        This does not update any states of the elements beyond simply changing the node.
+        This should only be used when an element is borrowing a node from another
+        element, and you want to change which node it is borrowing.
+        """
+        old_node = self.__nodes[name]
+        if name not in self.__nodes:
+            raise FinesseException(f"{self!r} does not have a node called `{name}`")
+        if new_node.type != self.type:
+            raise FinesseException("Node and port type must be the same")
+        self.__nodes[name] = new_node
+        # Update Elements node dict so it doesn't have to keep checking
+        # it's ports about what nodes it has
+        del self.__component()._Connector__nodes[old_node.full_name]
+        self.__component()._Connector__nodes[new_node.full_name] = new_node
+        self._unfreeze()
+        setattr(self, name, new_node)
+        self._freeze()
 
     def __repr__(self):
-        return f"<Port {self.component.name}.{self.name} Type={self.__type} @ {hex(id(self))}>"
+        return f"❮Port {self.component.name}.{self.name} Type={self.__type} @ {hex(id(self))}❯"
 
     @property
     def full_name(self):
@@ -182,18 +203,17 @@ class Port(Freezable):
 
         :getter: Returns true if this port is attached to another component (read-only).
         """
-        first = self.nodes[0].connection
-        if first is None:
-            return False
-        else:
-            return all(first is n.connection for n in self.nodes)
+        return any(len(n.connections) > 0 for n in self.nodes)
 
     @property
     def attached_to(self):
-        """Component that the port is attached to.
+        """Components that this port is attached to. Optical ports are only ever
+        connected to :class:`Space` elements. Ports containing signal nodes can have
+        multiple connections and returns a Set.
 
         :getter: Returns the component this port is attached to, or returns None
-                 if no such connected component exists (read-only).
+                 if no such connected component exists. Signal ports return a Set
+                 of components attached (read-only).
         """
         if self.type == NodeType.OPTICAL:
             spaces = [_.space for _ in self.nodes]
@@ -205,7 +225,29 @@ class Port(Freezable):
                     "spaces which should not happen"
                 )
         else:
-            raise NotImplementedError()
+            attached_to = set()
+            for n in self.nodes:
+                for c in n.connections:
+                    attached_to.add(c)
+            return attached_to
+
+    @property
+    def refractive_index(self):
+        """If the port is an Optical port, this will return a symbolic value for the
+        refractive index at this port. The refractive index is set by the `Space`
+        elements that are attached to it.
+
+        Returns
+        -------
+        nr : Symbol
+            Symbolic value for refractive index
+        """
+        if self.type != NodeType.OPTICAL:
+            raise Exception("Port type is not optical, cannot get refractive index")
+        if self.attached_to:
+            return self.attached_to.nr.ref
+        else:
+            return Constant(1)
 
     @property
     def space(self):
@@ -224,6 +266,33 @@ class Port(Freezable):
         :getter: Returns a tuple of the associated nodes at this port (read-only).
         """
         return tuple(self.__nodes.values())
+
+    def node(self, name):
+        """Get a node at this port by its name."""
+        return self.__nodes[name]
+
+    def get_unique_node(self, predicate: callable):
+        """Returns the unique node at this port that satisfies the provided predicate.
+        If multiple nodes satisfy this predicate then a RuntimeError is raised.
+
+        Parameters
+        ----------
+        predicate : callable(components.Node) -> bool
+            A callable that accepts a Node and returns a boolean value
+
+        Examples
+        --------
+        Selecting a unique output node:
+            port.get_unique_node(lambda node: not node.is_input)
+        """
+        is_node = tuple(predicate(_) for _ in self.nodes)
+        if is_node.count(True) == 1:
+            idx = is_node.index(True)
+            return self.nodes[idx]
+        else:
+            raise RuntimeError(
+                f"Port {repr(self)} does not have a single node that satisfies the predicate"
+            )
 
 
 class Node:
@@ -286,12 +355,11 @@ class Node:
         return new
 
     def __repr__(self):
-        return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
+        return f"❮{self.__class__.__name__} {self.full_name} @ {hex(id(self))}❯"
 
     @property
     def is_input(self):
-        """Flag indicating whether this node is an input to
-        the associated component.
+        """Flag indicating whether this node is an input to the associated component.
 
         :getter: Returns `True` if the field at this node
                  goes into `self.component` (read-only).
@@ -300,7 +368,7 @@ class Node:
 
     @property
     def full_name(self):
-        """Full name
+        """Full name.
 
         :getter: Returns a full name of the node: {component name}.{port name}.{node name}
         """
@@ -308,7 +376,7 @@ class Node:
 
     @property
     def port_name(self):
-        """Port name
+        """Port name.
 
         :getter: Returns a shortened name of the node: {port name}.{node name}
         """
@@ -410,48 +478,44 @@ class Node:
         #         node in self._model.network.neighbors(self))
 
     @property
-    def connection(self):
-        """A reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
-        object attached to this node.
-
-        :getter: Returns a reference to the :class:`.Space`, :class:`.Wire`, or :class:`.Joint`
-                object attached to the node (read-only).
+    def connections(self):
+        """:getter: Returns a collection of :class:`.Space`, :class:`.Wire`,
+        or :class:`DegreeOfFreedom` objects attached to this node (read-only).
         """
-        # if self.__connection is not None:
-        #    return self.__connection()
 
         try:
             if self.direction == NodeDirection.INPUT:
                 edges = self._model.network.in_edges(self.full_name)
             elif self.direction == NodeDirection.OUTPUT:
                 edges = self._model.network.out_edges(self.full_name)
-            elif self.direction == NodeDirection.BIDIRECTIONAL:
-                raise NotImplementedError()
             else:
-                raise NotImplementedError(f"{self}, {self.direction}")
+                edges = self._model.network.edges(self.full_name)
 
+            objects = []
             for edge in edges:
                 edge_data = self._model.network.get_edge_data(*edge)
                 owner = edge_data["owner"]()
                 if isinstance(
                     owner,
                     (
-                        finesse.components.Space,
-                        finesse.components.Wire,
-                        finesse.components.Joint,
-                        finesse.components.DegreeOfFreedom,
+                        components.Space,
+                        components.Wire,
+                        components.DegreeOfFreedom,
                     ),
                 ):
-                    # self.__connection = edge_data["owner"]
-                    return owner
+                    objects.append(owner)
+
+            return objects
         except ComponentNotConnected:
             pass
 
-        return None
+        return tuple()
 
 
-class MechanicalNode(Node):
-    """Represents a specific mechanical degree of freedom of a component.
+class SignalNode(Node):
+    """Represents a specific small signal degree of freedom. A signal is some small AC
+    oscillation in some property, such as longitudinal motion, voltage, laser amplitude,
+    etc.
 
     Parameters
     ----------
@@ -465,42 +529,8 @@ class MechanicalNode(Node):
         Number of mechanical frequencies to model
     """
 
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.MECHANICAL, direction)
-        self.__frequencies = None
-        self.__num_frequencies = 1
-
-    @property
-    def num_frequencies(self):
-        return self.__num_frequencies
-
-    @property
-    def frequencies(self):
-        if self.__frequencies is None:
-            return (self.component._model.fsig.f.ref,)
-        else:
-            return self.__frequencies
-
-    @frequencies.setter
-    def frequencies(self, value):
-        self.__frequencies = value
-        self.__num_frequencies = len(value)
-
-
-class ElectricalNode(Node):
-    """Represents a specific electrical degree of freedom of a component.
-
-    Parameters
-    ----------
-    name : str
-        Name of the mechanical motion.
-
-    port : :class:`.Port`
-        The port that this node belongs to.
-    """
-
-    def __init__(self, name, port, direction):
-        super().__init__(name, port, NodeType.ELECTRICAL, direction)
+    def __init__(self, name, port, direction, node_type):
+        super().__init__(name, port, node_type, direction)
         self.__frequencies = None
         self.__num_frequencies = 1
 
@@ -593,12 +623,15 @@ class OpticalNode(Node):
             self.qx = value[0]
             self.qy = value[1]
         else:  # only one q specified
-            if self in self._model.gauss_commands:
+            if self in self._model.gausses:
                 self._model.update_gauss(self, qx=value, qy=value)
 
             else:
                 node_name = self.full_name.replace(".", "_")
                 name = f"g{node_name}"
+
+                from .gauss import Gauss  # avoids circular import
+
                 self._model.add(Gauss(name, self, qx=value, qy=value))
 
     @property
@@ -612,7 +645,7 @@ class OpticalNode(Node):
         """
         trace = self._model.last_trace
         if trace is None:
-            gauss = self._model.gauss_commands.get(self)
+            gauss = self._model.gausses.get(self)
             # TODO (sjr) Also check in model.cavities for this node as source
             if gauss is None:
                 raise RuntimeError(
@@ -621,7 +654,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qx based on Gauss object entry."
             )
@@ -638,12 +671,15 @@ class OpticalNode(Node):
 
     @qx.setter
     def qx(self, value):
-        if self in self._model.gauss_commands:
+        if self in self._model.gausses:
             self._model.update_gauss(self, qx=value)
 
         else:
             node_name = self.full_name.replace(".", "_")
             name = f"g{node_name}"
+
+            from .gauss import Gauss  # avoids circular import
+
             self._model.add(Gauss(name, self, q=value))
 
     @property
@@ -657,7 +693,7 @@ class OpticalNode(Node):
         """
         trace = self._model.last_trace
         if trace is None:
-            gauss = self._model.gauss_commands.get(self)
+            gauss = self._model.gausses.get(self)
             # TODO (sjr) Also check in model.cavities for this node as source
             if gauss is None:
                 raise RuntimeError(
@@ -666,7 +702,7 @@ class OpticalNode(Node):
                     "access any beam parameter at this node."
                 )
 
-            LOGGER.warning(
+            warn(
                 "No beam trace solution yet stored in the model. Returning "
                 "qy based on Gauss object entry."
             )
@@ -683,18 +719,20 @@ class OpticalNode(Node):
 
     @qy.setter
     def qy(self, value):
-        if self in self._model.gauss_commands:
+        if self in self._model.gausses:
             self._model.update_gauss(self, qy=value)
 
         else:
             node_name = self.full_name.replace(".", "_")
             name = f"g{node_name}"
+
+            from .gauss import Gauss  # avoids circular import
+
             self._model.add(Gauss(name, self, q=value))
 
     @property
     def space(self):
-        """A reference to the :class:`.Space`
-        object attached to this node.
+        """A reference to the :class:`.Space` object attached to this node.
 
         :getter: Returns a reference to the :class:`.Space`
                  object attached to the node (read-only).
@@ -712,7 +750,7 @@ class OpticalNode(Node):
                 edge_data = self._model.network.get_edge_data(*edge)
                 owner = edge_data["owner"]()
 
-                if isinstance(owner, finesse.components.Space):
+                if isinstance(owner, components.Space):
                     self.__space = weakref.ref(owner)
                     return owner
         except ComponentNotConnected:

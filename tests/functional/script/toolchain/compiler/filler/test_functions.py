@@ -1,14 +1,20 @@
 import pytest
-from ......util import dedent_multiline
+from testutils.text import dedent_multiline
+
+
+# Override default command to take two optional arguments.
+@pytest.fixture
+def fake_command_func():
+    def fake_command(model, a=None, b=None):
+        pass
+
+    return fake_command
 
 
 @pytest.fixture
-def compiler(compiler):
-    cmd = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    return compiler
+def spec(spec, fake_command_adapter_factory, fake_command_func):
+    spec.register_command(fake_command_adapter_factory(fake_command_func))
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -22,13 +28,13 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
@@ -52,20 +58,20 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
@@ -94,26 +100,26 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ',', ' ', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
                         id 3
-                        label ".script.0.1"
+                        label "kat.0.1"
                         token "'2'"
                         type "VALUE"
                     ]
@@ -148,27 +154,27 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 3
-                        label ".script.0.0.0"
+                        label "kat.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -209,27 +215,27 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', '\\n', '    ', '\\n', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 3
-                        label ".script.0.0.0"
+                        label "kat.0.0.0"
                         token "'3'"
                         type "VALUE"
                     ]
@@ -269,33 +275,33 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "['\\n']"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'1'"
                         type "VALUE"
                     ]
                     node [
                         id 3
-                        label ".script.1"
+                        label "kat.1"
                         token "'fake_command'"
                         type "FUNCTION"
                         extra_tokens "['(', ')']"
                     ]
                     node [
                         id 4
-                        label ".script.1.0"
+                        label "kat.1.0"
                         token "'2'"
                         type "VALUE"
                     ]

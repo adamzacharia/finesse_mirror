@@ -1,4 +1,4 @@
-"""Kat script command line interface"""
+"""Kat script command line interface."""
 
 import click
 
@@ -12,6 +12,7 @@ from ..cli import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
 )
 from .exceptions import KatScriptError
@@ -33,6 +34,7 @@ def kat_script(ctx):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def tokenize(ctx, input_file, raw):
@@ -65,6 +67,7 @@ def tokenize(ctx, input_file, raw):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def parse(ctx, input_file, raw):
@@ -81,7 +84,7 @@ def parse(ctx, input_file, raw):
     except KatScriptError as e:
         state.print_error(e)
 
-    state.print("Statements:")
+    state.print("Script statements:")
     if script.arguments:
         for item in script.arguments:
             value = repr(item) if raw else str(item)
@@ -89,7 +92,7 @@ def parse(ctx, input_file, raw):
     else:
         state.print("*none*")
     state.print()
-    state.print("Extra tokens:")
+    state.print("Script extra tokens:")
     if script.extra:
         for extra in script.extra:
             if raw:
@@ -109,30 +112,36 @@ def parse(ctx, input_file, raw):
     help="Resolve model references.",
 )
 @click.option(
-    "--build/--no-build", is_flag=True, default=True, help="Build the model.",
+    "--build/--no-build",
+    is_flag=True,
+    default=True,
+    help="Build the model.",
 )
 @click.option("--graph", is_flag=True, default=False, help="Show graph.")
 @click.option(
     "--dump-graph", is_flag=True, default=False, help="Dump the graph to GML markup."
 )
 @click.option(
-    "--build-order", is_flag=True, default=False, help="Show only the build graph.",
+    "--build-order",
+    is_flag=True,
+    default=False,
+    help="Show only the build graph.",
 )
 @click.option("--node-labels", is_flag=True, default=True, help="Show node labels.")
 @click.option(
     "--node-attr",
     multiple=True,
     help=(
-        "Show node attribute. Can be specified multiple times. If not specified, all attributes "
-        "are shown."
+        "Show node attribute. Can be specified multiple times. If not specified, all "
+        "attributes are shown."
     ),
 )
 @click.option(
     "--edge-attr",
     multiple=True,
     help=(
-        "Show edge attribute. Can be specified multiple times. If not specified, all attributes "
-        "are shown."
+        "Show edge attribute. Can be specified multiple times. If not specified, all "
+        "attributes are shown."
     ),
 )
 @graph_layout_argument
@@ -140,6 +149,7 @@ def parse(ctx, input_file, raw):
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def compile(
@@ -186,19 +196,18 @@ def compile(
         kwargs = {}
 
         if not graphviz:
-            # Apply colours to the nodes.
-            kwargs["node_color_key"] = lambda node, data: data["type"]
+            kwargs = {
+                **kwargs,
+                # Apply colours to the nodes and edges.
+                "node_color_key": lambda node, data: data["type"],
+                "edge_color_key": lambda edge, data: data["type"],
+                # Other attributes.
+                "node_labels": node_labels,
+                "node_attrs": node_attr,
+                "edge_attrs": edge_attr,
+            }
 
-        plot_graph(
-            state,
-            view_graph,
-            layout,
-            node_labels=node_labels,
-            node_attrs=node_attr,
-            edge_attrs=edge_attr,
-            graphviz=graphviz,
-            **kwargs,
-        )
+        plot_graph(state, view_graph, layout, graphviz=graphviz, **kwargs)
 
 
 @kat_script.command()
@@ -229,6 +238,7 @@ def compile(
 @verbose_option
 @quiet_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def normalise(
@@ -287,19 +297,6 @@ def normalise(
             graphviz=graphviz,
             **kwargs,
         )
-
-
-@kat_script.command()
-@verbose_option
-@quiet_option
-@debug_option
-@click.pass_context
-def shell(ctx):
-    """Start an interactive Finesse shell."""
-    from ..script.shell import KatShell
-
-    repl = KatShell()
-    repl.cmdloop()
 
 
 if __name__ == "__main__":

@@ -1,14 +1,17 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 cimport cython
-
+import numpy as np
+cimport numpy as np
 from finesse.cymath cimport complex_t
 from finesse.cymath.gaussbeam cimport transform_q
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.symbols import Symbol
-
+from finesse.frequency cimport frequency_info_t
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.components.workspace cimport FillFuncWrapper
 from cpython.ref cimport PyObject
 
 import logging
@@ -36,12 +39,10 @@ cdef class LensConnections:
 
 
 cdef class LensWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             LensConnections(sim),
             None,
             LensValues()
@@ -93,3 +94,31 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
             self.abcd_y[1][0] = cy_expr_eval(self.sym_abcd_Cy)
 
 # TODO (sjr) make c_lens_fill function?
+
+lens_fill_qnoise = FillFuncWrapper.make_from_ptr(c_lens_fill_qnoise)
+cdef object c_lens_fill_qnoise(ConnectorWorkspace cws):
+    r"""
+    Fills the quantum noise input matrix elements corresponding to this `mirror`.
+    """
+    cdef:
+        LensWorkspace ws = <LensWorkspace> cws
+        PyObject ***noises = ws.output_noise.ptrs
+        frequency_info_t *freq
+
+        Py_ssize_t i, j
+        complex_t factor
+
+    for i in range(ws.sim.signal.optical_frequencies.size):
+        freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
+        factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
+
+        if ws.sim.is_modal:
+            ws.total_losses[:] = 0
+            for j in range(ws.sim.signal.nhoms):
+                ws.total_losses[j] += ws.oconn_info[0].loss[j]
+            (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
+
+            ws.total_losses[:] = 0
+            for j in range(ws.sim.signal.nhoms):
+                ws.total_losses[j] += ws.oconn_info[1].loss[j]
+            (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)

@@ -1,5 +1,3 @@
-import inspect
-import fnmatch
 import click
 from .util import KatState
 
@@ -7,25 +5,48 @@ from .util import KatState
 @click.command()
 @click.argument("query", required=False, nargs=-1)
 @click.option(
-    "--elements",
+    "--elements/--no-elements",
     is_flag=True,
-    default=False,
+    default=True,
     show_default=True,
-    help="Show only elements.",
+    help="Show elements.",
 )
 @click.option(
-    "--commands",
+    "--commands/--no-commands",
     is_flag=True,
-    default=False,
+    default=True,
     show_default=True,
-    help="Show only commands.",
+    help="Show commands.",
 )
 @click.option(
-    "--analyses",
+    "--analyses/--no-analyses",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show analyses.",
+)
+@click.option(
+    "--keyword/--positional",
+    "keyword_arguments",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help="Show keyword arguments where supported.",
+)
+@click.option(
+    "--exact",
     is_flag=True,
     default=False,
     show_default=True,
-    help="Show only analyses.",
+    help=("Don't append `*` to search queries."),
+)
+@click.option(
+    "--no-suggestions",
+    "suggestions",
+    is_flag=True,
+    default=True,
+    show_default=True,
+    help=("Don't show suggestions."),
 )
 @click.option(
     "-v",
@@ -36,76 +57,77 @@ from .util import KatState
     help="Show extended documentation for each directive.",
 )
 @click.pass_context
-def syntax(ctx, query, elements, commands, analyses, verbose):
-    """Query the kat script syntax documentation.
+def syntax(
+    ctx,
+    query,
+    elements,
+    commands,
+    analyses,
+    keyword_arguments,
+    exact,
+    suggestions,
+    verbose,
+):
+    """Query the KatScript syntax documentation for `query`.
 
-    \b
-    Simple wildcards are supported:
+    Supports simple wildcard characters:
+      - ``*`` matches 0 or more characters
+      - ``?`` matches any single character
+      - ``[abc]`` matches any characters in abc
+      - ``[!abc]`` matches any characters not in abc
 
-    - ``*`` matches 0 or more characters
-    - ``?`` matches any single character
-    - ``[abc]`` matches any characters in abc
-    - ``[!abc]`` matches any characters not in abc
+    If there is a ``.`` in `query`, everything before that is assumed to be a directive
+    and everything after to be a parameter.
 
-    Specify zero or more QUERY terms. By default, all syntax is shown.
+    A ``*`` is added to the end of each query term, pass `--exact` to prevent this.
+
+    If no match is found some suggestions will be shown. Pass `--no-suggestions` to
+    disable suggestions.
+
+    If `directive` is an empty string all syntax documentation will be shown.
+
+    For more detailed help try `kat3 help`.
     """
     from ..script import syntax
-    from ..script.spec import KatSpec
-    from ..script.adapter import ElementAdapter, CommandAdapter, AnalysisAdapter
 
-    state = ctx.ensure_object(KatState)
-    spec = KatSpec()
+    ctx.ensure_object(KatState)
 
-    if not elements and not commands and not analyses:
-        directives = spec.directives
-    else:
-        directives = {}
+    # give all
+    if len(query) == 0:
+        query = ("",)
 
-        if elements:
-            directives.update(spec.elements)
-        if commands:
-            directives.update(spec.commands)
-        if analyses:
-            directives.update(spec.analyses)
+    for q in query:
+        syntax(
+            q,
+            None,
+            verbose,
+            elements,
+            commands,
+            analyses,
+            keyword_arguments,
+            exact,
+            suggestions,
+        )
 
-    adapters = set()
-    for directive, adapter in directives.items():
-        if query and not any(fnmatch.fnmatch(directive, q) for q in query):
-            continue
 
-        adapters.add(adapter)
+@click.command()
+@click.argument("query", required=False, nargs=-1)
+@click.pass_context
+def help(ctx, query):
+    """Detailed help for KatScript directives.
 
-    if not adapters:
-        state.print_error("No directives found.")
+    Supports simple wildcard characters, see `kat3 syntax --help` for details.
+    """
+    from ..script import help_
 
-    # Default colours for each directive type.
-    colors = {ElementAdapter: "green", CommandAdapter: "yellow", AnalysisAdapter: "red"}
+    ctx.ensure_object(KatState)
 
-    # Sort the directives in order they appear in the spec. This is better than alphabetic sort,
-    # which puts `x2axis` ahead of `xaxis`.
-    order = list(directives)
-    for adapter in sorted(
-        adapters, key=lambda adapter: order.index(adapter.short_name)
-    ):
-        syntax_form = click.style(syntax(adapter.short_name))
-        directive = " / ".join(sorted(adapter.aliases, key=lambda alias: len(alias)))
-        fg = colors[type(adapter)]
+    # give all
+    if len(query) == 0:
+        query = ("",)
 
-        if verbose:
-            if docstring := inspect.getdoc(adapter.docobj_type):
-                # Grab only the first line of the docstring.
-                doc = docstring.splitlines()[0]
-            else:
-                doc = "(no documentation)"
-
-            state.print(directive, fg=fg)
-            state.print("=" * len(directive), fg=fg)
-            state.print(doc)
-            state.print()
-            state.print(syntax_form)
-            state.print()
-        else:
-            state.print(f"{click.style(directive, fg=fg)}: {syntax_form}")
+    for q in query:
+        help_(q, None)
 
 
 if __name__ == "__main__":

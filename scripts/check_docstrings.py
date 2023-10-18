@@ -17,14 +17,19 @@ Author: Sean Leavey
 import sys
 import argparse
 import inspect
+from textwrap import indent as _indent, wrap
 from pathlib import Path
 from importlib import import_module
-import warnings
 from numpydoc.docscrape import FunctionDoc, ClassDoc
 import finesse
+from finesse.env import warn
+import warnings
+
+indent = lambda text: _indent("\n".join(wrap(str(text))) + "\n", prefix=" " * 4)
 
 
 FINESSE_ROOT = Path(finesse.__file__.replace("__init__.py", ""))
+DOCURL = "https://finesse.ifosim.org/docs/develop/developer/documenting.html#writing-sphinx-compatible-docstrings"
 
 
 def check_module(path):
@@ -47,52 +52,124 @@ def check_module(path):
 
     has_issue = False
 
+    # Categorise members.
+    classes = []
+    functions = []
     for _, obj in inspect.getmembers(module):
-        if not inspect.isclass(obj):
-            continue
-
-        if obj.__module__ != module.__name__:
-            # Reject imported modules.
-            continue
-
-        clsobj = f"{module_path}::{obj.__name__}"
-        initmeth = None
-
         try:
-            if obj.__init__.__module__ == obj.__module__:
-                # There is an init method.
-                initmeth = obj.__init__
+            if obj.__module__ != module.__name__:
+                # Reject imported modules.
+                continue
         except AttributeError:
-            # Probably a C parent.
-            pass
+            # This is not a class or function; maybe a dict or something else defined on
+            # the top level that we don't care about.
+            continue
 
-        # Parse docstring.
-        initdoc = None
+        if inspect.isclass(obj):
+            classes.append(obj)
+        elif inspect.isfunction(obj):
+            functions.append(obj)
+        else:
+            warn(f"don't know how to handle member {repr(obj)}")
+            continue
+
+    for class_ in classes:
+        classname = f"{module_path}::{class_.__name__}"
+
         with warnings.catch_warnings(record=True) as warnlist:
-            # Import classdoc so that it triggers warnings caught by the context manager.
+            # Create a ClassDoc object so that we can grab any warnings issued by
+            # numpydoc.
             try:
-                ClassDoc(obj)
-
-                if initmeth:
-                    initdoc = FunctionDoc(initmeth)
+                ClassDoc(class_)
             except Exception as e:
-                print(f"error while processing docstring for {obj}: {e}")
-
+                print(
+                    f"error while processing docstring for {class_.__name__}: \n{indent(e)}"
+                )
                 has_issue = True
 
+            # Print any caught warnings.
             if warnlist:
                 for wrng in warnlist:
-                    print(f"{clsobj}: numpydoc warning: {wrng.message}")
+                    print(f"{classname}: numpydoc warning: {wrng.message}")
 
                 has_issue = True
 
-        if initdoc and initdoc.get("Parameters"):
-            print(
-                f"{clsobj}: constructor parameters should be documented in the class "
-                "docstring, not __init__ (see https://finesse.readthedocs.io/en/latest/developer/documenting.html#writing-sphinx-compatible-docstrings)."
-            )
+        # Create FunctionDoc objects for each of the class methods to grab any
+        # warnings issued by numpydoc.
+        for _, method in inspect.getmembers(class_):
+            try:
+                methodname = method.__name__
+                methodmodule = method.__module__
+            except AttributeError:
+                # Maybe a property?
+                try:
+                    methodname = method.fget.__name__
+                    methodmodule = method.fget.__module__
+                except AttributeError:
+                    continue
 
-            has_issue = True
+            if methodmodule is not class_.__module__:
+                # This is an inherited member, which we'll skip.
+                continue
+
+            if methodname.startswith("__"):
+                # Skip dunder methods.
+                continue
+
+            methodpath = f"{classname}.{methodname}"
+
+            with warnings.catch_warnings(record=True) as warnlist:
+                try:
+                    methoddoc = FunctionDoc(method)
+                except Exception as e:
+                    print(
+                        f"error while processing docstring for "
+                        f"{class_.__name__}.{method.__name__}:\n{indent(e)}"
+                    )
+                    has_issue = True
+                else:
+                    # Detect if the method is the current class's init method.
+                    try:
+                        isinit = method is class_.__init__
+                    except AttributeError:
+                        # Probably a C parent.
+                        isinit = False
+
+                    if isinit:
+                        # Check whether the __init__ documentation incorrectly lists the
+                        # init parameters.
+                        if methoddoc and methoddoc.get("Parameters"):
+                            print(
+                                f"{methodpath}: constructor parameters should be "
+                                f"documented in the class docstring, not __init__ "
+                                f"(see {DOCURL})."
+                            )
+
+                            has_issue = True
+
+                # Print any caught warnings.
+                if warnlist:
+                    for wrng in warnlist:
+                        print(f"{methodpath}: numpydoc warning: {wrng.message}")
+
+                    has_issue = True
+
+    for function in functions:
+        functionname = f"{module_path}::{function.__name__}"
+
+        with warnings.catch_warnings(record=True) as warnlist:
+            try:
+                FunctionDoc(function)
+            except Exception as e:
+                print(f"error while processing docstring for {function}: \n{indent(e)}")
+                has_issue = True
+
+            # Print any caught warnings.
+            if warnlist:
+                for wrng in warnlist:
+                    print(f"{functionname}: numpydoc warning: {wrng.message}")
+
+                has_issue = True
 
     return 1 if has_issue else 0
 

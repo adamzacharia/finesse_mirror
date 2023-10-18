@@ -1,6 +1,8 @@
 # distutils: sources = src/finesse/tinyexpr.c
 # distutils: include_dirs = src/finesse/
 
+from cpython.ref cimport Py_XINCREF, Py_XDECREF
+
 """Compiled symbolic expressions used internally via parameters and element workspaces.
 
 This sub-module only exposes C code so can only be used by other Cython
@@ -15,15 +17,19 @@ based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea
 from libc.stdlib cimport malloc, free
 
 
-cdef cy_expr* cy_expr_new() nogil:
+cdef cy_expr* cy_expr_new() nogil except NULL:
     cdef cy_expr* ce_p = <cy_expr*> malloc(sizeof(cy_expr))
+    if not ce_p:
+        with gil:
+            raise MemoryError()
     ce_p.expr = NULL
     ce_p.variables = NULL
+    ce_p.byte_op_str = NULL
     return ce_p
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     """Initialise the te_expr and te_variable type fields using the
-    operation object (should be an instance of Operation)."""
+    operation object (should be an instance of Function)."""
     cdef str op_str = str(operation)
     cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)
@@ -50,6 +56,8 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     # Make byte str of operation expression, and store it in
     # cy_expr instance for info / debugging purposes later
     byte_op_str = op_str.encode("UTF-8")
+    ex.byte_op_str = <PyObject*>byte_op_str
+    Py_XINCREF(ex.byte_op_str)
     ex.expression = byte_op_str
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
 
@@ -64,12 +72,14 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
 
     return 0
 
-cdef void cy_expr_free(cy_expr* ex) nogil:
+cdef void cy_expr_free(cy_expr* ex):
     if ex != NULL:
         if ex.expr != NULL:
             te_free(ex.expr)
         if ex.variables != NULL:
             free(ex.variables)
+
+        Py_XDECREF(ex.byte_op_str)
 
         free(ex)
         ex = NULL
@@ -77,3 +87,34 @@ cdef void cy_expr_free(cy_expr* ex) nogil:
 cdef double cy_expr_eval(cy_expr* ex) nogil:
     """Evaluate the cythonised symbolic expression."""
     return te_eval(ex.expr)
+
+def test_expr(op_str, value=None):
+    """Python accessible function to test the parsing of strings.
+
+    Parameters
+    ----------
+    op_str : str
+        String containing operation, e.g., 0.0+1
+
+    Returns
+    -------
+    ex.expr : boolean
+        False on parse fail
+    """
+    cdef int err
+
+    ex = cy_expr_new()
+
+    byte_op_str = op_str.encode("UTF-8")
+
+    ex.expr = te_compile(byte_op_str, ex.variables, 0, &err)
+
+    # test if expression compiled
+    if not ex.expr:
+        return False
+
+    if value:
+        # test if expression evaluates
+        return te_eval(ex.expr) == value
+
+    return True

@@ -1,6 +1,4 @@
-"""
-Simple detuned cavity testing end mirror shaking
-"""
+"""Simple detuned cavity testing end mirror shaking."""
 
 import pytest
 from finesse import Model
@@ -19,7 +17,7 @@ def detuned_model_out():
         s sCAV ITM.p2 ETM.p1 L=1
         m ETM R=1 T=0 phi=1
 
-        pd1 REFL_I ITM.p1.o &fsig.f
+        pd1 REFL_I ITM.p1.o fsig.f
         fsig 1
         sgen sg ETM.mech.z 1 0
 

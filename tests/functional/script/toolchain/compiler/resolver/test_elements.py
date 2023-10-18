@@ -1,57 +1,101 @@
-import logging
 import pytest
 from finesse.script.exceptions import KatScriptError
-from ......util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
+from finesse.warnings import KeywordUsedWarning
+
+
+# Override default command to take two arguments.
+@pytest.fixture
+def fake_command_func():
+    def fake_command(model, a, b):
+        pass
+
+    return fake_command
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
+def spec(
+    spec,
+    set_spec_constructs,
+    fake_element_adapter_factory,
+    fake_element_cls,
+    fake_command_adapter_factory,
+    fake_command_func,
+):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.register_command(fake_command_adapter_factory(fake_command_func))
+    set_spec_constructs(
+        "constants", {"fake_constant": None}, "keywords", {"fake_keyword"}
     )
-    cmd = lambda a, b: None
-    compiler.spec.register_command(
-        "fake_command", {"setter": cmd, "getter": cmd, "singular": True},
-    )
-    compiler.spec.constants = {"fake_constant": None}
-    compiler.spec.keywords = {"fake_keyword"}
 
-    return compiler
+    return spec
 
 
 @pytest.mark.parametrize(
     "script,error",
     (
         pytest.param(
-            "__undefined_element__ myelement 1 a=2",
-            "\nline 1: unknown element '__undefined_element__'\n"
-            "-->1: __undefined_element__ myelement 1 a=2\n"
-            "      ^^^^^^^^^^^^^^^^^^^^^",
+            "__undefined__ myelement 1 a=2",
+            "\nline 1: unknown element '__undefined__'\n"
+            "-->1: __undefined__ myelement 1 a=2\n"
+            "      ^^^^^^^^^^^^^",
             id="element",
         ),
         pytest.param(
-            "__undefined_function__(1, a=2)",
-            "\nline 1: unknown function '__undefined_function__'\n"
-            "-->1: __undefined_function__(1, a=2)\n"
-            "      ^^^^^^^^^^^^^^^^^^^^^^",
+            "fakke_element myelement 1 a=2",
+            "\nline 1: unknown element 'fakke_element'\n"
+            "\nDid you mean 'fake_element'?\n"
+            "-->1: fakke_element myelement 1 a=2\n"
+            "      ^^^^^^^^^^^^^",
+            id="element suggestion",
+        ),
+        pytest.param(
+            "__undefined__(1, a=2)",
+            "\nline 1: unknown function '__undefined__'\n"
+            "-->1: __undefined__(1, a=2)\n"
+            "      ^^^^^^^^^^^^^",
             id="function",
+        ),
+        pytest.param(
+            "fakke_command(1, a=2)",
+            "\nline 1: unknown function 'fakke_command'\n"
+            "\nDid you mean 'fake_command'?\n"
+            "-->1: fakke_command(1, a=2)\n"
+            "      ^^^^^^^^^^^^^",
+            id="function suggestion",
         ),
         pytest.param(
             dedent_multiline(
                 """
                 fake_command(
                     1,
-                    __undefined_function__(1, a=2)
+                    __undefined__(1, a=2)
                 )
                 """
             ),
-            "\nline 3: unknown function '__undefined_function__'\n"
+            "\nline 3: unknown function '__undefined__'\n"
             "   2:     1,\n"
-            "-->3:     __undefined_function__(1, a=2)\n"
-            "          ^^^^^^^^^^^^^^^^^^^^^^\n"
+            "-->3:     __undefined__(1, a=2)\n"
+            "          ^^^^^^^^^^^^^\n"
             "   4: )",
             id="nested function",
+        ),
+        pytest.param(
+            dedent_multiline(
+                """
+                fake_command(
+                    1,
+                    fakke_command(1, a=2)
+                )
+                """
+            ),
+            "\nline 3: unknown function 'fakke_command'\n"
+            "\nDid you mean 'fake_command'?\n"
+            "   2:     1,\n"
+            "-->3:     fakke_command(1, a=2)\n"
+            "          ^^^^^^^^^^^^^\n"
+            "   4: )",
+            id="nested function suggestion",
         ),
     ),
 )
@@ -105,11 +149,10 @@ def test_invalid_name_error(compiler, script, error):
         compiler.compile(script)
 
 
-def test_name_warning(caplog, compiler):
+def test_name_warning(compiler):
     warning_text = (
-        "element name 'fake_keyword' (line 1) is also the name of a keyword, which may "
-        "lead to confusion"
+        r"element name 'fake_keyword' \(line 1\) is also the name of a keyword, which "
+        r"may lead to confusion"
     )
-    with caplog.at_level(logging.WARNING, logger="finesse"):
+    with pytest.warns(KeywordUsedWarning, match=warning_text):
         compiler.compile("fake_element fake_keyword")
-        assert warning_text in caplog.text

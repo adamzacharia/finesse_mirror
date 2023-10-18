@@ -2,8 +2,8 @@ import finesse
 
 finesse.configure(plotting=True)
 import numpy as np
-from finesse.components.matrixfill import ConnectorWorkspace
-from finesse.element import float_parameter
+from finesse.components.workspace import ConnectorWorkspace
+from finesse.parameter import float_parameter
 from finesse.components import Connector, NodeType
 
 
@@ -59,12 +59,12 @@ class MicroResonator(Connector):
                 or self.f.is_changing
                 or self.Q.is_changing
             )
-            ws = MicroResonatorWorkspace(self, sim, refill, refill)
-            ws.signal.add_fill_function(self.fill)
-            ws.Fz_frequencies = sim.signal.mechanical_frequencies[self.mech.F_z]
-            ws.z_frequencies = sim.signal.mechanical_frequencies[self.mech.z]
+            ws = MicroResonatorWorkspace(self, sim)
+            ws.signal.add_fill_function(self.fill, refill)
+            ws.Fz_frequencies = sim.signal.signal_frequencies[self.mech.F_z]
+            ws.z_frequencies = sim.signal.signal_frequencies[self.mech.z]
             return ws
-        
+
         return None
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
@@ -72,7 +72,7 @@ class MicroResonator(Connector):
 
     @property
     def frequencies(self):
-        "Mechanical frequencies this microresonant should model"
+        """Mechanical frequencies this microresonant should model."""
         return (
             self._model.fsig.f.ref,
             self.f.ref + self._model.fsig.f.ref,
@@ -83,14 +83,14 @@ class MicroResonator(Connector):
         wm = 2 * np.pi * ws.values.f
 
         Hz = lambda w: 1 / (
-            self.mass.value * (wm ** 2 - w ** 2 + 1j * w * wm / ws.values.Q)
+            self.mass.value * (wm**2 - w**2 + 1j * w * wm / ws.values.Q)
         )
 
         for fi in ws.Fz_frequencies.frequencies:
             for fo in ws.z_frequencies.frequencies:
                 if fi.f == fo.f:
                     with ws.sim.signal.component_edge_fill3(
-                        ws.owner_id, ws.connections.F_2_Z_idx, fi.index, fo.index
+                        ws.owner_id, ws.signal.connections.F_2_Z_idx, fi.index, fo.index
                     ) as mat:
                         mat[:] = Hz(2 * np.pi * fo.f)
 
@@ -106,16 +106,16 @@ bs bs1 R=0.5 T=0.5
 s s1 bs1.p3 m1.p1
 m m1 R=1 T=0
 
-fsig 1
+fsig(1)
 sgen sg1 l2.amp.i 1 0
 
-# ad z m1.mech.z &fsig
-ad probe_l m1.p1.o &l1.f-&fsig
-ad probe_u m1.p1.o &l1.f+&fsig
-ad pump_l m1.p1.o &l2.f-&fsig
-ad pump_u m1.p1.o &l2.f+&fsig
+# ad z m1.mech.z fsig
+ad probe_l m1.p1.o l1.f-fsig
+ad probe_u m1.p1.o l1.f+fsig
+ad pump_l m1.p1.o l2.f-fsig
+ad pump_u m1.p1.o l2.f+fsig
 
-xaxis fsig.f log 1 1e3 1000
+xaxis(fsig.f, log, 1, 1e3, 1000)
 """
 )
 

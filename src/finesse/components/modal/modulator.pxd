@@ -2,7 +2,7 @@ from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.element cimport BaseCValues
 from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport ModelData
+from finesse.simulations.base cimport ModelSettings
 from finesse.frequency cimport frequency_info_t
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.cymath cimport complex_t
@@ -105,5 +105,4 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         ModulatorSignalConnections mcs
         complex_t[:, ::1] eye  # nhom x nhom diagonal matrix for noise coupling filling
 
-    cdef initialise_knm_workspaces(self)
     cpdef fill_quantum_matrix(self)

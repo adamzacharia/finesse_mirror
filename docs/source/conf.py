@@ -33,7 +33,7 @@ def reformat_authors(names):
 project = "Finesse 3.0"
 authors = ["The Finesse team"]
 authors_str = reformat_authors(authors)
-copyright = u"1999 to {} by {}".format(
+copyright = "1999 to {} by {}".format(
     datetime.datetime.now().year, " {}".format(authors_str)
 )
 # [adf] removed for now
@@ -43,16 +43,18 @@ copyright = u"1999 to {} by {}".format(
 # )
 
 
-# import os, re
-# The full version, including alpha/beta/rc tags.
-# release = re.sub('^v', '', os.popen('git describe --tags').read().strip())
-# The short X.Y version.
-# version = release
+import os, re
 
+# The full version, including alpha/beta/rc tags.
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
+# The short X.Y version.
+version = release
+
+# Or specify manually:
 # The short X.Y version
-version = "3.0a1"
+# version = "3.0a1"
 # The full version, including alpha/beta/rc tags
-release = "3.0a1"
+# release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 
@@ -144,8 +146,8 @@ try:
     html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 except ImportError:
     print(
-        "Error: sphinx_rtd_theme not installed, run pip install sphinx_rtd_theme (or similar) to "
-        "acquire."
+        "Error: sphinx_rtd_theme not installed. Ensure you have installed the "
+        "dependencies required for building the documentation."
     )
     exit(-1)
 
@@ -354,7 +356,7 @@ latex_elements = {
     \end{center}
     \vspace{3cm}
     {\textbf{Note:} This is the documentation for \Finesse 3, which is in a
-    pre-alpha stage of development. You can find the documentaton, executables and code
+    alpha stage of development. You can find the documentaton, executables and code
     for the stable \Finesse 2 at \url{http://www.gwoptics.org/finesse.}
 }
     \vfill
@@ -431,7 +433,14 @@ latex_additional_files = ["images/logo.pdf", "images/ascii_rider_finesse_3.pdf"]
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (master_doc, "Finesse3.tex", "Finesse 3 Documentation", authors, "manual", True,),
+    (
+        master_doc,
+        "Finesse3.tex",
+        "Finesse 3 Documentation",
+        authors,
+        "manual",
+        True,
+    ),
 ]
 
 latex_show_pagerefs = True
@@ -528,6 +537,11 @@ autosummary_generate = True
 # files.
 autosummary_generate_overwrite = False
 
+# -- Options for sphinxcontrib-bibtex extension ------------------------------
+
+bibtex_bibfiles = ["zbiblio/refs.bib"]
+bibtex_default_style = "unsrt"
+
 # -- Options for numpydoc extension ------------------------------------------
 
 try:
@@ -586,11 +600,14 @@ jupyter_execute_data_priority = [
 # -- Options for Finesse Sphinx extension ---------------------------------
 
 # The URL template to use for links to the issue tracker.
-finesse_issue_uri = "https://git.ligo.org/finesse/finesse3/-/issues/%d"
+finesse_issue_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/issues/%d"
 
-# The URL template to use for links to Finesse source code.
+# The URL templates to use for links to Finesse source code.
 # FIXME: figure out the current branch and insert it here instead of 'master', then the
 # built links in the docs will link to the corresponding version's source code.
-finesse_source_uri = (
-    "https://git.ligo.org/finesse/finesse3/-/tree/master/src/finesse/%s"
+# The URL to files within the project root.
+finesse_source_root_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s"
+# The URL to files within the `finesse` Python package.
+finesse_source_package_uri = (
+    "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s"
 )

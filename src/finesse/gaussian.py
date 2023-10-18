@@ -1,19 +1,25 @@
 """Gaussian beam related tools and utilities."""
 
 import logging
-
 import math
 import numpy as np
 
-from finesse.config import config_instance
-from finesse.cymath.gaussbeam import transform_q
-from finesse.cymath.complex import ceq
-from finesse.cymath.homs import HGModeWorkspace
-from finesse.symbols import Symbol, FUNCTIONS
+from .env import warn
+from .config import config_instance
+from .symbols import Symbol, FUNCTIONS
 from .utilities.misc import is_iterable
-
+from .utilities.text import scale_si
+from .exceptions import ConvergenceException
+from .cymath.gaussbeam import transform_q
+from .cymath.complex import ceq
+from .cymath.homs import HGModeWorkspace, HGModes
 
 LOGGER = logging.getLogger(__name__)
+
+__all__ = (
+    "HGMode",
+    "HGModes",
+)
 
 
 def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
@@ -72,6 +78,9 @@ def transform_beam_param(ABCD, q1, nr1=1, nr2=1):
         will be returned (dependent upon whether `q1` contains symbolic or numeric
         beam parameters).
     """
+    if not isinstance(q1, (BeamParam, Symbol, np.ndarray)):
+        raise ValueError("q1 should be of a type BeamParam, Symbol, or np.ndarray")
+
     make_bp = isinstance(q1, BeamParam)
     if make_bp:
         q1_symbolic = q1.symbolic
@@ -143,16 +152,16 @@ def ws_overlap(W, S, Wp, Sp, wavelength=None):
         wavelength = config_instance()["constants"].getfloat("lambda0")
 
     k = 2 * np.pi / wavelength
-    A = 4 / (W ** 2 * Wp ** 2)
-    B = 1 / W ** 2 + 1 / Wp ** 2
+    A = 4 / (W**2 * Wp**2)
+    B = 1 / W**2 + 1 / Wp**2
     C = (k / 2) * (S - Sp)
 
-    return A / (B ** 2 + C ** 2)
+    return A / (B**2 + C**2)
 
 
 def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
-    r"""Computes the WS phase space overlap with the primary beam parameter `qp`
-    over a grid of W, S data.
+    r"""Computes the WS phase space overlap with the primary beam parameter `qp` over a
+    grid of W, S data.
 
     See :func:`.ws_overlap` for a definition of the overlap quantity.
 
@@ -222,9 +231,9 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
         raise TypeError("Expected argument qp to be of type BeamParam.")
 
     if qp.symbolic:
-        LOGGER.warning(
-            "Beam parameter argument 'qp' is symbolic, evaluating this "
-            "with current parameter values for use in ws_overlap_grid."
+        warn(
+            "Beam parameter argument 'qp' is symbolic; evaluating this with current "
+            "parameter values for use in ws_overlap_grid."
         )
         qp = qp.eval()
 
@@ -252,6 +261,273 @@ def ws_overlap_grid(qp, woffset, soffset, wpts=200, spts=200):
     OL = ws_overlap(W, S, Wp, Sp, wavelength)
 
     return W, S, OL
+
+
+def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=False):
+    """Computes the optimal complex beam parameter to describe an optical field,
+    described by a vector of HG modes. This optimisation assumes that the field to be
+    optimised is approximately a HG00 beam shape.
+
+    Parameters
+    ----------
+    e : array_like
+        Array of complex HG mode amplitudes to be optimised
+    q : [complex | :class:`finesse.BeamParam`] or tuple
+        x and y complex beam parameter basis that `e` is in.
+        If a singular value is given qx=qy, else (qx, qy) should
+        be provided.
+    homs : list(tuple(n, m))
+        List of HG mode indices for each element in e
+    max_iterations : int, optional
+        Maximum number of iterations to try before raising a RuntimeError
+    accuracy : float, optional
+        level to suppress HG20 and HG02 modes to
+    return_field : bool, optional
+        When True the optimised array of HG modes is returned
+
+    Returns
+    -------
+    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+        Optimised beam parameters
+    e : ndarray
+        optimised HG mode amplitude array, only when `return_field == True`
+
+    Raises
+    ------
+    ConvergenceException
+        If the maximum number of iterations is reached.
+
+    Notes
+    -----
+    The algorithm is fairly simple: assuming an approximatly HG00
+    beam described by a vector of HG modes has the wrong basis, it
+    will have less HG00 amplitude and more HG20 and HG02 modes. The
+    optimal basis is then finding {qx, qy} which reduces the amount
+    of HG20 and HG02.
+
+    This algorithm is iterative and takes linear steps towards the
+    correct {qx, qy} using the amount of HG20 and HG02 present.
+    The next q to try is given by:
+
+    .. math::
+        \\frac{-4 a Z_r}{i\\sqrt{2}} + q
+
+    Where :math:`a` is the amplitude of the HG20 or HG02 for x
+    and y optimisation in each direction. The above is reached
+    by the coupling coefficient k_00->02 and determining how
+    much amplitude is expected for a given mismatch, then reverting
+    it.
+
+    When using a finite number of modes to describe some mismatched
+    beam some level of information is lost and not retrievable with
+    this method. For large mismatches it may not be possible to optimise
+    back to the true beam parameters.
+
+    For example, consider describing a mismatched beam up to order 6 HG
+    modes. A mismatched beam will scatter the 6th order modes into the 8th
+    which are not included in the description of the beam, therefore the
+    information is lost. When performing this inverse the 8th order mode
+    information cannot be brought back to fix the 6th order mode. The result
+    is that this method may not reduce higher order terms.
+    """
+    from finesse.knm.tools import make_scatter_matrix
+
+    e = np.array(e, dtype=complex).copy()
+    if np.squeeze(e).ndim != 1:
+        raise RuntimeError("Optical field array should be 1-dimensional")
+    # Remove HG00 phase otherwise this algortim fails to converge
+    phase = np.angle(e[0])
+    e *= np.exp(-1j * phase)
+    # Try and extract the q values
+    try:
+        qx, qy = q
+    except (ValueError, TypeError):
+        qx = qy = q
+    # Try and get the HG mode indices
+    try:
+        homs = np.asarray(homs)
+        hg02_idx = np.where(np.bitwise_and.reduce(homs == np.array((0, 2)), 1))[0][0]
+        hg20_idx = np.where(np.bitwise_and.reduce(homs == np.array((2, 0)), 1))[0][0]
+    except IndexError:
+        raise IndexError("Could not find both the HG20 and HG02 modes in homs vector")
+    accuracy *= abs(e[0])  # scale relative to HG00
+    i = 0
+    while abs(e[hg20_idx]) > accuracy or abs(e[hg02_idx]) > accuracy:
+        qx2 = -4 * e[hg20_idx] / abs(e[0]) * qx.zr / (1j * np.sqrt(2)) + qx
+        qy2 = -4 * e[hg02_idx] / abs(e[0]) * qy.zr / (1j * np.sqrt(2)) + qy
+        # Compute the scattering matrix, returning a KnmMatrix object
+        kmat = make_scatter_matrix("bayerhelms", qx, qx2, qy, qy2, 0, 0, select=homs)
+        qx = qx2  # new q
+        qy = qy2  # new q
+        e = kmat.data @ e  # new mode vector
+        i += 1
+        if i > max_iterations:
+            raise ConvergenceException("Reached maximum number of iterations")
+    if return_field:
+        return qx, qy, e * np.exp(1j * phase)
+    else:
+        return qx, qy
+
+
+def optimise_HG00_q_scipy(
+    e,
+    q,
+    homs,
+    accuracy=1e-6,
+    return_fit_result=False,
+    fix_spot_size=False,
+    astigmatic=False,
+):
+    """Computes the optimal complex beam parameter to describe an optical field,
+    described by a vector of HG modes. This optimisation assumes that the field to be
+    optimised is approximately a HG00 beam shape.
+
+    The algorithm maximises the amount of HG00 present in a beam by
+    varying the x and y complex beam parameter.
+
+    Parameters
+    ----------
+    e : array_like
+        Array of complex HG mode amplitudes to be optimised
+    q : [complex | :class:`finesse.BeamParam`] or tuple
+        x and y complex beam parameter basis that `e` is in.
+        If a singular value is given qx=qy, else (qx, qy) should
+        be provided.
+    homs : list(tuple(n, m))
+        List of HG mode indices for each element in e
+    accuracy : float, optional
+        level to suppress HG20 and HG02 modes to
+    return_fit_result : bool, optional
+        When True the optimised result from Scipy minimize
+        is returned.
+    fix_spot_size : bool, optional
+        When True a non-linear optimiser is used and keeps the spot sized fixed
+        to its current value. Useful for when you expect just the curvature of a
+        beam to be changing.
+    astigmatic : bool, optional
+        When True the x and y beam parameters will be optimised separately. If
+        you know they should be equal then set this to False.
+
+    Returns
+    -------
+    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+        Optimised beam parameters
+    res : Scipy fit result
+        optimised HG mode amplitude array, only when
+        `return_fit_result == True`
+    """
+    from finesse.knm.tools import make_scatter_matrix
+    from scipy.optimize import minimize
+    import finesse
+
+    e = np.array(e, dtype=complex).copy()
+    if np.squeeze(e).ndim != 1:
+        raise RuntimeError("Optical field array should be 1-dimensional")
+    # Remove HG00 phase otherwise this algortim fails to converge
+    e *= np.exp(-1j * np.angle(e[0]))
+    # Try and extract the q values
+    try:
+        qx, qy = q
+    except TypeError:
+        qx = qy = q
+
+    def fun(x):
+        if astigmatic:
+            rex, imx, rey, imy = x
+        else:
+            rex, imx = x
+            rey = rex
+            imy = imx
+        # Compute the scattering matrix, returning a KnmMatrix object
+        kmat = make_scatter_matrix(
+            "bayerhelms", qx, rex + 1j * imx, qy, rey + 1j * imy, 0, 0, select=homs
+        )
+        return -abs((kmat.data @ e)[0]) ** 2
+
+    def fun_fix_w(x):
+        if not astigmatic:
+            Rcx = Rcy = np.inf if x[0] == 0 else 1 / x[0]
+        else:
+            Rcx = np.inf if x[0] == 0 else 1 / x[0]
+            Rcy = np.inf if x[1] == 0 else 1 / x[1]
+        # Compute the scattering matrix, returning a KnmMatrix object
+        kmat = make_scatter_matrix(
+            "bayerhelms",
+            qx,
+            finesse.BeamParam(w=qx.w, Rc=Rcx, wavelength=qx.wavelength, nr=qx.nr),
+            qy,
+            finesse.BeamParam(w=qy.w, Rc=Rcy, wavelength=qy.wavelength, nr=qy.nr),
+            0,
+            0,
+            select=homs,
+        )
+        return -abs((kmat.data @ e)[0]) ** 2
+
+    if not fix_spot_size:
+        if astigmatic:
+            res = minimize(
+                fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method="nelder-mead"
+            )
+            qx = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+            )
+            qy = finesse.BeamParam(
+                q=res.x[2] + 1j * res.x[3], wavelength=qy.wavelength, nr=qy.nr
+            )
+        else:
+            res = minimize(
+                fun,
+                ((qx.z + qy.z) / 2, (qx.zr + qy.zr) / 2),
+                tol=accuracy,
+                method="nelder-mead",
+            )
+            qx = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+            )
+            qy = finesse.BeamParam(
+                q=res.x[0] + 1j * res.x[1], wavelength=qy.wavelength, nr=qy.nr
+            )
+    else:
+        if astigmatic:
+            res = minimize(
+                fun_fix_w, (1 / qx.Rc, 1 / qy.Rc), tol=accuracy, method="nelder-mead"
+            )
+            qx = finesse.BeamParam(
+                w=qx.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qx.wavelength,
+                nr=qx.nr,
+            )
+            qy = finesse.BeamParam(
+                w=qy.w,
+                Rc=1 / res.x[1] if res.x[1] != 0 else np.inf,
+                wavelength=qy.wavelength,
+                nr=qy.nr,
+            )
+        else:
+            res = minimize(
+                fun_fix_w,
+                (1 / qx.Rc + 1 / qy.Rc) / 2,
+                tol=accuracy,
+                method="nelder-mead",
+            )
+            qx = finesse.BeamParam(
+                w=qx.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qx.wavelength,
+                nr=qx.nr,
+            )
+            qy = finesse.BeamParam(
+                w=qy.w,
+                Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
+                wavelength=qy.wavelength,
+                nr=qy.nr,
+            )
+
+    if return_fit_result:
+        return qx, qy, res
+    else:
+        return qx, qy
 
 
 class BeamParam:
@@ -330,7 +606,10 @@ class BeamParam:
                 self.__q = args[0]
                 self.__symbolic = True
             else:
-                self.__q = complex(args[0])
+                try:
+                    self.__q = complex(args[0])
+                except TypeError:
+                    self.__q = np.array(args[0], dtype=complex)
 
         elif len(kwargs) == 1:
             if "q" in kwargs:
@@ -338,7 +617,10 @@ class BeamParam:
                     self.__q = kwargs["q"]
                     self.__symbolic = True
                 else:
-                    self.__q = complex(kwargs["q"])
+                    try:
+                        self.__q = complex(kwargs["q"])
+                    except TypeError:
+                        self.__q = np.array(kwargs["q"], dtype=complex)
             else:
                 raise ValueError(err_msg)
 
@@ -370,12 +652,11 @@ class BeamParam:
             raise ValueError(err_msg)
 
     def __repr__(self):
-        return "<%s (w0=%s, w=%s, z=%s) at %s>" % (
-            self.__class__.__name__,
-            self.w0,
-            self.w,
-            self.z,
-            hex(id(self)),
+        return (
+            f"❮{self.__class__.__name__} ("
+            f"w0={scale_si(self.w0, units='m')}, w={scale_si(self.w, units='m')}, "
+            f"z={scale_si(self.z, units='m')}, nr={scale_si(self.nr)}, "
+            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}❯"
         )
 
     @property
@@ -396,7 +677,7 @@ class BeamParam:
 
         return self.q.parameters()
 
-    def eval(self, as_bp=True, subs=None):
+    def eval(self, as_bp=True, subs=None, keep=None):
         """Evaluate the symbolic beam parameter. Parameter substitutions can be
         performed via the substitution dict `subs`.
 
@@ -409,11 +690,15 @@ class BeamParam:
 
         subs : dict, optional; default: None
             Dictionary of parameter substitutions.
+
+        keep : iterable, str
+            A collection of names of variables to keep as variables when
+            evaluating.
         """
         if not self.symbolic:
             q = self.q
         else:
-            q = self.q.eval(subs=subs)
+            q = self.q.eval(subs=subs, keep=keep)
             as_bp &= not isinstance(q, np.ndarray)
 
         if as_bp:
@@ -462,9 +747,6 @@ class BeamParam:
         :getter: Returns the relative distance to the waist.
         :setter: Sets the relative distance to the waist.
         """
-        if self.__symbolic:
-            return self.__q.real()
-
         return self.__q.real
 
     @z.setter
@@ -481,9 +763,6 @@ class BeamParam:
         :getter: Returns the Rayleigh range.
         :setter: Sets the Rayleigh range.
         """
-        if self.__symbolic:
-            return self.__q.imag()
-
         return self.__q.imag
 
     @zr.setter
@@ -560,10 +839,10 @@ class BeamParam:
     @w0.setter
     def w0(self, value):
         if self.__symbolic:
-            self.__q = self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+            self.__q = self.z + 1j * value**2 * (self.__nr * math.pi) / self.__lambda
         else:
             self.__q = complex(
-                self.z + 1j * value ** 2 * (self.__nr * math.pi) / self.__lambda
+                self.z + 1j * value**2 * (self.__nr * math.pi) / self.__lambda
             )
 
     @property
@@ -669,7 +948,7 @@ class BeamParam:
         else:
             w0 = np.array(w0)
 
-        q = z + 1j * math.pi * w0 ** 2 / (wavelength / nr)
+        q = z + 1j * math.pi * w0**2 / (wavelength / nr)
 
         if not return_modified_args:
             return q
@@ -709,10 +988,7 @@ class BeamParam:
             z, wavelength, nr, w0, return_modified_args=True
         )
 
-        if self.symbolic:
-            zr_ = q.imag()
-        else:
-            zr_ = q.imag
+        zr_ = q.imag
 
         return np.abs(q) * np.sqrt(wavelength / (nr * math.pi * zr_))
 
@@ -739,14 +1015,19 @@ class BeamParam:
 
         Returns
         -------
-        The accumulated Gouy phase using the specified properties.
+        The instantaneous Gouy phase (atan2(z/zr)) using the specified properties.
+
+        .. hint::
+
+            Use :func:`.tracing.tools.propagate_beam`  to compute the accumulated
+            Gouy phase over a path
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
 
         if self.symbolic:
             atan2 = FUNCTIONS["arctan2"]
-            z_ = q.real()
-            zr_ = q.imag()
+            z_ = q.real
+            zr_ = q.imag
         else:
             atan2 = np.arctan2
             z_ = q.real
@@ -784,13 +1065,8 @@ class BeamParam:
         Radius of curvature of the beam using the specified properties.
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
-
-        if self.symbolic:
-            z_ = q.real()
-            zr_ = q.imag()
-        else:
-            z_ = q.real
-            zr_ = q.imag
+        z_ = q.real
+        zr_ = q.imag
 
         return z_ * (1 + (zr_ / z_) ** 2)
 
@@ -824,21 +1100,15 @@ class BeamParam:
         Curvature of the beam using the specified properties.
         """
         q = self.__make_q_from_args(z, wavelength, nr, w0)
-
-        if self.symbolic:
-            z_ = q.real()
-            zr_ = q.imag()
-        else:
-            z_ = q.real
-            zr_ = q.imag
+        z_ = q.real
+        zr_ = q.imag
 
         return z_ / (z_ * z_ + zr_ * zr_)
 
     @staticmethod
     def overlap(q1, q2):
-        r"""
-        Computes the projection from one beam parameter to another to give a measure of the
-        overlap between the two beam parameters. The quantity computed is,
+        r"""Computes the projection from one beam parameter to another to give a measure
+        of the overlap between the two beam parameters. The quantity computed is,
 
         .. math::
             \mathcal{O} = \frac{4|\Im{\{q_1\}}\,\Im{\{q_2\}}|}{|q_1^* - q_2|^2}.
@@ -874,14 +1144,8 @@ class BeamParam:
         else:
             q2_q = q2
 
-        if isinstance(q1_q, Symbol):
-            zr1 = q1_q.imag()
-        else:
-            zr1 = q1_q.imag
-        if isinstance(q2_q, Symbol):
-            zr2 = q2_q.imag()
-        else:
-            zr2 = q2_q.imag
+        zr1 = q1_q.imag
+        zr2 = q2_q.imag
 
         return np.abs(4 * zr1 * zr2) / np.abs(q1_q.conjugate() - q2_q) ** 2
 
@@ -961,10 +1225,10 @@ class BeamParam:
 
             plt.show()
         """
+        M = np.asarray(M)
+        if np.any(M >= 1) or np.any(M < 0):
+            raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
         from numpy import vectorize
-
-        assert M < 1 and M >= 0
-        assert q1.imag > 0
 
         vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
 
@@ -995,9 +1259,11 @@ class BeamParam:
 
     def __str__(self):
         return (
-            f"BeamParam: q = {self.q}\n"
-            f"    w0 = {self.w0} m, z = {self.z} m\n"
-            f"     w = {self.w} m, Rc = {self.Rc} m"
+            f"{self.__class__.__name__}("
+            f"w0={scale_si(self.w0, units='m')}, "
+            f"z={scale_si(self.z, units='m')}, "
+            f"w={scale_si(self.w, units='m')}, "
+            f"Rc={scale_si(self.Rc, units='m')})"
         )
 
     def __mul__(self, a):
@@ -1042,7 +1308,7 @@ class BeamParam:
         return self
 
     def __pow__(self, q):
-        return BeamParam(self.wavelength, self.nr, self.q ** q)
+        return BeamParam(self.wavelength, self.nr, self.q**q)
 
     def __neg__(self):
         return BeamParam(self.wavelength, self.nr, -self.q)
@@ -1058,6 +1324,23 @@ class BeamParam:
             return ceq(complex(q), self.eval())
 
         return ceq(complex(q), self.q)
+
+    def transform(self, ABCD, nr1=1, nr2=1):
+        """Applies a Gaussian beam propagator ABCD matrix to this beam parameter and
+        returns the transformed result.
+
+        Parameters
+        ----------
+        ABCD : array_like
+            2x2 ABCD matrix
+        nr1, nr2 : float
+            refractive index on input and output
+
+        Returns
+        -------
+        Transformed :class:`.BeamParam`
+        """
+        return transform_beam_param(ABCD, self, nr1=nr1, nr2=nr2)
 
     @property
     def real(self):

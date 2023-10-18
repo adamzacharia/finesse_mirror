@@ -1,11 +1,9 @@
 import pytest
-import finesse
 
 
 @pytest.fixture
-def kat():
-    kat = finesse.Model()
-    kat.parse(
+def kat(model):
+    model.parse(
         """
         l l1 P=1
         s s1 l1.p1 m1.p1
@@ -14,13 +12,13 @@ def kat():
 
         sgen sig l1.amp.i 1 0
 
-        ad z m1.mech.z &fsig.f
-        ad F_z m1.mech.F_z &fsig.f
+        ad adz m1.mech.z fsig.f
+        ad adF_z m1.mech.F_z fsig.f
 
         fsig(1)
         """
     )
-    return kat
+    return model
 
 
 def test_amplitude(kat):
@@ -30,5 +28,5 @@ def test_amplitude(kat):
     P = kat.l1.P.value
     M = kat.m1_sus.mass.value
     w = 2 * pi * kat.fsig.f.value
-    analytic = -2 * P / c * 1 / (-M * w ** 2)
-    assert abs(sol["z"] - analytic) < 1e-15
+    analytic = -2 * P / c * 1 / (-M * w**2)
+    assert abs(sol["adz"] - analytic) < 1e-15

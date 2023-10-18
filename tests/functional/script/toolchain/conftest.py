@@ -1,24 +1,80 @@
 import pytest
 from finesse.model import Model
+from finesse.parameter import float_parameter
+from finesse.symbols import OPERATORS, FUNCTIONS
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
-from finesse.detectors.general import Detector
 from finesse.analysis.actions import Action
-from finesse.parameter import float_parameter
-from finesse.script.spec import BaseSpec
+from finesse.script.adapter import (
+    ItemAdapter,
+    ElementDumper,
+    ElementFactory,
+    ElementSetter,
+    ElementDocumenter,
+    AnalysisDumper,
+    AnalysisFactory,
+    AnalysisSetter,
+    AnalysisDocumenter,
+    CommandMethodSetter,
+    CommandMethodDocumenter,
+)
+from finesse.script.spec import KatSpec
 
 
 @pytest.fixture
-def spec():
-    """Kat spec with no registered elements, commands, etc.
+def spec(monkeypatch):
+    """Kat spec with no registered directives or language constructs.
 
-    The spec is shared by builder and generator tests.
+    Tests that use this should register what they need each time. This ensures only the
+    constructs being tested are present.
     """
 
-    class EmptyTestSpec(BaseSpec):
-        """Empty specification class, used by tests."""
+    spec = KatSpec()
 
-    return EmptyTestSpec()
+    ## Clear existing spec.
+    # Directives.
+    spec.elements = {}
+    spec.commands = {}
+    spec.analyses = {}
+    # Language constructs.
+    monkeypatch.setattr(spec, "keywords", set())
+    monkeypatch.setattr(spec, "constants", {})
+    monkeypatch.setattr(spec, "unary_operators", {})
+    monkeypatch.setattr(spec, "binary_operators", {})
+    monkeypatch.setattr(spec, "expression_functions", {})
+
+    return spec
+
+
+@pytest.fixture
+def set_spec_constructs(monkeypatch, spec):
+    """Register a language construct in the spec.
+
+    This fixture provides a callable that accepts a sequence containing zero or more
+    construct name, new value subsequences.
+
+    Examples
+    --------
+    Set the available keywords and constants to exactly "lin" and "log", and "c" and
+    "pi", respectively:
+
+    >>> set_spec_constructs("keywords", ("lin", "log"), "constants", ("c", "pi"))
+    """
+
+    constructs = (
+        "keywords",
+        "constants",
+        "unary_operators",
+        "binary_operators",
+        "expression_functions",
+    )
+
+    def _(*args):
+        for construct, newval in zip(args[0::2], args[1::2]):
+            assert construct in constructs
+            monkeypatch.setattr(spec, construct, newval)
+
+    return _
 
 
 @pytest.fixture
@@ -30,18 +86,29 @@ def model():
 
 
 @pytest.fixture
+def fake_adapter():
+    return ItemAdapter
+
+
+@pytest.fixture
+def fake_float_parameter():
+    return float_parameter
+
+
+@pytest.fixture
 def fake_element_cls():
-    @float_parameter("a", "Fake Parameter A")
-    @float_parameter("b", "Fake Parameter B")
+    """A minimal element.
+
+    Test modules may override this to add more arguments.
+    """
+
     class FakeElement(Connector):
-        """A fake 2-port element."""
+        """A fake element that test modules should override."""
 
-        def __init__(self, name, a=None, b=None):
+        def __init__(self, name):
             super().__init__(name)
-            self.a = a
-            self.b = b
 
-            # Add some ports.
+            # Add some ports (required by the parent class).
             self._add_port("p1", NodeType.OPTICAL)
             self.p1._add_node("i", NodeDirection.INPUT)
             self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -54,83 +121,162 @@ def fake_element_cls():
 
 
 @pytest.fixture
-def fake_element_noparam_cls():
-    class FakeNoParamElement(Connector):
-        """A fake element with no model parameters."""
+def fake_command_func():
+    """A minimal command.
 
-        def __init__(self, name, a=None, b=None):
-            super().__init__(name)
-            self.a = a
-            self.b = b
+    Test modules may override this to add more arguments.
+    """
 
-            # Add some ports.
-            self._add_port("p1", NodeType.OPTICAL)
-            self.p1._add_node("i", NodeDirection.INPUT)
-            self.p1._add_node("o", NodeDirection.OUTPUT)
+    def fake_command(model):
+        pass
 
-            self._add_port("p2", NodeType.OPTICAL)
-            self.p2._add_node("i", NodeDirection.INPUT)
-            self.p2._add_node("o", NodeDirection.OUTPUT)
-
-    return FakeNoParamElement
-
-
-@pytest.fixture
-def fake_binop_cls():
-    class FakeBinaryOperation:
-        """A fake binary operation."""
-
-        def __init__(self, operator, lhs, rhs):
-            self.operator = operator
-            self.lhs = lhs
-            self.rhs = rhs
-
-        def eval(self):
-            return eval(f"{self.lhs}{self.operator}{self.rhs}")
-
-    return FakeBinaryOperation
-
-
-@pytest.fixture
-def fake_unop_cls():
-    class FakeUnaryOperation:
-        """A fake unary operation."""
-
-        def __init__(self, operator, argument):
-            self.operator = operator
-            self.argument = argument
-
-        def eval(self):
-            return eval(f"{self.operator}{self.argument}")
-
-    return FakeUnaryOperation
-
-
-@pytest.fixture
-def fake_detector_cls():
-    class FakeDetector(Detector):
-        """A fake detector element."""
-
-        def __init__(self, name, target):
-            super().__init__(name)
-            self.target = target
-
-    return FakeDetector
+    return fake_command
 
 
 @pytest.fixture
 def fake_analysis_cls():
-    class FakeAnalysis(Action):
-        """A fake action."""
+    """A minimal analysis.
 
-        def __init__(self, a=None, b=None):
-            self.a = a
-            self.b = b
+    Test modules may override this to add more arguments.
+    """
+
+    # Needs to inherit Action so the generator matches nested analyses correctly.
+    class FakeAnalysis(Action):
+        def __init__(self):
+            pass
+
+        def _requests(self, *args, **kwargs):
+            pass
 
         def _do(self, state):
-            raise NotImplementedError
-
-        def _requests(self, model, memo, first=True):
-            raise NotImplementedError
+            pass
 
     return FakeAnalysis
+
+
+@pytest.fixture
+def fake_element_adapter_factory(fake_adapter):
+    def _(
+        element_cls,
+        full_name="fake_element",
+        getter_kwargs={},
+        factory_kwargs={},
+        setter_kwargs={},
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        return fake_adapter(
+            full_name,
+            getter=ElementDumper(item_type=element_cls, **getter_kwargs),
+            factory=ElementFactory(item_type=element_cls, **factory_kwargs),
+            setter=ElementSetter(item_type=element_cls, **setter_kwargs),
+            documenter=ElementDocumenter(item_type=element_cls, **documenter_kwargs),
+            **adapter_kwargs,
+        )
+
+    return _
+
+
+@pytest.fixture
+def fake_analysis_adapter_factory(fake_adapter):
+    def _(
+        analysis_cls,
+        full_name="fake_analysis",
+        getter_kwargs={},
+        factory_kwargs={},
+        setter_kwargs={},
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        return fake_adapter(
+            full_name,
+            getter=AnalysisDumper(item_type=analysis_cls, **getter_kwargs),
+            factory=AnalysisFactory(item_type=analysis_cls, **factory_kwargs),
+            setter=AnalysisSetter(item_type=analysis_cls, **setter_kwargs),
+            documenter=AnalysisDocumenter(item_type=analysis_cls, **documenter_kwargs),
+            singular=True,
+            **adapter_kwargs,
+        )
+
+    return _
+
+
+@pytest.fixture
+def fake_command_adapter_factory(fake_adapter):
+    # Assume the passed `command_func` is a function, not method, so we exclude the
+    # first argument `model` by default.
+    def _(
+        command_func,
+        full_name="fake_command",
+        sig_ignore=("model",),
+        setter=None,
+        setter_kwargs={},
+        documenter=None,
+        documenter_kwargs={},
+        **adapter_kwargs,
+    ):
+        if setter is None:
+            setter = CommandMethodSetter(
+                item_type=command_func, sig_ignore=sig_ignore, **setter_kwargs
+            )
+
+        if documenter is None:
+            documenter = CommandMethodDocumenter(
+                item_type=command_func, sig_ignore=sig_ignore, **documenter_kwargs
+            )
+
+        return fake_adapter(
+            full_name,
+            setter=setter,
+            documenter=documenter,
+            **adapter_kwargs,
+        )
+
+    return _
+
+
+@pytest.fixture
+def fake_noop():
+    """A fake operation that should not be called. If called, it triggers an error.
+
+    This is useful for use in tests where the operator is not expected to be called.
+    """
+
+    def noop(*args, **kwargs):
+        raise RuntimeError(
+            "This should not have been called, and indicates a test error. "
+            "Make or use a Finesse operation if the results of this function are to be "
+            "read."
+        )
+
+    return noop
+
+
+@pytest.fixture
+def finesse_binop_add():
+    return OPERATORS["__add__"]
+
+
+@pytest.fixture
+def finesse_binop_sub():
+    return OPERATORS["__sub__"]
+
+
+@pytest.fixture
+def finesse_binop_mul():
+    return OPERATORS["__mul__"]
+
+
+@pytest.fixture
+def finesse_binop_div():
+    return OPERATORS["__truediv__"]
+
+
+@pytest.fixture
+def finesse_binop_pow():
+    return OPERATORS["__pow__"]
+
+
+@pytest.fixture
+def finesse_unop_neg():
+    return FUNCTIONS["neg"]

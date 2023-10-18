@@ -7,23 +7,24 @@ which traces a beam through a specified path of a model. See :ref:`propagating_b
 for details and examples.
 """
 
+import logging
+
 import numpy as np
 
-from finesse.components import Cavity
-from finesse.components.general import InteractionType
-from finesse.gaussian import BeamParam
-from finesse.paths import OpticalPath
-from finesse.tracing.ctracer import TraceTree, get_last_left_branch
-from finesse.solutions import (
+from ..components import Cavity
+from ..components.general import InteractionType
+from ..gaussian import BeamParam
+from ..paths import OpticalPath
+from ..env import warn
+from ..tracing.tree import TraceTree
+from ..solutions import (
     ABCDSolution,
     PropagationSolution,
     AstigmaticPropagationSolution,
 )
-from finesse.utilities import refractive_index
+from ..utilities import refractive_index
 
-import finesse.tracing.cytools as cytools
-
-import logging
+from . import cytools
 
 LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ def compute_abcd(
     path=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
 ):
     """Computes the composite ABCD matrix through a given path.
@@ -59,12 +61,15 @@ def compute_abcd(
     path : :class:`.OpticalPath`, optional
         A pre-generated path to use (produced from a call to :meth:`.Model.path`).
 
-    directon : str, optional; default: "x"
+    directon : str, optional
         Direction of ABCD matrix computation (can be 'x', for tangential plane,
         or 'y', for sagittal plane).
 
-    symbolic : bool, optional; default: False
+    symbolic : bool, optional
         Flag indicating whether to compute a symbolic ABCD matrix.
+
+    simplify : bool, optional
+        Attempt to simplify symbolic equations, can be slow for complex models
 
     Returns
     -------
@@ -79,12 +84,12 @@ def compute_abcd(
     # ... then get the last branch as full ABCD is
     #     computed from multiplying each ABCD upwards
     #     through the full tree (i.e. correct multiplication order)
-    t = get_last_left_branch(t_initial)
+    t = t_initial.get_last_left_branch()
 
     t.node._model._update_symbolic_abcds()
 
     if symbolic:
-        M = cytools.compute_symbolic_abcd(t, direction)
+        M = cytools.compute_symbolic_abcd(t, direction, simplify)
     else:
         M = cytools.compute_numeric_abcd(t, direction)
 
@@ -96,6 +101,7 @@ def compute_abcd(
     # due to co-ordinate system transformation on reflection
     if (
         comp1 is comp2
+        and direction == "x"
         and comp1.is_valid_coupling(fn, tn)
         and comp1.interaction_type(fn, tn) == InteractionType.REFLECTION
     ):
@@ -169,12 +175,10 @@ def acc_gouy(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In acc_gouy:\n"
-            "    Wavelength of input beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            q_in.wavelength,
-            t.node._model.lambda0,
+        warn(
+            f"In acc_gouy:\n"
+            f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
+            f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
         )
     if q_in.symbolic and not symbolic:
         LOGGER.info(
@@ -201,6 +205,7 @@ def propagate_beam(
     q_in=None,
     direction="x",
     symbolic=False,
+    simplify=False,
     solution_name=None,
     **kwargs,
 ):
@@ -213,6 +218,12 @@ def propagate_beam(
 
     By setting the argument `symbolic` to true, this method will return symbolic
     representations of the beam parameters, ABCD matrices and accumulated Gouy phases.
+    Specific symbols can be kept by passing a list of symbol names to `symbolic`
+    instead of a True or False flag. Any symbol names not provided will use their
+    current evaluated value. The `simplify` flag when True will try to apply
+    symbolic simplification to the beam propagation. For long propagations through
+    many components using many symbols, this will be slow and might be faster
+    not using any simplification.
 
     The argument `q_in` can be used to specify an arbitrary input beam parameter
     to be used at the starting node of the propagation. If not given then this
@@ -241,8 +252,15 @@ def propagate_beam(
     direction : str, optional; default: "x"
         Plane of computation (can be 'x', 'y' or `None`).
 
-    symbolic : bool, optional; default: False
-        Flag determining whether to return a symbolic representation.
+    symbolic : bool, tuple(Parameters), optional; default: False
+        If False a numerical ABCD propagation is computed. If True, a symbolic
+        ABCD propagation is calculated instead. A tuple of parameters can also
+        be provided, in this case these parameters will be kept symbolic
+
+    simplify : bool, optional
+        When True, symbolic simplication will be attempted. When using many
+        symbols and large propagation paths this will significantly increase
+        computational time.
 
     Returns
     -------
@@ -256,12 +274,10 @@ def propagate_beam(
 
     q_in = _make_input_q(q_in, t.node, direction, **kwargs)
     if q_in.wavelength != t.node._model.lambda0:
-        LOGGER.warning(
-            "In propagate_beam:\n"
-            "    Wavelength of input beam parameter (%s m) not equal "
-            "to wavelength of model associated with path (%s m).",
-            q_in.wavelength,
-            t.node._model.lambda0,
+        warn(
+            f"In propagate_beam:\n"
+            f"    Wavelength of input beam parameter ({q_in.wavelength} m) not equal "
+            f"to wavelength of model associated with path ({t.node._model.lambda0} m)."
         )
     if q_in.symbolic and not symbolic:
         LOGGER.info(
@@ -272,7 +288,13 @@ def propagate_beam(
         symbolic = True
 
     if symbolic:
-        node_info, comp_info = cytools.propagate_beam_symbolic(t, q_in, direction)
+        if symbolic is True:
+            _symbolic = None  # use all symbols
+        else:
+            _symbolic = symbolic
+        node_info, comp_info = cytools.propagate_beam_symbolic(
+            t, q_in, direction, simplify, _symbolic
+        )
     else:
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
 
@@ -501,7 +523,9 @@ def _make_input_q(q_in, node, direction, **kwargs):
 
         if not isinstance(q_in, BeamParam):
             q_in = BeamParam(
-                q=q_in, wavelength=model.lambda0, nr=refractive_index(node),
+                q=q_in,
+                wavelength=model.lambda0,
+                nr=refractive_index(node),
             )
 
     return q_in

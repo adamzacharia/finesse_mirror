@@ -216,16 +216,16 @@ Commands
       - | :class:`~.Lock`
 
     * - | ``mask``
-      - | Replaced by ``mask`` property of the relevent detector.
+      - | Replaced by ``mask`` property of the relevant detector.
       - | :attr:`MaskedDetector.mask<finesse.detectors.general.MaskedDetector.mask>`
 
     * - | ``maxtem``
       - | :kat:command:`modes`
-      - | :meth:`Model.select_modes<finesse.model.Model.select_modes>`
+      - | :meth:`Model.modes<finesse.model.Model.modes>`
 
     * - | ``pdtype``
-      - | :kat:element:`splitpd`
-      - | :class:`~.SplitPD`
+      - | Use `pdtype` keyword argument for detectors
+      - | Use `pdtype` keyword argument for detectors
 
     * - | ``phase``
       - | Not implemented.
@@ -234,7 +234,7 @@ Commands
 
     * - | ``retrace``
       - | Not implemented.
-      - | :attr:`Model.retrace<finesse.model.Model.retrace>`
+      - | :attr:`Model.sim_trace_config<finesse.model.Model.sim_trace_config>`
 
     * - | ``startnode``
       - | Replaced by `priority` argument to :kat:element:`gauss` / :kat:element:`cav`.

@@ -82,9 +82,11 @@ versions are described in the :ref:`History <history>` section.
   developer of the BrumSoftTest validation tool, which was developed for |Finesse| validation.
 * **Mischa Sallé**, Nikhef
 * **Jan Just Keijser**, Nikhef
-* **Alexei Ciobanu**, ...
+* **Duncan Macleod**, Cardiff University: Conda packaging, Windows fixes
+* **Alexei Ciobanu**, University of Adelaide: faster map integration code
 * **Lee McCuller**, ...
-* ...
+* **Huy Tuong Cao**, University of Adelaide: testing of thermal effects and FEA comparisons
+* **Paul Hapke**, Albert-Einstein-Institute Hannover
 
 Contributions to testing, documenting and training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

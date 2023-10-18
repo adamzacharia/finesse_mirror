@@ -2,7 +2,7 @@
 zero scattering into HOMs due to the utility this type of tracing provides."""
 
 import pytest
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 
 
 def test_reflection_from_surface_mismatch(model):
@@ -22,7 +22,7 @@ def test_reflection_from_surface_mismatch(model):
     )
 
     model.sim_trace_config["symmetric"] = False
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     # Mismatches (in both planes) on reflection from a mirror
     # should be zero when using asymmetric tracing
@@ -58,7 +58,7 @@ def test_flat_michelson_output_power(model):
     )
 
     model.sim_trace_config["symmetric"] = False
-    out = noxaxis(model)
+    out = model.run(Noxaxis())
 
     # BS tuned to light fringe so fields in phase at output
     # should give P = laser power as mirrors fully reflective

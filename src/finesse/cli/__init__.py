@@ -1,5 +1,5 @@
 from .model import run, info
-from .docs import syntax
+from .docs import syntax, help
 from .config import config
 from .script import convert
 from .util import (
@@ -11,6 +11,7 @@ from .util import (
     verbose_option,
     quiet_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     KatState,
 )
@@ -19,6 +20,7 @@ __all__ = (
     "run",
     "info",
     "syntax",
+    "help",
     "config",
     "convert",
     "print_banner",
@@ -29,6 +31,7 @@ __all__ = (
     "verbose_option",
     "quiet_option",
     "debug_option",
+    "log_display_level_option",
     "log_exclude_option",
     "KatState",
 )

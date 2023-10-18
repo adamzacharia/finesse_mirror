@@ -1,7 +1,7 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
-from finesse.simulations.base cimport ModelData, NodeBeamParam
+from finesse.simulations.base cimport ModelSettings, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 from finesse.element cimport BaseCValues

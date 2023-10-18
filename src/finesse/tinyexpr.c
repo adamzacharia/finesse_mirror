@@ -34,6 +34,7 @@
  *  - "arccos" lookup added, corresponding exactly to acos
  *  - "arcsin" lookup added, corresponding exactly to asin
  *  - "arctan2" lookup added, corresponding exactly to atan2
+ *  - 'C' numeric locale temporarily set prior to using `strtod`
  *
  */
 
@@ -174,12 +175,18 @@ static double npr(double n, double r) {return ncr(n, r) * fac(r);}
 static double degrees(double x) { return RAD2DEG * x; }
 static double radians(double x) { return DEG2RAD * x; }
 
+#ifdef _MSC_VER
+#pragma function (ceil)
+#pragma function (floor)
+#endif
+
 static const te_variable functions[] = {
     /* must be in alphabetical order */
     {"abs", fabs,         TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"acos", acos,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arccos", acos,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arcsin", asin,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
+    {"arctan", atan,      TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"arctan2", atan2,    TE_FUNCTION2 | TE_FLAG_PURE, 0},
     {"asin", asin,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"atan", atan,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
@@ -269,6 +276,7 @@ void next_token(state *s) {
 
         /* Try reading a number. */
         if ((s->next[0] >= '0' && s->next[0] <= '9') || s->next[0] == '.') {
+            // make call to strtod (locale dependent)
             s->value = strtod(s->next, (char**)&s->next);
             s->type = TOK_NUMBER;
         } else {
@@ -624,6 +632,7 @@ te_expr *te_compile(const char *expression, const te_variable *variables, int va
     s.lookup = variables;
     s.lookup_len = var_count;
 
+    // make all calls to `strtod` using new locale
     next_token(&s);
     te_expr *root = list(&s);
 

@@ -7,9 +7,8 @@ from .misc import find
 
 @enum.unique
 class SI(enum.Enum):
-    """Enum defining common SI unit constant names. Look-up
-    the corresponding values with the `finesse.utilities.SI_MAP`
-    dictionary.
+    """Enum defining common SI unit constant names. Look-up the corresponding values
+    with the `finesse.utilities.SI_MAP` dictionary.
 
     Examples
     --------
@@ -91,6 +90,9 @@ def get_SI_value(name):
     value : float
         Value corresponding to the SI name.
     """
+    if name is None:
+        return 1
+
     keys = list(SI_LABEL.keys())
     values = list(SI_LABEL.values())
 

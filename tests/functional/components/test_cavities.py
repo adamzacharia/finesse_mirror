@@ -8,7 +8,8 @@ from finesse.components import Cavity, Mirror, Beamsplitter
 
 @pytest.fixture(scope="module")
 def equivalent_cavities():
-    """Fixture to provide different types of cavity (2-, 3-, 4-mirror) that are equivalent."""
+    """Fixture to provide different types of cavity (2-, 3-, 4-mirror) that are
+    equivalent."""
     T1 = 500e-6
     T2 = 30e-6
     # Equivalent of T2 through 2 mirrors.
@@ -20,7 +21,7 @@ def equivalent_cavities():
     m11 = Mirror("m11", T=T1, L=0, Rc=12)
     m12 = Mirror("m12", T=T2, L=0)
     model_linear = Model()
-    model_linear.connect(m11.p1, m12.p1, L=9)
+    model_linear.connect(m11.p1, m12.p1, L=9, nr=2)
 
     # 10 m triple cavity model.
     # Needs to use beam splitters because the incoming and outgoing beams are separate.
@@ -28,9 +29,9 @@ def equivalent_cavities():
     m22 = Beamsplitter("m22", T=T2T, L=0)
     m23 = Beamsplitter("m23", T=T2T, L=0)
     model_triple = Model()
-    model_triple.connect(m21.p1, m22.p2, L=6)
-    model_triple.connect(m22.p1, m23.p2, L=6)
-    model_triple.connect(m23.p1, m21.p2, L=6)
+    model_triple.connect(m21.p1, m22.p2, L=6, nr=2)
+    model_triple.connect(m22.p1, m23.p2, L=6, nr=2)
+    model_triple.connect(m23.p1, m21.p2, L=6, nr=2)
 
     # 10 m quadruple cavity model.
     # Needs to use beam splitters because the incoming and outgoing beams are separate.
@@ -39,10 +40,10 @@ def equivalent_cavities():
     m33 = Beamsplitter("m33", T=T2Q, L=0)
     m34 = Beamsplitter("m34", T=T2Q, L=0)
     model_quad = Model()
-    model_quad.connect(m31.p1, m32.p2, L=4.5)
-    model_quad.connect(m32.p1, m33.p2, L=4.5)
-    model_quad.connect(m33.p1, m34.p2, L=4.5)
-    model_quad.connect(m34.p1, m31.p2, L=4.5)
+    model_quad.connect(m31.p1, m32.p2, L=4.5, nr=2)
+    model_quad.connect(m32.p1, m33.p2, L=4.5, nr=2)
+    model_quad.connect(m33.p1, m34.p2, L=4.5, nr=2)
+    model_quad.connect(m34.p1, m31.p2, L=4.5, nr=2)
 
     # Cavity models.
     cav_linear = Cavity("cav_linear", m11.p1.o)
@@ -62,25 +63,36 @@ def equivalent_cavities():
     )
 
 
-def test_equivalent_cavities_round_trip_length(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same round trip \
-    length."""
+def test_absolute_cavities_round_trip_length(equivalent_cavities):
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
     assert (
-        cav_linear.round_trip_length
-        == cav_triple.round_trip_length
-        == cav_quad.round_trip_length
+        float(cav_linear.round_trip_optical_length)
+        == float(cav_triple.round_trip_optical_length)
+        == float(cav_quad.round_trip_optical_length)
+        == 36
+    )
+
+
+def test_equivalent_cavities_round_trip_length(equivalent_cavities):
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same round
+    trip length."""
+    (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
+    assert (
+        cav_linear.round_trip_optical_length
+        == cav_triple.round_trip_optical_length
+        == cav_quad.round_trip_optical_length
         != 0
     )
 
 
 def test_equivalent_cavities_abcd(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same ABCD matrices.
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same ABCD
+    matrices.
 
-    Because only one mirror in each cavity has a radius of curvature, and the round-trip lengths
-    are the same, the cavities should have the same ABCD matrices as long as the same surfaces
-    are connected (for the Rc sign convention). However, because the triple cavity has an odd
-    number of reflections, the x-plane ABCD matrix is flipped.
+    Because only one mirror in each cavity has a radius of curvature, and the round-trip
+    lengths are the same, the cavities should have the same ABCD matrices as long as the
+    same surfaces are connected (for the Rc sign convention). However, because the
+    triple cavity has an odd number of reflections, the x-plane ABCD matrix is flipped.
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
     assert np.all(cav_linear.ABCDx == cav_quad.ABCDx)
@@ -90,11 +102,11 @@ def test_equivalent_cavities_abcd(equivalent_cavities):
 
 
 def test_equivalent_cavities_gouy(equivalent_cavities):
-    """Test that 2- and 4-mirror cavities with equivalent properties have same gouy phase, but \
-    that the 3-mirror equivalent does not.
+    """Test that 2- and 4-mirror cavities with equivalent properties have same gouy
+    phase, but that the 3-mirror equivalent does not.
 
-    The triple cavity has an odd number of reflections, so the gouy phase in the x-direction is
-    different.
+    The triple cavity has an odd number of reflections, so the gouy phase in the
+    x-direction is different.
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
@@ -108,8 +120,8 @@ def test_equivalent_cavities_gouy(equivalent_cavities):
 
 
 def test_equivalent_cavities_power_and_loss(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same power and \
-    loss."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same power
+    and loss."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert cav_linear.loss != 0
@@ -120,7 +132,8 @@ def test_equivalent_cavities_power_and_loss(equivalent_cavities):
 
 
 def test_equivalent_cavities_finesse(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same finesse."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same
+    finesse."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert cav_linear.finesse != 0
@@ -131,7 +144,8 @@ def test_equivalent_cavities_finesse(equivalent_cavities):
 
 
 def test_equivalent_cavities_fsr(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same FSR."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same
+    FSR."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert cav_linear.FSR != 0
@@ -142,7 +156,8 @@ def test_equivalent_cavities_fsr(equivalent_cavities):
 
 
 def test_equivalent_cavities_fwhm(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same FWHM."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same
+    FWHM."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert cav_linear.FWHM != 0
@@ -153,7 +168,8 @@ def test_equivalent_cavities_fwhm(equivalent_cavities):
 
 
 def test_equivalent_cavities_pole(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same pole."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same
+    pole."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert cav_linear.pole != 0
@@ -164,11 +180,11 @@ def test_equivalent_cavities_pole(equivalent_cavities):
 
 
 def test_equivalent_cavities_mode_separation(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same mode \
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same mode
     separation.
 
-    The triple cavity has an odd number of reflections, so the mode separation in the x-direction is
-    different.
+    The triple cavity has an odd number of reflections, so the mode separation in the
+    x-direction is different.
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
@@ -203,10 +219,11 @@ def test_equivalent_cavities_q(equivalent_cavities):
 
 
 def test_equivalent_cavities_resolution(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same resolution.
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same
+    resolution.
 
-    The triple cavity has an odd number of reflections, so the resolution in the x-direction is
-    different.
+    The triple cavity has an odd number of reflections, so the resolution in the
+    x-direction is different.
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
@@ -224,10 +241,11 @@ def test_equivalent_cavities_resolution(equivalent_cavities):
 
 
 def test_equivalent_cavities_g(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same g (stability).
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties have same g
+    (stability).
 
-    The triple cavity has an odd number of reflections, so the resolution in the x-direction is
-    different.
+    The triple cavity has an odd number of reflections, so the resolution in the
+    x-direction is different.
     """
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
@@ -245,7 +263,8 @@ def test_equivalent_cavities_g(equivalent_cavities):
 
 
 def test_equivalent_cavities_stable(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties are equally stable."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties are equally
+    stable."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert all((cav_linear.is_stable_x, cav_triple.is_stable_x, cav_quad.is_stable_x))
@@ -253,8 +272,8 @@ def test_equivalent_cavities_stable(equivalent_cavities):
 
 
 def test_equivalent_cavities_critical(equivalent_cavities):
-    """Test that 2-, 3- and 4-mirror cavities with equivalent properties are equally (not) \
-    critical."""
+    """Test that 2-, 3- and 4-mirror cavities with equivalent properties are equally
+    (not) critical."""
     (_, cav_linear), (_, cav_triple), (_, cav_quad) = equivalent_cavities
 
     assert not any(

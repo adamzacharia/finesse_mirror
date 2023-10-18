@@ -1,7 +1,5 @@
-"""
-Top-level objects which specific optical, and otherwise, components
-should inherit from.
-"""
+"""Top-level objects which specific optical, and otherwise, components should inherit
+from."""
 
 from copy import copy
 from collections import OrderedDict
@@ -12,22 +10,129 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
-from finesse.components.modal.variable import VariableWorkspace
 from finesse.exceptions import ComponentNotConnected
-from finesse.parameter import float_parameter
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
+from finesse.utilities.misc import DeprecationHelper
 
-from collections import namedtuple
-
-DOFDefinition = namedtuple("DOFDefinition", ("DC", "AC", "DC_2_AC_scaling"))
 
 LOGGER = logging.getLogger(__name__)
 
 
+class Variable(ModelElement):
+    """The variable element acts slightly different to other elements. When added to a
+    model it creates a new :class:`finesse.parameter.Parameter` in the model it has been
+    added to. This does the same as calling
+    :function:`finesse.model.Model.add_parameter`. This new parameter can be used like a
+    variable for making symbolic links to or for storing some useful number about the
+    model.
+
+    See :function:`finesse.model.Model.add_parameter` for more details.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        value,
+        description: str = None,
+        units: str = "",
+        is_geometric: bool = False,
+        changeable_during_simulation: bool = True,
+    ):
+        super().__init__(name)
+        self.value = value
+        self.description = description
+        self.units = units
+        self.is_geometric = is_geometric
+        self.changeable_during_simulation = changeable_during_simulation
+
+
+class LocalDegreeOfFreedom:
+    """A local degree of freedom definition that combines a DC parameter and AC nodes at
+    some element. For example, this can pair a mirror tuning and it the AC mechanical
+    nodes into one "Degree of Freedom" that can be referenced to scan, drive, or
+    readout. Some DOFs do not have a DC equivalent so the DC part may be `None`. A DOF
+    can have a different input (drive) and output (readout) signal node. This is used in
+    more advanced cases such as suspension systems, where you drive some motion through
+    a force/torque actuation on some part of the suspension but the readout is in
+    displacement/rotation of the final optic.
+
+    Parameters
+    ----------
+    name : str
+        Name should be the full-name of the definition for a particular
+        element, e.g. `m1.dofs.z` if this is wrong, then unparsing will not work
+        correctly
+    DC : Parameter, optional
+        The DC equivlent of the AC signal node of an element, setting to `None` means
+        no DC actuation happens.
+    AC_IN : SignalNode
+        The node that is driven for this degree of freedom, cannot be None.
+    DC_2_AC_scaling : float, optional
+        Scaling factor relating the DC and AC parameter and nodes. For example, the
+        scaling between phi (degrees) and `mirror.mech.z` (meters).
+    AC_OUT : SignalNode, optional
+        The node that is read out to describe this degree of freedom, if `None` there is
+        nothing to readout here.
+    """
+
+    def __init__(self, name, DC=None, AC_IN=None, DC_2_AC_scaling=None, AC_OUT=None):
+        self.name = name
+        self.DC = DC
+        self.AC_IN = AC_IN
+        self.DC_2_AC_scaling = DC_2_AC_scaling
+        if AC_OUT is None:
+            self.AC_OUT = AC_IN
+        else:
+            self.AC_OUT = AC_OUT
+
+        # if self.AC_IN.type != self.AC_OUT.type:
+        #     raise FinesseException(
+        #         f"Nodes {self.AC_IN} and {self.AC_OUT} must be of the same type: {self.AC_IN.type}!={self.AC_OUT.type}"
+        #     )
+
+    @property
+    def AC_IN_type(self):
+        if self.AC_IN:
+            return self.AC_IN.type
+        else:
+            return None
+
+    @property
+    def AC_OUT_type(self):
+        if self.AC_OUT:
+            return self.AC_OUT.type
+        else:
+            return None
+
+    def __repr__(self):
+        return f"❮'{self.name}' @ {hex(id(self))} ({self.__class__.__name__}) DC={self.DC} AC_IN={self.AC_IN} AC_OUT={self.AC_OUT}❯"
+
+
+DOFDefinition = DeprecationHelper(
+    "DOFDefinition",
+    "finesse.components.general.LocalDegreeOfFreedom",
+    LocalDegreeOfFreedom,
+    "3.b0",
+)
+
+
+def unique_element():
+    """Flags that this element type is unique in a model.
+
+    In other words, only one of these element types can be in a single model.
+    """
+
+    def func(cls):
+        cls._unique_element = True
+        return cls
+
+    return func
+
+
 def borrows_nodes():
-    """Flags that a ModelElement will be making references to nodes
-    owner by other elements, or borrows a reference."""
+    """Flags that a ModelElement will be making references to nodes owner by other
+    elements, or borrows a reference."""
 
     def func(cls):
         cls._borrows_nodes = True
@@ -38,9 +143,7 @@ def borrows_nodes():
 
 @enum.unique
 class CouplingType(enum.Enum):
-    """An enum describing the type of coupling
-    between two nodes.
-    """
+    """An enum describing the type of coupling between two nodes."""
 
     OPTICAL_TO_OPTICAL = 0
     OPTICAL_TO_ELECTRICAL = 1
@@ -61,8 +164,7 @@ class NoiseType(enum.Enum):
 
 
 def determine_coupling_type(from_node, to_node):
-    """Retrieves the type of coupling (see :class:`.CouplingType`)
-    between two nodes.
+    """Retrieves the type of coupling (see :class:`.CouplingType`) between two nodes.
 
     Parameters
     ----------
@@ -105,27 +207,23 @@ def determine_coupling_type(from_node, to_node):
 
 @enum.unique
 class InteractionType(enum.Enum):
-    """An enum describing the type of interaction
-    between two nodes.
-    """
+    """An enum describing the type of interaction between two nodes."""
 
     REFLECTION = 0
     TRANSMISSION = 1
 
 
 class FrequencyGenerator:
-    """
-    The base class for components which generate optical frequencies.
+    """The base class for components which generate optical frequencies.
 
-    A component inheriting from this class will allow the model to query
-    the component to ask what frequencies it wants to use. Frequency generation
-    comes in the form of either a laser or something that modulates.
+    A component inheriting from this class will allow the model to query the component
+    to ask what frequencies it wants to use. Frequency generation comes in the form of
+    either a laser or something that modulates.
     """
 
     def _couples_frequency(self, ws, connection, frequency_in, frequency_out):
-        """
-        This method returns whether this element is coupling frequencies for
-        a particular connection.
+        """This method returns whether this element is coupling frequencies for a
+        particular connection.
 
         For example, a modulator would modulator frequencies when a field
         passes through it. Or a suspended mirror would couple the upper and
@@ -156,10 +254,8 @@ class FrequencyGenerator:
         return []
 
     def _on_response(self, freqWeakRef):
-        """
-        Callback function that model calls to say whether requested
-        frequency was granted or not. If so a weak reference to the
-        frequency object is returned.
+        """Callback function that model calls to say whether requested frequency was
+        granted or not. If so a weak reference to the frequency object is returned.
 
         Parameters
         ----------
@@ -179,18 +275,20 @@ class FrequencyGenerator:
 
 
 class NoiseGenerator:
-    """
-    The base class for components which generate some kind of noise.
+    """The base class for components which generate some kind of noise.
 
-    A component inheriting from this class will allow the model to query
-    the component to ask what noise it generates.
+    A component inheriting from this class will allow the model to query the component
+    to ask what noise it generates.
     """
 
     def __init__(self):
         self.__noises = {}
 
     def _register_noise_output(
-        self, name, node, noise_type,
+        self,
+        name,
+        node,
+        noise_type,
     ):
         if noise_type not in self.__noises.keys():
             self.__noises[noise_type] = []
@@ -198,10 +296,8 @@ class NoiseGenerator:
         self.__noises[noise_type].append((name, node))
 
     def _couples_noise(self, ws, node, noise_type, frequency_in, frequency_out):
-        """
-        This method returns whether the noise sidebands this element
-        produces are covariant for the specified frequencies at this
-        node.
+        """This method returns whether the noise sidebands this element produces are
+        covariant for the specified frequencies at this node.
 
         Parameters
         ----------
@@ -257,8 +353,17 @@ class Connector(ModelElement):
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
 
-    def __nodes_of(self, node_type):
-        return tuple([node for node in self.nodes.values() if node.type == node_type])
+    def __nodes_of(self, *node_types):
+        return tuple([node for node in self.nodes.values() if node.type in node_types])
+
+    @property
+    def borrows_nodes(self):
+        """Whether this element borrows node references from another.
+
+        When this is True the element may not create all of its own nodes and just link
+        into one that already exists and is owned by another element.
+        """
+        return self._borrows_nodes
 
     @property
     def optical_nodes(self):
@@ -269,25 +374,16 @@ class Connector(ModelElement):
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def mechanical_nodes(self):
-        """The mechanical nodes stored by the connector.
+    def signal_nodes(self):
+        """The signal nodes stored by the connector.
 
-        :getter: Returns a list of the stored mechanical nodes (read-only).
+        :getter: Returns a list of the stored signal nodes (read-only).
         """
-        return self.__nodes_of(NodeType.MECHANICAL)
-
-    @property
-    def electrical_nodes(self):
-        """The electrical nodes stored by the connector.
-
-        :getter: Returns a list of the stored electric nodes (read-only).
-        """
-        return self.__nodes_of(NodeType.ELECTRICAL)
+        return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
     def ports(self):
-        """
-        Retrieves the ports available at the object.
+        """Retrieves the ports available at the object.
 
         Returns
         -------
@@ -297,8 +393,8 @@ class Connector(ModelElement):
         return tuple(self.__ports.values())
 
     def _add_port(self, name, type):
-        """
-        Creates either an electrical, mechanical, or optical port for this component.
+        """Creates either an electrical, mechanical, or optical port for this component.
+
         Each port can then have multiple different nodes associated with - each node
         being an equation to solve for in the linear system.
 
@@ -307,6 +403,17 @@ class Connector(ModelElement):
 
         The port is added to the component object directly to be referenced at a later
         time when the users is connecting components or definining couplings in a component.
+
+        Parameters
+        ----------
+        name : str
+            Name of the port
+        type : NodeType
+            Type of nodes this port holds
+
+        Returns
+        -------
+        Port object added
         """
         check_name(name)
 
@@ -325,6 +432,7 @@ class Connector(ModelElement):
         assert not hasattr(self, name)
         setattr(self, name, p)
         # self._freeze()
+        return p
 
     @property
     def _enabled_checks(self):
@@ -335,7 +443,9 @@ class Connector(ModelElement):
         return copy(self.__connections)
 
     @property
-    def all_optical_connections(self):
+    def all_internal_optical_connections(self):
+        """A dictionary of all the optical connections this element is making between
+        its nodes."""
         return {
             k: (self.nodes[v[0]], self.nodes[v[1]])
             for k, v in self.__connections.items()
@@ -345,9 +455,18 @@ class Connector(ModelElement):
             )
         }
 
+    @property
+    def all_internal_connections(self):
+        """A dictionary of all the connections this element is making between its
+        nodes."""
+        return {
+            k: (self.nodes[v[0]], self.nodes[v[1]])
+            for k, v in self.__connections.items()
+        }
+
     def coupling_type(self, from_node, to_node):
-        """Obtains the type of coupling (see :class:`.CouplingType`)
-        between the two specified nodes at this component.
+        """Obtains the type of coupling (see :class:`.CouplingType`) between the two
+        specified nodes at this component.
 
         Parameters
         ----------
@@ -368,8 +487,8 @@ class Connector(ModelElement):
             return None
 
     def interaction_type(self, from_node, to_node):
-        """Obtains the type of interaction (see :class:`.InteractionType`)
-        between the two specified nodes at this component.
+        """Obtains the type of interaction (see :class:`.InteractionType`) between the
+        two specified nodes at this component.
 
         Parameters
         ----------
@@ -391,29 +510,27 @@ class Connector(ModelElement):
 
     @property
     def nodes(self):
-        """
-        All the nodes of all the ports at this component. Order is likely to
-        be the order in which the ports and nodes were created, but this is not
-        guaranteed.
+        """All the nodes of all the ports at this component. Order is likely to be the
+        order in which the ports and nodes were created, but this is not guaranteed.
 
         Returns
         -------
         nodes : tuple(:class:`.Node`)
+            Copy of nodes dictionary
         """
-        return self.__nodes
+        return copy(self.__nodes)
 
     def _register_node_coupling(
         self,
-        connection_id: int,
+        connection_id: str,
         from_node,
         to_node,
         interaction_type=None,
         forced_name=None,
         enabled_check=None,
     ):
-        """
-        Registers that this element will connect the output of
-        one of its nodes to the input of another.
+        """Registers that this element will connect the output of one of its nodes to
+        the input of another.
 
         Each element is responsible for requesting connections
         to be made within a Model. In practice this means the
@@ -435,7 +552,7 @@ class Connector(ModelElement):
             The type of interaction between the nodes if applicable.
 
         forced_name : str, optional
-            Can force the name of a connection. Used by spaces/wires/joints for
+            Can force the name of a connection. Used by spaces/wires for
             using the correct name as it doesn't own the node
 
         enabled_check : function, optional
@@ -502,8 +619,8 @@ class Connector(ModelElement):
         return (from_node.full_name, to_node.full_name) in self.__connections.values()
 
     def check_coupling(self, from_node, to_node):
-        """Checks that a coupling exists between `from_node` -> `to_node` and raises
-        a ``ValueError`` if not."""
+        """Checks that a coupling exists between `from_node` -> `to_node` and raises a
+        ``ValueError`` if not."""
         fname, tname = from_node.full_name, to_node.full_name
         if (fname, tname) not in self.__connections.values():
             raise ValueError(f"No coupling exists between {fname} -> {tname}")
@@ -526,8 +643,8 @@ class Connector(ModelElement):
         pass
 
     def register_abcd_matrix(self, M_sym, *couplings):
-        """Register an ABCD matrix of the given symbolic form for a
-        sequence of coupling(s).
+        """Register an ABCD matrix of the given symbolic form for a sequence of
+        coupling(s).
 
         Specifying several couplings for one `M_sym` means that all these
         node couplings will point to the same reference ABCDs --- i.e. the
@@ -594,7 +711,7 @@ class Connector(ModelElement):
                         f"plane '{d}'!"
                     )
 
-                LOGGER.info(
+                LOGGER.debug(
                     "For node coupling %s -> %s, in plane %s, registered "
                     "ABCD matrix:\n Symbolic: %s, Current Numeric: %s",
                     from_node.full_name,
@@ -686,32 +803,17 @@ class Connector(ModelElement):
             # M_num always corresponds to current parameter state
             M_num[:] = np.array(M_sym, dtype=np.float64)
 
-        return _conn_abcd_return(M_sym, M_num, symbolic, copy, retboth)
+        if copy:
+            Ms = M_sym.copy()
+            Mn = M_num.copy()
+        else:
+            Ms = M_sym
+            Mn = M_num
 
+        if retboth:
+            return Ms, Mn
 
-def _conn_abcd_return(M_sym, M_num, symbolic: bool, copy: bool, retboth: bool):
-    """Helper function for handling symbolic and numeric ABCD matrices in functions."""
-    if copy:
-        Ms = M_sym.copy()
-        Mn = M_num.copy()
-    else:
-        Ms = M_sym
-        Mn = M_num
+        if symbolic:
+            return Ms
 
-    if retboth:
-        return Ms, Mn
-
-    if symbolic:
-        return Ms
-
-    return Mn
-
-
-@float_parameter("value", "Value", is_default=True)
-class Variable(ModelElement):
-    def __init__(self, name, value):
-        super().__init__(name)
-        self.value = value
-
-    def _get_workspace(self, sim):
-        return VariableWorkspace(self)
+        return Mn

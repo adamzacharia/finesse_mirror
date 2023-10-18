@@ -33,12 +33,10 @@ cdef class IsolatorConnections:
 
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, bint refill):
+    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             IsolatorConnections(sim.carrier),
             IsolatorConnections(sim.signal),
             IsolatorValues()

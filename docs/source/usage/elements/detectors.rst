@@ -49,5 +49,3 @@ Detectors
 .. kat:element:: quantum_shot_noise_detector_demod_1
 
 .. kat:element:: quantum_shot_noise_detector_demod_2
-
-.. kat:element:: splitpd

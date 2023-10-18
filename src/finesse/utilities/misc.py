@@ -1,14 +1,36 @@
 """Miscellaneous utility functions for any part of Finesse."""
 
-import copy
-import logging
+from os import fspath, PathLike
 import functools
 import re
 from itertools import tee
-from contextlib import contextmanager
-from functools import partial
+from contextlib import contextmanager, closing, nullcontext
+from functools import partial, reduce
 
 import numpy as np
+
+
+def reduce_getattr(obj, key: str, delimiter: str = "."):
+    """Applies a nested getattr with reduce to select an attribute of a nested object
+    within `obj`.
+
+    Parameters
+    ----------
+    obj : object
+        Object to search
+
+    key : str
+        Delimited string of attributes
+
+    delimiter : str, optional
+        Delimiter character of key
+
+    Returns
+    -------
+    Attribute of object
+    """
+    attrs = key.strip().split(delimiter)
+    return reduce(getattr, attrs, obj)
 
 
 def calltracker(func):
@@ -61,7 +83,7 @@ def check_name(name):
     """
     if not valid_name(name):
         raise ValueError(
-            f"The component name `{name}` is not valid. Alphanumeric and underscores only."
+            f"'{name}' can only contain alphanumeric and underscore characters"
         )
     return name
 
@@ -122,224 +144,45 @@ def is_iterable(obj):
 
 
 @contextmanager
-def changed_params(subs: dict):
-    r"""Temporarily change model parameters within a context.
-
-    This is a convenience function for providing a pattern of
-    changing parameters temporarily, inside a context, without
-    needing to make deep-copies of a :class:`.Model`. Usage of
-    this function should be confined to ``with`` contexts.
-
-    Parameters
-    ----------
-    subs : dict
-        Dictionary of temporary parameter subsitutions. Expects a dict
-        of :class:`.Parameter` to float value mappings.
-
-    Examples
-    --------
-    In this example a simple Fabry-Perot cavity is created and
-    this function is used to inspect how some cavity properties
-    vary when temporarily changing parameters.
-
-    .. jupyter-execute::
-
-        import finesse
-        import finesse.components as components
-
-        from finesse.utilities import changed_params
-
-        IFO = finesse.Model()
-        IFO.chain(
-            components.Laser("L0"),
-            components.Mirror("ITM", Rc=-10),
-            components.Space("CAV", L=1),
-            components.Mirror("ETM", Rc=10),
-        )
-        IFO.add(components.Cavity("FP", IFO.ITM.p2))
-
-        print(f"Initial FP.g = {IFO.FP.g}")
-        print(f"Initial FP.gouy = {IFO.FP.gouy}\n")
-
-        # Temporarily change ITM.Rcx to -15 m and ETM.Rcy to 9 m
-        with changed_params({IFO.ITM.Rcx: -15, IFO.ETM.Rcy: 9}):
-            print(f"Temporary FP.g = {IFO.FP.g}")
-            print(f"Temporary FP.gouy = {IFO.FP.gouy}\n")
-
-        # Check that params have been reset by looking at cavity again
-        print(f"Final FP.g = {IFO.FP.g}")
-        print(f"Final FP.gouy = {IFO.FP.gouy}")
-    """
-    # Get the current values of the parameters being changed
-    initial_values = {p: copy.copy(p.value) for p in subs}
-    # Set the parameters to their temp values
-    for p, tval in subs.items():
-        p.value = tval
-
-    yield
-
-    # Reset the values on exit
-    for p in subs:
-        p.value = initial_values[p]
-
-
-@contextmanager
-def opened_file(fobj, mode):
+def opened_file(filename, mode):
     """Get an open file regardless of whether a string or an already open file is
     passed.
 
+    Adapted from :func:`numpy.loadtxt`.
+
     Parameters
     ----------
-    fobj : str or file-like
-        The path or file object to ensure is open. If `fobj` is an already open file object, its
-        mode is checked to be correct but is otherwise returned as-is. If `fobj` is a string, it is
-        opened with the specified `mode` and yielded, then closed once the wrapped context exits.
-        Note that passed open file objects are *not* closed.
+    filename : str, :class:`pathlib.Path`, or file-like
+        The path or file object to ensure is open. If `filename` is an already open file
+        object, it is yielded as-is, and is *not* closed after the wrapped context
+        exits. If `filename` is a string, it is opened with the specified `mode` and
+        yielded, then closed once the wrapped context exits.
 
     mode : str
-        The mode to ensure `fobj` is opened with.
+        The mode to open `filename` with, if it is not already open.
 
     Yields
     ------
-    :py:class:`io.FileIO`
+    :class:`io.FileIO`
         The open file with the specified `mode`.
 
-    Raises
-    ------
-    ValueError
-        If `fobj` is not a string nor open file, or if `fobj` is open but with a different `mode`.
+    Notes
+    -----
+    If `filename` is an open file, `mode` is ignored; it is the responsibility of the
+    calling code to check that it is opened with the correct mode.
     """
-    close = False
+    if isinstance(filename, PathLike):
+        filename = fspath(filename)
 
-    if isinstance(fobj, str):
-        fobj = open(fobj, mode)
-        close = True  # Close the file we just opened once we're done.
+    if isinstance(filename, str):
+        fid = open(filename, mode)
+        fid_context = closing(fid)
     else:
-        try:
-            # Ensure mode agrees.
-            if fobj.mode != mode:
-                raise ValueError(
-                    f"Unexpected mode for '{fobj.name}' (expected '{mode}', got '{fobj.mode}')"
-                )
-        except AttributeError:
-            raise ValueError(f"'{fobj}' is not an open file or path.")
+        fid = filename
+        fid_context = nullcontext(fid)
 
-    try:
-        yield fobj
-    finally:
-        if close:
-            fobj.close()
-
-
-@contextmanager
-def logs(level=None, exclude=None, fmt=None, datefmt=None, jupyter_tracebacks=None):
-    """Change the default Finesse log stream handler behaviour in the encapsulated
-    context.
-
-    Parameters
-    ----------
-    level : str or int, optional
-        The minimum log levels to print. The standard log levels "debug", "info",
-        "warning", "error" and "critical" are supported, as are their corresponding
-        level numbers (see :py:mod:`logging`).
-
-    exclude : str or list of str, optional
-        Log channel(s) to exclude. Simple wildcards are supported:
-
-        - ``*`` matches 0 or more characters
-        - ``?`` matches any single character
-        - ``[abc]`` matches any characters in abc
-        - ``[!abc]`` matches any characters not in abc
-
-    fmt, datefmt : str, optional
-        The stream format to use. The string specified for `fmt` should use "{" style
-        parameters as supported by :class:`logging.Formatter`. The `datefmt` string
-        should be a :func:`time.strftime` compatible format. Defaults to the existing
-        builtin stream handler's default format.
-
-    jupyter_tracebacks : bool, optional
-        Whether to show full Jupyter tracebacks for :class:`parsing errors
-        <.KatParserError>` raised within the encapsulated context. Defaults to `None`,
-        which leaves the current value (which is by default determined by the
-        environment in which Finesse is running) unchanged.
-
-    Raises
-    ------
-    :class:`.ExistingLogHandlerError`
-        If the current :mod:`finesse` root logger's first handler was not the one
-        autoconfigured by Finesse upon first import. This function does not handle cases
-        where the user has configured their own logging.
-
-    Examples
-    --------
-    Print debug logs during parsing.
-
-    >>> from finesse import Model
-    >>> from finesse.utilities import logs
-    >>> model = Model()
-    >>> with logs(level="debug"):
-    >>>     model.parse("laser l1 P=1")
-    """
-    from .. import show_tracebacks, PROGRAM
-    from ..config import log_handler_instance
-
-    logger = logging.getLogger(PROGRAM)
-    handler = log_handler_instance()
-    old_level = None
-    old_excludes = None
-    old_formatter = None
-    old_tracebacks = None
-
-    if level is not None:
-        old_level = logger.level
-
-        try:
-            # Convert level name to uppercase.
-            level = level.upper()
-        except AttributeError:
-            # Probably a number.
-            pass
-
-        logger.setLevel(level)
-
-    if exclude is not None:
-        if isinstance(exclude, str):
-            exclude = [exclude]
-
-        old_excludes = handler.reset_exclude_patterns()
-        for pattern in exclude:
-            handler.exclude(pattern)
-
-    if fmt is not None or datefmt is not None:
-        # We can't copy the format string out of the formatter, so we replace the object
-        # instead and restore it later.
-        old_formatter = handler.formatter
-
-        if datefmt is None:
-            # Use the default date format from the old handler.
-            datefmt = old_formatter.datefmt
-
-        handler.setFormatter(logging.Formatter(fmt, datefmt, style="{"))
-
-    if jupyter_tracebacks is not None:
-        old_tracebacks = show_tracebacks(jupyter_tracebacks)
-
-    # Run the code in the context.
-    yield
-
-    if old_level is not None:
-        logger.setLevel(old_level)
-
-    if old_excludes is not None:
-        handler.reset_exclude_patterns()
-        for pattern in old_excludes:
-            handler.exclude(pattern)
-
-    if old_formatter is not None:
-        handler.setFormatter(old_formatter)
-
-    if old_tracebacks is not None:
-        show_tracebacks(old_tracebacks)
+    with fid_context:
+        yield fid
 
 
 def graph_layouts():
@@ -385,7 +228,7 @@ def networkx_layouts():
 def graphviz_layouts():
     """Available graphviz graph plotting layouts."""
     import networkx
-    from ..environment import has_pygraphviz
+    from ..env import has_pygraphviz
 
     layouts = {}
 
@@ -402,65 +245,87 @@ def graphviz_layouts():
 def doc_element_parameter_table(cls):
     """Prints table for a particular element class."""
     import finesse
-    import tabulate
+    from finesse.utilities.tables import Table
     from IPython.core.display import HTML
-    from functools import partial
-    from types import SimpleNamespace
-
-    # object counter to keep track of odd and even rows
-    i = SimpleNamespace()
-    i.current = -1
-
-    def my_html_row_with_attrs(celltag, cell_values, colwidths, colaligns, **kwargs):
-        alignment = {
-            "left": ' style="text-align: left;"',
-            "right": ' style="text-align: right;"',
-            "center": ' style="text-align: center;"',
-            "decimal": ' style="text-align: right;"',
-        }
-        values_with_attrs = [
-            "<{0}{1}>{2}</{0}>".format(celltag, alignment.get(a, ""), c)
-            for c, a in zip(cell_values, colaligns)
-        ]
-        kwargs["i"].current += 1
-        return (
-            f"<tr style=\"vertical-align: middle;\" class=\"row-{'even' if kwargs['i'].current % 2 else 'odd'}\">"
-            + "".join(values_with_attrs).rstrip()
-            + "</tr>"
-        )
 
     def process_changeable(pinfo):
         if pinfo.changeable_during_simulation:
-            return "<div style='color:green;'>✓</div>"
+            return "✓"
         else:
-            return "<div style='color:red;'>✗</div>"
+            return "✗"
 
-    SphinxTable = tabulate.TableFormat(
-        lineabove=tabulate.Line(
-            '<table class="docutils align-default"><thead>', "", "", ""
-        ),
-        linebelowheader=tabulate.Line("</thead>", "", "", ""),
-        linebetweenrows=None,
-        linebelow=tabulate.Line("</table>", "", "", ""),
-        headerrow=partial(my_html_row_with_attrs, "th", i=i),
-        datarow=partial(my_html_row_with_attrs, "td", i=i),
-        padding=0,
-        with_header_hide=None,
+    headers = (
+        "Name",
+        "Description",
+        "Units",
+        "Data type",
+        "Can change during simualation",
     )
-    tbl = [
+
+    tbl = [headers] + [
         (p.name, p.description, p.units, p.dtype.__name__, process_changeable(p))
         for p in finesse.element.ModelElement._param_dict[cls][::-1]
     ]
-    a = tabulate.tabulate(
+    if len(tbl) == 0:
+        raise RuntimeError(f"{cls} has no model parameters to display.")
+
+    a = Table(
         tbl,
-        tablefmt=SphinxTable,
-        colalign=("left", "left", "center", "center", "center"),
-        headers=(
-            "Name",
-            "Description",
-            "Units",
-            "Data type",
-            "Can change during simualation",
-        ),
+        headerrow=True,
+        headercolumn=False,
+        alignment=(("left", "left", "center", "center", "center"),),
     )
-    return HTML(a)
+    for index, p in enumerate(finesse.element.ModelElement._param_dict[cls][::-1]):
+        if p.changeable_during_simulation:
+            a.color[index + 1, 4] = (0, 255, 0)
+        else:
+            a.color[index + 1, 4] = (255, 0, 0)
+    return HTML(a.generate_html_table())
+
+
+class DeprecationHelper:
+    """Used for deprecating classes."""
+
+    def __init__(self, old_name, new_name, new_target, until_version):
+        self.new_target = new_target
+        self.old_name = old_name
+        self.new_name = new_name
+        self.until_version = until_version
+
+        self.msg = (
+            f"{self.old_name} is deprecated as of version {self.until_version}: use "
+            f"instead {self.new_name}"
+        )
+
+    def _warn(self):
+        deprecation_warning(self.msg, self.until_version)
+
+    def __call__(self, *args, **kwargs):
+        self._warn()
+        return self.new_target(*args, **kwargs)
+
+
+def deprecation_warning(msg, until_version):
+    """Function that warns a user about a deprecation. If the current version is past
+    when this feature is deprecated it will raise `DeprecationWarning` instead.
+
+    Parameters
+    ----------
+    msg : str
+        Message to warn user with.
+    until_version : str
+        PEP 440 version string. After this version an exception is thrown.
+
+    Raises
+    ------
+    DeprecationWarning
+        When current version is >= `until_version`
+    """
+    from warnings import warn
+    from packaging import version
+    from finesse import __version__ as finesse_version
+
+    if version.parse(finesse_version) >= version.parse(until_version):
+        raise DeprecationWarning(msg)
+    else:
+        warn(msg, DeprecationWarning, stacklevel=4)

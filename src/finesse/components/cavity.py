@@ -1,21 +1,23 @@
 """Optical cavities with associated properties."""
 
-from copy import deepcopy
-import cmath
 import logging
+from copy import deepcopy
 import math
+import cmath
 
 import networkx as nx
 import numpy as np
 
-from finesse.config import config_instance
-import finesse.components as components
-import finesse.tracing.ctracer as ctracer
-from finesse.components.node import OpticalNode, Port
-from finesse.cymath.math import sgn
-from finesse.constants import values as constants
-from finesse.parameter import info_parameter
-from finesse.gaussian import BeamParam
+from .node import OpticalNode, Port
+from ..config import config_instance
+from .. import components
+from ..env import warn
+from ..tracing.tree import TraceTree
+from ..cymath.math import sgn
+from ..constants import values as constants
+from ..parameter import info_parameter
+from ..gaussian import BeamParam
+from ..utilities.components import refractive_index
 
 from .trace_dependency import TraceDependency
 
@@ -32,7 +34,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("FWHM", "FWHM", units="Hz")
 @info_parameter("storage_time", "Storage time", units="s")
 @info_parameter("pole", "Pole", units="Hz")
-@info_parameter("round_trip_length", "Round trip length", units="m")
+@info_parameter("round_trip_optical_length", "Round trip length", units="m")
 @info_parameter("w0", "Waist size", units="m")
 @info_parameter("waistpos", "Waist position", units="m")
 @info_parameter("m", "Stability (m-factor)")
@@ -132,6 +134,12 @@ class Cavity(TraceDependency):
         self.__tree = tmp
         return new
 
+    def _on_add(self, model):
+        if model is not self.source._model:
+            raise Exception(
+                f"Cavity {repr(self)} is using a source node {self.source} from a different model"
+            )
+
     def draw(self):
         """A string representation of the cavity route.
 
@@ -226,16 +234,14 @@ class Cavity(TraceDependency):
         This quantity is defined as,
 
         .. math::
-            \mathcal{F} = \frac{\pi}{2\arcsin{\left(
-                \frac{1 - \widetilde{l}}{2\sqrt{\widetilde{l}}}
-            \right)
-            }},
+            \mathcal{F} = \frac{\pi \sqrt{\widetilde{l}}}{1 - \widetilde{l}},
 
-        where :math:`\widetilde{l} = \sqrt{1 - l}` and :math:`l`
+        where :math:`\widetilde{l} = \sqrt{1 - L}` and :math:`L`
         is the cavity loss.
 
         :getter: Returns the cavity finesse (read-only).
         """
+
         return self._finesse.eval()
 
     @property
@@ -301,12 +307,12 @@ class Cavity(TraceDependency):
     ### Geometric properties ###
 
     @property
-    def round_trip_length(self):
-        """The round-trip length of the cavity (in metres).
+    def round_trip_optical_length(self):
+        """The round-trip optical path length of the cavity (in metres).
 
         :getter: Returns the length of a single round-trip of the cavity (read-only).
         """
-        return self._length.eval()
+        return self._optical_length.eval()
 
     @property
     def ABCD(self):
@@ -315,7 +321,7 @@ class Cavity(TraceDependency):
         :getter: Returns a :class:`numpy.ndarray` with shape ``(2, 2, 2)`` of the cavity
                  round-trip matrices in the tangential and sagittal planes, respectively. (read-only).
         """
-        ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
+        self.__tree.compute_rt_abcd(self._ABCDx, self._ABCDy)
         Ms = np.zeros((2, 2, 2))
         Ms[0][:] = self._ABCDx[:]
         Ms[1][:] = self._ABCDy[:]
@@ -331,7 +337,7 @@ class Cavity(TraceDependency):
         :getter: Returns the cavity round-trip matrix in the
                  tangential plane (read-only).
         """
-        ctracer.update_single_rt_abcd(self.__tree, self._ABCDx, "x")
+        self.__tree.compute_rt_abcd(abcdx=self._ABCDx)
         return self._ABCDx
 
     @property
@@ -341,7 +347,7 @@ class Cavity(TraceDependency):
         :getter: Returns the cavity round-trip matrix in the
                  sagittal plane (read-only).
         """
-        ctracer.update_single_rt_abcd(self.__tree, self._ABCDy, "y")
+        self.__tree.compute_rt_abcd(abcdy=self._ABCDy)
         return self._ABCDy
 
     @property
@@ -408,7 +414,8 @@ class Cavity(TraceDependency):
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=self.__get_lambda0())
+        nr = refractive_index(self.source)
+        return BeamParam(q=q * nr, wavelength=self.__get_lambda0(), nr=nr)
 
     @property
     def qy(self):
@@ -424,7 +431,8 @@ class Cavity(TraceDependency):
         if q is None:
             return None
 
-        return BeamParam(q=q, wavelength=self.__get_lambda0())
+        nr = refractive_index(self.source)
+        return BeamParam(q=q * nr, wavelength=self.__get_lambda0(), nr=nr)
 
     @property
     def w0(self):
@@ -890,13 +898,13 @@ class Cavity(TraceDependency):
 
     ### Methods for setting up the symbolic equations for each property ###
 
-    def __symbolise_round_trip_length(self):
-        self._length = 0.0
+    def __symbolise_round_trip_optical_length(self):
+        self._optical_length = 0.0
         for comp in self.__path.spaces:
-            self._length += comp.L.ref
+            self._optical_length += comp.L.ref * comp.nr.value
 
     def __symbolise_FSR(self):
-        self._FSR = constants.C_LIGHT / self._length
+        self._FSR = constants.C_LIGHT / self._optical_length
 
     def __symbolise_loss(self):
         from finesse.components.general import InteractionType
@@ -926,7 +934,13 @@ class Cavity(TraceDependency):
 
     def __symbolise_finesse(self):
         _loss = np.sqrt(1.0 - self._loss)
-        self._finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
+        # self._finesse = 0.5 * np.pi / np.arcsin(0.5 * (1.0 - _loss) / np.sqrt(_loss))
+        # adf 13.05.2022
+        # switching to approximate equation as this does not break down
+        # for low values of high losses. The difference to the eact
+        # equation is minimal, see
+        # https://en.wikipedia.org/wiki/Fabry%E2%80%93P%C3%A9rot_interferometer
+        self._finesse = np.pi * np.sqrt(_loss) / (1 - _loss)
 
     def __symbolise_FWHM(self):
         self._FWHM = self._FSR / self._finesse
@@ -938,12 +952,12 @@ class Cavity(TraceDependency):
         self._pole = 0.5 * self._FWHM
 
     def __initialise_ABCD(self):
-        self.__tree = ctracer.TraceTree.from_cavity(self)
+        self.__tree = TraceTree.from_cavity(self)
 
         self._ABCDx = np.eye(2)
         self._ABCDy = np.eye(2)
 
-        ctracer.update_rt_abcd(self.__tree, self._ABCDx, self._ABCDy)
+        self.__tree.compute_rt_abcd(self._ABCDx, self._ABCDy)
 
     def _get_workspace(self, sim):
         from finesse.components.modal.cavity import CavityWorkspace
@@ -972,7 +986,7 @@ class Cavity(TraceDependency):
 
         self.__initialise_ABCD()
         # Set up all the symbolic equations for each property
-        self.__symbolise_round_trip_length()
+        self.__symbolise_round_trip_optical_length()
         self.__symbolise_loss()
         self.__symbolise_finesse()
         self.__symbolise_FSR()
@@ -992,12 +1006,10 @@ class Cavity(TraceDependency):
             R1x, R1y = M1.Rcx.value, M1.Rcy.value
             R2x, R2y = M2.Rcx.value, M1.Rcy.value
             if sgn(R1x) == sgn(R2x) and sgn(R1y) == sgn(R2y) and not self.is_stable:
-                LOGGER.warning(
-                    "The signs of the radii of curvature of mirrors "
-                    "%s and %s in the unstable Fabry-Perot cavity %s are equal.",
-                    M1.name,
-                    M2.name,
-                    self.name,
+                warn(
+                    f"the signs of the radii of curvature of mirrors {repr(M1.name)} "
+                    f"and {repr(M2.name)} in the unstable Fabry-Perot cavity "
+                    f"{repr(self.name)} are equal"
                 )
 
     def any_changing_params(self, geometric=False):
@@ -1092,11 +1104,33 @@ class Cavity(TraceDependency):
         """
         from ..solutions import BeamTraceSolution
 
-        trace = {}
         wavelength = self.__get_lambda0()
-        self.__tree.trace_beam(trace, wavelength, symmetric=True)
+        trace = self.__tree.trace_beam(wavelength, symmetric=True)
 
         return BeamTraceSolution(f"{self.name}_trace", trace, [self.__tree])
+
+    def generate_abcd_str(self):
+        """Generates a string representation of the cavity round-trip ABCD matrix
+        operations.
+
+        This can be useful for debugging purposes as the returned string will
+        correspond exactly to the operation performed internally for calculating
+        the round-trip matrices.
+
+        The format of each matrix symbol will be ``<comp>__<from_port>_<to_port>``,
+        e.g. the reflection at the rear (port two) surface of a mirror named ITM
+        would be represented as ``ITM__p2_p2``. The matrix multiplication is denoted
+        via the ``@`` symbol.
+
+        Returns
+        -------
+        abcd_str : str
+            A string representing the operation to obtain the cavity round-trip
+            ABCD matrix (in either plane).
+        """
+        from finesse.tracing.cytools import generate_rt_abcd_str
+
+        return generate_rt_abcd_str(self.__tree)
 
     def plot(self, direction=None, *args, **kwargs):
         """Plots the beam representing the cavity eigenmode over the path of the cavity.

@@ -1,11 +1,11 @@
-from finesse.element cimport BaseCValues, ElementWorkspace
+# from finesse.element cimport BaseCValues, ElementWorkspace
 
 
-cdef class VariableValues(BaseCValues):
-    cdef public:
-        double value
+# cdef class VariableValues(BaseCValues):
+#     cdef public:
+#         double value
 
 
-cdef class VariableWorkspace(ElementWorkspace):
-    cdef:
-        VariableValues vv
+# cdef class VariableWorkspace(ElementWorkspace):
+#     cdef:
+#         VariableValues vv

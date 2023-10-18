@@ -77,14 +77,13 @@ class NoiseSources:
 
 
 cdef class ConnectorMatrixSimulationInfo:
-    def __init__(self, bint refill, object connections=None, object noise_sources=None):
+    def __init__(self, object connections=None, object noise_sources=None):
         self.fn_rhs_c = None
         self.fn_rhs_py = None
         self.fn_quantum_noise_c = None
         self.fn_quantum_noise_py = None
         self.fn_quantum_noise_input_c = None
         self.fn_quantum_noise_input_py = None
-        self.refill = refill
         self.connections = connections or Connections()
         self.connection_settings = {}
         self.noise_sources = noise_sources or NoiseSources()
@@ -96,7 +95,7 @@ cdef class ConnectorMatrixSimulationInfo:
                 self.matrix_fills.infos[i].fn_py = NULL
 
     def add_fill_function(self, callback, bint refill):
-        """ This adds a  callback function that will be used by the model to
+        """ This adds a callback function that will be used by the model to
         fill the matrix elements. This can either be a Python function or cdef
         wrapped with `FillFuncWrapper`.
 
@@ -123,8 +122,8 @@ cdef class ConnectorMatrixSimulationInfo:
             raise ValueError(f"Callback {callback} should be callable or a FillFuncWrapper")
 
         self.matrix_fills.infos[self.matrix_fills.size].refill = refill
-        self.refill |= refill
         self.matrix_fills.size += 1
+        self.matrix_fills.num_refills += int(refill)
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_MATRIX)
 
     def set_fill_rhs_fn(self, callback):
@@ -182,8 +181,6 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         self,
         object owner,
         CarrierSignalMatrixSimulation sim,
-        bint carrier_refill,
-        bint signal_refill,
         object carrier_connections=None,
         object signal_connections=None,
         object values=None,
@@ -191,8 +188,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     ):
         super().__init__(owner, values)
         self.sim = sim
-        self.carrier = ConnectorMatrixSimulationInfo(carrier_refill, carrier_connections)
-        self.signal = ConnectorMatrixSimulationInfo(signal_refill, signal_connections, noise_sources)
+        self.carrier = ConnectorMatrixSimulationInfo(carrier_connections)
+        self.signal = ConnectorMatrixSimulationInfo(signal_connections, noise_sources)
 
         if sim.signal:
             self.setup_quantum_noise()
@@ -211,6 +208,8 @@ cdef class ConnectorWorkspace(ElementWorkspace):
             for node in self.owner.optical_nodes:
                 if node.is_input:
                     # Only add input nodes if they are unconnected
+                    # or known as an open port where vacuum noise
+                    # gets injected in
                     if not node.port.is_connected:
                         input_nodes.append(node)
                 else:
@@ -251,6 +250,8 @@ cdef class NoiseInfo:
         self.num_nodes = num_nodes
         self.nodes = SubCCSView2DArray(num_nodes, num_frequencies)
         self.node_info = <node_noise_info *>calloc(num_nodes, sizeof(node_noise_info))
+        if not self.node_info:
+            raise MemoryError()
         self.ptrs = self.nodes.views
 
     def __del__(self):
@@ -266,6 +267,6 @@ cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws):
 
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
-        qn  = ws.sim.model_data.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_data.f0)
+        qn  = ws.sim.model_settings.UNIT_VACUUM / 2 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
         for j in range(ws.input_noise.num_nodes):
             (<SubCCSView>ws.input_noise.ptrs[j][i]).fill_za(qn)

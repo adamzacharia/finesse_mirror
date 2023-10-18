@@ -17,8 +17,10 @@ advanced usage via the new script syntax and Python API.
     nodesystem/index
     commands/index
     analyses/index
+    symbolics
     homs/index
     lti/index
+    tips/index
     legacy_support
     logging
     cli

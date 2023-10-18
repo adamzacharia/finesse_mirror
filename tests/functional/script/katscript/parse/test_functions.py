@@ -1,7 +1,7 @@
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from .....util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 
 
 @pytest.mark.parametrize(
@@ -81,7 +81,7 @@ def test_duplicate_singular_functions_invalid(script, error):
                 amplifier K 2
                 amplifier L 3
 
-                link(l1, pd1, F, G, l1.amp)
+                link(l1, pd1, pd1.DC, F, G, l1.amp)
                 link(G.p2, K, F.p1)
                 link(G.p2, l1.frq)
                 link(K.p2, L, l1.frq)

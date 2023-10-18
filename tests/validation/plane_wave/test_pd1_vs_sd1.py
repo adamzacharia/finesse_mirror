@@ -10,8 +10,8 @@ def kat(model):
 
         readout_dc REFL l1.p1.o
 
-        pd1 REFL_DC1 l1.p1.o &fsig
-        ad REFL_DC2 REFL.DC.o &fsig
+        pd1 REFL_DC1 l1.p1.o fsig
+        ad REFL_DC2 REFL.DC.o fsig
 
         fsig(1)
         """

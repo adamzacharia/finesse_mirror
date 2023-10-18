@@ -8,9 +8,11 @@ import numpy as np
 from finesse.parameter import float_parameter, bool_parameter
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, NoiseType, DOFDefinition
+from finesse.components.general import InteractionType, NoiseType, LocalDegreeOfFreedom
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType
+from finesse.tracing import abcd
+from finesse.symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -71,6 +73,20 @@ class Mirror(Surface):
 
     xbeta, ybeta : float, optional
         Misalignment of the mirror in yaw and pitch in units of radians
+
+    misaligned : bool, optional
+        When True the mirror will be significantly misaligned and
+        assumes any reflected beam is dumped. Transmissions will
+        still occur.
+
+    Attributes
+    ----------
+    Attributes are set via the Python API and not available via KatScript.
+
+    surface_map : :class:`finesse.knm.Map`
+        Decsribes the surface distortion of this mirror component.
+        Coordinate system to the map is right-handed with the postive-z
+        direction as the surface normal on the port 1 side of the mirror.
     """
 
     def __init__(
@@ -128,12 +144,12 @@ class Mirror(Surface):
 
         # Mirror motion couplings
         self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", NodeDirection.OUTPUT)
-        self.mech._add_node("yaw", NodeDirection.OUTPUT)
-        self.mech._add_node("pitch", NodeDirection.OUTPUT)
-        self.mech._add_node("F_z", NodeDirection.INPUT)
-        self.mech._add_node("F_yaw", NodeDirection.INPUT)
-        self.mech._add_node("F_pitch", NodeDirection.INPUT)
+        self.mech._add_node("z", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("yaw", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("pitch", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_z", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_yaw", NodeDirection.BIDIRECTIONAL)
+        self.mech._add_node("F_pitch", NodeDirection.BIDIRECTIONAL)
 
         # Optic to motion couplings
         self._register_node_coupling("P1i_Fz", self.p1.i, self.mech.F_z)
@@ -157,15 +173,36 @@ class Mirror(Surface):
         self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
         self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
-        self.__changing_check = set(
-            (self.R, self.T, self.L, self.phi, self.xbeta, self.ybeta)
-        )
+        self.surface_map = None
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
-        self.dofs.z = DOFDefinition(self.phi, self.mech.z, 1)
-        self.dofs.yaw = DOFDefinition(self.xbeta, self.mech.yaw, 1)
-        self.dofs.pitch = DOFDefinition(self.ybeta, self.mech.pitch, 1)
+        self.dofs.z = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.z", self.phi, self.mech.z, None
+        )
+        self.dofs.yaw = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.yaw", self.xbeta, self.mech.yaw, 1
+        )
+        self.dofs.pitch = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.pitch", self.ybeta, self.mech.pitch, 1
+        )
+        self.dofs.F_z = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_z", self.phi, self.mech.F_z, None, AC_OUT=self.mech.z
+        )
+        self.dofs.F_yaw = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_yaw",
+            self.xbeta,
+            self.mech.F_yaw,
+            None,
+            AC_OUT=self.mech.yaw,
+        )
+        self.dofs.F_pitch = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.F_pitch",
+            self.ybeta,
+            self.mech.F_pitch,
+            None,
+            AC_OUT=self.mech.pitch,
+        )
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -179,30 +216,43 @@ class Mirror(Surface):
         self.__symbolise_ABCD(self.p2.i, self.p1.o, "x")
         self.__symbolise_ABCD(self.p2.i, self.p1.o, "y")
 
+    @property
+    def refractive_index_1(self):
+        """Refractive index on size 1 (port 1)"""
+        if self.p1.attached_to:
+            return self.p1.refractive_index
+        else:
+            return Constant(1)
+
+    @property
+    def refractive_index_2(self):
+        """Refractive index on size 2 (port 2)"""
+
+        if self.p2.attached_to:
+            return self.p2.refractive_index
+        else:
+            return Constant(1)
+
     def __symbolise_ABCD(self, from_node, to_node, direction):
         if direction == "x":
             Rc = self.Rcx.ref
         else:
             Rc = self.Rcy.ref
 
-        # reflection
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            # reflection
             nr = refractive_index(from_node, symbolic=True)
-
-            C = 2 * nr / Rc
             if from_node.port is self.p1:
-                C *= -1
-
-        # transmission
-        else:
-            nr1 = refractive_index(from_node, symbolic=True)
-            nr2 = refractive_index(to_node, symbolic=True)
-
-            C = (nr2 - nr1) / Rc
-            if from_node.port is not self.p1:
-                C *= -1
-
-        M_sym = np.array([[1.0, 0.0], [C, 1.0]])
+                M_sym = abcd.mirror_refl(Rc, nr=nr)
+            else:
+                M_sym = abcd.mirror_refl(-Rc, nr=nr)
+        else:  # transmission
+            nr1 = self.refractive_index_1
+            nr2 = self.refractive_index_2
+            if from_node.port is self.p1:
+                M_sym = abcd.mirror_trans(Rc, nr1=nr1, nr2=nr2)
+            else:
+                M_sym = abcd.mirror_trans(-Rc, nr1=nr2, nr2=nr1)
 
         key = (from_node, to_node, direction)
         # For mirrors the symbol nr can change when connected up to spaces
@@ -349,34 +399,42 @@ class Mirror(Surface):
         return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def _get_workspace(self, sim):
+        """Returns a workspace to use in a simulation."""
         from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
 
         if isinstance(sim, CarrierSignalMatrixSimulation):
             from finesse.components.modal.mirror import (
                 mirror_carrier_fill,
-                mirror_signal_fill,
+                mirror_signal_opt_fill,
+                mirror_signal_mech_fill,
                 mirror_fill_qnoise,
                 MirrorWorkspace,
             )
 
             _, is_changing = self._eval_parameters()
 
-            misaligned = self.xbeta.value != 0 or self.ybeta.value != 0
-            refill = (
+            carrier_refill = (
                 sim.is_component_in_mismatch_couplings(self)
-                or (misaligned and sim.trace_forest.contains_comp(self))
+                or self in sim.trace_forest
                 or sim.carrier.any_frequencies_changing
-                or (sim.signal.any_frequencies_changing if sim.signal else False)
                 or len(is_changing)
             )
-
-            ws = MirrorWorkspace(self, sim, refill)
+            ws = MirrorWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)
 
-            ws.carrier.add_fill_function(mirror_carrier_fill, refill)
-            ws.signal.add_fill_function(mirror_signal_fill, refill)
+            ws.carrier.add_fill_function(mirror_carrier_fill, carrier_refill)
+
+            if sim.signal:
+                signal_refill = carrier_refill or (
+                    sim.model.fsig.f.is_changing
+                    and not (self.phi.value == 0 and self.phi.is_changing)
+                )
+                ws.signal.add_fill_function(mirror_signal_opt_fill, signal_refill)
+
+                signal_refill = carrier_refill or (sim.model.fsig.f.is_changing)
+                ws.signal.add_fill_function(mirror_signal_mech_fill, signal_refill)
 
             # Initialise the ABCD matrix memory-views
             if sim.is_modal:
@@ -401,6 +459,9 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=-2,
+                    apply_map=self.surface_map,
+                    map_phase_factor=-2 * ws.nr1,
+                    map_fliplr=False,
                 )
                 ws.set_knm_info(
                     "P2i_P2o",
@@ -413,6 +474,9 @@ class Mirror(Surface):
                     beta_x_factor=2,
                     beta_y=self.ybeta,
                     beta_y_factor=2,
+                    apply_map=self.surface_map,
+                    map_phase_factor=2 * ws.nr2,
+                    map_fliplr=True,
                 )
                 ws.set_knm_info(
                     "P1i_P2o",
@@ -425,6 +489,9 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr1 / ws.nr2),
                     beta_y=self.ybeta,
                     beta_y_factor=(1 - ws.nr1 / ws.nr2),
+                    apply_map=self.surface_map,
+                    map_phase_factor=(ws.nr2 - ws.nr1),
+                    map_fliplr=False,
                 )
                 ws.set_knm_info(
                     "P2i_P1o",
@@ -437,6 +504,9 @@ class Mirror(Surface):
                     beta_x_factor=-(1 - ws.nr2 / ws.nr1),
                     beta_y=self.ybeta,
                     beta_y_factor=-(1 - ws.nr2 / ws.nr1),
+                    apply_map=self.surface_map,
+                    map_phase_factor=-(ws.nr1 - ws.nr2),
+                    map_fliplr=True,
                 )
 
             if sim.signal:

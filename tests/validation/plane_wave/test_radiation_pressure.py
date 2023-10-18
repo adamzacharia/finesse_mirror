@@ -1,5 +1,6 @@
-"""
-Plane wave radiation pressure tests. For derivations of the analytics used here, see
+"""Plane wave radiation pressure tests.
+
+For derivations of the analytics used here, see
 https://finesse.readthedocs.io/en/latest/developer/testing/analytics/radiation_pressure.html
 """
 
@@ -11,17 +12,17 @@ import numpy as np
 def mirror_radiation_pressure_single_side_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=0.5 T=0.4
         free_mass m1_sus m1.mech 0.5e-3
 
-        ad upper s1.p1.o &fsig.f
-        ad lower s1.p1.o -&fsig.f
+        ad upper s1.p1.o fsig.f
+        ad lower s1.p1.o -fsig.f
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -33,6 +34,8 @@ def mirror_radiation_pressure_single_side_model(model):
 def mirror_radiation_pressure_two_sides_one_modulation_model(model):
     model.parse(
         """
+        fsig(0.1)
+
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=1 T=0
@@ -41,12 +44,10 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
 
         free_mass m1_sus m1.mech 0.5e-3
 
-        ad upper s2.p2.o &fsig.f
-        ad lower s2.p2.o -&fsig.f
+        ad upper s2.p2.o fsig.f
+        ad lower s2.p2.o -fsig.f
 
         sgen sig l1.amp.i 0.1
-
-        fsig(0.1)
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -58,6 +59,8 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
 def mirror_radiation_pressure_two_sides_two_modulations_model(model):
     model.parse(
         """
+        fsig(0.1)
+
         l l1 P=3
         s s1 l1.p1 m1.p1 L=5
         m m1 R=1 T=0
@@ -66,16 +69,15 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
 
         free_mass m1_sus m1.mech 0.5e-3
 
-        ad upper_left s1.p1.o &fsig.f
-        ad lower_left s1.p1.o -&fsig.f
+        ad upper_left s1.p1.o fsig.f
+        ad lower_left s1.p1.o -fsig.f
 
-        ad upper_right s2.p2.o &fsig.f
-        ad lower_right s2.p2.o -&fsig.f
+        ad upper_right s2.p2.o fsig.f
+        ad lower_right s2.p2.o -fsig.f
 
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -86,9 +88,8 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
 def test_mirror_radiation_pressure_single_side(
     mirror_radiation_pressure_single_side_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on a mirror's front side.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on a mirror's
+    front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -103,7 +104,7 @@ def test_mirror_radiation_pressure_single_side(
     r = sy.sqrt(R)
 
     # Effective modulation index due to radiation pressure feedback
-    rp_mod_index = 2 * n * (1 + R - T) * P * omega_0 / (m * c ** 2 * omega ** 2)
+    rp_mod_index = 2 * n * (1 + R - T) * P * omega_0 / (m * c**2 * omega**2)
 
     upper = r * sy.sqrt(P) * sy.exp(-2j * omega * tau) * (n + 2j * rp_mod_index) / 4
     lower = r * sy.sqrt(P) * sy.exp(2j * omega * tau) * (n + 2j * rp_mod_index) / 4
@@ -129,10 +130,8 @@ def test_mirror_radiation_pressure_single_side(
 def test_mirror_radiation_pressure_two_sides_one_mod(
     mirror_radiation_pressure_two_sides_one_modulation_model,
 ):
-    """
-    Test creation of signal sidebands on a mirror's back side, by
-    radiation pressure forces on a mirror's front side.
-    """
+    """Test creation of signal sidebands on a mirror's back side, by radiation pressure
+    forces on a mirror's front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -147,7 +146,7 @@ def test_mirror_radiation_pressure_two_sides_one_mod(
     r = sy.sqrt(R)
 
     # Effective modulation index due to radiation pressure feedback
-    rp_mod_index = 2 * n * (1 + R) * P1 * omega_0 / (m * c ** 2 * omega ** 2)
+    rp_mod_index = 2 * n * (1 + R) * P1 * omega_0 / (m * c**2 * omega**2)
 
     upper = r * sy.sqrt(P2) * sy.exp(-2j * omega * tau) * (-1j * rp_mod_index) / 2
     lower = r * sy.sqrt(P2) * sy.exp(2j * omega * tau) * (-1j * rp_mod_index) / 2
@@ -173,9 +172,8 @@ def test_mirror_radiation_pressure_two_sides_one_mod(
 def test_mirror_radiation_pressure_two_sides_two_mod(
     mirror_radiation_pressure_two_sides_two_modulations_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on both sides of a mirror.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on both sides of
+    a mirror."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -191,12 +189,12 @@ def test_mirror_radiation_pressure_two_sides_two_mod(
     r = sy.sqrt(R)
 
     D = sy.sqrt(
-        n1 ** 2 * P1 ** 2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2 ** 2 * P2 ** 2
+        n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2
     )
     theta_left = sy.atan2(n2 * P2 * sy.sin(psi), n1 * P1 - n2 * P2 * sy.cos(psi))
     theta_right = sy.atan2(n1 * P1 * sy.sin(-psi), n2 * P2 - n1 * P1 * sy.cos(-psi))
     # Effective modulation index due to radiation pressure feedback
-    rp_mod_index = 1j * (1 + R) * D * omega_0 / (m * c ** 2 * omega ** 2)
+    rp_mod_index = 1j * (1 + R) * D * omega_0 / (m * c**2 * omega**2)
 
     upper_left = (
         r
@@ -266,6 +264,7 @@ def test_mirror_radiation_pressure_two_sides_two_mod(
 def beamsplitter_radiation_pressure_single_side_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
         bs bs1 R=0.5 T=0.4 alpha=37
@@ -274,12 +273,11 @@ def beamsplitter_radiation_pressure_single_side_model(model):
 
         free_mass bs1_sus bs1.mech 0.5e-3
 
-        ad upper s2.p2.o &fsig.f
-        ad lower s2.p2.o -&fsig.f
+        ad upper s2.p2.o fsig.f
+        ad lower s2.p2.o -fsig.f
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
         """
     )
@@ -291,6 +289,7 @@ def beamsplitter_radiation_pressure_single_side_model(model):
 def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
 
@@ -303,12 +302,11 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
 
         free_mass bs1_sus bs1.mech 0.5e-3
 
-        ad upper sout.p2.o &fsig.f
-        ad lower sout.p2.o -&fsig.f
+        ad upper sout.p2.o fsig.f
+        ad lower sout.p2.o -fsig.f
 
         sgen sig l1.amp.i 0.1
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -320,6 +318,7 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
 def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
     model.parse(
         """
+        fsig(0.1)
         l l1 P=3
         s s1 l1.p1 bs1.p1 L=5
 
@@ -336,16 +335,15 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
 
         free_mass bs1_sus bs1.mech 0.5e-3
 
-        ad upper_left sout_left.p2.o &fsig.f
-        ad lower_left sout_left.p2.o -&fsig.f
+        ad upper_left sout_left.p2.o fsig.f
+        ad lower_left sout_left.p2.o -fsig.f
 
-        ad upper_right sout_right.p2.o &fsig.f
-        ad lower_right sout_right.p2.o -&fsig.f
+        ad upper_right sout_right.p2.o fsig.f
+        ad lower_right sout_right.p2.o -fsig.f
 
         sgen sig1 l1.amp.i 0.1
         sgen sig2 l2.amp.i 0.1 phase=29
 
-        fsig(0.1)
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -356,10 +354,8 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
 def test_beamsplitter_radiation_pressure_single_side(
     beamsplitter_radiation_pressure_single_side_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on a beamsplitter's front
-    side.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on a
+    beamsplitter's front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -380,7 +376,7 @@ def test_beamsplitter_radiation_pressure_single_side(
         * (1 + R - T)
         * P
         * omega_0
-        / (m * c ** 2 * omega ** 2)
+        / (m * c**2 * omega**2)
         * sy.cos(alpha) ** 2
     )
 
@@ -409,10 +405,8 @@ def test_beamsplitter_radiation_pressure_single_side(
 def test_beamsplitter_radiation_pressure_two_sides_one_mod(
     beamsplitter_radiation_pressure_two_sides_one_modulation_model,
 ):
-    """
-    Test creation of signal sidebands on a beamsplitter's back side, by radiation pressure forces
-    on the front side.
-    """
+    """Test creation of signal sidebands on a beamsplitter's back side, by radiation
+    pressure forces on the front side."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -428,7 +422,7 @@ def test_beamsplitter_radiation_pressure_two_sides_one_mod(
 
     # Effective modulation index due to radiation pressure feedback
     rp_mod_index = (
-        2 * n * (1 + R) * P1 * omega_0 / (m * c ** 2 * omega ** 2) * sy.cos(alpha) ** 2
+        2 * n * (1 + R) * P1 * omega_0 / (m * c**2 * omega**2) * sy.cos(alpha) ** 2
     )
 
     upper = r * sy.sqrt(P2) * sy.exp(-2j * omega * tau) * (-1j * rp_mod_index) / 2
@@ -456,10 +450,8 @@ def test_beamsplitter_radiation_pressure_two_sides_one_mod(
 def test_beamsplitter_radiation_pressure_two_sides_two_mod(
     beamsplitter_radiation_pressure_two_sides_two_modulations_model,
 ):
-    """
-    Test modulation of signal sidebands by radiation pressure forces on both sides of a
-    beamsplitter.
-    """
+    """Test modulation of signal sidebands by radiation pressure forces on both sides of
+    a beamsplitter."""
     import sympy as sy
     import scipy.constants as constants
 
@@ -475,13 +467,13 @@ def test_beamsplitter_radiation_pressure_two_sides_two_mod(
     r = sy.sqrt(R)
 
     D = sy.sqrt(
-        n1 ** 2 * P1 ** 2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2 ** 2 * P2 ** 2
+        n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2
     )
     theta_left = sy.atan2(n2 * P2 * sy.sin(psi), n1 * P1 - n2 * P2 * sy.cos(psi))
     theta_right = sy.atan2(n1 * P1 * sy.sin(-psi), n2 * P2 - n1 * P1 * sy.cos(-psi))
     # Effective modulation index due to radiation pressure feedback
     rp_mod_index = (
-        1j * (1 + R) * D * omega_0 / (m * c ** 2 * omega ** 2) * sy.cos(alpha) ** 2
+        1j * (1 + R) * D * omega_0 / (m * c**2 * omega**2) * sy.cos(alpha) ** 2
     )
 
     upper_left = (

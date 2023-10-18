@@ -466,7 +466,7 @@ model to run it on.
     pd P l1.p1.o
     """)
     sweep_power = Xaxis('l1.P', 'lin', 0, 1, 10)
-    sol = sweep_power.run(model)
+    sol = model.run(sweep_power)
     print(sol['P'])
 
 Which produces exactly the same result as the KatScript interface. The Python API allows

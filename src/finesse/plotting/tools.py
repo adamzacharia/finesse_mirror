@@ -1,5 +1,7 @@
 import logging
+
 from .style import use
+from ..env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -54,9 +56,7 @@ def init(mode="display", dpi=None, fmts=None):
                 try:
                     ipy.magic("matplotlib qt")
                 except KeyError:
-                    LOGGER.warn(
-                        "Could not set matplotlib backend. Tried inline and Qt."
-                    )
+                    warn("Could not set matplotlib backend. Tried inline and Qt.")
             finally:
                 set_matplotlib_formats(*fmts)
         except NameError:
@@ -79,9 +79,12 @@ def init(mode="display", dpi=None, fmts=None):
         mpl.rcParams.update({"savefig.dpi": dpi})
     # always apply white background and remove transparency. Make plots readable
     # when using dark background/themes in jupyter notebooks and such
-    mpl.rcParams.update({
-        "figure.facecolor":  (1.0, 1.0, 1.0, 1.0),  # red   with alpha = 30%
-    })
+    mpl.rcParams.update(
+        {
+            "figure.facecolor": (1.0, 1.0, 1.0, 1.0),
+        }  # red   with alpha = 30%
+    )
+
 
 def add_colorbar(im, **kwargs):
     """Adds a vertical color bar to an image plot.

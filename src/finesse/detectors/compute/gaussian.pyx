@@ -36,7 +36,7 @@ from finesse.gaussian import BeamParam
 cdef class BPDetectorWorkspace(DetectorWorkspace):
     """Workspace for beam property calculations used by :class:`.BeamPropertyDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
         if owner.direction == "x":
@@ -44,7 +44,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
         else:
             self.q = &self.sim.trace[n_id].qy
 
-        self.is_changing = self.sim.trace[n_id].is_changing
+        self.is_changing = not self.sim.trace[n_id].is_fixed
 
         self.detecting = owner.detecting
         if self.detecting == BeamProperty.Q:
@@ -100,7 +100,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
     """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
     for scalar properties which do not rely on the cavity eigenmode."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
         self.detecting = owner.detecting
@@ -165,7 +165,7 @@ cdef class CPDetectorABCDWorkspace(DetectorWorkspace):
     """Workspace for obtaining cavity round-trip ABCD matrix, used
     by :class:`.CavityPropertyDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
         if owner.direction == "x":
@@ -188,7 +188,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
     """Workspace for cavity property calculations, used by :class:`.CavityPropertyDetector`,
     for properties which rely on the cavity eigenmode."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         self.detecting = owner.detecting
 
@@ -202,7 +202,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
             self.q = &self.sim.trace[n_id].qy
             self.is_stable = &cav_ws.is_stable_y
 
-        self.is_changing = self.sim.trace[n_id].is_changing
+        self.is_changing = not self.sim.trace[n_id].is_fixed
 
         if self.detecting == CavityProperty.EIGENMODE:
             self.compute_func = NULL
@@ -264,7 +264,7 @@ cdef c_cp_detector_mode_output(DetectorWorkspace dws):
 cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     """Workspace for node astigmatism calculations used by :class:`.AstigmatismDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
         self.q = &self.sim.trace[n_id]
@@ -277,7 +277,7 @@ astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
 cdef c_astig_detector_output(DetectorWorkspace dws):
     cdef AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
 
-    if not ws.q.is_changing:
+    if ws.q.is_fixed:
         return ws.initial
 
     return 1.0 - bp_overlap(&ws.q.qx, &ws.q.qy)
@@ -290,7 +290,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
     """Workspace for mode mismatch (at a node coupling) calculations
     used by :class:`.ModeMismatchDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         node1, node2 = owner.in_node, owner.out_node
         comp = node1.component
@@ -340,7 +340,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
             self.abcd = np.eye(2)
 
         # Determine whether the node coupling is one with changing mismatch
-        self.is_changing = (node1, node2) in self.sim.mismatched_node_couplings
+        self.is_changing = (node1, node2) in self.sim.changing_mismatch_couplings
         cdef complex_t q1_matched = transform_q(self.abcd, self.q1.q, self.q1.nr, self.q2.nr)
         self.initial = self.pscale * (1.0 - overlap(q1_matched, self.q2.q))
 
@@ -366,13 +366,15 @@ cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
 cdef class GouyDetectorWorkspace(DetectorWorkspace):
     """Workspace for accumulated Gouy phase calculations used by :class:`.Gouy`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim)
+        super().__init__(owner, sim, needs_modal_update=True)
 
         cdef list spaces = owner.spaces
         self.Nspaces = len(spaces)
 
+        if self.gouy_targets != NULL:
+            raise MemoryError()
         self.gouy_targets = <double**> calloc(self.Nspaces, sizeof(double*))
-        if self.gouy_targets == NULL:
+        if not self.gouy_targets:
             raise MemoryError()
 
         cdef SpaceWorkspace sws
@@ -383,9 +385,9 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
                 if ws.owner is space:
                     sws = <SpaceWorkspace> ws
                     if owner.direction == "x":
-                        self.gouy_targets[i] = &(sws.sv.gouy_x)
+                        self.gouy_targets[i] = &(sws.sv.computed_gouy_x)
                     else:
-                        self.gouy_targets[i] = &(sws.sv.gouy_y)
+                        self.gouy_targets[i] = &(sws.sv.computed_gouy_y)
 
                     break
 

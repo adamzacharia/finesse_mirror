@@ -11,13 +11,14 @@ Sean Leavey <sean.leavey@ligo.org>
 """
 import re
 from io import StringIO
+from ..env import INDENT
 from .tokens import (
     WHITESPACE,
     NEWLINE,
     COMMENT,
     NONE,
+    FIXME,
     BOOLEAN,
-    REFERENCE,
     NAME,
     NUMBER,
     STRING,
@@ -28,8 +29,8 @@ from .containers import (
     KatMetaToken,
     KatWhitespaceToken,
     KatNoneToken,
+    KatFixMeToken,
     KatBooleanToken,
-    KatReferenceToken,
     KatNumberToken,
     KatStringToken,
     KatFile,
@@ -55,23 +56,25 @@ class KatTokenizer:
         "NEWLINE": NEWLINE,
         "COMMENT": COMMENT,
         "NONE": NONE,  # Has to be above NAME.
+        "FIXME": FIXME,
         "BOOLEAN": BOOLEAN,
-        "REFERENCE": REFERENCE,  # Has to be above NAME.
         "NUMBER": NUMBER,  # Has to be above NAME (since it can match "inf")
         "STRING": STRING,
         "NAME": NAME,
         **{key: re.escape(value) for key, value in LITERALS.items()},
     }
 
-    # Token constructors.
+    # Specialised token types (other tokens use KatToken).
     _TOKEN_CLASSES = {
         "WHITESPACE": KatWhitespaceToken,
         "NONE": KatNoneToken,
+        "FIXME": KatFixMeToken,
         "BOOLEAN": KatBooleanToken,
-        "REFERENCE": KatReferenceToken,
         "NUMBER": KatNumberToken,
         "STRING": KatStringToken,
     }
+
+    _TAB_SIZE = len(INDENT)
 
     def __init__(self):
         self.done = None
@@ -167,9 +170,7 @@ class KatTokenizer:
                     # Compensate for tabs. Tabs only take up one character but when
                     # displayed take up whatever we decide here.
                     start_index = self._index + self._taboffset + 1
-                    self._taboffset += (
-                        KatWhitespaceToken.TAB_SIZE - 1
-                    ) * raw_value.count("\t")
+                    self._taboffset += (self._TAB_SIZE - 1) * raw_value.count("\t")
                     stop_index = matches.end() + self._taboffset + 1
 
                     token_type = matches.lastgroup

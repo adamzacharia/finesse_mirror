@@ -1,7 +1,7 @@
 import pytest
 from finesse.script.containers import KatScript, KatFunction, KatKwarg
-from .....util import dedent_multiline
-from ..util import (
+from testutils.text import dedent_multiline
+from testutils.tokens import (
     SPACE,
     COMMA,
     NEWLINE,
@@ -50,13 +50,13 @@ from ..util import (
                     NUMBER(1, 18, "2"),
                     KatKwarg(
                         key=NAME(1, 21, "c"),
+                        equals=EQUALS(1, 22),
                         value=NUMBER(1, 23, "3"),
-                        extra=[EQUALS(1, 22)],
                     ),
                     KatKwarg(
                         key=NAME(1, 26, "d"),
+                        equals=EQUALS(1, 27),
                         value=NUMBER(1, 28, "4"),
-                        extra=[EQUALS(1, 27)],
                     ),
                 ],
                 extra=[
@@ -79,23 +79,23 @@ from ..util import (
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 15, "a"),
+                        equals=EQUALS(1, 16),
                         value=NUMBER(1, 17, "1"),
-                        extra=[EQUALS(1, 16)],
                     ),
                     KatKwarg(
                         key=NAME(1, 20, "b"),
+                        equals=EQUALS(1, 21),
                         value=NUMBER(1, 22, "2"),
-                        extra=[EQUALS(1, 21)],
                     ),
                     KatKwarg(
                         key=NAME(1, 25, "c"),
+                        equals=EQUALS(1, 26),
                         value=NUMBER(1, 27, "3"),
-                        extra=[EQUALS(1, 26)],
                     ),
                     KatKwarg(
                         key=NAME(1, 30, "d"),
+                        equals=EQUALS(1, 31),
                         value=NUMBER(1, 32, "4"),
-                        extra=[EQUALS(1, 31)],
                     ),
                 ],
                 extra=[
@@ -115,8 +115,14 @@ from ..util import (
             "fake_function(1,)",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), COMMA(1, 16), RPAREN(1, 17),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    RPAREN(1, 17),
+                ],
             ),
             id="single-line-trailing-comma-arg-nospace",
         ),
@@ -124,8 +130,15 @@ from ..util import (
             "fake_function(1 ,)",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), SPACE(1, 16), COMMA(1, 17), RPAREN(1, 18),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 16),
+                    COMMA(1, 17),
+                    RPAREN(1, 18),
+                ],
             ),
             id="single-line-trailing-comma-arg-prespace",
         ),
@@ -133,8 +146,15 @@ from ..util import (
             "fake_function(1, )",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
-                extra=[LPAREN(1, 14), COMMA(1, 16), SPACE(1, 17), RPAREN(1, 18),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 16),
+                    SPACE(1, 17),
+                    RPAREN(1, 18),
+                ],
             ),
             id="single-line-trailing-comma-arg-postspace",
         ),
@@ -142,7 +162,9 @@ from ..util import (
             "fake_function(1 , )",
             KatFunction(
                 directive=NAME(1, 1, "fake_function"),
-                arguments=[NUMBER(1, 15, "1"),],
+                arguments=[
+                    NUMBER(1, 15, "1"),
+                ],
                 extra=[
                     LPAREN(1, 14),
                     SPACE(1, 16),
@@ -160,11 +182,15 @@ from ..util import (
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 15, "a"),
+                        equals=EQUALS(1, 16),
                         value=NUMBER(1, 17, "1"),
-                        extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), COMMA(1, 18), RPAREN(1, 19),],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 18),
+                    RPAREN(1, 19),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-nospace",
         ),
@@ -175,11 +201,16 @@ from ..util import (
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 15, "a"),
+                        equals=EQUALS(1, 16),
                         value=NUMBER(1, 17, "1"),
-                        extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), SPACE(1, 18), COMMA(1, 19), RPAREN(1, 20),],
+                extra=[
+                    LPAREN(1, 14),
+                    SPACE(1, 18),
+                    COMMA(1, 19),
+                    RPAREN(1, 20),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-prespace",
         ),
@@ -190,11 +221,16 @@ from ..util import (
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 15, "a"),
+                        equals=EQUALS(1, 16),
                         value=NUMBER(1, 17, "1"),
-                        extra=[EQUALS(1, 16)],
                     ),
                 ],
-                extra=[LPAREN(1, 14), COMMA(1, 18), SPACE(1, 19), RPAREN(1, 20),],
+                extra=[
+                    LPAREN(1, 14),
+                    COMMA(1, 18),
+                    SPACE(1, 19),
+                    RPAREN(1, 20),
+                ],
             ),
             id="single-line-trailing-comma-kwarg-postspace",
         ),
@@ -205,8 +241,8 @@ from ..util import (
                 arguments=[
                     KatKwarg(
                         key=NAME(1, 15, "a"),
+                        equals=EQUALS(1, 16),
                         value=NUMBER(1, 17, "1"),
-                        extra=[EQUALS(1, 16)],
                     ),
                 ],
                 extra=[
@@ -227,8 +263,8 @@ from ..util import (
                     NUMBER(1, 15, "1"),
                     KatKwarg(
                         key=NAME(1, 18, "b"),
+                        equals=EQUALS(1, 19),
                         value=NUMBER(1, 20, "2"),
-                        extra=[EQUALS(1, 19)],
                     ),
                 ],
                 extra=[
@@ -302,13 +338,13 @@ def test_single_line(parser, script, function):
                     NUMBER(3, 5, "2"),
                     KatKwarg(
                         key=NAME(4, 5, "a"),
+                        equals=EQUALS(4, 6),
                         value=NUMBER(4, 7, "3"),
-                        extra=[EQUALS(4, 6)],
                     ),
                     KatKwarg(
                         key=NAME(5, 5, "b"),
+                        equals=EQUALS(5, 6),
                         value=NUMBER(5, 7, "4"),
-                        extra=[EQUALS(5, 6)],
                     ),
                 ],
                 extra=[
@@ -419,7 +455,10 @@ def test_empty_arguments(parser, script, function):
                 arguments=[
                     KatFunction(
                         directive=NAME(2, 5, "nested1"),
-                        arguments=[NUMBER(3, 9, "1"), NUMBER(3, 12, "2"),],
+                        arguments=[
+                            NUMBER(3, 9, "1"),
+                            NUMBER(3, 12, "2"),
+                        ],
                         extra=[
                             LPAREN(2, 12),
                             NEWLINE(2, 13),
@@ -433,7 +472,10 @@ def test_empty_arguments(parser, script, function):
                     ),
                     KatFunction(
                         directive=NAME(5, 5, "nested2"),
-                        arguments=[NUMBER(6, 9, "3"), NUMBER(6, 12, "4"),],
+                        arguments=[
+                            NUMBER(6, 9, "3"),
+                            NUMBER(6, 12, "4"),
+                        ],
                         extra=[
                             LPAREN(5, 12),
                             NEWLINE(5, 13),
@@ -447,12 +489,12 @@ def test_empty_arguments(parser, script, function):
                     ),
                     KatKwarg(
                         key=NAME(8, 5, "on_complete"),
+                        equals=EQUALS(8, 16),
                         value=KatFunction(
                             directive=NAME(8, 17, "subanalysis"),
                             arguments=[],
                             extra=[LPAREN(8, 28), RPAREN(8, 29)],
                         ),
-                        extra=[EQUALS(8, 16)],
                     ),
                 ],
                 extra=[

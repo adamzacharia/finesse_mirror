@@ -1,10 +1,4 @@
-from finesse.cymath.complex cimport complex_t, cnorm
-
-cdef extern from "complex.h" nogil:
-    double cabs(double complex z)
-    double cimag(double complex z)
-    double creal(double complex z)
-    double complex conj(double complex z)
+from finesse.cymath.complex cimport complex_t, cnorm, cabs, cimag, creal, conj
 
 cdef extern from "math.h" nogil:
     double atan2(double y, double x)
@@ -111,6 +105,13 @@ cpdef inline double overlap(complex_t qx, complex_t qy) nogil:
     return fabs(4 * cimag(qx) * cimag(qy)) / cnorm(conj(qx) - qy)
 
 
+cdef void c_abcd_multiply(
+    const double* m1,
+    const double* m2,
+    double* out,
+    bint m2_refl_transform=?
+) nogil
+
 cdef void abcd_multiply(
     const double[:, ::1] m1,
     const double[:, ::1] m2,
@@ -118,9 +119,11 @@ cdef void abcd_multiply(
     bint m2_refl_transform=?
 ) nogil
 
-cdef void sym_abcd_multiply(
+cpdef void sym_abcd_multiply(
     object[:, ::1] m1,
     object[:, ::1] m2,
     object[:, ::1] out,
     bint m2_refl_transform=?
 )
+
+cpdef bint is_abcd_changing(object[:, ::1] M)

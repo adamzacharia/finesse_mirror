@@ -9,6 +9,7 @@ from .util import (
     quiet_option,
     fancy_error_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     network_type_argument,
     graph_layout_argument,
@@ -28,10 +29,15 @@ from .util import (
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def run(
-    ctx, input_file, plot, trace, legacy,
+    ctx,
+    input_file,
+    plot,
+    trace,
+    legacy,
 ):
     """Run a Finesse script."""
     state = ctx.ensure_object(KatState)
@@ -57,7 +63,7 @@ def run(
         state.print("Solution:", fg="green", bold=True)
         state.print(solution, indent=1)
 
-        if plot:
+        if hasattr(solution, "plot") and plot:
             from .. import configure
 
             configure(plotting=True)
@@ -83,6 +89,7 @@ def run(
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy):
@@ -111,16 +118,20 @@ def info(ctx, input_file, summary, graph, network_type, layout, graphviz, legacy
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @legacy_option
 @verbose_option
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def path(ctx, input_file, from_, to, legacy):
@@ -145,6 +156,7 @@ def path(ctx, input_file, from_, to, legacy):
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def mismatches(ctx, input_file, direction, legacy):
@@ -155,7 +167,7 @@ def mismatches(ctx, input_file, direction, legacy):
     model = parse_path(state, input_file, legacy=legacy)
 
     try:
-        model.print_cavity_mismatches(direction=direction)
+        model.cavity_mismatches_table(direction=direction).print()
     except Exception as error:
         state.print_error(error, title="TRACE ERROR:")
 
@@ -163,10 +175,13 @@ def mismatches(ctx, input_file, direction, legacy):
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @click.option(
     "--symbolic",
@@ -198,6 +213,7 @@ def mismatches(ctx, input_file, direction, legacy):
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def trace(
@@ -219,7 +235,7 @@ def trace(
 
     if print_distances:
         # FIXME: print using state.
-        trace_solution.print_distances_matrix()
+        trace_solution.distances_matrix_table().print()
 
     if plot or save_figure:
         from finesse import configure
@@ -231,10 +247,13 @@ def trace(
 @click.command()
 @input_file_argument
 @click.option(
-    "--from", "from_", help="Start node.",
+    "--from",
+    "from_",
+    help="Start node.",
 )
 @click.option(
-    "--to", help="Stop node.",
+    "--to",
+    help="Stop node.",
 )
 @click.option(
     "-p",
@@ -271,6 +290,7 @@ def trace(
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def trace_animation(
@@ -290,7 +310,7 @@ def trace_animation(
     def parse_param_sweep(param, scale, start, stop, step):
         import numpy as np
 
-        param = model.reduce_get_attr(param)
+        param = model.get(param)
         func = np.linspace if scale == "lin" else np.logspace
         return param, func(start, stop, step)
 

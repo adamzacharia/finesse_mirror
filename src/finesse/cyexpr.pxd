@@ -1,3 +1,5 @@
+from cpython.ref cimport PyObject
+
 cdef extern from "tinyexpr.h" nogil:
     ctypedef struct te_expr:
         pass
@@ -31,10 +33,12 @@ cdef struct cy_expr:
 
     const char* expression
 
-cdef cy_expr* cy_expr_new() nogil
+    PyObject* byte_op_str
+
+cdef cy_expr* cy_expr_new() nogil except NULL
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1
 
-cdef void cy_expr_free(cy_expr* ex) nogil
+cdef void cy_expr_free(cy_expr* ex)
 
 cdef double cy_expr_eval(cy_expr* ex) nogil

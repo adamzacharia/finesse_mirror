@@ -1,14 +1,14 @@
-"""
-Top-level objects which specific detectors should inherit from.
-"""
+"""Top-level objects which specific detectors should inherit from."""
 
 from abc import ABC
 
 import numpy as np
 
-from finesse.element import ModelElement
-from finesse.components import Node
-from finesse.utilities.homs import make_modes, insert_modes, remove_modes
+from ..element import ModelElement
+from ..components import Node
+from ..exceptions import ContextualTypeError
+from ..utilities.homs import make_modes, insert_modes, remove_modes
+from ..env import warn
 
 
 class Detector(ABC, ModelElement):
@@ -22,8 +22,9 @@ class Detector(ABC, ModelElement):
     name : str
         Name of newly created detector.
 
-    node : :class:`.Node`
-        Node to read output from.
+    node : :class:`.Node` or :class:`.Port`
+        Node to read output from. If a port is given, it must have one node, so that
+        is is unambiguous which node to use.
 
     dtype : type, optional
         The numpy datatype for which this output result will be stored in.
@@ -47,25 +48,44 @@ class Detector(ABC, ModelElement):
 
         ModelElement.__init__(self, name)
 
-        if node is not None and not isinstance(node, Node):
-            msg = (
-                "Expected argument 'node' to be None or of type Node but "
-                f"got argument of type {type(node)}"
-            )
-            raise TypeError(msg)
+        if not isinstance(node, (Node, type(None))):
+            try:  # try and grab a node
+                if len(node.nodes) > 1:
+                    # node selection not obvious, inform user about assumption
+                    warn(
+                        "Detector node not specified. Assuming "
+                        f"'{node.component.name}.{node.name}.{node.nodes[0].name}'."
+                    )
+
+                node = node.nodes[0]
+            except Exception:
+                raise ContextualTypeError("node", node, allowed_types=(Node,))
 
         if node:
             node.used_in_detector_output.append(self)
 
         self.__output_information = OutputInformation(
-            name, (node,), dtype, unit, shape, label, needs_fields, needs_trace
+            name,
+            type(self),
+            (node,),
+            dtype,
+            unit,
+            shape,
+            label,
+            needs_fields,
+            needs_trace,
         )
 
-    def _on_remove(self):
-        self.node.used_in_detector_output.remove(self)
+    def _on_add(self, model):
+        for node in self.__output_information.nodes:
+            if node is not None and model is not node._model:
+                raise Exception(
+                    f"{repr(self)} is using a node {node} from a different model"
+                )
 
-    def _set_dtype(self, dtype):
-        self.__dtype = dtype
+    def _on_remove(self):
+        if self.node:
+            self.node.used_in_detector_output.remove(self)
 
     @property
     def output_information(self):
@@ -73,9 +93,8 @@ class Detector(ABC, ModelElement):
 
     @property
     def needs_fields(self):
-        """Flag indicating whether the detector requires light fields (i.e. solving
-        of the interferometer matrix).
-        """
+        """Flag indicating whether the detector requires light fields (i.e. solving of
+        the interferometer matrix)."""
         return self.__output_information.needs_fields
 
     @property
@@ -100,9 +119,14 @@ class Detector(ABC, ModelElement):
         return self.__output_information.dtype_shape
 
     def _update_dtype_shape(self, shape):
-        """Only to be used internally by detectors like Cameras
-        for updating the shape if resolution is changed."""
+        """Only to be used internally by detectors like Cameras for updating the shape
+        if resolution is changed."""
         self.__output_information._update_dtype_shape(shape)
+    
+    def _update_dtype(self, dtype):
+        """Only to be used internally by detectors like MathDetectors for updating the
+        dtype if the expression is changed."""
+        self.__output_information._set_dtype(dtype)
 
     @property
     def dtype_size(self):
@@ -118,20 +142,25 @@ class Detector(ABC, ModelElement):
     @property
     def unit(self):
         return self.__output_information.unit
+    
+    def _update_unit(self, unit):
+        self.__output_information._update_unit(unit)
 
     @property
     def label(self):
         return self.__output_information.label
+    
+    def _update_label(self, label):
+        self.__output_information._update_label(label)
 
 
 class MaskedDetector(Detector, ABC):
     """An abstract class from which detector types which can have mode masks derive.
 
-    Any detector object which calculates quantities involving loops over the
-    modes of a model should inherit from this --- allowing masks to be applied
-    to mode patterns via the methods of this class. Examples of detectors which
-    should derive from `MaskedDetector` are power-detectors, amplitude-detectors
-    and cameras.
+    Any detector object which calculates quantities involving loops over the modes of a
+    model should inherit from this --- allowing masks to be applied to mode patterns via
+    the methods of this class. Examples of detectors which should derive from
+    `MaskedDetector` are power-detectors, amplitude-detectors and cameras.
     """
 
     def __init__(self, *args, **kwargs):
@@ -145,15 +174,14 @@ class MaskedDetector(Detector, ABC):
     def has_mask(self):
         """Whether the detector has a mask applied to it.
 
-        Simply checks to see if the :attr:`.MaskedDetector.mask`
-        length is non-zero.
+        Simply checks to see if the :attr:`.MaskedDetector.mask` length is non-zero.
         """
         return len(self.mask)
 
     @property
     def mask(self):
-        """An array of HOMs to mask from the output. Any contributions from these
-        modes will be zeroed when calculating the detector output.
+        """An array of HOMs to mask from the output. Any contributions from these modes
+        will be zeroed when calculating the detector output.
 
         :getter: Returns the array of masked indices.
         :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for

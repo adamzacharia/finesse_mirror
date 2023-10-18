@@ -17,12 +17,10 @@ cdef class SignalGeneratorValues(BaseCValues):
 
 
 cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
-    def __init__(self, owner, sim, refill):
+    def __init__(self, owner, sim):
         super().__init__(
             owner,
             sim,
-            refill,
-            refill,
             Connections(),
             Connections(),
             SignalGeneratorValues()

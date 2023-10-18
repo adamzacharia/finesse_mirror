@@ -122,9 +122,9 @@ class KnmDetector(Detector):
         if self.__mode1_given and self.__mode2_given:
             shape = ()
         elif self.__mode1_given or self.__mode2_given:
-            shape = (sim.model_data.num_HOMs,)
+            shape = (sim.model_settings.num_HOMs,)
         else:
-            shape = (sim.model_data.num_HOMs, sim.model_data.num_HOMs)
+            shape = (sim.model_settings.num_HOMs, sim.model_settings.num_HOMs)
         self._update_dtype_shape(shape)
 
         for n, m in [(self.n1, self.m1), (self.n2, self.m2)]:
@@ -137,9 +137,9 @@ class KnmDetector(Detector):
 
         ws = KnmDetectorWorkspace(self, sim)
         if self.__mode1_given:
-            ws.from_idx = field_index(self.n1, self.m1, sim.model_data.homs_view)
+            ws.from_idx = field_index(self.n1, self.m1, sim.model_settings.homs_view)
         if self.__mode2_given:
-            ws.to_idx = field_index(self.n2, self.m2, sim.model_data.homs_view)
+            ws.to_idx = field_index(self.n2, self.m2, sim.model_settings.homs_view)
 
         comp_ws = list(filter(lambda x: x.owner == self.__comp, sim.workspaces))
         if not comp_ws:

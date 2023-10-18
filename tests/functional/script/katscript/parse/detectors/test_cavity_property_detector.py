@@ -9,9 +9,9 @@ from finesse.detectors.cavity_detector import CP_KEYWORDS
 def test_cavity_property_detector(keyword, expected):
     model = parse(
         f"""
-        m m1 R=0.99 T=0.01
-        m m2 R=0.99 T=0.01
-        s s1 m1.p2 m2.p1
+        m m1 R=0.99 T=0.01 Rc=-0.6
+        m m2 R=0.99 T=0.01 Rc=0.6
+        s s1 m1.p2 m2.p1 L=1
         cav cav1 m1.p2.o
         cp cav1cp cav1 {keyword}
         """

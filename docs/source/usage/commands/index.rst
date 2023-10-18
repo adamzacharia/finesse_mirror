@@ -12,14 +12,17 @@ specified once per model, others multiple times.
 
 .. kat:command:: lambda
 
-.. kat:command:: modes
-
 .. kat:command:: link
 
     :See Also:
 
         :kat:element:`space`
 
-.. kat:command:: intrix
+.. kat:command:: modes
+
+    Note: at least one of ``modes``, ``maxtem``, ``include`` and ``exclude`` must be
+    specified.
+
+.. kat:command:: phase_config
 
 .. kat:command:: tem

@@ -7,6 +7,7 @@ from .util import (
     quiet_option,
     fancy_error_option,
     debug_option,
+    log_display_level_option,
     log_exclude_option,
     parse_path,
     KatState,
@@ -21,6 +22,7 @@ from .util import (
 @quiet_option
 @fancy_error_option
 @debug_option
+@log_display_level_option
 @log_exclude_option
 @click.pass_context
 def convert(ctx, input_file, output_file, legacy):

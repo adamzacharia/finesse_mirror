@@ -1,9 +1,8 @@
-"""
-The ``detectors`` sub-module contains various non-physical detectors
-that can be used to probe to simulation at any point.
+"""The ``detectors`` sub-module contains various non-physical detectors that can be used
+to probe to simulation at any point.
 
-Listed below are all the sub-modules within ``detectors`` with brief
-descriptions of what is contained in each.
+Listed below are all the sub-modules within ``detectors`` with brief descriptions of
+what is contained in each.
 """
 
 from finesse.detectors.general import (
@@ -13,6 +12,7 @@ from finesse.detectors.general import (
     SymbolDetector,
 )
 from finesse.detectors.amplitude_detector import AmplitudeDetector
+from finesse.detectors.field_detector import FieldDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
 from finesse.detectors.camera import (
     Camera,
@@ -35,8 +35,6 @@ from finesse.detectors.powerdetector import (
     PowerDetector,
     PowerDetectorDemod1,
     PowerDetectorDemod2,
-    CustomPD,
-    SplitPD,
 )
 from finesse.detectors.quantum_noise_detector import (
     QuantumNoiseDetector,
@@ -47,7 +45,8 @@ from finesse.detectors.quantum_noise_detector import (
     QuantumShotNoiseDetectorDemod2,
     GeneralQuantumNoiseDetector,
 )
-
+from .optimal_q import OptimalQ
+from .math_detector import MathDetector
 
 __all__ = (
     "Detector",
@@ -55,6 +54,7 @@ __all__ = (
     "NoiseDetector",
     "SymbolDetector",
     "AmplitudeDetector",
+    "FieldDetector",
     "BeamProperty",
     "BeamPropertyDetector",
     "Camera",
@@ -76,8 +76,6 @@ __all__ = (
     "PowerDetector",
     "PowerDetectorDemod1",
     "PowerDetectorDemod2",
-    "CustomPD",
-    "SplitPD",
     "QuantumNoiseDetector",
     "QuantumNoiseDetectorDemod1",
     "QuantumNoiseDetectorDemod2",
@@ -85,4 +83,6 @@ __all__ = (
     "QuantumShotNoiseDetectorDemod1",
     "QuantumShotNoiseDetectorDemod2",
     "GeneralQuantumNoiseDetector",
+    "OptimalQ",
+    "MathDetector",
 )

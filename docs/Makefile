@@ -30,7 +30,6 @@ clean:
 .apipages: $(SRCFILES)
 	$(RESLATE) --clean
 	$(RESLATE) $(PKGDIR) -v
-	touch $@
 
 apipages: .apipages
 
@@ -40,6 +39,7 @@ html_build: apipages
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 html: html_build
+	touch .apipages
 
 htmlfast_build:
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t htmlfast
@@ -47,6 +47,7 @@ htmlfast_build:
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 htmlfast: htmlfast_build
+	touch .apipages
 
 htmlsingleproc_build: apipages
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
@@ -77,6 +78,7 @@ man_build: apipages
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
 man: man_build
+	touch .apipages
 
 epub_build: apipages
 	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
@@ -84,6 +86,7 @@ epub_build: apipages
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
 epub: epub_build
+	touch .apipages
 
 text_build: apipages
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
@@ -91,3 +94,4 @@ text_build: apipages
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
 text: text_build
+	touch .apipages

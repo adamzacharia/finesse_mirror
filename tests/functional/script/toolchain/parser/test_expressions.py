@@ -7,7 +7,7 @@ from finesse.script.containers import (
     KatGroupedExpression,
     KatNumericalArray,
 )
-from ..util import (
+from testutils.tokens import (
     NAME,
     NUMBER,
     SPACE,
@@ -266,7 +266,10 @@ def test_parentheses(parser, expression, expected):
                     NUMBER(1, 18, "3"),
                     KatExpression(
                         operator=POWER(1, 21),
-                        arguments=[NUMBER(1, 20, "5"), NUMBER(1, 23, "2"),],
+                        arguments=[
+                            NUMBER(1, 20, "5"),
+                            NUMBER(1, 23, "2"),
+                        ],
                         extra=[],
                     ),
                 ],
@@ -464,8 +467,9 @@ def test_precendence(parser, expression, expected):
 def test_unary_number(parser, sign, expression):
     """Test unary numbers.
 
-    Unary numbers like -1 get parsed into the function MINUS(1). That means the number is always
-    parsed without the sign and the sign determines the function (MINUS or PLUS).
+    Unary numbers like -1 get parsed into the function MINUS(1). That means the number
+    is always parsed without the sign and the sign determines the function (MINUS or
+    PLUS).
     """
     assert parser.parse(f"fake_element el1 {sign}{expression}") == KatScript(
         arguments=[
@@ -511,7 +515,11 @@ def test_unary_number(parser, sign, expression):
             "b(1, 2, 3)",
             KatFunction(
                 directive=NAME(1, 18, "b"),
-                arguments=[NUMBER(1, 20, "1"), NUMBER(1, 23, "2"), NUMBER(1, 26, "3"),],
+                arguments=[
+                    NUMBER(1, 20, "1"),
+                    NUMBER(1, 23, "2"),
+                    NUMBER(1, 26, "3"),
+                ],
                 extra=[
                     LPAREN(1, 19),
                     COMMA(1, 21),

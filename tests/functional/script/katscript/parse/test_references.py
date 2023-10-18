@@ -3,7 +3,8 @@
 import pytest
 from finesse.script import parse
 from finesse.script.exceptions import KatScriptError
-from .....util import dedent_multiline, escape_full
+from finesse.symbols import Constant
+from testutils.text import dedent_multiline, escape_full
 
 
 @pytest.fixture
@@ -15,8 +16,8 @@ def model_with_references(model):
 
         l L0 P=1
         s s1 L0.p1 ITM.p1
-        m ITM R=1-&ETM.T L=0
-        s sCAV ITM.p2 ETM.p1 L=&L
+        m ITM R=1-ETM.T L=0
+        s sCAV ITM.p2 ETM.p1 L=L
         m ETM R=0.99 T=0.01
         """
     )
@@ -30,14 +31,44 @@ def model_with_references_second_parse(model_with_references):
     return model_with_references
 
 
+def test_first_run(model_with_references):
+    model_with_references.run()
+
+
+def test_second_parse_run(model_with_references_second_parse):
+    model_with_references_second_parse.run()
+
+
+def test_symbolic_references(model_with_references):
+    assert model_with_references.ITM.R.eval() == 1 - model_with_references.ETM.T.eval()
+    assert model_with_references.spaces.sCAV.L.eval() == 1
+
+
 def test_reference():
-    """Test parameter reference syntax."""
-    parse(
+    model = parse(
         """
         l l1
-        l l2 P=&l1.P
+        l l2 P=l1.P
         """
     )
+    assert model.l2.P.value == model.l1.P.ref
+
+
+def test_self_reference__mirror():
+    model = parse("m m1 R=1-m1.T T=0.5")
+    assert model.m1.T.value == 0.5
+    assert model.m1.R.value == Constant(1) - model.m1.T.ref
+
+
+def test_self_reference__gauss():
+    model = parse(
+        """
+        l l1
+        gauss g1 l1.p1.o w0x=0.01 w0y=g1.w0x zx=100 zy=g1.zx
+        """
+    )
+    assert model.g1.w0y.value == model.g1.w0x.ref
+    assert model.g1.zy.value == model.g1.zx.ref
 
 
 def test_default_reference():
@@ -47,7 +78,7 @@ def test_default_reference():
         """
         var myvar 180
         l l1
-        l l2 P=&l1.P phase=&myvar
+        l l2 P=l1.P phase=myvar
         """
     )
     assert model.l2.phase.eval() == 180
@@ -57,66 +88,94 @@ def test_default_reference():
     "script,error",
     (
         pytest.param(
+            "l l1 P=l2.P",
+            (
+                "\nline 1: model has no attribute 'l2'\n"
+                "\nNo suggestions found for 'l2'\n"
+                "-->1: l l1 P=l2.P\n"
+                "             ^^^^"
+            ),
+            id="ref-to-non-existent-element-1",
+        ),
+        pytest.param(
+            dedent_multiline(
+                """
+                m m1
+                l l1 P=m1.
+                """
+            ),
+            (
+                "\nline 2: 'm1.' should not end with a '.'\n"
+                "   1: m m1\n"
+                "-->2: l l1 P=m1.\n"
+                "             ^^^"
+            ),
+            id="ref-to-non-existent-element-2",
+        ),
+        pytest.param(
+            "l l1 P=l1.P",
+            (
+                "\nline 1: cannot set l1.P to self-referencing value l1.P\n"
+                "-->1: l l1 P=l1.P\n"
+                "             ^^^^"
+            ),
+            id="ref-to-self",
+        ),
+        pytest.param(
+            "l l1 P=l1.A",
+            (
+                "\nline 1: model has no attribute 'l1.A'\n"
+                "\nDid you mean: 'l1.P' or 'l1.f'?\n"
+                "-->1: l l1 P=l1.A\n"
+                "             ^^^^"
+            ),
+            id="ref-to-nonexistent-same-element-arg",
+        ),
+        pytest.param(
+            # this used to suggest '__dict__', because it is a an attribute of Model
+            "l l1 P=__dic__",
+            (
+                "\nline 1: model has no attribute '__dic__'\n"
+                "\nNo suggestions found for '__dic__'\n"
+                "-->1: l l1 P=__dic__\n"
+                "             ^^^^^^^"
+            ),
+            id="ref-to-dunder-attribute-no-suggestion",
+        ),
+        # Make sure class attributes are not accepted as valid references
+        pytest.param(
+            # this used to suggest '__dict__', because it is a an attribute of Model
+            "l l1 P=__dict__",
+            (
+                "\nline 1: Forbidden word '__dict__' in this context (python class attribute)\n"
+                "\nNo suggestions found for '__dict__'\n"
+                "-->1: l l1 P=__dict__\n"
+                "             ^^^^^^^^"
+            ),
+            id="ref-to-class-attribute",
+        ),
+        # Components with constructors that contain **kwargs should also be handled.
+        pytest.param(
             dedent_multiline(
                 """
                 l l1
-                l l2 P=&l1.P phase=&l1
+                gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=g1.zz
                 """
             ),
             (
-                "\nline 2: l1 cannot be referenced because type 'Laser' has no default model "
-                "parameter (hint: try '&l1.[some parameter]')\n"
+                "\nline 2: model has no attribute 'g1.zz'\n"
+                "\nDid you mean: 'g1.zx' or 'g1.zy'?\n"
                 "   1: l l1\n"
-                "-->2: l l2 P=&l1.P phase=&l1\n"
-                "                         ^^^"
+                "-->2: gauss g1 l1.p1.o w0x=0.01 w0y=0.01 zx=100 zy=g1.zz\n"
+                "                                                   ^^^^^"
             ),
-            id="ref-to-element-without-default-parameter",
-        ),
-        pytest.param(
-            "l l1 P=&l2.P",
-            (
-                "\nline 1: model has no attribute 'l2.P'\n"
-                "-->1: l l1 P=&l2.P\n"
-                "             ^^^^^"
-            ),
-            id="ref-to-non-existent-element",
-        ),
-        pytest.param(
-            "l l1 P=&l2.P.",
-            (
-                "\nline 1: 'l2.P.' should not end with a '.'\n"
-                "-->1: l l1 P=&l2.P.\n"
-                "             ^^^^^^"
-            ),
-            id="ref-to-non-existent-element",
-        ),
-        pytest.param(
-            "l l1 P=&l1.P",
-            (
-                "\nline 1: cannot set l1.P to self-referencing value l1.P\n"
-                "-->1: l l1 P=&l1.P\n"
-                "             ^^^^^"
-            ),
-            id="ref-to-self",
+            id="ref-to-nonexistent-same-element-arg--component-with-kwargs",
         ),
     ),
 )
 def test_invalid_reference(script, error):
     with pytest.raises(KatScriptError, match=escape_full(error)):
         parse(script)
-
-
-def test_references(model_with_references):
-    assert model_with_references.ITM.R.eval() == 1 - model_with_references.ETM.T.eval()
-    assert model_with_references.spaces.sCAV.L.eval() == 1
-
-
-def test_first_run(model_with_references):
-    model_with_references.run()
-
-
-def test_second_parse_run(model_with_references_second_parse):
-    model_with_references_second_parse.run()
 
 
 def test_geometric_parameters_as_references():
@@ -132,7 +191,7 @@ def test_geometric_parameters_as_references():
         s s0 L0.p1 ITM.p1
 
         m ITM R=0.99 T=0.01 Rc=-10
-        s CAV ITM.p2 ETM.p1 L=&L    # <-------
+        s CAV ITM.p2 ETM.p1 L=L    # <-------
         m ETM R=0.99 T=0.01 Rc=10
 
         cav FP ITM.p2.o
@@ -142,6 +201,7 @@ def test_geometric_parameters_as_references():
     )
 
     # Check reference.
-    assert model.spaces.CAV.L.value == model.L.value
+    assert model.spaces.CAV.L == model.L
+    assert model.spaces.CAV.L.value == model.L
     # Check value.
     assert model.spaces.CAV.L.eval() == 1

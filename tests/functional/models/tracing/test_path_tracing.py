@@ -11,7 +11,7 @@ from finesse.detectors import PowerDetector
 @pytest.fixture
 def fabry_perot(model):
     """Fixture for constructing a Fabry-Perot cavity."""
-    model.add([Laser("L0"), Mirror("ITM"), Mirror("ETM")])
+    model.add([Laser("L0"), Mirror("ITM", Rc=-0.6), Mirror("ETM", Rc=0.6)])
     model.connect(model.L0.p1, model.ITM.p1)
     model.connect(model.ITM.p2, model.ETM.p1, L=1)
     model.add(Cavity("cav", model.ITM.p2.o, model.ITM.p2.i))
@@ -91,7 +91,8 @@ def test_fullpath_fabry_perot(fabry_perot):
 
 
 def test_fullpath_fabry_perot_with_via_nodes(fabry_perot):
-    """Test path finding from a single laser to a Fabry-Perot cavity via specified nodes."""
+    """Test path finding from a single laser to a Fabry-Perot cavity via specified
+    nodes."""
     # Full roundtrip.
     result_roundtrip = fabry_perot.path(
         fabry_perot.L0.p1.o, fabry_perot.ETM.p2.o, via_node=fabry_perot.ITM.p2.i
@@ -199,3 +200,39 @@ def test_fullpath_simple_michelson_with_via_nodes(simple_michelson):
         (simple_michelson.BS.p4.o, None),
     ]
     assert result_AS == target_AS
+
+
+def test_issue_388():
+    """Issue is because of borrowed space ports being used and converted into the owner
+    nodes in this case lens1 or l1, and being the wrong direction."""
+    import finesse
+
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=10
+        gauss g1 l1.p1.o w0=1.25e-3 z=-14e-3
+        s s1 l1.p1 len1.p1 L=0.097
+        lens len1  f=-76.16e-3
+        """
+    )
+
+    path = model.path("l1.p1", "s1.p2")
+
+    assert path.nodes_only[0] is model.l1.p1.o
+    assert path.nodes_only[1] is model.s1.p2.o  # Issue 388
+
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=10
+        gauss g1 l1.p1.o w0=1.25e-3 z=-14e-3
+        s s1 l1.p1 len1.p1 L=0.097
+        lens len1  f=-76.16e-3
+        """
+    )
+
+    path = model.path("s1.p2", "l1.p1")
+
+    assert path.nodes_only[0] is model.s1.p2.i
+    assert path.nodes_only[1] is model.l1.p1.i

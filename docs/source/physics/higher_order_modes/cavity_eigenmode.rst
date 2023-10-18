@@ -53,10 +53,10 @@ This requirement can formulated in a compact way by defining the parameter :math
 .. math::
     m \equiv \frac{A+D}{2},
 
-where :math:`A` and :math:`B` are the coefficients of the round-trip matrix
+where :math:`A` and :math:`D` are the coefficients of the round-trip matrix
 :math:`M_{\mathrm{rt}}`. The stability criterion then simply becomes:
 
-.. math:
+.. math::
     m^2 < 1.
 
 The stability of simple cavities are often described using *g-factors*. These factors

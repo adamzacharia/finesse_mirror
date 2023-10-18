@@ -17,14 +17,14 @@ class DenseMatrix:
 
         > DM = DenseMatrix("abc")
         >
-        > DM.add_diagonal_elements(5, 0, 'a')
-        > DM.add_diagonal_elements(5, 1, 'b')
-        > DM.add_diagonal_elements(5, 2, 'c')
-        > DM.add_diagonal_elements(2, 3, 'd')
+        > DM.declare_equations(5, 0, 'a')
+        > DM.declare_equations(5, 1, 'b')
+        > DM.declare_equations(5, 2, 'c')
+        > DM.declare_equations(2, 3, 'd')
         >
-        > v1 = DM.get_sub_matrix_view(0, 1, 'b')
-        > v2 = DM.get_sub_diagonal_view(0, 2, 'b')
-        > v3 = DM.get_sub_matrix_view(3, 1, 'b')
+        > v1 = DM.declare_submatrix_view(0, 1, 'b')
+        > v2 = DM.declare_subdiagonal_view(0, 2, 'b')
+        > v3 = DM.declare_submatrix_view(3, 1, 'b')
         >
         > DM.construct()
         >
@@ -47,7 +47,7 @@ class DenseMatrix:
             self._from = _from
             self._to = _to
             self.type = mtype
-            Matrix.add_submatrix(_from, _to, name, self, mtype)
+            Matrix._declare_submatrix(_from, _to, name, self, mtype)
 
         @property
         def from_idx(self):
@@ -83,13 +83,13 @@ class DenseMatrix:
     def name(self):
         return self.__name
 
-    def get_sub_matrix_view(self, from_node, to_node, name):
+    def declare_submatrix_view(self, from_node, to_node, name):
         return DenseMatrix.SubMatrixView(self, from_node, to_node, name, "m")
 
-    def get_sub_diagonal_view(self, from_node, to_node, name):
+    def declare_subdiagonal_view(self, from_node, to_node, name):
         return DenseMatrix.SubMatrixView(self, from_node, to_node, name, "d")
 
-    def add_diagonal_elements(self, Neqs, index, name):
+    def declare_equations(self, Neqs, index, name):
         """Adds a submatrix to the matrix along its diagonal. This defines what
         equations exist in the matrix, the submatrix values cannot be changed after
         this, they are always `1` Before other submatrices can be added to the matrix
@@ -141,7 +141,7 @@ class DenseMatrix:
         self.diag_map[index] = self.num_eqs
         self.num_eqs += Neqs
 
-    def add_submatrix(self, _from, _to, name, callback=None, type_="m"):
+    def _declare_submatrix(self, _from, _to, name, callback=None, type_="m"):
         """Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer
         to the variable dependency of the equations this submatrix represents, i.e. the
         equations in submatrix `_to` depends on the values in `-from`. Therefore `_from`

@@ -12,12 +12,15 @@ from .parameter cimport (
     ParameterState,
     GeometricParameter,
 )
-from .exceptions import ModelParameterDefaultValueError
-
+from .exceptions import ModelParameterDefaultValueError, ContextualValueError
+from .utilities.tables import Table
+from .symbols import Symbol
+from .freeze import canFreeze
 
 LOGGER = logging.getLogger(__name__)
 
 
+@canFreeze
 class ModelElement:
     """Base for any object which can be an element of a :class:`.Model`.
 
@@ -36,15 +39,18 @@ class ModelElement:
     _validators = defaultdict(dict)
     _setters = defaultdict(dict)
     _default_parameter_name = dict()
-
+    _unique_element = False
     # Info parameters.
     _info_param_dict = defaultdict(dict)
 
     def __new__(cls, name, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
+        instance._unfreeze()
         instance._params = []
         instance._info_params = instance._info_param_dict[cls]
         instance._ModelElement__name = name
+        instance._unique_element = bool(cls._unique_element)
+        instance._ModelElement__model = None
 
         # Loop through each of the parameters that have been defined
         # in the class and instantiate an object to represent them
@@ -62,10 +68,20 @@ class ModelElement:
     def __init__(self, name):
         from finesse.utilities import check_name
 
-        self.__model = None
-        self.__name = check_name(name)
+        self._params_changing = None
+        self._params_evald = None
+        self._legacy_script_line_number = 0
+
+        try:
+            self.__name = check_name(name)
+        except ValueError as e:
+            raise ContextualValueError(
+                {"name": name},
+                "can only contain alphanumeric and underscore characters"
+            )
+
         self._add_to_model_namespace = True
-        self._namespace = "."
+        self._namespace = (".", )
 
     def __str__(self):
         params = {param.name: str(param.value) for param in self.parameters}
@@ -74,7 +90,7 @@ class ModelElement:
         return f"{self.__class__.__name__}({', '.join(values)})"
 
     def __repr__(self):
-        return "<'{}' @ {} ({})>".format(
+        return "❮'{}' @ {} ({})❯".format(
             self.name, hex(id(self)), self.__class__.__name__
         )
 
@@ -96,21 +112,16 @@ class ModelElement:
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
 
-    def info(self, tablefmt="fancy_grid"):
+    def info(self):
         """Element information.
-
-        Parameters
-        ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
         str
             The formatted info.
         """
-        params = self.parameter_table(tablefmt=tablefmt)
-        info_params = self.info_parameter_table(tablefmt=tablefmt)
+        params = str(self.parameter_table())
+        info_params = self.info_parameter_table()
 
         msg = f"{self.__class__.__name__} {self.name}\n"
         msg += "\nParameters:\n"
@@ -121,41 +132,36 @@ class ModelElement:
 
         if info_params is not None:
             msg += "\nInformation:\n"
-            msg += self.info_parameter_table(tablefmt=tablefmt)
+            msg += str(self.info_parameter_table())
 
         return msg
 
-    def parameter_table(self, tablefmt="fancy_grid"):
+    def parameter_table(self):
         """Model parameter table.
-
-        Parameters
-        ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
-        str
+        finesse.utilities.Table
             The formatted parameter info table.
         None
             If there are no parameters.
         """
-        from tabulate import tabulate
 
         if not self.parameters:
             return
 
-        table = []
-        headers = ["Description", "Value"]
+        table = [["Description", "Value"]]
 
         # Loop in reverse so we can keep the natural order of each element's parameters in its
         # corresponding model parameter class decorators.
-        for field in reversed(self.parameters):
-            table.append([field.description, field])
+        table += [
+            [field.description, field]
+            for field in reversed(self.parameters)
+        ]
 
-        return tabulate(table, headers, tablefmt=tablefmt)
+        return Table(table, headerrow = True, headercolumn = False)
 
-    def info_parameter_table(self, tablefmt="fancy_grid"):
+    def info_parameter_table(self):
         """Info parameter table.
 
         This provides a table with useful fields in addition to those contained in
@@ -163,8 +169,6 @@ class ModelElement:
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         Returns
         -------
@@ -173,20 +177,20 @@ class ModelElement:
         None
             If there are no info parameters.
         """
-        from tabulate import tabulate
 
         if not self._info_params:
             return
 
+        table = [["Description", "Value"]]
+
         # Loop in reverse so we can keep the natural order of each element's parameters in its
         # corresponding info parameter class decorators.
-        table = [
+        table += [
             [description, getattr(self, name)]
             for name, (description, _) in reversed(self._info_params.items())
         ]
-        headers = ["Description", "Value"]
 
-        return tabulate(table, headers, tablefmt=tablefmt)
+        return Table(table, headerrow=True, headercolumn=False)
 
     @property
     def parameters(self):
@@ -223,7 +227,8 @@ class ModelElement:
 
     @property
     def ref(self):
-        """Reference to the default model parameter, if set.
+        """
+        Reference to the default model parameter, if set.
 
         Returns
         -------
@@ -280,10 +285,13 @@ class ModelElement:
         Exception
             If the model is already set for this element.
         """
-        if self.__model is not None:
+        if model is not None and self.__model is not None:
             raise Exception("Model is already set for this element")
-
-        self.__model = weakref.ref(model)
+        if model is None:
+            # The element has been removed from a model
+            self.__model = None
+        else:
+            self.__model = weakref.ref(model)
 
     def _reset_model(self, new_model):
         """Resets the model that this element is associated with. Note, this should
@@ -302,10 +310,13 @@ class ModelElement:
         self._params_changing = set(
             p for p in reversed(self.parameters) if p.is_changing
         )
-        self._params_evald = {
-            p.name: (p.value.eval() if hasattr(p.value, "eval") else p.value)
-            for p in reversed(self.parameters)
-        }
+        try:
+            self._params_evald = {}
+            for p in reversed(self.parameters):
+                self._params_evald[p.name] = (p.value.eval() if hasattr(p.value, "eval") else p.value)
+        except ArithmeticError as ex:
+            ex.args = (f"Error evaluating {p}: {str(ex)}",)
+            raise ex
 
     def _clear_changing_params(self):
         """Sets the set `self._params_changing` and the dict `self._params_evald` to None
@@ -359,8 +370,8 @@ cdef class BaseCValues:
     cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
         """Allocates the memory needed to store double values for the requested parameters.
 
-        Example
-        -------
+        Examples
+        --------
         An array of pointers to the double variables where each parameter should be copied across
         to.
 
@@ -477,9 +488,21 @@ cdef class ElementWorkspace:
 
             params = numeric_params + symbolic_params
             if self.num_changing_parameters > 0:
+                if self.chprm != NULL or self.chprm_target != NULL or self.chprm_expr != NULL:
+                    raise MemoryError()
+
                 self.chprm = <PyObject**> calloc(self.num_changing_parameters, sizeof(PyObject*))
+                if not self.chprm:
+                    raise MemoryError()
+
                 self.chprm_target = <double**> calloc(self.num_changing_parameters, sizeof(double*))
+                if not self.chprm_target:
+                    raise MemoryError()
+
                 self.chprm_expr = <cy_expr**> calloc(self.num_changing_parameters, sizeof(cy_expr*))
+                if not self.chprm_expr:
+                    raise MemoryError()
+
                 i = 0
                 for p in params:
                     if p.is_changing:
@@ -490,6 +513,11 @@ cdef class ElementWorkspace:
                         Py_XINCREF(self.chprm[i])
                         (<BaseCValues>self.values).get_param_ptr(p.name, &self.chprm_target[i])
                         i += 1
+                        # Stop this changing parameter from changing the type of
+                        # variable it is (See #476). Problem comes about when a
+                        # non-symbolic changes to a symbolic after this code has
+                        # run, so then things like cy_expr_new have not been run.
+                        p.__disable_state_type_change = True
 
     cpdef int compile_cy_exprs(self) except -1:
         if not self.num_changing_parameters:
@@ -497,12 +525,17 @@ cdef class ElementWorkspace:
 
         for i in range(self.num_changing_parameters):
             if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                if cy_expr_init(
-                    self.chprm_expr[i],
-                    (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
-                ) == -1:
-                    return -1
-
+                try:
+                    # occasionally expressions simplify and become a constant
+                    # so need to check
+                    expr = (<Parameter>self.chprm[i]).value.expand_symbols().eval(keep_changing_symbols=True)
+                    if isinstance(expr, Symbol):
+                        if cy_expr_init(
+                            self.chprm_expr[i], expr
+                        ) == -1:
+                            return -1
+                except:
+                    raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={<Parameter>self.chprm[i]}")
         return 0
 
     cpdef update_parameter_values(self):
@@ -520,7 +553,6 @@ cdef class ElementWorkspace:
                     setattr(self.values, p, vals[p])
                 else:
                     setattr(self.values, p, 0)
-
             self.first = False
 
         elif self.num_changing_parameters > 0:
@@ -543,14 +575,16 @@ cdef class ElementWorkspace:
                     raise ValueError("Parameter state was unexpected")
 
     def __dealloc__(self):
+        errors = []
         if self.num_changing_parameters > 0:
             for i in range(self.num_changing_parameters):
                 if (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
                     cy_expr_free(self.chprm_expr[i])
 
                 if self.chprm[i] == NULL:
-                    raise MemoryError()
-                Py_XDECREF(self.chprm[i])
+                    errors.append(i)
+                else:
+                    Py_XDECREF(self.chprm[i])
 
             if self.chprm != NULL:
                 free(self.chprm)
@@ -561,3 +595,14 @@ cdef class ElementWorkspace:
             if self.chprm_target != NULL:
                 free(self.chprm_target)
                 self.chprm_target = NULL
+
+            if len(errors) > 0:
+                raise MemoryError(f"unexpected self.chprm indices {errors} were NULL")
+
+    def __repr__(self):
+        try:
+            return "❮'{}' @ {} ({})❯".format(
+                self.owner.name, hex(id(self)), self.__class__.__name__
+            )
+        except:
+            return super().__repr__()

@@ -77,9 +77,9 @@ indents, the following would work for the above example::
 Singletons
 ~~~~~~~~~~
 
-The direct use of singletons (single-instance classes) in |Finesse| is discouraged because
-they create and modify global state in a way that is difficult to automatically reset.
-Improperly reset global state can cause problems for unit testing since tests may
+The direct use of singletons (single-instance classes) in |Finesse| is discouraged
+because they create and modify global state in a way that is difficult to automatically
+reset. Improperly reset global state can cause problems for unit testing since tests may
 implicitly rely on a certain default global state. One solution would be for each test
 that touches code containing singletons to fully reset any global state modified by such
 singletons, but this is difficult because each test must know about and how to reset

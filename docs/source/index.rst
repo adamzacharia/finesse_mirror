@@ -23,6 +23,7 @@
     :name: sec-usage
 
     getting_started/index
+    examples/index
     usage/index
     physics/index
     developer/index

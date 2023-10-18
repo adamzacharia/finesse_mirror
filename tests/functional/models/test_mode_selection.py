@@ -1,7 +1,18 @@
 """Test cases for selecting modes to include in a model."""
 
 import pytest
+from hypothesis import given, assume
+from hypothesis.strategies import one_of, composite, integers, complex_numbers, floats
 import numpy as np
+from finesse import Model
+
+
+HGs_order_2 = [[0, 0], [0, 1], [2, 0], [1, 0], [0, 2], [1, 1]]
+HGs_order_1 = [[0, 0], [0, 1], [1, 0]]
+HGs_order_4_even = [[0, 0], [2, 0], [0, 2], [4, 0], [2, 2], [0, 4]]
+HGs_order_3_odd = [[0, 0], [1, 0], [0, 1], [1, 1], [3, 0], [0, 3]]
+HGs_order_5_x = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]
+HGs_order_4_y = [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]]
 
 
 def test_maxtem_off(model):
@@ -12,97 +23,105 @@ def test_maxtem_off(model):
 
 def test_maxtem_zero(model):
     """Test HOMs when maxtem set to 0."""
-    model.select_modes(maxtem=0)
+    model.modes(maxtem=0)
     assert np.all(model.homs == [[0, 0]])
 
 
 def test_maxtem_on(model):
     """Test HOMs when maxtem set to 2."""
-    model.select_modes(maxtem=2)
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
+    model.modes(maxtem=2)
+    assert HGs_order_2 in model.homs
 
 
 def test_maxtem_on_increased(model):
     """Test HOMs when maxtem set higher."""
-    model.select_modes(maxtem=1)
-    assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
+    model.modes(maxtem=1)
+    assert HGs_order_1 in model.homs
 
-    model.select_modes(maxtem=2)
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
+    model.modes(maxtem=2)
+    assert HGs_order_2 in model.homs
 
 
 def test_maxtem_on_decreased(model):
     """Test HOMs when maxtem set lower."""
-    model.select_modes(maxtem=2)
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [2, 0]])
+    model.modes(maxtem=2)
+    assert HGs_order_2 in model.homs
 
-    model.select_modes(maxtem=1)
-    assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
+    model.modes(maxtem=1)
+    assert HGs_order_1 in model.homs
 
 
 def test_maxtem_on_to_off(model):
     """Test HOMs when maxtem set to 1 then off."""
-    model.select_modes(maxtem=1)
-    assert np.all(model.homs == [[0, 0], [0, 1], [1, 0]])
+    model.modes(maxtem=1)
+    assert HGs_order_1 in model.homs
 
-    model.select_modes("off")
+    model.modes("off")
     assert np.all(model.homs == [[0, 0]])
 
 
 def test_even_modes_specify_maxtem(model):
     """Test HOMs when modes set to even."""
-    model.select_modes("even", 4)
+    model.modes("even", 4)
 
-    assert np.all(model.homs == [[0, 0], [0, 2], [0, 4], [2, 0], [2, 2], [4, 0]])
+    assert HGs_order_4_even in model.homs
 
 
 def test_odd_modes_specify_maxtem(model):
     """Test HOMs when modes set to odd."""
-    model.select_modes("odd", 3)
+    model.modes("odd", 3)
 
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 3], [1, 0], [1, 1], [3, 0]])
+    assert HGs_order_3_odd in model.homs
 
 
 def test_tangential_modes_specify_maxtem(model):
     """Test HOMs when modes set to 5 for x-direction."""
-    model.select_modes("x", 5)
+    model.modes("x", 5)
 
-    assert np.all(model.homs == [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]])
+    assert HGs_order_5_x in model.homs
 
 
 def test_sagittal_modes_specify_maxtem(model):
     """Test HOMs when modes set to 4 for y-direction."""
-    model.select_modes("y", 4)
+    model.modes("y", 4)
 
-    assert np.all(model.homs == [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]])
+    assert HGs_order_4_y in model.homs
 
 
 def test_insert_single_mode(model):
-    """Test HOMs when maxtem set to 3 and modes set to x-direction, with extra mode included."""
-    model.select_modes(maxtem=3)
-    model.select_modes("x", 3)
+    """Test HOMs when maxtem set to 3 and modes set to x-direction, with extra mode
+    included."""
+    model.modes(maxtem=3)
+    model.modes("x", 3)
     model.include_modes("11")
 
-    assert np.all(model.homs == [[0, 0], [1, 0], [1, 1], [2, 0], [3, 0]])
+    assert [[0, 0], [1, 0], [1, 1], [2, 0], [3, 0]] in model.homs
 
 
 def test_insert_multiple_modes(model):
     """Test HOMs when maxtem set to even 4 modes, with extra mode included."""
-    model.select_modes("even", 4)
+    model.modes("even", 4)
     model.include_modes(["11", "32", "50"])
 
-    assert np.all(
-        model.homs
-        == [[0, 0], [0, 2], [0, 4], [1, 1], [2, 0], [2, 2], [3, 2], [4, 0], [5, 0]]
-    )
+    assert [
+        [0, 0],
+        [0, 2],
+        [0, 4],
+        [1, 1],
+        [2, 0],
+        [2, 2],
+        [3, 2],
+        [4, 0],
+        [5, 0],
+    ] in model.homs
 
 
 def test_negative_maxtem_is_invalid(model):
     """Test that maxtem cannot be negative."""
     with pytest.raises(ValueError):
-        model.select_modes(maxtem=-1)
+        model.modes(maxtem=-2)
     with pytest.raises(ValueError):
-        model.select_modes(maxtem=-314)
+        model.modes(maxtem=-314)
 
     assert np.all(model.homs == [[0, 0]])
 
@@ -110,23 +129,25 @@ def test_negative_maxtem_is_invalid(model):
 def test_non_integer_maxtem_is_invalid(model):
     """Test that maxtem cannot be floats."""
     with pytest.raises(ValueError):
-        model.select_modes(maxtem=3.4)
+        model.modes(maxtem=3.4)
     with pytest.raises(ValueError):
-        model.select_modes(maxtem=-3.4)
+        model.modes(maxtem=-3.4)
 
     assert np.all(model.homs == [[0, 0]])
 
 
 def test_unique_mode_indices(model):
     """Test HOMs when manually selected modes."""
-    model.select_modes(["00", "11", "22", "11", "00"])
 
-    assert np.all(model.homs == [[0, 0], [1, 1], [2, 2]])
+    with pytest.raises(ValueError):
+        model.modes(["00", "11", "22", "11", "00"])
+
+    assert np.all(model.homs == [[0, 0]])
 
 
-@pytest.mark.xfail(reason="See NOTE in Model.select_modes")
+@pytest.mark.xfail(reason="See NOTE in Model.modes")
 def test_warns_when_enabling(caplog):
-    """ Test that a warning is emitted when maxtem = 0
+    """Test that a warning is emitted when maxtem = 0
 
     Test that a warning is emitted when
     the model is automatically swicthed
@@ -137,12 +158,11 @@ def test_warns_when_enabling(caplog):
     displayed once.
     """
     import finesse
-    from finesse.enums import SpatialType
     import logging
 
     ifo = finesse.Model()
     ifo.parse(
-        f"""
+        """
 
     l LaserIn P=1
 
@@ -154,24 +174,22 @@ def test_warns_when_enabling(caplog):
     """
     )
 
-    assert ifo.spatial_type == SpatialType.PLANE
     assert not ifo.is_modal
     with caplog.at_level(logging.WARNING):
         ifo.parse(
-            f"""
+            """
         cavity fab1 ITM.p2 via=ETM.p1.i
         """
         )
         assert "enabled with only HG00" in caplog.text
 
-    assert ifo.spatial_type == SpatialType.MODAL
     assert ifo.is_modal
 
     # Check that this is only displayed once
     caplog.clear()
     with caplog.at_level(logging.WARNING):
         ifo.parse(
-            f"""
+            """
         s s02 ETM.p2 ITM2.p1 L=1
         m ITM2 R=0.99 T=0.01 Rc=-1
         s sCAV2 ITM2.p2 ETM2.p1 L=1.5
@@ -180,3 +198,27 @@ def test_warns_when_enabling(caplog):
         """
         )
         assert "enabled with only HG00" not in caplog.text
+
+
+@composite
+def non_whole_floats(draw):
+    value = draw(floats())
+    if value.is_integer():
+        assume(False)
+    return value
+
+
+@given(maxtem=integers(max_value=-1))
+def test_negative_integer_maxtem_is_invalid(maxtem):
+    """Test that maxtem cannot be negative integer."""
+    model = Model()  # Hypothesis can't use the fixture.
+    with pytest.raises(ValueError):
+        model.modes(maxtem=maxtem)
+
+
+@given(maxtem=one_of(non_whole_floats(), complex_numbers()))
+def test_non_integer_maxtem_is_invalid_fuzzing(maxtem):
+    """Test that maxtem cannot be non-integer."""
+    model = Model()  # Hypothesis can't use the fixture.
+    with pytest.raises((ValueError, TypeError)):
+        model.modes(maxtem=maxtem)

@@ -1,6 +1,6 @@
 import pytest
 from finesse.script.exceptions import KatSyntaxError
-from .....util import dedent_multiline, escape_full
+from testutils.text import dedent_multiline, escape_full
 
 
 @pytest.mark.parametrize(
@@ -127,6 +127,34 @@ from .....util import dedent_multiline, escape_full
                 "          ^"
             ),
             id="two-trailing-commas-comment-multiline",
+        ),
+        # Numbers.
+        pytest.param(
+            "m m1 01",
+            (
+                "\nline 1: leading zeros in integers are not permitted\n"
+                "-->1: m m1 01\n"
+                "           ^"
+            ),
+            id="integer-leading-zeros-1",
+        ),
+        pytest.param(
+            "m m1 001",
+            (
+                "\nline 1: leading zeros in integers are not permitted\n"
+                "-->1: m m1 001\n"
+                "           ^^"
+            ),
+            id="integer-leading-zeros-2",
+        ),
+        pytest.param(
+            "m m1 0.0.0",
+            (
+                "\nline 1: invalid number syntax\n"
+                "-->1: m m1 0.0.0\n"
+                "              ^^"
+            ),
+            id="invalid-float",
         ),
     ),
 )

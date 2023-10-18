@@ -2,17 +2,21 @@
 
 import logging
 import typing
+from functools import partial
 
 import numpy as np
 
-from finesse.components import Cavity, Space
-from finesse.components.general import Connector
-from finesse.components.node import Port, OpticalNode
-from finesse.environment import is_interactive
-from finesse.gaussian import BeamParam
-from finesse.symbols import evaluate, Symbol
-from finesse.solutions.base import BaseSolution
-from finesse.utilities.misc import is_iterable, pairwise
+from ..components import Cavity, Space
+from ..components.general import Connector
+from ..components.node import Port, OpticalNode
+from ..env import is_interactive, warn
+from ..gaussian import BeamParam
+from ..symbols import evaluate, Symbol
+from ..solutions.base import BaseSolution
+from ..utilities.misc import is_iterable, pairwise
+from ..utilities.tables import NumberTable
+from ..utilities.text import scale_si
+from ..exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -144,7 +148,7 @@ class PropagationSolution(BaseSolution):
             name = x
             model = self.__get_model()
             if model is None:
-                raise RuntimeError("Empty propagationSolution - no path traversed!")
+                raise RuntimeError("Empty PropagationSolution - no path traversed!")
 
             x = model.elements.get(name)
             if x is None:
@@ -161,6 +165,19 @@ class PropagationSolution(BaseSolution):
             )
 
         return x
+
+    def __get_node(self, x: str):
+        if len(x.split(".")) != 3:
+            raise ValueError(f"Unexpected node name format: {x}")
+
+        model = self.__get_model()
+        if model is None:
+            raise RuntimeError("Empty PropagationSolution - no path traversed!")
+
+        if not model.network.has_node(x):
+            raise ValueError(f"No node of name {x} exists in the model.")
+
+        return model.network.nodes[x]["weakref"]()
 
     @property
     def symbolic(self):
@@ -287,7 +304,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        agouy : float or :class:`.Operation`
+        agouy : float or :class:`.Function`
             The accumulated Gouy phase over the given spaces.
         """
         agouy = 0
@@ -316,7 +333,7 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        agouy : float or :class:`.Operation`
+        agouy : float or :class:`.Function`
             The accumulated Gouy phase up to the given `point`.
         """
 
@@ -333,14 +350,15 @@ class PropagationSolution(BaseSolution):
             agouy += info.get("acc_gouy", 0)
         return agouy
 
-    def abcd(self, up_to):
+    def abcd(self, up_to=None):
         """Composite ABCD matrix up to a specific point in the path.
 
         Parameters
         ----------
-        up_to : :class:`.OpticalNode` or :class:`.Port`
+        up_to : :class:`.OpticalNode` or :class:`.Port`, str, optional
             The location in the path at which to get the composite ABCD matrix. This
-            can be an optical node or a port.
+            can be an optical node or a port. When `None` it will be the `to_node` of
+            the propgagtion.
 
         Returns
         -------
@@ -355,6 +373,17 @@ class PropagationSolution(BaseSolution):
         te : TypeError
             If `up_to` is not an :class:`.OpticalNode` or :class:`.Port`.
         """
+        if up_to is None:
+            up_to = self.end_node
+
+        if isinstance(up_to, str):
+            try:
+                up_to = next(filter(lambda node: node.full_name == up_to, self.nodes))
+            except StopIteration:
+                raise FinesseException(
+                    f"Could not find a node in this propagation with the name `{up_to}`"
+                )
+
         if isinstance(up_to, OpticalNode):
             if up_to not in self.node_info:
                 raise KeyError(
@@ -390,45 +419,35 @@ class PropagationSolution(BaseSolution):
 
         return M
 
-    def q(self, at, which=None):
-        """Beam parameter at a given location of the path.
+    def q(self, at) -> BeamParam:
+        """Beam parameter at a given node of the path.
 
         Parameters
         ----------
-        at : :class:`.OpticalNode` or :class:`.Port` or :class:`.Connector` or str
+        at : :class:`.OpticalNode` or str
             The location in the path at which to get the beam parameter. This can
-            be an optical node, a port, a connector or the name of a connector.
-
-        which : str, optional; default: None
-            The direction of the beam parameter to retrieve. Only used if `at`
-            is a connector or name of a connector. Valid options are "in" for
-            the input node of the connector, or "out" for the output node of
-            the connector.
+            be an optical node or the name of the optical node.
 
         Returns
         -------
         q : :class:`.BeamParam`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the beam parameter corresponding
-            to this node is returned.
-
-        qs : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective beam parameters is returned.
+            The beam parameter corresponding to the specified node.
 
         Raises
         ------
         ke : KeyError
-            If `at` is a node or port which does not exist within the solution.
+            If `at` is a node which does not exist within the solution.
 
         ve : ValueError
-            If `which` is an invalid argument (see parameters above). Or if `at` corresponds
-            to a non-existent connector (or a connector not in the traced path).
+            If `at` is a string corresponding to a node which doesn't
+            exist in the associated model.
 
         te : TypeError
-            If `at` is not an :class:`.OpticalNode`, :class:`.Port`, :class:`.Connector`
-            or string.
+            If `at` is not an :class:`.OpticalNode` or a string.
         """
+        if isinstance(at, str):
+            at = self.__get_node(at)
+
         if isinstance(at, OpticalNode):
             if at not in self.node_info:
                 if at.opposite in self.node_info:
@@ -443,64 +462,12 @@ class PropagationSolution(BaseSolution):
                     )
             else:
                 q = self.node_info[at]["q"]
-
-        elif isinstance(at, Port):
-            ientry = self.node_info.get(at.i, {})
-            oentry = self.node_info.get(at.o, {})
-
-            if not ientry and not oentry:
-                raise KeyError(f"No port of name {at.full_name} in the solution.")
-
-            in_q = ientry.get("q", None)
-            out_q = oentry.get("q", None)
-
-            if in_q is None:
-                in_q = out_q.reverse()
-            elif out_q is None:
-                out_q = in_q.reverse()
-
-            q = {at.i: in_q, at.o: out_q}
-
-        elif isinstance(at, Connector) or isinstance(at, str):
-            at = self.__get_component(at)
-
-            if which is None:
-                q = self.comp_info[at]
-
-            elif isinstance(which, str):
-                if which.casefold() == "in":
-                    nodes = self.comp_info[at].keys()
-                    in_node = list(filter(lambda n: n.is_input, nodes))
-                    if not in_node:
-                        raise ValueError(
-                            f"No input node entry of component {at.name} exists"
-                        )
-                    q = self.comp_info[at][in_node[0]]
-                elif which.casefold() == "out":
-                    nodes = self.comp_info[at].keys()
-                    in_node = list(filter(lambda n: not n.is_input, nodes))
-                    if not in_node:
-                        raise ValueError(
-                            f"No output node entry of component {at.name} exists"
-                        )
-                    q = self.comp_info[at][in_node[0]]
-                else:
-                    raise ValueError(
-                        "Invalid string value for argument which. Expected 'in' or "
-                        f"'out' but got {which}"
-                    )
-
-            else:
-                raise ValueError(
-                    f"Invalid value and type for argument which. Expected 'in' or "
-                    f"'out' but got {which}"
-                )
         else:
             raise TypeError(f"Invalid type for at: {at}")
 
         return q
 
-    def beamsize(self, at, which=None):
+    def beamsize(self, at):
         """Beam radius at a given location of the path.
 
         Parameters
@@ -509,31 +476,20 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the beam size corresponding
-            to this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective beam sizes is returned.
+        w : float or :class:`.Function`
+            Beam size corresponding to the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(at, which=which)
-        # Both nodes present, so return dict of beamsizes for each
-        if isinstance(q_, dict):
-            return {node: q.w for node, q in q_.items()}
+        return self.q(at).w
 
-        return q_.w
-
-    def w(self, at, which=None):
+    def w(self, at):
         """Identical to :meth:`PropagationSolution.beamsize`."""
-        return self.beamsize(at, which=which)
+        return self.beamsize(at)
 
-    def waistsize(self, at, which=None):
+    def waistsize(self, at):
         """Waist radius as measured from a given location of the path.
 
         Parameters
@@ -542,31 +498,20 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the waist size using the beam
-            parameter basis at this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective waist sizes (using the node beam parameter bases) is returned.
+        w : float or :class:`.Function`
+            Waist size using the beam parameter basis at the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(at, which=which)
-        # Both nodes present, so return dict of beamsizes for each
-        if isinstance(q_, dict):
-            return {node: q.w0 for node, q in q_.items()}
+        return self.q(at).w0
 
-        return q_.w0
-
-    def w0(self, at, which=None):
+    def w0(self, at):
         """Identical to :meth:`PropagationSolution.waistsize`."""
-        return self.waistsize(at, which=which)
+        return self.waistsize(at)
 
-    def waistpos(self, from_point, which=None):
+    def waistpos(self, from_point):
         """Waist position as measured at `from_point`.
 
         Parameters
@@ -575,28 +520,18 @@ class PropagationSolution(BaseSolution):
 
         Returns
         -------
-        w : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the distance to the waist
-            from this node is returned.
-
-        ws : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective distances to the waist is returned.
+        w : float or :class:`.Function`
+            Distance to the waist from the specified node.
 
         Raises
         ------
         See :meth:`.PropagationSolution.q`.
         """
-        q_ = self.q(from_point, which=which)
-        if isinstance(q_, dict):
-            return {node: q.z for node, q in q_.items()}
+        return self.q(from_point).z
 
-        return q_.z
-
-    def z0(self, from_point, which=None):
+    def z0(self, from_point):
         """Identical to :meth:`PropagationSolution.waistpos`."""
-        return self.waistpos(from_point, which=which)
+        return self.waistpos(from_point)
 
     def __getitem__(self, key):
         if isinstance(key, OpticalNode):
@@ -612,8 +547,8 @@ class PropagationSolution(BaseSolution):
         """Compute the distances between each optic, relative to each other.
 
         Returns a dict of dicts for each "delta z". Note that each distance value is
-        in metres. Use :meth:`PropagationSolution.print_distances_matrix` to print a tabulated
-        string representation of this dict.
+        in metres. Use :meth:`PropagationSolution.distances_matrix_table` to create a
+        tabulated representation of this dict.
 
         Parameters
         ----------
@@ -637,9 +572,7 @@ class PropagationSolution(BaseSolution):
             Dict of dicts for each dz between components.
         """
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         deltas = {}
         outer_done = set()
@@ -664,25 +597,15 @@ class PropagationSolution(BaseSolution):
 
         return deltas
 
-    def print_distances_matrix(
-        self, scale=1, ztype="geometric", tablefmt="fancy_grid", subs=None
+    def distances_matrix_table(
+        self, ztype="geometric", subs=None, numfmt=None, **kwargs
     ):
-        """Print the distances between each optic, relative to each other, in a table.
-
-        Note that all distances are in metres by default. You can apply a scaling factor,
-        via the `scale` argument, to all values to change the units accordingly.
+        """Returns the distances between each optic, relative to each other, in a table.
 
         Parameters
         ----------
-        ztype : str, optional; default: "geometric:
+        ztype : str, optional; default: "geometric":
             See :meth:`.PropagationSolution.compute_distances_matrix`.
-
-        scale : float, optional
-            Scaling factor to apply to distances. Defaults to unity such
-            that all distances are in metres.
-
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -690,21 +613,34 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to using an SI scale function.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
-        from tabulate import tabulate
 
         deltas = self.compute_distances_matrix(ztype=ztype, subs=subs)
 
-        table = []
-        headers = [comp.name for comp in self.components]
+        table = [list(deltas[comp].values()) for comp in deltas]
+        colnames = [comp.name for comp in self.components]
+        rownames = [comp.name for comp in deltas]
 
-        for comp1 in deltas:
-            entry = [comp1.name]
-            for dz in deltas[comp1].values():
-                entry.append(scale * dz)
-            table.append(entry)
+        if numfmt is None:
+            numfmt = partial(scale_si, units="m")
 
-        print(tabulate(table, headers, tablefmt=tablefmt))
+        return NumberTable(
+            table,
+            colnames=colnames,
+            rownames=rownames,
+            numfmt=numfmt,
+            **kwargs,
+        )
 
     def position(self, point, ptype="geometric"):
         """Gets the position of the specified `point` relative to the start node.
@@ -778,13 +714,11 @@ class PropagationSolution(BaseSolution):
 
         return z
 
-    def make_table(self, tablefmt="fancy_grid", subs=None):
+    def table(self, subs=None, numfmt=None, **kwargs):
         """Construct a table showing the beam properties at each node.
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -793,42 +727,41 @@ class PropagationSolution(BaseSolution):
             If this solution object is not symbolic then this argument
             is ignored.
 
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
+
         Returns
         -------
-        table : str
-            The table as a string.
+        table : finesse.utilities.NumberTable
         """
-        from tabulate import tabulate
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         table = []
-        headers = [
-            "Name",
-            "z [m]",
-            "w0 [mm]",
-            "zr [m]",
-            "w [mm]",
-            "RoC [m]",
-            "Acc. Gouy [deg]",
-            "q",
-        ]
+        names = []
+        headers = ["z", "w0", "zr", "w", "RoC", "Acc. Gouy", "q"]
 
-        format_q = lambda q: f"{q.real:.3f} + {q.imag:.3f}j"
+        if numfmt is None:
+            numfmt = (
+                [partial(scale_si, units="m")] * 5
+                + [partial(scale_si, units="°")]
+                + [lambda q: f"{q.real:.3f} + {q.imag:.3f}j"]
+            )
 
         agouy = 0
         for node, info in self.node_info.items():
-            name = node.full_name
             z = self._eval_z_for_display(info, subs=subs)
             q = self._eval_q_for_display(info, subs=subs)
-
-            w0 = q.w0 / 1e-3
-            zr = q.zr
-            w = q.w / 1e-3
-            Rc = q.Rc
 
             if node.is_input:  # accumulate the Gouy phase
                 space_info = self.comp_info.get(node.space)
@@ -840,23 +773,21 @@ class PropagationSolution(BaseSolution):
             else:
                 agouy_val = agouy
 
-            table.append([name, z, w0, zr, w, Rc, agouy_val, format_q(q)])
-
-        return tabulate(table, headers, tablefmt=tablefmt)
+            table.append([z, q.w0, q.zr, q.w, q.Rc, agouy_val, q])
+            names.append(node.full_name)
+        return NumberTable(table, headers, names, numfmt=numfmt)
 
     def __str__(self):
-        return self.make_table()
+        return str(self.table())
 
-    def print(self, tablefmt="fancy_grid", subs=None):
+    def print(self, subs=None, numfmt=None, **kwargs):
         """Print the propagated beam properties at each node in a table format.
 
-        This internally calls :meth:`.PropagationSolution.make_table` and
+        This internally calls :meth:`.PropagationSolution.table` and
         prints its return string.
 
         Parameters
         ----------
-        tablefmt : str, optional; default: "fancy_grid"
-            The plain-text table format to pass to tabulate.
 
         subs : dict, optional
             A dictionary of model parameter to value substitutions
@@ -864,8 +795,20 @@ class PropagationSolution(BaseSolution):
 
             If this solution object is not symbolic then this argument
             is ignored.
+
+        numfmt : str or func, optional
+            Either a function to format numbers or a formatting string. The
+            function must return a string. Defaults to "{:.3f}" for the first
+            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            last one.
+
+        **kwargs : dict, optional
+            Additional arguments to create the table.
+            See `finesse.utilities.tables.NumberTable` for further documentation.
+            The arguments `table`, `colnames` and `rownames` are already used
+            and should not be passed.
         """
-        print(self.make_table(tablefmt=tablefmt, subs=subs))
+        self.table(subs=subs, numfmt=numfmt, **kwargs).print()
 
     def _eval_z_for_display(self, info, ztype="geometric", subs=None):
         if ztype.casefold() == "geometric":
@@ -1028,7 +971,7 @@ class PropagationSolution(BaseSolution):
         dS_per_space = {}
         via_waists = {}
         end_node = self.end_node
-        for (node1, node2) in pairwise(self.nodes):
+        for node1, node2 in pairwise(self.nodes):
             if node1.is_input or node1 is end_node:
                 continue
 
@@ -1250,13 +1193,14 @@ class PropagationSolution(BaseSolution):
         self,
         *args,
         filename=None,
-        show=True,
+        show=False,
         ignore=None,
         name_xoffsets=None,
         name_yoffsets=None,
         ylims=None,
         npts=1000,
         resolution="adaptive",
+        single_sided=True,
         subs=None,
     ):
         """Plot any combination of the beam sizes, accumulated Gouy phases and / or
@@ -1307,6 +1251,9 @@ class PropagationSolution(BaseSolution):
         resolution : str, optional; default: "adaptive"
             See equivalent argument in :meth:`.PropagationSolution.all_segments`.
 
+        single_sided : bool
+            If False the beamsize plot is a single positive line.
+
         subs : dict, optional
             A dictionary of model parameter to value substitutions
             to pass to the ``eval`` methods of symbolic expressions.
@@ -1337,9 +1284,7 @@ class PropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as PropagationSolution is non-symbolic.", subs,
-            )
+            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
 
         N = len(args)
         fig, axs = plt.subplots(N, 1, sharex=True)
@@ -1355,7 +1300,10 @@ class PropagationSolution(BaseSolution):
             for i, arg in enumerate(args):
                 y = segd[arg]
                 if arg == "beamsize":
-                    axs[i].fill_between(zs, y, -y, color="r")
+                    if single_sided:
+                        axs[i].plot(zs, y, color="r")
+                    else:
+                        axs[i].fill_between(zs, y, -y, color="r")
                 else:
                     axs[i].plot(zs, y)
 
@@ -1391,7 +1339,7 @@ class PropagationSolution(BaseSolution):
                                 z, 0.12 + 0.1 * n_newlines, color="k", linestyle="--"
                             )
 
-                            if arg == "beamsize":
+                            if arg == "beamsize" and not single_sided:
                                 ytext_pos = -1 * maximums[arg]
                             else:
                                 ytext_pos = minimums[arg]
@@ -1741,11 +1689,15 @@ class PropagationSolution(BaseSolution):
                 comp_pos_lines.append(vline)
 
         anim_txt_former = lambda k: "\n".join(
-            f"{p.component.name} {p.name} = {v[k]:.2f} {p.units}"
-            for p, v in anim_params.items()
+            f"{p.full_name} = {v[k]:.2f} {p.units}" for p, v in anim_params.items()
         )
         anim_text = axs[-1].text(
-            0.15, 0.9, "", ha="center", va="center", transform=axs[-1].transAxes,
+            0.15,
+            0.9,
+            "",
+            ha="center",
+            va="center",
+            transform=axs[-1].transAxes,
         )
 
         axs[-1].set_xlabel("Distance [m]")
@@ -1794,7 +1746,9 @@ class PropagationSolution(BaseSolution):
         def animate(frame_index):
             if w_ax_index != -1:
                 for coll, xdata, ydata_w in zip(
-                    collections, node_xdata.values(), node_ydata["beamsize"].values(),
+                    collections,
+                    node_xdata.values(),
+                    node_ydata["beamsize"].values(),
                 ):
                     dummy_coll = dummy_ax.fill_between(
                         xdata[frame_index],
@@ -1812,7 +1766,9 @@ class PropagationSolution(BaseSolution):
                     continue
 
                 for line, xdata, ydata in zip(
-                    lines[arg], node_xdata.values(), node_ydata[arg].values(),
+                    lines[arg],
+                    node_xdata.values(),
+                    node_ydata[arg].values(),
                 ):
                     line.set_xdata(xdata[frame_index])
                     line.set_ydata(ydata[frame_index])
@@ -1925,23 +1881,23 @@ class AstigmaticPropagationSolution(BaseSolution):
         """A dict of nodes to the qx, qy overlaps at these nodes."""
         return {node: self.overlap(node) for node in self.nodes}
 
-    def qx(self, at, which=None):
+    def qx(self, at):
         """Tangential beam parameter at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters and return object
         descriptions.
         """
-        return self.ps_x.q(at, which)
+        return self.ps_x.q(at)
 
-    def qy(self, at, which=None):
+    def qy(self, at):
         """Sagittal beam parameter at a given location of the path.
 
         See :meth:`.PropagationSolution.q` for parameters and return object
         descriptions.
         """
-        return self.ps_y.q(at, which)
+        return self.ps_y.q(at)
 
-    def overlap(self, at, which=None):
+    def overlap(self, at):
         """Overlap between tangential and sagittal beam parameters at a given location
         of the path.
 
@@ -1949,25 +1905,10 @@ class AstigmaticPropagationSolution(BaseSolution):
 
         Returns
         -------
-        O : float or :class:`.Operation`
-            If `at` is an :class:`.OpticalNode` instance, or a :class:`.Connector`
-            object *and* `which` was specified, then the plane overlap corresponding to
-            this node is returned.
-
-        Os : dict
-            Otherwise, a dictionary of the input and output node mappings to their
-            respective plane overlaps is returned.
+        O : float or :class:`.Function`
+            Overlap between the beam parameters in each plane, at the specified node.
         """
-        qxs = self.qx(at, which)
-        qys = self.qy(at, which)
-
-        if isinstance(at, OpticalNode) or (isinstance(at, Connector) and which):
-            return BeamParam.overlap(qxs, qys)
-
-        return {
-            node: BeamParam.overlap(qx, qy)
-            for node, qx, qy in zip(qxs.keys(), qxs.values(), qys.values())
-        }
+        return BeamParam.overlap(self.qx(at), self.qy(at))
 
     def plot(
         self,
@@ -2071,9 +2012,9 @@ class AstigmaticPropagationSolution(BaseSolution):
             )
 
         if not self.symbolic and subs is not None:
-            LOGGER.warning(
-                "Ignoring subs=%s kwarg as AstigmaticPropagationSolution is non-symbolic.",
-                subs,
+            warn(
+                f"Ignoring {subs=} kwarg as AstigmaticPropagationSolution is "
+                f"non-symbolic."
             )
 
         N = len(args)
@@ -2180,9 +2121,9 @@ class AstigmaticPropagationSolution(BaseSolution):
             "curvature": "Wavefront curvature [1/m]",
         }
         ylabel_diff_mappings = {
-            "beamsize": "$w_x - w_y$ [mm]",
-            "gouy": r"$\psi_x - \psi_y$ [deg]",
-            "curvature": "$S_x - S_y$ [1/m]",
+            "beamsize": r"$\mathrm{w}_\mathrm{x} - \mathrm{w}_\mathrm{y}$ [mm]",
+            "gouy": r"$\psi_\mathrm{x} - \psi_\mathrm{y}$ [deg]",
+            "curvature": r"$\mathrm{S}_\mathrm{x} - \mathrm{S}_\mathrm{y}$ [1/m]",
         }
         if ylims is None:
             ylims = {}

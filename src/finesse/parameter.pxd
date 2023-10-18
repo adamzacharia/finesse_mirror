@@ -19,15 +19,19 @@ cdef class Parameter:
         str __description
         bint __is_tunable
         object __weakref__
-        type __component_type
-        public object __component
+        type __owner_type
+        public object __owner
         public bint _locked
-        readonly list external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
+        dict __external_setters # If set the value of this parameter is being set by some other external element and should not be user settable
         readonly ParameterState state
         readonly bint is_geometric
         object __validator
         bint __resolving
         bint __changeable_during_simulation
+        bint __disable_state_type_change
+
+        # TODO: (jwp) moved from GeometricParameter as temporary solution, see parameter.pyx
+        readonly bint is_nr
 
     cdef __cdeepcopy__(self, Parameter new, dict memo)
     cdef __update_state(self)
@@ -38,7 +42,4 @@ cdef class Parameter:
 
 
 cdef class GeometricParameter(Parameter):
-    cdef:
-        bint is_nr
-
     cdef void update_abcd_matrices(self)

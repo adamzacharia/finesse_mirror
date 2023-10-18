@@ -2,7 +2,7 @@ import numpy as np
 from numpy.testing import assert_allclose
 import pytest
 from finesse import Model
-from finesse.analysis import noxaxis
+from finesse.analysis.actions import Noxaxis
 from finesse.detectors import camera
 from finesse.gaussian import HGMode
 
@@ -39,12 +39,12 @@ def test_pixel_tem00_circ(fp_cavity_model: Model, ltype, x, y, w0_scaled):
     Tested for both FieldPixel and CCDPixel --- i.e. amp + phase and intensity.
     """
     IFO = fp_cavity_model
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
     IFO.parse(f"{ltype} px ITM.p2.o x={x} y={y} w0_scaled={int(w0_scaled)}")
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
@@ -77,7 +77,7 @@ def test_scanline_tem00_circ(
     Tested for both FieldLine and CCDScanLine --- i.e. amp + phase and intensity.
     """
     IFO = fp_cavity_model
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
     if d == "x":
         IFO.add(
             ltype(
@@ -103,7 +103,7 @@ def test_scanline_tem00_circ(
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)
@@ -135,14 +135,14 @@ def test_image_tem00_circ(fp_cavity_model: Model, ltype, w0_scaled):
     correspond to u_00 * a_00 (for fcam) and |u_00|^2 |a_00|^2 (for ccd).
     """
     IFO = fp_cavity_model
-    IFO.select_modes(maxtem=2)
+    IFO.modes(maxtem=2)
     IFO.parse(
         f"{ltype} image ITM.p2.o xlim=5 ylim=5 npts=60 w0_scaled={int(w0_scaled)}"
     )
 
     IFO.parse("ad ad00 ITM.p2.o f=0 n=0 m=0")
 
-    out = noxaxis(IFO)
+    out = IFO.run(Noxaxis())
 
     q_cav = IFO.FP.qx
     HG00 = HGMode(q_cav)

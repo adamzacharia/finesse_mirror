@@ -1,20 +1,27 @@
 import pytest
-from ......util import dedent_multiline
+from testutils.text import dedent_multiline
+
+
+# Override default element to take four arguments.
+@pytest.fixture
+def fake_element_cls(fake_element_cls):
+    class FakeElement(fake_element_cls):
+        def __init__(self, name, a, b, c, d):
+            super().__init__(name)
+            self.a = a
+            self.b = b
+            self.c = c
+            self.d = d
+
+    return FakeElement
 
 
 @pytest.fixture
-def compiler(compiler):
-    element = lambda a=None, b=None, c=None, d=None: None
-    compiler.spec.register_element(
-        "fake_element", {"setter": element, "getter": element}
-    )
-    compiler.spec.constants = {
-        "A": 1,
-        "B": 2,
-        "C": 3,
-        "D": 4,
-    }
-    return compiler
+def spec(spec, set_spec_constructs, fake_element_adapter_factory, fake_element_cls):
+    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    set_spec_constructs("constants", {"A": 1, "B": 2, "C": 3, "D": 4})
+
+    return spec
 
 
 @pytest.mark.parametrize(
@@ -28,13 +35,13 @@ def compiler(compiler):
                     directed 1
                     node [
                         id 0
-                        label ".script"
+                        label "kat"
                         type "ROOT"
                         extra_tokens "[]"
                     ]
                     node [
                         id 1
-                        label ".script.0"
+                        label "kat.0"
                         type "ELEMENT"
                         token "'fake_element'"
                         name_token "'myelement'"
@@ -42,25 +49,25 @@ def compiler(compiler):
                     ]
                     node [
                         id 2
-                        label ".script.0.0"
+                        label "kat.0.0"
                         token "'A'"
                         type "CONSTANT"
                     ]
                     node [
                         id 3
-                        label ".script.0.1"
+                        label "kat.0.1"
                         token "'B'"
                         type "CONSTANT"
                     ]
                     node [
                         id 4
-                        label ".script.0.2"
+                        label "kat.0.2"
                         token "'C'"
                         type "CONSTANT"
                     ]
                     node [
                         id 5
-                        label ".script.0.3"
+                        label "kat.0.3"
                         token "'D'"
                         type "CONSTANT"
                     ]

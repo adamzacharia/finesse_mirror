@@ -1,43 +1,46 @@
-import contextlib
-
-import logging
-
-cimport cython
-
-cimport numpy as np
 import numpy as np
+from copy import deepcopy
+from finesse import constants
 
-import networkx as nx
-
-from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj
-from finesse.cymath.math cimport float_eq
-from finesse.cymath.gaussbeam cimport transform_q, inv_transform_q
-from finesse.element cimport ElementWorkspace
-from finesse.frequency cimport Frequency
-from finesse.components.workspace cimport ConnectorCallbacks, ConnectorWorkspace
-from finesse.components.node import NodeType
-
-from finesse.components.modal.cavity cimport CavityWorkspace
-
-from cpython.ref cimport PyObject
-from libc.stdio cimport printf
+cdef rebuild_model_settings(d):
+    s = ModelSettings()
+    for k,v in d.items():
+        setattr(s, k, v)
+    return s
 
 
-cdef extern from "stdlib.h":
-    void  free(void* ptr)
-    void* malloc(size_t size)
-    void* calloc(size_t N, size_t size)
+cdef class ModelSettings:
+    def __init__(self):
+        self.phase_config = PhaseConfig()
+        self.homs_view = None
+
+    def __reduce__(self):
+        # This is all to get around that memoryviews can't be deepcopied
+        d = {'homs_view': np.asarray(self.homs_view)}
+        d.update(
+            {
+                _: deepcopy(getattr(self, _))
+                for _ in dir(self) if not _.startswith('__') and _ not in d and not callable(getattr(self, _))
+            }
+        )
+        return rebuild_model_settings, (d,)
+
+    @property
+    def homs(self):
+        return np.asarray(self.homs_view)
+
+    @homs.setter
+    def homs(self, value):
+        self.homs_view = value
+        self.max_n = np.max(self.homs_view[:,0])
+        self.max_m = np.max(self.homs_view[:,1])
+        self.num_HOMs = self.homs_view.shape[0]
+
+    def set_lambda0(self, value):
+        self.lambda0 = value
+        self.f0 = constants.C_LIGHT / self.lambda0
+        self.k0 = 2.0 * constants.PI / self.lambda0
 
 
-cdef extern from "constants.h":
-    long double PI
-    double C_LIGHT
-    double complex COMPLEX_0
-
-
-LOGGER = logging.getLogger(__name__)
-
-
-cdef class ModelData:
+cdef class PhaseConfig:
     pass

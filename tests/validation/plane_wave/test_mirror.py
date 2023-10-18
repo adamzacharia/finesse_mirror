@@ -1,4 +1,4 @@
-"""Plane wave mirror tests"""
+"""Plane wave mirror tests."""
 
 # FIXME (ssl): it would be nice to use fixtures with @pytest.mark.parametrize but this isn't allowed
 # in pytest as of writing.
@@ -39,7 +39,7 @@ def reverse_model(model):
 
 
 def test_mirror_transmissivity_forward(forward_model):
-    """Test sweeping a mirror's transmissivity from forward direction"""
+    """Test sweeping a mirror's transmissivity from forward direction."""
     forward_model.parse(
         """
         xaxis(m1.T, lin, 0.5, 0, 100)  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
@@ -48,15 +48,15 @@ def test_mirror_transmissivity_forward(forward_model):
 
     out = forward_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    transmitted = 1j * xaxis ** 0.5
-    reflected = np.ones(101) * 0.5 ** 0.5
+    transmitted = 1j * xaxis**0.5
+    reflected = np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
 
 
 def test_mirror_transmissivity_reverse(reverse_model):
-    """Test sweeping a mirror's transmissivity from reverse direction"""
+    """Test sweeping a mirror's transmissivity from reverse direction."""
     reverse_model.parse(
         """
         xaxis(m1.T, lin, 0.5, 0, 100)  # Sweep mirror transmissivity from 0.5 to 0 with 100 steps
@@ -65,15 +65,15 @@ def test_mirror_transmissivity_reverse(reverse_model):
 
     out = reverse_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    transmitted = 1j * xaxis ** 0.5
-    reflected = np.ones(101) * 0.5 ** 0.5
+    transmitted = 1j * xaxis**0.5
+    reflected = np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
 
 
 def test_mirror_reflectivity_forward(forward_model):
-    """Test sweeping a mirror's reflectivity from forward direction"""
+    """Test sweeping a mirror's reflectivity from forward direction."""
     forward_model.parse(
         """
         xaxis(m1.R, lin, 0.5, 0, 100)  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
@@ -82,15 +82,15 @@ def test_mirror_reflectivity_forward(forward_model):
 
     out = forward_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    reflected = xaxis ** 0.5
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = xaxis**0.5
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
 
 
 def test_mirror_reflectivity_reverse(reverse_model):
-    """Test sweeping a mirror's reflectivity from reverse direction"""
+    """Test sweeping a mirror's reflectivity from reverse direction."""
     reverse_model.parse(
         """
         xaxis(m1.R, lin, 0.5, 0, 100)  # Sweep mirror reflectivity from 0.5 to 0 with 100 steps
@@ -99,8 +99,8 @@ def test_mirror_reflectivity_reverse(reverse_model):
 
     out = reverse_model.run()
     xaxis = np.linspace(0.5, 0, 101)
-    reflected = xaxis ** 0.5
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = xaxis**0.5
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
@@ -108,7 +108,7 @@ def test_mirror_reflectivity_reverse(reverse_model):
 
 @pytest.mark.xfail()
 def test_mirror_loss_forward(forward_model):
-    """Test sweeping a mirror's loss from forward direction"""
+    """Test sweeping a mirror's loss from forward direction."""
     # FIXME: This test will fail until
     forward_model.parse(
         """
@@ -127,7 +127,7 @@ def test_mirror_loss_forward(forward_model):
 
 @pytest.mark.xfail()
 def test_mirror_loss_reverse(reverse_model):
-    """Test sweeping a mirror's loss from reverse direction"""
+    """Test sweeping a mirror's loss from reverse direction."""
     # FIXME: This test will fail until
     reverse_model.parse(
         """
@@ -145,7 +145,7 @@ def test_mirror_loss_reverse(reverse_model):
 
 
 def test_mirror_tuning_forward(forward_model):
-    """Test sweeping a mirror's tuning from forward direction"""
+    """Test sweeping a mirror's tuning from forward direction."""
     forward_model.parse(
         """
         xaxis(m1.phi, lin, 0, 180, 100)  # Sweep mirror tuning
@@ -153,15 +153,15 @@ def test_mirror_tuning_forward(forward_model):
     )
 
     out = forward_model.run()
-    reflected = 0.5 ** 0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = 0.5**0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected, rtol=1e-5, atol=1e-8)
 
 
 def test_mirror_tuning_reverse(reverse_model):
-    """Test sweeping a mirror's tuning from reverse direction"""
+    """Test sweeping a mirror's tuning from reverse direction."""
     reverse_model.parse(
         """
         xaxis(m1.phi, lin, 0, 180, 100)  # Sweep mirror tuning
@@ -169,8 +169,8 @@ def test_mirror_tuning_reverse(reverse_model):
     )
 
     out = reverse_model.run()
-    reflected = 0.5 ** 0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
-    transmitted = 1j * np.ones(101) * 0.5 ** 0.5
+    reflected = 0.5**0.5 * np.exp(2j * np.radians(np.linspace(0, 180, 101)))
+    transmitted = 1j * np.ones(101) * 0.5**0.5
 
     assert_allclose(out["ad_trans"], transmitted, rtol=1e-5, atol=1e-8)
     assert_allclose(out["ad_refl"], reflected.conj(), rtol=1e-5, atol=1e-8)
@@ -183,17 +183,17 @@ def signal_refl_mech_z_model():
     IFO = finesse.Model()
     IFO.parse(
         """
+        fsig(100)
+
         l l1 P=1
         s s1 l1.p1 m1.p1 L=0
         m m1 R=0.9 T=0.1 phi=100
 
         ad carrier m1.p1.o 0
-        ad upper m1.p1.o &fsig.f
-        ad lower m1.p1.o -&fsig.f
+        ad upper m1.p1.o fsig.f
+        ad lower m1.p1.o -fsig.f
 
         sgen sig m1.mech.z
-
-        fsig(100)
         """
     )
 

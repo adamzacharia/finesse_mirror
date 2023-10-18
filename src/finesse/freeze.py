@@ -1,12 +1,9 @@
-"""
-Tools for making an arbitrary Finesse object freezable.
-"""
+"""Tools for making an arbitrary Finesse object freezable."""
 
 
 def canFreeze(cls):
-    """
-    A function to be used as a decorator for classes which should have
-    the ability to be frozen and unfrozen.
+    """A function to be used as a decorator for classes which should have the ability to
+    be frozen and unfrozen.
 
     Parameters
     ----------
@@ -62,10 +59,7 @@ def canFreeze(cls):
 
 @canFreeze
 class Freezable:
-    """
-    An object which can be frozen and unfrozen, it is frozen
-    upon construction.
-    """
+    """An object which can be frozen and unfrozen, it is frozen upon construction."""
 
     def __init__(self):
         """Constructs a new instance of `Freezable` and freezes it."""

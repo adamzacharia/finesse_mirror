@@ -1,8 +1,9 @@
 """HOM quantum noise tests."""
 
+import finesse
 import pytest
 import numpy as np
-from finesse.analysis import x2axis
+from finesse.analysis.actions import X2axis
 from scipy import constants
 from numpy.testing import assert_allclose
 
@@ -61,14 +62,14 @@ def mismatch_model(model, request):
         fsig(1)
         modes(modes="even", maxtem=0)
 
-        var w0 1
-        var z 1
+        var g1w0 1
+        var g1z 1
 
-        gauss g1 comp.p1.o w0=&w0 z=&z
+        gauss g1 comp.p1.o w0=g1w0 z=g1z
         gauss g2 comp.{port}.o w0=1 z=1
 
         pd pd_out comp.{port}.o
-    """
+        """
     )
 
     return model
@@ -83,15 +84,15 @@ def modulator_model(model):
         mod mod1 f=10M midx=0.8 mod_type=am
 
         qnoised qd1 mod1.p2.o
-        qnoised1 qd2 mod1.p2.o &mod1.f 0
+        qnoised1 qd2 mod1.p2.o mod1.f 0
 
         pd pd1 mod1.p2.o
-        pd1 pd2 mod1.p2.o &mod1.f 0
+        pd1 pd2 mod1.p2.o mod1.f 0
 
         fsig(1)
         modes(maxtem=2)
         gauss g1 l1.p1.o w0=1 z=0
-    """
+        """
     )
 
     return model
@@ -112,15 +113,15 @@ def squeezer_model(model):
         free_mass fm m2.mech mass=1
 
         qnoised qd1 m1.p1.o
-        qnoised1 qd2 m1.p1.o &mod.f 0
-        qnoised1 qd3 m1.p1.o -&mod.f 0
-        qnoised1 qd4 m1.p1.o &mod.f 0
-        qnoised1 qd5 m1.p1.o -&mod.f 0
+        qnoised1 qd2 m1.p1.o mod.f 0
+        qnoised1 qd3 m1.p1.o -mod.f 0
+        qnoised1 qd4 m1.p1.o mod.f 0
+        qnoised1 qd5 m1.p1.o -mod.f 0
 
         fsig(1)
         modes(maxtem=2)
         gauss g1 sqz1.p1.o w0=1 z=0
-    """
+        """
     )
 
     return model
@@ -163,14 +164,16 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
     )
 )
 @pytest.mark.parametrize("maxtem", (0, 2, 4))
-@pytest.mark.parametrize("axis", ("w0", "z"))
+@pytest.mark.parametrize("axis", ("g1w0", "g1z"))
 def test_vacuum_quantum_noise_mismatch(mismatch_model, axis, maxtem):
     """Test quantum noise generation with a mismatch across various components."""
     model = mismatch_model
-    model.select_modes(maxtem=maxtem)
+    model.modes(maxtem=maxtem)
 
-    out = x2axis(
-        model.l1.f, "lin", -3e6, 3e6, 6, getattr(model, axis).value, "lin", 0.5, 2, 5
+    out = model.run(
+        X2axis(
+            "l1.f", "lin", -3e6, 3e6, 6, getattr(model, axis).value, "lin", 0.5, 2, 5
+        )
     )
 
     # Should just see Schottky noise, 2Phf
@@ -187,9 +190,7 @@ def test_vacuum_quantum_noise_mismatch(mismatch_model, axis, maxtem):
 def test_modulator_quantum_noise_sweep_laser_freq(modulator_model):
     """Test modulator quantum noise couplings with varying laser frequency."""
     modulator_model.parse(
-        """
-        xaxis(l1.f, log, 1, 1e9, 100)  # Sweep laser frequency from 1Hz to 1GHz
-        """
+        "xaxis(l1.f, log, 1, 1e9, 100)  # Sweep laser frequency from 1Hz to 1GHz"
     )
 
     out = modulator_model.run()
@@ -206,11 +207,7 @@ def test_modulator_quantum_noise_sweep_laser_freq(modulator_model):
 
 def test_modulator_quantum_noise_sweep_modulation_index(modulator_model):
     """Test modulator quantum noise couplings with varying modulation index."""
-    modulator_model.parse(
-        """
-        xaxis(mod1.midx, lin, 0, 1, 100)
-        """
-    )
+    modulator_model.parse("xaxis(mod1.midx, lin, 0, 1, 100)")
 
     out = modulator_model.run()
 
@@ -237,3 +234,99 @@ def test_modulator_quantum_noise_squeezer(squeezer_model):
     assert_allclose(out["qd1"], qn, rtol=1e-5, atol=1e-8)
     assert_allclose(out["qd2"], qn, rtol=1e-5, atol=1e-8)
     assert_allclose(out["qd3"], qn, rtol=1e-5, atol=1e-8)
+
+
+def test_qnoised_squeeze_20db():
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=1/bs1.T
+        sq sqz db=6
+        bs bs1 T=1p L=0
+        link(l1, bs1.p4)
+        link(sqz, bs1)
+
+        qnoised QN bs1.p2.o
+
+        fsig(1)
+        gauss g1 l1.p1.o w0=1e-3 z=0
+        modes(even, maxtem=0)
+        """
+    )
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    np.allclose(QN2 / QN1, 0.1)
+
+
+@pytest.mark.parametrize(
+    "maxtem,result", [(0, 0.27), (10, 0.1)]  # More modes tend to correct result
+)
+def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch(maxtem, result):
+    model = finesse.Model()
+    model.parse(
+        """
+        l l1 P=1/bs1.T
+        sq sqz db=6
+        bs bs1 T=1p L=0
+        m m1 T=1 R=0
+        m m2 T=1 R=0
+        link(l1, bs1.p4)
+        link(sqz, bs1, m1, 10, m2)
+
+        qnoised QN m2.p2.o
+
+        fsig(1)
+        gauss g1 l1.p1.o w0=1e-3 z=0
+        modes(even, maxtem=10)
+        """
+    )
+    model.beam_trace()
+    model.m2.p2.o.q = model.m2.p2.o.q
+    model.m1.p2.o.q = finesse.BeamParam(w0=1.2e-3, z=0)
+
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    np.allclose(QN2 / QN1, 0.1)
+
+
+@pytest.mark.parametrize(
+    "maxtem,result", [(0, 0.1), (10, 1e-8)]  # More modes tend to correct result
+)
+def test_qnoised_squeeze_20db_combined_LO_SQZ_mismatch_priority(maxtem, result):
+    model = finesse.Model()
+    model.parse(
+        f"""
+        l l1 P=1/bs1.T
+        sq sqz db=6
+        bs bs1 T=1p L=0
+        m m1 T=1 R=0
+        m m2 T=1 R=0
+        link(l1, bs1.p4)
+        link(sqz, m1, 10, m2, bs1.p1)
+
+        qnoised QN bs1.p2.o
+
+        fsig(1)
+        modes(even, maxtem={maxtem})
+        """
+    )
+    model.sqz.p1.o.q = finesse.BeamParam(w0=1e-3, z=-11)
+    model.l1.p1.o.q = finesse.BeamParam(w0=1e-3, z=0)
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    A = QN2 / QN1
+
+    print(model.mismatches_table())
+    model.gausses[model.sqz.p1.o].priority = 100
+    model.sqz.db = 0
+    QN1 = model.run()["QN"]
+    model.sqz.db = 20
+    QN2 = model.run()["QN"]
+    B = QN2 / QN1
+    assert abs(A - B) < result

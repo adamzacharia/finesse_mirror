@@ -9,8 +9,8 @@ import pytest
 def shallow_copied_model(complicated_ifo_for_copying):
     """Shallow copied complicated model.
 
-    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY. That means
-    the model here should have components, cavities and detectors.
+    Tests that use this fixture rely on all of the checked parameters NOT BEING EMPTY.
+    That means the model here should have components, cavities and detectors.
     """
     if (
         not complicated_ifo_for_copying.components
@@ -34,9 +34,18 @@ def test_deep_copied_model_have_same_properties(shallow_copied_model):
     """Check that shallow copied models have the same properties."""
     original, copied = shallow_copied_model
     assert np.all(original.homs == copied.homs)
-    assert original.phase_config == copied.phase_config
+    assert original._settings.fsig == copied._settings.fsig
+    assert original._settings.EPSILON0_C == copied._settings.EPSILON0_C
+    assert original._settings.UNIT_VACUUM == copied._settings.UNIT_VACUUM
+    assert original._settings.lambda0 == copied._settings.lambda0
+    assert original._settings.f0 == copied._settings.f0
+    assert original._settings.k0 == copied._settings.k0
+    assert original._settings.is_modal == copied._settings.is_modal
+    assert original._settings.num_HOMs == copied._settings.num_HOMs
+    assert original._settings.max_n == copied._settings.max_n
+    assert original._settings.max_m == copied._settings.max_m
+    assert original._settings.x_scale == copied._settings.x_scale
     assert original.lambda0 == copied.lambda0
-    assert original.epsilon == copied.epsilon
 
 
 def test_shallow_copied_model_networks_match(shallow_copied_model):
@@ -60,7 +69,7 @@ def test_shallow_copied_model_cavities_match(shallow_copied_model):
 def test_shallow_copied_model_gauss_commands_match(shallow_copied_model):
     """Check that shallow copied model gauss commands are the same."""
     original, copied = shallow_copied_model
-    assert original.gauss_commands == copied.gauss_commands
+    assert original.gausses == copied.gausses
 
 
 def test_shallow_copied_model_components_match(shallow_copied_model):

@@ -19,15 +19,8 @@ interferometers will find the :ref:`physics` section useful.
 .. toctree::
     :maxdepth: 1
 
-    installation
+    install/index.rst
+    extensions
     key_concepts
     migrating_from_Finesse_2
-    examples/1_simple_cav
-    examples/2_pdh_lock
-    examples/3_near_unstable
-    examples/4_geometrical_params
-    examples/5_modulation
-    examples/6_radiation_pressure
-    examples/7_homodyne
-    examples/8_optical_spring
-    examples/9_aligo_sensitivity
+    getting_help

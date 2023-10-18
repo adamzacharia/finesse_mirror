@@ -1,8 +1,11 @@
 """Symbol unit tests."""
 
 import math
+import cmath
+from hypothesis import given
+from hypothesis.strategies import floats, complex_numbers
 from finesse import constants
-from finesse.symbols import FUNCTIONS, CONSTANTS, Constant
+from finesse.symbols import FUNCTIONS, CONSTANTS, Constant, simplification
 
 
 def test_symbols_with_numbers():
@@ -10,7 +13,12 @@ def test_symbols_with_numbers():
     assert (Constant(3.141) + Constant(3.141)).eval() == 6.282
     assert (Constant(3.141) - Constant(3.141)).eval() == 0
     assert (Constant(3.141) * Constant(10)).eval() == 31.41
-    assert (Constant(3.141) / Constant(10)).eval() == 0.3141
+    # symbolic div eval is actually a power operator
+    assert (Constant(3.141) / Constant(10)).eval() == 3.141 / 10
+    with simplification():
+        # slight difference in numerical output when simplified due to operator
+        # changes
+        assert (Constant(3.141) / Constant(10)).eval() == 3.141 * 10 ** -1
 
 
 def test_symbols_with_constants():
@@ -62,3 +70,16 @@ def test_symbols_with_nested_functions():
         / Constant(2).eval(),
         math.sin(8.8) ** 2,
     )
+
+
+@given(number=floats(allow_infinity=False, allow_nan=False))
+def test_expression_fuzzing_with_floats(number):
+    """Test that expressions with numbers evaluate to the correct values."""
+    assert math.isclose(FUNCTIONS["cos"](number).eval(), math.cos(number))
+
+
+# Maximum magnitude is set to avoid math range errors and infinities.
+@given(number=complex_numbers(max_magnitude=1e2))
+def test_expression_fuzzing_with_complex_numbers(number):
+    """Test that expressions with numbers evaluate to the correct values."""
+    assert cmath.isclose(FUNCTIONS["exp"](number).eval(), cmath.exp(number))

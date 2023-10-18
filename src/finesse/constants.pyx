@@ -22,4 +22,4 @@ The table below lists all of the constants exposed in this module.
 
 """
 from collections import namedtuple
-values = namedtuple("Constants", "PI C_LIGHT RAD2DEG DEG2RAD")(_PI, _C_LIGHT, _RAD2DEG, _DEG2RAD)
+values = namedtuple("Constants", "PI C_LIGHT RAD2DEG DEG2RAD H_PLANCK")(_PI, _C_LIGHT, _RAD2DEG, _DEG2RAD, _H_PLANCK)

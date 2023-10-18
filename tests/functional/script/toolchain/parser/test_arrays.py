@@ -6,7 +6,7 @@ Note that expression arrays are tested in `test_expressions.py`.
 import pytest
 from finesse.script.containers import KatScript, KatElement, KatArray
 from finesse.script.exceptions import KatScriptError
-from ..util import (
+from testutils.tokens import (
     NAME,
     BOOLEAN,
     NUMBER,
@@ -17,8 +17,8 @@ from ..util import (
     LBRACKET,
     RBRACKET,
 )
-from ..data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
-from .....util import escape_full
+from testutils.data import SI_PREFICES, INTEGERS, FLOATS, IMAGINARIES, STRINGS, BOOLEANS
+from testutils.text import escape_full
 
 
 @pytest.mark.parametrize(
@@ -49,6 +49,23 @@ from .....util import escape_full
                     )
                 ],
                 extra=[LBRACKET(1, 18), RBRACKET(1, 23)],
+            ),
+        ),
+        (
+            "[ [ [ ]]]",
+            KatArray(
+                arguments=[
+                    KatArray(
+                        arguments=[
+                            KatArray(
+                                arguments=[],
+                                extra=[LBRACKET(1, 22), SPACE(1, 23), RBRACKET(1, 24)],
+                            )
+                        ],
+                        extra=[LBRACKET(1, 20), SPACE(1, 21), RBRACKET(1, 25)],
+                    )
+                ],
+                extra=[LBRACKET(1, 18), SPACE(1, 19), RBRACKET(1, 26)],
             ),
         ),
         (

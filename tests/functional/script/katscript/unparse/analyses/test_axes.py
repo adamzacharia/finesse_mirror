@@ -1,19 +1,7 @@
 import pytest
 from finesse.components import Mirror
-from finesse.analysis.actions import Xaxis
-from finesse.script import unparse
-
-
-model_parameters = pytest.mark.parametrize(
-    "parameter",
-    ("m1.R", "m1.T", "m1.L", "m1.phi", "m1.Rcx", "m1.Rcy", "m1.xbeta", "m1.ybeta"),
-)
-axis_scales = pytest.mark.parametrize("scale", ("lin", "log"))
-axis_sweeps = pytest.mark.parametrize(
-    "start,stop,steps",
-    ((1, 90, 1000),),  # Not zero to avoid division by zero when used with log scale.
-)
-relative = pytest.mark.parametrize("relative", (True, False))
+from finesse.analysis.actions import Noxaxis, Xaxis
+from finesse.script import KATSPEC, unparse
 
 
 @pytest.fixture
@@ -22,25 +10,86 @@ def sweep_model(model):
     return model
 
 
-@model_parameters
-@axis_scales
-@axis_sweeps
-@relative
-def test_xaxis(sweep_model, parameter, scale, start, stop, steps, relative):
-    sweep_model.analysis = Xaxis(
-        sweep_model.reduce_get_attr(parameter),
-        scale,
-        start,
-        stop,
-        steps,
-        relative=relative,
+@pytest.mark.parametrize(
+    "argument_defaults,prefer_keywords,expected",
+    (
+        (False, False, "noxaxis()"),
+        (False, True, "noxaxis()"),
+        (True, False, "noxaxis(none, none, 'noxaxis')"),
+        (True, True, "noxaxis(pre_step=none, post_step=none, name='noxaxis')"),
+    ),
+)
+def test_noxaxis(sweep_model, argument_defaults, prefer_keywords, expected):
+    sweep_model.analysis = Noxaxis()
+    adapter = KATSPEC.analyses["noxaxis"]
+    dump = next(iter(adapter.getter(adapter, sweep_model)))
+    script = unparse(
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
-    script = unparse(sweep_model.analysis)
-    expected = (
-        f"xaxis("
-        f"parameter={parameter}, mode={scale}, start={start}, stop={stop}, "
-        f"steps={steps}, relative={unparse(relative)}, pre_step=none, post_step=none, "
-        f"name='xaxis'"
-        f")"
+    assert script == expected
+
+
+@pytest.mark.parametrize(
+    "parameter,mode,start,stop,steps,kwargs,argument_defaults,prefer_keywords,expected",
+    (
+        # linear, 100 steps from 0 to 1
+        ("m1.R", "lin", 0, 1, 100, {}, False, False, "xaxis(m1.R, lin, 0, 1, 100)"),
+        (
+            "m1.R",
+            "lin",
+            0,
+            1,
+            100,
+            {},
+            False,
+            True,
+            "xaxis(parameter=m1.R, mode=lin, start=0, stop=1, steps=100)",
+        ),
+        (
+            "m1.R",
+            "lin",
+            0,
+            1,
+            100,
+            {},
+            True,
+            False,
+            "xaxis(m1.R, lin, 0, 1, 100, false, pre_step=none, post_step=none, name='xaxis')",
+        ),
+        (
+            "m1.R",
+            "lin",
+            0,
+            1,
+            100,
+            {},
+            True,
+            True,
+            "xaxis(parameter=m1.R, mode=lin, start=0, stop=1, steps=100, relative=false, pre_step=none, post_step=none, name='xaxis')",
+        ),
+    ),
+)
+def test_xaxis(
+    sweep_model,
+    parameter,
+    mode,
+    start,
+    stop,
+    steps,
+    kwargs,
+    argument_defaults,
+    prefer_keywords,
+    expected,
+):
+    parameter = sweep_model.get(parameter)
+    adapter = KATSPEC.analyses["xaxis"]
+    sweep_model.analysis = Xaxis(parameter, mode, start, stop, steps, **kwargs)
+    dump = next(iter(adapter.getter(adapter, sweep_model)))
+    script = unparse(
+        dump,
+        argument_defaults=argument_defaults,
+        prefer_keywords=prefer_keywords,
     )
     assert script == expected
