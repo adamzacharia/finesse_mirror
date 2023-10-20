@@ -65,7 +65,7 @@ cpdef run_fsig_sweep(
         assert(out.shape[1] == Na)
         assert(out.shape[2] == No)
 
-    if fsig_independant_outputs or fsig_dependant_outputs:
+    if (fsig_independant_outputs is not None) or (fsig_dependant_outputs is not None):
         other_outputs = {}
 
     # We'll be making our own RHS inputs for this simulation

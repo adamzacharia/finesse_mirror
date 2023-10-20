@@ -24,7 +24,7 @@ def siso_laser_amplitude():
     noise pd1_dark_noise pd1.DC.o 0.33n
 
     noise_projection(
-        geomspace(1m, 10M, 1000),
+        geomspace(1m, 10M, 7),
         witness.DC
     )
 
