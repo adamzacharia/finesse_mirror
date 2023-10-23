@@ -126,7 +126,7 @@ build/windows/x64/py310:
     # - ${PYBIN}/python -V
   script:
     - docker -v
-    - docker pull image registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
+    - docker pull registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
     # - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
     # - cat src/finesse/version.py
     # - auditwheel repair wheelhouse/*.whl
