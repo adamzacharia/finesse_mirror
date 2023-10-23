@@ -20,6 +20,14 @@ include:
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/conda.yml'  # 2022-01-27
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/macports.yml'  # 2022-01-27
 
+default:
+  # Version needs to  be pinned but updated over time
+  # https://docs.gitlab.com/ee/ci/docker/using_docker_build.html#use-docker-in-docker
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
 
 # Provide a default project prefix for multi-project jobs
 variables:
