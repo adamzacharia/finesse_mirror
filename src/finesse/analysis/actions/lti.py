@@ -267,7 +267,9 @@ class FrequencyResponse(Action):
             if fsig_dependant_outputs is not None
             else None,
         )
-        if len(rtn) == 2:
+        if (fsig_dependant_outputs is not None) or (
+            fsig_independant_outputs is not None
+        ):
             sol.out = rtn[0]
             sol.extra_outputs = rtn[1]
         else:
@@ -460,7 +462,9 @@ class FrequencyResponse2(Action):
             if fsig_dependant_outputs is not None
             else None,
         )
-        if len(rtn) == 2:
+        if (fsig_dependant_outputs is not None) or (
+            fsig_independant_outputs is not None
+        ):
             sol.out = rtn[0]
             sol.extra_outputs = rtn[1]
         else:
@@ -655,7 +659,9 @@ class FrequencyResponse3(Action):
             if fsig_dependant_outputs is not None
             else None,
         )
-        if len(rtn) == 2:
+        if (fsig_dependant_outputs is not None) or (
+            fsig_independant_outputs is not None
+        ):
             sol.out = rtn[0]
             sol.extra_outputs = rtn[1]
         else:

@@ -98,6 +98,11 @@ class NoiseProjection(Action):
                         added += 1
                 if added:
                     fsig_indep_output.append(dws)
+
+        # None actually added
+        if len(fsig_indep_output) == 0:
+            fsig_indep_output = None
+
         # Compute all the required transfer functions for noise propagation
         # NOTE: We use _do directly here because we just want to call the action
         # on this state, rather than `run` which will try and create a new state.
@@ -108,13 +113,16 @@ class NoiseProjection(Action):
         sol.freqresp = FrequencyResponse(
             self.f, self.input_nodes, self.output_nodes
         )._do(state, fsig_indep_output)
+
         # Get any shot noise outputs from the solution
-        for dws in fsig_indep_output:
-            # Make a simple callable to work wiht the noise ASD functions
-            noise_ASDs[dws.oinfo.name] = lambda f: sol.freqresp.extra_outputs[
-                dws.oinfo.name
-            ]
-            sol.noises.append(dws.oinfo.name)
+        if fsig_indep_output is not None:
+            for dws in fsig_indep_output:
+                # Make a simple callable to work wiht the noise ASD functions
+                noise_ASDs[dws.oinfo.name] = lambda f: sol.freqresp.extra_outputs[
+                    dws.oinfo.name
+                ]
+                sol.noises.append(dws.oinfo.name)
+
         # get a map from nodes->noise, for noise->node index in output
         inv_noise_node_map = {}
         for k, v in noise_node_map.items():

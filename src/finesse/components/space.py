@@ -59,7 +59,7 @@ class Space(Connector):
         Name of newly created space. If not specified, a name is automatically
         generated.
 
-    portA, portB : :class:`.Port`, optional
+    portA, portB : :class:`.Port`
         Ports to connect.
 
     L : float, optional
@@ -75,8 +75,8 @@ class Space(Connector):
     def __init__(
         self,
         name,
-        portA=None,
-        portB=None,
+        portA,
+        portB,
         L=0.0,
         nr=1.0,
         user_gouy_x=None,

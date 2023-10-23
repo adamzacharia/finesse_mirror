@@ -159,4 +159,62 @@ def test_frequency_response3_exception(f):
         model.run(action)
 
 
+@pytest.mark.parametrize("F_Hz", [[1], [1, 2], [1, 2, 3]])
+def test_output_shape(F_Hz):
+    F_Hz = np.asarray(F_Hz)
+    from finesse import Model
+    import finesse.analysis.actions as act
+    from finesse.components import Squeezer, Mirror, Cavity, ReadoutDC
+
+    model = Model()
+    model.add(Squeezer("SQZ", db=10, angle=0))
+    model.add(Mirror("ITM", T=0.014, L=0, Rc=1935))
+    model.add(Mirror("ETM", T=0, L=0, Rc=2245))
+    model.connect(model.ITM.p1, model.ETM.p1, 4e3)
+    model.connect(model.SQZ.p1, model.ITM.p2)
+    model.add(Cavity("cavARM", model.ETM.p1.o))
+    model.add(ReadoutDC("REFL", model.ETM.p1.o, output_detectors=True))
+    model.modes(maxtem=2)
+
+    def run_fresp_actions(F_Hz):
+        fsig = model.fsig.f.ref
+        sol = model.run(
+            act.Series(
+                act.FrequencyResponse(
+                    F_Hz,
+                    ["SQZ.upper", "SQZ.lower_conj"],
+                    ["REFL.DC.o"],
+                    name="fresp1",
+                ),
+                act.FrequencyResponse2(
+                    F_Hz,
+                    [
+                        ("SQZ.p1", +fsig),
+                        ("SQZ.p1", -fsig),
+                    ],
+                    ["REFL.DC.o"],
+                    name="fresp2",
+                ),
+                act.FrequencyResponse3(
+                    F_Hz,
+                    [
+                        ("SQZ.p1.o", +fsig),
+                        ("SQZ.p1.o", -fsig),
+                    ],
+                    [
+                        ("ETM.p1.i", +fsig),
+                        ("ETM.p1.i", -fsig),
+                    ],
+                    name="fresp3",
+                ),
+            )
+        )
+        return sol
+
+    sol = run_fresp_actions(F_Hz)
+    assert sol["fresp1"].out.shape == (F_Hz.size, 2, 1)
+    assert sol["fresp2"].out.shape == (F_Hz.size, 1, 2, 6)
+    assert sol["fresp3"].out.shape == (F_Hz.size, 2, 2, 6, 6)
+
+
 # %%
