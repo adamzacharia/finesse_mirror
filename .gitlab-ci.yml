@@ -195,15 +195,18 @@ build/linux-debug/x86_64/py38:
 
 .template/build/osx: &template-build-osx
   stage: build
-  extends:
-    - .conda:base
+  image: containers.ligo.org/finesse/finesse3/sonoma-finesse:v2
   before_script:
+    - mamba init zsh
+    - source ~/.zshrc
     # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
+    - brew install gitlab-runner # you will need to make sure `gitlab-runner` executable is available to be able to upload artifacts
+
     # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
     - git fetch --tags
     - git tag
+    - git describe
     - mamba create -n finesse python=${PYBIN}
     - conda activate finesse
     - mamba env update -f environment.yml
@@ -223,85 +226,37 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
-build/conda-osx/x86_64/py38:
+build/conda-osx/arm64/py311:
   <<: *template-build-osx
   needs: []
   tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+    - macos_arm64
   variables:
-    PYBIN: "3.8"
+    PYBIN: "3.11"
+
+# build/conda-osx/arm64/py310:
+#   <<: *template-build-osx
+#   needs: []
+#   tags:
+#     - macos_arm64
+#   variables:
+#     PYBIN: "3.10"
+
+# build/conda-osx/arm64/py39:
+#   <<: *template-build-osx
+#   needs: []
+#   tags:
+#     - macos_arm64
+#   variables:
+#     PYBIN: "3.9"
 
 build/conda-osx/arm64/py38:
   <<: *template-build-osx
   needs: []
   tags:
     - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.8"
-
-build/conda-osx/x86_64/py39:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.9"
-
-build/conda-osx/arm64/py39:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.9"
-
-build/conda-osx/x86_64/py310:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.10"
-
-build/conda-osx/arm64/py310:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.10"
-
-build/conda-osx/x86_64/py311:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.11"
-
-build/conda-osx/arm64/py311:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.11"
 
 ##############
 # Test stage #
@@ -339,25 +294,21 @@ test/linux-debian/x86_64/py311:
   image: python:3.11
   <<: *template-test-linux-debian
 
-# Test on OSX on x86_64.
-test/conda-osx/x86_64/py38:
+
+# Test on MacOS on ARM64 (Apple Silicon).
+.template/test/macos-arm64: &template-test-macos-arm64
   stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/x86_64/py38
-  extends:
-    - .conda:base
+  image: containers.ligo.org/finesse/finesse3/sonoma-finesse:v2
   tags:
-    - macos_x86_64
+    - macos_arm64
   before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
+    - mamba init zsh
+    - source ~/.zshrc
+    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
     # only has conda-forge channel).
     - mamba env create -n finesse_test
     - conda activate finesse_test
-    - mamba install python=3.8
+    - mamba install python=${PYBIN}
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
@@ -367,88 +318,20 @@ test/conda-osx/x86_64/py38:
     - mamba list --name finesse_test
     - pytest tests
 
-test/conda-osx/x86_64/py311:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/x86_64/py311
-  extends:
-    - .conda:base
-  tags:
-    - macos_x86_64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.11
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
-
-# Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py38:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+  <<: *template-test-macos-arm64
   needs:
     - build/conda-osx/arm64/py38
-  extends:
-    - .conda:base
-  tags:
-    - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.8
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
+  variables:
+    PYBIN: "3.8"
 
-# Test on OSX on ARM64 (M1).
 test/conda-osx/arm64/py311:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
+  <<: *template-test-macos-arm64
   needs:
     - build/conda-osx/arm64/py311
-  extends:
-    - .conda:base
-  tags:
-    - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.11
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
+  variables:
+    PYBIN: "3.11"
+
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
@@ -621,18 +504,18 @@ pypi:
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
-    build/conda-osx/x86_64/py38,
-    build/conda-osx/x86_64/py39,
-    build/conda-osx/x86_64/py310,
-    build/conda-osx/x86_64/py311,
+    # build/conda-osx/x86_64/py38,
+    # build/conda-osx/x86_64/py39,
+    # build/conda-osx/x86_64/py310,
+    # build/conda-osx/x86_64/py311,
     build/conda-osx/arm64/py38,
-    build/conda-osx/arm64/py39,
-    build/conda-osx/arm64/py310,
+    #build/conda-osx/arm64/py39,
+    #build/conda-osx/arm64/py310,
     build/conda-osx/arm64/py311,
     test/finesse-ligo,
     test/finesse-virgo,
-    test/conda-osx/x86_64/py38,
-    test/conda-osx/x86_64/py311,
+    # test/conda-osx/x86_64/py38,
+    # test/conda-osx/x86_64/py311,
     test/conda-osx/arm64/py38,
     test/conda-osx/arm64/py311,
     test/linux-debian/x86_64/py38,
