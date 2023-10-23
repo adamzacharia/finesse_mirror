@@ -466,9 +466,6 @@ test/coverage:
   needs:
     - build/linux-debug/x86_64/py38
   image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug:latest
-  script:
-    - build/linux-debug/x86_64/py38
-  image: python:3.8
   before_script:
     # Dependencies for running the tests.
     - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
