@@ -235,20 +235,7 @@ build/conda-osx/arm64/py311:
     PYBIN: "3.11"
 
 # build/conda-osx/arm64/py310:
-#   <<: *template-build-osx
-#   needs: []
-#   tags:
-#     - macos_arm64
-#   variables:
-#     PYBIN: "3.10"
-
-# build/conda-osx/arm64/py39:
-#   <<: *template-build-osx
-#   needs: []
-#   tags:
-#     - macos_arm64
-#   variables:
-#     PYBIN: "3.9"
+# will build for 3.9 and 3.10 once we have more mac servers running
 
 build/conda-osx/arm64/py38:
   <<: *template-build-osx
