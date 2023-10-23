@@ -27,7 +27,7 @@ default:
   services:
     - docker:24.0.5-dind
   before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD registry.gitlab.com
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
 
 # Provide a default project prefix for multi-project jobs
 variables:
@@ -118,19 +118,16 @@ build/windows/x64/py310:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
-  # image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
-  # before_script:
-    # - git fetch --tags --prune --unshallow
-    # - git tag
-    # - git branch
-    # - ${PYBIN}/python -V
+  image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
+  before_script:
+    - git fetch --tags --prune --unshallow
+    - git tag
+    - git branch
+    - ${PYBIN}/python -V
   script:
-    - docker -v
-    - cat ~/.docker/config.json
-    - docker pull registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
-    # - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
-    # - cat src/finesse/version.py
-    # - auditwheel repair wheelhouse/*.whl
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    - cat src/finesse/version.py
+    - auditwheel repair wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
