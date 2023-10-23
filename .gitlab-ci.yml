@@ -118,7 +118,7 @@ build/windows/x64/py310:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
-  image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux
   before_script:
     - git fetch --tags --prune --unshallow
     - git tag
