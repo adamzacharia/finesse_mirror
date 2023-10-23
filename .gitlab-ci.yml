@@ -27,7 +27,7 @@ default:
   services:
     - docker:24.0.5-dind
   before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD registry.gitlab.com/ifosim/finesse/docker/
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD registry.gitlab.com
 
 # Provide a default project prefix for multi-project jobs
 variables:
