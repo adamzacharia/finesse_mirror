@@ -456,7 +456,7 @@ test/coverage:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
     - build/linux-debug/x86_64/py38
-  image: containers.ligo.org/finesse/docker/build-debian-debug:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug:latest
   script:
     - build/linux-debug/x86_64/py38
   image: python:3.8
