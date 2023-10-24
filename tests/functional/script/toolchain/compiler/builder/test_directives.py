@@ -1,5 +1,6 @@
 import pytest
 from finesse.script.exceptions import KatParsingError
+from finesse.script.compiler import KatIncorrectFormError
 from testutils.text import dedent_multiline, escape_full
 
 
@@ -113,6 +114,25 @@ def test_argument_reference(model_matcher, fake_element_cls, script, element_def
 )
 def test_directly_self_referencing_parameter_invalid(compiler, script, error):
     with pytest.raises(KatParsingError, match=escape_full(error)):
+        compiler.compile(script)
+
+
+@pytest.mark.parametrize(
+    "script, error",
+    (
+        pytest.param(
+            "fake_element",
+            (
+                "\nline 1: 'fake_element' should be written in the form 'fake_element name a=none b=none'\n"
+                "-->1: fake_element\n"
+                "      ^^^^^^^^^^^^"
+            ),
+            id="kwarg-expr-self-ref",
+        ),
+    ),
+)
+def test_incorrect_form_error(compiler, script, error):
+    with pytest.raises(KatIncorrectFormError, match=escape_full(error)):
         compiler.compile(script)
 
 

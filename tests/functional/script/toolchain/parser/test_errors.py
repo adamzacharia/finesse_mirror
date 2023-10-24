@@ -156,8 +156,77 @@ from testutils.text import dedent_multiline, escape_full
             ),
             id="invalid-float",
         ),
+        # fmt:off
+        pytest.param(
+            "m m1 [#1, 2]",
+            (
+                "\nline 1: syntax error\n"
+                "-->1: m m1 [#1, 2]\n"
+                "            ^^^^^^"
+            ),
+            id="comment-in-array-arg",
+        ),
+        # fmt:on
     ),
 )
 def test_syntax_error(parser, script, error):
+    with pytest.raises(KatSyntaxError, match=escape_full(error)):
+        parser.parse(script)
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        # Disable black, otherwise error messages get unreadable
+        # fmt: off
+        pytest.param(
+            "wire",
+            (
+                "\nline 1: missing '(' or element name\n"
+                "-->1: wire\n"
+                "      ^^^^"
+            ),
+            id="element-end-of-string",
+        ),
+        pytest.param(
+            "wire\n",
+            (
+                "\nline 1: missing '(' or element name\n"
+                "-->1: wire\n"
+                "      ^^^^"
+            ),
+            id="element-newline",
+        ),
+        pytest.param(
+            "wire  ",
+            (
+                "\nline 1: missing '(' or element name\n"
+                "-->1: wire  \n"
+                "      ^^^^"
+            ),
+            id="element-whitespace",
+        ),
+        pytest.param(
+            "wire  \n",
+            (
+                "\nline 1: missing '(' or element name\n"
+                "-->1: wire  \n"
+                "      ^^^^"
+            ),
+            id="element-whitespace-newline",
+        ),
+        pytest.param(
+            "wire # comment",
+            (
+                "\nline 1: missing '(' or element name\n"
+                "-->1: wire # comment\n"
+                "      ^^^^"
+            ),
+            id="element-comment",
+        ),
+        # fmt: on
+    ),
+)
+def test_missing_after_directive_error(parser, script, error):
     with pytest.raises(KatSyntaxError, match=escape_full(error)):
         parser.parse(script)
