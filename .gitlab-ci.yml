@@ -20,6 +20,7 @@ include:
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/conda.yml'  # 2022-01-27
   - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/macports.yml'  # 2022-01-27
 
+# Necessary to use pre-built docker images from https://gitlab.com/ifosim/finesse/docker
 .docker-login:
   # Version needs to  be pinned but updated over time
   # https://docs.gitlab.com/ee/ci/docker/using_docker_build.html#use-docker-in-docker
@@ -552,15 +553,15 @@ docs/html:
     - cd docs
     - make html
     - cd ..
-  # Store the error logs, if present.
+  # Temporary, see #270
   after_script:
-    - mkdir sphinx-logs
-    - mv /tmp/sphinx-*.log sphinx-logs
+    - mkdir sphinxlogs
+    - mv /tmp/sphinx-*.log sphinxlogs
   artifacts:
     when: always
     paths:
       - docs/build/html
-      - sphinx-logs
+      - sphinxlogs  # Temporary, see #270
 
 
 # NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
