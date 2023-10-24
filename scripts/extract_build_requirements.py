@@ -10,4 +10,4 @@ if __name__ == "__main__":
     requirements = [item for item in requirements if len(item) > 2]
     for requirement in requirements:
         if len(requirement) > 2:
-            print(requirement)
+            print(requirement, "\n")
