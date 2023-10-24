@@ -399,31 +399,9 @@ docs/man/small:
     - cd docs
     - make man
 
-docs/man/large:
+docs/man:
   stage: docs
-  tags: [ saas-linux-large-amd64 ]
-  rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
-  needs:
-    - build/manylinux/x86_64/py311
-  image: python:3.11
-  before_script:
-    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
-    - pip install -r requirements-doc.txt
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*manylinux*.whl
-    # Unknown why but python3 kernel doesn't seemed to be installed after some
-    # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
-    # `Unable to find kernel (exception: No such kernel named python3)`
-    - pip install ipykernel
-    - ipython kernel install --name=python3 --user
-  script:
-    - cd docs
-    - make man
-
-docs/man/small:
-  stage: docs
-  tags: [ saas-linux-small-amd64 ]
+  tags: [ saas-linux-medium-amd64 ]
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
   needs:
