@@ -192,23 +192,30 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
+.macos_saas_runners:
+  tags:
+    - saas-macos-medium-m1
+  variables:
+    HOMEBREW_NO_AUTO_UPDATE: 1
+  image: macos-12-xcode-14
+  before_script:
+    - echo "started by ${GITLAB_USER_NAME}"
+    - echo "Using SHELL=${$SHELL}"
 
 .template/build/osx: &template-build-osx
   stage: build
-  image: containers.ligo.org/finesse/finesse3/sonoma-finesse:v2
+  extends:
+    - .macos_saas_runners
   before_script:
-    - mamba init zsh
-    - source ~/.zshrc
-    # Run the `before_script` from the template.
-    - brew install gitlab-runner # you will need to make sure `gitlab-runner` executable is available to be able to upload artifacts
-
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
+    - brew install mambaforge
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/conda.sh
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
     - git fetch --tags
     - git tag
     - git describe
     - mamba create -n finesse python=${PYBIN}
-    - conda activate finesse
+    - mamba activate finesse
     - mamba env update -f environment.yml
     - mamba install delocate
     - python --version
@@ -229,19 +236,24 @@ build/linux-debug/x86_64/py38:
 build/conda-osx/arm64/py311:
   <<: *template-build-osx
   needs: []
-  tags:
-    - macos_arm64
   variables:
     PYBIN: "3.11"
 
-# build/conda-osx/arm64/py310:
-# will build for 3.9 and 3.10 once we have more mac servers running
+build/conda-osx/arm64/py310:
+  <<: *template-build-osx
+  needs: []
+  variables:
+    PYBIN: "3.10"
+
+build/conda-osx/arm64/py39:
+  <<: *template-build-osx
+  needs: []
+  variables:
+    PYBIN: "3.9"
 
 build/conda-osx/arm64/py38:
   <<: *template-build-osx
   needs: []
-  tags:
-    - macos_arm64
   variables:
     PYBIN: "3.8"
 
@@ -285,23 +297,21 @@ test/linux-debian/x86_64/py311:
 # Test on MacOS on ARM64 (Apple Silicon).
 .template/test/macos-arm64: &template-test-macos-arm64
   stage: test
-  image: containers.ligo.org/finesse/finesse3/sonoma-finesse:v2
-  tags:
-    - macos_arm64
+  extends:
+    - .macos_saas_runners
   before_script:
-    - mamba init zsh
-    - source ~/.zshrc
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
+    - brew install mambaforge
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/conda.sh
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
     - mamba env create -n finesse_test
-    - conda activate finesse_test
+    - mamba activate finesse_test
     - mamba install python=${PYBIN}
     - python --version
     - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
     - pip install -r requirements-test.txt
     - pip install wheelhouse/finesse-*macosx*.whl
   script:
-    # Temporary - debugging
     - mamba list --name finesse_test
     - pytest tests
 
@@ -311,6 +321,20 @@ test/conda-osx/arm64/py38:
     - build/conda-osx/arm64/py38
   variables:
     PYBIN: "3.8"
+
+test/conda-osx/arm64/py39:
+  <<: *template-test-macos-arm64
+  needs:
+    - build/conda-osx/arm64/py39
+  variables:
+    PYBIN: "3.9"
+
+test/conda-osx/arm64/py310:
+  <<: *template-test-macos-arm64
+  needs:
+    - build/conda-osx/arm64/py310
+  variables:
+    PYBIN: "3.10"
 
 test/conda-osx/arm64/py311:
   <<: *template-test-macos-arm64
