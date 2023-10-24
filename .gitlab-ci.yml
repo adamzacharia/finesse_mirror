@@ -513,17 +513,13 @@ pypi:
   stage: deploy
   rules:
     # Only run on LIGO finesse project for the Linux and OSX runners, not forks and when a tag is commited
-    - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_TAG
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_TAG
   image: python:slim
   needs: [
     build/manylinux/x86_64/py38,
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
-    # build/conda-osx/x86_64/py38,
-    # build/conda-osx/x86_64/py39,
-    # build/conda-osx/x86_64/py310,
-    # build/conda-osx/x86_64/py311,
     macos/conda-osx/arm64/py38,
     macos/conda-osx/arm64/py39,
     macos/conda-osx/arm64/py310,
@@ -543,5 +539,7 @@ pypi:
     - python -V
     - python -m pip install twine
     - ls wheelhouse
+    - python setup.py sdist
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD dist/*
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
-    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macosx*.whl
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macos*.whl
