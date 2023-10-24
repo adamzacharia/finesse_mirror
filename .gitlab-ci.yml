@@ -36,14 +36,14 @@ variables:
 
 workflow:
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com"
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_PIPELINE_SOURCE == 'merge_request_event')
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
-    - when: always
 
 stages:
   - build
   - windows
+  - macos
   - test
   - docs
   - deploy
@@ -200,20 +200,34 @@ build/linux-debug/x86_64/py38:
     paths:
       - wheelhouse
 
+##########################
+# Build and test MacOS   #
+##########################
 
-.template/build/osx: &template-build-osx
-  stage: build
-  extends:
-    - .conda:base
+.macos_saas_runners:
+  tags:
+    - saas-macos-medium-m1
+  variables:
+    HOMEBREW_NO_AUTO_UPDATE: 1
+  image: macos-12-xcode-14
   before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
+    - echo "started by ${GITLAB_USER_NAME}"
+    - echo "Using SHELL=${$SHELL}"
+
+.template/macos/osx: &template-macos
+  stage: macos
+  extends:
+    - .macos_saas_runners
+  before_script:
+    - brew install mambaforge
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/conda.sh
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
     - git fetch --tags
     - git tag
+    - git describe
     - mamba create -n finesse python=${PYBIN}
-    - conda activate finesse
+    - mamba activate finesse
     - mamba env update -f environment.yml
     - mamba install delocate
     - python --version
@@ -227,89 +241,35 @@ build/linux-debug/x86_64/py38:
     - pip wheel . --no-deps --no-build-isolation -w wheelhouse
     - delocate-listdeps wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
+    - pip install wheelhouse/*.whl
+    - pytest tests
   artifacts:
     paths:
       - wheelhouse
 
-build/conda-osx/x86_64/py38:
-  <<: *template-build-osx
+macos/conda-osx/arm64/py311:
+  <<: *template-macos
   needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.8"
-
-build/conda-osx/arm64/py38:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.8"
-
-build/conda-osx/x86_64/py39:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.9"
-
-build/conda-osx/arm64/py39:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.9"
-
-build/conda-osx/x86_64/py310:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.10"
-
-build/conda-osx/arm64/py310:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  variables:
-    PYBIN: "3.10"
-
-build/conda-osx/x86_64/py311:
-  <<: *template-build-osx
-  needs: []
-  tags:
-    - macos_x86_64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
     PYBIN: "3.11"
 
-build/conda-osx/arm64/py311:
-  <<: *template-build-osx
+macos/conda-osx/arm64/py310:
+  <<: *template-macos
   needs: []
-  tags:
-    - macos_arm64
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
   variables:
-    PYBIN: "3.11"
+    PYBIN: "3.10"
+
+macos/conda-osx/arm64/py39:
+  <<: *template-macos
+  needs: []
+  variables:
+    PYBIN: "3.9"
+
+macos/conda-osx/arm64/py38:
+  <<: *template-macos
+  needs: []
+  variables:
+    PYBIN: "3.8"
 
 ##############
 # Test stage #
@@ -346,117 +306,6 @@ test/linux-debian/x86_64/py311:
     - build/manylinux/x86_64/py311
   image: python:3.11
   <<: *template-test-linux-debian
-
-# Test on OSX on x86_64.
-test/conda-osx/x86_64/py38:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/x86_64/py38
-  extends:
-    - .conda:base
-  tags:
-    - macos_x86_64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.8
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
-
-test/conda-osx/x86_64/py311:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/x86_64/py311
-  extends:
-    - .conda:base
-  tags:
-    - macos_x86_64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On OSX conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.11
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
-
-# Test on OSX on ARM64 (M1).
-test/conda-osx/arm64/py38:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/arm64/py38
-  extends:
-    - .conda:base
-  tags:
-    - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.8
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
-
-# Test on OSX on ARM64 (M1).
-test/conda-osx/arm64/py311:
-  stage: test
-  rules:
-    - if: $CI_SERVER_HOST == "git.ligo.org"
-  needs:
-    - build/conda-osx/arm64/py311
-  extends:
-    - .conda:base
-  tags:
-    - macos_arm64
-  before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
-    # Set up the environment. On macOS conda is preconfigured in /opt/conda (mambaforge;
-    # only has conda-forge channel).
-    - mamba env create -n finesse_test
-    - conda activate finesse_test
-    - mamba install python=3.11
-    - python --version
-    - python scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip install -r requirements-test.txt
-    - pip install wheelhouse/finesse-*macosx*.whl
-  script:
-    # Temporary - debugging
-    - mamba list --name finesse_test
-    - pytest tests
 
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
@@ -534,7 +383,11 @@ test/random-order:
 docs/html:
   stage: docs
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_TAG)
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+      when: manual
+      allow_failure: false
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
+
   tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py311
@@ -563,12 +416,13 @@ docs/html:
       - docs/build/html
       - sphinxlogs  # Temporary, see #270
 
-
 # NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
 # updated to the latest Python release, requiring the `needs` below to be periodically
 # updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
   stage: docs
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
   needs:
     - build/manylinux/x86_64/py311  # See note above.
   image: registry.gitlab.com/ifosim/finesse/docker/docs-pdf:latest
@@ -618,27 +472,19 @@ pypi:
   stage: deploy
   rules:
     # Only run on LIGO finesse project for the Linux and OSX runners, not forks and when a tag is commited
-    - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_TAG
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_TAG
   image: python:slim
   needs: [
     build/manylinux/x86_64/py38,
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
-    build/conda-osx/x86_64/py38,
-    build/conda-osx/x86_64/py39,
-    build/conda-osx/x86_64/py310,
-    build/conda-osx/x86_64/py311,
-    build/conda-osx/arm64/py38,
-    build/conda-osx/arm64/py39,
-    build/conda-osx/arm64/py310,
-    build/conda-osx/arm64/py311,
+    macos/conda-osx/arm64/py38,
+    macos/conda-osx/arm64/py39,
+    macos/conda-osx/arm64/py310,
+    macos/conda-osx/arm64/py311,
     test/finesse-ligo,
     test/finesse-virgo,
-    test/conda-osx/x86_64/py38,
-    test/conda-osx/x86_64/py311,
-    test/conda-osx/arm64/py38,
-    test/conda-osx/arm64/py311,
     test/linux-debian/x86_64/py38,
     test/linux-debian/x86_64/py310,
     test/linux-debian/x86_64/py311,
@@ -652,5 +498,7 @@ pypi:
     - python -V
     - python -m pip install twine
     - ls wheelhouse
+    - python setup.py sdist
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD dist/*
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
-    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macosx*.whl
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macos*.whl

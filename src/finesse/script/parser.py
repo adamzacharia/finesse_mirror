@@ -13,7 +13,7 @@ can be found in `this series of blog posts
 Sean Leavey <sean.leavey@ligo.org>
 """
 
-# NOTE: do not run black on this file!
+# NOTE: do not run black on this file! (excluded in pyproject.toml black settings)
 
 import logging
 from io import StringIO
@@ -273,7 +273,7 @@ class KatParser:
         self.reset(pos)
 
     @memoize
-    def empty(self, multiline):
+    def empty(self, multiline, comment=False):
         pos = self.mark()
 
         # empty -> WHITESPACE
@@ -282,13 +282,14 @@ class KatParser:
 
         self.reset(pos)
 
-        if multiline:
+        if multiline or comment:
             # empty -> COMMENT
             if (COMMENT := self.expect_token("COMMENT")) is not None:
                 return COMMENT
 
             self.reset(pos)
 
+        if multiline:
             # empty -> NEWLINE
             if (NEWLINE := self.expect_token("NEWLINE")) is not None:
                 return NEWLINE
@@ -947,6 +948,17 @@ class KatParser:
             and (DIRECTIVE := self.expect_token("NAME")) is not None
             and self.expect_token("WHITESPACE") is not None
             and self.expect_production("element_params") is not None
+            and self.expect_token("NEWLINE") is not None
+        ):
+            return KatMissingAfterDirective(self.script, DIRECTIVE)
+
+        self.reset(pos)
+
+        # Invalid element (no element parameters).
+        if (
+            True
+            and (DIRECTIVE := self.expect_token("NAME")) is not None
+            and self.loop("empty", False, False, True) is not None
             and self.expect_token("NEWLINE") is not None
         ):
             return KatMissingAfterDirective(self.script, DIRECTIVE)

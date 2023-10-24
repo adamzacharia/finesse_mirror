@@ -2,6 +2,7 @@
 
 from .utilities.tables import Table
 from .symbols import simplification
+from finesse.utilities.misc import deprecation_warning
 
 
 class OpticalPath:
@@ -59,7 +60,7 @@ class OpticalPath:
         return self.__path
 
     @property
-    def nodes_only(self):
+    def nodes(self):
         """The path data with only the :class:`.OpticalNode` sequence.
 
         :getter: Returns a list of the sequence of traversed optical nodes.
@@ -67,12 +68,30 @@ class OpticalPath:
         return [pair[0] for pair in self.__path]
 
     @property
-    def components_only(self):
+    def nodes_only(self):
+        """The path data with only the :class:`.OpticalNode` sequence.
+
+        :getter: Returns a list of the sequence of traversed optical nodes.
+        """
+        deprecation_warning("Use .nodes instead of .nodes_only", "3.0")
+        return self.nodes
+
+    @property
+    def components(self):
         """The path data with only the component sequence.
 
         :getter: Returns a list of the sequence of traversed components.
         """
         return [pair[1] for pair in self.__path if pair[1] is not None]
+
+    @property
+    def components_only(self):
+        """The path data with only the component sequence.
+
+        :getter: Returns a list of the sequence of traversed components.
+        """
+        deprecation_warning("Use .components instead of .components_only", "3.0")
+        return self.components
 
     @property
     def spaces(self):
