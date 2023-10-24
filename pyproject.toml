@@ -25,3 +25,6 @@ max-line-length = 88
 
 [tool.coverage.run]
 plugins = "Cython.Coverage"
+
+[tool.black]
+force-exclude = "parser.py"
