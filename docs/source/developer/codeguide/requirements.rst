@@ -140,10 +140,10 @@ Docker
 ~~~~~~
 
 The Docker images defining upstream dependencies for various CI jobs are hosted on the
-`GitLab container registry <https://git.ligo.org/finesse/docker/container_registry>`__.
+`GitLab container registry <https://gitlab.com/ifosim/finesse/docker/container_registry>`__.
 Changing upstream dependencies therefore usually requires changing and rebuilding the
 Docker definition files hosted in the `Finesse Docker repository
-<https://git.ligo.org/finesse/docker/>`__.
+<https://gitlab.com/ifosim/finesse/docker>`__.
 
 To add or modify a dependency for a Docker image, edit the relevant ``Dockerfile``.
 This typically involves using each image's relevant package manager, usually ``apt`` or
