@@ -5,10 +5,11 @@
 Requirements for building, running and developing Finesse
 =========================================================
 
-|Finesse| requires Python 3.8 or higher. Python 3.8 is a hard requirement due to the use
+|Finesse| requires Python 3.9 or higher. Python 3.8 is a hard requirement due to the use
 of positional-only arguments, so-called walrus operators, the use of
 :class:`functools.singledispatchmethod` and the requirement for ``dict`` to be
-reversible in the code.
+reversible in the code. The requirement for Python 3.9 comes from using Cython 3
+with SciPy.
 
 |Finesse| additionally requires some system dependencies:
 
