@@ -27,9 +27,10 @@ variables:
 
 workflow:
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_PIPELINE_SOURCE == 'merge_request_event')
+    - if: $CI_SERVER_HOST == "gitlab.com"
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
+    - when: always
 
 stages:
   - build
