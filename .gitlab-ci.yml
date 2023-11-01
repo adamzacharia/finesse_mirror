@@ -36,9 +36,10 @@ variables:
 
 workflow:
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_PIPELINE_SOURCE == 'merge_request_event')
+    - if: $CI_SERVER_HOST == "gitlab.com"
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
+    - when: always
 
 stages:
   - build
@@ -95,12 +96,6 @@ stages:
         exit 1
       fi
 
-build/windows/x64/py38:
-  <<: *template-windows
-  needs: []
-  variables:
-    PYMIN: 8
-
 build/windows/x64/py39:
   <<: *template-windows
   needs: []
@@ -135,12 +130,6 @@ build/windows/x64/py310:
       - wheelhouse
 
 # Various many Linux flavours based on manylinux2014_x86_64
-build/manylinux/x86_64/py38:
-  <<: *template-build-manylinux
-  needs: []
-  variables:
-    PYBIN: /opt/python/cp38-cp38/bin
-
 build/manylinux/x86_64/py39:
   <<: *template-build-manylinux
   needs: []
@@ -183,7 +172,7 @@ build/conda-linux/x86_64/py310:
     - python -c "import finesse"
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux-debug/x86_64/py38:
+build/linux-debug/x86_64/py311:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
@@ -265,12 +254,6 @@ macos/conda-osx/arm64/py39:
   variables:
     PYBIN: "3.9"
 
-macos/conda-osx/arm64/py38:
-  <<: *template-macos
-  needs: []
-  variables:
-    PYBIN: "3.8"
-
 ##############
 # Test stage #
 ##############
@@ -288,12 +271,6 @@ macos/conda-osx/arm64/py38:
     # test if any child processes left dangling
     - ps
     - top -bn1
-
-test/linux-debian/x86_64/py38:
-  needs:
-    - build/manylinux/x86_64/py38
-  image: python:3.8
-  <<: *template-test-linux-debian
 
 test/linux-debian/x86_64/py310:
   needs:
@@ -314,7 +291,7 @@ test/coverage:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
-    - build/linux-debug/x86_64/py38
+    - build/linux-debug/x86_64/py311
   image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug:latest
   before_script:
     # Dependencies for running the tests.
@@ -456,17 +433,14 @@ pypi:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_TAG
   image: python:slim
   needs: [
-    build/manylinux/x86_64/py38,
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
-    macos/conda-osx/arm64/py38,
     macos/conda-osx/arm64/py39,
     macos/conda-osx/arm64/py310,
     macos/conda-osx/arm64/py311,
     test/finesse-ligo,
     test/finesse-virgo,
-    test/linux-debian/x86_64/py38,
     test/linux-debian/x86_64/py310,
     test/linux-debian/x86_64/py311,
   ]

@@ -47,5 +47,6 @@ This checklist encourages us to confirm any changes have been analyzed to reduce
 * [ ] Includes tests for added/modified code
 * [ ] Added or modified the documentation if relevant
 * [ ] Docstrings added/modified for new/modified functions
+* [ ] Committer/reviewer has ran the documentation stage when ready to merge
 
 /assign me

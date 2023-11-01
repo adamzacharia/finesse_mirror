@@ -791,6 +791,7 @@ class KatSpec:
         )
         self.register_analysis(make_analysis(actions.Minimize, "minimize"))
         self.register_analysis(make_analysis(actions.Maximize, "maximize"))
+        self.register_analysis(make_analysis(actions.DCFields, "dc_fields"))
 
     @property
     def directives(self):
