@@ -21,6 +21,7 @@ SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 
 CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
+CYTHON_SKIP = bool(os.environ.get("CYTHON_SKIP", False))
 
 
 def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[]):
@@ -399,8 +400,13 @@ def ext_modules():
 
 
 if __name__ == "__main__":
-    setup(
-        ext_modules=ext_modules(),
-        cmdclass={"build_ext": finesse_build_ext},
-        setup_requires=["setuptools_scm"],
-    )
+    if CYTHON_SKIP:
+        setup(
+            setup_requires=["setuptools_scm"],
+        )
+    else:
+        setup(
+            ext_modules=ext_modules(),
+            cmdclass={"build_ext": finesse_build_ext},
+            setup_requires=["setuptools_scm"],
+        )
