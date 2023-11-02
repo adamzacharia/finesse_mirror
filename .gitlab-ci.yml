@@ -34,12 +34,19 @@ include:
 variables:
   PROJECT_PREFIX: "finesse"
 
+# https://docs.gitlab.com/ee/ci/jobs/job_control.html#avoid-duplicate-pipelines
 workflow:
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com"
+    # This variable is used in downstream pipelines to reference the correct pipeline to download artifacts from
+    # https://docs.gitlab.com/ee/ci/pipelines/downstream_pipelines.html?tab=Multi-project+pipeline#fetch-artifacts-from-an-upstream-merge-request-pipeline
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
-    - when: always
+        INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
+      variables:
+        PROJECT_PREFIX: "ifosim/finesse"
+        INCOMING_REF: $CI_COMMIT_REF_NAME
 
 stages:
   - build
@@ -317,29 +324,27 @@ test/coverage:
     # paths:
     #   - debug
 
-test/finesse-ligo:
+
+# Multi-project pipelines for finesse-ligo and finesse-virgo
+# See https://docs.gitlab.com/ee/ci/pipelines/downstream_pipelines.html?tab=Multi-project+pipeline
+.test/multi-project:
   stage: test
   trigger:
-    project: ${PROJECT_PREFIX}/finesse-ligo
+    project: ${PROJECT_PREFIX}/${PROJECT_NAME}
     branch: main
     strategy: depend # ensure this job fails if the downstream fails
-  variables:
-    # need to pass the current ref so downstream knows where to pull it from
-    INCOMING_REF: $CI_COMMIT_REF_NAME
   needs:
     - build/manylinux/x86_64/py310
 
-test/finesse-virgo:
-  stage: test
-  trigger:
-    project: ${PROJECT_PREFIX}/finesse-virgo
-    branch: main
-    strategy: depend # ensure this job fails if the downstream fails
+test/finesse-ligo:
+  extends: .test/multi-project
   variables:
-    # need to pass the current ref so downstream knows where to pull it from
-    INCOMING_REF: $CI_COMMIT_REF_NAME
-  needs:
-    - build/manylinux/x86_64/py310
+    PROJECT_NAME: finesse-ligo
+
+test/finesse-virgo:
+  extends: .test/multi-project
+  variables:
+    PROJECT_NAME: finesse-virgo
 
 # Run test suite in random order. This can help to identify problems associated with
 # memory leaks, dangling references, etc. that often occur with the use of singleton
