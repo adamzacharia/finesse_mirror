@@ -122,7 +122,7 @@ build/windows/x64/py310:
 .template/build/manylinux: &template-build-manylinux
   extends: .docker-login
   stage: build
-  image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-manylinux/ci_cache_draft:latest
   before_script:
     - git fetch --tags --prune --unshallow
     - git tag
@@ -161,7 +161,7 @@ build/conda-linux/x86_64/py310:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-conda:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-conda/ci_cache_draft:latest
   extends:
     - .conda:base
   before_script:
@@ -183,7 +183,7 @@ build/linux-debug/x86_64/py311:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug/ci_cache_draft:latest
   needs: []
   before_script:
     - git fetch --tags
@@ -267,9 +267,10 @@ macos/conda-osx/arm64/py39:
 
 .template/test/linux-debian: &template-test-linux-debian
   stage: test
+  extends: .docker-login
   before_script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - python3 -m pip install -r requirements-test.txt
+    # - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    # - python3 -m pip install -r requirements-test.txt
     - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
   script:
     - python3 -V
@@ -282,13 +283,14 @@ macos/conda-osx/arm64/py39:
 test/linux-debian/x86_64/py310:
   needs:
     - build/manylinux/x86_64/py310
-  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
+  # use 3.10.9 specifically to stop hanging, see #544
+  image: registry.gitlab.com/ifosim/finesse/docker/test-debian-310/ci_cache_draft:latest
   <<: *template-test-linux-debian
 
 test/linux-debian/x86_64/py311:
   needs:
     - build/manylinux/x86_64/py311
-  image: python:3.11
+  image: registry.gitlab.com/ifosim/finesse/docker/test-debian-311/ci_cache_draft:latest
   <<: *template-test-linux-debian
 
 # Test coverage report generation. The report is used to show coverage details in merge
@@ -299,11 +301,11 @@ test/coverage:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
     - build/linux-debug/x86_64/py311
-  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug:latest
+  image: registry.gitlab.com/ifosim/finesse/docker/build-debian-debug/ci_cache_draft:latest
   before_script:
     # Dependencies for running the tests.
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip3 install -r requirements-test.txt
+    # - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    # - pip3 install -r requirements-test.txt
     - pip3 install wheelhouse/finesse-*.whl
     # Install coverage extras. The pinned coverage version is due to a Cython
     # incompatibility with newer versions: https://github.com/cython/cython/issues/3515.
@@ -350,9 +352,11 @@ test/finesse-virgo:
 # memory leaks, dangling references, etc. that often occur with the use of singleton
 # patterns as used in Finesse.
 test/random-order:
+  extends: .docker-login
   needs:
     - build/manylinux/x86_64/py310
-  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
+  # use 3.10.9 specifically to stop hanging, see #544
+  image: registry.gitlab.com/ifosim/finesse/docker/test-debian-310/ci_cache_draft:latest
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
@@ -369,14 +373,14 @@ docs/html:
       when: manual
       allow_failure: false
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
-
+  extends: .docker-login
   tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py311
-  image: python:3.11
+  image: registry.gitlab.com/ifosim/finesse/docker/docs-html/ci_cache_draft:latest
   before_script:
-    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
-    - pip install -r requirements-doc.txt
+    # - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
+    # - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install wheelhouse/finesse-*manylinux*.whl
     # Unknown why but python3 kernel doesn't seemed to be installed after some
@@ -407,7 +411,8 @@ docs/pdf:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
   needs:
     - build/manylinux/x86_64/py311  # See note above.
-  image: registry.gitlab.com/ifosim/finesse/docker/docs-pdf:latest
+  extends: .docker-login
+  image: registry.gitlab.com/ifosim/finesse/docker/docs-pdf.ci_cache_draft:latest
   allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
