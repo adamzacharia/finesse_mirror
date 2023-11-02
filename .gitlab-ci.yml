@@ -129,7 +129,7 @@ stages:
     - git branch
     - ${PYBIN}/python -V
   script:
-    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse --no-build-isolation
     - cat src/finesse/version.py
     - auditwheel repair wheelhouse/*.whl
   artifacts:
