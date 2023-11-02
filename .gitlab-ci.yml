@@ -52,7 +52,7 @@ stages:
   - build
   # - windows
   # - macos
-  # - test
+  - test
   # - docs
   # - deploy
 
@@ -265,33 +265,33 @@ build/manylinux/x86_64/py311:
 # Test stage #
 ##############
 
-# .template/test/linux-debian: &template-test-linux-debian
-#   stage: test
-#   extends: .docker-login
-#   before_script:
-#     # - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-#     # - python3 -m pip install -r requirements-test.txt
-#     - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
-#   script:
-#     - python3 -V
-#     - python3 -m pytest tests
-#     - python3 -V
-#     # test if any child processes left dangling
-#     - ps
-#     - top -bn1
+.template/test/linux-debian: &template-test-linux-debian
+  stage: test
+  extends: .docker-login
+  before_script:
+    # - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    # - python3 -m pip install -r requirements-test.txt
+    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+  script:
+    - python3 -V
+    - python3 -m pytest tests
+    - python3 -V
+    # test if any child processes left dangling
+    - ps
+    - top -bn1
 
-# test/linux-debian/x86_64/py310:
-#   needs:
-#     - build/manylinux/x86_64/py310
-#   # use 3.10.9 specifically to stop hanging, see #544
-#   image: registry.gitlab.com/ifosim/finesse/docker/test-debian-310/ci_cache_draft:latest
-#   <<: *template-test-linux-debian
+test/linux-debian/x86_64/py310:
+  needs:
+    - build/manylinux/x86_64/py310
+  # use 3.10.9 specifically to stop hanging, see #544
+  image: registry.gitlab.com/ifosim/finesse/docker/test-debian-310/ci_cache_draft:latest
+  <<: *template-test-linux-debian
 
-# test/linux-debian/x86_64/py311:
-#   needs:
-#     - build/manylinux/x86_64/py311
-#   image: registry.gitlab.com/ifosim/finesse/docker/test-debian-311/ci_cache_draft:latest
-#   <<: *template-test-linux-debian
+test/linux-debian/x86_64/py311:
+  needs:
+    - build/manylinux/x86_64/py311
+  image: registry.gitlab.com/ifosim/finesse/docker/test-debian-311/ci_cache_draft:latest
+  <<: *template-test-linux-debian
 
 # # Test coverage report generation. The report is used to show coverage details in merge
 # # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
