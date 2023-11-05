@@ -730,7 +730,7 @@ class PropagationSolution(BaseSolution):
         numfmt : str or func, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Defaults to "{:.3f}" for the first
-            6 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
+            7 columns and `lambda q: f"{q.real:.3f} + {q.imag:.3f}j"` for the
             last one.
 
         **kwargs : dict, optional
@@ -749,11 +749,12 @@ class PropagationSolution(BaseSolution):
 
         table = []
         names = []
-        headers = ["z", "w0", "zr", "w", "RoC", "Acc. Gouy", "q"]
+        headers = ["z", "w0", "zr", "w", "RoC", "S", "Acc. Gouy", "q"]
 
         if numfmt is None:
             numfmt = (
                 [partial(scale_si, units="m")] * 5
+                + [partial(scale_si, units="D")]
                 + [partial(scale_si, units="°")]
                 + [lambda q: f"{q.real:.3f} + {q.imag:.3f}j"]
             )
@@ -773,7 +774,7 @@ class PropagationSolution(BaseSolution):
             else:
                 agouy_val = agouy
 
-            table.append([z, q.w0, q.zr, q.w, q.Rc, agouy_val, q])
+            table.append([z, q.w0, q.zr, q.w, q.Rc, q.S, agouy_val, q])
             names.append(node.full_name)
         return NumberTable(table, headers, names, numfmt=numfmt)
 
