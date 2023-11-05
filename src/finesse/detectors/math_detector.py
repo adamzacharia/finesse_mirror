@@ -2,7 +2,6 @@ from .general import Detector
 from ..components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.symbols import Symbol, Constant
-from finesse.parameter import ParameterRef
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -52,6 +51,7 @@ class MathDetectorWorkspace(DetectorWorkspace):
         return ws.expression.eval(subs=subs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class MathDetector(Detector):
     """A detector that performs some math operation and outputs the result.
 
@@ -62,17 +62,17 @@ class MathDetector(Detector):
 
     expression : Symbol
         Symbolic expression to evaluate as the detectors output
-    
+
     dtype : numpy.dtype, optional
         The expected data type when evaluating expression. Defaults to "O".
-    
+
     dtype_shape : tuple
         The expected array shape when evaluating `expression`. Defaults to an empty tuple.
         This must be an empty tuple if `dtype` is a scalar type or "O".
 
     unit : str
         The unit of the output for plotting. Defaults to "arb."
-    
+
     label : str or None
         How to label the axis when plotting this detector. Defaults to `None`.
 
@@ -106,7 +106,9 @@ class MathDetector(Detector):
         mathd Y5 qx+1
     """
 
-    def __init__(self, name, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None):
+    def __init__(
+        self, name, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None
+    ):
         super().__init__(name, dtype=dtype)
         self._expression = expression
         self._update_dtype_shape(dtype_shape)
@@ -120,14 +122,16 @@ class MathDetector(Detector):
     @property
     def needs_trace(self):
         return False
-    
-    def set_expression(self, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None):
+
+    def set_expression(
+        self, expression, dtype="O", dtype_shape=tuple(), unit="arb.", label=None
+    ):
         self._expression = expression
         self._update_dtype(dtype)
         self._update_dtype_shape(dtype_shape)
         self._update_unit(unit)
         self._update_label(label)
-    
+
     @property
     def expression(self):
         return self._expression

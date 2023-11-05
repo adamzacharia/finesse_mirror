@@ -11,6 +11,7 @@ from ..env import warn
 LOGGER = logging.getLogger(__name__)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Gouy(Detector):
     """Detector to measure the accumulated gouy phase across a sequence of spaces.
 

@@ -3,9 +3,10 @@ from .base import Action
 import textwrap
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Debug(Action):
     """An action that will start an IPython debug shell.
-    
+
     To access the current model use `state.model`.
     """
 
@@ -27,7 +28,7 @@ class Debug(Action):
 
             To stop future debug calls set : self.cancel = True
             To continue analyis            : exit
-            
+
             """
             )
             self.shell = InteractiveShellEmbed(banner1=banner)
@@ -49,6 +50,7 @@ class SaveMatrixSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SaveMatrix(Action):
     """An action that will save the current state of the matrix being used by the
     simulation.

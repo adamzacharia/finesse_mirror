@@ -14,6 +14,7 @@ LOGGER = logging.getLogger(__name__)
 
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PowerDetectorDemod1(MaskedDetector):
     """Represents a power detector with one RF demodulation. It calculates the RF beat
     power at a node in Watts of optical power.
@@ -65,6 +66,7 @@ class PowerDetectorDemod1(MaskedDetector):
 @float_parameter("phase1", "Phase 1")
 @float_parameter("f2", "Frequency 2")
 @float_parameter("phase2", "Phase 2")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PowerDetectorDemod2(MaskedDetector):
     """Represents a power detector with two RF demodulation. It calculates the RF beat
     power at a node in Watts of optical power.
@@ -120,6 +122,7 @@ class PowerDetectorDemod2(MaskedDetector):
         )
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PowerDetector(MaskedDetector):
     """Represents a power detector with no RF demodulations. It calculates the DC laser
     power at a node in Watts of optical power.

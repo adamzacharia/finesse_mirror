@@ -11,6 +11,7 @@ class FilterWorkspace(ConnectorWorkspace):
 
 
 @float_parameter("gain", "Gain")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Amplifier(Connector):
     def __init__(self, name, gain=1):
         super().__init__(name)
@@ -54,6 +55,7 @@ class Amplifier(Connector):
 
 
 @float_parameter("gain", "Gain")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Filter(Connector):
     """This is a generic Filter element that encapsulates some of the Scipy signal
     filter tools. The `sys` attribute is the filter object which can be ZPK, BA, or SOS.
@@ -147,6 +149,7 @@ class Filter(Connector):
 
 
 @float_parameter("gain", "Gain")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ZPKFilter(Filter):
     """A zero-pole-gain filter element that is used for shaping signals in simulations.
     It is a two port element. `p1` is the input port and `p2` is the output port. Each
@@ -292,6 +295,7 @@ class ZPKFilter(Filter):
 
 
 @float_parameter("gain", "Gain")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ButterFilter(ZPKFilter):
     def __init__(self, name, order, btype, frequency, *, gain=1, analog=True):
         super().__init__(name, [], [], [], gain=gain)
@@ -353,6 +357,7 @@ class ButterFilter(ZPKFilter):
 
 
 @float_parameter("gain", "Gain")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Cheby1Filter(ZPKFilter):
     def __init__(self, name, order, rp, btype, frequency, *, gain=1, analog=True):
         import scipy.signal as signal

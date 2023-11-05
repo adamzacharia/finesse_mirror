@@ -4,6 +4,8 @@ This defines supported KatScript syntax and maps it to Finesse Python classes vi
 :class:`.ItemAdapter` objects.
 """
 
+from __future__ import annotations
+
 import abc
 import logging
 from collections import ChainMap
@@ -40,6 +42,28 @@ from .adapter import (
 LOGGER = logging.getLogger(__name__)
 
 
+def add_name_to_other_names(name: str, kwargs: dict) -> dict:
+    """For 'make_element' and 'make_analysis', adds the name of the python class to the
+    list of 'other_names', which get added in 'ItemAdapter' to the list of aliases.
+    Allows 'Xaxis' to be recognized as 'xaxis' and 'Beamsplitter' as 'beamsplitter'.
+
+    Parameters
+    ----------
+    cls_name : str
+        Name of the class
+    kwargs : dict
+        kwargs meant to be passed to ItemAdapter
+
+    Returns
+    -------
+    dict
+        kwargs with 'other_names' modified to include the class name.
+    """
+    other_names = kwargs.setdefault("other_names", [])
+    other_names.append(name)
+    return kwargs
+
+
 def make_element(element_type, full_name, build_last=False, ref_args=None, **kwargs):
     """Create a standard element adapter.
 
@@ -47,6 +71,7 @@ def make_element(element_type, full_name, build_last=False, ref_args=None, **kwa
     :class:`.ModelElement`, their constructor signature defines their attributes, and
     the attributes are available with the same name in the object.
     """
+    kwargs = add_name_to_other_names(element_type.__name__, kwargs)
     return ItemAdapter(
         full_name,
         getter=ElementDumper(item_type=element_type, ref_args=ref_args),
@@ -64,6 +89,7 @@ def make_analysis(analysis_type, full_name, ref_args=None, **kwargs):
     :class:`.Action`, their constructor signature defines their attributes, and the
     attributes are available with the same name in the object.
     """
+    kwargs = add_name_to_other_names(analysis_type.__name__, kwargs)
     return ItemAdapter(
         full_name,
         getter=AnalysisDumper(item_type=analysis_type, ref_args=ref_args),
@@ -443,7 +469,9 @@ class KatSpec:
         self.elements = {}
         self.commands = {}
         self.analyses = {}
+        self._register_constructs()
 
+    def _register_constructs(self):
         ### Register default language constructs.
 
         ## Components.
@@ -893,31 +921,6 @@ class KatSpec:
             Defaults to `False`.
         """
         self._register_adapter(self.analyses, adapter, **kwargs)
-
-    def match_fuzzy_directive(self, search, limit=3, cutoff=0.5):
-        """Get the directives that most closely match the specified string.
-
-        Parameters
-        ----------
-        search : str
-            The directive to search for.
-
-        limit : int, optional
-            The maximum number of matches to return.
-
-        cutoff : float, optional
-            The cutoff below which to assume no match. This is the ratio as defined in
-            the `Python documentation
-            <https://docs.python.org/3/library/difflib.html#difflib.SequenceMatcher.ratio>`__.
-
-        Returns
-        -------
-        list
-            Up to `limit` closest matches.
-        """
-        from difflib import get_close_matches
-
-        return get_close_matches(search, self.directives, n=limit, cutoff=cutoff)
 
     def type_descriptor(self, _type, default=None):
         """Get a descriptor for a type that's suitable for use in user feedback.

@@ -35,6 +35,7 @@ from ..utilities.misc import find_nearest, is_iterable
 LOGGER = logging.getLogger(__name__)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Camera(MaskedDetector, ABC):
     """Base camera class.
 
@@ -606,6 +607,7 @@ class Pixel:
         trace_info["ydata"] = self.ydata
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDCamera(Camera, ABC):
     """Abstract type for cameras which detect pixel intensity.
 
@@ -642,6 +644,7 @@ class CCDCamera(Camera, ABC):
         Camera.__init__(self, name, node, w0_scaled, np.float64, shape, **kwargs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCD(CCDCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of the intensity.
 
@@ -696,6 +699,7 @@ class CCD(CCDCamera, Image):
         Image._set_plotting_variables(self, trace_info)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDScanLine(CCDCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of the intensity.
 
@@ -772,6 +776,7 @@ class CCDScanLine(CCDCamera, ScanLine):
         ScanLine._set_plotting_variables(self, trace_info)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDPixel(CCDCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the intensity.
 
@@ -815,6 +820,7 @@ class CCDPixel(CCDCamera, Pixel):
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ComplexCamera(Camera, ABC):
     """Abstract type for cameras which detect pixel amplitude and phase.
 
@@ -858,6 +864,7 @@ class ComplexCamera(Camera, ABC):
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FieldCamera(ComplexCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
 
@@ -916,6 +923,7 @@ class FieldCamera(ComplexCamera, Image):
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FieldScanLine(ComplexCamera, ScanLine):
     r"""Camera for detecting a slice of the beam in terms of amplitude and phase.
 
@@ -1002,6 +1010,7 @@ class FieldScanLine(ComplexCamera, ScanLine):
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and
     phase.

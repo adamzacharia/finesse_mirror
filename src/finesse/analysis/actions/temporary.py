@@ -41,6 +41,7 @@ def temporary(action):
     return func
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Temporary(Action):
     """Make the first action in a series of actions temporary, i.e. restore its
     parameters after the rest of the actions are complete."""
@@ -83,6 +84,7 @@ class Temporary(Action):
             action._requests(model, memo, False)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class TemporaryParameters(Action):
     """An action that will revert any changed parameters back to their values before
     this action was called. Options exist to include or exclude certain Parameters from

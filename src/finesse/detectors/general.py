@@ -11,6 +11,7 @@ from ..utilities.homs import make_modes, insert_modes, remove_modes
 from ..env import warn
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Detector(ABC, ModelElement):
     """Abstract representation of a component that produces a numerical output.
 
@@ -122,7 +123,7 @@ class Detector(ABC, ModelElement):
         """Only to be used internally by detectors like Cameras for updating the shape
         if resolution is changed."""
         self.__output_information._update_dtype_shape(shape)
-    
+
     def _update_dtype(self, dtype):
         """Only to be used internally by detectors like MathDetectors for updating the
         dtype if the expression is changed."""
@@ -142,18 +143,19 @@ class Detector(ABC, ModelElement):
     @property
     def unit(self):
         return self.__output_information.unit
-    
+
     def _update_unit(self, unit):
         self.__output_information._update_unit(unit)
 
     @property
     def label(self):
         return self.__output_information.label
-    
+
     def _update_label(self, label):
         self.__output_information._update_label(label)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class MaskedDetector(Detector, ABC):
     """An abstract class from which detector types which can have mode masks derive.
 
@@ -261,6 +263,7 @@ class MaskedDetector(Detector, ABC):
         self._mask = remove_modes(self._mask, modes)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SymbolDetector(Detector):
     def __init__(self, name, symbol, dtype=np.complex128):
         Detector.__init__(self, name, None, dtype=dtype)

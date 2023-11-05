@@ -11,6 +11,7 @@ class ParallelSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Parallel(Action):
     def __init__(self, *actions):
         super().__init__("parallel", True)

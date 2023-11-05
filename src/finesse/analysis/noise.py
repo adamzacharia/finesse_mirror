@@ -6,6 +6,7 @@ from finesse.solutions.base import BaseSolution
 
 
 @float_parameter("ASD", "Amplitude spectral density", units="ASD")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ClassicalNoise(ModelElement):
     def __init__(self, name, node, ASD):
         super().__init__(name)

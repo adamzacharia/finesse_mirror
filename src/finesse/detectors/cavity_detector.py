@@ -37,6 +37,7 @@ CP_KEYWORDS = {
 }
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CavityPropertyDetector(Detector):
     """Probe for detecting the properties of a cavity.
 

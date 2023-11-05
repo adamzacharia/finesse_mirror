@@ -1,11 +1,14 @@
 """Parse function tests."""
 
+import numpy as np
 import pytest
-from hypothesis import given, settings, HealthCheck
+from hypothesis import HealthCheck, given, settings
+
+from finesse.model import Model
 from finesse.script import parse, parse_file
-from testutils.text import dedent_multiline
 from testutils.diff import assert_models_equivalent
 from testutils.fuzzing import DEADLINE, kat_script_line
+from testutils.text import dedent_multiline
 
 
 @pytest.fixture
@@ -59,3 +62,27 @@ def test_parse_is_same_as_parse_file(tmp_path, model_via_string, model_via_file)
 )
 def test_script_line_fuzzing(line):
     parse(line)
+
+
+def test_pythonic_names(model):
+    """Test that defining elements and analyses via their python class names is
+    identical to using their katscript names.
+
+    https://gitlab.com/ifosim/finesse/finesse3/-/issues/554
+    """
+    m_kat = Model()
+    m_pythonic = Model()
+    m_kat.parse(
+        """
+        laser laser1 P=1
+        """
+    )
+    m_pythonic.parse(
+        """
+        Laser laser1 P=1
+        """
+    )
+    assert_models_equivalent(m_kat, m_pythonic)
+    out_kat = m_kat.run("xaxis(laser1.P, lin, 0, 1, 10)")
+    out_pythonic = m_pythonic.run("Xaxis(laser1.P, lin, 0, 1, 10)")
+    np.testing.assert_equal(out_kat.data, out_pythonic.data)

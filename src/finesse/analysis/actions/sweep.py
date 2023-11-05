@@ -35,6 +35,7 @@ def get_sweep_array(start: float, stop: float, steps: int, mode="lin"):
     return arr
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Sweep(Action):
     """An action that sweeps N number of parameters through the values in N arrays.
 

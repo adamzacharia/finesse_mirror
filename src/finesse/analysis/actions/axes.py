@@ -4,11 +4,13 @@ from .sweep import Sweep, get_sweep_array
 import re
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Noxaxis(Sweep):
     def __init__(self, pre_step=None, post_step=None, name="noxaxis"):
         super().__init__(name=name, pre_step=pre_step, post_step=post_step)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class XNaxis(Sweep):
     def __init__(
         self, *args, relative=False, pre_step=None, post_step=None, name="XNaxis"
@@ -58,6 +60,7 @@ class XNaxis(Sweep):
                 return self.__set_args[idx + 4]
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Xaxis(XNaxis):
     def __init__(
         self,
@@ -85,6 +88,7 @@ class Xaxis(XNaxis):
         )
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class X2axis(XNaxis):
     def __init__(
         self,
@@ -122,6 +126,7 @@ class X2axis(XNaxis):
         )
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class X3axis(XNaxis):
     def __init__(
         self,

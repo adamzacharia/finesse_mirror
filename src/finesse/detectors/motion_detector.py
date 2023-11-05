@@ -15,6 +15,7 @@ class MotionDetectorWorkspace(DetectorWorkspace):
         super().__init__(owner, sim, needs_signal=True)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class MotionDetector(Detector):
     """Represents a motion detector which calculates the amplitude and phase of surface
     motion.

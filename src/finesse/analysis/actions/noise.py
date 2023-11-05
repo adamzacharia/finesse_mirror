@@ -44,6 +44,7 @@ class NoiseProjectionSolution(BaseSolution):
         ax.set_xlabel("Frequency [Hz]")
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class NoiseProjection(Action):
     def __init__(self, f, *output_nodes, scaling=None, name="loop"):
         if len(output_nodes) == 0:

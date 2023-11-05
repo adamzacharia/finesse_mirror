@@ -12,6 +12,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("accuracy", "Accuracy to reach for the lock")
 @float_parameter("offset", "Offset applied to the input of the error signal")
 @bool_parameter("disabled", "Whether the lock is disabled or not")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Lock(ModelElement):
     """A simple lock which computes and applies the feedback to a given parameter using
     an error signal.

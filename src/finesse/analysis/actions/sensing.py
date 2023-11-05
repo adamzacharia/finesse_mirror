@@ -39,6 +39,7 @@ class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class OptimiseRFReadoutPhaseDC(Action):
     """This optimises the demodulation phase of ReadoutRF elements relative to some
     DegreeOfFreedom or driven Parameter in the model. The phases are optimised by
@@ -417,6 +418,7 @@ class SensingMatrixSolution(BaseSolution):
         return fig, axs
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SensingMatrixDC(Action):
     """Computes the sensing matrix elements for various degrees of freedom and readouts
     that should be present in the model. The solution object for this action then
@@ -522,6 +524,7 @@ class SensingMatrixDC(Action):
         return memo
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SensingMatrixAC(Action):
     """Computes the sensing matrix elements for various degrees of freedom and readouts
     that should be present in the model. The solution object for this action then
@@ -584,6 +587,7 @@ class CheckLinearitySolution(BaseSolution):
         self.lock_names = ()
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CheckLinearity(Action):
     """An action that shows the relationships between all DOFs and all error signals, to
     check whether they are related linearly. Plotted for DOFs starting at their initial
@@ -781,6 +785,7 @@ class GetErrorSignalsSolution(BaseSolution):
         self.lock_names = ()
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class GetErrorSignals(Action):
     """An action that quickly calculates the current  error signals for all or a subset
     of locks in a model.

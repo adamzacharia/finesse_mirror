@@ -44,6 +44,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Beamsplitter(Surface):
     """The beamsplitter component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. It has four

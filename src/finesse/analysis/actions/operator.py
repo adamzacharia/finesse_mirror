@@ -120,6 +120,7 @@ class EigenmodesSolution(BaseSolution):
         plt.ylabel("Eigenvalue phase [rad]")
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Eigenmodes(Action):
     """For a given Cavity defined in a model, this action will compute the roundtrip
     operator and calculate the eigen-values and -vectors of the cavity. This will not
@@ -218,6 +219,7 @@ class OperatorSolution(BaseSolution):
     """
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Operator(Action):
     """This action can be used to extract operators out from a simulation for external
     use. The operators are defined by a path in the network between two nodes (via some

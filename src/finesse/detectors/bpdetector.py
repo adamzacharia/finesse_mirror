@@ -30,6 +30,7 @@ property_to_label = {
 }
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class BeamPropertyDetector(Detector):
     r"""Probe for detecting the properties of a beam at a given node.
 

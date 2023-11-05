@@ -44,6 +44,7 @@ LOGGER = logging.getLogger(__name__)
 @info_parameter("S", "Resolution")
 @info_parameter("is_stable", "Stable")
 @info_parameter("is_critical", "Critically stable")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
@@ -610,7 +611,8 @@ class Cavity(TraceDependency):
 
     @property
     def gouy(self):
-        r"""The accumulated round-trip Gouy phase of the cavity in both planes (in degrees).
+        r"""The accumulated round-trip Gouy phase of the cavity in both planes (in
+        degrees).
 
         This is given by,
 
@@ -868,7 +870,8 @@ class Cavity(TraceDependency):
 
     @property
     def is_critical_x(self):
-        r"""Flag indicating whether the cavity is critically stable in the tangential plane.
+        r"""Flag indicating whether the cavity is critically stable in the tangential
+        plane.
 
         :getter: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
                  `False` otherwise.
@@ -883,7 +886,8 @@ class Cavity(TraceDependency):
 
     @property
     def is_critical_y(self):
-        r"""Flag indicating whether the cavity is critically stable in the sagittal plane.
+        r"""Flag indicating whether the cavity is critically stable in the sagittal
+        plane.
 
         :getter: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
                  `False` otherwise.

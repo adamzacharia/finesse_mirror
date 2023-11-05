@@ -32,6 +32,7 @@ class FrequencyLossWorkspace(ConnectorWorkspace):
     "Frequency",
     units="Hz",
 )
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyLoss(Connector):
     """Represents an unphysical element which introduces a loss and/or phase for a
     particular frequency.

@@ -128,6 +128,7 @@ class FrequencyResponseSolution(BaseSolution):
         return fig, axs
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyResponse(Action):
     """Computes the frequency response of a signal injceted at various nodes to compute
     transfer functions to multiple output nodes. Inputs and outputs should be electrical
@@ -283,6 +284,7 @@ class FrequencyResponse(Action):
         memo["keep_nodes"].extend((_, ("output",)) for _ in self.outputs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyResponse2(Action):
     """Computes the frequency response of a signal injected at an optical port at a
     particular optical frequency. This differs from :class:`FrequencyResponse` in the
@@ -487,6 +489,7 @@ class FrequencyResponse2(Action):
         memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyResponse3(Action):
     """Computes the frequency response of a signal injected at an optical port at a
     particular optical frequency. This differs from :class:`FrequencyResponse` in the

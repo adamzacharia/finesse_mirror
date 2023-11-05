@@ -40,6 +40,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
 @bool_parameter("misaligned", "Misaligns mirror reflection (R=0 when True)")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. It has two optical

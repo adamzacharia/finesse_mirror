@@ -20,6 +20,7 @@ LOGGER = logging.getLogger(__name__)
     units="m",
     is_geometric=True,
 )
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Lens(Connector):
     """Represents a thin lens optical component with an associated focal length.
 
@@ -146,8 +147,7 @@ class Lens(Connector):
         return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
 
     def actuate_f(self, dioptres, direction=("x", "y")):
-        r"""Actuate on the focal length of the lens with a
-        specified dioptre shift.
+        r"""Actuate on the focal length of the lens with a specified dioptre shift.
 
         Sets the focal length to a new value, :math:`f_2`, via,
 

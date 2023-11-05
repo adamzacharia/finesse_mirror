@@ -1007,6 +1007,7 @@ class Resolving(Symbol):
         return "RESOLVING"
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Variable(Symbol):
     """Makes a variable symbol that can be used in symbolic math. Values must be
     substituted in when evaluating an expression.

@@ -20,6 +20,7 @@ class SaveModelAttrSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Plot(Action):
     def __init__(self, name="abcd"):
         super().__init__(name)
@@ -31,6 +32,7 @@ class Plot(Action):
         raise NotImplementedError()
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Printer(Action):
     def __init__(self, *args, name="printer", eval=True):
         super().__init__(name)
@@ -53,6 +55,7 @@ class Printer(Action):
             print(*(_ for _ in self.args))
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PrintModel(Action):
     """An action that prints the model object being currently used to run actions."""
 
@@ -66,6 +69,7 @@ class PrintModel(Action):
         print(state.model)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class StoreModelAttr(Action):
     def __init__(self, *args):
         super().__init__(self.__class__.__name__)
@@ -86,6 +90,7 @@ class StoreModelAttr(Action):
         return sol
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PrintModelAttr(Action):
     """Prints an attribute of the model being currently used.
 
@@ -128,6 +133,7 @@ class PrintModelAttr(Action):
         print(*out)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Change(Action):
     """Changes a model Parameter to some value during an analysis.
 
@@ -185,6 +191,7 @@ class Change(Action):
                 p.value = val
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Execute(Action):
     """An action that will execute the function passed to it when it is run.
 
@@ -231,6 +238,7 @@ class Execute(Action):
             memo["changing_parameters"].extend(self.parameters)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class UpdateMaps(Action):
     """Update any maps that might be changing in the simulation."""
 
@@ -246,6 +254,7 @@ class UpdateMaps(Action):
         state.sim.update_map_data()
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class LogModelAttribute(Action):
     def __init__(self, *attrs):
         super().__init__("print_parmeter")
@@ -258,6 +267,7 @@ class LogModelAttribute(Action):
         LOGGER.info(*(f"{_}={state.model.get(str(_))}" for _ in self.attrs))
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Scale(Action):
     """Action for scaling simulation outputs by some fixed amount. Included for
     compatibility with legacy Finesse code. New users should apply any desired scalings
@@ -283,6 +293,7 @@ class Scale(Action):
             sol._outputs[det][()] *= fac
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class MakeTransparent(Action):
     """Action to make all provided surfaces transparent. Simply sets the reflectivity to
     zero and transmitivity to one.

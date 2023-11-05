@@ -17,6 +17,7 @@ from .trace_dependency import TraceDependency
 @float_parameter("w0y", "Waist size (y)", units="m", validate="_validate_w0y")
 @float_parameter("zx", "Distance to waist (x)", units="m", validate="_validate_zx")
 @float_parameter("zy", "Distance to waist (y)", units="m", validate="_validate_zy")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Gauss(TraceDependency):
     """Beam parameter at a specific node of a model.
 

@@ -23,6 +23,7 @@ class WireWorkspace(ConnectorWorkspace):
 @float_parameter("delay", "Delay", validate="_check_delay", units="s")
 @float_parameter("gain", "Gain", units=None)
 @borrows_nodes()
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Wire(Connector):
     """A wire represents a flow of information between signal nodes. It connects two
     specific signal nodes. Signal nodes have a direction associated with them: input,

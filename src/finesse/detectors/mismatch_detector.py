@@ -7,6 +7,7 @@ from .general import Detector
 from .compute.gaussian import ModeMismatchDetectorWorkspace
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ModeMismatchDetector(Detector):
     """Detector for mode mismatch figure-of-merit for a specified node coupling.
 

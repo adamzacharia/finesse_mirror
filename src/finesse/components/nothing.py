@@ -13,6 +13,7 @@ class NothingWorkspace(ConnectorWorkspace):
         super().__init__(owner, sim, False, False)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Nothing(Connector):
     """Represents an empty point in the interferometer configuration.
 

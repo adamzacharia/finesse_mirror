@@ -10,6 +10,7 @@ from finesse.exceptions import FinesseException
 @float_parameter("amplitude", "Amplitude", units="arb")
 @float_parameter("phase", "Phase", units="degrees")
 @info_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SignalGenerator(Connector):
     """Represents a signal generator which produces a signal with a given amplitude and
     phase.

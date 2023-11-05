@@ -4,6 +4,7 @@ from finesse.detectors.general import Detector
 from finesse.detectors.compute.gaussian import AstigmatismDetectorWorkspace
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class AstigmatismDetector(Detector):
     """Detector for astigmatism figure-of-merit at a given node.
 

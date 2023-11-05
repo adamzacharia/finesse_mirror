@@ -22,6 +22,7 @@ class SeriesSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Series(Action):
     """A sequential series of actions to apply during a simulation.
 
@@ -112,6 +113,7 @@ class ForSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class For(Action):
     """An action changes a parameter value and runs a set of actions for each value in
     the array. Essentially the same as `Series` combined with `Change`. The parameter
