@@ -15,11 +15,11 @@ cdef extern from "tinyexpr.h" nogil:
         const te_variable* variables,
         int var_count,
         int* error
-    )
+    ) noexcept
 
-    cdef double te_eval(const te_expr* n)
+    cdef double te_eval(const te_expr* n) noexcept
 
-    cdef void te_free(te_expr* n)
+    cdef void te_free(te_expr* n) noexcept
 
 
 from .parameter cimport Parameter
@@ -35,10 +35,10 @@ cdef struct cy_expr:
 
     PyObject* byte_op_str
 
-cdef cy_expr* cy_expr_new() nogil except NULL
+cdef cy_expr* cy_expr_new() except NULL nogil
 
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1
 
-cdef void cy_expr_free(cy_expr* ex)
+cdef void cy_expr_free(cy_expr* ex) noexcept
 
-cdef double cy_expr_eval(cy_expr* ex) nogil
+cdef double cy_expr_eval(cy_expr* ex) noexcept nogil

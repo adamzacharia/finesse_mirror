@@ -116,7 +116,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     def __dealloc__(self):
         unm_factor_store_free(&self.ufs)
 
-    cpdef cache(self, bint initial=False):
+    cpdef cache(self, bint initial=False) noexcept:
         """Cache, or re-cache, the u_nm variables and Gouy phase data."""
         cdef:
             Py_ssize_t i
@@ -192,7 +192,7 @@ cdef class FieldLineWorkspace(ComplexCameraWorkspace):
         self.out = out
 
 
-cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) nogil:
+cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) noexcept nogil:
     cdef:
         Py_ssize_t freq_idx, k, field_idx
         int n, m
@@ -233,7 +233,7 @@ cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) 
     return z_ij
 
 
-cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) nogil:
+cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) noexcept nogil:
     cdef:
         Py_ssize_t freq_idx_outer, freq_idx_inner, k, field_idx
         int n, m
@@ -289,7 +289,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) nogil:
 
 
 field_pixel_output = OutputFuncWrapper.make_from_ptr(c_field_pixel_output)
-cdef c_field_pixel_output(DetectorWorkspace dws):
+cdef c_field_pixel_output(DetectorWorkspace dws) noexcept:
     cdef:
         FieldPixelWorkspace ws = <CameraWorkspace> dws
 
@@ -300,7 +300,7 @@ cdef c_field_pixel_output(DetectorWorkspace dws):
 
 
 ccd_pixel_output = OutputFuncWrapper.make_from_ptr(c_ccd_pixel_output)
-cdef c_ccd_pixel_output(DetectorWorkspace dws):
+cdef c_ccd_pixel_output(DetectorWorkspace dws) noexcept:
     cdef:
         CameraWorkspace ws = <CameraWorkspace> dws
 
@@ -311,7 +311,7 @@ cdef c_ccd_pixel_output(DetectorWorkspace dws):
 
 
 field_line_output = OutputFuncWrapper.make_from_ptr(c_field_line_output)
-cdef c_field_line_output(DetectorWorkspace dws):
+cdef c_field_line_output(DetectorWorkspace dws) noexcept:
     cdef:
         FieldLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
@@ -340,7 +340,7 @@ cdef c_field_line_output(DetectorWorkspace dws):
     return ws.out.base.copy()
 
 ccd_line_output = OutputFuncWrapper.make_from_ptr(c_ccd_line_output)
-cdef c_ccd_line_output(DetectorWorkspace dws):
+cdef c_ccd_line_output(DetectorWorkspace dws) noexcept:
     cdef:
         CCDLineWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, Npts
@@ -368,7 +368,7 @@ cdef c_ccd_line_output(DetectorWorkspace dws):
     return ws.out.base.copy()
 
 field_camera_output = OutputFuncWrapper.make_from_ptr(c_field_camera_output)
-cdef c_field_camera_output(DetectorWorkspace dws):
+cdef c_field_camera_output(DetectorWorkspace dws) noexcept:
     cdef:
         FieldCameraWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j
@@ -385,7 +385,7 @@ cdef c_field_camera_output(DetectorWorkspace dws):
     return ws.out.base.copy()
 
 ccd_output = OutputFuncWrapper.make_from_ptr(c_ccd_output)
-cdef c_ccd_output(DetectorWorkspace dws):
+cdef c_ccd_output(DetectorWorkspace dws) noexcept:
     cdef:
         CCDWorkspace ws = <CameraWorkspace> dws
         Py_ssize_t i, j

@@ -54,7 +54,7 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         super().__init__(KLUMatrix, *args, **kwargs)
         self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
 
-    cdef refactor(self):
+    cdef refactor(self) noexcept:
         #cdef double rcond = (<KLUMatrix>self._M).rcond()
         #cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
@@ -65,13 +65,13 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         #    self._M.refactor()
         self._M.refactor()
 
-    cdef solve(self):
+    cdef solve(self) noexcept:
         self._M.solve()
         self.num_solves += 1
         #self._M.print_rhs()
         #self._M.print_matrix()
 
-    cdef solve_noises(self):
+    cdef solve_noises(self) noexcept:
         cdef:
             Py_ssize_t idx, i
             bint factor = False
@@ -140,16 +140,16 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
             if factor:
                 self.refactor()
 
-    cpdef double rcond(self):
+    cpdef double rcond(self) noexcept:
         return (<KLUMatrix>self._M).rcond()
 
-    cpdef double condest(self):
+    cpdef double condest(self) noexcept:
         return (<KLUMatrix>self._M).condest()
 
-    cpdef double rgrowth(self):
+    cpdef double rgrowth(self) noexcept:
         return (<KLUMatrix>self._M).rgrowth()
 
-    cdef construct(self):
+    cdef construct(self) noexcept:
         # Initialising the simulation expects there to be a self._M class that handles the
         # matrix build/memory/etc. This must be set before initialising.
         self._M.construct()
@@ -159,19 +159,19 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         # Point output of matrix to RHS view which klu replaces with solution after solving
         self.out_view = self._M.rhs_view[0]
 
-    cdef initial_run(self):
+    cdef initial_run(self) noexcept:
         self.initial_fill()
         self._M.factor()
         self.prev_rcond = self._M.rcond()
         self.fill_rhs()
         self.solve()
 
-    cdef add_noise_matrix(self, object key):
+    cdef add_noise_matrix(self, object key) noexcept:
         if key in self._noise_matrices:
             raise ValueError(f"Noise matrix '{key}' already added to system.")
         self._noise_matrices[key] = KLUMatrix(str(key))
 
-    cdef add_rhs(self, unicode key):
+    cdef add_rhs(self, unicode key) noexcept:
         self._M.get_rhs_index(key)
 
     # def __enter__(self):

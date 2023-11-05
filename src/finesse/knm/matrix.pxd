@@ -14,26 +14,26 @@ cdef class KnmMatrix:
         const int[:, ::1] modes_view
 
     cdef (Py_ssize_t, Py_ssize_t) field_indices_from(self, key)
-    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil
+    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) noexcept nogil
 
 
-cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes)
-cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes)
+cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes) noexcept
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes) noexcept
 
 
 # Compute loss from scattering for each coupling,
 # required for  quantum noise calculations
-cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) nogil
+cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) noexcept nogil
 
 cdef void c_zero_tem00_phase(
     const complex_t[:, ::1] knm_mat,
     complex_t[:, ::1] out
-) nogil
+) noexcept nogil
 
 cdef void c_flip_odd_horizontal(
     DenseZMatrix *knm_mat,
     const int[:, ::1] homs
-) nogil
+) noexcept nogil
 
 cdef void c_reverse_gouy_phases(
     double x_gouy1, double y_gouy1,
@@ -41,7 +41,7 @@ cdef void c_reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
-) nogil
+) noexcept nogil
 
 cdef complex_t rev_gouy(
     double x_gouy1,
@@ -50,4 +50,4 @@ cdef complex_t rev_gouy(
     double y_gouy2,
     complex_t k,
     int n1, int m1, int n2, int m2,
-) nogil
+) noexcept nogil

@@ -36,7 +36,7 @@ cdef extern from "math.h" nogil:
     double fabs(double arg)
     double fmax(double x, double y)
 
-cpdef bint ceq(complex_t z1, complex_t z2) nogil:
+cpdef bint ceq(complex_t z1, complex_t z2) noexcept nogil:
     cdef:
         double maximum
         int re = 0
@@ -68,7 +68,7 @@ cpdef bint ceq(complex_t z1, complex_t z2) nogil:
     return re & im
 
 
-cpdef complex_t cpow_re(complex_t z, double n) nogil:
+cpdef complex_t cpow_re(complex_t z, double n) noexcept nogil:
     if n == 0.0:
         return 1
 

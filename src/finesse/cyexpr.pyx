@@ -17,7 +17,7 @@ based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea
 from libc.stdlib cimport malloc, free
 
 
-cdef cy_expr* cy_expr_new() nogil except NULL:
+cdef cy_expr* cy_expr_new() except NULL nogil:
     cdef cy_expr* ce_p = <cy_expr*> malloc(sizeof(cy_expr))
     if not ce_p:
         with gil:
@@ -72,7 +72,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
 
     return 0
 
-cdef void cy_expr_free(cy_expr* ex):
+cdef void cy_expr_free(cy_expr* ex) noexcept:
     if ex != NULL:
         if ex.expr != NULL:
             te_free(ex.expr)
@@ -84,7 +84,7 @@ cdef void cy_expr_free(cy_expr* ex):
         free(ex)
         ex = NULL
 
-cdef double cy_expr_eval(cy_expr* ex) nogil:
+cdef double cy_expr_eval(cy_expr* ex) noexcept nogil:
     """Evaluate the cythonised symbolic expression."""
     return te_eval(ex.expr)
 

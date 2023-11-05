@@ -38,5 +38,5 @@ cdef class FrequencyContainer:
         frequency_info_t* frequency_info
         frequency_info_t* carrier_frequency_info
 
-    cdef update_frequency_info(self)
-    cdef initialise_frequency_info(self)
+    cdef update_frequency_info(self) noexcept
+    cdef initialise_frequency_info(self) noexcept

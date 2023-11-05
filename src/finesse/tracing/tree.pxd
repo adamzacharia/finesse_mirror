@@ -72,65 +72,65 @@ cdef class TraceTree:
     @staticmethod
     cdef TraceTree initialise(
         object node, object dependency, bint* is_dependency_changing=?
-    )
+    ) noexcept
 
     ### Modifying the tree ###
 
-    cpdef TraceTree add_left(self, TraceTree sub_tree)
-    cpdef TraceTree add_right(self, TraceTree sub_tree)
+    cpdef TraceTree add_left(self, TraceTree sub_tree) noexcept
+    cpdef TraceTree add_right(self, TraceTree sub_tree) noexcept
 
-    cpdef TraceTree remove_left(self)
-    cpdef TraceTree remove_right(self)
+    cpdef TraceTree remove_left(self) noexcept
+    cpdef TraceTree remove_right(self) noexcept
 
     # Set memory views and C pointers to return of ABCD method calls
-    cdef void set_left_abcd_x_memory(self, tuple Ms)
-    cdef void set_left_abcd_y_memory(self, tuple Ms)
-    cdef void set_right_abcd_x_memory(self, tuple Ms)
-    cdef void set_right_abcd_y_memory(self, tuple Ms)
+    cdef void set_left_abcd_x_memory(self, tuple Ms) noexcept
+    cdef void set_left_abcd_y_memory(self, tuple Ms) noexcept
+    cdef void set_right_abcd_x_memory(self, tuple Ms) noexcept
+    cdef void set_right_abcd_y_memory(self, tuple Ms) noexcept
 
-    cpdef trim_at_nodes(self, nodes, bint include_opposite=?)
+    cpdef trim_at_nodes(self, nodes, bint include_opposite=?) noexcept
 
     ### Tree searching ###
 
-    cdef _get_all_nodes(self, set nodes)
-    cpdef set get_all_nodes(self)
+    cdef _get_all_nodes(self, set nodes) noexcept
+    cpdef set get_all_nodes(self) noexcept
 
-    cpdef bint contains(self, object o)
-    cdef bint _contains_tree(self, TraceTree tree)
-    cdef bint _contains_node(self, object node)
-    cdef bint _contains_space(self, object space)
-    cdef bint _contains_comp(self, object comp)
-    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?)
+    cpdef bint contains(self, object o) noexcept
+    cdef bint _contains_tree(self, TraceTree tree) noexcept
+    cdef bint _contains_node(self, object node) noexcept
+    cdef bint _contains_space(self, object space) noexcept
+    cdef bint _contains_comp(self, object comp) noexcept
+    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=?) noexcept
 
     ### Retrieving specific nodes, couplings etc. ###
 
-    cdef _get_last_input_nodes(self, list last_nodes)
-    cpdef list get_last_input_nodes(self)
+    cdef _get_last_input_nodes(self, list last_nodes) noexcept
+    cpdef list get_last_input_nodes(self) noexcept
 
-    cpdef TraceTree get_last_left_branch(self)
+    cpdef TraceTree get_last_left_branch(self) noexcept
 
-    cdef __append_mirror_refl_coupling(self, list couplings)
-    cdef _get_mirror_refl_couplings(self, list couplings)
-    cpdef list get_mirror_reflection_couplings(self)
+    cdef __append_mirror_refl_coupling(self, list couplings) noexcept
+    cdef _get_mirror_refl_couplings(self, list couplings) noexcept
+    cpdef list get_mirror_reflection_couplings(self) noexcept
 
     ### Changing geometric parameter tree algorithms ###
 
-    cpdef bint is_changing(self, bint recursive=?)
-    cdef _get_broadest_changing_subtrees(self, list trees)
-    cpdef list get_broadest_changing_subtrees(self)
+    cpdef bint is_changing(self, bint recursive=?) noexcept
+    cdef _get_broadest_changing_subtrees(self, list trees) noexcept
+    cpdef list get_broadest_changing_subtrees(self) noexcept
 
     ### Drawing trees ###
 
-    cdef _draw_tree(self, unicode lpad, list lines)
-    cpdef draw(self, unicode left_pad=?)
+    cdef _draw_tree(self, unicode lpad, list lines) noexcept
+    cpdef draw(self, unicode left_pad=?) noexcept
 
     ### Propagating beams ###
 
-    cdef void c_compute_rt_abcd(self, double* abcdx, double* abcdy)
-    cpdef compute_rt_abcd(self, double[:, ::1] abcdx=?, double[:, ::1] abcdy=?)
+    cdef void c_compute_rt_abcd(self, double* abcdx, double* abcdy) noexcept
+    cpdef compute_rt_abcd(self, double[:, ::1] abcdx=?, double[:, ::1] abcdy=?) noexcept
 
-    cpdef dict trace_beam(self, double lambda0, bint symmetric)
-    cpdef propagate(self, dict trace, double lambda0, bint symmetric)
+    cpdef dict trace_beam(self, double lambda0, bint symmetric) noexcept
+    cpdef propagate(self, dict trace, double lambda0, bint symmetric) noexcept
 
 
-cdef bint is_surface_refl(comp, parent_node, sub_node)
+cdef bint is_surface_refl(comp, parent_node, sub_node) noexcept

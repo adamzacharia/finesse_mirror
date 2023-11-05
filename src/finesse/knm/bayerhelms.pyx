@@ -210,7 +210,7 @@ cdef void knm_bh_ws_init(
     int maxtem,
     bint is_mismatch_changing=True,
     bint is_alignment_changing=False
-) nogil:
+) noexcept nogil:
     kws.nr = nr
     kws.lambda0 = lambda0
     kws.beta_factor = beta_factor
@@ -239,14 +239,14 @@ cdef void knm_bh_ws_init(
     # Gouy phases of q1, q2 required for reverse Gouy operations
     knm_bh_ws_recompute(kws, q1, q2, beta)
 
-cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_free(knm_bh_workspace* kws) noexcept nogil:
     if kws.F_pow_cache != NULL: free(kws.F_pow_cache)
     if kws.FS_pow_cache != NULL: free(kws.FS_pow_cache)
     if kws.X_pow_cache != NULL: free(kws.X_pow_cache)
     if kws.XS_pow_cache != NULL: free(kws.XS_pow_cache)
     if kws.K0_plus1_pow_cache != NULL: free(kws.K0_plus1_pow_cache)
 
-cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) noexcept nogil:
     cdef Py_ssize_t i
 
     memset(kws.F_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
@@ -264,7 +264,7 @@ cdef void knm_bh_ws_reset_mm_cpow_caches(knm_bh_workspace* kws) nogil:
             kws.FS_pow_cache[i] = kws.FS * kws.FS_pow_cache[i - 1]
             kws.K0_plus1_pow_cache[i] = root_K0_plus1 * kws.K0_plus1_pow_cache[i - 1]
 
-cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
+cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) noexcept nogil:
     cdef Py_ssize_t i
 
     memset(kws.X_pow_cache, 0, kws.pow_cache_size * sizeof(complex_t))
@@ -277,14 +277,14 @@ cdef void knm_bh_ws_reset_alignment_cpow_caches(knm_bh_workspace* kws) nogil:
             kws.X_pow_cache[i] = kws.X * kws.X_pow_cache[i - 1]
             kws.XS_pow_cache[i] = kws.XS * kws.XS_pow_cache[i - 1]
 
-cdef inline bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil:
+cdef inline bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) noexcept nogil:
     return kws.is_mm_changing or kws.is_alignment_changing
 
-cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil:
+cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) noexcept nogil:
     knm_bh_ws_recompute_mismatch(kws, q1, q2)
     knm_bh_ws_recompute_misalignment(kws, beta)
 
-cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil:
+cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) noexcept nogil:
     cdef:
         double zr
         complex_t K
@@ -318,7 +318,7 @@ cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, comp
 
     knm_bh_ws_reset_mm_cpow_caches(kws)
 
-cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil:
+cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) noexcept nogil:
     cdef:
         double Theta, gg0, z2z0
         complex_t x1, x2, exponent
@@ -379,7 +379,7 @@ cdef void fast_compute_knm_matrix_bh(
     complex_t* out,
     Py_ssize_t Nhoms,
     int nthreads,
-):
+) noexcept:
     """Compute a reflection Bayer-Helms scattering matrix in a very highly
     optimised way. Does a single pass over the matrix: computing
     the coupling coefficients, reverse Gouy phases in-place and flips sign
@@ -422,7 +422,7 @@ cdef void compute_knm_matrix_bh(
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     bint parallel=True,
-):
+) noexcept:
     """Compute a Bayer-Helms scattering matrix.
 
     This is used only for the Python utility function `make_bayerhelms_matrix`. The
@@ -460,7 +460,7 @@ cdef complex_t k_nmnm(
     const knm_bh_workspace* kws_x, const knm_bh_workspace* kws_y,
     int n1, int m1,
     int n2, int m2,
-) nogil:
+) noexcept nogil:
     cdef:
         complex_t z1, z2
 
@@ -479,7 +479,7 @@ cdef complex_t k_nmnm(
 cdef complex_t k_mm(
     const knm_bh_workspace* kws,
     int m1, int m2,
-) nogil:
+) noexcept nogil:
     cdef:
         double out1
         complex_t out2
@@ -510,7 +510,7 @@ cdef complex_t k_mm(
         out2 * (sg - su), kws.ex_cos_phase, kws.ex_sin_phase
     )
 
-cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:
+cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) noexcept nogil:
     cdef:
         int s1, s2
         complex_t z, z1, z2
@@ -563,7 +563,7 @@ cdef complex_t S_g(const knm_bh_workspace* kws, int m1, int m2) nogil:
 
     return z
 
-cdef complex_t S_u(const knm_bh_workspace* kws, int m1, int m2) nogil:
+cdef complex_t S_u(const knm_bh_workspace* kws, int m1, int m2) noexcept nogil:
     cdef:
         int s3, s4
         complex_t z, z1, z2

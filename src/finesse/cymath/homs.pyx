@@ -47,7 +47,7 @@ cdef void unm_ws_recache_from_bp(
     const beam_param* qy,
     int* n=NULL,
     int* m=NULL,
-) nogil: # Initialise uws from beam_param constructs
+) noexcept nogil: # Initialise uws from beam_param constructs
     unm_ws_recache(uws, qx.q, qy.q, qx.nr, qx.wavelength, n, m)
 
 cdef void unm_ws_recache(
@@ -58,7 +58,7 @@ cdef void unm_ws_recache(
     double lambda0,
     int* n=NULL,
     int* m=NULL,
-) nogil:
+) noexcept nogil:
     cdef:
         double zrx = cimag(qx)
         double zry
@@ -125,7 +125,7 @@ cdef void unm_factor_store_init(
     int max_m,
     bint remove_gouy,
     bint flip_odd_x_modes
-) nogil:
+) noexcept nogil:
     ufs.nsize = 1 + max_n
     ufs.msize = 1 + max_m
     ufs.xpre_factor_cache = <complex_t*> calloc(ufs.nsize, sizeof(complex_t))
@@ -143,7 +143,7 @@ cdef void unm_factor_store_recache(
         const unm_workspace* uws,
         bint remove_gouy,
         bint flip_odd_x_modes
-    ) nogil:
+    ) noexcept nogil:
     cdef complex_t x_const = TWO_ON_PI_QRT * uws.z1x / uws.root_w0x
     cdef complex_t y_const = TWO_ON_PI_QRT * uws.z1y / uws.root_w0y
 
@@ -166,13 +166,13 @@ cdef void unm_factor_store_recache(
             ufs.ypre_factor_cache[m] *= cexp(-1j*(0.5+m)*uws.gouyy)
 
 
-cdef void unm_factor_store_free(unm_factor_store* ufs) nogil:
+cdef void unm_factor_store_free(unm_factor_store* ufs) noexcept nogil:
     if ufs.xpre_factor_cache != NULL: free(ufs.xpre_factor_cache)
     if ufs.ypre_factor_cache != NULL: free(ufs.ypre_factor_cache)
 
 ## The u_n, u_m and u_nm functions themselves ##
 
-cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) nogil:
+cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) noexcept nogil:
     return u_n(uws, n, x) * u_m(uws, m, y)
 
 cdef complex_t u_nm__fast(
@@ -180,14 +180,14 @@ cdef complex_t u_nm__fast(
     const unm_factor_store* ufs,
     int n, int m,
     double x, double y
-) nogil:
+) noexcept nogil:
     return u_n__fast(uws, ufs, n, x) * u_m__fast(uws, ufs, m, y)
 
-cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) nogil:
+cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) noexcept nogil:
     return u_nconst(uws, x) * u_mconst(uws, y)
 
 
-cdef complex_t u_n(const unm_workspace* uws, int n, double x) nogil:
+cdef complex_t u_n(const unm_workspace* uws, int n, double x) noexcept nogil:
     return (
         TWO_ON_PI_QRT
         * 1 / (sqrt(2**n) * sqrt_factorial(n) * uws.root_w0x)
@@ -201,14 +201,14 @@ cdef complex_t u_n__fast(
     const unm_factor_store* ufs,
     int n,
     double x,
-) nogil:
+) noexcept nogil:
     return (
         ufs.xpre_factor_cache[n]
         * hermite(n, uws.root2_on_wx * x)
         * cexp(uws.xgauss_exponent * x * x)
     )
 
-cdef complex_t u_nconst(const unm_workspace* uws, double x) nogil:
+cdef complex_t u_nconst(const unm_workspace* uws, double x) noexcept nogil:
     return (
         uws.xpre_factor
         * hermite(uws.n, uws.root2_on_wx * x)
@@ -216,7 +216,7 @@ cdef complex_t u_nconst(const unm_workspace* uws, double x) nogil:
     )
 
 
-cdef complex_t u_m(const unm_workspace* uws, int m, double y) nogil:
+cdef complex_t u_m(const unm_workspace* uws, int m, double y) noexcept nogil:
     return (
         TWO_ON_PI_QRT
         * 1 / (sqrt(2**m) * sqrt_factorial(m) * uws.root_w0y)
@@ -230,14 +230,14 @@ cdef complex_t u_m__fast(
     const unm_factor_store* ufs,
     int m,
     double y,
-) nogil:
+) noexcept nogil:
     return (
         ufs.ypre_factor_cache[m]
         * hermite(m, uws.root2_on_wy * y)
         * cexp(uws.ygauss_exponent * y * y)
     )
 
-cdef complex_t u_mconst(const unm_workspace* uws, double y) nogil:
+cdef complex_t u_mconst(const unm_workspace* uws, double y) noexcept nogil:
     return (
         uws.ypre_factor
         * hermite(uws.m, uws.root2_on_wy * y)
@@ -248,7 +248,7 @@ cdef complex_t u_mconst(const unm_workspace* uws, double y) nogil:
 ### Misc. functions ###
 
 
-cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
+cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) noexcept nogil:
     cdef:
         Py_ssize_t i
         Py_ssize_t N = homs.shape[0]
@@ -265,7 +265,7 @@ cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil:
     return N
 
 
-cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil:
+cpdef bint in_mask(int n, int m, const int[:, ::1] mask) noexcept nogil:
     cdef:
         Py_ssize_t i
         Py_ssize_t Nmasks = mask.shape[0]
@@ -294,7 +294,7 @@ cdef class HGModeWorkspace:
 
         self.set_values(qx, qy, nr, lambda0)
 
-    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None):
+    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None) noexcept:
         cdef:
             complex_t qx_, qy_
             double nr_, lambda0_
@@ -315,7 +315,7 @@ cdef class HGModeWorkspace:
 
         unm_ws_recache(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
 
-    cpdef u_n(self, x, complex_t[::1] out=None):
+    cpdef u_n(self, x, complex_t[::1] out=None) noexcept:
         from finesse.utilities.misc import is_iterable
 
         if not is_iterable(x):
@@ -341,7 +341,7 @@ cdef class HGModeWorkspace:
 
         return out.base
 
-    cpdef u_m(self, y, complex_t[::1] out=None):
+    cpdef u_m(self, y, complex_t[::1] out=None) noexcept:
         from finesse.utilities.misc import is_iterable
 
         if not is_iterable(y):
@@ -363,7 +363,7 @@ cdef class HGModeWorkspace:
 
         return out.base
 
-    cpdef u_nm(self, x, y, out=None):
+    cpdef u_nm(self, x, y, out=None) noexcept:
         U_n = self.u_n(x)
         if self.n != self.m or self.is_astigmatic:
             U_m = self.u_m(y)
@@ -502,11 +502,11 @@ cdef class HGModes:
     def unique_map(self):
         return np.asarray(self.unique_map)
 
-    cdef void set_q(self, beam_param* qx, beam_param* qy) nogil:
+    cdef void set_q(self, beam_param* qx, beam_param* qy) noexcept nogil:
         unm_ws_recache_from_bp(&self.unm_ws, qx, qy)
         unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws, self.reverse_gouy, self.flip_odd_x_modes)
 
-    cpdef compute_1d_modes(self, double[::1] x, double[::1] y):
+    cpdef compute_1d_modes(self, double[::1] x, double[::1] y) noexcept:
         """Calculates the Un and Um modes arrays for the modes that
         were specificied when creating this HGModes object.
 
@@ -526,7 +526,7 @@ cdef class HGModes:
         Un, Um = self.c_compute_1d_modes(x, y)
         return np.asarray(Un), np.asarray(Um)
 
-    cdef c_compute_1d_modes_T(self, double[::1] x, double[::1] y):
+    cdef c_compute_1d_modes_T(self, double[::1] x, double[::1] y) noexcept:
         cdef Py_ssize_t i, j, Nx, Ny
         cdef complex_t[:, ::1] Un = np.zeros((len(x), len(self.unique_n)), dtype=np.complex128)
         cdef complex_t[:, ::1] Um = np.zeros((len(y), len(self.unique_m)), dtype=np.complex128)
@@ -546,7 +546,7 @@ cdef class HGModes:
 
         return Un, Um
 
-    cdef c_compute_1d_modes(self, double[::1] x, double[::1] y):
+    cdef c_compute_1d_modes(self, double[::1] x, double[::1] y) noexcept:
         cdef Py_ssize_t i, j, Nx, Ny
         cdef complex_t[:, ::1] Un = np.zeros((len(self.unique_n), len(x)), dtype=np.complex128)
         cdef complex_t[:, ::1] Um = np.zeros((len(self.unique_m), len(y)), dtype=np.complex128)
@@ -566,7 +566,7 @@ cdef class HGModes:
 
         return Un, Um
 
-    cpdef compute_2d_modes(self, double[::1] x, double[::1] y):
+    cpdef compute_2d_modes(self, double[::1] x, double[::1] y) noexcept:
         """Calculates the Unm modes that were specificied when creating this
         HGModes object.
 
@@ -584,7 +584,7 @@ cdef class HGModes:
         Unm = self.c_compute_2d_modes(x, y)
         return np.asarray(Unm)
 
-    cpdef compute_points(self, double[::1] x, double[::1] y):
+    cpdef compute_points(self, double[::1] x, double[::1] y) noexcept:
         """Calculates the Unm modes over a set of (x,y) points.
 
         Parameters
@@ -618,7 +618,7 @@ cdef class HGModes:
 
         return Unm
 
-    cdef c_compute_2d_modes(self, double[::1] x, double[::1] y):
+    cdef c_compute_2d_modes(self, double[::1] x, double[::1] y) noexcept:
         cdef:
             complex_t[:, ::1] Un
             complex_t[:, ::1] Um
@@ -638,11 +638,11 @@ cdef class HGModes:
     def Unm(self, int n, int m, double x, double y):
         return u_nm__fast(&self.unm_ws, &self.unm_factor_ws, n, m, x, y)
 
-    cdef complex_t fast_Unm(self, int n, int m, double x, double y) nogil:
+    cdef complex_t fast_Unm(self, int n, int m, double x, double y) noexcept nogil:
         return u_nm__fast(&self.unm_ws, &self.unm_factor_ws, n, m, x, y)
 
-    cdef complex_t fast_Un(self, int n, double x) nogil:
+    cdef complex_t fast_Un(self, int n, double x) noexcept nogil:
         return u_n__fast(&self.unm_ws, &self.unm_factor_ws, n, x)
 
-    cdef complex_t fast_Um(self, int m, double y) nogil:
+    cdef complex_t fast_Um(self, int m, double y) noexcept nogil:
         return u_m__fast(&self.unm_ws, &self.unm_factor_ws, m, y)

@@ -174,7 +174,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         for i in range(8):
             cy_expr_free(self.sym_abcd_Cs[i])
 
-    cpdef compile_abcd_cy_exprs(self):
+    cpdef compile_abcd_cy_exprs(self) noexcept:
         cdef:
             object mirror = self.owner
             list abcd_handles = list(mirror._abcd_matrices.values())
@@ -199,7 +199,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
-    cpdef update_parameter_values(self):
+    cpdef update_parameter_values(self) noexcept:
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t i
@@ -215,7 +215,7 @@ cdef inline void mirror_fill_optical_2_optical(
         double r,
         double t,
         double phi_0
-    ):
+    ) noexcept:
     if ws.mv.misaligned >= 1:
         r = 0
 
@@ -256,7 +256,7 @@ cdef inline void mirror_fill_optical_2_optical(
 
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
-cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
+cdef object c_mirror_carrier_fill(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `mirror` component.
@@ -335,7 +335,7 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws):
 
 
 mirror_signal_opt_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_opt_fill)
-cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws):
+cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
         double t = sqrt(ws.mv.T)
@@ -357,7 +357,7 @@ cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws):
 
 
 mirror_signal_mech_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_mech_fill)
-cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws):
+cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
         double t = sqrt(ws.mv.T)
@@ -399,7 +399,7 @@ cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws):
             else:
                 raise NotImplementedError()
 
-cdef void get_carrier_vectors(MirrorWorkspace ws, int carrier_index, DenseZVector *c_p1_i, DenseZVector *c_p2_i, DenseZVector *c_p1_o, DenseZVector *c_p2_o):
+cdef void get_carrier_vectors(MirrorWorkspace ws, int carrier_index, DenseZVector *c_p1_i, DenseZVector *c_p2_i, DenseZVector *c_p1_o, DenseZVector *c_p2_o) noexcept:
     assert(c_p1_i)
     assert(c_p2_i)
     assert(c_p1_o)
@@ -440,7 +440,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t yaw_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         double wx = 0.0
         NodeBeamParam *q_P1o
@@ -524,7 +524,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t pitch_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         complex_t _tuning  = 0.0
         complex_t _ctuning = 0.0
@@ -608,7 +608,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
         mirror_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi
-    ):
+    ) noexcept:
     """Computes the opto-mechanics for a mirror with multiple optical and mechanical frequencies.
     """
 
@@ -638,7 +638,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t z_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         complex_t _tuning   = 0.0
         complex_t _ctuning  = 0.0
@@ -714,7 +714,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
 
 
 mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)
-cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws):
+cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the quantum noise input matrix elements corresponding to this `mirror`.
     """

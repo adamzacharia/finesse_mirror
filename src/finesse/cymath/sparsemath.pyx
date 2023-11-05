@@ -140,7 +140,7 @@ cdef class CSRMatrix:
         return z
 
 
-cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) nogil:
+cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny) noexcept nogil:
     """Complex (z) valued CSR (csr) general (ge) matrix (m) vector (v) product.
 
     .. math::
@@ -186,7 +186,7 @@ cdef inline int zcsrgemv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, P
     return 0
 
 
-cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
+cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) noexcept nogil:
     """Complex (z) valued CSR (csr) general (ge) hermitiain conjugate vector (c) matrix (m) vector (v) product.
 
     .. math::
@@ -235,7 +235,7 @@ cdef inline int zcsrgecmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, 
     return 0
 
 
-cdef inline int zcsrgevmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) nogil:
+cdef inline int zcsrgevmv(csr_matrix *M, complex *x, Py_ssize_t nx, complex *y, Py_ssize_t ny, complex *z) noexcept nogil:
     """Complex (z) valued CSR (csr) general (ge) transpose vector (v) matrix (m) vector (v) product.
 
     .. math::

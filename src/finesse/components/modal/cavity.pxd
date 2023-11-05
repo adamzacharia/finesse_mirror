@@ -81,11 +81,11 @@ cdef class CavityWorkspace(ElementWorkspace):
         double gy
 
 
-    cdef void __update_geometric(self)
+    cdef void __update_geometric(self) noexcept
 
-    cdef void update(self)
-    cdef bint update_eigenmode(self, cavity_plane plane)
-    cdef void update_stability(self, cavity_plane plane)
-    cdef void update_rt_gouy(self, cavity_plane plane)
-    cdef void update_Df(self, cavity_plane plane)
-    cdef void update_S(self, cavity_plane plane)
+    cdef void update(self) noexcept
+    cdef bint update_eigenmode(self, cavity_plane plane) noexcept
+    cdef void update_stability(self, cavity_plane plane) noexcept
+    cdef void update_rt_gouy(self, cavity_plane plane) noexcept
+    cdef void update_Df(self, cavity_plane plane) noexcept
+    cdef void update_S(self, cavity_plane plane) noexcept

@@ -2,7 +2,7 @@ import numpy as np
 from copy import deepcopy
 from finesse import constants
 
-cdef rebuild_model_settings(d):
+cdef rebuild_model_settings(d) noexcept:
     s = ModelSettings()
     for k,v in d.items():
         setattr(s, k, v)

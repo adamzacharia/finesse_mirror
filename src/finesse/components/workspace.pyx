@@ -18,7 +18,7 @@ cdef class FillFuncWrapper:
     --------
     Create a C function then wrap it using this class:
 
-    >>> cdef void c_fill(ConnectorWorkspace ptr_ws):
+    >>> cdef void c_fill(ConnectorWorkspace ptr_ws) noexcept:
     >>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
     >>>    ...
     >>>
@@ -28,7 +28,7 @@ cdef class FillFuncWrapper:
        self.func = NULL
 
     @staticmethod
-    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f):
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f) noexcept:
         cdef FillFuncWrapper out = FillFuncWrapper()
         out.func = f
         return out
@@ -48,7 +48,7 @@ cdef class GouyFuncWrapper:
     --------
     Create a C function then wrap it using this class:
 
-    >>> cdef int c_set_gouy(ConnectorWorkspace ptr_ws):
+    >>> cdef int c_set_gouy(ConnectorWorkspace ptr_ws) noexcept:
     >>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
     >>>    ...
     >>>
@@ -58,7 +58,7 @@ cdef class GouyFuncWrapper:
        self.func = NULL
 
     @staticmethod
-    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f):
+    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f) noexcept:
         cdef GouyFuncWrapper out = GouyFuncWrapper()
         out.func = f
         return out
@@ -194,7 +194,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         if sim.signal:
             self.setup_quantum_noise()
 
-    cdef setup_quantum_noise(self):
+    cdef setup_quantum_noise(self) noexcept:
         cdef:
             int i
             int num_input_nodes
@@ -241,7 +241,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         else:
             self.fn_gouy_py = callback
 
-    cpdef compile_abcd_cy_exprs(self):
+    cpdef compile_abcd_cy_exprs(self) noexcept:
     # TODO ddb shouldn't this raise a not implemented error?
         pass
 
@@ -259,7 +259,7 @@ cdef class NoiseInfo:
             free(self.node_info)
 
 optical_quantum_noise_plane_wave = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_plane_wave)
-cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws):
+cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws) noexcept:
     cdef:
         int i, j
         double qn

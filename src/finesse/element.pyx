@@ -367,7 +367,7 @@ cdef class BaseCValues:
         self.ptr = NULL
         self.N = 0
 
-    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start):
+    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start) noexcept:
         """Allocates the memory needed to store double values for the requested parameters.
 
         Examples
@@ -415,7 +415,7 @@ cdef class BaseCValues:
             free(self.ptr)
             self.ptr = NULL
 
-    cdef get_param_ptr(self, unicode name, double**ptr):
+    cdef get_param_ptr(self, unicode name, double**ptr) noexcept:
         """Get a C pointer to where an elements parameter values should be stored.
 
         Parameters
@@ -538,7 +538,7 @@ cdef class ElementWorkspace:
                     raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={<Parameter>self.chprm[i]}")
         return 0
 
-    cpdef update_parameter_values(self):
+    cpdef update_parameter_values(self) noexcept:
         """Updates the `self.values` container which holds the latest values
         of this elements parameters.
         """

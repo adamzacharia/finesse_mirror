@@ -172,7 +172,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Map apply_map = None,
         double map_phase_factor = 1,
         bint map_fliplr = False
-    ):
+    ) noexcept:
         """
         Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called
@@ -260,7 +260,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 raise NotImplementedError("Changing angle of incidence not supported yet")
 
 
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace self):
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self) noexcept:
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -376,7 +376,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
 
-    cdef update_map_data(KnmConnectorWorkspace self):
+    cdef update_map_data(KnmConnectorWorkspace self) noexcept:
         cdef:
             KnmInfo *info
         # not the most efficient way to loop over all possible
@@ -391,7 +391,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef void flag_changing_knm_workspaces(
         KnmConnectorWorkspace self,
         set changing_mismatch_edges
-    ):
+    ) noexcept:
         """Iterate through all optical connections and checks/flag which optical
         connections need to having their scattering matrices recalculated. This
         occurs if the beam tracer traces some new q-parameters, or if an ABCD has
@@ -440,7 +440,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 if knm_bh_ws_is_changing(info.K_ws_x) or knm_bh_ws_is_changing(info.K_ws_y):
                     LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+1} is changing")
 
-    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self):
+    cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) noexcept:
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -491,7 +491,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void compute_scattering_matrices(KnmConnectorWorkspace self):
+    cdef void compute_scattering_matrices(KnmConnectorWorkspace self) noexcept:
         cdef:
             KnmInfo *info = NULL
             Py_ssize_t i = 0
@@ -642,7 +642,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void compute_knm_losses(KnmConnectorWorkspace self) nogil:
+    cdef void compute_knm_losses(KnmConnectorWorkspace self) noexcept nogil:
         cdef:
             KnmInfo *info
             Py_ssize_t i
@@ -664,7 +664,7 @@ optical_quantum_noise_knm = FillFuncWrapper.make_from_ptr(c_optical_quantum_nois
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws):
+cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws) noexcept:
     cdef:
         KnmConnectorWorkspace ws = <KnmConnectorWorkspace> cws
         NoiseInfo noises = ws.output_noise

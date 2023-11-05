@@ -105,4 +105,4 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         ModulatorSignalConnections mcs
         complex_t[:, ::1] eye  # nhom x nhom diagonal matrix for noise coupling filling
 
-    cpdef fill_quantum_matrix(self)
+    cpdef fill_quantum_matrix(self) noexcept

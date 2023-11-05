@@ -215,7 +215,7 @@ cdef class Parameter:
         # is necessary.
         self.is_nr = False
 
-    cdef __cdeepcopy__(self, Parameter new, dict memo):
+    cdef __cdeepcopy__(self, Parameter new, dict memo) noexcept:
         new.__units = self.__units
         new.__name = self.__name
         new.__datatype = self.__datatype
@@ -264,7 +264,7 @@ cdef class Parameter:
 
         return new
 
-    cdef __update_state(self):
+    cdef __update_state(self) noexcept:
         prev_state = self.state
         if issubclass(type(self.__value), allowed_datatypes):
             self.state = ParameterState.Numeric
@@ -314,6 +314,9 @@ cdef class Parameter:
         be a :class:`finesse.element.ModelElement` or a :class:`finesse.model.Model`.
         """
         return self.__owner()
+
+    def _set_owner(self, owner):
+        self.__owner = owner
 
     @property
     def locked(self):
@@ -368,7 +371,7 @@ cdef class Parameter:
         """Returns a reference to this parameter's value to be used in symbolic expressions."""
         return ParameterRef(self)
 
-    cdef bint _is_changing(self):
+    cdef bint _is_changing(self) noexcept:
         if self.state == ParameterState.Symbolic:
             return self.value.is_changing
 
@@ -459,7 +462,7 @@ cdef class Parameter:
         else:
             return self.value
 
-    cdef _get_value(self):
+    cdef _get_value(self) noexcept:
         return self.__value
 
     @property
@@ -517,7 +520,7 @@ cdef class Parameter:
         """Resets the C-level value. To be used in clean-up stage of an action."""
         self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
 
-    cdef _set_value(self, value):
+    cdef _set_value(self, value) noexcept:
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
@@ -614,55 +617,53 @@ cdef class Parameter:
         else:
             return f"❮{self.full_name}={str(self.value)} @ {hex(id(self))}❯"
 
-    def __add__(A, B):
-        if isinstance(A, Parameter):
-            return A.value + B
-        else:
-            return A + B.value
+    def __add__(self, other):
+        return self.value + other
 
-    def __sub__(A, B):
-        if isinstance(A, Parameter):
-            return A.value - B
-        else:
-            return A - B.value
+    def __radd__(self, other):
+        return other + self.value
 
-    def __mul__(A, B):
-        if isinstance(A, Parameter):
-            return A.value * B
-        else:
-            return A * B.value
+    def __sub__(self, other):
+        return self.value - other
 
-    def __truediv__(A, B):
-        if isinstance(A, Parameter):
-            return A.value / B
-        else:
-            return A / B.value
+    def __rsub__(self, other):
+        return other - self.value
 
-    def __floordiv__(A, B):
-        if isinstance(A, Parameter):
-            return A.value // B
-        else:
-            return A // B.value
+    def __mul__(self, other):
+        return self.value * other
 
-    def __mod__(A, B):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return A.value % B.value
-            return A.value % B
-        return A % B.value
+    def __rmul__(self, other):
+        return other * self.value
 
-    def __divmod__(A, B):
-        if hasattr(A, "value"):
-            return divmod(A.value, B)
-        else:
-            return divmod(A, B.value)
+    def __truediv__(self, other):
+        return self.value / other
 
-    def __pow__(A, B, order):
-        if hasattr(A, "value"):
-            if hasattr(B, "value"):
-                return pow(A.value, B.value, order)
-            return pow(A.value, B, order)
-        return pow(A, B.value, order)
+    def __rtruediv__(self, other):
+        return  other / self.value
+
+    def __floordiv__(self, other):
+        return self.value // other
+
+    def __rfloordiv__(self, other):
+        return other // self.value
+
+    def __mod__(self, other):
+        return self.value % other
+
+    def __rmod__(self, other):
+        return other % self.value
+
+    def __divmod__(self, other):
+        return divmod(self.value, other)
+
+    def __rdivmod__(self, other):
+        return divmod(other, self.value)
+
+    def __pow__(self, other, order):
+        return pow(self.value, other, order)
+
+    def __rpow__(self, other, order):
+        return pow(other, self.value, order)
 
     def __neg__(self):
         return -1 * self.value
@@ -752,20 +753,20 @@ cdef class GeometricParameter(Parameter):
             # for this function should goto zero and be garbage
             # collected
             def update_later():
-                new.__owner = weakref.ref(memo[id(self.owner)])
+                new._set_owner(weakref.ref(memo[id(self.owner)]))
 
-            new.__owner = update_later  # just in case something calls
+            new._set_owner(update_later)  # just in case something calls
             # this weakref in the meantime
-            memo[id(self.__owner()._model)].after_deepcopy.append(update_later)
+            memo[id(self.owner._model)].after_deepcopy.append(update_later)
         else:
-            new.__owner = weakref.ref(memo[id(self.owner)])
+            new._set_owner(weakref.ref(memo[id(self.owner)]))
 
         return new
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef void update_abcd_matrices(self):
+    cdef void update_abcd_matrices(self) noexcept:
         """Method for updating dependent ABCD matrices of the parameter *outside*
         of a simulation."""
         cdef:
@@ -944,7 +945,7 @@ def bool_parameter(
 cdef object model_parameter(
     str name, str description, type _type, object _type_cast, str units, str validate, str setter,
     bint is_default, bint is_geometric, bint changeable_during_simulation
-):
+) noexcept:
     """Decorator to register a model parameter with a double datatype field in the class.
     This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """

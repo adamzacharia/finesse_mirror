@@ -75,7 +75,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
             self.set_output_fn(bp_detector_output)
 
 bp_detector_output = OutputFuncWrapper.make_from_ptr(c_bp_detector_output)
-cdef c_bp_detector_output(DetectorWorkspace dws):
+cdef c_bp_detector_output(DetectorWorkspace dws) noexcept:
     cdef BPDetectorWorkspace ws = <BPDetectorWorkspace> dws
 
     if not ws.is_changing:
@@ -84,7 +84,7 @@ cdef c_bp_detector_output(DetectorWorkspace dws):
     return ws.compute_func(ws.q)
 
 bp_q_detector_output = OutputFuncWrapper.make_from_ptr(c_bp_q_detector_output)
-cdef c_bp_q_detector_output(DetectorWorkspace dws):
+cdef c_bp_q_detector_output(DetectorWorkspace dws) noexcept:
     cdef BPDetectorWorkspace ws = <BPDetectorWorkspace> dws
 
     if ws.q_as_bp:
@@ -151,7 +151,7 @@ cdef class CPDetectorWorkspace(DetectorWorkspace):
         self.set_output_fn(cp_detector_output)
 
 cp_detector_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_output)
-cdef c_cp_detector_output(DetectorWorkspace dws):
+cdef c_cp_detector_output(DetectorWorkspace dws) noexcept:
     cdef CPDetectorWorkspace ws = <CPDetectorWorkspace> dws
 
     # Convert to degrees first if detecting round-trip Gouy phase
@@ -178,7 +178,7 @@ cdef class CPDetectorABCDWorkspace(DetectorWorkspace):
         self.set_output_fn(cp_detector_abcd_output)
 
 cp_detector_abcd_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_abcd_output)
-cdef c_cp_detector_abcd_output(DetectorWorkspace dws):
+cdef c_cp_detector_abcd_output(DetectorWorkspace dws) noexcept:
     cdef CPDetectorABCDWorkspace ws = <CPDetectorABCDWorkspace> dws
 
     return ws.abcd.base.copy()
@@ -234,7 +234,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
             self.set_output_fn(cp_detector_from_mode_output)
 
 cp_detector_from_mode_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_from_mode_output)
-cdef c_cp_detector_from_mode_output(DetectorWorkspace dws):
+cdef c_cp_detector_from_mode_output(DetectorWorkspace dws) noexcept:
     cdef CPDetectorModeWorkspace ws = <CPDetectorModeWorkspace> dws
 
     if not ws.is_stable[0]:
@@ -246,7 +246,7 @@ cdef c_cp_detector_from_mode_output(DetectorWorkspace dws):
     return ws.compute_func(ws.q)
 
 cp_detector_mode_output = OutputFuncWrapper.make_from_ptr(c_cp_detector_mode_output)
-cdef c_cp_detector_mode_output(DetectorWorkspace dws):
+cdef c_cp_detector_mode_output(DetectorWorkspace dws) noexcept:
     cdef CPDetectorModeWorkspace ws = <CPDetectorModeWorkspace> dws
 
     if not ws.is_stable[0]:
@@ -274,7 +274,7 @@ cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
         self.set_output_fn(astig_detector_output)
 
 astig_detector_output = OutputFuncWrapper.make_from_ptr(c_astig_detector_output)
-cdef c_astig_detector_output(DetectorWorkspace dws):
+cdef c_astig_detector_output(DetectorWorkspace dws) noexcept:
     cdef AstigmatismDetectorWorkspace ws = <AstigmatismDetectorWorkspace> dws
 
     if ws.q.is_fixed:
@@ -350,7 +350,7 @@ mode_mismatch_detector_output = OutputFuncWrapper.make_from_ptr(c_mode_mismatch_
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef c_mode_mismatch_detector_output(DetectorWorkspace dws):
+cdef c_mode_mismatch_detector_output(DetectorWorkspace dws) noexcept:
     cdef ModeMismatchDetectorWorkspace ws = <ModeMismatchDetectorWorkspace> dws
 
     if not ws.is_changing:
@@ -405,7 +405,7 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
             self.gouy_targets = NULL
 
 acc_gouy_detector_output = OutputFuncWrapper.make_from_ptr(c_acc_gouy_detector_output)
-cdef c_acc_gouy_detector_output(DetectorWorkspace dws):
+cdef c_acc_gouy_detector_output(DetectorWorkspace dws) noexcept:
     cdef:
         GouyDetectorWorkspace ws = <GouyDetectorWorkspace> dws
 

@@ -109,7 +109,7 @@ cdef class MatrixSystemSolver:
         if self._c_node_info != NULL:
             free(self._c_node_info)
 
-    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr):
+    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr) noexcept:
         """For a given node in the simulation this should set the provided pointers
         regarding the number of states and submatricies that are required in the matrix:
             - Ns : Number of unique states at the node per frequency
@@ -142,7 +142,7 @@ cdef class MatrixSystemSolver:
         else:
             raise Exception("Node type not handled")
 
-    cdef tuple get_node_frequencies(self, node):
+    cdef tuple get_node_frequencies(self, node) noexcept:
         if node.type == NodeType.OPTICAL:
             return self.optical_frequencies.frequencies
         elif node.type == NodeType.MECHANICAL:
@@ -152,7 +152,7 @@ cdef class MatrixSystemSolver:
         else:
             raise ValueError()
 
-    cpdef setup_nodes(self, list all_nodes, dict node_map):
+    cpdef setup_nodes(self, list all_nodes, dict node_map) noexcept:
         cdef:
             Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
             NodeInfoEntry *info
@@ -243,7 +243,7 @@ cdef class MatrixSystemSolver:
         yield mat
         return
 
-    cdef assign_submatrices(self, connector_workspaces):
+    cdef assign_submatrices(self, connector_workspaces) noexcept:
         """An important function. This takes all the connector workspaces - i.e. model elements
         that have requested some type of connection in the model - and ensures they have the
         correct submatrix allocated to them in for this solver.
@@ -492,7 +492,7 @@ cdef class MatrixSystemSolver:
                                 continue
         #print("done")
 
-    cdef assign_noise_submatrices(self, connector_workspaces):
+    cdef assign_noise_submatrices(self, connector_workspaces) noexcept:
         import itertools
         cdef NodeInfoEntry node_inf
         cdef Frequency ifreq, ofreq
@@ -603,31 +603,31 @@ cdef class MatrixSystemSolver:
                         fidx = self.findex_fast(n, freq)  # Get index for this submatrix
                         ws.output_noise.nodes[i, freq] = self._noise_submatrices[NoiseType.QUANTUM][fidx]
 
-    cdef add_noise_matrix(self, object key):
+    cdef add_noise_matrix(self, object key) noexcept:
         raise NotImplementedError
 
-    cdef add_rhs(self, unicode key):
+    cdef add_rhs(self, unicode key) noexcept:
         raise NotImplementedError
 
-    cdef update_frequency_info(self):
+    cdef update_frequency_info(self) noexcept:
         self.optical_frequencies.update_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
                 fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
-    cdef factor(self):
+    cdef factor(self) noexcept:
         raise NotImplementedError()
 
-    cdef refactor(self):
+    cdef refactor(self) noexcept:
         raise NotImplementedError()
 
-    cdef solve(self):
+    cdef solve(self) noexcept:
         raise NotImplementedError()
 
-    cdef solve_noises(self):
+    cdef solve_noises(self) noexcept:
         raise NotImplementedError()
 
-    cdef initial_fill(self):
+    cdef initial_fill(self) noexcept:
         cdef Py_ssize_t i
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo cmsinfo
@@ -652,7 +652,7 @@ cdef class MatrixSystemSolver:
                 elif fill_list.infos[i].fn_py:
                     (<object>fill_list.infos[i].fn_py).__call__(ws)
 
-    cpdef refill(self):
+    cpdef refill(self) noexcept:
         cdef Py_ssize_t i, j
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo cmsinfo
@@ -681,7 +681,7 @@ cdef class MatrixSystemSolver:
         # As we have changed the matrix elements we need to refactor
         self.refactor()
 
-    cdef fill_rhs(self):
+    cdef fill_rhs(self) noexcept:
         cdef ConnectorWorkspace ws
         cdef ConnectorMatrixSimulationInfo sys_ws
         for ws in self.workspaces.to_rhs_refill:
@@ -697,7 +697,7 @@ cdef class MatrixSystemSolver:
             elif sys_ws.fn_rhs_py is not None:
                 sys_ws.fn_rhs_py(ws)
 
-    cdef fill_noise_inputs(self):
+    cdef fill_noise_inputs(self) noexcept:
         cdef ConnectorWorkspace ws
         for ws in self.workspaces.to_noise_input_refill:
             if NoiseType.QUANTUM in self.noise_sources:
@@ -713,7 +713,7 @@ cdef class MatrixSystemSolver:
                 elif ws.signal.fn_quantum_noise_py is not None:
                     ws.signal.fn_quantum_noise_py(ws)
 
-    cdef construct(self):
+    cdef construct(self) noexcept:
         """This is called when workspaces and submatrices have been setup. Calling
         construct should now go and allocate the memory for the matrix and RHS.
 
@@ -722,7 +722,7 @@ cdef class MatrixSystemSolver:
         """
         raise NotImplementedError()
 
-    cdef destruct(self):
+    cdef destruct(self) noexcept:
         """This is called when finishing and unbuilding the simulation.
 
         Classes that override this call should mindful of what this method is doing
@@ -731,7 +731,7 @@ cdef class MatrixSystemSolver:
         self._M = None
         self.workspaces.clear_workspaces()
 
-    cdef initial_run(self):
+    cdef initial_run(self) noexcept:
         """Once a solver has been constructed it will most likely need to be initially
         filled and ran. Some sparse solvers for example must do a full factor first, then
         can perform faster refactors.
@@ -741,7 +741,7 @@ cdef class MatrixSystemSolver:
         """
         raise NotImplementedError()
 
-    cpdef run(self):
+    cpdef run(self) noexcept:
         """Executes the simulation for model in its current state.
 
         Takes the following steps to compute an output:
@@ -773,7 +773,7 @@ cdef class MatrixSystemSolver:
     def print_matrix(self):
         self._M.print_matrix()
 
-    cpdef clear_rhs(self):
+    cpdef clear_rhs(self) noexcept:
         self._M.clear_rhs()
 
     def set_source(self, object node, int freq_idx, int hom_idx, complex value):
@@ -788,7 +788,7 @@ cdef class MatrixSystemSolver:
     cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1:
         return self._M.c_set_rhs(rhs_idx, value, rhs_index)
 
-    cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq):
+    cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq) noexcept:
         """
         Returns simulation unique index for a given frequency at this node.
         Used to refer to submatrices of HOMs in the interferometer matrix.
@@ -807,14 +807,14 @@ cdef class MatrixSystemSolver:
         """
         return self.findex_fast(self.node_id(node), freq)
 
-    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil:
+    cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) noexcept nogil:
         cdef:
             NodeInfoEntry ni = self._c_node_info[node_id]
             Py_ssize_t freq_idx = ni.freq_index
 
         return freq_idx + freq
 
-    cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+    cpdef Py_ssize_t field(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0) noexcept:
         """
         Returns simulation unique index of a field at a particular frequency
         index at this node.
@@ -830,7 +830,7 @@ cdef class MatrixSystemSolver:
         """
         return self.field_fast(self.node_id(node), freq, hom)
 
-    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+    cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) noexcept nogil:
         cdef:
             NodeInfoEntry ni = self._c_node_info[node_id]
             Py_ssize_t Nh = ni.nhoms
@@ -842,17 +842,17 @@ cdef class MatrixSystemSolver:
         Py_ssize_t node_rhs_idx,
         Py_ssize_t num_hom,
         Py_ssize_t freq,
-        Py_ssize_t hom) nogil:
+        Py_ssize_t hom) noexcept nogil:
         """Inlined function to return field index fast."""
         return node_rhs_idx + freq * num_hom + hom
 
-    cpdef complex_t get_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0):
+    cpdef complex_t get_out(self, object node, Py_ssize_t freq=0, Py_ssize_t hom=0) noexcept:
         return self.get_out_fast(self.node_id(node), freq, hom)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) nogil:
+    cdef complex_t get_out_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) noexcept nogil:
         cdef Py_ssize_t field_idx = self.field_fast(node_id, freq, hom)
 
         if self.out_view is None:
@@ -860,13 +860,13 @@ cdef class MatrixSystemSolver:
 
         return self.out_view[field_idx]
 
-    cpdef Py_ssize_t node_id(self, object node):
+    cpdef Py_ssize_t node_id(self, object node) noexcept:
         if type(node) is str:
             return self.nodes_idx[node]
         else:
             return self.nodes_idx[node.full_name]
 
-    cpdef get_node_info(self, node):
+    cpdef get_node_info(self, node) noexcept:
         """For a given node (object or name) the key parameters
         for where this node is represented in the matrix of linear
         equations is returned in a NodeInfoEntry object.
@@ -1065,12 +1065,12 @@ cdef class CarrierSignalMatrixSimulation:
         #del _ref
 
 
-    cdef void update_cavities(self):
+    cdef void update_cavities(self) noexcept:
         cdef CavityWorkspace ws
         for ws in self.cavity_workspaces.values():
             ws.update()
 
-    cdef void compute_knm_matrices(self):
+    cdef void compute_knm_matrices(self) noexcept:
         cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
@@ -1079,7 +1079,7 @@ cdef class CarrierSignalMatrixSimulation:
             #            being performed and to only do this call if so
             ws.compute_knm_losses()
 
-    cpdef update_map_data(self):
+    cpdef update_map_data(self) noexcept:
         """This will cycle through each map being used and if
         it is defined by a function it will be evaluated again.
         """
@@ -1103,7 +1103,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return 0
 
-    cpdef modal_update(self):
+    cpdef modal_update(self) noexcept:
         """Updates HOM related dependencies / properties of the model.
 
         These updates are as follows:
@@ -1137,7 +1137,7 @@ cdef class CarrierSignalMatrixSimulation:
 
     cdef _determine_changing_beam_params(
         self, TraceForest forest=None, bint set_tree_node_ids=True,
-    ):
+    ) noexcept:
         cdef:
             Py_ssize_t i
             Py_ssize_t num_nodes = self.carrier.num_nodes
@@ -1173,7 +1173,7 @@ cdef class CarrierSignalMatrixSimulation:
         """
         return any(node.component is comp for node, _ in self.changing_mismatch_couplings)
 
-    cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True):
+    cdef void _setup_trace_forest(self, TraceForest forest=None, bint set_tree_node_ids=True) noexcept:
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -1185,7 +1185,7 @@ cdef class CarrierSignalMatrixSimulation:
             tree = forest.forest[tree_idx]
             self._setup_single_trace_tree(tree, set_tree_node_ids)
 
-    cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True):
+    cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=True) noexcept:
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
@@ -1204,7 +1204,7 @@ cdef class CarrierSignalMatrixSimulation:
         if rtree is not None:
             self._setup_single_trace_tree(rtree)
 
-    cdef tuple _find_new_unstable_cavities(self):
+    cdef tuple _find_new_unstable_cavities(self) noexcept:
         cdef:
             Py_ssize_t tree_idx
             TraceTree tree
@@ -1250,7 +1250,7 @@ cdef class CarrierSignalMatrixSimulation:
         # tuple --- important for look-ups in contingent_trace_forests dict
         return tuple(sorted(ch_unstable_cavities, key=lambda x: x.name))
 
-    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities):
+    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities) noexcept:
         cdef TraceForest contingent_forest = TraceForest(self.model, self.trace_forest.symmetric)
         cdef TraceForest model_trace_forest = self.model.trace_forest
         cdef list order = model_trace_forest.dependencies.copy()
@@ -1275,7 +1275,7 @@ cdef class CarrierSignalMatrixSimulation:
         return contingent_forest
 
     @cython.initializedcheck(False)
-    cdef void _propagate_trace(self, TraceTree tree, bint symmetric):
+    cdef void _propagate_trace(self, TraceTree tree, bint symmetric) noexcept:
         cdef:
             TraceTree ltree = tree.left
             TraceTree rtree = tree.right
@@ -1325,7 +1325,7 @@ cdef class CarrierSignalMatrixSimulation:
 
             self._propagate_trace(rtree, symmetric)
 
-    cpdef trace_beam(self):
+    cpdef trace_beam(self) noexcept:
         """Traces the beam through the paths which are dependent upon changing
         geometric parameter(s).
 
@@ -1481,7 +1481,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return True
 
-    cpdef run_carrier(self):
+    cpdef run_carrier(self) noexcept:
         """Runs the carrier matrix solver for the current state of the model.
         This will update all the C based structs with the current model state so
         that filling and calculations can be performed.
@@ -1514,7 +1514,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return True
 
-    cpdef run_signal(self, solve_noises=True):
+    cpdef run_signal(self, solve_noises=True) noexcept:
         """Runs the signal matrix solver for the current state. This function should assume that
         a call to the `run_carrier` method has preceeded it. Many modal and parameter updates
         should happen in there already, so do not need to be repeated here.
@@ -1577,7 +1577,7 @@ cdef class CarrierSignalMatrixSimulation:
     def __exit__(self, type_, value, traceback):
         self.unbuild()
 
-    cpdef update_all_parameter_values(self):
+    cpdef update_all_parameter_values(self) noexcept:
         """Loops through all workspaces to update the C structs so they
         represent the current model element parameter values.
         """
@@ -1621,7 +1621,7 @@ cdef class CarrierSignalMatrixSimulation:
         else:
             raise IndexError("Node index is not in simulation")
 
-    cdef initialise_trace_forest(self, optical_nodes):
+    cdef initialise_trace_forest(self, optical_nodes) noexcept:
         cdef TraceForest model_trace_forest
         cdef double nr
         # Before we setup the workspaces some initial beam trace must be done
@@ -1698,7 +1698,7 @@ cdef class CarrierSignalMatrixSimulation:
             # just make an empty TraceForest
             self.trace_forest = TraceForest(self.model, self.model.sim_trace_config["symmetric"])
 
-    cdef initialise_model_settings(self):
+    cdef initialise_model_settings(self) noexcept:
         self.model_settings = self.model._settings
 
         if self.model.fsig.f.value is None:
@@ -1706,7 +1706,7 @@ cdef class CarrierSignalMatrixSimulation:
         else:
             self.model_settings.fsig = float(self.model.fsig.f.value)
 
-    cdef initialise_sim_config_data(self):
+    cdef initialise_sim_config_data(self) noexcept:
         # Nominal number of threads will be Nhoms / 10
         self.config_data.nthreads_homs = determine_nthreads_even(self.model_settings.num_HOMs, 10)
 
@@ -1819,7 +1819,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         return fcnt, signal_frequencies
 
-    cpdef initialise_workspaces(self):
+    cpdef initialise_workspaces(self) noexcept:
         cdef ConnectorMatrixSimulationInfo info
         from finesse.components import Connector, Cavity
         # TODO ddb - probably need to move away from lists as they aren't that fast to iterate
@@ -1926,7 +1926,7 @@ cdef class CarrierSignalMatrixSimulation:
 
 
 
-    cpdef initialise_noise_matrices(self):
+    cpdef initialise_noise_matrices(self) noexcept:
         from finesse.detectors.general import NoiseDetector
 
         # Which noise types are we measuring?
@@ -1936,7 +1936,7 @@ cdef class CarrierSignalMatrixSimulation:
                     self.signal.noise_sources[el.noise_type] = []
                     self.signal.add_noise_matrix(el.noise_type)
 
-    cpdef initialise_noise_sources(self):
+    cpdef initialise_noise_sources(self) noexcept:
         from finesse.components.general import NoiseGenerator
 
         for el in self.model.elements.values():
@@ -1946,7 +1946,7 @@ cdef class CarrierSignalMatrixSimulation:
                     if _type in self.signal.noise_sources:
                         self.signal.noise_sources[_type].append((el, nodes))
 
-    cpdef initialise_noise_selection_vectors(self):
+    cpdef initialise_noise_selection_vectors(self) noexcept:
         for el in self.model.elements.values():
             if hasattr(el, "_requested_selection_vectors"):
                 for name in el._requested_selection_vectors:

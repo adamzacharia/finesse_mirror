@@ -36,7 +36,7 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
 
         const NodeBeamParam* q
 
-    cpdef cache(self, bint initial=?)
+    cpdef cache(self, bint initial=?) noexcept
 
 ### CCD type camera workspaces ###
 

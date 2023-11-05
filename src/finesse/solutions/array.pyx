@@ -162,7 +162,7 @@ cdef class ArraySolution(BaseSolution):
         else:
             self._axes = 1
 
-    cpdef enable_update(self, detector_workspaces):
+    cpdef enable_update(self, detector_workspaces) noexcept:
         """This method will setup this solution to allow for fast C access for
         updating the solution in simulations. It must be called before any update
         calls are made. This will allocate memory for the workspaces to write
