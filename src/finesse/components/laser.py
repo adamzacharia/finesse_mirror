@@ -20,6 +20,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("phase", "Phase", units="degrees")
 @float_parameter("f", "Frequency", units="Hz")
 @bool_parameter("signals_only", "Signals only", changeable_during_simulation=False)
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Laser(Connector, FrequencyGenerator):
     """Represents a laser producing a beam with associated properties such as power and
     frequency.

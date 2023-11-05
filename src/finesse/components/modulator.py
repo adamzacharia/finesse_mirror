@@ -35,6 +35,7 @@ LOGGER = logging.getLogger(__name__)
     validate="_check_mod_type",
 )
 @bool_parameter("positive_only", "Positive only", changeable_during_simulation=False)
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Modulator(Connector, FrequencyGenerator):
     """Represents a modulator optical component with associated properties such as
     modulation frequency, index and order.

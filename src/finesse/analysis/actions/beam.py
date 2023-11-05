@@ -7,6 +7,7 @@ import logging
 LOGGER = logging.getLogger(__name__)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ABCD(Action):
     """Computation of an ABCD matrix over a path.
 
@@ -24,6 +25,7 @@ class ABCD(Action):
         return state.model.ABCD(solution_name=self.name, **self.kwargs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class BeamTrace(Action):
     """Full beam tracing on a complete model.
 
@@ -41,6 +43,7 @@ class BeamTrace(Action):
         return state.model.beam_trace(solution_name=self.name, **self.kwargs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PropagateBeam(Action):
     """Propagation of a beam, in a single plane, through a given path.
 
@@ -58,6 +61,7 @@ class PropagateBeam(Action):
         return state.model.propagate_beam(solution_name=self.name, **self.kwargs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PropagateAstigmaticBeam(Action):
     """Propagation of a beam, in both planes, through a given path.
 

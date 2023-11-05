@@ -20,6 +20,7 @@ class DOFWorkspace(ConnectorWorkspace):
 
 
 @float_parameter("DC", "DC state of degree of freedom")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class DegreeOfFreedom(Connector):
     """"""
 

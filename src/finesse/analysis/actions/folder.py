@@ -4,6 +4,7 @@ from finesse.solutions import BaseSolution
 from .base import Action
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Folder(Action):
     """A Folder action collects a new solution every time the action is called.
 

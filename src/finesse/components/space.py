@@ -38,6 +38,7 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("user_gouy_x", "Gouy phase (x)", units="Degrees")
 @float_parameter("user_gouy_y", "Gouy phase (y)", units="Degrees")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Space(Connector):
     """Represents a space between two components in the interferometer configuration,
     with a given length and index of refraction.

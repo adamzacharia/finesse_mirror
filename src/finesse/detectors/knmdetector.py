@@ -12,6 +12,7 @@ from finesse.detectors.compute.amplitude import (
 from finesse.cymath.homs import field_index
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class KnmDetector(Detector):
     """Direct probe of coupling coefficients at a component.
 

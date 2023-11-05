@@ -110,6 +110,7 @@ class RunLocksSolution(BaseSolution):
         plt.ylabel("Control signal [arb]")
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class RunLocks(Action):
     """An action that iteratively moves the system to lock. Currently, lock error
     signals must be readouts, not detectors, for use in this action.
@@ -547,6 +548,7 @@ class RunLocks(Action):
             self.pre_step._requests(model, memo)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class DragLocks(Action):
     """An action that incrementally changes model parameter values, reaching lock at
     each step, until lock is reached at the desired final parameter values.
@@ -762,6 +764,7 @@ class DragLocks(Action):
                     )
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SetLockGains(Action):
     """An action that computes the optimal lock gains using the sensing matrix found
     with :class:`SensingMatrixDC`. This action computes the error signal gradient for

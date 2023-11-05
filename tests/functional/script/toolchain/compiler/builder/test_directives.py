@@ -26,7 +26,12 @@ def spec(
     fake_element_cls,
     finesse_binop_sub,
 ):
-    spec.register_element(fake_element_adapter_factory(fake_element_cls))
+    spec.register_element(
+        fake_element_adapter_factory(
+            fake_element_cls,
+            other_names=["fake_element_alias"],  # necessary for 'test_aliasing'
+        )
+    )
     # Have to use real Finesse operator here because the builder matches against Finesse
     # operations.
     set_spec_constructs("binary_operators", {"-": finesse_binop_sub})
@@ -194,3 +199,15 @@ def test_same_element_referencing_element(compiler, script, element_values):
 )
 def test_script(model_matcher, fake_element_cls, script, element_defs):
     model_matcher(script, [fake_element_cls(*defs) for defs in element_defs])
+
+
+@pytest.mark.parametrize(
+    "script",
+    (
+        "fake_element_alias myelement 1",
+        "fake_element myelement 1",
+    ),
+)
+def test_aliasing(script, model_matcher, fake_element_cls):
+    elements = [fake_element_cls("myelement", 1)]
+    model_matcher(script, elements)

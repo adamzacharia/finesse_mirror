@@ -10,6 +10,7 @@ from finesse.utilities import refractive_index
 LOGGER = logging.getLogger(__name__)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class DirectionalBeamsplitter(Connector):
     """Represents a directional beamsplitter optical component. Connections made between
     ports:

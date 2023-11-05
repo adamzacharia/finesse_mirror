@@ -35,6 +35,7 @@ class PseudoLockCavitySolution(BaseSolution):
     """
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PseudoLockCavity(Action):
     """An action that locks a cavity defined by a `Cavity` element to a specific mode
     without using any radio-frequency sensing scheme. This will only work on simple
@@ -237,6 +238,7 @@ class PseudoLockDRFPMISolution(BaseSolution):
         plt.title("Eigenvectors")
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class PseudoLockDRFPMI(Action):
     """Pseudo-locking is attempting to find an operating point for a LIGO like model
     without needing to use RF sidebands and readouts. Although it is not physically

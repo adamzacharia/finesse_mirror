@@ -1,6 +1,4 @@
-"""
-Single-frequency amplitude and phase detector.
-"""
+"""Single-frequency amplitude and phase detector."""
 
 import numbers
 import logging
@@ -15,9 +13,10 @@ LOGGER = logging.getLogger(__name__)
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class AmplitudeDetector(MaskedDetector):
-    """Represents an amplitude detector which calculates the amplitude and phase of light fields
-    at one frequency.
+    """Represents an amplitude detector which calculates the amplitude and phase of
+    light fields at one frequency.
 
     Parameters
     ----------

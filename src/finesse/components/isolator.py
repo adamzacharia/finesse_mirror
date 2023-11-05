@@ -13,6 +13,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 @float_parameter("S", "Power suppression")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Isolator(Connector):
     """Represents an isolator optical component with a suppression factor.
 
@@ -86,6 +87,9 @@ class Isolator(Connector):
                 mat[:] = ws.K12.data
 
             with ws.sim.component_edge_fill3(
-                ws.owner_id, ws.connections.P2i_P1o_idx, freq.index, freq.index,
+                ws.owner_id,
+                ws.connections.P2i_P1o_idx,
+                freq.index,
+                freq.index,
             ) as mat:
                 np.multiply(suppression, ws.K21.data, out=mat[:])

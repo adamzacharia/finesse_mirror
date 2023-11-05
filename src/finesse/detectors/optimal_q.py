@@ -120,6 +120,7 @@ class OptimalQWorkspace(DetectorWorkspace):
     "Astigmatic",
     units="",
 )
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class OptimalQ(Detector):
     """This detector tries to compute an optimal beam parameter (`q`) for a specified
     optical frequency at a node.

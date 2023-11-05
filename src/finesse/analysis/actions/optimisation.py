@@ -35,6 +35,7 @@ class OptimizeSolution(BaseSolution):
         self.parameters = None
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Optimize(Action):
     """An action that will optimize the value of `parameter` to either maximize or
     minimize the output of a `detector` during a simulation. Extra keyword arguments are
@@ -275,6 +276,7 @@ class Optimize(Action):
         #     )
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Minimize(Optimize):
     __doc__ = (
         """An action that minimizes some detector output by applying some feedback
@@ -304,6 +306,7 @@ class Minimize(Optimize):
         super().__init__(detector, parameter, *args, name=name, kind="min", **kwargs)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Maximize(Optimize):
     __doc__ = (
         """An action that maximizes some detector output by applying some feedback

@@ -10,6 +10,7 @@ class AntiSqueezingSolution(BaseSolution):
     pass
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class AntiSqueezing(Action):
     """Computes the amount of anti-squeezing at an output from a squeezing element.
 

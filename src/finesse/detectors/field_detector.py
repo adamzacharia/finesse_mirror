@@ -73,6 +73,7 @@ class FDWorkspace(DetectorWorkspace):
 
 
 @float_parameter("f", "Frequency", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FieldDetector(Detector):
     """Outputs an array of the higher order modes amplitudes at a particular node and
     frequency. The mode ordering is given by `Model.homs`.

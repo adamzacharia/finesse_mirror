@@ -14,6 +14,7 @@ from finesse.components.general import NoiseType
 from finesse.parameter import float_parameter
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumNoiseDetector(Detector, NoiseDetector):
     """Represents a quantum noise detector with no RF demodulations.
 
@@ -66,6 +67,7 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
 
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
     """Represents a quantum noise detector with 1 RF demodulation.
 
@@ -133,6 +135,7 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 @float_parameter("f2", "Frequency")
 @float_parameter("phase1", "Phase")
 @float_parameter("phase2", "Phase")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
     """Represents a quantum noise detector with 2 RF demodulations.
 
@@ -213,6 +216,7 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
         return ws
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumShotNoiseDetector(Detector):
     """Represents a quantum shot noise detector with no RF demodulations.
 
@@ -252,6 +256,7 @@ class QuantumShotNoiseDetector(Detector):
 
 @float_parameter("f", "Frequency")
 @float_parameter("phase", "Phase")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumShotNoiseDetectorDemod1(Detector):
     """Represents a quantum shot noise detector with 1 RF demodulation.
 
@@ -308,6 +313,7 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 @float_parameter("f2", "Frequency")
 @float_parameter("phase1", "Phase")
 @float_parameter("phase2", "Phase")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class QuantumShotNoiseDetectorDemod2(Detector):
     """Represents a quantum shot noise detector with 2 RF demodulations.
 
@@ -363,6 +369,7 @@ class QuantumShotNoiseDetectorDemod2(Detector):
         return ws
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
     """Represents a quantum noise detector.
 

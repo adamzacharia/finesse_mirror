@@ -19,6 +19,7 @@ from finesse.utilities.misc import DeprecationHelper
 LOGGER = logging.getLogger(__name__)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Variable(ModelElement):
     """The variable element acts slightly different to other elements. When added to a
     model it creates a new :class:`finesse.parameter.Parameter` in the model it has been
@@ -324,6 +325,7 @@ class NoiseGenerator:
         return self.__noises
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Connector(ModelElement):
     """Base class for any component which connects nodes together.
 

@@ -17,6 +17,7 @@ from finesse.components.node import NodeType, NodeDirection
 )
 @float_parameter("f", "Frequency to squeeze at", units="Hz")
 @float_parameter("angle", "Squeezing angle", units="degrees")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Squeezer(Connector, FrequencyGenerator, NoiseGenerator):
     """Represents a squeezer producing a squeezed-light beam with a given squeezing in
     decibels and angle. The upper and conjugate of the lower sidebands can be excited in

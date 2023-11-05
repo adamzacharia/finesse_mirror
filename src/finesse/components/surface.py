@@ -28,6 +28,7 @@ from .general import Connector
 )
 @float_parameter("xbeta", "Misalignment (x)", units="radians")
 @float_parameter("ybeta", "Misalignment (y)", units="radians")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Surface(ABC, Connector):
     """Abstract optical surface interface providing an object with common properties for
     :class:`.Mirror` and :class:`.Beamsplitter` to inherit from.
@@ -252,8 +253,8 @@ following must be specified:
             self.Rcy = value
 
     def actuate_roc(self, dioptres, direction=("x", "y")):
-        r"""Actuate on the radius of curvature (RoC) of the surface with a
-        specified dioptre shift.
+        r"""Actuate on the radius of curvature (RoC) of the surface with a specified
+        dioptre shift.
 
         Sets the RoC to a new value, :math:`R_2`, via,
 

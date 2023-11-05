@@ -7,6 +7,7 @@ from finesse.utilities import refractive_index
 
 @float_parameter("fc", "Central frequency", units="Hz")
 @float_parameter("bandwidth", "Bandpass bandwidth", units="Hz")
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class OpticalBandpassFilter(Connector):
     """An idealised optical bandpass filter that will transmit an optical frequency
     around some central frequency with a 3dB bandwidth.
