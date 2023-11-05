@@ -71,7 +71,7 @@ cdef double* SQRT_FACTORIALS = [
 ]
 
 
-cpdef double factorial(int n) nogil:
+cpdef double factorial(int n) noexcept nogil:
     global FACTORIALS
 
     if n < 21:
@@ -93,7 +93,7 @@ cpdef double factorial(int n) nogil:
     return exp(NATLOGS_N[n])
 
 
-cpdef double sqrt_factorial(int n) nogil:
+cpdef double sqrt_factorial(int n) noexcept nogil:
     global SQRT_FACTORIALS
 
     if n < 21:
@@ -101,7 +101,7 @@ cpdef double sqrt_factorial(int n) nogil:
 
     return sqrt(factorial(n))
 
-cpdef double hermite(int n, double x) nogil:
+cpdef double hermite(int n, double x) noexcept nogil:
     cdef int k
     cdef double y1, y2=1.0, y3 = 0.0
     cdef double scale = 2**(n/2.0)

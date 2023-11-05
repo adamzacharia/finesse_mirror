@@ -30,7 +30,7 @@ cdef void unm_ws_recache_from_bp(
     const beam_param* qy,
     int* n=?,
     int* m=?,
-) nogil
+) noexcept nogil
 
 cdef void unm_ws_recache(
     unm_workspace* uws,
@@ -40,7 +40,7 @@ cdef void unm_ws_recache(
     double lambda0,
     int* n=?,
     int* m=?
-) nogil
+) noexcept nogil
 
 cdef struct unm_factor_store:
     # (2 / pi)^{1/4} * 1 / sqrt(2**n * n! * w0x) * z1x * z2x**m
@@ -58,47 +58,47 @@ cdef void unm_factor_store_init(
     int max_m,
     bint remove_gouy,
     bint flip_odd_x_modes
-) nogil
+) noexcept nogil
 
 cdef void unm_factor_store_recache(
     unm_factor_store* ufs,
     const unm_workspace* uws,
     bint remove_gouy,
     bint flip_odd_x_modes
-) nogil
+) noexcept nogil
 
-cdef void unm_factor_store_free(unm_factor_store* ufs) nogil
+cdef void unm_factor_store_free(unm_factor_store* ufs) noexcept nogil
 
-cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) nogil
+cdef complex_t u_nm(const unm_workspace* uws, int n, int m, double x, double y) noexcept nogil
 cdef complex_t u_nm__fast(
     const unm_workspace* uws,
     const unm_factor_store* ufs,
     int n, int m,
     double x, double y
-) nogil
-cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) nogil
+) noexcept nogil
+cdef complex_t u_nmconst(const unm_workspace* uws, double x, double y) noexcept nogil
 
-cdef complex_t u_n(const unm_workspace* uws, int n, double x) nogil
+cdef complex_t u_n(const unm_workspace* uws, int n, double x) noexcept nogil
 cdef complex_t u_n__fast(
     const unm_workspace* uws,
     const unm_factor_store* ufs,
     int n,
     double x,
-) nogil
-cdef complex_t u_nconst(const unm_workspace* uws, double x) nogil
+) noexcept nogil
+cdef complex_t u_nconst(const unm_workspace* uws, double x) noexcept nogil
 
-cdef complex_t u_m(const unm_workspace* uws, int m, double y) nogil
+cdef complex_t u_m(const unm_workspace* uws, int m, double y) noexcept nogil
 cdef complex_t u_m__fast(
     const unm_workspace* uws,
     const unm_factor_store* ufs,
     int m,
     double y,
-) nogil
-cdef complex_t u_mconst(const unm_workspace* uws, double y) nogil
+) noexcept nogil
+cdef complex_t u_mconst(const unm_workspace* uws, double y) noexcept nogil
 
 
-cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) nogil
-cpdef bint in_mask(int n, int m, const int[:, ::1] mask) nogil
+cpdef Py_ssize_t field_index(int n, int m, const int[:, ::1] homs) noexcept nogil
+cpdef bint in_mask(int n, int m, const int[:, ::1] mask) noexcept nogil
 
 
 cdef class HGModeWorkspace:
@@ -113,8 +113,8 @@ cdef class HGModeWorkspace:
 
     cdef unm_workspace uws
 
-    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?)
+    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?) noexcept
 
-    cpdef u_n(self, x, complex_t[::1] out=?)
-    cpdef u_m(self, y, complex_t[::1] out=?)
-    cpdef u_nm(self, x, y, out=?)
+    cpdef u_n(self, x, complex_t[::1] out=?) noexcept
+    cpdef u_m(self, y, complex_t[::1] out=?) noexcept
+    cpdef u_nm(self, x, y, out=?) noexcept

@@ -114,22 +114,22 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
 
 
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
-cdef c_ad_single_field_output(DetectorWorkspace dws):
+cdef c_ad_single_field_output(DetectorWorkspace dws) noexcept:
     cdef ADWorkspace ws = <ADWorkspace> dws
     return ws.scaling * ws.mtx.out_view[ws.idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
-cdef c_ad_conj_single_field_output(DetectorWorkspace dws):
+cdef c_ad_conj_single_field_output(DetectorWorkspace dws) noexcept:
     cdef ADWorkspace ws = <ADWorkspace> dws
     return ws.scaling * conj(ws.mtx.out_view[ws.idx])
 
 ad_single_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output_masked)
-cdef c_ad_single_field_output_masked(DetectorWorkspace dws):
+cdef c_ad_single_field_output_masked(DetectorWorkspace dws) noexcept:
     return COMPLEX_0
 
 
 ad_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_multi_field_output)
-cdef c_ad_multi_field_output(DetectorWorkspace dws):
+cdef c_ad_multi_field_output(DetectorWorkspace dws) noexcept:
     cdef:
         ADWorkspace ws = <ADWorkspace> dws
         complex_t field_amp = COMPLEX_0
@@ -148,7 +148,7 @@ cdef c_ad_multi_field_output(DetectorWorkspace dws):
     return ws.scaling * amp * cexp(1j * phase)
 
 ad_multi_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_multi_field_output_masked)
-cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
+cdef c_ad_multi_field_output_masked(DetectorWorkspace dws) noexcept:
     cdef:
         ADWorkspace ws = <ADWorkspace> dws
         complex_t field_amp = COMPLEX_0
@@ -168,7 +168,7 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws):
     return ws.scaling * amp * cexp(1j * phase)
 
 ad_conj_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_multi_field_output)
-cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
+cdef c_ad_conj_multi_field_output(DetectorWorkspace dws) noexcept:
     cdef:
         ADWorkspace ws = <ADWorkspace> dws
         complex_t field_amp = COMPLEX_0
@@ -188,7 +188,7 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws):
     return ws.scaling * amp * cexp(1j * phase)
 
 ad_conj_multi_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_conj_multi_field_output_masked)
-cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws):
+cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws) noexcept:
     cdef:
         ADWorkspace ws = <ADWorkspace> dws
         complex_t field_amp = COMPLEX_0
@@ -219,25 +219,25 @@ cdef class KnmDetectorWorkspace(DetectorWorkspace):
         super().__init__(owner, sim, needs_modal_update=True)
 
 knm_detector_scalar_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_scalar_output)
-cdef c_knm_detector_scalar_output(DetectorWorkspace dws):
+cdef c_knm_detector_scalar_output(DetectorWorkspace dws) noexcept:
     """Outputs single coefficient of (n1, m1) -> (n2, m2)."""
     cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
     return kdws.knm_matrix.data_view[kdws.to_idx][kdws.from_idx]
 
 knm_detector_mode1_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_mode1_output)
-cdef c_knm_detector_mode1_output(DetectorWorkspace dws):
+cdef c_knm_detector_mode1_output(DetectorWorkspace dws) noexcept:
     """Outputs coefficient vector of (n1, m1) -> (n, m) for each n, m."""
     cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
     return np.asarray(kdws.knm_matrix.data_view[:,kdws.from_idx].copy())
 
 knm_detector_mode2_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_mode2_output)
-cdef c_knm_detector_mode2_output(DetectorWorkspace dws):
+cdef c_knm_detector_mode2_output(DetectorWorkspace dws) noexcept:
     """Outputs coefficient vector of (n, m) -> (n2, m2) for each n, m."""
     cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
     return np.asarray(kdws.knm_matrix.data_view[kdws.to_idx].copy())
 
 knm_detector_matrix_output = OutputFuncWrapper.make_from_ptr(c_knm_detector_matrix_output)
-cdef c_knm_detector_matrix_output(DetectorWorkspace dws):
+cdef c_knm_detector_matrix_output(DetectorWorkspace dws) noexcept:
     """Outputs full matrix of coupling coefficients."""
     cdef KnmDetectorWorkspace kdws = <KnmDetectorWorkspace> dws
     return kdws.knm_matrix.data.copy()

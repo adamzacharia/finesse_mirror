@@ -26,15 +26,15 @@ cdef struct f_args:
     double h_2a
 
 # find solutions of Eq 11
-cdef double f_v_m(double x, void *args):
+cdef double f_v_m(double x, void *args) noexcept:
     cdef f_args *fargs = <f_args*>args
     return x + fargs.tau * tan(x * fargs.h_2a)
 
-cdef double f_u_m(double x, void *args):
+cdef double f_u_m(double x, void *args) noexcept:
     cdef f_args *fargs = <f_args*>args
     return x - fargs.tau * 1/tan(x * fargs.h_2a)
 
-cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy):
+cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy) noexcept:
     """Compute the roots of the equation
 
     .. math::
@@ -85,7 +85,7 @@ cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy):
     return np.asarray(zeros)
 
 
-cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy):
+cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy) noexcept:
     """Compute the roots of the equation
 
     .. math::

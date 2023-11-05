@@ -95,7 +95,7 @@ cdef class TraceTree:
     @staticmethod
     cdef TraceTree initialise(
         object node, object dependency, bint* is_dependency_changing=NULL
-    ):
+    ) noexcept:
         cdef TraceTree tree = TraceTree(node, dependency)
 
         cdef bint is_dep_changing
@@ -328,7 +328,7 @@ cdef class TraceTree:
 
     ### Modifying the tree ###
 
-    cpdef TraceTree add_left(self, TraceTree sub_tree):
+    cpdef TraceTree add_left(self, TraceTree sub_tree) noexcept:
         """Add a left sub-tree to the tree.
 
         Parameters
@@ -380,7 +380,7 @@ cdef class TraceTree:
 
         return sub_tree
 
-    cpdef TraceTree add_right(self, TraceTree sub_tree):
+    cpdef TraceTree add_right(self, TraceTree sub_tree) noexcept:
         """Add a right sub-tree to the tree.
 
         Parameters
@@ -428,7 +428,7 @@ cdef class TraceTree:
 
         return sub_tree
 
-    cpdef TraceTree remove_left(self):
+    cpdef TraceTree remove_left(self) noexcept:
         """Removes the left sub-tree and returns it.
 
         Sets the ``left`` trace tree attribute to None, and nullifies
@@ -454,7 +454,7 @@ cdef class TraceTree:
 
         return tree
 
-    cpdef TraceTree remove_right(self):
+    cpdef TraceTree remove_right(self) noexcept:
         """Removes the right sub-tree and returns it.
 
         Sets the ``right`` trace tree attribute to None, and nullifies
@@ -479,23 +479,23 @@ cdef class TraceTree:
 
         return tree
 
-    cdef void set_left_abcd_x_memory(self, tuple Ms):
+    cdef void set_left_abcd_x_memory(self, tuple Ms) noexcept:
         self.sym_left_abcd_x, self.left_abcd_x = Ms
         self.c_left_abcd_x = &self.left_abcd_x[0][0]
 
-    cdef void set_left_abcd_y_memory(self, tuple Ms):
+    cdef void set_left_abcd_y_memory(self, tuple Ms) noexcept:
         self.sym_left_abcd_y, self.left_abcd_y = Ms
         self.c_left_abcd_y = &self.left_abcd_y[0][0]
 
-    cdef void set_right_abcd_x_memory(self, tuple Ms):
+    cdef void set_right_abcd_x_memory(self, tuple Ms) noexcept:
         self.sym_right_abcd_x, self.right_abcd_x = Ms
         self.c_right_abcd_x = &self.right_abcd_x[0][0]
 
-    cdef void set_right_abcd_y_memory(self, tuple Ms):
+    cdef void set_right_abcd_y_memory(self, tuple Ms) noexcept:
         self.sym_right_abcd_y, self.right_abcd_y = Ms
         self.c_right_abcd_y = &self.right_abcd_y[0][0]
 
-    cpdef trim_at_nodes(self, nodes, bint include_opposite=False):
+    cpdef trim_at_nodes(self, nodes, bint include_opposite=False) noexcept:
         """Trims branches from the tree starting at any optical node in `nodes`."""
         if self.left is not None:
             if self.left.node in nodes or (include_opposite and self.left.node.opposite in nodes):
@@ -511,7 +511,7 @@ cdef class TraceTree:
 
     ### Tree searching ###
 
-    cdef _get_all_nodes(self, set nodes):
+    cdef _get_all_nodes(self, set nodes) noexcept:
         nodes.add(self.node)
 
         if self.left is not None:
@@ -520,7 +520,7 @@ cdef class TraceTree:
         if self.right is not None:
             self.right._get_all_nodes(nodes)
 
-    cpdef set get_all_nodes(self):
+    cpdef set get_all_nodes(self) noexcept:
         """Retrieve a set consisting of all the :class:`.OpticalNode` objects
         covered by this tree.
 
@@ -533,7 +533,7 @@ cdef class TraceTree:
         self._get_all_nodes(nodes)
         return nodes
 
-    cpdef bint contains(self, object o):
+    cpdef bint contains(self, object o) noexcept:
         """Whether the tree contains the specified object, determined recursively.
 
         Parameters
@@ -560,7 +560,7 @@ cdef class TraceTree:
         if isinstance(o, Connector):
             return self._contains_comp(o)
 
-    cdef bint _contains_tree(self, TraceTree tree):
+    cdef bint _contains_tree(self, TraceTree tree) noexcept:
         if self is tree:
             return True
 
@@ -574,10 +574,10 @@ cdef class TraceTree:
 
         return left_contains or right_contains
 
-    cdef bint _contains_node(self, object node):
+    cdef bint _contains_node(self, object node) noexcept:
         return self.find_tree_at_node(node) is not None
 
-    cdef bint _contains_space(self, object space):
+    cdef bint _contains_space(self, object space) noexcept:
         if not self.node.is_input:
             tspace = self.node.space
             if tspace is space:
@@ -593,14 +593,14 @@ cdef class TraceTree:
 
         return left_contains_space or right_contains_space
 
-    cdef bint _contains_comp(self, object comp):
+    cdef bint _contains_comp(self, object comp) noexcept:
         for node in comp.optical_nodes:
             if self._contains_node(node):
                 return True
 
         return False
 
-    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=False):
+    cpdef TraceTree find_tree_at_node(self, object node, bint include_opposite=False) noexcept:
         """Recursively search for the TraceTree corresponding to the optical `node`."""
         if self.node is node or (include_opposite and self.node.opposite is node):
             return self
@@ -619,7 +619,7 @@ cdef class TraceTree:
 
     ### Retrieving specific nodes, couplings etc. ###
 
-    cdef _get_last_input_nodes(self, list last_nodes):
+    cdef _get_last_input_nodes(self, list last_nodes) noexcept:
         if self.left is None and self.right is None:
             if self.node.is_input:
                 last_nodes.append(self.node)
@@ -643,13 +643,13 @@ cdef class TraceTree:
         if self.right is not None:
             self.right._get_last_input_nodes(last_nodes)
 
-    cpdef list get_last_input_nodes(self):
+    cpdef list get_last_input_nodes(self) noexcept:
         """Retrieves a list of the final input optical nodes within the tree."""
         cdef list last_nodes = []
         self._get_last_input_nodes(last_nodes)
         return last_nodes
 
-    cpdef TraceTree get_last_left_branch(self):
+    cpdef TraceTree get_last_left_branch(self) noexcept:
         """Finds the final left sub-tree from this tree node."""
         cdef TraceTree t = self
         while t.left is not None:
@@ -660,7 +660,7 @@ cdef class TraceTree:
 
         return t
 
-    cdef __append_mirror_refl_coupling(self, list couplings):
+    cdef __append_mirror_refl_coupling(self, list couplings) noexcept:
         from finesse.components.surface import Surface
 
         opp_node = self.node.opposite
@@ -678,7 +678,7 @@ cdef class TraceTree:
             if comp.is_valid_coupling(node1, node2):
                 couplings.append((node1, node2))
 
-    cdef _get_mirror_refl_couplings(self, list couplings):
+    cdef _get_mirror_refl_couplings(self, list couplings) noexcept:
         self.__append_mirror_refl_coupling(couplings)
 
         if self.left is not None:
@@ -687,7 +687,7 @@ cdef class TraceTree:
         if self.right is not None:
             self.right._get_mirror_refl_couplings(couplings)
 
-    cpdef list get_mirror_reflection_couplings(self):
+    cpdef list get_mirror_reflection_couplings(self) noexcept:
         """Obtain a list of all the node couplings corresponding to self-reflections."""
         cdef list couplings = []
         self._get_mirror_refl_couplings(couplings)
@@ -695,7 +695,7 @@ cdef class TraceTree:
 
     ### Changing geometric parameter tree algorithms ###
 
-    cpdef bint is_changing(self, bint recursive=True):
+    cpdef bint is_changing(self, bint recursive=True) noexcept:
         if not recursive:
             return self.is_x_changing or self.is_y_changing
 
@@ -705,7 +705,7 @@ cdef class TraceTree:
             or (self.right is not None and self.right.is_changing())
         )
 
-    cdef _get_broadest_changing_subtrees(self, list trees):
+    cdef _get_broadest_changing_subtrees(self, list trees) noexcept:
         if self.is_changing(recursive=False):
             trees.append(self)
             return
@@ -716,7 +716,7 @@ cdef class TraceTree:
         if self.right is not None:
             self.right._get_broadest_changing_subtrees(trees)
 
-    cpdef list get_broadest_changing_subtrees(self):
+    cpdef list get_broadest_changing_subtrees(self) noexcept:
         """Retrieve a list of each TraceTree, from here, which is changing."""
         cdef list trees = []
         self._get_broadest_changing_subtrees(trees)
@@ -724,7 +724,7 @@ cdef class TraceTree:
 
     ### Drawing trees ###
 
-    cdef _draw_tree(self, unicode lpad, list lines):
+    cdef _draw_tree(self, unicode lpad, list lines) noexcept:
         cdef:
             unicode pad
             unicode branch = "├─"
@@ -752,7 +752,7 @@ cdef class TraceTree:
             lines.append(lpad + s + "o" + " " + rtree.node.full_name)
             rtree._draw_tree(lpad + pad, lines)
 
-    cpdef draw(self, unicode left_pad=""):
+    cpdef draw(self, unicode left_pad="") noexcept:
         cdef:
             unicode first = self.node.full_name
             list lines = [left_pad + "o" + " " + first]
@@ -767,7 +767,7 @@ cdef class TraceTree:
 
     ### Propagating beams ###
 
-    cdef void c_compute_rt_abcd(self, double* abcdx, double* abcdy):
+    cdef void c_compute_rt_abcd(self, double* abcdx, double* abcdy) noexcept:
         cdef Py_ssize_t i
         # Reset ABCDs to identity matrices
         for i in range(4):
@@ -791,7 +791,7 @@ cdef class TraceTree:
 
             t = t.parent
 
-    cpdef compute_rt_abcd(self, double[:, ::1] abcdx=None, double[:, ::1] abcdy=None):
+    cpdef compute_rt_abcd(self, double[:, ::1] abcdx=None, double[:, ::1] abcdy=None) noexcept:
         cdef:
             double* _abcdx = NULL
             double* _abcdy = NULL
@@ -810,7 +810,7 @@ cdef class TraceTree:
         cdef TraceTree t = self.get_last_left_branch()
         t.c_compute_rt_abcd(_abcdx, _abcdy)
 
-    cpdef dict trace_beam(self, double lambda0, bint symmetric):
+    cpdef dict trace_beam(self, double lambda0, bint symmetric) noexcept:
         """Trace the beam through the source tree."""
         if not self.is_source:
             raise RuntimeError(
@@ -831,7 +831,7 @@ cdef class TraceTree:
         self.propagate(trace, lambda0, symmetric)
         return trace
 
-    cpdef propagate(self, dict trace, double lambda0, bint symmetric):
+    cpdef propagate(self, dict trace, double lambda0, bint symmetric) noexcept:
         cdef:
             TraceTree ltree = self.left
             TraceTree rtree = self.right
@@ -889,7 +889,7 @@ cdef class TraceTree:
 
 # NOTE (sjr) Can get rid of this (and is_left_surf_refl flag in TraceTree) if
 #            convention for reflections at surfaces is changed in ABCD methods
-cdef bint is_surface_refl(comp, parent_node, sub_node):
+cdef bint is_surface_refl(comp, parent_node, sub_node) noexcept:
     # TODO (sjr) Want to move these imports to module level but we are
     #            losing the war against circular dependencies right now
     from finesse.components.general import InteractionType

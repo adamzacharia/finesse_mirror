@@ -78,12 +78,12 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.phase_vector = np.zeros(sim.model_settings.num_HOMs, dtype=complex)
 
 
-cdef complex_t laser_scalar(LaserWorkspace ws):
+cdef complex_t laser_scalar(LaserWorkspace ws) noexcept:
     """Scalar value for laser output"""
     return sqrt(2 * ws.cvalues.P / ws.sim.model_settings.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
 
 
-cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
+cdef void fill_hom_vector(complex_t E, LaserWorkspace ws) noexcept:
     """Fills the workspace HOM vector for this laser"""
     cdef Py_ssize_t i
 
@@ -95,7 +95,7 @@ cdef void fill_hom_vector(complex_t E, LaserWorkspace ws):
 
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
-cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
+cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the right hand side (RHS) vector corresponding to the light source `laser`.
 
@@ -143,7 +143,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws):
 
 
 laser_fill_qnoise = FillFuncWrapper.make_from_ptr(c_laser_fill_qnoise)
-cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
+cdef object c_laser_fill_qnoise(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the quantum noise input matrix corresponding to the light source `laser`.
     """
@@ -162,7 +162,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws):
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)
-cdef object c_laser_fill_signal(ConnectorWorkspace cws):
+cdef object c_laser_fill_signal(ConnectorWorkspace cws) noexcept:
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs

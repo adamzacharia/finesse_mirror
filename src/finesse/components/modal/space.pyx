@@ -114,7 +114,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
         cy_expr_free(self.sym_abcd_B)
 
-    cpdef compile_abcd_cy_exprs(self):
+    cpdef compile_abcd_cy_exprs(self) noexcept:
         cdef:
             object space = self.owner
             cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
@@ -129,7 +129,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef update_parameter_values(self):
+    cpdef update_parameter_values(self) noexcept:
         ConnectorWorkspace.update_parameter_values(self)
 
         if self.sym_abcd_B != NULL:
@@ -140,7 +140,7 @@ space_carrier_fill = FillFuncWrapper.make_from_ptr(c_space_carrier_fill)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_space_carrier_fill(ConnectorWorkspace cws):
+cdef object c_space_carrier_fill(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `space` component.
@@ -226,7 +226,7 @@ cdef inline void space_fill_optical_2_optical(
         double gouy_y,
         bint zero_tem00_gouy,
         int[:, ::1] homs_view
-    ):
+    ) noexcept:
     cdef:
         int n, m
         double ni, nm
@@ -258,7 +258,7 @@ space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_space_signal_fill(ConnectorWorkspace cws):
+cdef object c_space_signal_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
@@ -315,7 +315,7 @@ cdef inline void phase_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
     frequency_info_t *freq
-):
+) noexcept:
     cdef:
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
@@ -359,7 +359,7 @@ cdef inline void amplitude_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
     frequency_info_t *freq
-):
+) noexcept:
     cdef:
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
@@ -404,7 +404,7 @@ cdef void strain_signal_fill(
     space_signal_connections *sconns,
     SpaceWorkspace ws,
     frequency_info_t *freq
-):
+) noexcept:
     cdef:
         double w_g, m_g, phi_g, w_0
         const complex_t* c_p1_o = NULL
@@ -529,7 +529,7 @@ cdef _space_mismatch_bug_report(
     complex_t q2,
     complex_t q2e, # expected q
     direction, # "x" or "y"
-):
+) noexcept:
     node1_name = list(ws.sim.carrier.nodes.keys())[node1_id]
     node2_name = list(ws.sim.carrier.nodes.keys())[node2_id]
 

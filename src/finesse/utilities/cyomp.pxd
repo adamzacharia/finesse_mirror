@@ -1,1 +1,1 @@
-cpdef int determine_nthreads_even(int pts, int divisor) nogil
+cpdef int determine_nthreads_even(int pts, int divisor) noexcept nogil

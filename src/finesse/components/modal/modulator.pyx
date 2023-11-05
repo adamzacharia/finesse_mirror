@@ -68,7 +68,7 @@ cdef class ModulatorSignalConnections:
         self.sig_conn_ptrs.phs_P1o = <PyObject***>self.phs_P1o.views
 
 
-cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N, dict coupling_orders):
+cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modulator_coupling_order** rtn, Py_ssize_t* N, dict coupling_orders) noexcept:
     """Returns a [frequency input index, frequency output index, order] array
     free must be called on rtn* once finished with object.
     """
@@ -185,7 +185,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         if self.increment_sig:
             free(self.increment_sig)
 
-    cpdef fill_quantum_matrix(self):
+    cpdef fill_quantum_matrix(self) noexcept:
         cdef:
             modulator_coupling_order* mco = NULL
             modulator_optical_connections *conn = &self.mcs.opt_conn_ptrs
@@ -205,7 +205,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
                     (<SubCCSView>conn.P2i_P1o[mco.f1_index][mco.f2_index]).fill_negative_zm(self.eye)
 
 
-cdef object compute_factors(ModulatorWorkspace ws):
+cdef object compute_factors(ModulatorWorkspace ws) noexcept:
     """
     ToDo
     ----
@@ -241,7 +241,7 @@ cdef void fill_optical_2_optical(
     modulator_optical_connections *conn,
     modulator_coupling_order* cpl_orders,
     Py_ssize_t N_cpl_orders
-):
+) noexcept:
     cdef modulator_coupling_order* mco = NULL
     cdef Py_ssize_t i = 0
 
@@ -262,26 +262,26 @@ cdef void fill_optical_2_optical(
 
 
 modulator_carrier_fill = FillFuncWrapper.make_from_ptr(c_modulator_carrier_fill)
-cdef object c_modulator_carrier_fill(ConnectorWorkspace cws):
+cdef object c_modulator_carrier_fill(ConnectorWorkspace cws) noexcept:
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
     fill_optical_2_optical(ws, &ws.mcc.opt_conn_ptrs, ws.car_coupling_orders, ws.N_car_coupling_orders)
 
 
 modulator_signal_optical_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_optical_fill)
-cdef object c_modulator_signal_optical_fill(ConnectorWorkspace cws):
+cdef object c_modulator_signal_optical_fill(ConnectorWorkspace cws) noexcept:
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
     fill_optical_2_optical(ws, &ws.mcs.opt_conn_ptrs, ws.sig_coupling_orders, ws.N_sig_coupling_orders)
 
 
 modulator_signal_phase_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_phase_fill)
-cdef object c_modulator_signal_phase_fill(ConnectorWorkspace cws):
+cdef object c_modulator_signal_phase_fill(ConnectorWorkspace cws) noexcept:
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
     if ws.mod_type == ModulatorType.pm:
         fill_phase_mod_amp_2_optical_signals(ws)
 
 
 modulator_signal_amp_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_amp_fill)
-cdef object c_modulator_signal_amp_fill(ConnectorWorkspace cws):
+cdef object c_modulator_signal_amp_fill(ConnectorWorkspace cws) noexcept:
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
     if ws.mod_type == ModulatorType.pm:
         fill_phase_mod_phs_2_optical_signals(ws)
@@ -289,7 +289,7 @@ cdef object c_modulator_signal_amp_fill(ConnectorWorkspace cws):
 
 cdef object fill_phase_mod_phs_2_optical_signals(
         ModulatorWorkspace ws
-    ):
+    ) noexcept:
     """Fills the phase noise to output optical field coupling for a phase modulator
     """
     cdef:
@@ -336,7 +336,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
 
 cdef object fill_phase_mod_amp_2_optical_signals(
         ModulatorWorkspace ws
-    ):
+    ) noexcept:
     """Fills amplitude noise input to optical output coupling elements.
     Based on a small relative modulation index excitation
     .. math::

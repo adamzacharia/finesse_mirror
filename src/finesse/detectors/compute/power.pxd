@@ -31,14 +31,14 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
         Py_ssize_t num_pre_set_beats
         Py_ssize_t* pre_set_beats[2] # 2 x num_pre_set_beats
 
-    cpdef update_beats(self)
+    cpdef update_beats(self) noexcept
 
 cdef class PD1Values(BaseCValues):
     cdef public:
         double f
         double phase
 
-cdef object c_pd1_AC_output(DetectorWorkspace dws)
+cdef object c_pd1_AC_output(DetectorWorkspace dws) noexcept
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
     cdef readonly:
@@ -64,4 +64,4 @@ cdef class PD2Values(BaseCValues):
         double f2
         double phase2
 
-cdef object c_pd2_AC_output(DetectorWorkspace dws)
+cdef object c_pd2_AC_output(DetectorWorkspace dws) noexcept

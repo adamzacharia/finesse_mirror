@@ -62,13 +62,13 @@ cdef void knm_bh_ws_init(
     int maxtem,
     bint is_mismatch_changing=?,
     bint is_alignment_changing=?
-) nogil
-cdef void knm_bh_ws_free(knm_bh_workspace* kws) nogil
+) noexcept nogil
+cdef void knm_bh_ws_free(knm_bh_workspace* kws) noexcept nogil
 
-cdef bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) nogil
-cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) nogil
-cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) nogil
-cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) nogil
+cdef bint knm_bh_ws_is_changing(const knm_bh_workspace* kws) noexcept nogil
+cdef void knm_bh_ws_recompute(knm_bh_workspace* kws, complex_t q1, complex_t q2, double beta) noexcept nogil
+cdef void knm_bh_ws_recompute_mismatch(knm_bh_workspace* kws, complex_t q1, complex_t q2) noexcept nogil
+cdef void knm_bh_ws_recompute_misalignment(knm_bh_workspace* kws, double beta) noexcept nogil
 
 
 ### Below are the functions to be used in the compute_scattering_matrices ###
@@ -80,7 +80,7 @@ cdef void fast_compute_knm_matrix_bh(
     complex_t* out,
     Py_ssize_t Nhoms,
     int nthreads,
-)
+) noexcept
 
 ### Function for computing BH matrix with no modifications. ###
 ### The modification functions are defined separately here. ###
@@ -90,4 +90,4 @@ cdef void compute_knm_matrix_bh(
     const int[:, ::1] homs,
     complex_t[:, ::1] out,
     bint parallel=?
-)
+) noexcept

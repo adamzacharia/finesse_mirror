@@ -24,4 +24,4 @@ cdef class ArraySolution(BaseSolution):
         bint enabled
 
     cpdef int update(self, int index, bint mask) except -1
-    cpdef enable_update(self, detector_workspaces)
+    cpdef enable_update(self, detector_workspaces) noexcept

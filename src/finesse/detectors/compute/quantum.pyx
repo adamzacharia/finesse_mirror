@@ -93,7 +93,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         if exclude_sources:
             self.fill_source_selection_vector(exclude_sources, 0)
 
-    cpdef fill_selection_vector(self):
+    cpdef fill_selection_vector(self) noexcept:
         cdef:
             Py_ssize_t i, j
             Py_ssize_t s_idx
@@ -115,7 +115,7 @@ cdef class QND0Workspace(DetectorWorkspace):
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
-    cdef fill_source_selection_vector(self, sources, complex_t fill_value):
+    cdef fill_source_selection_vector(self, sources, complex_t fill_value) noexcept:
         cdef:
             Py_ssize_t i, j
             Py_ssize_t node_id
@@ -145,15 +145,15 @@ cdef class QND0Workspace(DetectorWorkspace):
                         idx = self.sim.signal.field_fast(node_id, fs.index)
                         self.source_s[idx] = fill_value
 
-    cpdef get_source_selection_vector(self):
+    cpdef get_source_selection_vector(self) noexcept:
         return self.source_s
 
-    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
+    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name) noexcept:
         # TODO: Should this be a copy?
         self.cov = v
 
 qnd0_output = OutputFuncWrapper.make_from_ptr(c_qnd0_output)
-cdef object c_qnd0_output(DetectorWorkspace self):
+cdef object c_qnd0_output(DetectorWorkspace self) noexcept:
     cdef:
         QND0Workspace ws = <QND0Workspace> self
         double rtn = 0
@@ -225,7 +225,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         # frequency, and each signal frequency can only have a maximum of 2**N contributing carrier
         # frequencies
         self.num_demod = num_carrier_demod + 1
-        self.Ndm = 2**self.num_demod
+        self.Ndm = int(2**self.num_demod)
         self.Nf = self.Ndm * self.sim.carrier.optical_frequencies.size
         self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=int)
         self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=int)
@@ -265,7 +265,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         if exclude_sources:
             self.fill_source_selection_vector(exclude_sources, 0)
 
-    cdef fill_carrier_qnoise_contributions(self):
+    cdef fill_carrier_qnoise_contributions(self) noexcept:
         cdef:
             Py_ssize_t i, j, k, nf
             Py_ssize_t base_idx
@@ -334,7 +334,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                                 break
                         break
 
-    cpdef fill_selection_vector(self):
+    cpdef fill_selection_vector(self) noexcept:
         cdef:
             Py_ssize_t i, j, k
             Py_ssize_t f_idx, s_idx
@@ -368,7 +368,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
-    cdef fill_source_selection_vector(self, sources, complex_t fill_value):
+    cdef fill_source_selection_vector(self, sources, complex_t fill_value) noexcept:
         cdef:
             Py_ssize_t i, j
             Py_ssize_t node_id
@@ -398,16 +398,16 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                         idx = self.sim.signal.field_fast(node_id, fs.index, 0)
                         self.source_s[idx] = fill_value
 
-    cpdef get_source_selection_vector(self):
+    cpdef get_source_selection_vector(self) noexcept:
         return self.source_s
 
-    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
+    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name) noexcept:
         # TODO: Should this be a copy?
         self.cov = v
 
 
 qndN_output = OutputFuncWrapper.make_from_ptr(c_qndN_output)
-cdef object c_qndN_output(DetectorWorkspace self):
+cdef object c_qndN_output(DetectorWorkspace self) noexcept:
     cdef:
         QNDNWorkspace ws = <QNDNWorkspace> self
         Py_ssize_t i, j, k
@@ -490,7 +490,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
         if self.nsr:
             self.pd_ws = PD1Workspace(owner, sim, sim.model.fsig.f, None)
 
-    cdef fill_carrier_qnoise_contributions(self):
+    cdef fill_carrier_qnoise_contributions(self) noexcept:
         cdef:
             Py_ssize_t i
             frequency_info_t f
@@ -526,7 +526,7 @@ cdef class QShot0Workspace(DetectorWorkspace):
 
 
 qshot0_output = OutputFuncWrapper.make_from_ptr(c_qshot0_output)
-cdef object c_qshot0_output(DetectorWorkspace self):
+cdef object c_qshot0_output(DetectorWorkspace self) noexcept:
     cdef:
         QShot0Workspace ws = <QShot0Workspace> self
         Py_ssize_t i, j
@@ -630,7 +630,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         # frequency, and each signal frequency can only have a maximum of 2**N contributing carrier
         # frequencies
         self.num_demod = num_carrier_demod + 1
-        self.Ndm = 2**self.num_demod
+        self.Ndm = int(2**self.num_demod)
         self.Nf = self.Ndm * self.sim.carrier.optical_frequencies.size
         self.demod_vac_contri = np.empty((self.Nf, self.Ndm), dtype=int)
         self.demod_vac_contri_phi = np.empty((self.Nf, self.Ndm), dtype=int)
@@ -657,7 +657,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
             else:
                 raise NotImplementedError(f"Not yet implemented to calculate NSR for {num_carrier_demod} RF carrier demodulations")
 
-    cdef fill_carrier_qnoise_contributions(self):
+    cdef fill_carrier_qnoise_contributions(self) noexcept:
         cdef:
             Py_ssize_t i, j, k
             frequency_info_t f
@@ -715,7 +715,7 @@ cdef class QShotNWorkspace(DetectorWorkspace):
 
 
 qshotN_output = OutputFuncWrapper.make_from_ptr(c_qshotN_output)
-cdef object c_qshotN_output(DetectorWorkspace self):
+cdef object c_qshotN_output(DetectorWorkspace self) noexcept:
     cdef:
         QShotNWorkspace ws = <QShotNWorkspace> self
         Py_ssize_t i, j, k
@@ -796,7 +796,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         self.ac_node_id = self.sim.signal.node_id(owner.node)
 
         self.Nf = len(owner.freqs)
-        self.Ndm = 2 ** self.Nf
+        self.Ndm = int(2 ** self.Nf)
         self.neq = self.sim.signal.M().num_equations
 
         self.demod_f = np.zeros((self.sim.carrier.optical_frequencies.size, self.Ndm))
@@ -806,7 +806,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
 
         self.set_output_fn(self.c_qnoised_output)
 
-    cpdef fill_selection_vector(self):
+    cpdef fill_selection_vector(self) noexcept:
         self.demod_f[:] = 0
         self.demod_f_sig[:] = 0
         self.demod_phi[:] = 0
@@ -819,11 +819,11 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         for i in range(self.neq):
             self.sim.signal.set_source_fast_3(i, self.s[i], self.owner.name)
 
-    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name):
+    cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name) noexcept:
         # TODO: Should this be a copy?
         self.v = v
 
-    cdef void fill_demod_f_table(QuantumNoiseDetectorWorkspace self):
+    cdef void fill_demod_f_table(QuantumNoiseDetectorWorkspace self) noexcept:
         cdef:
             frequency_info_t f
             Py_ssize_t i, j, k
@@ -847,7 +847,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                         f = self.sim.carrier.optical_frequencies.frequency_info[k]
                         self.demod_f[f.index][i] -= float(self.owner.freqs[j])
 
-    cdef fill_carrier_qnoise_contributions(QuantumNoiseDetectorWorkspace self):
+    cdef fill_carrier_qnoise_contributions(QuantumNoiseDetectorWorkspace self) noexcept:
         cdef:
             Py_ssize_t i, j, k
             Py_ssize_t car_idx
@@ -890,7 +890,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                         }
                         self.demod_vac_contri[self.demod_f[car_idx][j]] = elt
 
-    cdef fill_qnoised_selection_vector(QuantumNoiseDetectorWorkspace self):
+    cdef fill_qnoised_selection_vector(QuantumNoiseDetectorWorkspace self) noexcept:
         cdef:
             Py_ssize_t i, j, k
             Py_ssize_t s_idx
@@ -922,7 +922,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                                 * cexp(-1j * radians(self.demod_phi[k]))
                             )
 
-    cdef c_qnoised_output(self):
+    cdef c_qnoised_output(self) noexcept:
         """Computes the output of the quantum noise detector.
 
         Returns

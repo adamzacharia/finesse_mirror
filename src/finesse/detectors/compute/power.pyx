@@ -80,7 +80,7 @@ cdef inline void do_zcsrgecmv(
         csr_matrix *M, MatrixSystemSolver mtx,
         int node_id, int f1_index, int f2_index,
         int N, complex *result
-    ):
+    ) noexcept:
     """Wrapper for computing:
 
     .. math::
@@ -133,7 +133,7 @@ cdef inline void do_zcsrgecmv2(
         int f2_index,
         bint conjugate_result,
         complex *increment_ptr
-    ):
+    ) noexcept:
     """Wrapper for computing:
 
     .. math::
@@ -191,7 +191,7 @@ cdef inline void do_zcsrgevmv2(
         int f2_index,
         bint conjugate_result,
         complex *increment_ptr
-    ):
+    ) noexcept:
     """Wrapper for computing:
 
     .. math::
@@ -275,7 +275,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
 
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
-cdef c_pd0_DC_output(DetectorWorkspace dws):
+cdef c_pd0_DC_output(DetectorWorkspace dws) noexcept:
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node."""
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
@@ -289,7 +289,7 @@ cdef c_pd0_DC_output(DetectorWorkspace dws):
 
 
 pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
-cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
+cdef c_pd0_DC_output_segmented(DetectorWorkspace dws) noexcept:
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node
     with segmentation assumed in the photodiode. Where :math:`E` is the vector of
     complex fields, and :math:`K` is a modal scattering Knm matrix describing the
@@ -319,7 +319,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws):
 
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
-cdef c_pd0_DC_output_masked(DetectorWorkspace dws):
+cdef c_pd0_DC_output_masked(DetectorWorkspace dws) noexcept:
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node where
     a HOM mask has been applied to the PD."""
     cdef:
@@ -404,7 +404,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             self.update_parameter_values()
             self.update_beats()
 
-    cpdef update_beats(self):
+    cpdef update_beats(self) noexcept:
         """
         Requires full initialisation and `self.update_parameter_values` calling
         before using
@@ -474,7 +474,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
 
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
-cdef object c_pd1_AC_output(DetectorWorkspace dws):
+cdef object c_pd1_AC_output(DetectorWorkspace dws) noexcept:
     """Computes a single signal frequency demodulation of some power output.
     This single function will handle:
         - masks
@@ -545,7 +545,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws):
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
-cdef object c_pd1_DC_output(DetectorWorkspace dws):
+cdef object c_pd1_DC_output(DetectorWorkspace dws) noexcept:
     """Computes a single RF demodulation of a power output.
     This single function will handle:
         - masks
@@ -701,7 +701,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
 
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
-cdef object c_pd2_DC_output(DetectorWorkspace dws):
+cdef object c_pd2_DC_output(DetectorWorkspace dws) noexcept:
     """This expects a `PD2Workspace` input"""
     cdef:
         PD2Workspace ws = <PD2Workspace> dws
@@ -758,7 +758,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws):
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
-cdef object c_pd2_AC_output(DetectorWorkspace dws):
+cdef object c_pd2_AC_output(DetectorWorkspace dws) noexcept:
     """This expects a `PD2Workspace` input"""
     cdef:
         PD2Workspace ws = <PD2Workspace> dws
@@ -925,7 +925,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     return power
 
 
-# cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view):
+# cdef _create_mix_table(Py_ssize_t num_demod, double[:, ::1] fmix_view) noexcept:
 #     cdef:
 #         int num_mixes = 1
 
@@ -961,7 +961,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     Py_ssize_t mix_index,
 #     double[:, ::1] fmix_view,
 #     double[::1] freqs
-# ) nogil:
+# ) noexcept nogil:
 #     cdef:
 #         double f_ref = 0.0
 #         Py_ssize_t demod_index
@@ -980,7 +980,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     Py_ssize_t num_mixes,
 #     double[::1] phases,
 #     long long[::1] max_phase_indices
-# ) nogil:
+# ) noexcept nogil:
 #     cdef:
 #         Py_ssize_t demod_index, mix_index
 #         complex_t demod_amp = COMPLEX_0
@@ -1029,7 +1029,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     double epsilon0_c,
 #     bint mode_is_network,
 #     int transfer
-# ) nogil:
+# ) noexcept nogil:
 #     cdef:
 #         complex_t z = demod_amp
 
@@ -1053,7 +1053,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     PDWorkspace ws,
 #     int *transfer,
 #     double f_ref=NAN
-# ):
+# ) noexcept:
 #     cdef:
 #         complex_t amplitude = COMPLEX_0
 
@@ -1091,7 +1091,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     PDWorkspace ws,
 #     int *transfer,
 #     double f_ref=NAN
-# ):
+# ) noexcept:
 #     cdef:
 #         complex_t amplitude = COMPLEX_0
 
@@ -1146,7 +1146,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     int *transfer,
 #     double f_ref,
 #     bint mixed
-# ) nogil:
+# ) noexcept nogil:
 #     cdef:
 #         Py_ssize_t i, j
 
@@ -1210,7 +1210,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws):
 #     return amplitude
 
 
-# cdef bint in_index_array(long long[::] indices, Py_ssize_t idx) nogil:
+# cdef bint in_index_array(long long[::] indices, Py_ssize_t idx) noexcept nogil:
 #     cdef:
 #         Py_ssize_t i
 #         Py_ssize_t N = indices.shape[0]

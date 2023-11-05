@@ -48,12 +48,12 @@ cdef class tree_container:
     def trees(self):
         return self.trees[:]
 
-    cdef clear(self):
+    cdef clear(self) noexcept:
         self.trees.clear()
         self.node_coverage.clear()
         self.size = 0
 
-    cdef append(self, TraceTree tree):
+    cdef append(self, TraceTree tree) noexcept:
         if tree is None:
             return
 
@@ -61,7 +61,7 @@ cdef class tree_container:
         self.size += 1
         self.node_coverage.update(tree.get_all_nodes())
 
-    cdef remove(self, TraceTree tree):
+    cdef remove(self, TraceTree tree) noexcept:
         if tree is None:
             return
 
@@ -69,7 +69,7 @@ cdef class tree_container:
         self.size -= 1
         self.node_coverage.difference_update(tree.get_all_nodes())
 
-    cdef _update_after_sub_remove(self, TraceTree sub_tree):
+    cdef _update_after_sub_remove(self, TraceTree sub_tree) noexcept:
         """Method to be called after removing sub-trees from the forest (via
         remove_left, remove_right on forest trees). Ensures that node_coverage
         remains consistent with forest state."""
@@ -241,11 +241,11 @@ cdef class TraceForest:
                 f"model trace forest:\n{diff}"
             )
 
-    cpdef void clear(self):
+    cpdef void clear(self) noexcept:
         """Clears the trace forest, removing all trace trees."""
         self.forest.clear()
 
-    cdef void trim(self):
+    cdef void trim(self) noexcept:
         cdef:
             Py_ssize_t i, j
             TraceTree tree1, tree2
@@ -582,7 +582,7 @@ cdef class TraceForest:
 
             self.forest.append(ttr)
 
-    cpdef set find_untraversed_nodes(self):
+    cpdef set find_untraversed_nodes(self) noexcept:
         """Finds all the optical nodes in the model which are not
         covered by the trace forest."""
         cdef:
@@ -601,11 +601,11 @@ cdef class TraceForest:
 
     ### Searching and attributes ###
 
-    cpdef Py_ssize_t size(self):
+    cpdef Py_ssize_t size(self) noexcept:
         """The number of trees in the forest."""
         return self.forest.size
 
-    cpdef bint empty(self):
+    cpdef bint empty(self) noexcept:
         """Whether the forest is empty (no trees) or not."""
         return not self.forest.size
 
@@ -634,7 +634,7 @@ cdef class TraceForest:
     def __contains__(self, o):
         return self.contains(o)
 
-    cpdef bint contains(self, object o):
+    cpdef bint contains(self, object o) noexcept:
         """Whether the forest contains the specified object, determined recursively for
         each tree within the forest.
 
@@ -690,7 +690,7 @@ cdef class TraceForest:
 
         return trees
 
-    cpdef list trees_of_dependency(self, object dependency):
+    cpdef list trees_of_dependency(self, object dependency) noexcept:
         """Get a list of all the :class:`.TraceTree` instances with the
         associated trace `dependency` object.
 
@@ -706,28 +706,28 @@ cdef class TraceForest:
         """
         return self._get_trees_bpred(dep_match_pred, dependency)
 
-    cdef list get_internal_cavity_trees(self):
+    cdef list get_internal_cavity_trees(self) noexcept:
         return self._get_trees_upred(internal_cav_pred)
 
     @property
     def internal_cavity_trees(self):
         return self.get_internal_cavity_trees()
 
-    cdef list get_external_cavity_trees(self):
+    cdef list get_external_cavity_trees(self) noexcept:
         return self._get_trees_upred(external_cav_pred)
 
     @property
     def external_cavity_trees(self):
         return self.get_external_cavity_trees()
 
-    cdef list get_gauss_trees(self):
+    cdef list get_gauss_trees(self) noexcept:
         return self._get_trees_upred(gauss_pred)
 
     @property
     def gauss_trees(self):
         return self.get_gauss_trees()
 
-    cpdef TraceTree find_tree_from_node(self, object node):
+    cpdef TraceTree find_tree_from_node(self, object node) noexcept:
         """Given an optical node, this finds the :class:`.TraceTree` instance
         corresponding to this node (if one exists).
 
@@ -754,7 +754,7 @@ cdef class TraceForest:
 
         return None
 
-    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=True):
+    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=True) noexcept:
         """Finds the dependency object associated with the optical `node`.
 
         If no tree is found associated with this node, and `raise_not_found` is true,
@@ -787,12 +787,12 @@ cdef class TraceForest:
         else:
             return None
 
-    cdef object node_from_name(self, name):
+    cdef object node_from_name(self, name) noexcept:
         return self.model.network.nodes[name]["weakref"]()
 
     ### Changing geometric parameter forest algorithms ###
 
-    cpdef TraceForest make_changing_forest(self):
+    cpdef TraceForest make_changing_forest(self) noexcept:
         """Constructs a new TraceForest from this forest, consisting
         of only the trees which will have changing beam parameters.
 
@@ -851,7 +851,7 @@ cdef class TraceForest:
 
     ### Automatic mode mismatch coupling determination ###
 
-    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None):
+    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None) noexcept:
         """Retrieves the node couplings which are potentially mode mismatched. If
         `other` is not given then the couplings which are local to this forest only
         will be found, otherwise couplings between this forest and `other` will
@@ -953,7 +953,7 @@ cdef class TraceForest:
         return intersect_couplings + tuple(set(refls))
 
 
-    cpdef tuple find_intersection_couplings(self, TraceForest other=None):
+    cpdef tuple find_intersection_couplings(self, TraceForest other=None) noexcept:
         """Finds the node couplings at which trees with differing trace dependencies intersect.
 
         Parameters
@@ -1033,7 +1033,7 @@ cdef class TraceForest:
         self,
         bint ignore_internal_cavities=True,
         list skip_dependencies=None,
-    ):
+    ) noexcept:
         """Get the node couplings in the forest which correspond to self-reflections
         from mirror-like components.
 
@@ -1139,7 +1139,7 @@ cdef class TraceForest:
 
     ### Drawing ###
 
-    cpdef draw_by_dependency(self):
+    cpdef draw_by_dependency(self) noexcept:
         """Draws the forest as a string representation.
 
         All the trees in the forest are sorted by their dependency and
@@ -1180,7 +1180,7 @@ cdef class TraceForest:
 
         return all_trees_str
 
-    cpdef draw(self):
+    cpdef draw(self) noexcept:
         """Draws the forest, by trace priority, as a string representation.
 
         The order in which trees appear in this string represents the order in which
@@ -1223,7 +1223,7 @@ cdef class TraceForest:
 
     ### Propagating beams ###
 
-    cpdef dict trace_beam(self):
+    cpdef dict trace_beam(self) noexcept:
         """Performs a "model-time" beam trace on all trace trees.
 
         This method is called internally by :meth:`.Model.beam_trace`. One should
@@ -1259,14 +1259,14 @@ cdef class TraceForest:
 
 ### Useful low-level predicates for TraceTree filtering ###
 
-cdef bint dep_match_pred(TraceTree tree, object dependency):
+cdef bint dep_match_pred(TraceTree tree, object dependency) noexcept:
     return tree.dependency is dependency
 
-cdef bint internal_cav_pred(TraceTree tree):
+cdef bint internal_cav_pred(TraceTree tree) noexcept:
     return tree.is_source and tree.dep_type == DependencyType.CAVITY
 
-cdef bint external_cav_pred(TraceTree tree):
+cdef bint external_cav_pred(TraceTree tree) noexcept:
     return not tree.is_source and tree.dep_type == DependencyType.CAVITY
 
-cdef bint gauss_pred(TraceTree tree):
+cdef bint gauss_pred(TraceTree tree) noexcept:
     return tree.is_source and tree.dep_type == DependencyType.GAUSS

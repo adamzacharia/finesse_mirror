@@ -254,7 +254,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             free(self.sym_abcd_elements[k])
             self.sym_abcd_elements[k] = NULL
 
-    cpdef compile_abcd_cy_exprs(self):
+    cpdef compile_abcd_cy_exprs(self) noexcept:
         cdef:
             object beamsplitter = self.owner
             list abcd_handles = list(beamsplitter._abcd_matrices.values())
@@ -311,7 +311,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                                 ch_sym,
                             )
 
-    cpdef update_parameter_values(self):
+    cpdef update_parameter_values(self) noexcept:
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t k, i
@@ -334,7 +334,7 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         double t,
         double phi_0,
         double alpha
-    ):
+    ) noexcept:
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
@@ -380,7 +380,7 @@ cdef inline void beamsplitter_fill_optical_2_optical(
 
 
 beamsplitter_carrier_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_carrier_fill)
-cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
+cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `beamsplitter` component.
@@ -471,7 +471,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws):
 
 
 beamsplitter_signal_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_signal_fill)
-cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws):
+cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
         double r = sqrt(ws.cvalues.R)
@@ -527,7 +527,7 @@ cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
         DenseZVector *c_p3_i, DenseZVector *c_p4_i,
         DenseZVector *c_p1_o, DenseZVector *c_p2_o,
         DenseZVector *c_p3_o, DenseZVector *c_p4_o
-    ):
+    ) noexcept:
     assert(c_p1_i)
     assert(c_p2_i)
     assert(c_p3_i)
@@ -574,7 +574,7 @@ cdef void multiple_z_mechanical_freq_signal_calc (
         bs_optical_connections *car_conn,
         frequency_info_t *freq,
         double phi
-    ):
+    ) noexcept:
     """Computes the opto-mechanics for a mirror with multiple optical and mechanical frequencies.
     """
 
@@ -604,7 +604,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t z_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         complex_t _tuning, _ctuning
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
@@ -713,7 +713,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t yaw_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         complex_t tuning, ctuning
         double wx1i, wx2i, wx3i, wx4i
@@ -876,7 +876,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         double phi,
         Py_ssize_t pitch_freq_idx,
         Py_ssize_t carrier_index
-    ):
+    ) noexcept:
     cdef:
         complex_t tuning, ctuning
         double wy1i, wy2i, wy3i, wy4i
@@ -1027,7 +1027,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
 
 
 beamsplitter_fill_qnoise = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill_qnoise)
-cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws):
+cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the quantum noise input matrix elements corresponding to this `beamsplitter`.
     """

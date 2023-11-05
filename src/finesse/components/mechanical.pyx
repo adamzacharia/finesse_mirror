@@ -96,11 +96,11 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
         self.numerator_sizes[self.total_numerators] = len(num)
         self.total_numerators += 1
 
-    cpdef void set_s(self, complex_t s):
+    cpdef void set_s(self, complex_t s) noexcept:
         self.s = s
         self.curr_denom = eval_tf_term(s, &self.denom[0], len(self.denom))
 
-    cpdef complex_t H(self, int numerator_idx):
+    cpdef complex_t H(self, int numerator_idx) noexcept:
         if not (0 <= numerator_idx < self.total_numerators):
             raise Exception("Unexpected index")
 
@@ -115,7 +115,7 @@ cdef class MIMOTFWorkspace(ConnectorWorkspace):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf_term(complex_t s, const double* coeffs, int N):
+cdef inline complex_t eval_tf_term(complex_t s, const double* coeffs, int N) noexcept:
     cdef:
         int i
         complex res = 0
@@ -128,14 +128,14 @@ cdef inline complex_t eval_tf_term(complex_t s, const double* coeffs, int N):
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t den):
+cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t den) noexcept:
     return eval_tf_term(s, num, N)/den
 
 
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out):
+cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out) noexcept:
     cdef:
         int i
         complex_t oden = 0
@@ -155,7 +155,7 @@ mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef c_mimo_fill(ConnectorWorkspace cws):
+cdef c_mimo_fill(ConnectorWorkspace cws) noexcept:
     cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
     cdef complex_t s = 0
     cdef tuple key

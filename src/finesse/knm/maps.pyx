@@ -829,7 +829,7 @@ def scattering_coefficients_to_KnmMatrix(modes, K):
 @cython.initializedcheck(False)
 cdef void c_scattering_coefficients_to_KnmMatrix(
         int[:,::1] modes, Py_ssize_t Nm, complex_t *K, DenseZMatrix *out
-    ) nogil:
+    ) noexcept nogil:
     """
     Converts a 4-D scattering coefficient array into a 2D KnmMatrix object to be
     used in simulations.
@@ -866,7 +866,7 @@ cdef void c_scattering_coefficients_to_KnmMatrix(
             out.ptr[o * out.size2 + i] = K[m + n + a + b]
 
 
-cdef update_map_data_in_workspace(knm_map_workspace *ws):
+cdef update_map_data_in_workspace(knm_map_workspace *ws) noexcept:
     """For a given map workspace this method will recalculate the
     array used for integrations. This will call any map callable
     methods set.
@@ -892,7 +892,7 @@ cdef set_knm_map_workspace(
     Map _map,
     double k,
     double phase_factor
-):
+) noexcept:
     """
     Set the knm map workspace to link to the Map object.
     Must call free_knm_map_workspace once finished to
@@ -942,7 +942,7 @@ cdef init_knm_map_workspace(
         NodeBeamParam *q_from,
         NodeBeamParam *q_to,
         bint flip_odd_x_output_modes
-    ):
+    ) noexcept:
     """Allocates memory for map calculations. Must call
     free_knm_map_workspace once finished to release memory.
 
@@ -1028,7 +1028,7 @@ cdef init_knm_map_workspace(
     # the map array and load it into the workspace
     update_map_data_in_workspace(ws)
 
-cdef free_knm_map_workspace(knm_map_workspace *ws):
+cdef free_knm_map_workspace(knm_map_workspace *ws) noexcept:
     Py_XDECREF(ws.map_obj)
     Py_XDECREF(ws.z_obj)
     if ws.Un:

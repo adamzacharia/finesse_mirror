@@ -6,7 +6,7 @@ from finesse.cymath.math cimport nmin
 IF FINESSE3_DISABLE_OPENMP == 0:
     cimport openmp
 
-cpdef int determine_nthreads_even(int pts, int divisor) nogil:
+cpdef int determine_nthreads_even(int pts, int divisor) noexcept nogil:
     """Determine the number of threads to use for a routine
     with an outer loop of size `pts`.
 

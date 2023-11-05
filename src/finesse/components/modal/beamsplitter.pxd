@@ -296,9 +296,9 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         frequency_info_t *pitch_mech_freqs
         Py_ssize_t pitch_mech_freqs_size
 
-    cpdef compile_abcd_cy_exprs(self)
-    cpdef update_parameter_values(self)
+    cpdef compile_abcd_cy_exprs(self) noexcept
+    cpdef update_parameter_values(self) noexcept
 
 
-cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws)
-cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws)
+cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) noexcept
+cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) noexcept

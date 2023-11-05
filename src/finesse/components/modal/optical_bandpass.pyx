@@ -55,7 +55,7 @@ cdef void fill_optical_matrix(
         OpticalBandpassWorkspace ws,
         MatrixSystemSolver matrix,
         optical_bandpass_connections *connections
-    ):
+    ) noexcept:
     cdef double B = 2*np.pi*ws.cvalues.bandwidth
     cdef complex_t H
     cdef frequency_info_t *frequencies = matrix.optical_frequencies.frequency_info
@@ -76,7 +76,7 @@ cdef void fill_optical_matrix(
 
 
 optical_bandpass_carrier_fill = FillFuncWrapper.make_from_ptr(c_fill_carrier)
-cdef object c_fill_carrier(ConnectorWorkspace ws):
+cdef object c_fill_carrier(ConnectorWorkspace ws) noexcept:
     fill_optical_matrix(
         ws,
         ws.sim.carrier,
@@ -84,7 +84,7 @@ cdef object c_fill_carrier(ConnectorWorkspace ws):
     )
 
 optical_bandpass_signal_fill = FillFuncWrapper.make_from_ptr(c_fill_signal)
-cdef object c_fill_signal(ConnectorWorkspace ws):
+cdef object c_fill_signal(ConnectorWorkspace ws) noexcept:
     fill_optical_matrix(
         ws,
         ws.sim.signal,

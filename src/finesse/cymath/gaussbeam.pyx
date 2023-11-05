@@ -16,7 +16,7 @@ cpdef complex_t transform_q(
     complex_t q1,
     double nr1,
     double nr2
-) nogil:
+) noexcept nogil:
     cdef:
         complex_t q1_factor = q1 / nr1
 
@@ -27,7 +27,7 @@ cdef complex_t c_transform_q(
     complex_t q1,
     double nr1,
     double nr2
-) nogil:
+) noexcept nogil:
     """Assumes M is a C-contiguous array of size 2x2"""
     cdef:
         complex_t q1_factor = q1 / nr1
@@ -39,7 +39,7 @@ cpdef complex_t inv_transform_q(
     complex_t q2,
     double nr1,
     double nr2
-) nogil:
+) noexcept nogil:
     cdef:
         complex_t q2_factor = q2 / nr2
 
@@ -51,7 +51,7 @@ cdef void c_abcd_multiply(
     const double* m2,
     double* out,
     bint m2_refl_transform=False
-) nogil:
+) noexcept nogil:
     cdef:
         double A1 = m1[0]
         double B1 = m1[1]
@@ -79,7 +79,7 @@ cdef void abcd_multiply(
     const double[:, ::1] m2,
     double[:, ::1] out,
     bint m2_refl_transform=False
-) nogil:
+) noexcept nogil:
     cdef:
         double A1 = m1[0][0]
         double B1 = m1[0][1]
@@ -107,7 +107,7 @@ cpdef void sym_abcd_multiply(
     object[:, ::1] m2,
     object[:, ::1] out,
     bint m2_refl_transform=False
-):
+) noexcept:
     cdef:
         object A1 = m1[0][0]
         object B1 = m1[0][1]
@@ -131,7 +131,7 @@ cpdef void sym_abcd_multiply(
     out[1][1] = C1 * B2 + D1 * D2
 
 
-cpdef bint is_abcd_changing(object[:, ::1] M):
+cpdef bint is_abcd_changing(object[:, ::1] M) noexcept:
     cdef:
         Py_ssize_t i, j
         bint is_changing

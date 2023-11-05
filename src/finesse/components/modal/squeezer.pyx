@@ -69,7 +69,7 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
 
 
 squeezer_fill_qnoise = FillFuncWrapper.make_from_ptr(c_squeezer_fill_qnoise)
-cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
+cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws) noexcept:
     r"""
     Fills the quantum noise right hand side (RHS) vector corresponding
     to the squeezed-light source `squeezer`.
@@ -124,7 +124,7 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws):
 
 
 squeezer_fill_rhs = FillFuncWrapper.make_from_ptr(c_squeezer_fill_rhs)
-cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws):
+cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws) noexcept:
     cdef:
         SqueezerWorkspace ws = <SqueezerWorkspace>cws
 
@@ -140,7 +140,7 @@ cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws):
 
 
 squeezer_fill_signal = FillFuncWrapper.make_from_ptr(c_squeezer_fill_signal)
-cdef object c_squeezer_fill_signal(ConnectorWorkspace cws):
+cdef object c_squeezer_fill_signal(ConnectorWorkspace cws) noexcept:
     cdef:
         Py_ssize_t i
         SqueezerWorkspace ws = <SqueezerWorkspace>cws

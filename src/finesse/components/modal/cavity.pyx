@@ -100,7 +100,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         cy_expr_free(self.sym_tau)
         cy_expr_free(self.sym_pole)
 
-    cdef void __update_geometric(self):
+    cdef void __update_geometric(self) noexcept:
         cdef:
             bint qx_ok, qy_ok
 
@@ -133,7 +133,7 @@ cdef class CavityWorkspace(ElementWorkspace):
             self.Df_y = 0.0
             self.Sy = 0.0
 
-    cdef void update(self):
+    cdef void update(self) noexcept:
         # Update all the changing symbolic parameters
         if self.sym_length != NULL:
             self.length = cy_expr_eval(self.sym_length)
@@ -155,7 +155,7 @@ cdef class CavityWorkspace(ElementWorkspace):
             self.tree.compute_rt_abcd(self.abcd_x, self.abcd_y)
             self.__update_geometric()
 
-    cdef bint update_eigenmode(self, cavity_plane plane):
+    cdef bint update_eigenmode(self, cavity_plane plane) noexcept:
         cdef:
             double[:, ::1] abcd = self.abcd_x if plane == cavity_plane.X else self.abcd_y
             double D_minus_A = abcd[1][1] - abcd[0][0]
@@ -191,7 +191,7 @@ cdef class CavityWorkspace(ElementWorkspace):
 
         return True
 
-    cdef void update_stability(self, cavity_plane plane):
+    cdef void update_stability(self, cavity_plane plane) noexcept:
         cdef:
             double[:, ::1] abcd = self.abcd_x if plane == cavity_plane.X else self.abcd_y
             double A = abcd[0][0]
@@ -204,7 +204,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.gy = g
 
-    cdef void update_rt_gouy(self, cavity_plane plane):
+    cdef void update_rt_gouy(self, cavity_plane plane) noexcept:
         cdef:
             double[:, ::1] abcd = self.abcd_x if plane == cavity_plane.X else self.abcd_y
             double g = self.gx if plane == cavity_plane.X else self.gy
@@ -217,7 +217,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.rt_gouy_y = gouy
 
-    cdef void update_Df(self, cavity_plane plane):
+    cdef void update_Df(self, cavity_plane plane) noexcept:
         cdef:
             double gouy = self.rt_gouy_x if plane == cavity_plane.X else self.rt_gouy_y
 
@@ -231,7 +231,7 @@ cdef class CavityWorkspace(ElementWorkspace):
         else:
             self.Df_y = df
 
-    cdef void update_S(self, cavity_plane plane):
+    cdef void update_S(self, cavity_plane plane) noexcept:
         cdef:
             double gouy = self.rt_gouy_x if plane == cavity_plane.X else self.rt_gouy_y
 

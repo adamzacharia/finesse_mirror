@@ -22,12 +22,12 @@ cdef struct f_args:
     int n
 
 # find solutions of f eq 3.11
-cdef double f(double x, void *args):
+cdef double f(double x, void *args) noexcept:
     cdef f_args *fargs = <f_args*>args
     return x * jv(fargs.n + 1, x) - fargs.chi * jv(fargs.n, x)
 
 
-cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy):
+cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) noexcept:
     """Compute the roots of the equation
 
     .. math::

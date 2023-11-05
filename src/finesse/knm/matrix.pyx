@@ -270,7 +270,7 @@ cdef class KnmMatrix:
 
         return self.data_view[j][i]
 
-    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) nogil:
+    cdef complex_t coupling(self, int n1, int m1, int n2, int m2) noexcept nogil:
         cdef:
             Py_ssize_t i = field_index(n1, m1, self.modes_view)
             Py_ssize_t j = field_index(n2, m2, self.modes_view)
@@ -387,7 +387,7 @@ cdef class KnmMatrix:
         return fig
 
 
-cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
+cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes) noexcept:
     """ This method returns an unscaled KnmMatrix object that represents
     a distortion from the integral:
 
@@ -418,7 +418,7 @@ cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes):
     return k_yaw
 
 
-cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes) noexcept:
     """ This method returns an unscaled KnmMatrix object that represents
     a distortion from the integral:
 
@@ -449,7 +449,7 @@ cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes):
     return k_pitch
 
 
-cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) nogil:
+cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) noexcept nogil:
     """Compute per mode losses due to scattering.
 
     Each entry in out is then 1 - \sum_{n'm'} |k_{n'm'nm}|^2 for the mode nm.
@@ -469,7 +469,7 @@ cdef void knm_loss(const complex_t* knm_mat, double* out, Py_ssize_t N) nogil:
 cdef void c_zero_tem00_phase(
     const complex_t[:, ::1] knm_mat,
     complex_t[:, ::1] out
-) nogil:
+) noexcept nogil:
     """Rotates all coupling coefficients in the matrix `knm_mat`
     by the phase of the zeroth (00 -> 00) coupling coefficient.
 
@@ -495,7 +495,7 @@ cdef void c_zero_tem00_phase(
 cdef void c_flip_odd_horizontal(
     DenseZMatrix *mat,
     const int[:, ::1] homs
-) nogil:
+) noexcept nogil:
     """Flips the sign of all odd couplings in the sagittal plane."""
     cdef:
         Py_ssize_t i, j
@@ -542,7 +542,7 @@ cdef void c_reverse_gouy_phases(
     const complex_t[:, ::1] knm_mat,
     const int[:, ::1] homs,
     complex_t[:, ::1] out
-) nogil:
+) noexcept nogil:
     """
     Adjust the phase of all coupling coefficients in the matrix `knm_mat` with
     respect to the Gouy phases.
@@ -583,7 +583,7 @@ cdef complex_t rev_gouy(
     double y_gouy2,
     complex_t k,
     int n1, int m1, int n2, int m2,
-) nogil:
+) noexcept nogil:
     cdef:
         double phase1, phase2
 

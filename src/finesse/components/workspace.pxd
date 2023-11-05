@@ -22,12 +22,12 @@ cpdef enum ConnectionSetting:
 cdef class FillFuncWrapper:
     cdef fptr_c_fill func
     @staticmethod
-    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f)
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f) noexcept
 
 cdef class GouyFuncWrapper:
     cdef fptr_c_gouy func
     @staticmethod
-    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f)
+    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f) noexcept
 
 cdef struct node_noise_info:
     Py_ssize_t idx
@@ -80,5 +80,5 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         GouyFuncWrapper fn_gouy_c  # C set Gouy phase function
         object fn_gouy_py  # Python set gouy function
 
-    cdef setup_quantum_noise(self)
-    cpdef compile_abcd_cy_exprs(self)
+    cdef setup_quantum_noise(self) noexcept
+    cpdef compile_abcd_cy_exprs(self) noexcept

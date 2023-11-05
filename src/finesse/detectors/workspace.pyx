@@ -99,7 +99,7 @@ cdef class OutputFuncWrapper:
     --------
     Create a C function then wrap it using this class:
 
-    >>> cdef void c_output(DetectorWorkspace ptr_ws):
+    >>> cdef void c_output(DetectorWorkspace ptr_ws) noexcept:
     >>>    cdef PDWorkspace ws = <PDWorkspace>ptr_ws
     >>>    ...
     >>>
@@ -112,7 +112,7 @@ cdef class OutputFuncWrapper:
         return self.func(ws)
 
     @staticmethod
-    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f):
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f) noexcept:
         cdef OutputFuncWrapper out = OutputFuncWrapper()
         out.func = f
         return out
@@ -193,7 +193,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         self.block_size = oinfo.dtype_size
         self.ignore_sim_mask = False
 
-    cpdef get_output(self):
+    cpdef get_output(self) noexcept:
         self.update_parameter_values()
         if self.fn_c is not None:
             return self.fn_c.func(self)
@@ -320,7 +320,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
 
         return 0
 
-    cdef bint hom_in_modes(self, Py_ssize_t hom_idx):
+    cdef bint hom_in_modes(self, Py_ssize_t hom_idx) noexcept:
         """Check whether a HOM index is in the non-masked modes of the detector."""
         if not self.has_mask:
             return True
