@@ -84,7 +84,7 @@ def laser_mirror_readout_feedback():
 def test_link_components(laser_mirror_readout_feedback):
     model = laser_mirror_readout_feedback
     path = model.path("l1.p1", "PD.p1")
-    assert path.nodes_only == [
+    assert path.nodes == [
         model.l1.p1.o,
         model.m1.p1.i,
         model.m1.p2.o,

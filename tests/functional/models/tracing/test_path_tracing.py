@@ -219,8 +219,8 @@ def test_issue_388():
 
     path = model.path("l1.p1", "s1.p2")
 
-    assert path.nodes_only[0] is model.l1.p1.o
-    assert path.nodes_only[1] is model.s1.p2.o  # Issue 388
+    assert path.nodes[0] is model.l1.p1.o
+    assert path.nodes[1] is model.s1.p2.o  # Issue 388
 
     model = finesse.Model()
     model.parse(
@@ -234,5 +234,5 @@ def test_issue_388():
 
     path = model.path("s1.p2", "l1.p1")
 
-    assert path.nodes_only[0] is model.s1.p2.i
-    assert path.nodes_only[1] is model.l1.p1.i
+    assert path.nodes[0] is model.s1.p2.i
+    assert path.nodes[1] is model.l1.p1.i

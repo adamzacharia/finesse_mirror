@@ -78,7 +78,7 @@ def compute_abcd(
     """
     path = _make_path(from_node, to_node, via_node, path)
     # Make a tree from the forward path...
-    t_initial = TraceTree.from_path(path.nodes_only)
+    t_initial = TraceTree.from_path(path.nodes)
     if t_initial is None:
         raise ValueError("Cannot compute ABCD matrix from a node to itself!")
     # ... then get the last branch as full ABCD is
@@ -93,8 +93,8 @@ def compute_abcd(
     else:
         M = cytools.compute_numeric_abcd(t, direction)
 
-    fn = path.nodes_only[0]
-    tn = path.nodes_only[-1]
+    fn = path.nodes[0]
+    tn = path.nodes[-1]
     comp1 = fn.component
     comp2 = tn.component
     # Workaround for ABCD at single connector, reverting minus sign applied
@@ -167,7 +167,7 @@ def acc_gouy(
         Flag determining whether to convert return value from radians to degrees.
     """
     path = _make_path(from_node, to_node, via_node, path)
-    t = TraceTree.from_path(path.nodes_only)
+    t = TraceTree.from_path(path.nodes)
     if t is None:
         raise ValueError(
             "Cannot calculate accumulated Gouy phase from a node to itself!"
@@ -268,7 +268,7 @@ def propagate_beam(
         A solution object for the propagation.
     """
     path = _make_path(from_node, to_node, via_node, path)
-    t = TraceTree.from_path(path.nodes_only)
+    t = TraceTree.from_path(path.nodes)
     if t is None:
         raise ValueError("Cannot propagate beam from a node to itself!")
 
@@ -299,8 +299,8 @@ def propagate_beam(
         node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
 
     if solution_name is None:
-        fn = path.nodes_only[0]
-        tn = path.nodes_only[-1]
+        fn = path.nodes[0]
+        tn = path.nodes[-1]
 
         solution_name = f"Propagation_{fn.full_name}_{tn.full_name}_{direction}"
         if symbolic:
@@ -369,8 +369,8 @@ def propagate_beam_astig(
     )
 
     if solution_name is None:
-        fn = path.nodes_only[0]
-        tn = path.nodes_only[-1]
+        fn = path.nodes[0]
+        tn = path.nodes[-1]
 
         solution_name = f"AstigProp_{fn.full_name}_{tn.full_name}"
         if symbolic:

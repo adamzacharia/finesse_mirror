@@ -1002,7 +1002,7 @@ class Cavity(TraceDependency):
             comps = list(
                 filter(
                     lambda x: isinstance(x, components.Surface),
-                    self.path.components_only,
+                    self.path.components,
                 )
             )
             M1, M2 = comps[0], comps[-1]
@@ -1041,7 +1041,7 @@ class Cavity(TraceDependency):
             above), False otherwise.
         """
         geometric_params = ["Rcx", "Rcy", "L", "f", "nr", "alpha"]
-        for comp in self.path.components_only:
+        for comp in self.path.components:
             for param in comp.parameters:
                 if param.is_changing:
                     if geometric and param.name not in geometric_params:
@@ -1086,7 +1086,7 @@ class Cavity(TraceDependency):
         )
 
         node_from_name = lambda n: self._model.network.nodes[n]["weakref"]()
-        cav_nodes = self.path.nodes_only
+        cav_nodes = self.path.nodes
         exit_nodes = {}
         for source_name, target_names in source_succ.items():
             source = node_from_name(source_name)
@@ -1150,7 +1150,7 @@ class Cavity(TraceDependency):
         axs : axes
             The axis handles.
         """
-        nodes = self.path.nodes_only
+        nodes = self.path.nodes
         # From node is always first node of cavity path
         fn = nodes[0]
         traversed_ports = set()

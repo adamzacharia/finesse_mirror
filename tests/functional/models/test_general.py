@@ -9,13 +9,17 @@ def model() -> finesse.Model:
     return finesse.Model()
 
 
-# Note: this tests a deprecated method. Remove eventually!
 def test_phase_level_change(model):
     # Issue 506
-    model.phase_level = 1
-    assert model.phase_level == 1
-    model.phase_level = 2
-    assert model.phase_level == 2
+    model.phase_config(zero_k00=True, zero_tem00_gouy=False)
+    assert model._settings.phase_config.zero_k00 is True
+    assert model._settings.phase_config.zero_tem00_gouy is False
+    model.phase_config(zero_k00=False, zero_tem00_gouy=True)
+    assert model._settings.phase_config.zero_k00 is False
+    assert model._settings.phase_config.zero_tem00_gouy is True
+    model.phase_config(zero_k00=True, zero_tem00_gouy=True)
+    assert model._settings.phase_config.zero_k00 is True
+    assert model._settings.phase_config.zero_tem00_gouy is True
 
 
 def test_get_string(model):

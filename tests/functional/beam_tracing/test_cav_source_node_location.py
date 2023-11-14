@@ -79,14 +79,14 @@ def test_arm_cavity_source_nodes(recycle_plus_arm: Model):
 
     # Arm cavity with source node of ITMX.p2.o
     IFO.parse("cav cavXARM ITMX.p2")
-    nodes1 = set(IFO.cavXARM.path.nodes_only)
+    nodes1 = set(IFO.cavXARM.path.nodes)
     trace1 = IFO.cavXARM.trace_beam()
 
     IFO.remove("cavXARM")
 
     # Arm cavity with source node of ITMX.p2.o
     IFO.parse("cav cavXARM ETMX.p1")
-    nodes2 = set(IFO.cavXARM.path.nodes_only)
+    nodes2 = set(IFO.cavXARM.path.nodes)
     trace2 = IFO.cavXARM.trace_beam()
 
     assert nodes1 == nodes2
@@ -103,14 +103,14 @@ def test_recycle_cavity_source_nodes(recycle_plus_arm: Model):
 
     # PRC with source node of PRM.p2
     IFO.parse("cav cavPRC PRM.p2 ITMX.p1.i")
-    nodes1 = set(IFO.cavPRC.path.nodes_only)
+    nodes1 = set(IFO.cavPRC.path.nodes)
     trace1 = IFO.cavPRC.trace_beam()
 
     IFO.remove("cavPRC")
 
     # PRC with source node of ITMX.p1
     IFO.parse("cav cavPRC ITMX.p1 PRM.p2.i")
-    nodes2 = set(IFO.cavPRC.path.nodes_only)
+    nodes2 = set(IFO.cavPRC.path.nodes)
     trace2 = IFO.cavPRC.trace_beam()
 
     assert nodes1 == nodes2

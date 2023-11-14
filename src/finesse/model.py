@@ -984,7 +984,10 @@ class Model(Freezable):
         :setter: Sets the phase level - turns on/off specific flags
                  for the scaling of coupling coefficient and Gouy phases.
         """
-        warn("Use `Model.phase_config`.", DeprecationWarning)
+        warn(
+            "`Model.phase_level = n` deprecrated, use `Model.phase_config` instead",
+            DeprecationWarning,
+        )
 
         lvl = 0
         if self._settings.phase_config.zero_k00:
