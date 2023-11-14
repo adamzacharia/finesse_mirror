@@ -136,7 +136,7 @@ def test_fp_cavity_with_laser_gauss_forest__implicit_order(model, fp_cavity_scri
         model.gL0,
         symmetric=True,
         is_source=True,
-        exclude=model.FP.path.nodes_only,
+        exclude=model.FP.path.nodes,
     )
 
     forest = [internal_cav_tree, external_tree_out, gauss_tree]
@@ -175,7 +175,7 @@ def test_fp_cavity_with_laser_gauss_forest__explicit_order(model, fp_cavity_scri
         model.gL0,
         symmetric=True,
         is_source=True,
-        exclude=model.FP.path.nodes_only,
+        exclude=model.FP.path.nodes,
     )
 
     forest = [internal_cav_tree, gauss_tree, external_tree_out]
@@ -237,7 +237,7 @@ def test_fp_cavity_with_gauss_at_back(model, fp_cavity_script):
         model.gL0,
         symmetric=True,
         is_source=True,
-        exclude=model.FP.path.nodes_only,
+        exclude=model.FP.path.nodes,
     )
 
     forest = [internal_cav_tree, external_tree_back, gauss_tree]
@@ -590,7 +590,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__implicit_order(
         pre_node=model.ITMY.p2.i,
         exclude=[model.BS.p1.o, model.BS.p4.o],
     )
-    gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
+    gtree_exclude = model.FPX.path.nodes + model.FPY.path.nodes
     gtree_exclude += [model.BS.p2.o, model.ITMY.p1.i, model.BS.p3.o, model.ITMX.p1.i]
     gauss_tree = TraceTree.from_node(
         model.L0.p1.o,
@@ -651,7 +651,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order1(
         pre_node=model.ETMY.p1.i,
     )
 
-    gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
+    gtree_exclude = model.FPX.path.nodes + model.FPY.path.nodes
     gauss_tree = TraceTree.from_node(
         model.L0.p1.o,
         model.gL0,
@@ -725,7 +725,7 @@ def test_mfp_forest_xy_arm_cavities_gauss_laser__explicit_order2(
         pre_node=model.ETMY.p1.i,
     )
 
-    gtree_exclude = model.FPX.path.nodes_only + model.FPY.path.nodes_only
+    gtree_exclude = model.FPX.path.nodes + model.FPY.path.nodes
     gtree_exclude += [
         model.BS.p3.o,
     ]

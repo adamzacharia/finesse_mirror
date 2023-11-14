@@ -272,7 +272,7 @@ def test_all_node_qs__diff_cav(aligo_prx_model: Model, start, end, direction):
     # enable this for the beam trace
     cav = None
     for cav in ifo.cavities:
-        if start_node in cav.path.nodes_only:
+        if start_node in cav.path.nodes:
             cav = cav
             break
 

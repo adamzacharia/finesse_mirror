@@ -135,7 +135,7 @@ class PseudoLockCavity(Action):
         cav = (
             model.elements[self.cavity] if isinstance(self.cavity, str) else self.cavity
         )
-        memo["keep_nodes"].extend((_.full_name for _ in cav.path.nodes_only))
+        memo["keep_nodes"].extend((_.full_name for _ in cav.path.nodes))
         if not any(np.all(model.homs == self.mode, axis=1)):
             raise FinesseException(
                 f"HG mode {self.mode} was not found in the simulation"
@@ -348,7 +348,7 @@ class PseudoLockDRFPMI(Action):
             state.action_workspaces[key] = ws = {}
             # loop through each operator we need to get
             for name, (start, end, via) in self.operators.items():
-                nodes = model.path(start, end, via_node=via).nodes_only
+                nodes = model.path(start, end, via_node=via).nodes
                 connections = tuple(
                     (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
                 )

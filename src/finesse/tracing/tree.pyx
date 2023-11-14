@@ -130,7 +130,7 @@ cdef class TraceTree:
             The tree representing the internal cavity path.
         """
         cdef:
-            list path = cavity.path.nodes_only
+            list path = cavity.path.nodes
             Py_ssize_t num_nodes = len(path)
             TraceTree parent = None
             TraceTree root
@@ -182,7 +182,7 @@ cdef class TraceTree:
         path : list
             A list of optical nodes representing the node path. This
             can be obtained from a :class:`.OpticalPath` instance
-            by invoking :attr:`.OpticalPath.nodes_only`.
+            by invoking :attr:`.OpticalPath.nodes`.
 
         Returns
         -------

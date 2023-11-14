@@ -154,7 +154,7 @@ class Eigenmodes(Action):
             self.cavity if isinstance(self.cavity, str) else self.cavity.name
         ]
         # Get the connections (node) forming this cavity
-        nodes = cav.path.nodes_only
+        nodes = cav.path.nodes
         # need to complete the loop by adding the first element
         # to the end again
         nodes.append(nodes[0])
@@ -281,9 +281,7 @@ class Operator(Action):
                 raise RuntimeError(
                     f"Could not find an optical carrier frequency with a value of {self.frequency}Hz"
                 )
-            nodes = model.path(
-                self.start_node, self.end_node, via_node=self.via
-            ).nodes_only
+            nodes = model.path(self.start_node, self.end_node, via_node=self.via).nodes
             connections = tuple(
                 (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
             )

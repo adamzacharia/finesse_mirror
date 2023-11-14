@@ -32,7 +32,7 @@ def test_flag_changing_q_nodes_m3_change(coupled_cavity_input_telescope):
     model.m3.Rcx.is_tunable = True
     found = model.trace_forest.get_nodes_with_changing_q()
     # cav2 and end mirror should be found as changing
-    correct_nodes = set(model.cav2.path.nodes_only + list(model.m3.p2.nodes))
+    correct_nodes = set(model.cav2.path.nodes + list(model.m3.p2.nodes))
     assert found == correct_nodes
 
 
@@ -62,7 +62,7 @@ def test_flag_changing_q_nodes_m1_change(coupled_cavity_input_telescope):
         + list(model.bs2.p3.nodes)
         + list(model.bs1.optical_nodes)
         + list(model.l1.optical_nodes)
-        + model.cav2.path.nodes_only
+        + model.cav2.path.nodes
         + list(model.m3.optical_nodes)
     )
     assert found == correct_nodes

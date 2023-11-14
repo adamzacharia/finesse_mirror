@@ -175,6 +175,7 @@ def test_output_shape(F_Hz):
     model.add(Cavity("cavARM", model.ETM.p1.o))
     model.add(ReadoutDC("REFL", model.ETM.p1.o, output_detectors=True))
     model.modes(maxtem=2)
+    model.fsig.f = 1
 
     def run_fresp_actions(F_Hz):
         fsig = model.fsig.f.ref
