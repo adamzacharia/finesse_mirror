@@ -255,10 +255,31 @@ def osx_openmp_check(open_mp_args, lib):
     )
 
 
+def scipy_cython_check():
+    from packaging import version
+    import scipy
+    import cython
+
+    min_scipy_version = "1.11.2"
+
+    if (
+        version.parse(scipy.__version__) < version.parse(min_scipy_version)
+        and version.parse(cython.__version__).major >= 3
+    ):
+        raise Exception(
+            f"Installed cython>=3 requires SciPy version>={min_scipy_version}, but {scipy.__version__} is installed"
+        )
+
+
 def ext_modules():
     conda_include, conda_lib = get_conda_paths()
     cmatrix_args = {"libraries": "klu"}
     compile_time_env = {"FINESSE3_DISABLE_OPENMP": 0}
+
+    # Check that we don't use the unsupported combination of cython3 with
+    # SciPy<1.11.2. Note that we don't yet want to drop support for SciPy<1.11.2
+    # because of the IGWN Conda environments.
+    scipy_cython_check()
 
     # Argument pattern for extensions requiring OpenMP are annoying
     # various openmp implementations exist. Generally ok on Linux and windows
