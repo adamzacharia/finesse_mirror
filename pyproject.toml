@@ -6,7 +6,8 @@
 #   - Cython requirement should match that in setup.cfg extra_requires.
 # Annoyingly, can't use a multi-line TOML list here because of old pinned Coverage
 # version due to Cython incompatiblity not containing a TOML v1.0.0 parser...
-requires = ["setuptools >= 45", "setuptools_scm >= 8.0.3", "wheel", "numpy >= 1.20, < 2.0", "cython >= 3.0", "scipy >= 1.11.2", "tqdm >= 4.40"]
+# NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+requires = ["setuptools >= 45", "setuptools_scm >= 8.0.3", "wheel", "numpy >= 1.20, < 2.0", "cython >= 0.29.36", "scipy >= 1.4", "tqdm >= 4.40"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]
