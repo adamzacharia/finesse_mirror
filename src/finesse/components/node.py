@@ -596,6 +596,28 @@ class OpticalNode(Node):
 
         return new
 
+    @staticmethod
+    def get_opposite_direction(node):
+        """Returns the opposite direction of a node from either a Node object or a full
+        string name qualifier for a node, `component.port.direction` `l1.p1.o`.
+
+        Parameters
+        ----------
+        node : [str | :class:`.Node`]
+            Node to invert
+        """
+        if isinstance(node, str):
+            if node.endswith(".o"):
+                return node.removesuffix(".o") + ".i"
+            elif node.endswith(".i"):
+                return node.removesuffix(".i") + ".o"
+            else:
+                raise ValueError(
+                    f"`{node}` string name was not in the form `component.port.i` or `component.port.o`"
+                )
+        else:
+            return node.opposite
+
     @property
     def opposite(self):
         """The opposite direction node.

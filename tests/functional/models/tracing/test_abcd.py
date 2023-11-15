@@ -3,7 +3,7 @@
 import pytest
 import numpy as np
 from finesse.components import Beamsplitter, Lens, Mirror, Nothing
-from finesse.exceptions import TotalReflectionError
+from finesse.exceptions import TotalReflectionError, NoCouplingError
 
 
 def abcd_space(L, nr):
@@ -110,7 +110,7 @@ def test_space_abcd_reflect(model):
     model.add([Nothing("NULL1"), Nothing("NULL2")])
     model.connect(model.NULL1.p2, model.NULL2.p1, name="S", L=1.0, nr=1.0)
 
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         model.elements["S"].ABCD(model.NULL1.p2.o, model.NULL1.p2.i)
 
 
@@ -138,7 +138,7 @@ def test_lens_abcd_transmit():
 def test_lens_abcd_reflect():
     """Test lens ABCD matrix on reflection."""
     lens = Lens("lens", 1.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         lens.ABCD(lens.p1.i, lens.p1.o)
 
 
@@ -292,13 +292,13 @@ def test_bs_abcd_no_coupling():
     that have no coupling."""
     bs = Beamsplitter("BS")
 
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         bs.ABCD(bs.p1.i, bs.p4.o)
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         bs.ABCD(bs.p2.i, bs.p3.o)
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         bs.ABCD(bs.p3.i, bs.p2.o)
-    with pytest.raises(ValueError):
+    with pytest.raises(NoCouplingError):
         bs.ABCD(bs.p4.i, bs.p1.o)
 
 

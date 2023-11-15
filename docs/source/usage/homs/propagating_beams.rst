@@ -393,3 +393,36 @@ parameter space:
 This is a very powerful feature, as it leverages the speed of NumPy array calculations
 allowing for fast, high-dimensional grid calculations of arbitrary beam properties over
 any dependent model parameter.
+
+
+Reverse beam propagation
+````````````````````````
+
+Some components in a model may not have forwards and backwards couplings between
+ports, such as a directional beamsplitter. These elements act as a form of optical
+isolation, such as a faraday isolator would. This means you can only trace beams
+through a physically viable path, as the beam tracer only follows the connections
+at each component.
+
+To get around this, it is possible to "reverse propagate" and let FINESSE know you
+want to get around this limitation and follow unphysical paths. Here is a simple
+example:
+
+.. jupyter-execute::
+
+    model = finesse.script.parse(
+        """
+    l l1
+    dbs isolator
+    lens L1 f=1
+    m m1
+    link(l1.p1, 1, isolator.p1, isolator.p3, 2, L1, 3, m1)
+    gauss g1 l1.p1.o w0=1e-3 z=1e-2
+    """
+    )
+
+    fwd = model.propagate_beam("l1.p1.o", "m1.p1.i")
+    rev = model.propagate_beam("m1.p1.o", "l1.p1.i", reverse_propagate=True)
+
+    fwd.plot()
+    rev.plot()

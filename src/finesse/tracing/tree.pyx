@@ -357,10 +357,10 @@ cdef class TraceTree:
 
         try:
             self.set_left_abcd_x_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction='x', copy=False, retboth=True
+                parent_node, sub_tree.node, direction='x', copy=False, retboth=True, allow_reverse=True,
             ))
             self.set_left_abcd_y_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction='y', copy=False, retboth=True
+                parent_node, sub_tree.node, direction='y', copy=False, retboth=True, allow_reverse=True,
             ))
         except TotalReflectionError:
             raise
@@ -409,10 +409,10 @@ cdef class TraceTree:
 
         try:
             self.set_right_abcd_x_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction='x', copy=False, retboth=True
+                parent_node, sub_tree.node, direction='x', copy=False, retboth=True, allow_reverse=True,
             ))
             self.set_right_abcd_y_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction='y', copy=False, retboth=True
+                parent_node, sub_tree.node, direction='y', copy=False, retboth=True, allow_reverse=True,
             ))
         except TotalReflectionError:
             raise

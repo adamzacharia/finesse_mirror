@@ -26,6 +26,8 @@ from ..utilities import refractive_index
 
 from . import cytools
 
+from finesse.components.node import OpticalNode
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -207,6 +209,7 @@ def propagate_beam(
     symbolic=False,
     simplify=False,
     solution_name=None,
+    reverse_propagate=False,
     **kwargs,
 ):
     """Propagates a beam through a specified path, returning dictionaries of the beam
@@ -232,13 +235,13 @@ def propagate_beam(
 
     Parameters
     ----------
-    from_node : :class:`.Node`
+    from_node : :class:`.OpticalNode`
         Node to trace from.
 
-    to_node : :class:`.Node`
+    to_node : :class:`.OpticalNode`
         Node to trace to.
 
-    via_node : :class:`.Node`, optional
+    via_node : :class:`.OpticalNode`, optional
         Optional node to trace via.
 
     path : :class:`.OpticalPath`, optional
@@ -262,13 +265,29 @@ def propagate_beam(
         symbols and large propagation paths this will significantly increase
         computational time.
 
+    reverse_propagate : bool, optional
+        When True, the beam will be propagated in the reverse of the optical path
+        found. This allows beams to be traced backwards through components like
+        directional beamsplitters.
+
     Returns
     -------
     ps : :class:`.PropagationSolution`
         A solution object for the propagation.
     """
-    path = _make_path(from_node, to_node, via_node, path)
-    t = TraceTree.from_path(path.nodes)
+
+    if reverse_propagate:
+        path = _make_path(
+            OpticalNode.get_opposite_direction(to_node),
+            OpticalNode.get_opposite_direction(from_node),
+            via_node.opposite if via_node is not None else None,
+            path,
+        )
+        t = TraceTree.from_path([n.opposite for n in path.nodes[::-1]])
+    else:
+        path = _make_path(from_node, to_node, via_node, path)
+        t = TraceTree.from_path(path.nodes)
+
     if t is None:
         raise ValueError("Cannot propagate beam from a node to itself!")
 
@@ -318,6 +337,7 @@ def propagate_beam_astig(
     qy_in=None,
     symbolic=False,
     solution_name=None,
+    reverse_propagate=False,
     **kwargs,
 ):
     """Propagates the beam through a specified path over both the tangential and
@@ -360,17 +380,30 @@ def propagate_beam_astig(
         A solution object consisting of the propagation solutions for both planes
         and methods for accessing the per-plane beam parameters and overlaps.
     """
-    path = _make_path(from_node, to_node, via_node, path)
     ps_x = propagate_beam(
-        path=path, q_in=qx_in, direction="x", symbolic=symbolic, **kwargs
+        from_node,
+        to_node,
+        via_node,
+        q_in=qx_in,
+        direction="x",
+        symbolic=symbolic,
+        reverse_propagate=reverse_propagate,
+        **kwargs,
     )
     ps_y = propagate_beam(
-        path=path, q_in=qy_in, direction="y", symbolic=symbolic, **kwargs
+        from_node,
+        to_node,
+        via_node,
+        q_in=qy_in,
+        direction="y",
+        symbolic=symbolic,
+        reverse_propagate=reverse_propagate,
+        **kwargs,
     )
 
     if solution_name is None:
-        fn = path.nodes[0]
-        tn = path.nodes[-1]
+        fn = ps_x.start_node
+        tn = ps_x.end_node
 
         solution_name = f"AstigProp_{fn.full_name}_{tn.full_name}"
         if symbolic:

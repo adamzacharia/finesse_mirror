@@ -351,6 +351,7 @@ class Space(Connector):
         symbolic=False,
         copy=True,
         retboth=False,
+        allow_reverse=False,
     ):
         r"""Returns the ABCD matrix of the space for the specified coupling.
 
@@ -372,4 +373,6 @@ class Space(Connector):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, copy, retboth, allow_reverse
+        )
