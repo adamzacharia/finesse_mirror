@@ -2262,8 +2262,17 @@ class BeamTraceSolution(BaseSolution):
         if isinstance(node, Connector):
             return {n: self._data[n] for n in node.optical_nodes}
 
+        if isinstance(node, str):
+            search = [n for n in self._data.keys() if n.full_name == node]
+            if len(search) == 1:
+                return self.__getitem__(search[0])
+            elif len(search) > 1:
+                raise RuntimeError(f"Unexpected number of nodes named {node} in data")
+            else:
+                raise KeyError(f"No node named {node} in this trace")
+
         raise TypeError(
-            "Expected key to be of type OpticalNode, Port or Connector "
+            "Expected key to be of type string, OpticalNode, Port, or Connector "
             f"but got object of type: {type(node)}"
         )
 

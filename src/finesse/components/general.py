@@ -10,7 +10,7 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
-from finesse.exceptions import ComponentNotConnected
+from finesse.exceptions import ComponentNotConnected, NoCouplingError
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
@@ -625,7 +625,7 @@ class Connector(ModelElement):
         ``ValueError`` if not."""
         fname, tname = from_node.full_name, to_node.full_name
         if (fname, tname) not in self.__connections.values():
-            raise ValueError(f"No coupling exists between {fname} -> {tname}")
+            raise NoCouplingError(f"No coupling exists between {fname} -> {tname}")
 
     def _parse_from_to_nodes(self, from_node, to_node):
         if isinstance(from_node, numbers.Integral):
@@ -736,6 +736,7 @@ class Connector(ModelElement):
         symbolic=False,
         copy=True,
         retboth=False,
+        allow_reverse=False,
     ):
         """
         Parameters
@@ -764,6 +765,11 @@ class Connector(ModelElement):
             Whether to return both the symbolic and numeric matrices as a tuple
             in that order.
 
+        allow_reverse : bool, optional
+            When True, if the coupling does not exist at the component from_node->to_node
+            but to_node->from_node does exist, it will return the ABCD from that.
+            Otherwise a NoCouplingError will be raised.
+
         Returns
         -------
         M : :class:`numpy.ndarray`
@@ -780,7 +786,13 @@ class Connector(ModelElement):
             If no coupling exists between `from_node` and `to_node`.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
-        self.check_coupling(from_node, to_node)
+        try:
+            self.check_coupling(from_node, to_node)
+        except NoCouplingError:
+            if allow_reverse:
+                self.check_coupling(to_node.opposite, from_node.opposite)
+            else:
+                raise
 
         if not self.__abcds_symbolised:
             self._resymbolise_ABCDs()

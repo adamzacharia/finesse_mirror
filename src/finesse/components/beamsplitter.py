@@ -559,6 +559,7 @@ class Beamsplitter(Surface):
         symbolic=False,
         copy=True,
         retboth=False,
+        allow_reverse=False,
     ):
         r"""Returns the ABCD matrix of the beam splitter for the specified coupling.
 
@@ -636,7 +637,9 @@ class Beamsplitter(Surface):
         tre : :class:`.TotalReflectionError`
             If total reflection occurs for the specified coupling - i.e. if :math:`\sin{\alpha_2} > 1.0`.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, copy, retboth, allow_reverse
+        )
 
     def _get_workspace(self, sim):
         from finesse.components.modal.beamsplitter import (

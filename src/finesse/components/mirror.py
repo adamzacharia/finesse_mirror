@@ -352,6 +352,7 @@ class Mirror(Surface):
         symbolic=False,
         copy=True,
         retboth=False,
+        allow_reverse=False,
     ):
         r"""Returns the ABCD matrix of the mirror for the specified coupling.
 
@@ -397,7 +398,9 @@ class Mirror(Surface):
         See :meth:`.Connector.ABCD` for descriptions of parameters, return values and possible
         exceptions.
         """
-        return super().ABCD(from_node, to_node, direction, symbolic, copy, retboth)
+        return super().ABCD(
+            from_node, to_node, direction, symbolic, copy, retboth, allow_reverse
+        )
 
     def _get_workspace(self, sim):
         """Returns a workspace to use in a simulation."""

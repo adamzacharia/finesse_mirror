@@ -5,11 +5,13 @@ from functools import reduce
 import numpy as np
 from numpy.testing import assert_allclose
 import pytest
+import finesse
 from finesse import Model
 from finesse.components import Gauss
 from finesse.gaussian import BeamParam
 from finesse.symbols import evaluate
 from finesse.utilities import pairwise
+import networkx as nx
 
 
 @pytest.fixture()
@@ -322,3 +324,73 @@ def test_astigmatic_propagation_overlaps(aligo_prx_model: Model, start, end, sym
 
     for node, Ov in overlaps.items():
         assert evaluate(Ov) == pytest.approx(BeamParam.overlap(*trace[node]))
+
+
+def test_trace_get_item_str(aligo_prx_model: Model):
+    trace = aligo_prx_model.beam_trace()
+    assert trace["PRM.p2.o"] is trace[aligo_prx_model.PRM.p2.o]
+    assert trace["PRM.p2.i"] is trace[aligo_prx_model.PRM.p2.i]
+
+    with pytest.raises(KeyError):
+        trace["abv"]
+
+
+def test_symmetric_trace_dbs():
+    model = finesse.script.parse(
+        """
+    l l1
+    l l2
+    l l3
+    l l4
+    dbs isolator
+    link(l1.p1, isolator.p1)
+    link(l2.p1, isolator.p2)
+    link(l3.p1, isolator.p3)
+    link(l4.p1, isolator.p4)
+    gauss g1 l1.p1.o w0=1e-3 z=1e-2
+    gauss g2 l2.p1.o w0=2e-3 z=2e-2
+    gauss g3 l3.p1.o w0=3e-3 z=3e-2
+    gauss g4 l4.p1.o w0=4e-3 z=4e-2
+    """
+    )
+    trace = model.beam_trace(symmetric=False)
+    # 1 -> 3
+    assert trace["l1.p1.o"].qx == trace["l3.p1.i"].qx
+    assert trace["l1.p1.o"].qy == trace["l3.p1.i"].qy
+    # 2 -> 1
+    assert trace["l2.p1.o"].qx == trace["l1.p1.i"].qx
+    assert trace["l2.p1.o"].qy == trace["l1.p1.i"].qy
+    # 3 -> 4
+    assert trace["l3.p1.o"].qx == trace["l4.p1.i"].qx
+    assert trace["l3.p1.o"].qy == trace["l4.p1.i"].qy
+    # 4 -> 2
+    assert trace["l4.p1.o"].qx == trace["l2.p1.i"].qx
+    assert trace["l4.p1.o"].qy == trace["l2.p1.i"].qy
+
+
+def test_reverse_propagate_beam():
+    model = finesse.script.parse(
+        """
+    l l1
+    dbs isolator
+    lens L1 f=0.1
+    m m1
+    link(l1.p1, 1, isolator.p1, isolator.p3, 2, L1, 3, m1)
+    gauss g1 l1.p1.o w0=1e-3 z=1e-2
+    """
+    )
+
+    fwd = model.propagate_beam(model.l1.p1.o, model.m1.p1.i)
+    rev = model.propagate_beam(model.m1.p1.o, model.l1.p1.i, reverse_propagate=True)
+
+    # q's should all be the same as we are symmetric tracing
+    assert np.allclose(fwd.q("l1.p1.i").q, rev.q("l1.p1.i").q)
+    assert np.allclose(fwd.q("m1.p1.i").q, rev.q("m1.p1.i").q)
+
+    # check string name works
+    model.propagate_beam("m1.p1.o", "l1.p1.i", reverse_propagate=True)
+
+    with pytest.raises(nx.exception.NetworkXNoPath):
+        # This won't work as the beam gets traced from
+        # isolator.p3 -> isolator.p4
+        model.propagate_beam("m1.p1.i", "l1.p1.o")

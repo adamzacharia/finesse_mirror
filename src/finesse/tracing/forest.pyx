@@ -18,7 +18,7 @@ from itertools import chain
 import logging
 import numbers
 
-from finesse.exceptions import BeamTraceException, TotalReflectionError
+from finesse.exceptions import BeamTraceException, TotalReflectionError, NoCouplingError
 from finesse.utilities import refractive_index
 
 LOGGER = logging.getLogger(__name__)
@@ -574,7 +574,7 @@ cdef class TraceForest:
 
                 # Now mark the twisted tree root as an inverse transformation tree
                 ttr.do_inv_transform = True
-            except ValueError:
+            except NoCouplingError:
                 # No coupling exists from ttb.node -> ttr.node (typically means no
                 # reflection coupling) so mark the root as needing a -q* operation
                 # instead now as there is no other way to set the node q otherwise

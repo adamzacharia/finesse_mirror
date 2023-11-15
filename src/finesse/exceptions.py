@@ -47,6 +47,12 @@ class ParameterLocked(FinesseException):
     pass
 
 
+class NoCouplingError(FinesseException):
+    """Raised when a coupling at a component is requested but does not exist."""
+
+    pass
+
+
 class NodeException(FinesseException):
     """Exception associated with :class:`.Node` related run-time errors.
 
