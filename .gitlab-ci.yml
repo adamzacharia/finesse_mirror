@@ -29,7 +29,7 @@ workflow:
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master")
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_COMMIT_REF_NAME
@@ -357,7 +357,7 @@ docs/html:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master")
 
   tags: [ saas-linux-medium-amd64 ]
   needs:
@@ -393,7 +393,7 @@ docs/html:
 docs/pdf:
   stage: docs
   rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master")
   needs:
     - build/manylinux/x86_64/py311  # See note above.
   image: sphinxdoc/sphinx-latexpdf
