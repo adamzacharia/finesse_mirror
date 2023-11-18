@@ -444,8 +444,7 @@ docs/pdf:
 pypi:
   stage: deploy
   rules:
-    # Only run on LIGO finesse project for the Linux and OSX runners, not forks and when a tag is commited
-    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "main" && $CI_COMMIT_TAG
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_TAG
   image: python:slim
   needs: [
     build/manylinux/x86_64/py39,
@@ -460,8 +459,6 @@ pypi:
     test/linux-debian/x86_64/py311,
   ]
   script:
-  # Suggest we don't push sdist here as people just get confusing error messages
-  # when the sdist can't compile
     - echo $CI_COMMIT_TAG
     - echo $CI_COMMIT_BRANCH
     - echo $CI_PROJECT_PATH
