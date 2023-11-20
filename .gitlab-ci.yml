@@ -101,6 +101,18 @@ build/windows/x64/py310:
   variables:
     PYMIN: 10
 
+build/windows/x64/py311:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 11
+
+build/windows/x64/py312:
+  <<: *template-windows
+  needs: []
+  variables:
+    PYMIN: 12
+
 ###############
 # Build stage #
 ###############
@@ -141,9 +153,15 @@ build/manylinux/x86_64/py311:
   variables:
     PYBIN: /opt/python/cp311-cp311/bin
 
+build/manylinux/x86_64/py312:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp312-cp312/bin
+
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
-build/conda-linux/x86_64/py310:
+build/conda-linux/x86_64/py312: # NOTE use latest stable python
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
@@ -154,7 +172,7 @@ build/conda-linux/x86_64/py310:
     - !reference [".conda:base", before_script]
     - git fetch --tags
     # Set up the environment.
-    - mamba create -n finesse python=3.10
+    - mamba create -n finesse python=3.12 # NOTE use latest stable python
     - conda activate finesse
     - mamba env update -f environment.yml
     - python --version
@@ -164,11 +182,11 @@ build/conda-linux/x86_64/py310:
     - python -c "import finesse"
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux-debug/x86_64/py311:
+build/linux-debug/x86_64/py312: # NOTE use latest stable python
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  image: python:3.11
+  image: python:3.12 # NOTE use latest stable python
   needs: []
   before_script:
     - git fetch --tags
@@ -230,6 +248,12 @@ build/linux-debug/x86_64/py311:
     paths:
       - wheelhouse
 
+macos/conda-osx/arm64/py312:
+  <<: *template-macos
+  needs: []
+  variables:
+    PYBIN: "3.12"
+
 macos/conda-osx/arm64/py311:
   <<: *template-macos
   needs: []
@@ -278,6 +302,12 @@ test/linux-debian/x86_64/py311:
   image: python:3.11
   <<: *template-test-linux-debian
 
+test/linux-debian/x86_64/py312:
+  needs:
+    - build/manylinux/x86_64/py312
+  image: python:3.12
+  <<: *template-test-linux-debian
+
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
@@ -285,8 +315,8 @@ test/coverage:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
-    - build/linux-debug/x86_64/py311
-  image: python:3.11
+    - build/linux-debug/x86_64/py312 # NOTE use latest stable python
+  image: python:3.12 # NOTE use latest stable python
   before_script:
     - apt update
     - apt install -y libsuitesparse-dev
@@ -323,7 +353,7 @@ test/coverage:
     branch: main
     strategy: depend # ensure this job fails if the downstream fails
   needs:
-    - build/manylinux/x86_64/py310
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
 
 test/finesse-ligo:
   extends: .test/multi-project
@@ -340,8 +370,8 @@ test/finesse-virgo:
 # patterns as used in Finesse.
 test/random-order:
   needs:
-    - build/manylinux/x86_64/py310
-  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  image: python:3.12 # NOTE use latest stable python
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
@@ -361,8 +391,8 @@ docs/html:
 
   tags: [ saas-linux-medium-amd64 ]
   needs:
-    - build/manylinux/x86_64/py311
-  image: python:3.11
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  image: python:3.12 # NOTE use latest stable python
   before_script:
     - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
     - pip install -r requirements-doc.txt
@@ -395,7 +425,7 @@ docs/pdf:
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_BRANCH == "develop"
   needs:
-    - build/manylinux/x86_64/py311  # See note above.
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python, see also note above.
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
@@ -450,13 +480,16 @@ pypi:
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
+    build/manylinux/x86_64/py312,
     macos/conda-osx/arm64/py39,
     macos/conda-osx/arm64/py310,
     macos/conda-osx/arm64/py311,
+    macos/conda-osx/arm64/py312,
     test/finesse-ligo,
     test/finesse-virgo,
     test/linux-debian/x86_64/py310,
     test/linux-debian/x86_64/py311,
+    test/linux-debian/x86_64/py312,
   ]
   script:
     - echo $CI_COMMIT_TAG
