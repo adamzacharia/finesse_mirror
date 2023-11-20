@@ -464,9 +464,9 @@ pypi:
     - echo $CI_COMMIT_BRANCH
     - echo $CI_PROJECT_PATH
     - python -V
-    - python -m pip install twine cython
+    - python -m pip install --upgrade build twine
     - ls wheelhouse
-    - python setup.py sdist
+    - python -m build . --sdist
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD dist/*
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
     - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macos*.whl
