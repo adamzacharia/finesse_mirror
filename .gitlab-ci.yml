@@ -445,7 +445,7 @@ pypi:
   stage: deploy
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_TAG
-  image: python:slim
+  image: python:latest # Needs some image with gcc
   needs: [
     build/manylinux/x86_64/py39,
     build/manylinux/x86_64/py310,
@@ -459,6 +459,11 @@ pypi:
     test/linux-debian/x86_64/py311,
     docs/html,
   ]
+  before_script:
+    - git fetch --tags
+    # Needs this for making the source, unfortunately
+    - apt update
+    - apt install -y libsuitesparse-dev
   script:
     - echo $CI_COMMIT_TAG
     - echo $CI_COMMIT_BRANCH
