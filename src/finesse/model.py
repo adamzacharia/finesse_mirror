@@ -1000,7 +1000,10 @@ class Model(Freezable):
     @locked_when_built
     def phase_level(self, value):
         # No public alternative...
-        warn("Use `Model._settings.phase_config`.", DeprecationWarning)
+        warn(
+            "`Model.phase_level = n` deprecrated, use `Model.phase_config` instead",
+            DeprecationWarning,
+        )
 
         if value == 0:
             self._settings.phase_config.zero_k00 = False
@@ -1017,6 +1020,7 @@ class Model(Freezable):
         else:
             raise ValueError(f"Value is not valid {value}")
 
+    @locked_when_built
     def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
         """Coupling coefficient and Gouy phase scaling:
 
