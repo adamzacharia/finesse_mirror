@@ -124,7 +124,7 @@ def test_manual_OptimiseRFReadoutPhaseDC_readout():
     lock cav_lock PD_I m2.phi 0.01 1e-3
     """
     )
-    action = OptimiseRFReadoutPhaseDC("m2.phi", "PD")
+    action = OptimiseRFReadoutPhaseDC("m2.phi", "PD_I")
     sol = model.run(action)
     out = model.run("xaxis(m2.phi, lin, -0.1, 0.1, 3, relative=True)")
     # optimal here should be 0 demod phase
