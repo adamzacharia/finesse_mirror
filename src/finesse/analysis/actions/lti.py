@@ -150,13 +150,14 @@ class FrequencyResponse(Action):
         Mechanical or electrical node to inject signal at
     outputs : iterable[str or ModelElement]
         Mechanical or electrical nodes to measure output at
-    basic_open_loop : bool, optional
-        Computes open loop transfer functions if the system has closed
     open_nodes : iterable[str | :class:`finesse.components.Wire`]
         SignalNode (or name of a signal node) to open when computing this frequency
         response. Can be used to open loops for computing open loop responses.
         Opening involves finding wires attached to this node and sets their gain
-        to zero.
+        to zero before computing the transfer function. Use Verbose=True to see
+        which wires are being opened.
+    verbose : bool, optional
+        Display more information about the frequency response calculation.
     name : str, optional
         Solution name
 
@@ -189,8 +190,8 @@ class FrequencyResponse(Action):
         inputs,
         outputs,
         *,
-        basic_open_loop=False,
         open_nodes=None,
+        verbose=False,
         name="frequency_response",
     ):
         super().__init__(name)
@@ -224,7 +225,7 @@ class FrequencyResponse(Action):
 
         self.inputs = list(process(i, True) for i in inputs)
         self.outputs = list(process(o, False) for o in outputs)
-        self.basic_open_loop = basic_open_loop
+        self.verbose = verbose
 
         def process_open_nodes(x):
             if isinstance(x, (str, np.str_)):
@@ -289,6 +290,10 @@ class FrequencyResponse(Action):
                     )
                 prev_values[wire] = copy(wire.gain.value)
                 wire.gain.value = 0
+                if self.verbose:
+                    print(
+                        "Opening wire ", wire.name, ", current gain is", wire.gain.value
+                    )
 
         rtn = run_fsig_sweep(
             state.sim,
@@ -317,6 +322,8 @@ class FrequencyResponse(Action):
         # Reset wire gain to whatever it was before
         for wire, prev in prev_values.items():
             wire.gain.value = prev
+            if self.verbose:
+                print("Closing wire ", wire.name, ", current gain is", wire.gain.value)
 
         return sol
 

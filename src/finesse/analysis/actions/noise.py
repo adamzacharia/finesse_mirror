@@ -140,7 +140,9 @@ class NoiseProjection(Action):
         # Here we can compute some projection for calculating equivalent noise budgets
         if self.scaling:
             sol.scaling_solution = FrequencyResponse(
-                self.f, self.scaling, self.output_nodes, basic_open_loop=True
+                self.f,
+                self.scaling,
+                self.output_nodes,  # basic_open_loop=True # needs to be thought about, changed due to #592
             )._do(state)
         sol.out = {}
         # compute abs(H)**2 for noise projection of PSDS
