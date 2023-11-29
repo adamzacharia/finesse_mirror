@@ -8,7 +8,9 @@ import numpy as np
 import logging
 from finesse.components.node import NodeType
 from finesse.exceptions import FinesseException
-from finesse.components import Node
+from finesse.components import Node, Wire
+
+from copy import copy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -144,12 +146,17 @@ class FrequencyResponse(Action):
     ----------
     f : array, double
         Frequencies to compute the transfer functions over
-    inputs : iterable[str or Element]
+    inputs : iterable[str or ModelElement]
         Mechanical or electrical node to inject signal at
-    outputs : iterable[str or Element]
+    outputs : iterable[str or ModelElement]
         Mechanical or electrical nodes to measure output at
-    open_loop : bool, optional
+    basic_open_loop : bool, optional
         Computes open loop transfer functions if the system has closed
+    open_nodes : iterable[str | :class:`finesse.components.Wire`]
+        SignalNode (or name of a signal node) to open when computing this frequency
+        response. Can be used to open loops for computing open loop responses.
+        Opening involves finding wires attached to this node and sets their gain
+        to zero.
     name : str, optional
         Solution name
 
@@ -177,7 +184,14 @@ class FrequencyResponse(Action):
     """
 
     def __init__(
-        self, f, inputs, outputs, *, open_loop=False, name="frequency_response"
+        self,
+        f,
+        inputs,
+        outputs,
+        *,
+        basic_open_loop=False,
+        open_nodes=None,
+        name="frequency_response",
     ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
@@ -210,7 +224,19 @@ class FrequencyResponse(Action):
 
         self.inputs = list(process(i, True) for i in inputs)
         self.outputs = list(process(o, False) for o in outputs)
-        self.open_loop = open_loop
+        self.basic_open_loop = basic_open_loop
+
+        def process_open_nodes(x):
+            if isinstance(x, (str, np.str_)):
+                return x
+            else:  # Try and get full_name
+                return x.full_name
+
+        self.open_nodes = (
+            list(process_open_nodes(o) for o in open_nodes)
+            if open_nodes is not None
+            else ()
+        )
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
@@ -252,6 +278,18 @@ class FrequencyResponse(Action):
         sol.inputs = self.inputs
         sol.outputs = self.outputs
         state.sim.run_carrier()
+        prev_values = {}
+        # Store wire gain values before we zero them
+        for to_open in self.open_nodes:
+            node = state.model.get(to_open)
+            for wire in node.port.attached_to:
+                if not isinstance(wire, Wire):
+                    raise RuntimeError(
+                        f"Node {node} is not connected to something that isn't a wire: {wire}"
+                    )
+                prev_values[wire] = copy(wire.gain.value)
+                wire.gain.value = 0
+
         rtn = run_fsig_sweep(
             state.sim,
             self.f,
@@ -260,7 +298,7 @@ class FrequencyResponse(Action):
             input_scaling,
             output_scaling,
             None,
-            self.open_loop,
+            False,
             tuple(fsig_independant_outputs)
             if fsig_independant_outputs is not None
             else None,
@@ -276,12 +314,25 @@ class FrequencyResponse(Action):
         else:
             sol.out = rtn
 
+        # Reset wire gain to whatever it was before
+        for wire, prev in prev_values.items():
+            wire.gain.value = prev
+
         return sol
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
         memo["keep_nodes"].extend((_, ("input",)) for _ in self.inputs)
         memo["keep_nodes"].extend((_, ("output",)) for _ in self.outputs)
+
+        for to_open in self.open_nodes:
+            node = model.get(to_open)
+            for wire in node.port.attached_to:
+                if not isinstance(wire, Wire):
+                    raise RuntimeError(
+                        f"Node {node} is not connected to something that isn't a wire: {wire}"
+                    )
+                memo["changing_parameters"].append(wire.gain.full_name)
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!

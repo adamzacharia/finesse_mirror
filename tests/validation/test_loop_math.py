@@ -1,11 +1,15 @@
+# %%
 import numpy as np
 import finesse
 from finesse.components.electronics import ZPKFilter
 from finesse.analysis.actions import FrequencyResponse
 
 
-def test_AB_feedback_D_C():
+def test_SISO_AB_feedback_D_C():
+    global model
+
     def run(*args, **kwargs):
+        global model
         model = finesse.Model()
         model.parse("l l1")
         model.fsig.f = 1
@@ -15,6 +19,7 @@ def test_AB_feedback_D_C():
         D = model.add(ZPKFilter("D", [], [10 + 0.1j, 10 - 0.1j], 10000))
         model.link(A, B, C)
         model.link(B.p2, D, B.p1)
+
         sol = model.run(
             FrequencyResponse(
                 np.geomspace(0.001, 100, 100),
@@ -29,34 +34,33 @@ def test_AB_feedback_D_C():
 
         return sol, _A, _B, _C, _D
 
-    sol, _A, _B, _C, _D = run("B.p1", "B.p2", open_loop=False)
+    sol, _A, _B, _C, _D = run("B.p1", "B.p2")
     assert np.allclose(sol.out[:, 0, 0], _B / (1 - _B * _D))
-    sol, _A, _B, _C, _D = run("B.p1", "B.p2", open_loop=True)
+    sol, _A, _B, _C, _D = run("B.p1", "B.p2", open_nodes=["D.p2.o"])
     assert np.allclose(sol.out[:, 0, 0], _B)
 
-    sol, _A, _B, _C, _D = run("D.p1", "D.p2", open_loop=False)
+    sol, _A, _B, _C, _D = run("D.p1", "D.p2")
     assert np.allclose(sol.out[:, 0, 0], _D / (1 - _D * _B))
-    sol, _A, _B, _C, _D = run("D.p1", "D.p2", open_loop=True)
+    sol, _A, _B, _C, _D = run("D.p1", "D.p2", open_nodes=["D.p2.o"])
     assert np.allclose(sol.out[:, 0, 0], _D)
 
-    sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_loop=True)
+    sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_nodes=["D.p2.o"])
     assert np.allclose(sol.out[:, 0, 0], _B * _D)
 
-    sol, _A, _B, _C, _D = run("B.p1", "D.p2", open_loop=False)
+    sol, _A, _B, _C, _D = run("B.p1", "D.p2")
     assert np.allclose(sol.out[:, 0, 0], _B * _D / (1 - _D * _B))
 
-    for open_loop in (True, False):
-        sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_loop=open_loop)
-        assert np.allclose(sol.out[:, 0, 0], _A)
-        sol, _A, _B, _C, _D = run("C.p1", "C.p2", open_loop=open_loop)
-        assert np.allclose(sol.out[:, 0, 0], _C)
-        sol, _A, _B, _C, _D = run("A.p1", "B.p2", open_loop=open_loop)
-        assert np.allclose(sol.out[:, 0, 0], _A * _B / (1 - _B * _D))
-        sol, _A, _B, _C, _D = run("A.p1", "C.p2", open_loop=open_loop)
-        assert np.allclose(sol.out[:, 0, 0], _C * _A * _B / (1 - _B * _D))
+    sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_nodes=["A.p1.i"])
+    assert np.allclose(sol.out[:, 0, 0], _A)
+    sol, _A, _B, _C, _D = run("C.p1", "C.p2", open_nodes=["C.p1.i"])
+    assert np.allclose(sol.out[:, 0, 0], _C)
+    sol, _A, _B, _C, _D = run("A.p1", "B.p2", open_nodes=["A.p1.i"])
+    assert np.allclose(sol.out[:, 0, 0], _A * _B / (1 - _B * _D))
+    sol, _A, _B, _C, _D = run("A.p1", "C.p2", open_nodes=["A.p1.i"])
+    assert np.allclose(sol.out[:, 0, 0], _C * _A * _B / (1 - _B * _D))
 
 
-def test_A_fC_fBD():
+def test_SISO_A_fC_fBD():
     def run(*args, **kwargs):
         model = finesse.Model()
         model.parse("l l1")
@@ -81,7 +85,9 @@ def test_A_fC_fBD():
 
         return sol, _A, _B, _C, _D
 
-    sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_loop=True)
+    sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_nodes=["A.p1.i"])
     assert np.allclose(sol.out[:, 0, 0], _A)
-    sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_loop=False)
+    sol, _A, _B, _C, _D = run("A.p1", "A.p2", open_nodes=["A.p2.o"])
+    assert np.allclose(sol.out[:, 0, 0], _A)
+    sol, _A, _B, _C, _D = run("A.p1", "A.p2")
     assert np.allclose(sol.out[:, 0, 0], _A / (1 - _C * _A - _A * _B * _D))

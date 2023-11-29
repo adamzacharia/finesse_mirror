@@ -2955,7 +2955,8 @@ class Model(Freezable):
             If true, mechanical to mechanical node edges are removed. On by
             default as the result block diagram is complicated.
         *nodes : :class:`Node`
-            Nodes to show the path of
+            Nodes to include in the diagram. If not specified all nodes will be
+            shown.
         """
         from finesse.utilities.blockdiag import display_loops_blockdiag
 

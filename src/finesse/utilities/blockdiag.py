@@ -43,21 +43,27 @@ def get_loops_blockdiag_code(
             )
             mapping[i] = I.component.name
 
-    signal_network = nx.relabel_nodes(signal_network, mapping)
-    signal_network.remove_nodes_from(list(nx.isolates(signal_network)))
-    net = signal_network
+    net = nx.relabel_nodes(signal_network, mapping, copy=True)
+    net.remove_nodes_from(list(nx.isolates(net)))
 
     sources = [node for node in net.nodes if net.in_degree(node) == 0]
     sinks = [node for node in net.nodes if net.out_degree(node) == 0]
 
     paths = []
     nodes_added = set()
-    for source in sources:
-        for sink in sinks:
-            for path in nx.all_simple_paths(signal_network, source, sink):
-                if len(nodes) == 0 or any(n in set(path) for n in nodes):
-                    nodes_added.update(path)
-                    paths.append(path)
+
+    if len(sources) == 0 or len(sinks) == 0:
+        for o, i in net.edges:
+            nodes_added.update(o)
+            nodes_added.update(i)
+            paths.append((o, i))
+    else:
+        for source in sources:
+            for sink in sinks:
+                for path in nx.all_simple_paths(net, source, sink):
+                    if len(nodes) == 0 or any(n in set(path) for n in nodes):
+                        nodes_added.update(path)
+                        paths.append(path)
 
     print("blockdiag {", file=file)
     print("default_shape = box;", file=file)
@@ -85,9 +91,9 @@ def display_blockdiag_output(cell, output_format="svg", return_svg=False):
 
     Parameters
     ----------
-    output_format : str
+    output_format : str, optional
         svg or png
-    return_svg : bool
+    return_svg : bool, optional
         Returns SVG data if requested
     """
     import tempfile
