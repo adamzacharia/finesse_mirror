@@ -12,7 +12,6 @@ from .workspace import ConnectorWorkspace
 from ..env import warn
 from ..parameter import float_parameter
 
-
 LOGGER = logging.getLogger(__name__)
 
 
@@ -47,7 +46,7 @@ class Wire(Connector):
         input.
     """
 
-    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
+    def __new__(cls, name, nodeA, nodeB, *args, **kwargs):
         given_name = name
         if (nodeA is None) != (nodeB is None):
             warn(
@@ -71,6 +70,9 @@ class Wire(Connector):
                 f"{nodeB!r} is not an electrical or mechanical port or node"
             )
 
+        # If the name is none we have to autogenerate it. This has to be done
+        # here and not in init so the parameters pick up the correct owner name
+        # otherwise they save "None.gain", for example.
         if name is None:
             if nodeA is not None and nodeB is not None:
                 compA = nodeA.component.name
@@ -81,11 +83,19 @@ class Wire(Connector):
                     "Cannot create an unconnected wire without " "providing a name"
                 )
 
-        super().__init__(name)
+        instance = super(Wire, cls).__new__(cls, name)
+        instance.auto_generated_name = given_name is None
+        return instance
+
+    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
+        # __new__ should set name if none is provided by the user
+        if name is None:
+            assert self.name is not None
+        super().__init__(self.name)
         self.delay = delay
         self.gain = gain
 
-        if given_name is None:
+        if self.auto_generated_name:
             self._namespace = (".wires",)
         else:
             # Also put into main namespace if it has a specific name

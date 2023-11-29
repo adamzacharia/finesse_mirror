@@ -73,16 +73,7 @@ class Space(Connector):
         User-defined gouy phase to override the calculated value.
     """
 
-    def __init__(
-        self,
-        name,
-        portA,
-        portB,
-        L=0.0,
-        nr=1.0,
-        user_gouy_x=None,
-        user_gouy_y=None,
-    ):
+    def __new__(cls, name, portA, portB, *args, **kwargs):
         given_name = name
         if (portA is None) != (portB is None):
             warn(
@@ -115,12 +106,32 @@ class Space(Connector):
                     "Cannot create an unconnected space without providing a name"
                 )
 
-        super().__init__(name)
+        # If the name is none we have to autogenerate it. This has to be done
+        # here and not in init so the parameters pick up the correct owner name
+        # otherwise they save "None.gain", for example.
+        instance = super(Space, cls).__new__(cls, name)
+        instance.auto_generated_name = given_name is None
+        return instance
+
+    def __init__(
+        self,
+        name,
+        portA,
+        portB,
+        L=0.0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
+    ):
+        # __new__ should set name if none is provided by the user
+        if name is None:
+            assert self.name is not None
+        super().__init__(self.name)
 
         self.__portA = portA
         self.__portB = portB
         self._add_to_model_namespace = True
-        if given_name is None:
+        if self.auto_generated_name:
             self._namespace = (".spaces",)
         else:
             # Also put into main namespace if it has a specific name
