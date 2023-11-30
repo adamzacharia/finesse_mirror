@@ -1,3 +1,0 @@
-[submodule "tests/reference"]
-	path = tests/reference
-	url = https://gitlab.com/ifosim/finesse/test.git

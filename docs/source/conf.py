@@ -20,7 +20,6 @@ import datetime
 
 import sphinxcontrib.katex as katex
 
-
 # -- Project information -----------------------------------------------------
 
 
@@ -43,7 +42,8 @@ copyright = "1999 to {} by {}".format(
 # )
 
 
-import os, re
+import os
+import re
 
 # The full version, including alpha/beta/rc tags.
 release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
@@ -104,7 +104,7 @@ master_doc = "index"
 #
 # This is also used if you do content translation via gettext catalogs.
 # Usually you set "language" from the command line for these cases.
-language = None
+language = "en"
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -551,7 +551,9 @@ try:
         print(
             "Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__)
         )
-    except AttributeError:  # numpydoc.__version__ not defined in some old versions for some reason
+    except (
+        AttributeError
+    ):  # numpydoc.__version__ not defined in some old versions for some reason
         print(
             "Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
         is outdated, please upgrade your numpydoc package."
