@@ -29,5 +29,5 @@ been built. It allows you to easily amend and update the model and parameters.
     :maxdepth: 3
 
     kat_script
-    python_api
+    python_api/index.rst
     symbolics
