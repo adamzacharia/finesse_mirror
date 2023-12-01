@@ -462,7 +462,9 @@ docs/pdf:
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master")
   needs:
-    - build/manylinux/x86_64/py312 # NOTE use latest stable python, see also note above.
+    # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
+    # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
+    - build/manylinux/x86_64/py311
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
