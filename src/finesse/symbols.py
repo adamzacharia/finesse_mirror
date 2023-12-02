@@ -907,6 +907,28 @@ class Symbol(abc.ABC):
         else:
             return self
 
+    def lambdify(self, *args):
+        """Converts this symbolic expression into a function that can be called.
+
+        Parameters
+        ----------
+        args : optional
+            Symbols to use to make up the arguments of the generated function. If
+            none are provided `self.parameters()` is used instead and defines the
+            argument ordering for all free symbolic variables.
+        """
+        # Convert to a string form, which is in a python evaluatable format, then
+        # run eval on it to get a lambda function
+        sym_str = str(self)
+        if len(args) == 0:
+            args = self.parameters()
+        ARGS = []
+        for arg in args:
+            ARGS.append(arg.full_name.replace(".", "__"))
+            sym_str = sym_str.replace(arg.full_name, ARGS[-1])
+
+        return eval(f"lambda {','.join(ARGS)}: {sym_str}")
+
 
 class Matrix(Symbol):
     """A Matrix symbol."""
