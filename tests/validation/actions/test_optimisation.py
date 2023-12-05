@@ -104,3 +104,63 @@ def test_bounds():
     )
 
     assert abs(sol["noxaxis"]["P"] - 8) < 1e-6
+
+
+def test_optimise_squeezing_modematch():
+    kat = finesse.script.parse(
+        """
+        l l1 P=1e14
+        s s1 l1.p1 bs1.p4
+
+        #squeezed source
+        sq sq1 db=20
+        s s2 sq1.p1 dbs1.p1
+
+        #first filter cavity
+        dbs dbs1
+        s s21 dbs1.p3 ITM.p1
+        m ITM R=0.99 T=0.01 Rc=-2.5
+        s sCAV ITM.p2 ETM.p1 L=1
+        m ETM R=1 T=0.0 Rc=2.5
+
+        #----------------------------------------
+        # Mode matching telescope
+        #----------------------------------------
+        s st1 dbs1.p4 lens1.p1 L=1
+        lens lens1 f=1
+        s st2 lens1.p2 lens2.p1 L=1
+        lens lens2 f=1
+        s st3 lens2.p2 dbsf.p1 L=1
+        #----------------------------------------
+
+        #second filter cavity
+        dbs dbsf
+        s s21f dbsf.p3 ITMf.p1
+        m ITMf R=0.99 L=0 Rc=-2.5
+        s sCAVf ITMf.p2 ETMf.p1 L=1
+        m ETMf R=1 T=0.0 Rc=2.5
+        s s4f dbsf.p4 bs1.p1
+
+        #homodyne
+        bs bs1 T=1e-14 L=0 alpha=45 phi=-4.5
+
+        #cavities
+        cav FP ITM.p2.o priority=0
+        cav FP2 ITMf.p2.o priority=1
+
+        fsig(1)
+
+        qnoised sqzd_noise bs1.p2.o
+
+        modes(maxtem=4)
+        """
+    )
+    kat.run("minimize(sqzd_noise, l1.phase)")
+    sol0 = kat.run()
+    opt = kat.run("minimize(sqzd_noise, [lens1.f, lens2.f])")
+    sol1 = kat.run()
+    assert opt.x[0] != 1
+    assert opt.x[1] != 1
+    assert sol1["sqzd_noise"] < sol0["sqzd_noise"]
+    assert kat.cavity_mismatch("FP", "FP2")[0] < 1e-5
+    assert kat.cavity_mismatch("FP", "FP2")[1] < 1e-5
