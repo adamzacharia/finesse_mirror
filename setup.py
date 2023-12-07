@@ -208,9 +208,21 @@ def make_extension(relpath, **kwargs):
 
     extra_compile_args = ext_args.get("extra_compile_args")
     if SYS_NAME != "Windows":
+        if CYTHON_DEBUG:
+            extra_compile_args.extend(
+                [
+                    # As cython debugging (cygdb) only works with gdb improve
+                    # debugging information for it. This might lead to problems
+                    # when debugging on non-GNU platforms
+                    "-ggdb",
+                    # don't want optimization for debug builds
+                    "-O0",
+                ]
+            )
+        else:
+            extra_compile_args.append("-O3")
         extra_compile_args.extend(
             [
-                "-O3",
                 # Inlined cpdef functions in finesse.cymath extensions complain
                 # about not being used (they are used outside of these extensions)
                 # so we suppress these warnings for the moment
