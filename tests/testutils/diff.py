@@ -8,9 +8,11 @@ that use the special equivalence functions here instead of hashing.
 """
 
 from io import BytesIO
+
+import networkx as nx
 import numpy as np
 from numpy.testing import assert_array_equal
-import networkx as nx
+
 from finesse.components import Cavity, Gauss
 from finesse.detectors.general import Detector
 
@@ -43,8 +45,8 @@ def assert_model_elements_equivalent(element_a, element_b):
     must be hashable.
     """
 
-    assert type(element_a) == type(element_b)
-    assert element_a.name == element_a.name
+    assert type(element_a) == type(element_b)  # noqa: E721
+    assert element_a.name == element_b.name
     for param_a, param_b in zip(element_a.parameters, element_b.parameters):
         assert_parameters_equivalent(param_a, param_b)
 
@@ -64,7 +66,7 @@ def assert_parameters_equivalent(param_a, param_b, expected=None):
     This is implemented here and not as `ModelParameter.__eq__` because `ModelParameter`
     must be hashable.
     """
-    assert type(param_a) == type(param_b)
+    assert type(param_a) == type(param_b)  # noqa:E721
 
     val_a = param_a.eval()
     val_b = param_b.eval()
@@ -151,7 +153,7 @@ def assert_trace_trees_equal(t1, t2):
         # Nothing to test.
         return
     elif (t1 is None and t2 is not None) or (t1 is not None and t2 is None):
-        assert False
+        raise AssertionError
 
     assert t1.node == t2.node, f"{t1} node {t1.node} != {t2} node {t2.node}"
     assert (

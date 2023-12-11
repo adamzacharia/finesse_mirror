@@ -1,8 +1,9 @@
-import numpy as np
-from finesse.thermal.ring_heater import substrate_temperature, thermal_lens
-from finesse.materials import FusedSilica
-
 from os import path
+
+import numpy as np
+
+from finesse.materials import FusedSilica
+from finesse.thermal.ring_heater import substrate_temperature, thermal_lens
 
 
 def test_fea(request):
@@ -18,13 +19,14 @@ def test_fea(request):
 
     W = thermal_lens(r, a, b, c, h, material)
     W -= W.min()
-    abs(W - FEA["substrate"]).max() < 1e-8
+    assert abs(W - FEA["substrate"]).max() < 1e-8
 
     # rough approximation for surface deformation
     Z = W / FusedSilica.dndT * FusedSilica.alpha
-    abs(Z - FEA["surface"]).max() < 1e-9
+    assert abs(Z - FEA["surface"]).max() < 1e-9
 
     # integrate sub temp for total thermal lens
     T_rh_per_W = substrate_temperature(r, z, a, b, c, h, material)
     W = T_rh_per_W.sum(0) * dz * material.dndT
-    abs(W - FEA["substrate"]).max() < 1e-8
+    W -= W.min()
+    assert abs(W - FEA["substrate"]).max() < 1e-8

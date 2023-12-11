@@ -1,9 +1,12 @@
 """Serial Action."""
+import logging
+
+from tqdm.auto import tqdm
+
 import finesse.config
 from finesse.solutions import BaseSolution
+
 from .base import Action, convert_str_to_parameter
-import logging
-from tqdm.auto import tqdm
 
 LOGGER = logging.getLogger(__name__)
 
@@ -18,8 +21,6 @@ class SeriesSolution(BaseSolution):
     children : iterable
         The solutions returned from each action in a series analysis
     """
-
-    pass
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
@@ -110,8 +111,6 @@ class ForSolution(BaseSolution):
     [0, 1, 2, 3]
     """
 
-    pass
-
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class For(Action):
@@ -180,7 +179,7 @@ class For(Action):
             leave=False,
         )
 
-        for for_param.value in self.values:
+        for for_param.value in self.values:  # noqa: B007
             state.sim.update_all_parameter_values()
             for action in pbar:
                 pbar.set_description_str(self.name)

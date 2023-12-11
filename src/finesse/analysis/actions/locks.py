@@ -3,18 +3,18 @@
 import logging
 
 import numpy as np
-
-from ...solutions import BaseSolution
-from ...parameter import deref, Parameter
-from ...env import warn, is_interactive
-from .random import Change
-from .base import Action, convert_str_to_parameter
-from .sensing import SensingMatrixDC, SensingMatrixSolution
-from ...simulations import CarrierSignalMatrixSimulation
-from . import elements_to_name
 from tqdm.auto import tqdm
 
 import finesse.config
+
+from ...env import is_interactive, warn
+from ...parameter import Parameter, deref
+from ...simulations import CarrierSignalMatrixSimulation
+from ...solutions import BaseSolution
+from . import elements_to_name
+from .base import Action, convert_str_to_parameter
+from .random import Change
+from .sensing import SensingMatrixDC, SensingMatrixSolution
 
 LOGGER = logging.getLogger(__name__)
 
@@ -401,7 +401,7 @@ class RunLocks(Action):
 
             # a sensing matrix is required
             if self.sensing_matrix is not None:
-                if type(self.sensing_matrix) == SensingMatrixSolution:
+                if isinstance(self.sensing_matrix, SensingMatrixSolution):
                     sensing_matrix = self.sensing_matrix
                 else:
                     raise Exception(

@@ -37,14 +37,15 @@ Author: Sean Leavey
 import abc
 from collections import defaultdict
 from inspect import getabsfile
+
 from docutils import nodes
 from docutils.statemachine import ViewList
+from finesse.script.spec import KATSPEC
 from sphinx import addnodes
 from sphinx.domains import Domain, Index
 from sphinx.roles import XRefRole
-from sphinx.util.docutils import SphinxDirective, ReferenceRole
+from sphinx.util.docutils import ReferenceRole, SphinxDirective
 from sphinx.util.nodes import make_refnode, nested_parse_with_titles
-from finesse.script.spec import KATSPEC
 
 __version__ = "0.9.1"
 
@@ -360,7 +361,7 @@ class KatIndex(Index, metaclass=abc.ABCMeta):
         # letter of the recipe as a key to group thing.
         #
         # name, subtype, docname, anchor, extra, qualifier, description
-        for name, dispname, typ, docname, anchor, _ in instructions:
+        for _, dispname, typ, docname, anchor, _ in instructions:
             if typ != self.index_type:
                 continue
 

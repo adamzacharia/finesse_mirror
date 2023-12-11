@@ -5,8 +5,8 @@ from collections import defaultdict
 
 import numpy as np
 
-from ...env import warn
 from ...detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
+from ...env import warn
 from ...solutions import BaseSolution
 from .base import Action
 from .lti import FrequencyResponse
@@ -77,7 +77,7 @@ class NoiseProjection(Action):
         sol.noises = list(el.name for _, el in state.model.noises.items())
         # Keep track of which nodes have what noise injected into them
         noise_node_map = defaultdict(list)
-        for name, el in state.model.noises.items():
+        for el in state.model.noises:
             noise_node_map[el.node.full_name].append(el.name)
         # Collect any extra outputs that should be calculated during the fsig sweep. This
         # is to make efficient use of the filling and solving that this is already doing
@@ -120,7 +120,7 @@ class NoiseProjection(Action):
             for dws in fsig_indep_output:
                 # Make a simple callable to work wiht the noise ASD functions
                 noise_ASDs[dws.oinfo.name] = lambda f: sol.freqresp.extra_outputs[
-                    dws.oinfo.name
+                    dws.oinfo.name  # noqa: B023
                 ]
                 sol.noises.append(dws.oinfo.name)
 

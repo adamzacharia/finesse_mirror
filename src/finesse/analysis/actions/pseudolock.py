@@ -1,12 +1,13 @@
+import numpy as np
 from more_itertools import pairwise
 from scipy.sparse import diags
-import numpy as np
+
+from finesse.components import Beamsplitter, Mirror
+from finesse.exceptions import FinesseException
 
 from ...solutions import BaseSolution
-from .base import Action
 from . import Operator
-from finesse.exceptions import FinesseException
-from finesse.components import Mirror, Beamsplitter
+from .base import Action
 
 
 class PseudoLockCavitySolution(BaseSolution):
@@ -120,14 +121,14 @@ class PseudoLockCavity(Action):
         self,
         cavity,
         *,
-        mode=[0, 0],
+        mode=None,
         lowest_loss=False,
         feedback=None,
         name="pseudo_lock_cavity",
     ):
         super().__init__(name)
         self.cavity = cavity
-        self.mode = mode
+        self.mode = [0, 0] if mode is None else mode
         self.lowest_loss = lowest_loss
         self.feedback = feedback
 
@@ -312,7 +313,7 @@ class PseudoLockDRFPMI(Action):
         }
 
     def _requests(self, model, memo, first=True):
-        for name, (_from, _to, via) in self.operators.items():
+        for _from, _to, via in self.operators.values():
             memo["keep_nodes"].append(_from)
             memo["keep_nodes"].append(_to)
             if via:
@@ -375,7 +376,7 @@ class PseudoLockDRFPMI(Action):
         # Loop through all the opeators are multiply them together to get
         # each reduced operator
         sol.operators = {}
-        for name, (nodes, connections, operators) in ws.items():
+        for name, (_, _, operators) in ws.items():
             M = np.eye(sim.model_settings.num_HOMs)
             for op in operators:
                 if op.view.ndim == 1:

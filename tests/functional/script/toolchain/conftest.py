@@ -1,24 +1,25 @@
 import pytest
-from finesse.model import Model
-from finesse.parameter import float_parameter
-from finesse.symbols import OPERATORS, FUNCTIONS
+
+from finesse.analysis.actions import Action
 from finesse.components.general import Connector
 from finesse.components.node import NodeDirection, NodeType
-from finesse.analysis.actions import Action
+from finesse.model import Model
+from finesse.parameter import float_parameter
 from finesse.script.adapter import (
-    ItemAdapter,
-    ElementDumper,
-    ElementFactory,
-    ElementSetter,
-    ElementDocumenter,
+    AnalysisDocumenter,
     AnalysisDumper,
     AnalysisFactory,
     AnalysisSetter,
-    AnalysisDocumenter,
-    CommandMethodSetter,
     CommandMethodDocumenter,
+    CommandMethodSetter,
+    ElementDocumenter,
+    ElementDumper,
+    ElementFactory,
+    ElementSetter,
+    ItemAdapter,
 )
 from finesse.script.spec import KatSpec
+from finesse.symbols import FUNCTIONS, OPERATORS
 
 
 @pytest.fixture
@@ -159,12 +160,16 @@ def fake_element_adapter_factory(fake_adapter):
     def _(
         element_cls,
         full_name="fake_element",
-        getter_kwargs={},
-        factory_kwargs={},
-        setter_kwargs={},
-        documenter_kwargs={},
+        getter_kwargs=None,
+        factory_kwargs=None,
+        setter_kwargs=None,
+        documenter_kwargs=None,
         **adapter_kwargs,
     ):
+        getter_kwargs = {} if getter_kwargs is None else getter_kwargs
+        factory_kwargs = {} if factory_kwargs is None else factory_kwargs
+        setter_kwargs = {} if setter_kwargs is None else setter_kwargs
+        documenter_kwargs = {} if documenter_kwargs is None else documenter_kwargs
         return fake_adapter(
             full_name,
             getter=ElementDumper(item_type=element_cls, **getter_kwargs),
@@ -182,12 +187,16 @@ def fake_analysis_adapter_factory(fake_adapter):
     def _(
         analysis_cls,
         full_name="fake_analysis",
-        getter_kwargs={},
-        factory_kwargs={},
-        setter_kwargs={},
-        documenter_kwargs={},
+        getter_kwargs=None,
+        factory_kwargs=None,
+        setter_kwargs=None,
+        documenter_kwargs=None,
         **adapter_kwargs,
     ):
+        getter_kwargs = {} if getter_kwargs is None else getter_kwargs
+        factory_kwargs = {} if factory_kwargs is None else factory_kwargs
+        setter_kwargs = {} if setter_kwargs is None else setter_kwargs
+        documenter_kwargs = {} if documenter_kwargs is None else documenter_kwargs
         return fake_adapter(
             full_name,
             getter=AnalysisDumper(item_type=analysis_cls, **getter_kwargs),
@@ -210,11 +219,13 @@ def fake_command_adapter_factory(fake_adapter):
         full_name="fake_command",
         sig_ignore=("model",),
         setter=None,
-        setter_kwargs={},
+        setter_kwargs=None,
         documenter=None,
-        documenter_kwargs={},
+        documenter_kwargs=None,
         **adapter_kwargs,
     ):
+        setter_kwargs = {} if setter_kwargs is None else setter_kwargs
+        documenter_kwargs = {} if documenter_kwargs is None else documenter_kwargs
         if setter is None:
             setter = CommandMethodSetter(
                 item_type=command_func, sig_ignore=sig_ignore, **setter_kwargs

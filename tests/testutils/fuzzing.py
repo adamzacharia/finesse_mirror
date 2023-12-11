@@ -1,25 +1,24 @@
 """Fuzzing utilities for tests."""
 
 import numpy as np
+from finesse import Model
+from finesse.script.spec import KATSPEC
+from finesse.symbols import OPERATORS
 from hypothesis import assume
 from hypothesis.strategies import (
-    composite,
-    recursive,
-    one_of,
-    integers,
-    floats,
-    complex_numbers,
     characters,
-    text,
-    lists,
-    sampled_from,
-    from_regex,
+    complex_numbers,
+    composite,
     dictionaries,
+    floats,
+    from_regex,
+    integers,
+    lists,
+    one_of,
+    recursive,
+    sampled_from,
+    text,
 )
-from finesse import Model
-from finesse.symbols import OPERATORS
-from finesse.script.spec import KATSPEC
-
 
 # Deadline setting for fuzzing; see #292.
 DEADLINE = 1000
@@ -136,7 +135,8 @@ def open_expressions(draw, rhs):
 
 
 @composite
-def expressions(draw, rhs=numbers()):
+def expressions(draw, rhs=None):
+    rhs = numbers() if rhs is None else rhs
     # return draw(one_of(open_expressions(rhs), bracketed_expressions(rhs)))
     return draw(open_expressions(rhs))
 

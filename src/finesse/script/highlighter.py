@@ -1,10 +1,11 @@
 """KatScript lexer for syntax highlighting with Pygments."""
 
 
-from pygments.lexer import Lexer, RegexLexer, using, bygroups
+import re
+
 import pygments
 import pygments.token as token
-import re
+from pygments.lexer import Lexer, RegexLexer, bygroups, using
 
 
 class KatScriptPygmentsLexer(Lexer):
@@ -38,8 +39,8 @@ class KatScriptPygmentsLexer(Lexer):
     }
 
     def get_tokens_unprocessed(self, text):
-        from finesse.script.parser import KatParser
         import finesse.script.containers as containers
+        from finesse.script.parser import KatParser
 
         parser = KatParser()
         script = parser.parse(text)
@@ -49,14 +50,14 @@ class KatScriptPygmentsLexer(Lexer):
         # `script.arguments` (where this information is available), and tag those that
         # have some special meaning.
         for arg in script.arguments:
-            if type(arg) == containers.KatFunction:
+            if isinstance(arg, containers.KatFunction):
                 arg.directive._syntax_highlight_type = token.Name.Function.Magic
-            elif type(arg) == containers.KatElement:
+            elif isinstance(arg, containers.KatElement):
                 arg.directive._syntax_highlight_type = token.Keyword.Type
                 arg.name._syntax_highlight_type = token.Text
 
         for tok in script.sorted_tokens:
-            if type(tok) == containers.KatMetaToken:
+            if isinstance(tok, containers.KatMetaToken):
                 continue
             elif hasattr(tok, "_syntax_highlight_type"):
                 # If we've already tagged this token, just use the tagged type.

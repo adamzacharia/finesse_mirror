@@ -4,12 +4,13 @@ Plotting tools for Finesse, providing convenient style templates for
 and/or probe outputs.
 """
 
-from .style import list_styles, use, context
+from .graph import graphviz_draw, plot_graph, plot_graphviz, plot_nx_graph
 from .plot import Plotter, bode, plot_field, rescale_axes_SI_units
-from .graph import plot_graph, plot_nx_graph, plot_graphviz, graphviz_draw
+from .style import context, list_styles, use
 from .tools import init
 
 __all__ = (
+    "graphviz_draw",
     "Plotter",
     "init",
     "list_styles",
@@ -20,4 +21,5 @@ __all__ = (
     "plot_nx_graph",
     "plot_graphviz",
     "plot_field",
+    "rescale_axes_SI_units",
 )

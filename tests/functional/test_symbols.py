@@ -1,9 +1,11 @@
-import finesse
 import operator
-import numpy as np
 from functools import reduce
 from itertools import permutations
-from finesse.symbols import expand, collect, coefficient_and_term, Constant, expand_pow
+
+import numpy as np
+
+import finesse
+from finesse.symbols import Constant, coefficient_and_term, collect, expand, expand_pow
 
 
 def test_multiply_reordering():
@@ -54,7 +56,7 @@ def test_equality_sum():
         b = finesse.symbols.Variable("b")
         args = [2, a, b]
         for comb in permutations(args):
-            assert np.sum(args) == 2 + a + b
+            assert np.sum(comb) == 2 + a + b
 
 
 def test_equality_mul():
@@ -63,7 +65,7 @@ def test_equality_mul():
         b = finesse.symbols.Variable("b")
         args = [2, a, b]
         for comb in permutations(args):
-            assert np.prod(args) == 2 * a * b
+            assert np.prod(comb) == 2 * a * b
 
 
 def test_simplify():
@@ -160,8 +162,9 @@ def test_matrix_prods():
 
 
 def test_nary_add_to_binary_add():
-    from finesse.symbols import Variable, operator_add
     from operator import add
+
+    from finesse.symbols import Variable, operator_add
 
     a = Variable("a")
     b = Variable("b")
@@ -181,8 +184,9 @@ def test_nary_add_to_binary_add():
 
 
 def test_nary_mul_to_binary_add():
-    from finesse.symbols import Variable, operator_mul
     from operator import mul
+
+    from finesse.symbols import Variable, operator_mul
 
     a = Variable("a")
     b = Variable("b")
@@ -202,8 +206,9 @@ def test_nary_mul_to_binary_add():
 
 
 def test_binary_to_nary_mul():
-    from finesse.symbols import Variable, operator_mul
     from operator import mul
+
+    from finesse.symbols import Variable, operator_mul
 
     a = Variable("a")
     b = Variable("b")
@@ -219,8 +224,9 @@ def test_binary_to_nary_mul():
 
 
 def test_binary_to_nary_add():
-    from finesse.symbols import Variable, operator_add
     from operator import add
+
+    from finesse.symbols import Variable, operator_add
 
     a = Variable("a")
     b = Variable("b")
@@ -261,11 +267,11 @@ def test_constant():
         # should happen, end up with a reduced constant
         y = Constant(1) + Constant(4)
         assert y == 5
-        assert type(y) == Constant
+        assert isinstance(y, Constant)
 
         y = Constant(1) * Constant(4)
         assert y == 4
-        assert type(y) == Constant
+        assert isinstance(y, Constant)
 
 
 def test_named_constant_collect():

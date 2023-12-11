@@ -17,8 +17,6 @@ class SaveModelAttrSolution(BaseSolution):
         Dictionary of model attribute values
     """
 
-    pass
-
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Plot(Action):

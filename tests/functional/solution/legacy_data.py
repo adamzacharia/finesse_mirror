@@ -4,13 +4,14 @@ from os import path
 import numpy as np
 from finesse import Model
 
+
 # this gets regenetered each
 # time which is quite expesive
 # TODO optimise this unit test
 # if it gets expensive to run
 @pytest.fixture
 def output_test_obj(noxaxis):
-    """ Executed model object """
+    """Executed model object."""
     ifo = Model()
 
     ifo.parse_legacy(

@@ -6,16 +6,17 @@ else is (and should be) in `setup.cfg`. Eventually it should be possible to get 
 """
 
 import os
-import sys
 import platform
-import tempfile
-import subprocess
 import shutil
+import subprocess
+import sys
+import tempfile
+from distutils.errors import CompileError
 from pathlib import Path
-from setuptools import setup
+
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
-from distutils.errors import CompileError
+from setuptools import setup
 
 SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
@@ -23,7 +24,14 @@ NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
 CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
 
 
-def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[]):
+def check_cc_compilation(
+    code, include_paths=None, lib_paths=None, libs=None, args=None
+):
+    include_paths = [] if include_paths is None else include_paths
+    lib_paths = [] if lib_paths is None else lib_paths
+    libs = [] if libs is None else libs
+    args = [] if args is None else args
+
     fn = lambda x: [x] if type(x) is str else x
     tmpdir = tempfile.mkdtemp()
     curdir = os.getcwd()
@@ -49,7 +57,11 @@ def check_cc_compilation(code, include_paths=[], lib_paths=[], libs=[], args=[])
     return result == 0
 
 
-def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+def is_openmp_installed(include_paths=None, lib_paths=None, libs=None, args=None):
+    include_paths = [] if include_paths is None else include_paths
+    lib_paths = [] if lib_paths is None else lib_paths
+    libs = [] if libs is None else libs
+    args = [] if args is None else args
     return check_cc_compilation(
         r"""
         #include <omp.h>
@@ -66,7 +78,11 @@ def is_openmp_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
     )
 
 
-def is_klu_installed(include_paths=[], lib_paths=[], libs=[], args=[]):
+def is_klu_installed(include_paths=None, lib_paths=None, libs=None, args=None):
+    include_paths = [] if include_paths is None else include_paths
+    lib_paths = [] if lib_paths is None else lib_paths
+    libs = [] if libs is None else libs
+    args = [] if args is None else args
     return check_cc_compilation(
         r"""
         #include "klu.h"
@@ -256,9 +272,9 @@ def osx_openmp_check(open_mp_args, lib):
 
 
 def scipy_cython_check():
-    from packaging import version
-    import scipy
     import cython
+    import scipy
+    from packaging import version
 
     min_scipy_version = "1.11.2"
 

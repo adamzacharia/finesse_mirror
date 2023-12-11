@@ -4,11 +4,12 @@ These are special exceptions that add extra context-specific information when er
 occur during parsing or unparsing.
 """
 
-from itertools import chain
 from collections import defaultdict
+from itertools import chain
+
 from ..exceptions import FinesseException
-from ..utilities import ngettext, option_list, add_linenos
-from .containers import KatCoordinate, KatBounds
+from ..utilities import add_linenos, ngettext, option_list
+from .containers import KatBounds, KatCoordinate
 from .util import index_ranges, scriptsorted
 
 
@@ -263,7 +264,7 @@ class KatScriptError(KatParsingError):
                 linebounds[bound.start.lineno].append((bound, flag))
             else:
                 laststart = bound.start
-                for lineno in range(bound.start.lineno, bound.stop.lineno):
+                for _ in range(bound.start.lineno, bound.stop.lineno):
                     newstop = KatCoordinate(laststart.lineno + 1, 0)
                     chunk = (KatBounds(laststart, newstop), flag)
                     linebounds[laststart.lineno].append(chunk)

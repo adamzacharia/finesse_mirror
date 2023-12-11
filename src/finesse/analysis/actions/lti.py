@@ -1,14 +1,17 @@
 """Collection of Actions that deal linear time invariant (LTI) modelling tasks."""
 
-from ..runners import run_fsig_sweep, run_fsig_sweep2, run_fsig_sweep3
-from ...solutions import BaseSolution
-from ...components import DegreeOfFreedom
-from .base import Action, names_to_nodes
-import numpy as np
 import logging
+
+import numpy as np
+
+from finesse.components import Node
 from finesse.components.node import NodeType
 from finesse.exceptions import FinesseException
-from finesse.components import Node
+
+from ...components import DegreeOfFreedom
+from ...solutions import BaseSolution
+from ..runners import run_fsig_sweep, run_fsig_sweep2, run_fsig_sweep3
+from .base import Action, names_to_nodes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -674,7 +677,7 @@ class FrequencyResponse3(Action):
 
     def _requests(self, model, memo, first=True):
         for flist in [self.input_freqs, self.output_freqs]:
-            for freq in self.input_freqs:
+            for freq in flist:
                 try:
                     if model.fsig.f.ref not in freq.parameters():
                         raise IndexError()

@@ -4,20 +4,18 @@ Cohen JS. Computer algebra and symbolic computation: mathematical methods. First
 edition, 2003.
 """
 
-import warnings
 import abc
+import logging
+import operator
+import warnings
+from contextlib import contextmanager
+from functools import reduce
 
 import numpy as np
 
 from finesse import constants
-from finesse.utilities import is_iterable
 from finesse.exceptions import FinesseException
-
-from contextlib import contextmanager
-from functools import reduce
-import operator
-import logging
-
+from finesse.utilities import is_iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -497,6 +495,7 @@ def finesse2sympy(expr, iter_num=0):
     use cases.
     """
     import sympy
+
     from finesse.parameter import ParameterRef
 
     iter_num += 1
@@ -556,8 +555,10 @@ def finesse2sympy(expr, iter_num=0):
         )
 
 
-def sympy2finesse(expr, symbol_dict={}, iter_num=0):
+def sympy2finesse(expr, symbol_dict=None, iter_num=0):
     import sympy
+
+    symbol_dict = {} if symbol_dict is None else symbol_dict
 
     iter_num += 1
     if isinstance(expr, sympy.Mul):
@@ -1340,7 +1341,7 @@ def expand_pow(y):
                         if n == 0:
                             return 1
                         terms = np.array([1], dtype="O")
-                        for i in range(abs(n)):
+                        for _ in range(abs(n)):
                             terms = np.outer(terms, base.args)
                         if n > 0:
                             return terms.sum().collect()

@@ -1,11 +1,11 @@
 """"""
+import numpy as np
 from finesse.cymath.sparsemath import CSRMatrix
 from scipy.sparse import random
-import numpy as np
 
 
 def test_sparse_csr_multiply():
-    for i in range(1000):
+    for _ in range(1000):
         N = np.random.randint(1, 10)
         M = np.random.randint(1, 10)
         A = random(M, N, dtype=complex, density=0.25).todense()
@@ -16,7 +16,7 @@ def test_sparse_csr_multiply():
 
 
 def test_sparse_csr_vector_matrix_vector():
-    for i in range(1000):
+    for _ in range(1000):
         N = np.random.randint(1, 10)
         M = np.random.randint(1, 10)
         A = random(M, N, dtype=complex, density=0.5).todense()
@@ -37,7 +37,7 @@ def test_sparse_csr_vector_matrix_vector():
 
 
 def test_sparse_csr_vector_hermitian_matrix_vector():
-    for i in range(1000):
+    for _ in range(1000):
         N = np.random.randint(1, 10)
         M = np.random.randint(1, 10)
         A = random(M, N, dtype=complex, density=0.5).todense()

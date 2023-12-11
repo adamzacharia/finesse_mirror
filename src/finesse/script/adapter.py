@@ -15,14 +15,15 @@ methods and members of the adapter can be overridden.
 
 import abc
 import inspect
-from functools import partial, cached_property
-from enum import unique, Enum
 import logging
-from typing import get_type_hints, Any, Union, List
 from dataclasses import dataclass
-from ..parameter import Parameter, ParameterRef
+from enum import Enum, unique
+from functools import cached_property, partial
+from typing import Any, List, Union, get_type_hints
+
 from ..element import ModelElement
-from ..env import TERMINAL_WIDTH, INDENT
+from ..env import INDENT, TERMINAL_WIDTH
+from ..parameter import Parameter, ParameterRef
 
 LOGGER = logging.getLogger(__name__)
 
@@ -223,7 +224,7 @@ class ItemAdapter:
         return f"❮{self.__class__.__name__}.{self.full_name} @ {hex(id(self))}❯"
 
 
-class ItemHandler(metaclass=abc.ABCMeta):
+class ItemHandler:
     """Root class for all dumper, setter, factory and documenter objects."""
 
     def __init__(self, *, item_type):
@@ -474,7 +475,7 @@ class ItemDocumenter(ItemHandler, metaclass=abc.ABCMeta):
         raise NotImplementedError
 
 
-class SignatureArgumentMixin(metaclass=abc.ABCMeta):
+class SignatureArgumentMixin:
     """Mixin providing ability to retrieve signature arguments from a Python function.
 
     Parameters
@@ -613,7 +614,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
     def _parameter_values(self, adapter, item):
         values = []
 
-        for arg, param in self.arguments().items():
+        for param in self.arguments().values():
             name = param.name
 
             try:
@@ -667,7 +668,7 @@ class SignatureAttributeParameterMixin(SignatureArgumentMixin, metaclass=abc.ABC
         setattr(item, field, value)
 
 
-class NumpyStyleDocstringGetterMixin(metaclass=abc.ABCMeta):
+class NumpyStyleDocstringGetterMixin:
     def __init__(self, *, doc_type=None, **kwargs):
         super().__init__(**kwargs)
         self._doc_type = doc_type
