@@ -40,10 +40,12 @@ def canFreeze(cls):
             and self.__dict__["____FROZEN____"]
             and not hasattr(self, name)
         ):
+            # due to python name mangling
+            private_name = f"_{self.__class__.__name__}__name"
             if hasattr(self, "name"):
                 n = self.name
-            elif hasattr(self, "__name"):
-                n = self.__name
+            elif hasattr(self, private_name):
+                n = getattr(self, private_name)
             else:
                 n = self.__class__.__name__
 
@@ -66,7 +68,7 @@ class Freezable:
         self._freeze()
 
     def __iter__(self):
-        return (i for key, i in self.__dict__.items() if key[0] != "_")
+        return (val for _, val in self.items())
 
     def items(self):
-        return ((key, i) for key, i in self.__dict__.items() if key[0] != "_")
+        return ((key, val) for key, val in self.__dict__.items() if key[0] != "_")

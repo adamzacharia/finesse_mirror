@@ -1,7 +1,7 @@
 """Kat script utility functions."""
 
-from itertools import groupby
 from collections import defaultdict
+from itertools import groupby
 
 
 def index_ranges(intlist):
@@ -28,7 +28,7 @@ def index_ranges(intlist):
     def sub(x):
         return x[1] - x[0]
 
-    for k, iterable in groupby(enumerate(sorted(intlist)), sub):
+    for _, iterable in groupby(enumerate(sorted(intlist)), sub):
         indices = list(iterable)
         if len(indices) == 1:
             yield str(indices[0][1])

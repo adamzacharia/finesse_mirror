@@ -1,15 +1,13 @@
-from finesse.components.node import NodeType, NodeDirection
-from finesse.components.general import Connector, LocalDegreeOfFreedom
-from finesse.components.workspace import (
-    ConnectorWorkspace,
-    Connections,
-)
-import numpy as np
-from finesse.parameter import float_parameter
-from more_itertools import roundrobin
-from finesse.symbols import Symbol
-from finesse.parameter import Parameter, ParameterRef
 from copy import copy
+
+import numpy as np
+from more_itertools import roundrobin
+
+from finesse.components.general import Connector, LocalDegreeOfFreedom
+from finesse.components.node import NodeDirection, NodeType
+from finesse.components.workspace import Connections, ConnectorWorkspace
+from finesse.parameter import Parameter, ParameterRef, float_parameter
+from finesse.symbols import Symbol
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -96,17 +94,13 @@ class DegreeOfFreedom(Connector):
         if add_AC:
             # Only add AC connections if there are some AC drives/readouts
             for i, node in enumerate(self.drives):
-                if self.drives[i].AC_IN:
-                    self.out._add_node(f"i{i}", None, node=self.drives[i].AC_IN)
-                    self._register_node_coupling(
-                        f"AC_in{i}", self.AC.i, self.drives[i].AC_IN
-                    )
+                if node.AC_IN:
+                    self.out._add_node(f"i{i}", None, node=node.AC_IN)
+                    self._register_node_coupling(f"AC_in{i}", self.AC.i, node.AC_IN)
 
-                if self.drives[i].AC_OUT:
-                    self.out._add_node(f"o{i}", None, node=self.drives[i].AC_OUT)
-                    self._register_node_coupling(
-                        f"out{i}_AC", self.drives[i].AC_OUT, self.AC.o
-                    )
+                if node.AC_OUT:
+                    self.out._add_node(f"o{i}", None, node=node.AC_OUT)
+                    self._register_node_coupling(f"out{i}_AC", node.AC_OUT, self.AC.o)
 
     @property
     def node_amplitude_pairs(self):
@@ -135,7 +129,7 @@ class DegreeOfFreedom(Connector):
 
     def __remove_setters(self):
         # need to remove our
-        for node, amp in zip(self.drives, self.amplitudes):
+        for node in self.drives:
             dc_param = node.DC
             if dc_param is not None:
                 node.DC.remove_external_setter(self)

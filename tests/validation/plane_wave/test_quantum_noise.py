@@ -1,8 +1,9 @@
 """Plane wave quantum noise tests."""
-import pytest
 import numpy as np
-from scipy import constants
+import pytest
+from finesse.exceptions import FinesseException
 from numpy.testing import assert_allclose
+from scipy import constants
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ def test_vacuum_quantum_noise(lossy_mirror_model):
     )
 
     # Trying to detect quantum noise without an fsig should raise an error
-    with pytest.raises(Exception):
+    with pytest.raises(FinesseException):
         lossy_mirror_model.run()
     lossy_mirror_model.parse("fsig(1)")
     out = lossy_mirror_model.run()

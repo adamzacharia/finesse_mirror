@@ -1,7 +1,7 @@
-from finesse.cmatrix import KLUMatrix
 import numpy as np
-from scipy.sparse import random
 import pytest
+from finesse.cmatrix import KLUMatrix
+from scipy.sparse import random
 
 
 def test_fill_za_zmvc():
@@ -65,7 +65,7 @@ def test_sparse_do_fill_prop_za_zm(conj, incr, rhs_value):
     M.factor()
     M.solve()
 
-    for i in range(3):
+    for _ in range(3):
         Vab[:] = random(3, 3, dtype=complex, density=1).todense()
         a = 3.1 + 1j
         m = random(3, 3, dtype=complex, density=1).todense()

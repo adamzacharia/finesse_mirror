@@ -1,10 +1,10 @@
 """Temporary actions allow for temporary state changes to perform some chosen set of
 actions with, then returning to the original state."""
 
-from .base import Action, convert_str_to_parameter
-from ...parameter import GeometricParameter
 import logging
 
+from ...parameter import GeometricParameter
+from .base import Action, convert_str_to_parameter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ class Temporary(Action):
         state.apply(self.temp_action)
 
         curr_sol = None
-        for i, action in enumerate(self.actions):
+        for action in self.actions:
             next_sol = state.apply(action)
             if next_sol and not curr_sol:
                 first = next_sol  # need to return the first one

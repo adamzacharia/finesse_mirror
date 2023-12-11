@@ -1,9 +1,9 @@
 """Cavity tests."""
 
 import pytest
-from networkx.exception import NetworkXNoPath
 from finesse import Model
-from finesse.components import Cavity, Beamsplitter
+from finesse.components import Beamsplitter, Cavity
+from networkx.exception import NetworkXNoPath
 from testutils.diff import assert_cavities_equivalent
 
 
@@ -29,21 +29,21 @@ def test_choice_of_cavity_via_doesnt_matter(mdl_triangular):
     difference to the computed cavity properties."""
     # Cavity without via.
     mdl_ref = mdl_triangular()
-    cav_ref = Cavity("cav_ref", mdl_ref.m1.p1.o, mdl_ref.m1.p2.i)
+    cav_ref = Cavity("cav", mdl_ref.m1.p1.o, mdl_ref.m1.p2.i)
     mdl_ref.add(cav_ref)
 
     # Cavities with vias.
     mdl_via1 = mdl_triangular()
-    cav_via1 = Cavity("cav_via1", mdl_via1.m1.p1.o, via=mdl_via1.m2.p2.i)
+    cav_via1 = Cavity("cav", mdl_via1.m1.p1.o, via=mdl_via1.m2.p2.i)
     mdl_via1.add(cav_via1)
     mdl_via2 = mdl_triangular()
-    cav_via2 = Cavity("cav_via2", mdl_via2.m1.p1.o, via=mdl_via2.m2.p1.o)
+    cav_via2 = Cavity("cav", mdl_via2.m1.p1.o, via=mdl_via2.m2.p1.o)
     mdl_via2.add(cav_via2)
     mdl_via3 = mdl_triangular()
-    cav_via3 = Cavity("cav_via3", mdl_via3.m1.p1.o, via=mdl_via3.m3.p2.i)
+    cav_via3 = Cavity("cav", mdl_via3.m1.p1.o, via=mdl_via3.m3.p2.i)
     mdl_via3.add(cav_via3)
     mdl_via4 = mdl_triangular()
-    cav_via4 = Cavity("cav_via4", mdl_via4.m1.p1.o, via=mdl_via4.m3.p1.o)
+    cav_via4 = Cavity("cav", mdl_via4.m1.p1.o, via=mdl_via4.m3.p1.o)
     mdl_via4.add(cav_via4)
 
     assert_cavities_equivalent(cav_ref, cav_via1)

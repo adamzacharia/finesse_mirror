@@ -3,9 +3,6 @@
 """Finesse is a Python package for simulating interferometers in the frequency
 domain."""
 
-import sys
-import locale
-
 
 PROGRAM = __name__
 DESCRIPTION = "Simulation program for laser interferometers."

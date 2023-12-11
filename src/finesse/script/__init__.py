@@ -10,9 +10,9 @@ from functools import reduce
 from spellchecker import SpellChecker
 
 from ..env import INDENT, TERMINAL_WIDTH
+from ..parameter import parameterproperty
 from ..utilities import opened_file
 from .spec import KATSPEC
-from ..parameter import parameterproperty
 
 # Match fnmatch wildcards.
 WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
@@ -574,7 +574,7 @@ def help_(directive, spec=None):
         pieces.append(doc)
 
         # Look for a KatScript directive producing this type.
-        for key, adapter in spec.directives.items():
+        for adapter in spec.directives.values():
             if adapter is None or adapter.factory is None:
                 continue
 

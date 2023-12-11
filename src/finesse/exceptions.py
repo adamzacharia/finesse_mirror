@@ -36,8 +36,6 @@ class ExternallyControlledException(FinesseException):
     """Raised when a parameter value is changed but there are other elements that are
     controlling what the value is."""
 
-    pass
-
 
 class ComponentNotConnected(FinesseException):
     pass
@@ -90,8 +88,6 @@ class BeamTraceException(FinesseException):
 
 class ConvergenceException(FinesseException):
     """Indicates an algorithm has failed to converge to some requested tolerance."""
-
-    pass
 
 
 class TotalReflectionError(FinesseException):
@@ -299,5 +295,3 @@ class ContextualTypeError(ContextualArgumentError):
 
 class NoLinearEquations(FinesseException):
     """Thrown when a simulation has no linear equations to solve."""
-
-    pass

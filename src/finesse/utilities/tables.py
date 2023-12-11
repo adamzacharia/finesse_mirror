@@ -4,12 +4,13 @@ This code is inspired by the tabulate package which can be found at
 https://github.com/astanin/python-tabulate/ and on PyPI
 """
 
-from click import echo
 import csv
-from html import escape as htmlescape
-import numpy as np
 import re
 import unicodedata
+from html import escape as htmlescape
+
+import numpy as np
+from click import echo
 
 from .misc import opened_file
 
@@ -317,12 +318,12 @@ class Table:
     def __str__(self):
         return self.generate_grid_table()
 
-    def generate_html_cell(self, row, column, style=dict()):
+    def generate_html_cell(self, row, column, style=None):
         """Generate html code for the table cell at position (row, column).
 
         `style` may contain pairs of style options with their values.
         """
-        style = style.copy()
+        style = {} if style is None else style
         if (self.headerrow and row == 0) or (self.headercolumn and column == 0):
             c = '<th style="{}">{}</th>'
         else:

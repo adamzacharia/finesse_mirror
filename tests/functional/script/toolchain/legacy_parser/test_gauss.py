@@ -4,13 +4,12 @@ import pytest
 
 
 def test_nonexistent_node_invalid(parser):
-    """
-    Test that creating a gauss command with a component/node that
-    doesn't exist throws an error.
+    """Test that creating a gauss command with a component/node that doesn't exist
+    throws an error.
 
     See #221.
     """
-    with pytest.raises(Exception):
+    with pytest.raises(KeyError):
         parser.parse(
             """
             l laser 2.5 0.0 0.0 n1

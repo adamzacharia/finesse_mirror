@@ -15,7 +15,7 @@ def model_element_validators(klass):
         except KeyError:
             validator = None
 
-        yield name, validator
+        yield pinfo.name, validator
 
 
 if __name__ == "__main__":
@@ -29,7 +29,7 @@ if __name__ == "__main__":
 
         if validators:
             for parameter, validator in validators.items():
-                status = f" --- **no validator**" if validator is None else ""
+                status = " --- **no validator**" if validator is None else ""
                 print(f"* [ ] `{parameter}`{status}")
         else:
             print("*No model parameters.*")

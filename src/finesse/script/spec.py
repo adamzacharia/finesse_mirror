@@ -6,37 +6,37 @@ This defines supported KatScript syntax and maps it to Finesse Python classes vi
 
 from __future__ import annotations
 
-import abc
 import logging
 from collections import ChainMap
-from .. import components, detectors, locks, symbols, frequency
+
+from .. import components, detectors, frequency, locks, symbols
+from ..analysis import actions, noise
+from ..components import electronics, mechanical
 from ..config import config_instance
 from ..model import Model
-from ..components import mechanical, electronics
-from ..analysis import actions, noise
 from .adapter import (
-    Argument,
-    ArgumentDump,
-    ArgumentType,
-    ItemAdapter,
-    ItemDumper,
-    ItemSetter,
-    ElementDumper,
-    ElementDump,
-    ElementFactory,
-    ElementSetter,
-    ElementDocumenter,
-    CommandMethodSetter,
-    CommandMethodDocumenter,
-    CommandPropertyDumper,
-    CommandPropertySetter,
-    CommandPropertyDocumenter,
+    AnalysisDocumenter,
     AnalysisDumper,
     AnalysisFactory,
     AnalysisSetter,
-    AnalysisDocumenter,
-    SignatureArgumentMixin,
+    Argument,
+    ArgumentDump,
+    ArgumentType,
     CommandDump,
+    CommandMethodDocumenter,
+    CommandMethodSetter,
+    CommandPropertyDocumenter,
+    CommandPropertyDumper,
+    CommandPropertySetter,
+    ElementDocumenter,
+    ElementDump,
+    ElementDumper,
+    ElementFactory,
+    ElementSetter,
+    ItemAdapter,
+    ItemDumper,
+    ItemSetter,
+    SignatureArgumentMixin,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -214,7 +214,7 @@ class VariableDumper(ItemDumper):
             )
 
 
-class FsigArgumentsMixin(metaclass=abc.ABCMeta):
+class FsigArgumentsMixin:
     def arguments(self, **kwargs):
         # FIXME: these would ideally come from Fsig's constructor, but we can't inspect
         # Cython types.

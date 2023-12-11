@@ -3,13 +3,15 @@
 Currently just uses pickles until HDF is working.
 """
 
-import numpy as np
-import pickle
-from finesse.env import warn
-import json
-from collections import defaultdict
 import importlib
+import json
 import os.path
+import pickle
+from collections import defaultdict
+
+import numpy as np
+
+from finesse.env import warn
 
 # NOTE ssl: h5py is not available on OSX for ARM64 as of 2022-01-20; see #448.
 try:
@@ -161,8 +163,8 @@ def load_solution_hdf(filename):
         raise RuntimeError("h5py not available; cannot dump to HDF. See #448.")
 
     def _load_group(data, parent=None):
-        groups = list(filter(lambda x: type(x[1]) == h5py.Group, data.items()))
-        datasets = list(filter(lambda x: type(x[1]) == h5py.Dataset, data.items()))
+        groups = list(filter(lambda x: isinstance(x[1], h5py.Group), data.items()))
+        datasets = list(filter(lambda x: isinstance(x[1], h5py.Dataset), data.items()))
         new_sol = None
 
         if "__solution__.type" in data.attrs:
@@ -207,8 +209,8 @@ def load_solution_hdf(filename):
             return new_sol
 
     with h5py.File(filename, "r") as f:
-        groups = list(filter(lambda x: type(x[1]) == h5py.Group, f.items()))
-        datasets = list(filter(lambda x: type(x[1]) == h5py.Dataset, f.items()))
+        groups = list(filter(lambda x: isinstance(x[1], h5py.Group), f.items()))
+        datasets = list(filter(lambda x: isinstance(x[1], h5py.Dataset), f.items()))
         if len(datasets):
             warn("Found datasets in root which wasn't expected")
         if len(groups) != 1:
@@ -217,7 +219,8 @@ def load_solution_hdf(filename):
 
 
 def save(obj, filename, format=None):
-    f"""Saves a Finesse solution object to a file. Two options are available: HDF5 and Pickle.
+    """Saves a Finesse solution object to a file. Two options are available: HDF5 and
+    Pickle.
 
     Parameters
     ----------
@@ -226,9 +229,9 @@ def save(obj, filename, format=None):
     filename : str
         A path and filename to save the output. If the path does not exist it will
         be created.
-    formation : str, optional
-        For HDF files use one of {HDF_EXTENSIONS} or
-        pickle files use one of {PICKLE_EXTENSIONS}.
+    format : str, optional
+        For HDF files use one of ".h5", ".hdf5", ".hdf" or
+        pickle files use one of ".pkl", ".pickle".
         If `None` then the extension of the `filename` is used.
     """
     if format is None:

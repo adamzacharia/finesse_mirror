@@ -8,11 +8,11 @@ import abc
 import logging
 import time
 from collections import defaultdict
-import finesse
-from finesse.tree import TreeNode
-from finesse.solutions import BaseSolution
-from finesse.utilities.components import names_to_nodes
 
+import finesse
+from finesse.solutions import BaseSolution
+from finesse.tree import TreeNode
+from finesse.utilities.components import names_to_nodes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -280,7 +280,7 @@ class Action(metaclass=abc.ABCMeta):
 
         found_actions = []
 
-        for key, value in self.__dict__.items():
+        for value in self.__dict__.values():
             if isinstance(value, Action):
                 found_actions.append(value)
             elif isinstance(value, (tuple, list, set)):

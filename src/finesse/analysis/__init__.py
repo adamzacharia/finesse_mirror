@@ -1,11 +1,11 @@
 """Contains actions which can be performed on a model."""
 
-#from finesse.analysis.axes import (
+# from finesse.analysis.axes import (
 #    noxaxis,
 #    xaxis,
 #    x2axis,
 #    x3axis,
-#)
+# )
 
 from finesse.analysis.beamtrace import (
     beam_trace,
@@ -14,12 +14,4 @@ from finesse.analysis.beamtrace import (
 
 from .actions import Action
 
-__all__ = (
-    "noxaxis",
-    "xaxis",
-    "x2axis",
-    "x3axis",
-    "beam_trace",
-    "abcd",
-    "Action"
-)
+__all__ = ("noxaxis", "xaxis", "x2axis", "x3axis", "beam_trace", "abcd", "Action")

@@ -5,22 +5,19 @@ These Readout components essentially describe baseband and broadband detectors s
 DC and RF demodulated photodiodes typically used in optical experiments.
 """
 
-import numpy as np
 import types
 from collections import defaultdict
-import finesse
 
+import numpy as np
+
+import finesse
 from finesse.components.general import Connector, borrows_nodes
 from finesse.components.node import Node, NodeDirection, NodeType, Port
 from finesse.components.workspace import ConnectorWorkspace
-from finesse.parameter import float_parameter
-from finesse.element import ModelElement
 from finesse.detectors import pdtypes
-
-from finesse.detectors.compute.quantum import (
-    QShot0Workspace,
-    QShotNWorkspace,
-)
+from finesse.detectors.compute.quantum import QShot0Workspace, QShotNWorkspace
+from finesse.element import ModelElement
+from finesse.parameter import float_parameter
 
 doc_readout_param = """"
 Parameters
@@ -40,15 +37,23 @@ class ReadoutWorkspace(ConnectorWorkspace):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class _Readout(Connector):
-    f"""Abstract class that provides basic functionality similar to all Readouts.
-    Underscore because users should not be accessing it directly.
-
-    {doc_readout_param}
-    """
-
     def __init__(
         self, name: str, optical_node: Node, pdtype=None, output_detectors: bool = False
     ):
+        """Abstract class that provides basic functionality similar to all Readouts.
+        Underscore because users should not be accessing it directly.
+
+        Parameters
+        ----------
+        name : str
+            Name of readout element
+        optical_node : Node
+            Node object which this readout element should look at
+        pdtype : str, dict
+            A name of a pdtype defintion or a dict represeting a pdtype definition
+        output_detectors : bool, optional
+            _description_, by default False
+        """
         super().__init__(name)
         self.pdtype = pdtype
         self.__output_detectors = output_detectors
@@ -114,14 +119,6 @@ class ReadoutDetectorOutput(ModelElement):
 @borrows_nodes()
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ReadoutDC(_Readout):
-    f"""A Readout component which represents a photodiode measuring the intensity of
-    some incident field. Audio band intensity signals present in the incident optical field
-    are converted into an electrical signal and output at the `self.DC` port, which has a
-    single `self.DC.o` node.
-
-    {doc_readout_param}
-    """
-
     def __init__(
         self,
         name: str,
@@ -129,6 +126,22 @@ class ReadoutDC(_Readout):
         pdtype=None,
         output_detectors: bool = False,
     ):
+        """A Readout component which represents a photodiode measuring the intensity of
+        some incident field. Audio band intensity signals present in the incident
+        optical field are converted into an electrical signal and output at the
+        `self.DC` port, which has a single `self.DC.o` node.
+
+        Parameters
+        ----------
+        name : str
+            Name of readout element
+        optical_node : Node
+            Node object which this readout element should look at
+        pdtype : str, dict
+            A name of a pdtype defintion or a dict represeting a pdtype definition
+        output_detectors : bool, optional
+            _description_, by default False
+        """
         super().__init__(
             name, optical_node, pdtype=pdtype, output_detectors=output_detectors
         )
@@ -170,8 +183,8 @@ class ReadoutDC(_Readout):
 
     def _get_output_workspaces(self, sim):
         from finesse.detectors import PowerDetector, QuantumShotNoiseDetector
-        from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import PD0Workspace
+        from finesse.detectors.workspace import OutputInformation
 
         wss = []
 
@@ -316,8 +329,8 @@ class ReadoutRF(_Readout):
             PowerDetectorDemod1,
             QuantumShotNoiseDetectorDemod1,
         )
-        from finesse.detectors.workspace import OutputInformation
         from finesse.detectors.compute.power import PD0Workspace, PD1Workspace
+        from finesse.detectors.workspace import OutputInformation
 
         wss = []
         for quadrature in ("I", "Q"):

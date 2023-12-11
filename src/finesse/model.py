@@ -1996,12 +1996,12 @@ class Model(Freezable):
         elif isinstance(obj, detectors.Detector):
             # Tell component to associate itself with this model
             if obj.name in self.__detectors:
-                raise Exception(
+                raise FinesseException(
                     f"Detector with name {obj.name} already added to this model"
                 )
 
             if obj.node is not None and obj.node._model != self:
-                raise Exception(
+                raise FinesseException(
                     f"The node of detector {obj.name}, {obj.node}, is not part of {self!r}"
                 )
 

@@ -47,8 +47,6 @@ class SaveMatrixSolution(BaseSolution):
         available.
     """
 
-    pass
-
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SaveMatrix(Action):

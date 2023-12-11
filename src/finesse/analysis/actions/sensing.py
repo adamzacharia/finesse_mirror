@@ -1,21 +1,23 @@
 """Collection of Actions that deal with sensing tasks such as computing sensing
 matrices, optimising RF readouts, etc."""
 
-from .base import Action
-from .lti import FrequencyResponse
-from ...solutions import BaseSolution
-from ...simulations import CarrierSignalMatrixSimulation
-from ...parameter import deref
-from ...utilities.tables import NumberTable
-from . import elements_to_name
-from finesse.components import DegreeOfFreedom
-from finesse.components.readout import ReadoutDetectorOutput, ReadoutRF
-from finesse.utilities.misc import deprecation_warning
-from finesse.exceptions import FinesseException
-from finesse.parameter import Parameter, ParameterRef
+import logging
 
 import numpy as np
-import logging
+
+from finesse.components import DegreeOfFreedom
+from finesse.components.readout import ReadoutDetectorOutput, ReadoutRF
+from finesse.exceptions import FinesseException
+from finesse.parameter import Parameter, ParameterRef
+from finesse.utilities.misc import deprecation_warning
+
+from ...parameter import deref
+from ...simulations import CarrierSignalMatrixSimulation
+from ...solutions import BaseSolution
+from ...utilities.tables import NumberTable
+from . import elements_to_name
+from .base import Action
+from .lti import FrequencyResponse
 
 LOGGER = logging.getLogger(__name__)
 
@@ -680,8 +682,8 @@ class CheckLinearity(Action):
 
         sensing_matrix = state.apply(SensingMatrixDC(lock_dof_names, readout_names))
         gain_matrix = np.zeros((N, N))
-        for dof_idx, dof in enumerate(lock_dof_names):
-            for rd_idx, rd in enumerate(readout_names):
+        for dof_idx in range(N):
+            for rd_idx in range(N):
                 err_sig = err_sig_names[rd_idx]
                 val = sensing_matrix.out[dof_idx, rd_idx]
                 if "_Q" in err_sig:

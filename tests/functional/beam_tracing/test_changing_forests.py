@@ -686,7 +686,7 @@ def test_coupled_cavity_intersection_couplings(coupled_cavity_model: Model):
         (IFO.m2.p2.i, IFO.m2.p1.o),
     )
 
-    pchange = getattr(IFO.elements["m1"], "Rcx")
+    pchange = IFO.elements["m1"].Rcx
     pchange.is_tunable = True
     with IFO.built() as sim:
         assert len(sim.changing_mismatch_couplings) == len(expect_mm_couplings)

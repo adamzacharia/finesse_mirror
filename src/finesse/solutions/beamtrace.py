@@ -8,15 +8,15 @@ import numpy as np
 
 from ..components import Cavity, Space
 from ..components.general import Connector
-from ..components.node import Port, OpticalNode
+from ..components.node import OpticalNode, Port
 from ..env import is_interactive, warn
+from ..exceptions import FinesseException
 from ..gaussian import BeamParam
-from ..symbols import evaluate, Symbol
 from ..solutions.base import BaseSolution
+from ..symbols import Symbol, evaluate
 from ..utilities.misc import is_iterable, pairwise
 from ..utilities.tables import NumberTable
 from ..utilities.text import scale_si
-from ..exceptions import FinesseException
 
 LOGGER = logging.getLogger(__name__)
 
@@ -987,7 +987,7 @@ class PropagationSolution(BaseSolution):
 
         # Get the maximum defocus change
         max_dS = max(dS_per_space.values())
-        for (space, dS), via_waist in zip(dS_per_space.items(), via_waists.values()):
+        for space, via_waist in zip(dS_per_space, via_waists.values()):
             # If a waist exists in this space then want to automatically
             # increase the weighting by resetting dS to twice the maximum
             # so that resolution increases around the waist
@@ -1531,8 +1531,8 @@ class PropagationSolution(BaseSolution):
         an : FuncAnimation
             Handle to the animation.
         """
-        import matplotlib.pyplot as plt
         import matplotlib.animation as animation
+        import matplotlib.pyplot as plt
 
         if not self.symbolic:
             raise RuntimeError(
