@@ -99,7 +99,9 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
         rtn[0][i].f1_index = f1.index
         rtn[0][i].f2_index = f2.index
         rtn[0][i].order = _order
-        rtn[0][i].order_index = int(np.argwhere(orders == _order))
+        order_index = np.argwhere(orders == _order)
+        assert order_index.shape == (1, 1)
+        rtn[0][i].order_index = int(order_index[0][0])
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
