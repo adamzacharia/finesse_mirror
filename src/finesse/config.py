@@ -2,11 +2,11 @@
 
 # NOTE: this module gets imported by `finesse` directly, so cannot itself import from
 # `finesse` and cannot import packages that themselves import from `finesse`.
-import os
-from pathlib import Path
 import importlib.resources
-from configparser import RawConfigParser
 import logging
+import os
+from configparser import RawConfigParser
+from pathlib import Path
 
 from . import datastore
 from .utilities import option_list
@@ -184,7 +184,7 @@ class _FinesseConfig(RawConfigParser):
 
         # Load the bundled configuration.
         self.read_string(
-            importlib.resources.read_text(__package__, "finesse.ini"),
+            (importlib.resources.files("finesse") / "finesse.ini").read_text(),
             source="<bundled finesse.ini>",
         )
 
