@@ -18,7 +18,7 @@ from .exceptions import (
 )
 from .env import warn
 from .warnings import  ModelParameterSettingWarning
-from .symbols import PYFUNCTION_MAP, Symbol, Resolving
+from .symbols import PYFUNCTION_MAP, Symbol, Resolving, Function
 from .utilities import is_iterable
 from .exceptions import FinesseException, ExternallyControlledException
 
@@ -52,14 +52,14 @@ class ParameterRef(Symbol):
     def __init__(self, param):
         if param is None:
             raise ValueError("ParameterRef cannot reference None")
-        self.__param = weakref.ref(param)
+        self.__param = param
         self.__name = self.parameter.full_name
         self.__cyexpr_name = self.__name.replace(".", "_").lower().encode("UTF-8")
         self.__full_name = self.parameter.full_name
 
     @property
     def parameter(self):
-        return self.__param()
+        return self.__param
 
     @property
     def name(self):
@@ -96,12 +96,18 @@ class ParameterRef(Symbol):
         return self.parameter.owner
 
     def __symeq__(self, obj):
-        if isinstance(obj, ParameterRef):
+        if isinstance(obj, Function):
+            return obj == self
+        elif isinstance(obj, ParameterRef):
             if obj.parameter is self.parameter:
                 return True
+            else:
+                return False
         elif isinstance(obj, Parameter):
             if obj is self.parameter:
                 return True
+            else:
+                return False
         else:
             # Otherwise it's not another parameter ref, I guess we could
             # also check for numeric equality?
@@ -117,37 +123,16 @@ class ParameterRef(Symbol):
         result = cls.__new__(cls)
         memo[id(self)] = result
         result.__dict__.update(deepcopy(self.__dict__, memo))
-        owner_id = id(self.parameter.owner)
-        owner = memo.get(owner_id)
-
-        if type(owner) is Model:
-            new_model = memo.get(id(self.parameter.owner))
-        else:
-            new_model = memo.get(id(self.parameter.owner._model))
-
-        # We need to update this reference later on
-        # This will be called when the port property
-        # is accessed. When this happens we'll peak back
-        # at the memo once it has been filled and get
-        # the new port reference. After this the refcount
-        # for this function should goto zero and be garbage
-        # collected
-        def update_later():
-            result.__param = weakref.ref(
-                getattr(memo[owner_id], self.parameter.name)
-            )
-
-        result.__param = update_later  # just in case something calls this weakref in the meantime
-        new_model.after_deepcopy.append(update_later)
-
         return result
 
     def eval(self, keep_changing_symbols=False, subs=None, keep=None, **kwargs):
         p = self.parameter
 
+        # variables might always need to be kept as it's value is changing
         if keep_changing_symbols and p.is_changing:
             return self
 
+        # Always just keep if requested to
         if keep is not None:
             if self.name == keep:
                 return self
@@ -155,16 +140,21 @@ class ParameterRef(Symbol):
                 if self.name in keep or self in keep:
                     return self
 
-        if subs is not None:
-            if self.name in subs:
-                return subs[self.name]
-            if self in subs:
-                return subs[self]
-
-        if hasattr(p.value, "eval"):
-            return p.value.eval()
+        result = None
+        if subs is not None and (self.name in subs or self in subs):
+            # If we are subbing the value of this symbol
+            result = self.substitute(subs)
         else:
-            return p.value
+            # else lets use it's current value
+            result = p.value
+
+        if hasattr(result, "eval"):
+            if subs is not None:
+                result = result.substitute(subs).eval()
+            else:
+                result = result.eval()
+
+        return result
 
 
 cdef class Parameter:
@@ -715,6 +705,15 @@ cdef class Parameter:
 
     def __bool__(self):
         return bool(self.value)
+
+    def __array_ufunc__(self, ufunc, method, *args, **kwargs):
+        if method == "__call__":
+            ARGS = (
+                (_.value if isinstance(_, Parameter) else _) for _ in args
+            )
+            return ufunc(*ARGS, **kwargs)
+        return NotImplemented
+
 
 
 cdef class GeometricParameter(Parameter):

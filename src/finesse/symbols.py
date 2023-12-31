@@ -10,8 +10,11 @@ import operator
 import warnings
 from contextlib import contextmanager
 from functools import reduce
+from numbers import Number
 
 import numpy as np
+
+from collections import defaultdict
 
 from finesse import constants
 from finesse.exceptions import FinesseException
@@ -32,7 +35,20 @@ _SIMPLIFICATION_ENABLED = False  # Global flag to state if simplification will h
 
 @contextmanager
 def simplification(allow_flagged=False):
-    """When used any symbol operations will use simplification methods."""
+    """When used any symbolic operations will apply various simplification rules rather
+    than recording everything symbolic operation, to preserve intent. This is useful
+    when you want situations like 0*a -> 0, or a*a -> a**2. A complete simplification is
+    not applied but it will generally yeild more efficient symbolic expressions. Intent
+    preservation is required by KatScript so that it can serialise and deserialise
+    (unparse and parse) a model into a script form without losing specific equations.
+    For example, it often useful to record how many minus signs or factors of two have
+    been used in an expression, rather than cancelling them out for record keeping.
+
+    Parameters
+    ----------
+    allow_flagged : bool, optional
+        When True, it will not throw an error if already in a simplification state.
+    """
     global _SIMPLIFICATION_ENABLED
 
     if allow_flagged and _SIMPLIFICATION_ENABLED:
@@ -70,18 +86,34 @@ def operator_sub(*args):
     return reduce(operator.sub, args)
 
 
+def add_sort_key(a):
+    try:
+        # chr(58) is the character after 9 so
+        # numerical numbers come first.
+        if a.op is operator_add:
+            return chr(58)
+        elif a.op is operator.pow:
+            return chr(58) + str(a.args[0]) + str(a.args[1])
+        else:
+            return str(a)
+    except AttributeError:
+        if hasattr(a, "name"):
+            return a.name
+        else:
+            return str(a)
+
+
 def MAKE_simplify_add(dir):
     def simplify_add(self, other):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("+", operator.add, self, other)
             else:
                 return Function("+", operator.add, other, self)
 
-        if np.all(self == 0):
+        if isinstance(self, Number) and np.all(self == 0):
             return other
-        elif np.all(other == 0):
+        elif isinstance(other, Number) and np.all(other == 0):
             return self
         elif type(self) is Constant and type(other) is Constant:
             if self.is_named and other.is_named:
@@ -111,24 +143,54 @@ def MAKE_simplify_add(dir):
             a = process(self)
             b = process(other)
 
-            def sort_key(a):
-                try:
-                    # chr(58) is the character after 9 so
-                    # numerical numbers come first.
-                    if a.op is operator_add:
-                        return chr(58)
-                    elif a.op is operator.pow:
-                        return chr(58) + str(a.args[0]) + str(a.args[1])
-                    else:
-                        return str(a)
-                except AttributeError:
-                    return a.name
+            args = [*a, *b]
+            # Collect all the terms together. Whilst `collect` could be used
+            # it has the potential for infinite loops and extra steps not needed
+            terms = defaultdict(list)  # each of the terms and its multiplier
 
-            f = Function("+", operator_add, *a, *b)
-            f.args.sort(key=sort_key)
-            return f
+            for x in args:
+                c, t = coefficient_and_term(x)
+                terms[t].append(c)
+
+            collected_args = []
+            for k, v in terms.items():
+                if k is None:  # constants
+                    # append indvidually and avoid using `sum` to stop infinite loops
+                    # don't include zeros in simplification
+                    for k in v:
+                        if k != 0:
+                            collected_args.append(k)
+                else:
+                    s = sum(v)
+                    if s != 0:
+                        collected_args.append(s * k)
+
+            if len(collected_args) == 0:
+                rtn = Constant(0)
+            elif len(collected_args) == 1:
+                rtn = collected_args[0]
+            else:
+                collected_args.sort(key=add_sort_key)
+                rtn = Function("+", operator_add, *collected_args)
+            return rtn
 
     return simplify_add
+
+
+def mul_sort_key(a):
+    "Sorting key for multiplication arguments. Puts constants first then others"
+    if isinstance(a, (Number, Constant)):
+        return chr(0) + str(a)
+    else:
+        try:
+            if a.op is operator_add:
+                return str(a)
+            elif a.op is operator.pow:
+                return str(a.args[0]) + str(a.args[1])
+            elif hasattr(a, "name"):
+                return a.name
+        except AttributeError:
+            return str(a)
 
 
 def reduce_mul_args(args):
@@ -163,19 +225,6 @@ def reduce_mul_args(args):
             a.append([base, exp])
         return a
 
-    def sort_key(a):
-        try:
-            # chr(58) is the character after 9 so
-            # numerical numbers come first.
-            if a.op is operator_add:
-                return chr(58)
-            elif a.op is operator.pow:
-                return chr(58) + str(a.args[0]) + str(a.args[1])
-            else:
-                return str(a)
-        except AttributeError:
-            return a.name
-
     if len(args) > 1:
         scalars, matrices = reduce(_reduce_mul_args, args, ([Constant(1)], []))
         if np.all(scalars[0] == 1):
@@ -184,13 +233,14 @@ def reduce_mul_args(args):
             else:
                 scalars.pop(0)
         # Sort arguments alphabetically using str form of symbols
-        scalars.sort(key=sort_key)
+        scalars.sort(key=mul_sort_key)
         # Now it's ordered, powers will be grouped
         # together so we can reduce them too
         pow_args = reduce(
             _reduce_mul_args_pows, scalars[1:], [list(base_exponent(scalars[0]))]
         )
-        args = list(b**e for b, e in pow_args)
+        # any 0**n or 1**n simplify out
+        args = list(b**e for b, e in pow_args if e != 0 and b != 1)
         args.extend(matrices)
 
     return args
@@ -198,7 +248,6 @@ def reduce_mul_args(args):
 
 def MAKE_simplify_mul(dir):
     def simplify_mul(self, other):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("*", operator.mul, self, other)
@@ -219,6 +268,10 @@ def MAKE_simplify_mul(dir):
                 try:
                     if a.op is operator_mul:
                         a = a.args
+                    elif a.op is operator.pos:
+                        a = [+1, *a.args]
+                    elif a.op is operator.neg:
+                        a = [-1, *a.args]
                     else:
                         a = (a,)
                 except AttributeError:
@@ -236,8 +289,10 @@ def MAKE_simplify_mul(dir):
             args = reduce_mul_args(args)
             if len(args) > 1:
                 return Function("*", operator_mul, *args)
-            else:
+            elif len(args) == 1:
                 return args[0]
+            else:
+                return Constant(1)
 
     return simplify_mul
 
@@ -246,37 +301,46 @@ def MAKE_simplify_sub(dir):
     _simplify_sub = MAKE_simplify_add(dir)
 
     def simplify_sub(self, other):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             if dir == "LOP":
                 return Function("-", operator.sub, self, other)
             else:
                 return Function("-", operator.sub, other, self)
-
-        if dir == "LOP":
-            return _simplify_sub(self, -other)
         else:
-            return _simplify_sub(-self, other)
+            if dir == "LOP":
+                return _simplify_sub(self, -other)
+            else:
+                return _simplify_sub(-self, other)
 
     return simplify_sub
 
 
 def MAKE_simplify_neg():
     def simplify_neg(self):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             return Function("-", operator.neg, self)
         else:
+            # converts to a multiplication to make simplifying easier
             return -1 * self
 
     return simplify_neg
+
+
+def MAKE_simplify_pos():
+    def simplify_pos(self):
+        if not _SIMPLIFICATION_ENABLED:
+            return Function("+", operator.pos, self)
+        else:
+            # no need for any extra operation here
+            return self
+
+    return simplify_pos
 
 
 def MAKE_simplify_pow(dir):
     def simplify_pow(self, exp):
         if dir == "ROP":
             self, exp = exp, self
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             return Function("**", operator.pow, self, exp)
 
@@ -298,7 +362,6 @@ def MAKE_simplify_pow(dir):
 
 def MAKE_LOP_simplify_truediv():
     def simplify_truediv(self, other):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             return Function("/", operator.truediv, self, other)
 
@@ -318,7 +381,6 @@ def MAKE_LOP_simplify_truediv():
 
 def MAKE_ROP_simplify_truediv():
     def simplify_truediv(self, other):
-        global _SIMPLIFICATION_ENABLED
         if not _SIMPLIFICATION_ENABLED:
             return Function("/", operator.truediv, other, self)
 
@@ -345,6 +407,7 @@ OPERATORS = {
     "__rsub__": MAKE_simplify_sub("ROP"),
     "__rmul__": MAKE_simplify_mul("ROP"),
     "__neg__": MAKE_simplify_neg(),
+    "__pos__": MAKE_simplify_pos(),
     "__pow__": MAKE_simplify_pow("LOP"),
     "__rpow__": MAKE_simplify_pow("ROP"),
     "__truediv__": MAKE_LOP_simplify_truediv(),
@@ -453,7 +516,7 @@ op_repr = {
 }
 
 
-def display(a):
+def display(a, dunder=False):
     """For a given Symbol this method will return a human readable string representing
     the various operations it contains.
 
@@ -461,6 +524,9 @@ def display(a):
     ----------
     a : :class:`.Symbol`
         Symbol to print
+    dunder : bool
+        If True, the names of variables have double underscores pre- and suf-fixing
+        the names. Functions are not double underscored.
 
     Returns
     -------
@@ -477,7 +543,10 @@ def display(a):
 
         return sop(*sargs).replace("-1*", "-").replace("+-", "-").replace("*1/", "/")
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
-        return a.name
+        if dunder:
+            return "__" + a.name + "__"
+        else:
+            return a.name
     elif type(a) is Symbol:
         return f"❮Symbol @ {hex(id(a))}❯"
     else:
@@ -675,10 +744,10 @@ class Symbol(abc.ABC):
     __rfloordiv__ = OPERATORS["__rfloordiv__"]
     __matmul__ = OPERATORS["__matmul__"]
     __neg__ = OPERATORS["__neg__"]
+    __pos__ = OPERATORS["__pos__"]
     __mod__ = OPERATORS["__mod__"]
     __rmod__ = OPERATORS["__rmod__"]
     __abs__ = FUNCTIONS["abs"]
-    __pos__ = FUNCTIONS["pos"]
     conjugate = FUNCTIONS["conj"]
     conj = FUNCTIONS["conj"]
     exp = FUNCTIONS["exp"]
@@ -717,10 +786,14 @@ class Symbol(abc.ABC):
             obj = obj.to_nary_add_mul()
         if isinstance(self, Function) and not self._is_narg_expression_tree:
             self = self.to_nary_add_mul()
+
         return self.__symeq__(obj)
 
     def __symeq__(self, obj):
-        return id(self) == id(obj)
+        if isinstance(obj, Function):
+            return obj == self
+        else:
+            return id(self) == id(obj)
 
     def __float__(self):
         v = self.eval()
@@ -745,6 +818,7 @@ class Symbol(abc.ABC):
 
     @property
     def value(self):
+        "The current value of this symbol"
         return self.eval()
 
     def __str__(self):
@@ -770,7 +844,10 @@ class Symbol(abc.ABC):
         return res
 
     def parameters(self, memo=None):
-        """Returns all the parameters that are present in this symbolic statement."""
+        """Returns all the parameters that are present in this symbolic expression.
+
+        Parameters are symbols whose values are attached to a model
+        """
         if memo is None:
             memo = set()
 
@@ -783,8 +860,8 @@ class Symbol(abc.ABC):
         return list(memo)
 
     def all(self, predicate, memo=None):
-        """Returns all the arguments that are present in this symbolic statement which
-        satisify the predicate.
+        """Returns all the symbols that are present in this expression which satisify
+        the predicate.
 
         Parameters
         ----------
@@ -797,7 +874,8 @@ class Symbol(abc.ABC):
         if hasattr(self, "op"):
             for _ in self.args:
                 _.all(predicate, memo)
-        elif predicate(self):
+
+        if predicate(self):
             memo.add(self)
 
         return list(memo)
@@ -847,7 +925,7 @@ class Symbol(abc.ABC):
         ...     '''
         ... )
         >>> model.a.value.expand_symbols()
-        <Symbolic='((c.value+d.value)+1)' @ 0x7faa4d351c10>
+        <Symbolic='((c+d)+1)' @ 0x7faa4d351c10>
 
         Parameters
         ----------
@@ -865,10 +943,11 @@ class Symbol(abc.ABC):
             params = sym.parameters()
             if len(params) == 0:
                 return None
-            elif not all(p.parameter.is_symbolic for p in params):
+            elif not any(p.parameter.is_symbolic for p in params):
                 return None
             else:
-                return sym.eval(subs={p: process(p) for p in params})
+                subs = {p: process(p) for p in params if p.parameter.is_symbolic}
+                return sym.substitute(subs)
 
         sym = self
         while True:
@@ -902,33 +981,120 @@ class Symbol(abc.ABC):
         """
         if hasattr(self, "op"):
             with simplification(allow_flagged=True):
-                # calling to_nary_add_mul here as it's basically the same but
-                # just won't keep opening a new context manager each time
-                return self.op(*(_.to_nary_add_mul() for _ in self.args))
+                if self.op is operator.pos:
+                    return self.args[0].to_nary_add_mul()
+                elif self.op is operator.neg:
+                    return -1 * self.args[0].to_nary_add_mul()
+                else:
+                    # calling to_nary_add_mul here as it's basically the same but
+                    # just won't keep opening a new context manager each time
+                    return self.op(*(_.to_nary_add_mul() for _ in self.args))
         else:
             return self
 
-    def lambdify(self, *args):
+    def lambdify(
+        self,
+        *args,
+        expand_symbols=False,
+    ):
         """Converts this symbolic expression into a function that can be called.
 
         Parameters
         ----------
-        args : optional
+        args : Symbols
             Symbols to use to make up the arguments of the generated function. If
-            none are provided `self.parameters()` is used instead and defines the
-            argument ordering for all free symbolic variables.
+            none are provided then the current values of `ParameterRef`s are used
+            and `Variables` are left as they are.
+
+        expand_symbols : bool, optional
+            If True, the expression will first have any dependent variables expanded.
+            See `.expand_symbols`.
         """
+        from finesse.parameter import ParameterRef
+
         # Convert to a string form, which is in a python evaluatable format, then
         # run eval on it to get a lambda function
-        sym_str = str(self)
-        if len(args) == 0:
-            args = self.parameters()
+        if expand_symbols:
+            expr = self.expand_symbols()
+        else:
+            expr = self
+
+        sym_str = display(expr, dunder=True)
+        params = expr.all(lambda x: isinstance(x, (Variable, ParameterRef)))
+
         ARGS = []
         for arg in args:
-            ARGS.append(arg.full_name.replace(".", "__"))
-            sym_str = sym_str.replace(arg.full_name, ARGS[-1])
+            if arg not in params:
+                raise NameError(
+                    f"`{arg}` is not a valid symbol to make as an argument to this the lambda function in this expression: {sym_str}"
+                )
+            if hasattr(arg, "full_name"):
+                ARGS.append(arg.full_name.replace(".", "__"))
+                sym_str = sym_str.replace(arg.full_name, ARGS[-1])
+            else:
+                ARGS.append(arg.name.replace(".", "__"))
+                sym_str = sym_str.replace(arg.name, ARGS[-1])
 
-        return eval(f"lambda {','.join(ARGS)}: {sym_str}")
+        _globals = {}
+
+        for arg in params:
+            if arg not in args:
+                if isinstance(arg, Variable):
+                    _globals[arg.name] = arg
+                elif hasattr(arg, "owner") and hasattr(arg.owner, "name"):
+                    _globals[arg.owner.name] = arg.owner
+                else:
+                    # for model parameters
+                    _globals[arg.name] = arg.owner.get(arg.name)
+
+        # get functions used so that they can be exposed to the eval
+        for func in expr.all(lambda x: isinstance(x, Function)):
+            if func.__class__.__module__ != "__builtin__":
+                _globals[func.name] = func.op
+
+        return eval(f"lambda {','.join(ARGS)}: {sym_str}", _globals)
+
+    @staticmethod
+    def _check_substitution(subs):
+        if "__checked__" not in subs:
+            # Need this check to pre-subsitute any constants back into
+            constants = {k: v for k, v in subs.items() if not hasattr(v, "substitute")}
+            if len(constants) > 0:
+                for key in list(subs.keys()):
+                    if hasattr(subs[key], "substitute"):
+                        subs[key] = subs[key].substitute(constants)
+            subs["__checked__"] = True
+
+    def substitute(self, mapping):
+        """Uses a dictionary to substitute terms in this expression with another. This
+        does not perform any evaluation of any terms, unlike `eval(subs=...)`.
+
+        Notes
+        -----
+        The symbolic substitution implemented here is not recursive, consider:
+
+        >>> y = a + b
+        >>> y.subs({a:a+b, b:a}) # results in => a+b+a
+
+        Here `b` is not replaced in the substitutions. The only time this happens
+        is if one mapping is purely numeric:
+
+        >>> y.subs({a:a+b, b:1}) # results in => a+2
+
+        Parameters
+        ----------
+        mapping : dict
+            Dictionary of substitutions/mappings to make. Keys can be the actual symbol
+            or the name of the symbol in string form. Values must all be proper symbols.
+        """
+        self._check_substitution(mapping)
+
+        if self.name in mapping:
+            return mapping[self.name]
+        elif self in mapping:
+            return mapping[self]
+        else:
+            return self
 
 
 class Matrix(Symbol):
@@ -967,7 +1133,9 @@ class Constant(Symbol):
         return str(self.__name or self.__value)
 
     def __symeq__(self, obj):
-        if isinstance(obj, Constant):
+        if isinstance(obj, Function):
+            return obj == self.value
+        elif isinstance(obj, Constant):
             return obj.value == self.value
         else:
             return obj == self.value
@@ -979,6 +1147,23 @@ class Constant(Symbol):
         """
         # Add the class to reduce chance of hash collisions.
         return hash((type(self), self.value))
+
+    def substitute(self, subs):
+        """Uses a dictionary to substitute terms in this expression with another. This
+        does not perform any evaluation of any terms, unlike `eval(subs=...)`.
+
+        Parameters
+        ----------
+        subs : dict
+            Dictionary of substitutions to make. Keys can be the actual symbol or
+            the name of the symbol in string form. Values must all be proper symbols.
+        """
+        self._check_substitution(subs)
+
+        if subs and self in subs:
+            return subs[self]
+        else:
+            return self
 
     def eval(self, subs=None, **kwargs):
         """Evaluate this constant.
@@ -1067,16 +1252,22 @@ class Variable(Symbol):
     def name(self):
         return self.__name
 
+    def __symeq__(self, obj):
+        if isinstance(obj, Variable):
+            return self.name == obj.name
+        else:
+            return False
+
     def eval(self, subs=None, keep=None, **kwargs):
-        """Evaluates this variable and returns either itself or a numeric value.
+        """Evaluates this variable and returns either itself or a substituted value.
 
         Parameters
         ----------
         subs : dict
-            Dictionary of numeric values to substitute for variables
+            Dictionary of object
         keep : iterable, str
             A collection of names of variables to keep as variables when
-            evaluating.
+            evaluating. Keep will override any substitution.
         """
         if keep:
             if self.name == keep:
@@ -1084,13 +1275,11 @@ class Variable(Symbol):
             elif is_iterable(keep):
                 if self.name in keep or self in keep:
                     return self
-        if subs:
-            if self.name in subs:
-                return subs[self.name]
-            if self in subs:
-                return subs[self]
 
-        return self
+        if subs is not None:
+            return self.substitute(subs)
+        else:
+            return self
 
 
 class Function(Symbol):
@@ -1127,11 +1316,34 @@ class Function(Symbol):
     """
 
     def __init__(self, name, operation, *args):
-        global _SIMPLIFICATION_ENABLED
         self.__simplified_expr_tree = _SIMPLIFICATION_ENABLED
         self.name = str(name)
         self.args = list(as_symbol(_) for _ in args)
         self.op = operation
+
+    def substitute(self, subs):
+        """Uses a dictionary to substitute terms in this expression with another. This
+        does not perform any evaluation of any terms, unlike `eval(subs=...)`.
+
+        Parameters
+        ----------
+        subs : dict
+            Dictionary of substitutions to make. Keys can be the actual symbol or
+            the name of the symbol in string form. Values must all be proper symbols.
+        """
+        try:
+            args = tuple(_.substitute(subs) for _ in self.args)
+            return self.op(*args)
+        except ZeroDivisionError:
+            return np.nan  # return
+        except TypeError as ex:
+            msg = f"Whilst evaluating {self.op}{self.args} this error was raised:\n`    {ex}`"
+            for _ in self.args:
+                if _.value is None:
+                    msg += f"\nHint: {_} is `None` make sure it is defined before being used."
+                    if _.parameter.full_name == "fsig.f":
+                        msg += " if using KatScript use `fsig(f)` before this line."
+            raise FinesseException(msg)
 
     def eval(self, **kwargs):
         """Evaluates the operation.
@@ -1194,13 +1406,44 @@ class Function(Symbol):
         return False
 
     def __symeq__(self, obj):
-        if isinstance(obj, Function):
-            if self.op == obj.op:
-                return all([a == b for a, b in zip(self.args, obj.args)])
+        if not isinstance(obj, Symbol) and (obj == 0 or obj == 1):
+            # Some dumb checks for common comparisons for things like 0
+            return False
+
+        if self is obj:
+            return True
+
+        # Need to simplify functions first before comparisons
+        A = self
+        B = obj
+
+        if not isinstance(A, Function):
+            # A might not be a function anymore if simplified away to variable
+            # 2*a/2 -> a
+            return A == obj
+
+        if isinstance(B, Function):
+            if A.op == B.op:
+                if len(A.args) != len(B.args):
+                    return False
+                else:
+                    return all([a == b for a, b in zip(A.args, B.args)])
+            if B.op is operator.pos:
+                return A == B.args[0]
+            elif B.op is operator.neg:
+                return A == -1 * B.args[0]
             else:
                 return False
         else:
-            return False
+            # pos and neg comparisons are some what annoying, if we
+            # convert them to multiply it becomes a simple product arg
+            # comparison
+            if A.op is operator.pos:
+                return A.args[0] == B
+            elif A.op is operator.neg:
+                return (-1) * A.args[0] == B
+            else:
+                return False
 
     def __hash__(self):
         return hash((Function, self.op, *(hash(_) for _ in self.args)))
@@ -1265,9 +1508,17 @@ def collect(y):
                 for k, v in args.items():
                     out += k * v
                 return out
+
             elif len(y.args) > 0:
                 # y is some other operator, which may have args that need collecting
-                return y.op(*(collect(_) for _ in y.args))
+                # pos and neg we can simplify here to just return itself, or
+                # by multiplying by -1
+                if y.op is operator.pos:
+                    return collect(y.args[0])
+                elif y.op is operator.neg:
+                    return -1 * collect(y.args[0])
+                else:
+                    return y.op(*(collect(_) for _ in y.args))
             else:
                 return y
     else:
@@ -1276,17 +1527,29 @@ def collect(y):
 
 def coefficient_and_term(y):
     try:
-        if y.op is operator_mul:
+        if y.op is operator_mul or y.op is operator.mul:
             if not y._is_narg_expression_tree:
                 y = y.to_nary_add_mul()  # simplification happens on nary trees
-            args = reduce_mul_args(y.args)
-            if type(args[0]) is not Constant:
+            args = y.args
+            if all(type(_) is Constant for _ in args):
+                # if all constants then probably a named constant time other
+                # like 2*pi
+                coeff = y
+                term = None
+            elif type(args[0]) is not Constant:
+                # There are no constant values so just variables/functions/etc
                 coeff = Constant(1)
                 term = np.prod(args)
             else:
-                coeff = args[0]
-                term = np.prod(args[1:])
+                coeff = args[0]  # Just the constants at the start
+                term = np.prod(
+                    args[1:]
+                )  # then the rest of the args should be variables/etc
             return coeff, term
+        elif y.op is operator.pos:
+            return Constant(1), y.args[0]
+        elif y.op is operator.neg:
+            return Constant(-1), y.args[0]
         else:
             return Constant(1), y
     except AttributeError:

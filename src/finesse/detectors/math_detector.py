@@ -1,7 +1,7 @@
-from .general import Detector
-from ..components.readout import ReadoutDetectorOutput
+from finesse.detectors.general import Detector
+from finesse.components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.symbols import Symbol, Constant
+from finesse.symbols import Symbol, Constant, Variable
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -16,7 +16,8 @@ class MathDetectorWorkspace(DetectorWorkspace):
         self.detectors = [  # will select constants, whose value is a detector
             a
             for a in self.expression.all(
-                lambda a: isinstance(a.value, (Detector, ReadoutDetectorOutput))
+                lambda a: isinstance(a, (Constant, Variable))
+                and isinstance(a.value, (Detector, ReadoutDetectorOutput))
             )
         ]
         out_wss = set(  # workspaces can be in both lists
