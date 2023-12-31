@@ -44,4 +44,4 @@ def test_expression_references__simplified(model):
     # Get the dump for the last variable.
     dump = list(adapter.getter(adapter, model))[2]
     script = unparse(dump)
-    assert script == "variable c (((((b**-1)*a)+(-1*b))+2)+(a*b))"
+    assert script == "variable c ((((-1*b)+2)+(a*(b**-1)))+(a*b))"

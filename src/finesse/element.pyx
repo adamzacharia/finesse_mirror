@@ -535,7 +535,7 @@ cdef class ElementWorkspace:
                         ) == -1:
                             return -1
                 except:
-                    raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={<Parameter>self.chprm[i]}")
+                    raise RuntimeError(f"Issue compiling cython expression :: {(<Parameter>self.chprm[i]).full_name}={(<Parameter>self.chprm[i]).value}")
         return 0
 
     cpdef update_parameter_values(self) noexcept:

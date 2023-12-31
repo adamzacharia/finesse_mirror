@@ -95,7 +95,7 @@ Python and also in KatScript:
 
 KatScript will always assume you are making a symbolic operation, there is no need to
 specify `.ref` in KatScript. The benefit of this behaviour is that when you run simulations
-the second laser power will automatically follow the expressions when the power of `l1` 
+the second laser power will automatically follow the expressions when the power of `l1`
 is changed.
 
 Another common use case is if you wanted to vary the reflectivity or transmission
@@ -115,6 +115,122 @@ keep the reflectivity the correct value:
     # or with Python
     model.m1.R = 1 - model.m1.T.ref
 
+
+Variables vs ParameterRef
+~~~~~~~~~~~~~~~~~~~~~~~~~
+There are two types of variables in the |Finesse| symbolics, `ParameterRef` and
+`finesse.symbol.Variable`. The former is described above and is a symbol whose value is attached
+to some model elements parameter. It is also possible to use a simple variable
+which is not.
+
+Broadly they both work in the same way. The difference is mostly when evaluating
+some expression. A `ParameterRef` will evaluate to the current value of the parameter,
+whereas a `Variable` will not. The only way to give a variable a value to numerically
+evaluate an expression is to substitute one in.
+
+
+Substitution
+~~~~~~~~~~~~
+Substitution involves mapping a symbol with another expression or numeric value.
+There are two ways to do this in |Finesse|. The first is a pure substitution:
+
+.. jupyter-execute::
+
+    a = finesse.symbols.Variable('a')
+    b = finesse.symbols.Variable('b')
+    y = a+b
+    y.substitute({a: b+1})
+
+Alternatively you can also evaluate and substitute at the same time
+
+.. jupyter-execute::
+
+    a = finesse.symbols.Variable('a')
+    b = finesse.symbols.Variable('b')
+    y = a+b
+    y.eval(subs={a: b+1})
+
+Note that this is the same result when using `Variables`, as they are not evaluated
+to a specific value. Note that when using parameter references this behaviour will
+not be the same:
+
+.. jupyter-execute::
+
+    model = finesse.script.parse("""
+    var a 1
+    var b 2
+    """)
+    y = model.a.ref + model.b.ref
+    y.eval(subs={a: b+1})
+
+`a` is replaced with `b+1` then evaluated as `b = 2`. Using `substitute` you can
+avoid the evaluation of the parameter references:
+
+.. jupyter-execute::
+
+    y.substitute({a: b+1})
+
+You can also override `b` in the substitution if needed
+
+.. jupyter-execute::
+
+    y.eval(subs={a: b+1, b: 3})
+
+even with arrays
+
+.. jupyter-execute::
+
+    y.eval(subs={a: b+1, b: np.array([1,2,3,4])})
+
+Some substitutions/mappings are not unique and if applied recursively in different
+orders will result in different results. |Finesse| again does not apply the mappings
+recursively to avoid this. Therefore a substitution like below has a definite answer
+but still has a `b` term in it, despite the mapping `b=>a` being applied.
+
+.. jupyter-execute::
+
+    (a+b).substitute({a: a+b, b: a})
+
+
+Making a function from an expression
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+It is possible to convert a symbolic expression into some evaluable function.
+This process is called "lambdifcation", or generating some anonymous
+`lambda` function that can be called. This is particular useful if you have some
+expression, say from the ABCD tracing, and you want to run it in some optimiser.
+
+.. jupyter-execute::
+
+    model = finesse.script.parse("""
+    var a 1
+    laser L1 P=10
+    """)
+    y = 2 * model.a.ref * model.L1.P.ref
+
+    print("y =", y, "=", y.eval())
+
+We can convert this expression into a function we can just call.
+
+.. jupyter-execute::
+
+    f = y.lambdify(model.a.ref, model.L1.P.ref)
+    print(f(1, 10))
+    print(f(2, 10))
+    print(f(2, 20))
+
+If you need something that evaluates faster, you can also look into using `numba`
+JIT to compile the generated function into something that evaluates faster.
+
+Or if you want a function that is just using one parameter and the rest are the
+
+
+
+.. jupyter-execute::
+
+    f = y.lambdify(model.a.ref, model.L1.P.ref)
+    print(f(1, 10))
+    print(f(2, 10))
+    print(f(2, 20))
 
 Preserving intent
 ~~~~~~~~~~~~~~~~~
