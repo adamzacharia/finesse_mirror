@@ -1,4 +1,5 @@
 import numpy as np
+
 from ...solutions import BaseSolution
 from .base import Action
 
@@ -33,7 +34,11 @@ class DCFieldsSolutions(BaseSolution):
     >>> sol[('l1.p1.i', 'l1.p1.o')]
 
     Select all the HG02 modes at every node and frequency
-    >>> sol[:, :, sol.homes.index([0,2]))]
+    >>> sol[:, :, sol.homs.index([0, 2]))]
+
+    Select all the HG02 modes at every output node and every frequency
+    >>> idx = np.array([node.split(".")[-1] == "o" for node in sol.nodes])
+    >>> sol[idx, :, sol.homs.index([0, 2])]
 
     The frequency and mode selection must be a slice or an array of integer or boolean
     values.
@@ -45,8 +50,29 @@ class DCFieldsSolutions(BaseSolution):
     fields = None
 
     def __getitem__(self, key):
-        key = list(key)
-        if not isinstance(key[0], slice):
+        if isinstance(key, (str, int, slice, np.ndarray)):
+            # specifying a single node or a slice of multiple nodes
+            key = [key]
+        elif isinstance(key, tuple):
+            # this is either a tuple specifying multiple nodes or
+            # specifying multiple dimensions
+            assert len(key) > 1
+            if len(key) in [2, 3]:
+                if isinstance(key[1], str):
+                    # specifying multiple nodes
+                    key = [key]
+                else:
+                    # specifying multiple dimensions
+                    key = list(key)
+            else:
+                # specifying multiple nodes
+                key = [list(key)]
+        else:
+            raise TypeError(
+                f"Unrecognized key type {type(key)}."
+                "Multiple nodes should be specified by tuples, slices, or ndarrays."
+            )
+        if not isinstance(key[0], (slice, int, np.ndarray)):
             nodes = np.atleast_1d(key[0])
             for i in nodes:
                 if i not in self.nodes:
