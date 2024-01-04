@@ -1,9 +1,7 @@
 #!/usr/bin/env python
-# pylint: disable = invalid-name, missing-docstring
 
-"""
-Script to check for missing function, class and class method
-documentation in the source/api documentation files.
+"""Script to check for missing function, class and class method documentation in the
+source/api documentation files.
 
 Author: Samuel Rowlinson
 """
@@ -61,7 +59,7 @@ def iterate_class_methods(file, classes):
 
 def iterate_functions(file, functions):
     funcs = []
-    for (spos, name) in functions:
+    for spos, name in functions:
         file.seek(spos)
         docline = file.readline()
         if not name.startswith("_"):
@@ -111,7 +109,7 @@ def classes_methods_in(file):
 
 
 def undocumented_functions(functions, docfile_contents, undoc_items):
-    for (name, has_docstrings) in functions:
+    for name, has_docstrings in functions:
         # (type, is function included in docfile, does function have docstrings)
         if name not in docfile_contents:
             undoc_items[name] = ("Function", False, has_docstrings)
@@ -121,7 +119,7 @@ def undocumented_functions(functions, docfile_contents, undoc_items):
 
 
 def undocumented_classes(classes, docfile_contents, undoc_items):
-    for (name, has_docstrings) in classes:
+    for name, has_docstrings in classes:
         if name not in docfile_contents:
             undoc_items[name] = ("Class", False, has_docstrings)
         else:

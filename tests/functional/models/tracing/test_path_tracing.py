@@ -1,5 +1,3 @@
-# pylint: disable=no-member
-
 """Model path tracing tests."""
 
 import pytest

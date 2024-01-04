@@ -50,9 +50,6 @@ clean:
 realclean: clean
 	git clean -fX
 
-lint:
-	pylint --rcfile=.pylintrc ./src/finesse/
-
 # Install Finesse as a local package.
 install-pep517:
 	python -m pip install .

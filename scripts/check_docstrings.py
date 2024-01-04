@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# pylint: disable = invalid-name, missing-docstring
 
 """Check classes are documented properly as per numpydoc requirements.
 
