@@ -35,6 +35,7 @@ workflow:
         INCOMING_REF: $CI_COMMIT_REF_NAME
 
 stages:
+  - lint
   - build
   - windows
   - macos
@@ -43,11 +44,26 @@ stages:
   - deploy
 
 ##########################
+# Linting #
+##########################
+
+python_linting:
+  stage: lint
+  image: python:3.11-slim
+  before_script:
+    - pip install tox
+  script:
+    - tox -e py311-lint
+
+
+##########################
 # Build and test Windows #
 ##########################
 
 .template/windows: &template-windows
   stage: windows
+  needs:
+    - python_linting
   image: mcr.microsoft.com/azure-cli
   tags: [ saas-linux-small-amd64 ]
   rules:
@@ -91,25 +107,21 @@ stages:
 
 build/windows/x64/py39:
   <<: *template-windows
-  needs: []
   variables:
     PYMIN: 9
 
 build/windows/x64/py310:
   <<: *template-windows
-  needs: []
   variables:
     PYMIN: 10
 
 build/windows/x64/py311:
   <<: *template-windows
-  needs: []
   variables:
     PYMIN: 11
 
 build/windows/x64/py312:
   <<: *template-windows
-  needs: []
   variables:
     PYMIN: 12
 
@@ -119,6 +131,8 @@ build/windows/x64/py312:
 
 .template/build/manylinux: &template-build-manylinux
   stage: build
+  needs:
+    - python_linting
   image: quay.io/pypa/manylinux2014_x86_64
   before_script:
     - yum install -y suitesparse-devel
@@ -137,19 +151,16 @@ build/windows/x64/py312:
 # Various many Linux flavours based on manylinux2014_x86_64
 build/manylinux/x86_64/py39:
   <<: *template-build-manylinux
-  needs: []
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
 
 build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
-  needs: []
   variables:
     PYBIN: /opt/python/cp310-cp310/bin
 
 build/manylinux/x86_64/py311:
   <<: *template-build-manylinux
-  needs: []
   variables:
     PYBIN: /opt/python/cp311-cp311/bin
 
@@ -217,6 +228,8 @@ build/linux-debug/x86_64/py312: # NOTE use latest stable python
 
 .template/macos/osx: &template-macos
   stage: macos
+  needs:
+    - python_linting
   extends:
     - .macos_saas_runners
   before_script:
@@ -250,25 +263,21 @@ build/linux-debug/x86_64/py312: # NOTE use latest stable python
 
 macos/conda-osx/arm64/py312:
   <<: *template-macos
-  needs: []
   variables:
     PYBIN: "3.12"
 
 macos/conda-osx/arm64/py311:
   <<: *template-macos
-  needs: []
   variables:
     PYBIN: "3.11"
 
 macos/conda-osx/arm64/py310:
   <<: *template-macos
-  needs: []
   variables:
     PYBIN: "3.10"
 
 macos/conda-osx/arm64/py39:
   <<: *template-macos
-  needs: []
   variables:
     PYBIN: "3.9"
 

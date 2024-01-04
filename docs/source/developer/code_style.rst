@@ -5,7 +5,7 @@
 Finesse code style
 ------------------
 
-In general, try to follow Flake8, pylint and Black code styles.
+In general, try to follow Flake8 and Black code styles.
 
 Specific notes
 **************

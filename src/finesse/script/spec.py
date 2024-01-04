@@ -797,7 +797,7 @@ class KatSpec:
         self.register_analysis(
             make_analysis(actions.PropagateAstigmaticBeam, "propagate_beam_astig")
         )
-        self.register_analysis(make_analysis(actions.AntiSqueezing, "antisqueezing")),
+        self.register_analysis(make_analysis(actions.AntiSqueezing, "antisqueezing"))
         ## Utilities.
         self.register_analysis(make_analysis(actions.Debug, "debug"))
         self.register_analysis(make_analysis(actions.debug.SaveMatrix, "save_matrix"))

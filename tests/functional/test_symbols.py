@@ -1,19 +1,19 @@
 import operator
 from functools import reduce
 from itertools import permutations
-import pytest
-import numpy as np
 
 import finesse
+import numpy as np
+import pytest
 from finesse.symbols import (
-    Variable,
     Constant,
+    Variable,
     coefficient_and_term,
     collect,
     expand,
     expand_pow,
-    operator_mul,
     operator_add,
+    operator_mul,
 )
 
 
@@ -490,7 +490,7 @@ def test_simplification(a_pos_a):
 def test_collect_pos_neg(a):
     # some more explcit tests of pos/neg being collected
 
-    y = (+(+a)).collect()
+    y = (+(+a)).collect()  # noqa: B002
     # collect to -> a
     assert y is a
 
@@ -632,8 +632,9 @@ def test_nary_add_to_binary_add(a_b_c_variables):
 
 
 def test_nary_mul_to_binary_add(a_b_c_variables):
-    from finesse.symbols import operator_mul
     from operator import mul
+
+    from finesse.symbols import operator_mul
 
     a, b, c = a_b_c_variables
 
@@ -651,8 +652,9 @@ def test_nary_mul_to_binary_add(a_b_c_variables):
 
 
 def test_binary_to_nary_mul(a_b_c_variables):
-    from finesse.symbols import operator_mul
     from operator import mul
+
+    from finesse.symbols import operator_mul
 
     a, b, c = a_b_c_variables
     d = a * b * c
