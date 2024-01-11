@@ -574,8 +574,6 @@ def thermal_lenses(data, h):
     return Z_coat, Z_bulk
 
 
-# FILEPATH: /Users/ddb/git/finesse3/src/finesse/thermal/hello_vinet.pyx
-
 def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_max=20, j_max=10, root_accuracy=1e-6):
     """
     Calculates the temporal thermal lensing effect in an optica due to
