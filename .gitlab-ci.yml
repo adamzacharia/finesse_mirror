@@ -129,46 +129,80 @@ build/windows/x64/py312:
 # Build stage #
 ###############
 
+.configure_ccache:
+  before_script:
+    - yum install -y ccache
+    - mkdir /ccache_symlinks
+    - ln -s `which ccache` /ccache_symlinks/gcc
+    - ln -s `which ccache` /ccache_symlinks/cc
+    - ln -s `which ccache` /ccache_symlinks/g++
+    - ln -s `which ccache` /ccache_symlinks/c++
+    - export CCACHE_DIR=.ccache
+    - export CCACHE_NOHASHDIR=1
+    - export CCACHE_BASEDIR=/builds
+    - export CCACHE_MAXSIZE=1G
+    - ccache -p
+
 .template/build/manylinux: &template-build-manylinux
   stage: build
   needs:
     - python_linting
   image: quay.io/pypa/manylinux2014_x86_64
-  before_script:
+  extends: .configure_ccache
+  script:
     - yum install -y suitesparse-devel
+    # necessary to get the correct version string
     - git fetch --tags --prune --unshallow
+    # debug statements
     - git tag
     - git branch
     - ${PYBIN}/python -V
-  script:
-    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse
+    # we can not use an isolated build with ccache because it always places the build dependencies in
+    # a randomly named directory, causing the includes not caching
+    - ${PYBIN}/python scripts/extract_extra_requirements.py setup.cfg inplacebuild > requirements-build.txt
+    - ${PYBIN}/pip install -r requirements-build.txt
+    - ccache -s
+    # only update the path here so ccache is only used for finesse and we don't clutter the cache
+    - export PATH=/ccache_symlinks:$PATH
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse --no-build-isolation
+    - ccache -s
     - cat src/finesse/version.py
     - auditwheel repair wheelhouse/*.whl
   artifacts:
     paths:
       - wheelhouse
+  cache:
+    paths:
+      - .ccache
+    key: ccache-compilation-cache-${PY_VERSION}
+    policy: pull-push
+    when: on_success
 
 # Various many Linux flavours based on manylinux2014_x86_64
 build/manylinux/x86_64/py39:
   <<: *template-build-manylinux
   variables:
     PYBIN: /opt/python/cp39-cp39/bin
+    PY_VERSION: py39
 
 build/manylinux/x86_64/py310:
   <<: *template-build-manylinux
   variables:
     PYBIN: /opt/python/cp310-cp310/bin
+    PY_VERSION: py310
 
 build/manylinux/x86_64/py311:
   <<: *template-build-manylinux
   variables:
     PYBIN: /opt/python/cp311-cp311/bin
+    PY_VERSION: py311
 
 build/manylinux/x86_64/py312:
   <<: *template-build-manylinux
   needs: []
   variables:
     PYBIN: /opt/python/cp312-cp312/bin
+    PY_VERSION: py312
 
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).

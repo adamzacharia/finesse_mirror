@@ -238,6 +238,57 @@ Python interpreter. A ``Make`` target to do this is provided:
 
     $ make develop-conda
 
+Using ccache for faster cython compilation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If you are going to re-compile the Cython extensions often during development, it might be
+worth it to set up `ccache <https://ccache.dev/manual/latest.html>`__. Ccache is a compiler
+cache. It speeds up recompilation by caching the result of previous compilations and
+detecting when the same compilation is being done again.
+
+On linux, it is available in most package managers (e.g. ``sudo apt-get install ccache``), or
+can be installed from `source <https://github.com/ccache/ccache/blob/master/doc/INSTALL.md>`__.
+
+Afterwards, the easiest way for the python build system to pick up ccache is by symlinking:
+
+.. code-block:: console
+
+    mkdir ~/.ccache_symlinks
+    ln -s `which ccache` ~/.ccache_symlinks/gcc
+    ln -s `which ccache` ~/.ccache_symlinks/cc
+    ln -s `which ccache` ~/.ccache_symlinks/g++
+    ln -s `which ccache` ~/.ccache_symlinks/c++
+    export PATH=/home/.ccache_symlinks:$PATH
+
+Depending on your distribution, such a folder with symlinks might already exist at ``/usr/lib/ccache``.
+
+Some extra configuration should be placed in ``~/.config/ccache/ccache.conf``:
+
+.. code-block:: console
+
+    hash_dir = false
+    base_dir = /home
+
+You can test your setup by building finesse twice
+
+.. code-block:: console
+
+    make clean # delete all .so files
+    ccache -s # show ccache statistics
+    make # will take a few minutes
+    make clean
+    ccache -s # You can see the cache size has grown
+    make # this should only take a few seconds
+    ccache -s # the cache hit counter should have incremented by ~50
+
+The downside is that this does not work for pip commands that run in isolated environments, since it installs
+the dependencies in a folder with a randomly generated name, causing the ``-I``` arguments on the ``gcc`` calls to
+have a different value every time.
+
+So ``pip install -e .`` will not use the cache, neither will ```pip wheel .``. Use the ``--no-build-isolation`` flag
+to be able to use the cache in these cases (requires you to have the build dependencies available in the environment).
+
+
 Troubleshooting Windows installation
 ************************************
 
