@@ -36,7 +36,7 @@ Core Finesse development:
   .. figure:: /images/daniel.jpg
 
 .. cssclass:: avatar-text
-**Daniel Brown**, University of Adelaide: project lead and programming lead
+**Daniel Brown**, University of Adelaide: project and programming lead
 
 
 .. only:: html
@@ -87,6 +87,9 @@ versions are described in the :ref:`History <history>` section.
 * **Lee McCuller**, ...
 * **Huy Tuong Cao**, University of Adelaide: testing of thermal effects and FEA comparisons
 * **Paul Hapke**, Albert-Einstein-Institute Hannover
+* **Kevin Kuns**, MIT, LIGO and Cosmic Explorer: Contributions on new tests, bug fixes,
+  and harrassing project lead and programming lead for new features and user interface
+  improvements.
 
 Contributions to testing, documenting and training
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
