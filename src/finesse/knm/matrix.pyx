@@ -277,15 +277,25 @@ cdef class KnmMatrix:
 
         return self.data_view[j][i]
 
-    def plot(self, mode="amplitude", log=False, cmap=None, show=True, filename=None):
+    def plot(
+            self, mode="amplitude", log=False, deg=False, cmap=None, show=True, filename=None,
+    ):
         """Plots the coupling coefficient matrix as a color-mesh.
 
         Parameters
         ----------
         mode : str, optional
             Specifier for which attribute of the coupling coefficient to
-            plot. This can be one of ('amplitude', 'phase', 'real', 'imag').
-            Defaults to 'amplitude'.
+            plot. This can be one of 'amplitude', 'phase', 'real', 'imag',
+            'amplitude/phase', or 'real/imag'. Defaults to 'amplitude'.
+
+        log : bool, optional
+            Whether the log of the data should be plotted. This is only used for
+            'amplitude' and is ignored for all other options. Defaults to False.
+
+        deg : bool, optional
+            Whether the data should be plotted in degrees or radians. This is only
+            used for 'phase' and is ignored for all other options. Defaults to False.
 
         cmap : str, matplotlib colormap, optional
             Colormap to use. Defaults to the default colormap loaded in
@@ -306,80 +316,98 @@ cdef class KnmMatrix:
         import matplotlib.pyplot as plt
         import matplotlib.colors as colors
         from finesse.plotting.tools import add_colorbar
+        from functools import partial
 
         knm = self.data[:]
 
+        valid_modes = [
+            "amplitude", "phase", "real", "imag", "amplitude/phase", "real/imag",
+        ]
+        if mode not in valid_modes:
+            raise ValueError(
+                f"Invalid mode={mode} argument. Must be one of {valid_modes}"
+            )
+        modes = mode.split("/")
+        nplots = len(modes)
+
+        func_map = {
+            "amplitude": np.abs,
+            "phase": partial(np.angle, deg=deg),
+            "real": np.real,
+            "imag": np.imag,
+        }
+        label_map = {
+            "amplitude": "abs",
+            "phase": f"phase [{'deg' if deg else 'rad'}]",
+            "real": "real",
+            "imag": "imag",
+        }
+
         fig = plt.figure()
-
-        ax = fig.add_subplot(111)
-
-        if mode == "amplitude":
-            func = np.abs
-            label = "abs"
-        elif mode == "phase":
-            func = np.angle
-            label = "phase"
-        elif mode == "real":
-            func = np.real
-            label = "real"
-        elif mode == "imag":
-            func = np.imag
-            label = "imag"
-        else:
-            raise ValueError(f"Invalid mode={mode} argument. Must be one of "
-                             "'amplitude', 'phase', 'real' or 'imag'.")
-
-        if log:
-            if mode != "amplitude":
-                raise ValueError(
-                    f"Logarithmic scaling only supported for amplitude mode."
-                )
-
-            norm = colors.LogNorm()
-            # Make sure any zero couplings get displayed as black rather than white
-            cmap_handle = copy.copy(plt.cm.get_cmap(cmap))
-            cmap_handle.set_bad((0,0,0))
-        else:
-            norm = None
-            cmap_handle = cmap
-
-        cax = ax.pcolormesh(func(knm), cmap=cmap_handle, norm=norm)
-        add_colorbar(cax, label=label)
+        gs = fig.add_gridspec(nplots, 1, hspace=0.04 * (nplots - 1))
+        ax_top = fig.add_subplot(gs[0])
+        if nplots == 2:
+            ax_bot = fig.add_subplot(gs[1], sharex=ax_top)
 
         numrows, numcols = knm.shape
-
         hom_ticks = []
         for i in range(self.modes_view.shape[0]):
             hom_ticks.append(f"{self.modes_view[i][0]}{self.modes_view[i][1]}")
-
         A = np.arange(1, self.modes_view.shape[0] + 1) - 0.5
-        ax.set_xticks(A)
-        ax.set_yticks(A)
-        ax.set_xticklabels(hom_ticks)
-        ax.set_yticklabels(hom_ticks)
 
-        ax.set_xlim(None, np.max(A) + 0.5)
-        ax.set_ylim(None, np.max(A) + 0.5)
+        def make_subplot(ax, mode):
+            func = func_map[mode]
+            label = label_map[mode]
 
-        def format_coord(x, y):
-            col = int(np.floor(x))
-            row = int(np.floor(y))
+            if log and mode == "amplitude":
+                norm = colors.LogNorm()
+                # Make sure any zero couplings get displayed as black rather than white
+                cmap_handle = copy.copy(plt.cm.get_cmap(cmap))
+                cmap_handle.set_bad((0,0,0))
+            else:
+                norm = None
+                cmap_handle = cmap
 
-            if col >= 0 and col < numcols and row >= 0 and row < numrows:
-                z = knm[row, col]
-                return (
-                    f"nm={hom_ticks[col]}, n'm'={hom_ticks[row]}, z={z:.4g}"
-                    f" -> {label}(z) = {func(z):.4g}"
-                )
+            cax = ax.pcolormesh(func(knm), cmap=cmap_handle, norm=norm)
+            add_colorbar(cax, label=label)
 
-            return None
+            ax.set_xticks(A)
+            ax.set_yticks(A)
+            ax.set_xticklabels(hom_ticks)
+            ax.set_yticklabels(hom_ticks)
 
-        ax.format_coord = format_coord
+            ax.set_xlim(None, np.max(A) + 0.5)
+            ax.set_ylim(None, np.max(A) + 0.5)
 
+            def format_coord(x, y):
+                col = int(np.floor(x))
+                row = int(np.floor(y))
+
+                if col >= 0 and col < numcols and row >= 0 and row < numrows:
+                    z = knm[row, col]
+                    return (
+                        f"nm={hom_ticks[col]}, n'm'={hom_ticks[row]}, z={z:.4g}"
+                        f" -> {label}(z) = {func(z):.4g}"
+                    )
+
+                return None
+
+            ax.format_coord = format_coord
+            # ax.set_aspect("equal")
+
+        make_subplot(ax_top, mode=modes[0])
+        if nplots == 2:
+            make_subplot(ax_bot, mode=modes[1])
+            # don't label the top xaxis since the bottom one will have them
+            plt.setp(ax_top.get_xticklabels(), visible=False)
+
+        figsize = fig.get_size_inches()
+        fig.set_size_inches(figsize[0], figsize[1] * nplots)
         fig.tight_layout()
 
         if filename is not None:
-            fig.savefig(filename)
+            # need bbox_inches here even after tight_layout has been called
+            fig.savefig(filename, bbox_inches="tight")
 
         if show:
             plt.show()
