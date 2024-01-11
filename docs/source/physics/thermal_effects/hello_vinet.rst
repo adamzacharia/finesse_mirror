@@ -254,3 +254,90 @@ or computing the temperature distribution through the substrate:
     plt.xlabel("r [m]")
     plt.ylabel("z [m]")
     plt.title("Substrate heating")
+
+Time vary thermal lens from a Gaussian beam
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Hello and Vinet also solved the time varying thermal deformation problem in the
+quasistatic case. Here we plot the thermal lens evolution over time.
+
+.. jupyter-execute::
+
+    from finesse.thermal.hello_vinet import quasistatic_thermal_lens_coating
+
+    T_ext = 293.15
+    h = 0.2
+    a = 0.17
+    w = 53e-3
+    r = np.linspace(0, a, 101)
+    t = np.linspace(0, 3600, 60) # 1 minute intervals
+    s_max=20
+    j_max=5
+    root_accuracy=1e-3
+
+    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+
+    plt.plot(r, opd_t_r.T/1e-9)
+    plt.xlabel('r [m]')
+    plt.ylabel('OPD(t, r) [nm]')
+    plt.title("Substrate thermal lens from coating abosrption vs time")
+
+We can see the exponential trend of the thermal lens over time and see that
+within an hour the thermal lens has reached a steady state.
+
+.. jupyter-execute::
+
+    plt.plot(t, opd_t_r[:, 0]/1e-9)
+    plt.xlabel('Time [s]')
+    plt.ylabel('OPD(t, r=0) [nm]')
+    plt.title("Peak substrate thermal lens from coating abosrption vs time")
+
+
+
+Numer of roots (zeros) to use
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The Hello and Vinet solutions requiring finding a number of roots (zeros) of
+various functions to find solutions. The number of roots to find is controlled
+by using the `s_max` or `j_max` parameters. The `s_max` effectively controls the
+radial spatial resolution of the heating profile. The `j_max` controls the temporal
+resolution.
+
+When using a small beam relative to the optic size it will be necessary to increase
+`s_max`. For example, running with `s_max=3` results in an incorrect profile.
+
+.. jupyter-execute::
+
+    from finesse.thermal.hello_vinet import quasistatic_thermal_lens_coating
+
+    T_ext = 293.15
+    h = 0.2
+    a = 0.17
+    w = 53e-3
+    r = np.linspace(0, a, 101)
+    t = np.linspace(0, 3600, 6) # 10 minute intervals
+    s_max=3
+    j_max=5
+    root_accuracy=1e-3
+
+    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+
+    plt.plot(r, opd_t_r.T/1e-9)
+    plt.xlabel('r [m]')
+    plt.ylabel('OPD(t, r) [nm]')
+    plt.title("Substrate thermal lens from coating abosrption vs time")
+
+and for small beams relative to the optic size it will be necessary to increase
+`s_max` as well as finer time resolution.
+
+.. jupyter-execute::
+
+    t = np.linspace(0, 360, 6) # 1 minute intervals
+    w = 1e-3
+    s_max = 200
+    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+
+    plt.plot(r, opd_t_r.T/1e-9)
+    plt.xlabel('r [m]')
+    plt.ylabel('OPD(t, r) [nm]')
+    plt.title("Substrate thermal lens from coating abosrption vs time")

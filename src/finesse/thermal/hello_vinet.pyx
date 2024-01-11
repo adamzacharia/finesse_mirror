@@ -111,6 +111,63 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) n
     return np.asarray(zeros)
 
 
+def zeros_of_usinu_chi_cosu(h, a, s_max, T_ext, material):
+    """
+    Calculate the zeros of the function u*sin(u) - chi*cos(u).
+
+    Parameters
+    ----------
+    h : float
+        Thickness of the optic
+    a : float
+        Radoius of the optic
+    s_max : int
+        The maximum number of zeros to calculate.
+    T_ext : float
+        The value of the external temperature.
+    material : :class:`Finesse.material.Material`
+        Material of the optic
+
+    Returns
+    -------
+    numpy.ndarray
+        An array containing the calculated zeros.
+
+    Notes
+    -----
+    This is based on the calculations in [1]. Fairly straight forward to find
+    the zeros of this function. Once u >> chi then it's simply the zeros of sin.
+    With chi = 0 it's the zeros of sin. It's just the intermediate region that
+    is tricky. We use Brent's method to find the zeros in this region. See equation
+    5.18 in [1] for more details.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    from scipy.optimize import brentq as brent
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+
+    chi_ = chi * h / (2*a)
+
+    def f(u, chi_):
+        return u * np.sin(u) - chi_ * np.cos(u)
+
+    if chi_ == 0:
+        # Easy solution
+        zeros = np.arange(0, s_max, 1) * np.pi
+    else:
+        zeros = np.zeros(s_max)
+        zeros[0] = brent(f, 0, np.pi/2, args=(chi_,))
+        for i in range(s_max):
+            # frequency isn't changing so when we know one zero we can guess the next
+            # pretty well
+            zeros[i] = zeros[i-1] + np.pi # guess
+            zeros[i] = brent(f, zeros[i]-0.1, zeros[i]+0.2, args=(chi_,))
+
+    return zeros
+
+
 def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     """Returns beam intensity overlap coefficients as calculated by Eq 3.33
     in [1].
@@ -459,6 +516,7 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
     data = r, chi, p_n_s, eta_n_s, None, material
     return thermal_lenses(data, h)
 
+
 def thermal_lenses(data, h):
     """Computes the substrate thermal lens per Watt of absorbed
     power in each of the coating and substrate for an arbitrary
@@ -514,6 +572,86 @@ def thermal_lenses(data, h):
     Z_bulk = dndT / (np.pi*K) * ((p_n_s / eta_n_s**2) * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
     return Z_coat, Z_bulk
+
+
+# FILEPATH: /Users/ddb/git/finesse3/src/finesse/thermal/hello_vinet.pyx
+
+def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_max=20, j_max=10, root_accuracy=1e-6):
+    """
+    Calculates the temporal thermal lensing effect in an optica due to
+    coating absorption using quasistatic approximation. The result is calcuated
+    for a unit power absorbed in the coating (1W) and can be scaled by the user
+    for their required power.
+
+    Parameters
+    ----------
+    t : array-like, shape (N,)
+        Time values [s]
+    r : array-like, shape (M,)
+        Radial distance values [m]
+    a : float
+        opticl radius [m]
+    h : float
+        optic thickness [m]
+    w : float
+        Beam spot size [m]
+    material : Material
+        Material properties, see :py:mod:`finesse.material`
+    T_ext : float, optional
+        External temperature in Kelvin. Default is 293.15 K.
+    s_max : int, optional
+        Maximum number of zeros of equation 3.11 to consider. Default is 20.
+        Increase when using a small beam size
+    j_max : int, optional
+        Maximum number of zeros of usinu_chi_cosu to consider. Default is 10.
+    root_accuracy : float, optional
+        Accuracy of the root finding algorithm. Default is 1e-6.
+
+    Returns
+    -------
+    Z_t_r : ndarray, shape (N, M)
+        Thermal lensing (optical path difference) at each time and radial distance.
+
+    Notes
+    -----
+    This function assumes n=0 in the calculations for higher order modes, so it
+    only works with the HG00 mode. Can be modified to work with higher order modes
+    by extending broadcast dimensions and adding the n index to the equations.
+
+    Based on section 5.1.1 in :cite:`vinet_liv_rev`.
+    """
+    dndT = material.dndT
+    K = material.kappa
+    C = material.C
+    rho = material.rho
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+
+    # indexing is [j_max, s_max, t.size, r.size], reshape all the arrays to this shape
+    # then we can do simple broadcasting and sum
+
+    # assumes n=0 This is not clear in the paper and I assume a simplification in notation
+    t = t[None, None, :, None]
+    r = r[None, None, None, :]
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi, 0, s_max, root_accuracy) # Zeros of eq 3.11
+    # Select n=0 from eta_n_s
+    gamma_s = (eta_n_s[0] * h / (2*a))[None, :, None,None] # Same as gamma_n_s but with no n index?? that is defined around Eq 3.20
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)[None, :, None, None]
+    u_j = zeros_of_usinu_chi_cosu(h, a, j_max, T_ext, material)[:, None, None, None]
+
+    tau = rho * C * h**2/(4*K) # Eq. 5.15
+    tau_1_s_j = tau / (gamma_s**2 + u_j**2) # Eq 5.13 u_k a typo in paper, meant to be u_j
+
+    k_s = (eta_n_s[0] / a)[None,:,None,None]  # Above Eq 5.6
+    # Equation 5.34
+    Z_t_r = dndT * h**2 / (2*  np.pi * K * a**2)
+    # sum over s,j
+    A1 = p_n_s
+    A2 = np.sin(2*u_j)/(2*u_j)/((1+np.sin(2*u_j)/(2*u_j))*(u_j**2+gamma_s**2))
+    A3 = (1-np.exp(-t/tau_1_s_j))
+    A4 = jv(0, k_s * r)
+    Z_t_r *= (A1*A2*A3*A4).sum((0,1))
+    return Z_t_r
 
 
 def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
