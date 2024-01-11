@@ -9,6 +9,7 @@ from finesse.thermal.hello_vinet import (
     surface_deformation_substrate_heating_HG00,
     get_p_n_s_numerical,
     eval_p_n_s_numerical,
+    quasistatic_thermal_lens_coating,
 )
 from scipy.special import jv, eval_hermite
 from finesse.materials import FusedSilica
@@ -137,3 +138,35 @@ def test_substrate_deformation_vs_surface():
     ) * (FusedSilica.nr - 1)
 
     assert np.allclose(subtract_min(Uz_method2), subtract_min(Uz_2d_method1[0, :]))
+
+
+def test_time_vs_steady_state():
+    T_ext = 293.15
+    h = 0.2
+    a = 0.17
+    w = 53e-3
+    r = np.linspace(0, a, 101)
+    t = np.array([1000000])  # some long time to get to steady state
+    s_max = 20
+    j_max = 5
+    root_accuracy = 1e-3
+    material = FusedSilica
+
+    opd_t_r = quasistatic_thermal_lens_coating(
+        t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy
+    ).squeeze()
+    opd_t_r -= opd_t_r[0]
+
+    Z_coat, _ = thermal_lenses_HG00(
+        r,
+        a,
+        h,
+        w,
+        material,
+        T_ext=T_ext,
+        n_max=0,
+        s_max=s_max,
+        root_accuracy=root_accuracy,
+    )
+    Z_coat -= Z_coat[0]
+    assert np.allclose(Z_coat, opd_t_r)
