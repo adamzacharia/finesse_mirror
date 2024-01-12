@@ -514,10 +514,10 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
     eta_n_s_sq = eta_n_s**2
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
     data = r, chi, p_n_s, eta_n_s, None, material
-    return thermal_lenses(data, h)
+    return thermal_lenses(data, h, a)
 
 
-def thermal_lenses(data, h):
+def thermal_lenses(data, h, a):
     """Computes the substrate thermal lens per Watt of absorbed
     power in each of the coating and substrate for an arbitrary
     axisymmetric heating irradiance computed with
@@ -549,7 +549,6 @@ def thermal_lenses(data, h):
     Currently only works for n_max == 0.
     """
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
-    a = r.max()
     n_max = eta_n_s.shape[0] - 1
     dndT = material.dndT
     ns = np.arange(n_max+1)
