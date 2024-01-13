@@ -225,7 +225,7 @@ in a substrate:
 .. jupyter-execute::
 
     W_coat, W_bulk = hv.thermal_lenses(
-        data, h
+        data, h, a
     )
     plt.plot(r, W_coat/1e-6, label='Coating heating')
     plt.plot(r, W_bulk/1e-6, label='Substrate heating')
@@ -263,35 +263,33 @@ quasistatic case. Here we plot the thermal lens evolution over time.
 
 .. jupyter-execute::
 
-    from finesse.thermal.hello_vinet import quasistatic_thermal_lens_coating
+    from finesse.thermal.hello_vinet import thermal_lenses_HG00, quasistatic_thermal_lens_coating_absorption
 
-    T_ext = 293.15
+    T_ext = 200
     h = 0.2
     a = 0.17
-    w = 53e-3
+    w = 0.05
     r = np.linspace(0, a, 101)
-    t = np.linspace(0, 3600, 60) # 1 minute intervals
-    s_max=20
-    j_max=5
-    root_accuracy=1e-3
+    t = np.array([0, 1000, 100000, np.inf])
+    s_max = 40
+    j_max = 40
+    root_accuracy=1e-12
 
-    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+    Z_coat, _ = thermal_lenses_HG00(r, a, h, w, material, T_ext=T_ext, n_max=0, s_max=s_max, root_accuracy=root_accuracy)
+    Z_coat -= Z_coat[0] # Remove any DC offset at r=0
 
-    plt.plot(r, opd_t_r.T/1e-9)
+    opd_t_r = quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+    opd_t_r -= opd_t_r[:, 0][:, None]
+
+    plt.figure(1)
+    for i in range(len(t)):
+        plt.plot(r, opd_t_r[i]/1e-9, label=f'Time at {t[i].max()} [s]')
+
+    plt.plot(r, Z_coat/1e-9, ls='--', label='Steady-state')
     plt.xlabel('r [m]')
     plt.ylabel('OPD(t, r) [nm]')
-    plt.title("Substrate thermal lens from coating abosrption vs time")
-
-We can see the exponential trend of the thermal lens over time and see that
-within an hour the thermal lens has reached a steady state.
-
-.. jupyter-execute::
-
-    plt.plot(t, opd_t_r[:, 0]/1e-9)
-    plt.xlabel('Time [s]')
-    plt.ylabel('OPD(t, r=0) [nm]')
-    plt.title("Peak substrate thermal lens from coating abosrption vs time")
-
+    plt.title(f"a={a} h={h} w={w}")
+    plt.legend()
 
 
 Numer of roots (zeros) to use
@@ -308,7 +306,7 @@ When using a small beam relative to the optic size it will be necessary to incre
 
 .. jupyter-execute::
 
-    from finesse.thermal.hello_vinet import quasistatic_thermal_lens_coating
+    from finesse.thermal.hello_vinet import quasistatic_thermal_lens_coating_absorption
 
     T_ext = 293.15
     h = 0.2
@@ -320,7 +318,7 @@ When using a small beam relative to the optic size it will be necessary to incre
     j_max=5
     root_accuracy=1e-3
 
-    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+    opd_t_r = quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
 
     plt.plot(r, opd_t_r.T/1e-9)
     plt.xlabel('r [m]')
@@ -335,7 +333,7 @@ and for small beams relative to the optic size it will be necessary to increase
     t = np.linspace(0, 360, 6) # 1 minute intervals
     w = 1e-3
     s_max = 200
-    opd_t_r = quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
+    opd_t_r = quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy)
 
     plt.plot(r, opd_t_r.T/1e-9)
     plt.xlabel('r [m]')
