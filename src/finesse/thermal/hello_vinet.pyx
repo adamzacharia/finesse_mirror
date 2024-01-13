@@ -245,7 +245,7 @@ def zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material):
     else:
         zeros = np.zeros(s_max)
         zeros[0] = brent(f, 0, np.pi/2, args=(chi_,))
-        for i in range(s_max):
+        for i in range(1, s_max):
             # frequency isn't changing so when we know one zero we can guess the next
             # pretty well
             zeros[i] = zeros[i-1] + np.pi # guess
