@@ -197,6 +197,10 @@ cpdef zeros_of_x_djn_dx_plus_chi_jn(double chi, int n_max, int s_max, double acc
     return np.asarray(zeros)
 
 
+def usinu_chi_minus_cosu(u, chi_):
+    return u * np.sin(u) - chi_ * np.cos(u)
+
+
 def zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material):
     """
     Calculate the zeros of the function u*sin(u) - chi*cos(u).
@@ -231,25 +235,28 @@ def zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material):
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
+    assert a > 0
+    assert h > 0
+    assert s_max > 0
+    assert T_ext > 0
+    assert material is not None
+
     from scipy.optimize import brentq as brent
     chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
 
     chi_ = chi * h / (2*a)
-
-    def f(u, chi_):
-        return u * np.sin(u) - chi_ * np.cos(u)
 
     if chi_ == 0:
         # Easy solution
         zeros = np.arange(0, s_max, 1) * np.pi
     else:
         zeros = np.zeros(s_max)
-        zeros[0] = brent(f, 0, np.pi/2, args=(chi_,))
+        zeros[0] = brent(usinu_chi_minus_cosu, 0, np.pi/2, args=(chi_,))
         for i in range(1, s_max):
             # frequency isn't changing so when we know one zero we can guess the next
             # pretty well
             zeros[i] = zeros[i-1] + np.pi # guess
-            zeros[i] = brent(f, zeros[i]-0.1, zeros[i]+0.2, args=(chi_,))
+            zeros[i] = brent(usinu_chi_minus_cosu, zeros[i]-1, zeros[i]+1, args=(chi_,))
 
     return zeros
 

@@ -10,6 +10,8 @@ from finesse.thermal.hello_vinet import (
     get_p_n_s_numerical,
     eval_p_n_s_numerical,
     quasistatic_thermal_lens_coating_absorption,
+    zeros_of_usinu_chi_cosu,
+    usinu_chi_minus_cosu,
 )
 from scipy.special import jv, eval_hermite
 from finesse.materials import FusedSilica
@@ -19,12 +21,62 @@ from os import path
 @pytest.mark.parametrize("chi", (1e-4, 1, 100))
 @pytest.mark.parametrize("n_max", (10,))
 @pytest.mark.parametrize("s_max", (10, 50))
-def test_zeros_zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max):
+def test_zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max):
     ns = np.arange(n_max + 1)
     eta = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, 1e-6)
     x = eta
     zeros = x * jv(ns[:, np.newaxis] + 1, x) - chi * jv(ns[:, np.newaxis], x)
     assert abs(zeros).max() < 1e-5
+
+
+@pytest.mark.parametrize("a", (1e-4, 1, 100))
+@pytest.mark.parametrize("h", (1e-4, 1, 100))
+@pytest.mark.parametrize("s_max", (10, 50))
+@pytest.mark.parametrize("T_ext", (1, 300, 1000))
+def test_zeros_of_usinu_chi_cosu(a, h, s_max, T_ext):
+    material = FusedSilica
+    zeros = zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material)
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi_ = chi * h / (2 * a)
+    y = usinu_chi_minus_cosu(zeros, chi_)
+    assert np.allclose(y, 0)
+
+
+def test_zeros_of_usinu_chi_cosu_fixed():
+    # Checked zeros, make sure none get missed
+    ZEROS = np.array(
+        [
+            1.37155677e-02,
+            3.14165254e00,
+            6.28321525e00,
+            9.42479792e00,
+            1.25663856e01,
+            1.57079752e01,
+            1.88495659e01,
+            2.19911571e01,
+            2.51327487e01,
+            2.82743405e01,
+            3.14159325e01,
+            3.45575246e01,
+            3.76991168e01,
+            4.08407091e01,
+            4.39823014e01,
+            4.71238938e01,
+            5.02654862e01,
+            5.34070786e01,
+            5.65486711e01,
+            5.96902636e01,
+        ]
+    )
+
+    a = 100
+    h = 0.0001
+    s_max = 20
+    T_ext = 293
+
+    zeros = zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, FusedSilica)
+
+    assert np.allclose(zeros, ZEROS)
 
 
 @pytest.mark.parametrize("a", (0.1, 1))
