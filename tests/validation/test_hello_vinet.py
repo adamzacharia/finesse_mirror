@@ -2,14 +2,14 @@ import pytest
 import numpy as np
 import finesse.thermal.hello_vinet as hv
 from finesse.thermal.hello_vinet import (
-    zeros_of_xjn_1_chi_jn,
+    zeros_of_xjn_1_minus_chi_jn,
     thermal_lenses_HG00,
     substrate_temperatures_HG00,
     surface_deformation_coating_heating_HG00,
     surface_deformation_substrate_heating_HG00,
     get_p_n_s_numerical,
     eval_p_n_s_numerical,
-    quasistatic_thermal_lens_coating,
+    quasistatic_thermal_lens_coating_absorption,
 )
 from scipy.special import jv, eval_hermite
 from finesse.materials import FusedSilica
@@ -19,9 +19,9 @@ from os import path
 @pytest.mark.parametrize("chi", (1e-4, 1, 100))
 @pytest.mark.parametrize("n_max", (10,))
 @pytest.mark.parametrize("s_max", (10, 50))
-def test_zeros(chi, n_max, s_max):
+def test_zeros_zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max):
     ns = np.arange(n_max + 1)
-    eta = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, 1e-6)
+    eta = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, 1e-6)
     x = eta
     zeros = x * jv(ns[:, np.newaxis] + 1, x) - chi * jv(ns[:, np.newaxis], x)
     assert abs(zeros).max() < 1e-5
@@ -146,13 +146,13 @@ def test_time_vs_steady_state():
     a = 0.17
     w = 53e-3
     r = np.linspace(0, a, 101)
-    t = np.array([1000000])  # some long time to get to steady state
+    t = np.array([np.inf])  # some long time to get to steady state
     s_max = 20
     j_max = 5
     root_accuracy = 1e-3
     material = FusedSilica
 
-    opd_t_r = quasistatic_thermal_lens_coating(
+    opd_t_r = quasistatic_thermal_lens_coating_absorption(
         t, r, a, h, w, material, T_ext, s_max, j_max, root_accuracy
     ).squeeze()
     opd_t_r -= opd_t_r[0]

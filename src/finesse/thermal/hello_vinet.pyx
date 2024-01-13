@@ -21,17 +21,103 @@ cdef struct f_args:
     double chi
     int n
 
-# find solutions of f eq 3.11
-cdef double f(double x, void *args) noexcept:
+# Negative version is from the 1990 paper, eq.6
+cdef double f_minus(double x, void *args) noexcept:
     cdef f_args *fargs = <f_args*>args
     return x * jv(fargs.n + 1, x) - fargs.chi * jv(fargs.n, x)
 
+# find solutions of f eq 3.11 in the 2009 review
+cdef double f_plus(double x, void *args) noexcept:
+    cdef f_args *fargs = <f_args*>args
+    # derivative of Jn(x) -> 0.5 * (Jn-1(x)-Jn+1(x))
+    cdef double j_prime = 0.5 * (jv(fargs.n-1, x) - jv(fargs.n+1, x))
+    return x * j_prime - fargs.chi * jv(fargs.n, x)
 
-cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) noexcept:
+
+cpdef zeros_of_xjn_1_minus_chi_jn(double chi, int n_max, int s_max, double accuracy) noexcept:
     """Compute the roots of the equation
 
     .. math::
         x J_{n+1}(x) - \chi J_{n}(x) = 0
+
+    which is used throughout the 1990 Hello-Vinet paper on thermal equations [1].
+
+    Parameters
+    ----------
+    chi : float
+        Reduced radiation constant
+    n_max : int
+        Max bessel order to compute up to, must be > 0
+    s_max : int
+        Max number of zeros to compute, must be >= 2
+    accuracy : double
+        absolute error on zero finding brentq algorithm
+
+    Returns
+    -------
+    eta_n_s : array_like
+        Array of s_max zeros for the n_max bessel functions
+
+    Notes
+    -----
+    [1] P Hello and J-Y Vinet. Analytical models of thermal aberrations in
+    massive mirrors heated by high power laser beams. J. Phys. France.
+    51(12):1267–1282, 1990. doi: 10.1051/jphys:0199000510120126700.
+    """
+    cdef:
+        Py_ssize_t n, s
+        double dx = 0
+        f_args args
+
+    if chi == 0:
+        raise RuntimeError("Chi should be > 0")
+    if not (n_max >= 0):
+        raise RuntimeError("n_max must >= 0")
+    if not (s_max >= 2):
+        raise RuntimeError("s_max must >= 2")
+
+    args.chi = chi
+    args.n = 0
+
+    cdef double[:,::1] zeros = np.zeros((n_max+1, s_max), dtype=np.float64)
+    # Depedning on the value of chi
+    # first zero is always between 0 and first zero of j0 (plus a little)
+    zeros[0, 0] = brentq(f_minus, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
+    # next zero will be between this and the second zero of j1
+    zeros[0, 1] = brentq(f_minus, zeros[0, 0]+1e-3, 7.0156-0.1, <f_args *> &args, accuracy, 0, 10000, NULL)
+
+    for s in range(2, s_max):
+        # after the first few zeros, the rest are relatively consistently separated
+        # by just using the previous difference between the zeros, as the bessels
+        # start acting sinusoidally, eventually this just tends to pi separation
+        # between the zeros
+        dx = zeros[0, s-1]-zeros[0, s-2]
+        # factors 0.8 and 1.2 are just experimentally chosen, works for small and large chi
+        # values ok
+        zeros[0, s] = brentq(f_minus, zeros[0, s-1]+0.7*dx, zeros[0, s-1]+1.3*dx, <f_args *> &args, accuracy, 0, 10000, NULL)
+    # zeros of n+1 are always between the zeros of n
+    for n in range(1, n_max+1):
+        args.n = n
+        for s in range(s_max-1):
+            zeros[n, s] = brentq(f_minus, zeros[n-1, s], zeros[n-1, s+1], <f_args *> &args, accuracy, 0, 10000, NULL)
+        # Get final zero
+        s += 1
+        dx = zeros[n-1, s] - zeros[n-1, s-1]
+        zeros[n, s] = brentq(f_minus, zeros[n-1, s], zeros[n-1, s]+dx, <f_args *> &args, accuracy, 0, 10000, NULL)
+
+    return np.asarray(zeros)
+
+
+cpdef zeros_of_x_djn_dx_plus_chi_jn(double chi, int n_max, int s_max, double accuracy) noexcept:
+    """Compute the roots of the equation
+
+    .. math::
+        x J'_{n}(x) + \chi J_{n}(x) = 0
+
+    where
+
+    .. math::
+        J'_{n}(x) = \frac{1}{2}(J_{n-1}(x) - J_{n+1}(x))
 
     which is used throughout the Hello-Vinet thermal equations.
 
@@ -49,7 +135,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) n
     Returns
     -------
     eta_n_s : array_like
-        Array of s_max zeros for the n_max bessel functions
+        Array of s_max zeros for the n_max bessel functions, shape [n_max+1, s_max]
 
     Notes
     -----
@@ -85,9 +171,9 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) n
     cdef double[:,::1] zeros = np.zeros((n_max+1, s_max), dtype=np.float64)
     # Depedning on the value of chi
     # first zero is always between 0 and first zero of j0 (plus a little)
-    zeros[0, 0] = brentq(f, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
+    zeros[0, 0] = brentq(f_plus, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
     # next zero will be between this and the second zero of j1
-    zeros[0, 1] = brentq(f, zeros[0, 0]+1e-3, 7.0156-0.1, <f_args *> &args, accuracy, 0, 10000, NULL)
+    zeros[0, 1] = brentq(f_plus, zeros[0, 0]+1e-3, 7.0156-0.1, <f_args *> &args, accuracy, 0, 10000, NULL)
 
     for s in range(2, s_max):
         # after the first few zeros, the rest are relatively consistently separated
@@ -97,30 +183,30 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) n
         dx = zeros[0, s-1]-zeros[0, s-2]
         # factors 0.8 and 1.2 are just experimentally chosen, works for small and large chi
         # values ok
-        zeros[0, s] = brentq(f, zeros[0, s-1]+0.7*dx, zeros[0, s-1]+1.3*dx, <f_args *> &args, accuracy, 0, 10000, NULL)
+        zeros[0, s] = brentq(f_plus, zeros[0, s-1]+0.7*dx, zeros[0, s-1]+1.3*dx, <f_args *> &args, accuracy, 0, 10000, NULL)
     # zeros of n+1 are always between the zeros of n
     for n in range(1, n_max+1):
         args.n = n
         for s in range(s_max-1):
-            zeros[n, s] = brentq(f, zeros[n-1, s], zeros[n-1, s+1], <f_args *> &args, accuracy, 0, 10000, NULL)
+            zeros[n, s] = brentq(f_plus, zeros[n-1, s], zeros[n-1, s+1], <f_args *> &args, accuracy, 0, 10000, NULL)
         # Get final zero
         s += 1
         dx = zeros[n-1, s] - zeros[n-1, s-1]
-        zeros[n, s] = brentq(f, zeros[n-1, s], zeros[n-1, s]+dx, <f_args *> &args, accuracy, 0, 10000, NULL)
+        zeros[n, s] = brentq(f_plus, zeros[n-1, s], zeros[n-1, s]+dx, <f_args *> &args, accuracy, 0, 10000, NULL)
 
     return np.asarray(zeros)
 
 
-def zeros_of_usinu_chi_cosu(h, a, s_max, T_ext, material):
+def zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material):
     """
     Calculate the zeros of the function u*sin(u) - chi*cos(u).
 
     Parameters
     ----------
+    a : float
+        Radius of the optic
     h : float
         Thickness of the optic
-    a : float
-        Radoius of the optic
     s_max : int
         The maximum number of zeros to calculate.
     T_ext : float
@@ -168,6 +254,86 @@ def zeros_of_usinu_chi_cosu(h, a, s_max, T_ext, material):
     return zeros
 
 
+def tau_cotu_u(x, a, h, tau):
+    """
+    Calculates:
+
+    .. math::
+
+        \tau \cot\left(\frac{x h}{2 a}\right)
+
+    Parameters
+    ----------
+    x (float):
+        The input value.
+    a (float):
+        The parameter a.
+    h (float):
+        The parameter h.
+    tau (float):
+        The parameter tau.
+
+    Returns
+    -------
+    float
+        The result of tau divided by the tangent of x*h/(2*a) minus x.
+
+    Notes
+    -----
+    See equation 18 in [1]
+
+    [1] P Hello and J-Y Vinet. Analytical models of thermal aberrations in
+    massive mirrors heated by high power laser beams. J. Phys. France.
+    51(12):1267–1282, 1990. doi: 10.1051/jphys:0199000510120126700.
+    """
+    return tau / np.tan(x*h/(2*a)) - x
+
+
+def zeros_of_tau_cotu_u(a, h, tau, num_of_zeros, root_accuracy=1e-12):
+    """
+    Finds the zeros of the function
+
+    .. math::
+
+        \tau \cot\left(\frac{x h}{2 a}\right)
+
+    using the Brent's method. The zeros are denoted as u_p in the paper.
+
+    Parameters
+    ----------
+    a (float):
+        Optic radius [m]
+    h (float):
+        Optic thickness [m]
+    tau (float):
+        The parameter tau, which is actualy chi in the 2009 review. The reduced
+        radiation constant.
+
+    Returns
+    -------
+    zeroes : array_like
+        Zeros/roots of the function
+
+    Notes
+    -----
+    See equation 18 in [1]
+
+    [1] P Hello and J-Y Vinet. Analytical models of thermal aberrations in
+    massive mirrors heated by high power laser beams. J. Phys. France.
+    51(12):1267–1282, 1990. doi: 10.1051/jphys:0199000510120126700.
+    """
+    from scipy.optimize import brentq
+    assert tau > 0
+    zeros = np.zeros(num_of_zeros)
+
+    inf = np.pi/(h/(2*a)) # we have infinities every so often with cot, so we know
+                          # zeros should exist between each one.
+    for i in range(num_of_zeros):
+        zeros[i] = brentq(tau_cotu_u, i*inf + 0.001, (i+1)*inf - 0.001, args=(a, h, tau), xtol=root_accuracy)
+
+    return zeros
+
+
 def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     """Returns beam intensity overlap coefficients as calculated by Eq 3.33
     in [1].
@@ -185,7 +351,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     eta_n_s : array_like
         2D array with dimensions (n_max, s_max) for the n-th order Bessel
         and the first s zeros of the Bessel equation 3.11 [1].
-        See :meth:`.zeros_of_xjn_1_chi_jn` to compute these.
+        See :meth:`.zeros_of_xjn_1_minus_chi_jn` to compute these.
     eta_n_s_sq : array_like
         Cached (eta_n_s)^2 values
 
@@ -312,7 +478,7 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
     ns = np.arange(n_max+1)
     chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
     dr = r[1]-r[0]
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     W = composite_newton_cotes_weights(len(r), newton_cotes_order)
 
     Jn_k_ns_r_a = jv(ns[:,None,None], eta_n_s[:, :, None] * r[None, None, :] / a)
@@ -388,7 +554,7 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, 
     emissivity = material.emiss
     material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
     eta_n_s_sq = eta_n_s**2
     z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
@@ -510,7 +676,7 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
     emissivity = material.emiss
     material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
     data = r, chi, p_n_s, eta_n_s, None, material
@@ -573,12 +739,13 @@ def thermal_lenses(data, h, a):
     return Z_coat, Z_bulk
 
 
-def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_max=20, j_max=10, root_accuracy=1e-6):
+def quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext=293.15, m_max=20, p_max=20, root_accuracy=1e-6):
     """
-    Calculates the temporal thermal lensing effect in an optica due to
+    Calculates the temporal thermal lensing effect in a disk like optic due to
     coating absorption using quasistatic approximation. The result is calcuated
     for a unit power absorbed in the coating (1W) and can be scaled by the user
-    for their required power.
+    for their required power. This function uses the time solution from the
+    original 1990 paper [1].
 
     Parameters
     ----------
@@ -596,10 +763,10 @@ def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_ma
         Material properties, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature in Kelvin. Default is 293.15 K.
-    s_max : int, optional
+    m_max : int, optional
         Maximum number of zeros of equation 3.11 to consider. Default is 20.
         Increase when using a small beam size
-    j_max : int, optional
+    p_max : int, optional
         Maximum number of zeros of usinu_chi_cosu to consider. Default is 10.
     root_accuracy : float, optional
         Accuracy of the root finding algorithm. Default is 1e-6.
@@ -615,7 +782,13 @@ def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_ma
     only works with the HG00 mode. Can be modified to work with higher order modes
     by extending broadcast dimensions and adding the n index to the equations.
 
-    Based on section 5.1.1 in :cite:`vinet_liv_rev`.
+    The quasi-static solution in the 2009 review paper by Vinet does not seem to
+    work, so this uses the  1990 verion. The main equation 33 in the paper has a
+    few typos which are mentioned in the comments of this function for reference.
+
+    [1] P Hello and J-Y Vinet. Analytical models of thermal aberrations in
+    massive mirrors heated by high power laser beams. J. Phys. France.
+    51(12):1267–1282, 1990. doi: 10.1051/jphys:0199000510120126700.
     """
     dndT = material.dndT
     K = material.kappa
@@ -630,26 +803,39 @@ def quasistatic_thermal_lens_coating(t, r, a, h, w, material, T_ext=293.15, s_ma
     t = t[None, None, :, None]
     r = r[None, None, None, :]
 
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, 0, s_max, root_accuracy) # Zeros of eq 3.11
-    # Select n=0 from eta_n_s
-    gamma_s = (eta_n_s[0] * h / (2*a))[None, :, None,None] # Same as gamma_n_s but with no n index?? that is defined around Eq 3.20
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)[None, :, None, None]
-    u_j = zeros_of_usinu_chi_cosu(h, a, j_max, T_ext, material)[:, None, None, None]
+    # Indicides (p,m) map to in the 2009 review (s,j)
+    # The zeros solution for zeta is different between 2009 and 1990
+    # I expect because the 90s version doesn't work properly for n>0
+    eta_n_m = zeros_of_xjn_1_minus_chi_jn(chi, 0, m_max, root_accuracy)
+    p_m = get_p_n_s(a, w, 0, 0, chi, eta_n_m, eta_n_m**2)[None, :, None, None]
 
-    tau = rho * C * h**2/(4*K) # Eq. 5.15
-    tau_1_s_j = tau / (gamma_s**2 + u_j**2) # Eq 5.13 u_k a typo in paper, meant to be u_j
+    # Select n=0 from eta_n_m
+    eta_m = eta_n_m[0][None, :, None, None]
 
-    k_s = (eta_n_s[0] / a)[None,:,None,None]  # Above Eq 5.6
-    # Equation 5.34
-    Z_t_r = dndT * h**2 / (2*  np.pi * K * a**2)
-    # sum over s,j
-    A1 = p_n_s
-    A2 = np.sin(2*u_j)/(2*u_j)/((1+np.sin(2*u_j)/(2*u_j))*(u_j**2+gamma_s**2))
-    A3 = (1-np.exp(-t/tau_1_s_j))
-    A4 = jv(0, k_s * r)
+    # I'm guessing that tau -> t_c in equation 18, as t_c is never used anywhere else
+    # Nope, tau is actually chi, near equation 6
+    tau = chi
+    u_p = zeros_of_tau_cotu_u(a, h, tau, p_max)[:, None, None, None]
+
+    alpha_j_s = K/(rho*C*a**2) * (eta_m**2 + u_p**2)
+
+    c_p = 1+a/(h*u_p) * np.sin(u_p * h/a) # Eq 20
+
+    # Compute equation 33
+    # Extra 1/pi in here to scale properly to match the steady state solution
+    # this seems to have been missed from the text
+    # Eq 33 is missing the P (Power) term, it's just epsilon but we don't include it
+    # as return a result that is a proportional to eps*P, the absorbed power.
+    # Also Eq 33 says a**3 but this only agrees with steady state solution if a
+    # is used
+    Z_t_r = dndT * 2 * a / (np.pi*K*h)
+    A1 = p_m
+    A2 = np.sin(u_p*h/a) / ((eta_m**2 + u_p**2) * u_p * c_p)
+    A3 = (1-np.exp(-alpha_j_s*t))
+    A4 = jv(0, eta_m * r /a)
+
     Z_t_r *= (A1*A2*A3*A4).sum((0,1))
     return Z_t_r
-
 
 def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
@@ -698,7 +884,7 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15
     emissivity = material.emiss
     material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
     data = r, chi, p_n_s, eta_n_s, None, material
@@ -810,7 +996,7 @@ def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15,
     """
     assert(n_max == 0)
     chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)
     data = r, chi, p_n_s, eta_n_s, None, material
     return surface_deformation_coating_heating(data, h)
@@ -918,7 +1104,7 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.1
     assert(n_max == 0)
     # setup up broadcasting with numpy arrays
     chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s * eta_n_s
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
     data = r, chi, p_n_s, eta_n_s, None, material
