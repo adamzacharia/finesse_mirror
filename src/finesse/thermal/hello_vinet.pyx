@@ -746,7 +746,89 @@ def thermal_lenses(data, h, a):
     return Z_coat, Z_bulk
 
 
-def quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext=293.15, m_max=20, p_max=20, root_accuracy=1e-6):
+def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_ext=293.15, s_max=20, j_max=10, root_accuracy=1e-6):
+    """
+    Calculates the temporal thermal lensing effect in a disk like optic due to
+    coating absorption using quasistatic approximation. The result is calcuated
+    for a unit power absorbed in the coating (1W) and can be scaled by the user
+    for their required power. This function uses the time solution from the
+    original 2009 review paper [1].
+
+    Parameters
+    ----------
+    t : array-like, shape (N,)
+        Time values [s]
+    r : array-like, shape (M,)
+        Radial distance values [m]
+    a : float
+        opticl radius [m]
+    h : float
+        optic thickness [m]
+    w : float
+        Beam spot size [m]
+    material : Material
+        Material properties, see :py:mod:`finesse.material`
+    T_ext : float, optional
+        External temperature in Kelvin. Default is 293.15 K.
+    s_max : int, optional
+        Maximum number of zeros of equation 3.11 to consider. Default is 20.
+        Increase when using a small beam size
+    j_max : int, optional
+        Maximum number of zeros of usinu_chi_cosu to consider. Default is 10.
+    root_accuracy : float, optional
+        Accuracy of the root finding algorithm. Default is 1e-6.
+
+    Returns
+    -------
+    Z_t_r : ndarray, shape (N, M)
+        Thermal lensing (optical path difference) at each time and radial distance.
+
+    Notes
+    -----
+    This function assumes n=0 in the calculations for higher order modes, so it
+    only works with the HG00 mode. Can be modified to work with higher order modes
+    by extending broadcast dimensions and adding the n index to the equations.
+
+    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
+        Advanced Gravitational Wave Interferometric Detectors"
+        Living Review 2009
+    """
+    dndT = material.dndT
+    K = material.kappa
+    C = material.C
+    rho = material.rho
+    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+
+    # indexing is [j_max, s_max, t.size, r.size], reshape all the arrays to this shape
+    # then we can do simple broadcasting and sum
+
+    # assumes n=0 This is not clear in the paper and I assume a simplification in notation
+    t = t[None, None, :, None]
+    r = r[None, None, None, :]
+
+    # use old zero finder as n=0 and that still works
+    eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, 0, s_max, root_accuracy) # Zeros of eq 3.11
+    # Select n=0 from eta_n_s
+    gamma_s = (eta_n_s[0] * h / (2*a))[None, :, None, None] # Same as gamma_n_s but with no n index?? that is defined around Eq 3.20
+    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)[None, :, None, None]
+    u_j = zeros_of_usinu_chi_cosu(a, h, j_max, T_ext, material)[:, None, None, None]
+
+    tau = rho * C * h**2/(4*K) # Eq. 5.15
+    tau_1_s_j = tau / (gamma_s**2 + u_j**2) # Eq 5.13 u_k a typo in paper, meant to be u_j
+
+    k_s = (eta_n_s[0] / a)[None,:,None,None]  # Above Eq 5.6
+    # Equation 5.34
+    Z_t_r = dndT * h**2 / (2 * np.pi * K * a**2)
+    # sum over s,j
+    A1 = p_n_s
+    A2 = np.sin(2*u_j)/(2*u_j)/((1+np.sin(2*u_j)/(2*u_j))*(u_j**2+gamma_s**2))
+    A3 = (1-np.exp(-t/tau_1_s_j))
+    A4 = jv(0, k_s * r)
+    Z_t_r *= (A1*A2*A3*A4).sum((0, 1))
+    return Z_t_r
+
+
+def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_ext=293.15, m_max=20, p_max=20, root_accuracy=1e-6):
     """
     Calculates the temporal thermal lensing effect in a disk like optic due to
     coating absorption using quasistatic approximation. The result is calcuated
@@ -774,7 +856,7 @@ def quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext=2
         Maximum number of zeros of equation 3.11 to consider. Default is 20.
         Increase when using a small beam size
     p_max : int, optional
-        Maximum number of zeros of usinu_chi_cosu to consider. Default is 10.
+        Maximum number of zeros of zeros_of_tau_cotu_u to consider. Default is 10.
     root_accuracy : float, optional
         Accuracy of the root finding algorithm. Default is 1e-6.
 
@@ -843,6 +925,10 @@ def quasistatic_thermal_lens_coating_absorption(t, r, a, h, w, material, T_ext=2
 
     Z_t_r *= (A1*A2*A3*A4).sum((0,1))
     return Z_t_r
+
+
+quasistatic_thermal_lens_coating_absorption = quasistatic_thermal_lens_coating_absorption_2009
+
 
 def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk

@@ -9,7 +9,8 @@ from finesse.thermal.hello_vinet import (
     surface_deformation_substrate_heating_HG00,
     get_p_n_s_numerical,
     eval_p_n_s_numerical,
-    quasistatic_thermal_lens_coating_absorption,
+    quasistatic_thermal_lens_coating_absorption_2009,
+    quasistatic_thermal_lens_coating_absorption_1990,
     zeros_of_usinu_chi_cosu,
     usinu_chi_minus_cosu,
 )
@@ -192,7 +193,14 @@ def test_substrate_deformation_vs_surface():
     assert np.allclose(subtract_min(Uz_method2), subtract_min(Uz_2d_method1[0, :]))
 
 
-def test_time_vs_steady_state():
+@pytest.mark.parametrize(
+    "quasistatic_thermal_lens_coating_absorption",
+    (
+        quasistatic_thermal_lens_coating_absorption_2009,
+        quasistatic_thermal_lens_coating_absorption_1990,
+    ),
+)
+def test_time_vs_steady_state(quasistatic_thermal_lens_coating_absorption):
     T_ext = 293.15
     h = 0.2
     a = 0.17
