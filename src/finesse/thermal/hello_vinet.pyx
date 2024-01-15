@@ -159,11 +159,11 @@ cpdef zeros_of_x_djn_dx_plus_chi_jn(double chi, int n_max, int s_max, double acc
         double dx = 0
         f_args args
 
-    if chi == 0:
+    if chi <= 0:
         raise RuntimeError("Chi should be > 0")
-    if not (n_max >= 0):
+    if n_max < 0:
         raise RuntimeError("n_max must >= 0")
-    if not (s_max >= 2):
+    if s_max < 2:
         raise RuntimeError("s_max must >= 2")
 
     args.chi = chi
