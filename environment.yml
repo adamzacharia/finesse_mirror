@@ -38,8 +38,12 @@ dependencies:
   # `setup.cfg`.
   # We install most of these with pip to avoid conda getting itself into a mess.
   - pytest
+  - pytest-benchmark
   - faker
   - hypothesis
+  - docutils
+  - autoflake
+  - isort
   - sphinx < 6
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
@@ -54,6 +58,7 @@ dependencies:
   - doc8
   - pygraphviz
   - pip:  # Packages not on conda-forge needing installed via pip.
+    - pytest-random-order
     - reslate
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter

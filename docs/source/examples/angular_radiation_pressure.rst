@@ -168,9 +168,9 @@ which states how much the HARD and SOFT modes are altered by radiation pressure.
 
     axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
     axs = finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
-    axs[0].vlines(omega_0/2/np.pi, -70, 60, ls='--', label=f'$\omega_{{0}} = {omega_0.real/2/np.pi:0.2f}$Hz', color='k', zorder=-100)
-    axs[0].vlines(omega_plus.real/2/np.pi, -70, 60, ls='--', label=f'$\omega_{{+}} = {omega_plus.real/2/np.pi:0.2f}$Hz', zorder=-100)
-    axs[0].vlines(omega_minus.real/2/np.pi, -70, 60, color='red', ls='--', label=f'$\omega_{{-}} = {omega_minus.real/2/np.pi:0.2f}$Hz', zorder=-100)
+    axs[0].vlines(omega_0/2/np.pi, -70, 60, ls='--', label=f'$\\omega_{{0}} = {omega_0.real/2/np.pi:0.2f}$Hz', color='k', zorder=-100)
+    axs[0].vlines(omega_plus.real/2/np.pi, -70, 60, ls='--', label=f'$\\omega_{{+}} = {omega_plus.real/2/np.pi:0.2f}$Hz', zorder=-100)
+    axs[0].vlines(omega_minus.real/2/np.pi, -70, 60, color='red', ls='--', label=f'$\\omega_{{-}} = {omega_minus.real/2/np.pi:0.2f}$Hz', zorder=-100)
     axs[0].margins(0)
     axs[0].set_title(f"E.Hirose, Appl. Opt. 49, 3474-3484 (2010)\nEq.2 vs FINESSE3, P={P/1e3:0.0f}kW")
     axs[0].legend()
@@ -201,3 +201,7 @@ excite the other mode as well.
     sol = model.run(freq_resp)
     axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
     finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
+
+:jupyter-download-script:`Click to download example as python script <angular_radiation_pressure>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <angular_radiation_pressure>`

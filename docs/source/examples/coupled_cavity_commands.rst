@@ -258,3 +258,7 @@ have large mismatches in singular places, as that will require many orders to be
 required to converge. The best option in this case is defining both an arm and
 power-recycling cavity command. This may not be the case for your model, so it
 is always worth checking using a method like this.
+
+:jupyter-download-script:`Click to download example as python script <coupled_cavity_commands>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <coupled_cavity_commands>`

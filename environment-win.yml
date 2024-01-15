@@ -32,13 +32,18 @@ dependencies:
   - sympy >= 1.6
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
+  - docutils >= 0.18
   - more-itertools >= 8.7
   # - blockdiag >= 3.0.0 # Needs 3.11 fixing on conda forge first
   # Extra dependencies. Keep these up-to-date with the options.extras_require section in
   # `setup.cfg`.
   - pytest
+  - pytest-benchmark
   - faker
   - hypothesis
+  - docutils
+  - autoflake
+  - isort
   - sphinx
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
@@ -53,6 +58,7 @@ dependencies:
   - doc8
   - pygraphviz
   - pip:  # Packages not on conda-forge needing installed via pip.
+    - pytest-random-order
     - reslate
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter

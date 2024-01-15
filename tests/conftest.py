@@ -1,15 +1,18 @@
 """Test fixtures shared by all tests."""
 
+import locale
 import sys
 from pathlib import Path
+
 import pytest
 from faker import Faker
-import locale
 from finesse.env import warn
 
 # Add the test root directory to the path so test scripts can import the testutil
 # package directly.
 sys.path.append(str(Path(__file__).parent))
+# # add the repo root directory to path so tests can import the `scripts` folder
+sys.path.append(str(Path(__file__).parent.parent))
 
 
 # Register test utilities package assertion error rewriting.
@@ -21,6 +24,9 @@ pytest.register_assert_rewrite(
 # Set up a repeatable Faker seed.
 FAKER_SEED = 314159
 Faker.seed(FAKER_SEED)
+
+# list of platforms for custom platform marker
+PLATFORMS = set(["aix", "emscripten", "linux", "wasi", "win32", "cygwin", "darwin"])
 
 
 def pytest_addoption(parser):
@@ -82,6 +88,8 @@ def pytest_configure(config):
 
     # store the numeric locale for reversion if a test unexpectedly changes it
     pytest.expected_locale = locale.getlocale(locale.LC_NUMERIC)
+    for plat in PLATFORMS:
+        config.addinivalue_line("markers", f"{plat}: mark test to run only on {plat}")
 
 
 def pytest_runtest_teardown(item, nextitem):
@@ -112,3 +120,13 @@ def test_setup_and_teardown():
 
     # Delete the global cache.
     invalidate()
+
+
+# https://docs.pytest.org/en/7.1.x/example/markers.html#marking-platform-specific-tests-with-pytest
+def pytest_runtest_setup(item):
+    plat = sys.platform
+    test_platform_markers = PLATFORMS.intersection(
+        mark.name for mark in item.iter_markers()
+    )
+    if test_platform_markers and plat not in test_platform_markers:
+        pytest.skip(f"Can not run test on platform {plat}")
