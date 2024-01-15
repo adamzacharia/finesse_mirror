@@ -119,7 +119,7 @@ or of very small slope (like, in this case, the bottom middle plot).
 
 .. jupyter-execute::
 
-    sol_linear = kat.run(CheckLinearity(plot_results=True))
+    kat.run(CheckLinearity(plot_results=True))
 
 Use :class:`.RunLocks` to adjust the lock DOFs until the error signals
 are within tolerances or until max iterations are reached. This can be done with
@@ -128,11 +128,11 @@ either the `proportional` method or the more advanced `newton` method
 
 .. jupyter-execute::
 
-    sol_runlocks = kat.run(RunLocks(method="newton",
-					    display_progress=False,
-					    max_iterations=100,
-						optimize_phase=True,
-					    scale_factor=1))
+    kat.run(RunLocks(method="newton",
+					 display_progress=False,
+					 max_iterations=100,
+					 optimize_phase=True,
+					 scale_factor=1))
     print()
 
 Use :class:`.DragLocks` to gradually introduce a substantial defect in your
@@ -141,8 +141,12 @@ model, which you might not be able to lock to immediately.
 .. jupyter-execute::
 
     print("Results of dragging locks:")
-    sol_draglocks = kat.run(DragLocks(method="newton",
-						parameters=["NE.Rcx"],
-						stop_points=[1.8],
-				      	relative=True,
-						max_iterations=100))
+    kat.run(DragLocks(method="newton",
+					  parameters=["NE.Rcx"],
+					  stop_points=[1.8],
+				      relative=True,
+					  max_iterations=100))
+
+:jupyter-download-script:`Click to download example as python script <lock_actions>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <lock_actions>`

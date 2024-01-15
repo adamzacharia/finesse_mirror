@@ -68,3 +68,7 @@ rises above and falls below the shot noise depending on the phase. You should al
 here that you must be careful to ensure that any squeezed field and laser fields have
 the correct phase and squeezing angle to give the desired effect (try for example to
 change the length of ``s1`` and see what happens).
+
+:jupyter-download-script:`Click to download example as python script <07_homodyne>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <07_homodyne>`

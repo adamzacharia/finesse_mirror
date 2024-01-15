@@ -87,3 +87,7 @@ detector here essentially probes the shape of this transfer function, a single p
     For further reading, :cite:`PhysRevLett.45.75` gives a brief but fairly detailed
     introduction to radiation pressure effects in the context of gravitational wave
     detectors.
+
+:jupyter-download-script:`Click to download example as python script <06_radiation_pressure>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <06_radiation_pressure>`

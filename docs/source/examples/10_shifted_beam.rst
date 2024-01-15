@@ -252,7 +252,7 @@ experimental setup <basic_setup>`)
     kat3 = finesse.Model()
     kat3.parse(basescript)
 
-    script3 = f"""
+    script3 = """
     # Note: important to specify n,m
     amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0
     xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)
@@ -280,3 +280,7 @@ perfectly with the prediction.
     ax.set_xlabel("xbeta (radian)")
     ax.set_ylabel("phase (°)")
     ax.legend(loc="upper center");
+
+:jupyter-download-script:`Click to download example as python script <10_shifted_beam>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <10_shifted_beam>`

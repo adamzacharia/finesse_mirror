@@ -286,7 +286,7 @@ previous results using `minimize` in the `pre_step` event.
     # Optimise the NSR at the corner frequency
     model.fsig.f = 7.2
     # Run the optimisation a few times to reach a better level
-    for n in range(3):
+    for _ in range(3):
         model.run("minimize(NSR, [FC1.T, FC2.phi, sFC.L])")
     # finally compute the NSR
     sol_fc2_sqz = model.run("xaxis(fsig, log, 1, 5k, 100)")
@@ -310,3 +310,7 @@ require specifying curvatures of the filter cavity mirrors as well as a mode mat
 telescope to the rest of the interferometer. If these details are not of interest
 then we would recommend using the symbolic filter cavity method, as this reduces the
 computational complexity and setup time.
+
+:jupyter-download-script:`Click to download example as python script <frequency_dependant_squeezing>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <frequency_dependant_squeezing>`

@@ -384,3 +384,7 @@ predicted up to a noise floor. This noise floor could either be numerical noise,
 limitations of the approximations used in the modal model. When the mirrors are
 infinitely transmissive the geometric model fails completely, predicting a spot shift
 where none should occur.
+
+:jupyter-download-script:`Click to download example as python script <04_geometrical_params>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <04_geometrical_params>`

@@ -178,3 +178,7 @@ KatScript which can be used to recreate the model.
 .. jupyter-execute::
 
     print(kat.unparse())
+
+:jupyter-download-script:`Click to download example as python script <01_simple_cav>`
+
+:jupyter-download-nb:`Click to download example as Jupyter notebook <01_simple_cav>`
