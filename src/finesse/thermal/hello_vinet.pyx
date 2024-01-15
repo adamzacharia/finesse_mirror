@@ -15,6 +15,7 @@ import numpy as np
 cimport numpy as np
 from finesse.knm.integrators import composite_newton_cotes_weights
 
+T_ext = T_ext # room temp
 cdef double SIGMA_F = 5.6710e-8
 
 cdef struct f_args:
@@ -80,10 +81,10 @@ cpdef zeros_of_xjn_1_minus_chi_jn(double chi, int n_max, int s_max, double accur
     args.n = 0
 
     cdef double[:,::1] zeros = np.zeros((n_max+1, s_max), dtype=np.float64)
-    # Depedning on the value of chi
-    # first zero is always between 0 and first zero of j0 (plus a little)
+    # Depending on the value of chi, numbers all from experimental tries
+    # first zero is always between 0 (~1e-5) and first zero of j0 (2.4048) (plus a little +0.2)
     zeros[0, 0] = brentq(f_minus, 1e-6, 2.4048+0.2, <f_args *> &args, accuracy, 0, 10000, NULL)
-    # next zero will be between this and the second zero of j1
+    # next zero will be between this and the second zero + 1e-3 of j1 (7.0156) minus a bit (0.1)
     zeros[0, 1] = brentq(f_minus, zeros[0, 0]+1e-3, 7.0156-0.1, <f_args *> &args, accuracy, 0, 10000, NULL)
 
     for s in range(2, s_max):
@@ -391,7 +392,7 @@ def eval_p_n_s_numerical(result):
     return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T.squeeze()
 
 
-def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
+def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=T_ext, root_accuracy=1e-6, newton_cotes_order=2):
     """Performs a Fourier-Bessel decomposition of some axisymmetric
     irradiance distribution.
 
@@ -505,7 +506,7 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
     )
 
 
-def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, root_accuracy=1e-6):
+def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=T_ext, n_max=0, s_max=10, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate
     from a HG00 beam.
@@ -635,7 +636,7 @@ def substrate_temperatures(data, z, h):
     )
 
 
-def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def thermal_lenses_HG00(r, a, h, w, material, T_ext=T_ext, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the substrate thermal lens per Watt of absorbed
     power in each of the coating and substrate from a HG00 beam.
 
@@ -746,7 +747,7 @@ def thermal_lenses(data, h, a):
     return Z_coat, Z_bulk
 
 
-def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_ext=293.15, s_max=20, j_max=10, root_accuracy=1e-6):
+def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_ext=T_ext, s_max=20, j_max=10, root_accuracy=1e-6):
     """
     Calculates the temporal thermal lensing effect in a disk like optic due to
     coating absorption using quasistatic approximation. The result is calcuated
@@ -769,7 +770,7 @@ def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_
     material : Material
         Material properties, see :py:mod:`finesse.material`
     T_ext : float, optional
-        External temperature in Kelvin. Default is 293.15 K.
+        External temperature in Kelvin. Default is T_ext K.
     s_max : int, optional
         Maximum number of zeros of equation 3.11 to consider. Default is 20.
         Increase when using a small beam size
@@ -828,7 +829,7 @@ def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_
     return Z_t_r
 
 
-def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_ext=293.15, m_max=20, p_max=20, root_accuracy=1e-6):
+def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_ext=T_ext, m_max=20, p_max=20, root_accuracy=1e-6):
     """
     Calculates the temporal thermal lensing effect in a disk like optic due to
     coating absorption using quasistatic approximation. The result is calcuated
@@ -851,7 +852,7 @@ def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_
     material : Material
         Material properties, see :py:mod:`finesse.material`
     T_ext : float, optional
-        External temperature in Kelvin. Default is 293.15 K.
+        External temperature in Kelvin. Default is T_ext K.
     m_max : int, optional
         Maximum number of zeros of equation 3.11 to consider. Default is 20.
         Increase when using a small beam size
@@ -930,7 +931,7 @@ def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_
 quasistatic_thermal_lens_coating_absorption = quasistatic_thermal_lens_coating_absorption_2009
 
 
-def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=T_ext, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a HG00 heating
@@ -1048,7 +1049,7 @@ def substrate_thermal_expansion_depth(data, z, h):
     return u_z + du_z
 
 
-def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=T_ext, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a HG00 heating
@@ -1151,7 +1152,7 @@ def surface_deformation_coating_heating(data, h):
     return u_z + du_z
 
 
-def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=T_ext, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to bulk absorption from a HG00 beam.
     Displacement returned is in units of m per absorbed Watts
