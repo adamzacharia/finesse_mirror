@@ -289,7 +289,7 @@ quasistatic case. Here we plot the thermal lens evolution over time.
     plt.xlabel('r [m]')
     plt.ylabel('OPD(t, r) [nm]')
     plt.title(f"a={a} h={h} w={w}")
-    plt.legend()
+    plt.legend();
 
 
 Numer of roots (zeros) to use
@@ -323,7 +323,7 @@ When using a small beam relative to the optic size it will be necessary to incre
     plt.plot(r, opd_t_r.T/1e-9)
     plt.xlabel('r [m]')
     plt.ylabel('OPD(t, r) [nm]')
-    plt.title("Substrate thermal lens from coating abosrption vs time")
+    plt.title("Substrate thermal lens from coating abosrption vs time");
 
 and for small beams relative to the optic size it will be necessary to increase
 `s_max` as well as finer time resolution.
@@ -338,4 +338,4 @@ and for small beams relative to the optic size it will be necessary to increase
     plt.plot(r, opd_t_r.T/1e-9)
     plt.xlabel('r [m]')
     plt.ylabel('OPD(t, r) [nm]')
-    plt.title("Substrate thermal lens from coating abosrption vs time")
+    plt.title("Substrate thermal lens from coating abosrption vs time");

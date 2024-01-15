@@ -69,7 +69,7 @@ cpdef zeros_of_xjn_1_minus_chi_jn(double chi, int n_max, int s_max, double accur
         double dx = 0
         f_args args
 
-    if chi == 0:
+    if chi <= 0:
         raise RuntimeError("Chi should be > 0")
     if not (n_max >= 0):
         raise RuntimeError("n_max must >= 0")
@@ -92,7 +92,7 @@ cpdef zeros_of_xjn_1_minus_chi_jn(double chi, int n_max, int s_max, double accur
         # start acting sinusoidally, eventually this just tends to pi separation
         # between the zeros
         dx = zeros[0, s-1]-zeros[0, s-2]
-        # factors 0.8 and 1.2 are just experimentally chosen, works for small and large chi
+        # factors 0.7 and 1.3 are just experimentally chosen, works for small and large chi
         # values ok
         zeros[0, s] = brentq(f_minus, zeros[0, s-1]+0.7*dx, zeros[0, s-1]+1.3*dx, <f_args *> &args, accuracy, 0, 10000, NULL)
     # zeros of n+1 are always between the zeros of n
@@ -242,7 +242,7 @@ def zeros_of_usinu_chi_cosu(a, h, s_max, T_ext, material):
     assert material is not None
 
     from scipy.optimize import brentq as brent
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
 
     chi_ = chi * h / (2*a)
 
