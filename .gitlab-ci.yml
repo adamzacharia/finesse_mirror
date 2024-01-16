@@ -424,26 +424,31 @@ test/igwnconda-linux/x86_64/py310:
     - top -bn1
 
 
-# Multi-project pipelines for finesse-ligo and finesse-virgo
-# See https://docs.gitlab.com/ee/ci/pipelines/downstream_pipelines.html?tab=Multi-project+pipeline
-.test/multi-project:
+.test/external_packages:
   stage: test
-  trigger:
-    project: ${PROJECT_PREFIX}/${PROJECT_NAME}
-    branch: main
-    strategy: depend # ensure this job fails if the downstream fails
+  image: python:3.12 # NOTE use latest stable python
   needs:
     - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  before_script:
+    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
+    - python3 -m pip install -r requirements-test.txt
+    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+  script:
+    # Note: this uses the default ('main') branch of the external repos
+    - git clone ${PROJECT_URL} external
+    - cd external
+    - python3 -m pip install .
+    - pytest tests
 
 test/finesse-ligo:
-  extends: .test/multi-project
+  extends: .test/external_packages
   variables:
-    PROJECT_NAME: finesse-ligo
+    PROJECT_URL: https://git.ligo.org/finesse/finesse-ligo.git
 
 test/finesse-virgo:
-  extends: .test/multi-project
+  extends: .test/external_packages
   variables:
-    PROJECT_NAME: finesse-virgo
+    PROJECT_URL: https://gitlab.com/ifosim/finesse/finesse-virgo.git
 
 # Run test suite in random order. This can help to identify problems associated with
 # memory leaks, dangling references, etc. that often occur with the use of singleton
