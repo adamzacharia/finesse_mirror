@@ -17,7 +17,8 @@ relative_to = 'pyproject.toml'
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs= ["tests/testutils"]
-addopts = "--import-mode=importlib"  # Avoids need for __init__.py in test directories.
+# Avoids need for __init__.py in test directories and run benchmarks only once by default
+addopts = "--import-mode=importlib --benchmark-disable"
 
 [tool.doc8]
 # Documentation line length consistent with Black, and roughly maximum to avoid

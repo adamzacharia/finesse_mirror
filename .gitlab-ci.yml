@@ -291,7 +291,7 @@ build/linux-debug/x86_64/py312: # NOTE use latest stable python
     - delocate-listdeps wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
     - pip install wheelhouse/*.whl
-    - pytest --benchmark-skip tests
+    - pytest tests
   artifacts:
     paths:
       - wheelhouse
@@ -328,7 +328,7 @@ macos/conda-osx/arm64/py39:
     - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
   script:
     - python3 -V
-    - python3 -m pytest --benchmark-skip tests
+    - python3 -m pytest tests
     - python3 -V
     # test if any child processes left dangling
     - ps
@@ -419,7 +419,7 @@ test/igwnconda-linux/x86_64/py310:
     - python3 -m pip install -r requirements-test.txt
   script:
     - python3 -V
-    - python3 -m pytest --benchmark-skip tests
+    - python3 -m pytest tests
     # test if any child processes left dangling
     - ps
     - top -bn1
@@ -461,7 +461,7 @@ test/random-order:
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
-    - pytest --benchmark-skip tests --random-order
+    - pytest tests --random-order
 
 test/performance:
   stage: test
@@ -472,7 +472,7 @@ test/performance:
   before_script:
     - !reference [.template/test/linux-debian, before_script]
   script:
-    - pytest --benchmark-only --benchmark-autosave tests
+    - pytest --benchmark-enable --benchmark-only --benchmark-autosave tests
   artifacts:
     when: on_success
     paths:
