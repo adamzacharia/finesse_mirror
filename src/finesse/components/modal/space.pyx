@@ -1,22 +1,18 @@
 # cython: profile=False
 
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, cexp, ceq, creal, cimag, cabs
+from finesse.cymath.complex cimport cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
-from finesse.knm cimport KnmMatrix
-from finesse.simulations.base cimport ModelSettings, NodeBeamParam
+from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.symbols import Symbol
 
-import numpy as np
-cimport numpy as np
 cimport cython
 
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.string cimport strcmp, memcpy
+from cpython.ref cimport PyObject
 from libc.stdlib cimport free, calloc
 
 
@@ -180,21 +176,14 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *conns = <space_optical_connections*>&ws.sco.opt_ptrs
-        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
-        double f_car
-        double fs
-        double phi
-        complex_t factor
 
         double gouy_x
         double gouy_y
 
-        Py_ssize_t field_idx, size
-        int n, m, i
-        double ni, mi, gouy
+        Py_ssize_t size
+        int i
         frequency_info_t *frequencies
         frequency_info_t *freq
 
@@ -229,7 +218,7 @@ cdef inline void space_fill_optical_2_optical(
     ) noexcept:
     cdef:
         int n, m
-        double ni, nm
+        double ni
 
     phi = pre_factor * freq.f
 
@@ -263,21 +252,14 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws) noexcept:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
         space_signal_connections *sconns = <space_signal_connections*>&ws.scs.sig_ptrs
-        double f0 = ws.sim.model_settings.f0
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
-        double epsilon0_c = ws.sim.model_settings.EPSILON0_C
-        double f_car
-        double fs
-        double phi
-        complex_t factor
 
         double gouy_x
         double gouy_y
 
-        Py_ssize_t field_idx, size
-        int n, m, i
-        double ni, mi, gouy
+        Py_ssize_t size
+        int i
         frequency_info_t *frequencies
 
     # use user gouy phase if set
@@ -406,7 +388,7 @@ cdef void strain_signal_fill(
     frequency_info_t *freq
 ) noexcept:
     cdef:
-        double w_g, m_g, phi_g, w_0
+        double w_g, m_g, w_0
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
         complex_t z

@@ -136,7 +136,6 @@ cdef class ArraySolution(BaseSolution):
             self.workspaces = NULL
 
     def __init__(self, name, parent, shape, xs, params):
-        cdef Py_ssize_t i
         super().__init__(name, parent)
         self._num = -1
         self.empty = False  # tree drawing fill circle

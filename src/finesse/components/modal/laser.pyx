@@ -1,9 +1,8 @@
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport cexp, crotate
+from finesse.cymath.complex cimport cexp
 from finesse.cymath.math cimport sqrt, radians
 from finesse.cymath.gaussbeam cimport bp_gouy, bp_beamsize
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
-from finesse.knm cimport KnmMatrix
+from finesse.cmatrix cimport SubCCSView
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.cymath.math cimport sgn
@@ -15,9 +14,7 @@ import numpy as np
 cimport numpy as np
 cimport cython
 
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.string cimport strcmp, memcpy
-from libc.stdlib cimport free, calloc
+from cpython.ref cimport PyObject
 
 ctypedef (double*, double*, double*) ptr_tuple_3
 
@@ -166,7 +163,7 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws) noexcept:
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs
-        Py_ssize_t i, j
+        Py_ssize_t i
         double factor = ws.sim.model_settings.EPSILON0_C
 
         complex_t phs_sig
@@ -232,7 +229,6 @@ cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
         double gouy_x
         double gouy_y
         double phase00 = 0.0
-        double phase
         Py_ssize_t i
         int n, m
 

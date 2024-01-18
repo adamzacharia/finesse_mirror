@@ -9,11 +9,10 @@ import numpy as np
 from finesse.cymath.math cimport sqrt
 from finesse.cymath.complex cimport cnorm
 from finesse.cymath.homs cimport field_index
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt # Standard complex.h functions
-from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
-from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
-from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
-from finesse.cymath.gaussbeam cimport gouy, waist_size
+from finesse.cymath.complex cimport carg # Standard complex.h functions
+from finesse.cymath.complex cimport crotate, crotate2, cnorm
+from finesse.cymath.math cimport sqrt, cos, sin # Standard math.h functions
+from finesse.cymath.math cimport msign
 
 import copy
 import cython
@@ -69,7 +68,7 @@ cdef class KnmMatrix:
 
     @staticmethod
     def from_buffer(
-        np.ndarray[complex_t, ndim=2, mode='c'] buffer,
+        np.ndarray[complex_t, ndim=2, mode="c"] buffer,
         const int[:, ::1] modes,
         **kwargs,
     ):

@@ -448,8 +448,6 @@ cdef class TraceForest:
             set diff = self.find_untraversed_nodes()
             dict branch_start_nodes = {}
 
-            TraceTree new_tree
-
         from finesse.components.general import InteractionType
 
         if not diff:
@@ -968,7 +966,7 @@ cdef class TraceForest:
             A tuple of the node couplings where each element is ``(from_node, to_node)``.
         """
         cdef:
-            Py_ssize_t otree_idx, itree_idx
+            Py_ssize_t otree_idx
             TraceTree tree
 
             list couplings = []
@@ -1008,8 +1006,8 @@ cdef class TraceForest:
                     # dependency then we've found an intersection so add this coupling
                     if snode_dep is not tree.dependency:
                         # Here we do some sanity checks on the coupling we've found
-                        comp = node.component
-                        scomp = snode.component
+                        node.component
+                        snode.component
                         if node.component is not snode.component:
                             raise RuntimeError(
                                 "Bug encountered! Found an intersection coupling "
@@ -1244,7 +1242,6 @@ cdef class TraceForest:
 
             double lambda0 = self.model.lambda0
 
-            object node
             dict trace = {}
 
         for tree_idx in range(self.forest.size):

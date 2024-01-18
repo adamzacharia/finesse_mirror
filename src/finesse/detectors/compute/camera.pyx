@@ -48,8 +48,8 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, creal
 from finesse.cymath.complex cimport crotate2, COMPLEX_0
 from finesse.cymath.gaussbeam cimport bp_waistsize
-from finesse.cymath.math cimport cos, sin, ceil, floor
-from finesse.cymath.math cimport float_eq, nmin, nmax
+from finesse.cymath.math cimport cos, sin
+from finesse.cymath.math cimport float_eq, nmax
 from finesse.cymath.homs cimport (
     unm_ws_recache_from_bp,
     unm_factor_store_init,

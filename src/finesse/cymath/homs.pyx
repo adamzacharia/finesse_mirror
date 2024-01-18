@@ -19,9 +19,9 @@ import numpy as np
 
 from cython.parallel import prange
 
-from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp, conj, creal, cimag, crotate2, csqrt, COMPLEX_0
-from finesse.cymath.gaussbeam cimport waist_size, bp_waistsize, beam_param, beam_size, gouy
-from finesse.cymath.math cimport factorial, sqrt_factorial, hermite
+from finesse.cymath.complex cimport complex_t, inverse_unsafe, ceq, cpow_re, cexp, conj, cimag, csqrt, COMPLEX_0
+from finesse.cymath.gaussbeam cimport waist_size, beam_param, beam_size, gouy
+from finesse.cymath.math cimport sqrt_factorial, hermite
 from finesse.utilities.cyomp cimport determine_nthreads_even
 
 
@@ -295,9 +295,6 @@ cdef class HGModeWorkspace:
         self.set_values(qx, qy, nr, lambda0)
 
     cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None) noexcept:
-        cdef:
-            complex_t qx_, qy_
-            double nr_, lambda0_
 
         if qx is not None:
             self.qx = complex(qx)

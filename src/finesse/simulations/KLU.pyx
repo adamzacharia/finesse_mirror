@@ -2,7 +2,6 @@
 
 import logging
 import numpy as np
-import gc
 
 from finesse.config import config_instance
 from finesse.cmatrix import KLUMatrix
@@ -13,9 +12,8 @@ from finesse.simulations.basematrix cimport MatrixSystemSolver
 LOGGER = logging.getLogger(__name__)
 
 from finesse.components.modulator import Modulator
-from finesse.components.modal.modulator cimport ModulatorWorkspace
 from finesse.components.general import NoiseType
-from finesse.detectors.general import Detector, NoiseDetector
+from finesse.detectors.general import Detector
 from finesse.detectors.workspace import DetectorWorkspace
 from finesse.components.workspace cimport ConnectorWorkspace, fill_list_t
 

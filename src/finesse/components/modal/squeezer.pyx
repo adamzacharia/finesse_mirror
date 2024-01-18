@@ -1,13 +1,11 @@
 from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport cexp, crotate, conj
+from finesse.cymath.complex cimport crotate, conj
 from finesse.cymath.math cimport radians, cosh, sinh
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 import numpy as np
 cimport numpy as np
-cimport cython
 
 ctypedef (double*, double*, double*) ptr_tuple_3
 
@@ -142,11 +140,9 @@ cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws) noexcept:
 squeezer_fill_signal = FillFuncWrapper.make_from_ptr(c_squeezer_fill_signal)
 cdef object c_squeezer_fill_signal(ConnectorWorkspace cws) noexcept:
     cdef:
-        Py_ssize_t i
         SqueezerWorkspace ws = <SqueezerWorkspace>cws
         squeezer_connections conns = <squeezer_connections>ws.conns.ptrs
         complex_t factor = crotate(1/np.sqrt(2), radians(ws.v.angle))
-        complex_t phs_sig
         frequency_info_t *f = NULL
 
     # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index

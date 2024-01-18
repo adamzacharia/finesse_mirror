@@ -454,7 +454,6 @@ cdef class ElementWorkspace:
         cdef:
             Parameter p
             int i
-            object lmd
         self.owner = owner
 
         if values is None:

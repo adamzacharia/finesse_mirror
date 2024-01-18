@@ -11,9 +11,9 @@ from cython.parallel import prange
 cimport numpy as np
 import numpy as np
 
-from finesse.cymath.complex cimport carg, conj, creal, cimag, csqrt, COMPLEX_0 # Standard complex.h functions
-from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate, crotate2, cpow_re, cnorm
-from finesse.cymath.math cimport exp, sqrt, cos, sin, ceil, floor # Standard math.h functions
+from finesse.cymath.complex cimport conj, creal, cimag, csqrt, COMPLEX_0 # Standard complex.h functions
+from finesse.cymath.complex cimport ceq, inverse_unsafe, crotate2, cpow_re
+from finesse.cymath.math cimport exp, sqrt, cos, sin # Standard math.h functions
 from finesse.cymath.math cimport factorial, sqrt_factorial, msign, nmin, nmax
 from finesse.cymath.gaussbeam cimport gouy, waist_size
 
@@ -393,7 +393,7 @@ cdef void fast_compute_knm_matrix_bh(
         Py_ssize_t i, j
 
         int n1, m1, n2, m2
-        complex_t coeff, coeff_rg, coeff_y_refl
+        complex_t coeff, coeff_rg
 
     for i in prange(Nhoms, nogil=True, num_threads=nthreads, schedule="static"):
         n1 = homs[2 * i]

@@ -10,7 +10,7 @@ Equations all based on :cite:`vinet_liv_rev`:
 """
 
 from scipy.optimize.cython_optimize cimport brentq
-from scipy.special import jv, j0, eval_genlaguerre, eval_laguerre
+from scipy.special import jv, j0, eval_laguerre
 import numpy as np
 cimport numpy as np
 from finesse.knm.integrators import composite_newton_cotes_weights
@@ -157,7 +157,7 @@ def eval_p_n_s_numerical(result):
     I_r : ndarray
         Irradiance from fit
     """
-    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = result
+    r, _, p_n_s, _, Jn_k_ns_r_a, _ = result
     return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T.squeeze()
 
 
@@ -329,12 +329,12 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, 
     ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
-    dndT = material.dndT
+    material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
     eta_n_s_sq = eta_n_s**2
-    eta_n_s_z_a = z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
+    z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
     data = r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material
     return substrate_temperatures(data, z, h)
@@ -379,7 +379,6 @@ def substrate_temperatures(data, z, h):
     # custom irradiance used
     r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     n_max = eta_n_s.shape[0] - 1
-    ns = np.arange(n_max+1)
     K = material.kappa
     a = r.max()
     assert(n_max == 0)
@@ -450,10 +449,9 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
     Currently only works for n_max == 0.
     """
     assert(n_max == 0)
-    ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
-    dndT = material.dndT
+    material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
@@ -561,10 +559,9 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15
     Currently only works for n_max == 0.
     """
     assert(n_max == 0)
-    ns = np.arange(n_max+1)
     K = material.kappa
     emissivity = material.emiss
-    dndT = material.dndT
+    material.dndT
     chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
     eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
@@ -601,10 +598,9 @@ def substrate_thermal_expansion_depth(data, z, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    r, chi, p_n_s, eta_n_s, _, material = data
     a = r.max()
     n_max = eta_n_s.shape[0]-1
-    ns = np.arange(n_max + 1)
     assert(n_max == 0)
 
     # setup up broadcasting with numpy arrays
@@ -713,10 +709,9 @@ def surface_deformation_coating_heating(data, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    r, chi, p_n_s, eta_n_s, _, material = data
     a = r.max()
     n_max = eta_n_s.shape[0]-1
-    ns = np.arange(n_max + 1)
     assert(n_max == 0)
 
     gamma_n_s = eta_n_s * h / (2*a)
@@ -828,12 +823,10 @@ def surface_deformation_substrate_heating(data, h):
     r = r[:, np.newaxis]
     a = r.max()
     n_max = eta_n_s.shape[0]-1
-    ns = np.arange(n_max + 1)
     assert(n_max == 0)
 
     eta_n_s_sq = eta_n_s * eta_n_s
     eta_n_s_cubed = eta_n_s_sq * eta_n_s
-    eta_n_s_quart = eta_n_s_cubed * eta_n_s
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18
 
     gamma_n_s = eta_n_s * h / (2*a)

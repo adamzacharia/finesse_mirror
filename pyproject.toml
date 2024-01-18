@@ -29,3 +29,6 @@ plugins = "Cython.Coverage"
 
 [tool.black]
 force-exclude = "parser.py"
+
+[tool.cython-lint]
+no-pycodestyle = true

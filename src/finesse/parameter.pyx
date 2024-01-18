@@ -6,7 +6,6 @@ import textwrap
 from enum import Enum
 from copy import deepcopy
 import logging
-import numbers
 import weakref
 import finesse
 
@@ -17,7 +16,6 @@ from .exceptions import (
     ComponentNotConnected, ParameterLocked, ModelParameterSelfReferenceError
 )
 from .env import warn
-from .warnings import  ModelParameterSettingWarning
 from .symbols import PYFUNCTION_MAP, Symbol, Resolving, Function
 from .utilities import is_iterable
 from .exceptions import FinesseException, ExternallyControlledException
@@ -164,8 +162,8 @@ cdef class Parameter:
     @property
     def __doc__(self):
         doc = ClassDoc(type(self.__owner()))
-        bkp = '\n'
-        for p in doc['Parameters']:
+        bkp = "\n"
+        for p in doc["Parameters"]:
             if p.name == self.name:
                 return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
 
@@ -423,7 +421,7 @@ cdef class Parameter:
             sym_str = str(self.value)
             ARGS = []
             for i, arg in enumerate(args):
-                ARGS.append(arg.full_name.replace('.', '__'))
+                ARGS.append(arg.full_name.replace(".", "__"))
                 sym_str = sym_str.replace(arg.full_name, ARGS[-1])
             return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
         else:
@@ -520,14 +518,7 @@ cdef class Parameter:
         )
 
         if setting_fn is not None and not self.__resolving and not is_symbol:
-            handle = setting_fn(self.owner)
-            if not handle.has_been_called:
-                oname = self.owner.name
-                # warn(
-                #     "Direct setting of %s.%s is not recommended. You should "
-                #     "use %s.%s to set this parameter.",
-                #     ModelParameterSettingWarning
-                # )
+            setting_fn(self.owner)
 
         if self.locked:
             if self.state == ParameterState.Symbolic:
@@ -689,19 +680,19 @@ cdef class Parameter:
         return id(self)
 
     def __eq__(A, B):
-        return A.value == B or (A.value == B.value if hasattr(B, 'value') else False)
+        return A.value == B or (A.value == B.value if hasattr(B, "value") else False)
 
     def __ge__(A, B):
-        return A.value >= B or (A.value >= B.value if hasattr(B, 'value') else False)
+        return A.value >= B or (A.value >= B.value if hasattr(B, "value") else False)
 
     def __gt__(A, B):
-        return A.value > B or (A.value > B.value if hasattr(B, 'value') else False)
+        return A.value > B or (A.value > B.value if hasattr(B, "value") else False)
 
     def __le__(A, B):
-        return A.value <= B or (A.value <= B.value if hasattr(B, 'value') else False)
+        return A.value <= B or (A.value <= B.value if hasattr(B, "value") else False)
 
     def __lt__(A, B):
-        return A.value < B or (A.value < B.value if hasattr(B, 'value') else False)
+        return A.value < B or (A.value < B.value if hasattr(B, "value") else False)
 
     def __bool__(self):
         return bool(self.value)
@@ -969,8 +960,8 @@ cdef object model_parameter(
             # TODO : numpydoc needs to be changed to use something less heavy on requirements
             from numpydoc.docscrape import ClassDoc
             cdoc = ClassDoc(cls)
-            bkp = '\n'
-            for p in cdoc['Parameters']:
+            bkp = "\n"
+            for p in cdoc["Parameters"]:
                 if p.name == name:
                     doc = textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
         except ImportError as ex:

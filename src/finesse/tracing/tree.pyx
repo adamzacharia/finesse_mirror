@@ -9,9 +9,6 @@ on a model and :mod:`.tracing.tools` for the various beam propagation tools whic
 beam tracing library provides.
 """
 
-cimport numpy as np
-import numpy as np
-
 import networkx as nx
 
 from finesse.cymath cimport complex_t

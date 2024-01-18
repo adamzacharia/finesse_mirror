@@ -1,24 +1,16 @@
 # cython: boundscheck=False, wraparound=False, initializedcheck=False, profile=False
-cimport cython
-
-cimport numpy as np
-import numpy as np
-
 from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
-from finesse.components.modal.workspace cimport KnmInfo
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport bp_beamsize
-from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
+from finesse.cymath.math cimport sqrt
 from finesse.cymath.math cimport radians
 from finesse.frequency cimport FrequencyContainer
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.symbols import Symbol
 from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
 
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.string cimport strcmp, memcpy
-from libc.stdlib cimport free, calloc
+from cpython.ref cimport PyObject
 from finesse.cymath.complex cimport DenseZVector
 import logging
 
@@ -342,9 +334,7 @@ cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) noexcept:
         double r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
-        mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
         mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
-        mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *frequencies
 
     size = ws.sim.signal.optical_frequencies.size
@@ -360,12 +350,9 @@ mirror_signal_mech_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_mech_fil
 cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws) noexcept:
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
-        double t = sqrt(ws.mv.T)
-        double r = sqrt(ws.mv.R)
         double phi = radians(ws.mv.phi)
         Py_ssize_t i, size
         mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
-        mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
         mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
         frequency_info_t *freq
         frequency_info_t *frequencies
