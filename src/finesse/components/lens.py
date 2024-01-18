@@ -10,6 +10,9 @@ from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 from finesse.tracing import abcd
 
+from finesse.env import warn
+from finesse.warnings import UnreasonableComponentValueWarning
+
 LOGGER = logging.getLogger(__name__)
 
 
@@ -77,6 +80,15 @@ class Lens(Connector):
     def _check_f(self, value):
         if value == 0:
             raise ValueError("Focal length of lens must be non-zero.")
+
+        # check for unreasonable focal length and suggest alternative
+        if abs(value) < 10e-3:
+            warn(
+                f"Lens '{self.name}' has a small focal length. The 'lens' ABCD "
+                "matrix is valid for focal lengths >> thickness of the lens."
+                "This lens may be better modelled as two mirrors and a space.",
+                UnreasonableComponentValueWarning,
+            )
 
         return value
 
