@@ -13,6 +13,9 @@ __pycache__/
 *.pyd
 *.def
 
+# temporary builddir for cython .c and .h files
+builddir
+
 # Distribution / packaging
 .Python
 build/
