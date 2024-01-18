@@ -1,9 +1,8 @@
 """Fuzzing utilities for tests."""
 
+import os
+
 import numpy as np
-from finesse import Model
-from finesse.script.spec import KATSPEC
-from finesse.symbols import OPERATORS
 from hypothesis import assume
 from hypothesis.strategies import (
     characters,
@@ -20,8 +19,12 @@ from hypothesis.strategies import (
     text,
 )
 
+from finesse import Model
+from finesse.script.spec import KATSPEC
+from finesse.symbols import OPERATORS
+
 # Deadline setting for fuzzing; see #292.
-DEADLINE = 1000
+DEADLINE = None if os.getenv("windows_ci") else 1000
 
 
 # Min/max sizes for types that get used by numpy integer arrays.
