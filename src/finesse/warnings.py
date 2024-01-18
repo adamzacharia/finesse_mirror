@@ -23,3 +23,7 @@ class InvalidSweepVariableWarning(FinesseWarning):
 
     Can occur when trying to sweep relative to an infinite value, or using a NaN.
     """
+
+
+class UnreasonableComponentValueWarning(FinesseWarning):
+    """A not-wrong-but-probably-unreasonable component value was set."""
