@@ -43,6 +43,10 @@ coverage:
 	CYTHON_COVERAGE=1 $(BUILD_CMD)
 
 clean:
+	if [ -d builddir ];then \
+		find builddir -type f -name "*.[ch]" -delete ; \
+		find builddir -type d -empty -delete ;\
+	fi
 	find . -name "*.so" -type f -delete
 	find . -name "*.dll" -type f -delete
 	find . -name "*.pyd" -type f -delete

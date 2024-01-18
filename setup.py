@@ -444,6 +444,7 @@ def ext_modules():
         compiler_directives=compiler_directives,
         gdb_debug=CYTHON_DEBUG,
         compile_time_env=compile_time_env,
+        build_dir="builddir",
     )
 
 
