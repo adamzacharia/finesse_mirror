@@ -1,5 +1,5 @@
 from finesse.components.workspace import Connections
-from finesse.cymath.complex cimport conj, cexp, complex_t
+from finesse.cymath.complex cimport cexp, complex_t
 
 ctypedef (double*, double*) ptr_tuple_2
 

@@ -21,11 +21,8 @@ import cython
 import numpy as np
 cimport numpy as np
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, creal
-from finesse.cymath.homs import HGModes
-from scipy.linalg.cython_blas cimport zdotc, zgemm, dgemm
+from scipy.linalg.cython_blas cimport zgemm
 from scipy.integrate import newton_cotes
-from cython import nogil
 from ..cymath.homs cimport unm_workspace, unm_factor_store, u_n__fast, u_m__fast
 
 
@@ -239,7 +236,7 @@ cpdef compute_map_scattering_coeffs_riemann_optimised(
         int Ny = Z.shape[0]
         int Nm = result.shape[0]
     if not (result.shape[0] == Nm and result.shape[1] == Nm and result.shape[2] == Nm and result.shape[3] == Nm):
-        raise RuntimeError(f"result.shape != (Nm, Nm, Nm, Nm)")
+        raise RuntimeError("result.shape != (Nm, Nm, Nm, Nm)")
     if not (Unn_.shape[0] == Nm and Unn_.shape[1] == Nm and Unn_.shape[2] == Nx):
         raise RuntimeError("Unn_.shape != (Nm, Nm, Nx)")
     if not (Umm_.shape[0] == Nm and Umm_.shape[1] == Nm and Umm_.shape[2] == Ny):
@@ -309,15 +306,13 @@ cdef void c_riemann_optimised(
         IMPORTANT: Note output indexing of result K[m,a,n,b]
     """
     cdef:
-        Py_ssize_t i, j, k, l,
+        Py_ssize_t i, k
         int lda, ldb, ldc, M, N, K
         complex_t alpha = dA
         complex_t beta = 0
         complex_t *A
         complex_t *B
         complex_t *C
-        complex_t *X
-        complex_t *Y
 
     # setup blas zgemm variables for map product with x-modes
     # store this in a temporary memory and then apply the

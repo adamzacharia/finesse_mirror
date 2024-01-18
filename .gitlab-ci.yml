@@ -48,7 +48,7 @@ stages:
 # Linting #
 ##########################
 
-python_linting:
+linting:
   stage: lint
   image: python:3.11-slim
   before_script:
@@ -64,7 +64,7 @@ python_linting:
 .template/windows: &template-windows
   stage: windows
   needs:
-    - python_linting
+    - linting
   image: mcr.microsoft.com/azure-cli
   tags: [ saas-linux-small-amd64 ]
   rules:
@@ -147,7 +147,7 @@ build/windows/x64/py312:
 .template/build/manylinux: &template-build-manylinux
   stage: build
   needs:
-    - python_linting
+    - linting
   image: quay.io/pypa/manylinux2014_x86_64
   extends: .configure_ccache
   script:
@@ -264,7 +264,7 @@ build/linux-debug/x86_64/py312: # NOTE use latest stable python
 .template/macos/osx: &template-macos
   stage: macos
   needs:
-    - python_linting
+    - linting
   extends:
     - .macos_saas_runners
   before_script:

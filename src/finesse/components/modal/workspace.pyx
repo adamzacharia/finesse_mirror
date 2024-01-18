@@ -11,7 +11,7 @@ from finesse.cymath.complex cimport carg, cexp
 from scipy.linalg.cython_blas cimport zscal, zgemm
 
 from libc.stdlib cimport free, malloc, calloc
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
+from cpython.ref cimport PyObject
 
 from finesse.knm cimport (
     KnmMatrix,
@@ -41,7 +41,6 @@ from finesse.knm.maps cimport (
     update_map_data_in_workspace
 )
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
-import finesse.components as components
 
 
 LOGGER = logging.getLogger(__name__)
@@ -215,7 +214,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         cdef:
             KnmInfo *conn
             int index
-            KnmMatrix knm
             object model = self.sim.model
 
         if abcd_x.shape[0] != abcd_x.shape[1] != 2:
@@ -228,9 +226,6 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
         index = list(self.o2o.keys()).index(connection)
         conn = &self.oconn_info[index]
-        a = conn.from_port_idx
-        b = conn.to_port_idx
-        coupling = f"{a+1}{b+1}"
         conn.has_been_set = True
         conn.abcd_x = &abcd_x[0, 0]
         conn.abcd_y = &abcd_y[0, 0]
@@ -499,10 +494,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             bint map_q_changed = False
             complex_t alpha, beta
             int N, inc
-            Py_ssize_t j
-            int n1, m1, n2, m2
             bint updated
-            bint flip
             bint is_reflection
 
         for i in range(self.N_opt_conns):
@@ -552,7 +544,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
                     if w/map_ws.dx < 10 or w/map_ws.dy < 10:
                         warn(
-                            f"Spot size vs map resolution is low, increase map resolution or spot size\n" +
+                            "Spot size vs map resolution is low, increase map resolution or spot size\n" +
                             f"for {self.owner.name} connection {info.from_port_idx+1}->{info.to_port_idx+1}"
                         )
 

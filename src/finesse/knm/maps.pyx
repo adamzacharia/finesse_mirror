@@ -1,6 +1,6 @@
 # cython: binding=True
 
-from libc.string cimport memcpy, memset
+from libc.string cimport memcpy
 import numpy as np
 cimport numpy as np
 import cython
@@ -211,7 +211,7 @@ cdef class Map:
                 self.remove_tilts(weight_spot_size)
 
             if self.do_remove_curvatures or self.do_remove_astigmatism:
-                a, b = self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
+                self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
             self.amplitude[:, :] = self._amplitude_function(self, model)
@@ -871,7 +871,6 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws) noexcept:
     array used for integrations. This will call any map callable
     methods set.
     """
-    cdef Py_ssize_t i, j
     cdef Map _map = <Map>ws.map_obj
     # use average spot size
     cdef double spot_size = 0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
@@ -949,10 +948,9 @@ cdef init_knm_map_workspace(
     Nm : int
         Number of 1D modes to compute, essentially maxtem+1
     """
-    cdef complex_t* a
 
     if Nm <= 0:
-        raise RuntimeError(f"Nm <= 0")
+        raise RuntimeError("Nm <= 0")
     ws.Nm = Nm
 
     if ws.Un != NULL: raise MemoryError()

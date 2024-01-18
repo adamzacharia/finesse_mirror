@@ -1,7 +1,6 @@
 # distutils: sources = src/finesse/tinyexpr.c
 # distutils: include_dirs = src/finesse/
 
-from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
 """Compiled symbolic expressions used internally via parameters and element workspaces.
 
@@ -14,6 +13,7 @@ The ``cy_expr`` struct, and associated functions, are wrappers around the C
 based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea/tinyexpr>`_.
 """
 
+from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport malloc, free
 
 
@@ -67,7 +67,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
             "Bug encountered! Internal cy_expr parsing error on:\n"
            f"    {op_str}\n" +
             error_loc_str +
-           f"\nError near here"
+           "\nError near here"
         )
 
     return 0

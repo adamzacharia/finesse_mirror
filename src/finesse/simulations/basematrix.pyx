@@ -2,9 +2,7 @@
 
 import contextlib
 import logging
-import math
 import weakref
-import re
 import numpy as np
 cimport numpy as np
 
@@ -14,7 +12,7 @@ cimport cython
 
 from finesse import BeamParam
 from finesse.env import warn
-from finesse.cmatrix cimport CCSMatrix, SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cmatrix cimport SubCCSView1DArray, SubCCSView2DArray
 from finesse.detectors.general import NoiseDetector
 from finesse.components.general import NoiseType
 from finesse.components.readout import _Readout
@@ -26,10 +24,9 @@ from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj, COMPLEX_0
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.element cimport ElementWorkspace
 from finesse.symbols import Constant
 from finesse.exceptions import BeamTraceException
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, ConnectorMatrixSimulationInfo
+from finesse.components.workspace cimport ConnectorWorkspace, ConnectorMatrixSimulationInfo
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks, fill_list_t
 from finesse.components.modal.cavity cimport CavityWorkspace
@@ -154,10 +151,9 @@ cdef class MatrixSystemSolver:
 
     cpdef setup_nodes(self, list all_nodes, dict node_map) noexcept:
         cdef:
-            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq, Nhom, Nf
+            Py_ssize_t i, s_rhs_idx, s_f_idx, Nsm, Neq
             NodeInfoEntry *info
             frequency_info_t *finfo_ptr = NULL
-            FrequencyContainer ficnt
 
         self.nodes = {n.full_name : n for n in all_nodes}
         self.num_nodes = len(self.nodes)
@@ -167,7 +163,7 @@ cdef class MatrixSystemSolver:
         if not self._c_node_info:
             raise MemoryError()
 
-        Nhom = self.nhoms
+        self.nhoms
         s_rhs_idx = 0 # total number of states in the matrix so far
         s_f_idx = 0 # Number of frequency submatrices so far
         i = 0
@@ -261,7 +257,7 @@ cdef class MatrixSystemSolver:
         self._diagonals = {}
         self.connections  = {}
 
-        from finesse.components import FrequencyGenerator, Space
+        from finesse.components import FrequencyGenerator
 
         # Add in the diagonal elements of the matrix
         for n, node_info_idx in self.nodes_idx.items():
@@ -286,7 +282,7 @@ cdef class MatrixSystemSolver:
             ws.owner_id = id_owner # store the owner index
 
             idx_connection = -1
-            N_connections = owner._registered_connections
+            owner._registered_connections
 
             # For each connection this element wants...
             for name in owner._registered_connections:
@@ -613,7 +609,7 @@ cdef class MatrixSystemSolver:
         self.optical_frequencies.update_frequency_info()
         if self.is_signal_matrix:
             for i in range(len(self.unique_elec_mech_fcnts)):
-                fcnt = (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
+                (<FrequencyContainer>self.unique_elec_mech_fcnts[i]).update_frequency_info()
 
     cdef factor(self) noexcept:
         raise NotImplementedError()
@@ -655,7 +651,6 @@ cdef class MatrixSystemSolver:
     cpdef refill(self) noexcept:
         cdef Py_ssize_t i, j
         cdef ConnectorWorkspace ws
-        cdef ConnectorMatrixSimulationInfo cmsinfo
         cdef fill_list_t *fill_list
 
         if self.any_frequencies_changing:
@@ -1141,7 +1136,6 @@ cdef class CarrierSignalMatrixSimulation:
         cdef:
             Py_ssize_t i
             Py_ssize_t num_nodes = self.carrier.num_nodes
-            ConnectorWorkspace ws
             KnmConnectorWorkspace kws
 
         # Re-set all beam parameter changing flags to false initially
@@ -1519,8 +1513,6 @@ cdef class CarrierSignalMatrixSimulation:
         a call to the `run_carrier` method has preceeded it. Many modal and parameter updates
         should happen in there already, so do not need to be repeated here.
         """
-        cdef:
-            frequency_info_t freq
         self.model_settings.fsig = float(self.model.fsig.f.value)
         # Probably some other preparatory stuff needs to go here in the future
         if self.do_matrix_solving:
@@ -1582,7 +1574,6 @@ cdef class CarrierSignalMatrixSimulation:
         represent the current model element parameter values.
         """
         cdef:
-            ElementWorkspace ews
             ConnectorWorkspace ws
 
             Py_ssize_t i

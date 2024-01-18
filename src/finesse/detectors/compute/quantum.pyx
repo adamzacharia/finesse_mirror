@@ -2,11 +2,9 @@
 
 cimport numpy as np
 import numpy as np
-import cython
 
-from libc.stdlib cimport calloc, free
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport cabs, cexp, conj, creal, crotate, csqrt
+from finesse.cymath.complex cimport cabs, cexp, conj, creal, crotate
 from finesse.cymath.math cimport isfinite, float_eq, nmax, radians, sqrt, NAN
 from finesse.components.node import NodeType
 from finesse.detectors.workspace cimport (
@@ -19,7 +17,6 @@ from finesse.detectors.compute.power cimport (
     c_pd1_AC_output,
     c_pd2_AC_output,
 )
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.frequency cimport frequency_info_t, FrequencyContainer
 from finesse.element cimport BaseCValues
 

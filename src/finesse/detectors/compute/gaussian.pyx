@@ -378,7 +378,7 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
             raise MemoryError()
 
         cdef SpaceWorkspace sws
-        cdef Py_ssize_t i, j
+        cdef Py_ssize_t i
         for i in range(self.Nspaces):
             space = spaces[i]
             for ws in sim.workspaces:

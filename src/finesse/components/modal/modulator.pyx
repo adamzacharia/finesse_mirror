@@ -1,15 +1,12 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, cexp
-from finesse.cymath.math cimport exp, sqrt, cos, sin, asin, isfinite
 from finesse.cymath.math cimport radians
-from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
 from finesse.utilities import refractive_index
 from finesse.cmatrix cimport SubCCSView
-from libc.stdlib cimport calloc, free, malloc, realloc
+from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 from numpy cimport ndarray
 
@@ -298,7 +295,6 @@ cdef object fill_phase_mod_phs_2_optical_signals(
         double midx = ws.cvalues.midx
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
-        int car_cpl_index
         frequency_info_t *f
         frequency_info_t* fs[2]
         complex_t factor
@@ -311,8 +307,8 @@ cdef object fill_phase_mod_phs_2_optical_signals(
     # Steps here:
     # 1 - Get each carrier coupling order
     # 2 - compute the factor i*k*midx/2
-    # 3 - get the upper and lower sidebands around the outgoing carrier frequency
     # 4 - apply this phase modulation only around incoming carrier that gets coupled
+    # 3 - get the upper and lower sidebands around the outgoing carrier frequency
     for i in range(ws.N_car_coupling_orders):
         mco = (ws.car_coupling_orders + i)
         # get audio sidebands
@@ -350,7 +346,6 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         double midx = ws.cvalues.midx
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
-        int car_cpl_index
         double J_m1, J, J_p1
         frequency_info_t *f
         frequency_info_t* fs[2]

@@ -1,16 +1,11 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-cimport cython
-import numpy as np
-cimport numpy as np
 from finesse.cymath cimport complex_t
-from finesse.cymath.gaussbeam cimport transform_q
-from finesse.simulations.base cimport NodeBeamParam
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
 from finesse.cmatrix cimport SubCCSView1DArray
 from finesse.symbols import Symbol
 from finesse.frequency cimport frequency_info_t
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
 from finesse.components.workspace cimport FillFuncWrapper
 from cpython.ref cimport PyObject
 

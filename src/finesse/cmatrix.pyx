@@ -7,16 +7,12 @@ import weakref
 import numpy as np
 cimport numpy as np
 import cython
-from cython cimport view
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.stdlib cimport calloc, free, malloc, realloc
+from libc.stdlib cimport calloc, free, malloc
 from libc.string cimport memset
-from cython.operator cimport dereference as deref
-from libc.stdio cimport printf
 from finesse.cymath.complex cimport conj
 from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.exceptions import NoLinearEquations
-from finesse.env import warn
 
 cdef sortkey(x) noexcept:
     return int(x.to)
@@ -107,12 +103,12 @@ cdef class CCSMatrix:
 
     def declare_submatrix_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixView(self, from_node, to_node, name, conjugate_fill)
-        self._declare_submatrix(from_node, to_node, name, mat, type_='m')
+        self._declare_submatrix(from_node, to_node, name, mat, type_="m")
         return mat
 
     def declare_subdiagonal_view(self, Py_ssize_t from_node, Py_ssize_t to_node, unicode name, bint conjugate_fill):
         mat = SubCCSMatrixViewDiagonal(self, from_node, to_node, name, conjugate_fill)
-        self._declare_submatrix(from_node, to_node, name, mat, type_='d')
+        self._declare_submatrix(from_node, to_node, name, mat, type_="d")
         return mat
 
     def __dealloc__(self):
@@ -169,10 +165,10 @@ cdef class CCSMatrix:
 
         if add_view:
             if is_diagonal:
-                self.sub_columns[index].submatrices.append(_SubMatrix('d', Neqs, Neqs, index, name))
+                self.sub_columns[index].submatrices.append(_SubMatrix("d", Neqs, Neqs, index, name))
                 mat = SubCCSMatrixViewDiagonal(self, index, index, name, False)
             else:
-                self.sub_columns[index].submatrices.append(_SubMatrix('m', Neqs, Neqs, index, name))
+                self.sub_columns[index].submatrices.append(_SubMatrix("m", Neqs, Neqs, index, name))
                 mat = SubCCSMatrixView(self, index, index, name, False)
             self.__callbacks.append(mat)
 
@@ -183,7 +179,7 @@ cdef class CCSMatrix:
         return mat
 
     cpdef _declare_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
-                        unicode name, callback=None, type_='m') noexcept:
+                        unicode name, callback=None, type_="m") noexcept:
         """
         Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
         dependency of the equations this submatrix represents, i.e. the equations in submatrix
@@ -279,7 +275,6 @@ cdef class CCSMatrix:
             SuiteSparse_long cnnz   = 0 # current element number
             SuiteSparse_long crow   = 0 # current row
             SuiteSparse_long ccol   = 0 # current column in a submatrix
-            SuiteSparse_long nsc    = len(self.sub_columns) # number of sub_columns
             SuiteSparse_long nnz    = 0
             _Column col
             _SubMatrix sm
@@ -295,9 +290,9 @@ cdef class CCSMatrix:
             assert(col.size > 0)
             for sm in col.submatrices:
                 # count how many elements per column for allocating memory
-                if sm.type == 'm': # matrix
+                if sm.type == "m": # matrix
                     nnz += sm.rows * sm.columns
-                elif sm.type == 'd': # diagonal
+                elif sm.type == "d": # diagonal
                     nnz += col.size
                 else:
                     raise Exception("Unhandled")
@@ -327,7 +322,7 @@ cdef class CCSMatrix:
                     crow = self.diag_map[sm.to]
 
                     # then set the elements in the column for...
-                    if sm.type == 'm': # a matrix
+                    if sm.type == "m": # a matrix
                         for k in range(sm.rows):
                             self.row_idx[cnnz+k] = crow + k
                             # Set a default position, real=col, imag=row, helps with debugging
@@ -336,7 +331,7 @@ cdef class CCSMatrix:
                         # keep track of how many nnz we have actually done...
                         cnnz += sm.rows
                         crow += sm.rows
-                    elif sm.type == 'd': # a diagonal
+                    elif sm.type == "d": # a diagonal
                         self.row_idx[cnnz] = crow + j # set the diagonal position
                         if ccol == self.row_idx[cnnz]:
                             self.values[cnnz] = diagonal_fill
@@ -386,7 +381,6 @@ cdef class CCSMatrix:
             Py_ssize_t cdx = 0 # index where subcolumn starts in values array
             Py_ssize_t rowcount = 0 # number of non-zero rows in subcolumn
             Py_ssize_t rows = 0
-            Py_ssize_t i
 
             str _type = ""
             Py_ssize_t sdx = 0 # actual row index where submatrix starts
@@ -512,7 +506,7 @@ cdef class CCSMatrix:
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
-                if mat.name[0] == 'I':
+                if mat.name[0] == "I":
                     for i in range(mat.rows):
                         cidx[C] = f"{mat.name} mode={i}"
                         C+=1
@@ -520,7 +514,7 @@ cdef class CCSMatrix:
 
         N = len(self.sub_columns)
         Ms = np.zeros((N,N),dtype=str)
-        Ms[:] = ' '
+        Ms[:] = " "
 
         for _ in self.sub_columns:
             for __ in self.sub_columns[_].submatrices:
@@ -569,7 +563,7 @@ cdef class CCSMatrix:
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
-                if mat.name[0] == 'I':
+                if mat.name[0] == "I":
                     for i in range(mat.rows):
                         cidx[C] = f"{mat.name} mode={i}"
                         C+=1
@@ -841,7 +835,7 @@ cdef class SubCCSMatrixView(SubCCSView):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = a * conj(M[i*s1 + j*s2])
 
-    def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode='c'] M):
+    def test_za_zm_2(self, complex a, np.ndarray[complex, ndim=2, mode="c"] M):
         self.fill_za_zm_2(a, <complex_t*>&M[0,0], M[:].strides[0]//16, M[:].strides[1]//16)
 
     @cython.boundscheck(False)
@@ -1044,14 +1038,15 @@ cdef class SubCCSMatrixView(SubCCSView):
             stride = max(self.stride1, self.stride2)
         else:
             # does a matrix vector product, so output must be a vector, or a 1x1
-            assert(self.size1 == 1 ^ self.size2 == 1, "self size wrong")
+            # TODO assert statement temporarily disabled, see https://gitlab.com/ifosim/finesse/finesse3/-/issues/612
+            # assert self.size1 == 1 ^ self.size2 == 1, f"self.size wrong: size1:{self.size1} size2{self.size2}"
             if self.size1 == 1:
                 N = self.size2
                 stride = self.stride2
             else:
                 N = self.size1
                 stride = self.stride1
-            assert(M.size1 == N, "M.side1 != N")
+            assert M.size1 == N, "M.side1 != N"
 
         # By the nature of how we get the rhs slice of the vector associated with the submatrix
         # V, it should always be the right size for a matrix product
@@ -1082,7 +1077,7 @@ cdef class SubCCSMatrixView(SubCCSView):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void fill_negative_za_zv(self, complex_t a, DenseZVector*V) noexcept:
-        cdef int i, j
+        cdef int i
         cdef Py_ssize_t stride
         assert(self.size1 == 1 or self.size2 == 1) # this view must be a row/col vector
         if self.size1 == V.size:
@@ -1390,7 +1385,7 @@ cdef class SubCCSView2DArray:
     def __getitem__(self, key):
         cdef tuple idx = key
         if len(key) != 2:
-            raise IndexError(f"Index must be 2D")
+            raise IndexError("Index must be 2D")
         if idx[0] < 0 or idx[0] >= self.rows:
             raise IndexError(f"Row index must be {0} <= key < {self.rows}")
         if idx[1] < 0 or idx[1] >= self.cols:
@@ -1404,7 +1399,7 @@ cdef class SubCCSView2DArray:
     def __setitem__(self, key, value):
         cdef tuple idx = key
         if len(key) != 2:
-            raise IndexError(f"Index must be 2D")
+            raise IndexError("Index must be 2D")
         if idx[0] < 0 or idx[0] >= self.rows:
             raise IndexError(f"Row index must be 0 <= key:{idx[0]} < {self.rows}")
         if idx[1] < 0 or idx[1] >= self.cols:

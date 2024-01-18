@@ -2,22 +2,18 @@
 
 cimport numpy as np
 import numpy as np
-cimport cython
 from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport bp_beamsize
-from finesse.cymath.math cimport exp, sqrt, cos, sin, asin
-from finesse.cymath.math cimport radians
+from finesse.cymath.math cimport sqrt
 from finesse.frequency cimport FrequencyContainer
 from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
-from finesse.parameter cimport Parameter, ParameterState
 from finesse.symbols import Symbol
 from finesse.cymath.complex cimport DenseZVector
 from finesse.utilities import refractive_index
 
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.string cimport strcmp, memcpy
+from cpython.ref cimport PyObject
 from libc.stdlib cimport free, calloc
 
 import logging
@@ -448,14 +444,11 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) noexcept:
     """
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
-        double f0 = ws.sim.model_settings.f0
-        double k0 = ws.sim.model_settings.k0
 
         double r = sqrt(ws.cvalues.R)
         double t = sqrt(ws.cvalues.T)
         double phi = DEG2RAD * ws.cvalues.phi
         double alpha = DEG2RAD * ws.cvalues.alpha
-        double phase_shift_scaling
 
         Py_ssize_t _i, size
         frequency_info_t *frequencies
@@ -715,7 +708,6 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         Py_ssize_t carrier_index
     ) noexcept:
     cdef:
-        complex_t tuning, ctuning
         double wx1i, wx2i, wx3i, wx4i
         double wx1o = 0.0
         double wx2o = 0.0
@@ -878,7 +870,6 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         Py_ssize_t carrier_index
     ) noexcept:
     cdef:
-        complex_t tuning, ctuning
         double wy1i, wy2i, wy3i, wy4i
         double wy1o = 0.0
         double wy2o = 0.0

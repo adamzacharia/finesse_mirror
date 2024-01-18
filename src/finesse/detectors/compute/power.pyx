@@ -2,17 +2,13 @@
 
 cimport numpy as np
 import numpy as np
-import cython
 from finesse.symbols import simplification
 
 from finesse.cymath cimport complex_t
-from finesse.cymath.complex cimport conj, creal, cimag, cexp, carg, cabs
-from finesse.cymath.complex cimport crotate, cnorm, COMPLEX_0
-from finesse.cymath.math cimport sqrt, sin, cos, float_eq
-from finesse.cymath.homs cimport in_mask, field_index
+from finesse.cymath.complex cimport conj, cexp
+from finesse.cymath.complex cimport cnorm
+from finesse.cymath.math cimport float_eq
 
-from finesse.knm cimport KnmMatrix
-from finesse.cymath.sparsemath import CSRMatrix
 from finesse.cymath.sparsemath cimport zcsrgecmv, zcsrgevmv, csr_matrix
 from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
 from finesse.frequency cimport frequency_info_t
@@ -27,7 +23,6 @@ from finesse.parameter import Parameter, ParameterState
 
 cimport finesse.constants
 
-from libc.math cimport isnan
 from libc.stdlib cimport calloc, realloc, free
 
 ctypedef (double*,) ptr_tuple_1
@@ -496,7 +491,6 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws) noexcept:
     cdef:
         PD1Workspace ws = <PD1Workspace> dws
         frequency_info_t *f1,
-        frequency_info_t *f2
         Py_ssize_t i, j, k
         Py_ssize_t m # mode index
         complex_t tmp, z
@@ -574,7 +568,6 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws) noexcept:
         complex_t tmp, z
         complex_t* E1
         complex_t* E2
-        Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         double demod_phase = (ws.phase_offset + ws.cvalues.phase) * finesse.constants._DEG2RAD
 
     ws.Aij = 0
@@ -707,7 +700,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws) noexcept:
         PD2Workspace ws = <PD2Workspace> dws
         frequency_info_t *f1
         frequency_info_t *f2
-        Py_ssize_t i, j, k, n
+        Py_ssize_t i, j, k
         Py_ssize_t m # mode index
         complex_t tmp, phs
         double f_plus = ws.cvalues.f1 + ws.cvalues.f2
@@ -768,8 +761,6 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws) noexcept:
         Py_ssize_t m # mode index
         complex_t tmp, phs, car1, car2
         double df
-        double f_plus = ws.cvalues.f1 + ws.cvalues.f2
-        double f_minus = ws.cvalues.f2 - ws.cvalues.f1
         Py_ssize_t Nf = ws.sim.carrier.optical_frequencies.size
         int N = ws.sim.model_settings.num_HOMs
 

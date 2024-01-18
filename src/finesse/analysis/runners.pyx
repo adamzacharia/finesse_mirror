@@ -163,7 +163,6 @@ cpdef run_fsig_sweep2(
         int Ni = len(input_rhs_indices)
         int No = len(output_rhs_indices)
         int i, o, j, k
-        complex_t denom
         Parameter f = sim.model.fsig.f
         bint cast_out = False
         DetectorWorkspace dws
@@ -259,7 +258,6 @@ cpdef run_fsig_sweep3(
         int Ni = len(input_rhs_indices)
         int No = len(output_rhs_indices)
         int i, o, j, k, l
-        complex_t denom
         Parameter f = sim.model.fsig.f
         bint cast_out = False
         DetectorWorkspace dws

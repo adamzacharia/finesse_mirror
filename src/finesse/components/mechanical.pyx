@@ -2,20 +2,16 @@
 import logging
 
 cimport cython
-from .. import constants
-from ..env import warn
 from ..cmatrix import SubCCSView
 from ..cmatrix cimport SubCCSView
 from ..components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from ..components.workspace import Connections
 from ..cymath cimport complex_t
 from ..components import Connector, NodeType, NodeDirection
-from ..parameter import float_parameter, info_parameter, bool_parameter
+from ..parameter import float_parameter
 from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
 
-from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
-from libc.string cimport strcmp, memcpy
 from libc.stdlib cimport free, calloc
 
 cimport numpy as np
@@ -138,7 +134,6 @@ cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t d
 cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out) noexcept:
     cdef:
         int i
-        complex_t oden = 0
         int N = len(s)
         int Nn = len(num)
         int Nd = len(den)
@@ -351,8 +346,6 @@ class Pendulum(Connector):
     def fill(self, ws):
         cdef:
             complex_t s = 2j* PI * ws.sim.model_settings.fsig
-            complex_t num = 1
-            complex_t den = 1
             double omega0
 
         if ws.signal.connections.F_to_Z_idx >= 0:
@@ -497,12 +490,12 @@ class SuspensionTFPlant(Connector):
         other elements.
     """
 
-    def __init__(self, name, inputs, outputs, plant, connections_to={}):
+    def __init__(self, name, inputs, outputs, plant, connections_to=None):
         super().__init__(name)
         self.__inputs = np.atleast_1d(inputs).tolist()
         self.__outputs = np.atleast_1d(outputs).tolist()
         self.__plant = np.atleast_2d(plant).tolist()
-        self.__connections_to = connections_to
+        self.__connections_to = {} if connections_to is None else connections_to
 
         Ni = len(inputs)
         No = len(outputs)

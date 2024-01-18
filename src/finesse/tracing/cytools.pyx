@@ -17,7 +17,6 @@ from finesse.cymath.math cimport degrees
 from finesse.cymath.gaussbeam cimport (
     transform_q,
     abcd_multiply,
-    sym_abcd_multiply,
     gouy,
 )
 from finesse.tracing.tree cimport TraceTree

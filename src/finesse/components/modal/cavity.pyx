@@ -1,6 +1,6 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cymath.complex cimport csqrt, creal, cimag, COMPLEX_0
+from finesse.cymath.complex cimport csqrt, cimag, COMPLEX_0
 from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 

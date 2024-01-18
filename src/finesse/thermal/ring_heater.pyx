@@ -11,8 +11,6 @@ Equations all based on :cite:`Ramette:16`:
 from scipy.special import iv
 from scipy.optimize.cython_optimize cimport brentq
 
-import finesse
-
 import numpy as np
 cimport numpy as np
 

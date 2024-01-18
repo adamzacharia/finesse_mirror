@@ -1,7 +1,5 @@
 """Frequency analysis tools."""
 
-import copy
-import weakref
 import numpy as np
 
 from finesse.element import ModelElement
@@ -53,8 +51,7 @@ cdef class FrequencyContainer:
         return rtn
 
     cdef initialise_frequency_info(self) noexcept:
-        cdef Py_ssize_t i, j, cidx
-        cdef FrequencyContainer fcnt
+        cdef Py_ssize_t i, cidx
 
         for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
@@ -83,8 +80,7 @@ cdef class FrequencyContainer:
 
     cdef update_frequency_info(self) noexcept:
         """Updates the values of all frequencies in the c-type frequency_info struct."""
-        cdef Py_ssize_t i, j, cidx
-        cdef FrequencyContainer fcnt
+        cdef Py_ssize_t i
 
         for i in range(self.size):
             self.frequency_info[i].f = <double>self.frequencies[i].f
@@ -189,7 +185,7 @@ def generate_frequency_list(model):
         not_changing = []
     else:
         # ... and select all those which are unique
-        values, idx, rev, counts = np.unique(fn_eval(not_changing), True, True, True)
+        _, idx, _, _ = np.unique(fn_eval(not_changing), True, True, True)
         not_changing = not_changing[idx]
 
     # First select only the changing frequency bins

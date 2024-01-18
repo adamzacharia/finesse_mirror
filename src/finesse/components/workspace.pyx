@@ -1,5 +1,3 @@
-import numpy as np
-cimport numpy as np
 from finesse.components.general import NoiseType
 from libc.stdlib cimport calloc, free
 from finesse.cmatrix cimport SubCCSView
