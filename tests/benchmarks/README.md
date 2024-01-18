@@ -14,16 +14,16 @@ to regenerate the file. If the names of the rst files (and thus the names of the
 
 ## Local usage
 
-To run the normal tests and skip benchmarks:
+Since the benchmarks are disabled in the pytest configuration (meaning all the tests with a benchmark fixture only get run once, not multiple times), you can simply run the tests normally:
 
 ```bash
-pytest --benchmark-skip tests
+pytest tests
 ```
 
 To run only the benchmarks:
 
 ```bash
-pytest --benchmark-only --benchmark-autosave tests
+pytest --benchmark-enable --benchmark-only --benchmark-autosave tests
 ```
 
 Which will display a table with benchmarking results in the standard output of pytest. A json report is saved in the `.benchmarks` folder, in a subfolder depending on your operating system and python version. The filename of the json file will reference the current commit.
