@@ -1,11 +1,11 @@
 """Test cases for selecting modes to include in a model."""
 
-import pytest
-from hypothesis import given, assume, settings
-from hypothesis.strategies import one_of, composite, integers, complex_numbers, floats
 import numpy as np
-from finesse import Model
+import pytest
+from hypothesis import assume, given
+from hypothesis.strategies import complex_numbers, composite, floats, integers, one_of
 
+from finesse import Model
 
 HGs_order_2 = [[0, 0], [0, 1], [2, 0], [1, 0], [0, 2], [1, 1]]
 HGs_order_1 = [[0, 0], [0, 1], [1, 0]]
@@ -157,8 +157,9 @@ def test_warns_when_enabling(caplog):
     Also checks that the message is only
     displayed once.
     """
-    import finesse
     import logging
+
+    import finesse
 
     ifo = finesse.Model()
     ifo.parse(
@@ -208,8 +209,6 @@ def non_whole_floats(draw):
     return value
 
 
-# see https://gitlab.com/ifosim/finesse/finesse3/-/issues/578
-@settings(deadline=500)
 @given(maxtem=integers(max_value=-1))
 def test_negative_integer_maxtem_is_invalid(maxtem):
     """Test that maxtem cannot be negative integer."""
@@ -218,8 +217,6 @@ def test_negative_integer_maxtem_is_invalid(maxtem):
         model.modes(maxtem=maxtem)
 
 
-# see https://gitlab.com/ifosim/finesse/finesse3/-/issues/578
-@settings(deadline=500)
 @given(maxtem=one_of(non_whole_floats(), complex_numbers()))
 def test_non_integer_maxtem_is_invalid_fuzzing(maxtem):
     """Test that maxtem cannot be non-integer."""

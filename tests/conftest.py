@@ -1,11 +1,13 @@
 """Test fixtures shared by all tests."""
 
 import locale
+import os
 import sys
 from pathlib import Path
 
 import pytest
 from faker import Faker
+
 from finesse.env import warn
 
 # Add the test root directory to the path so test scripts can import the testutil
@@ -83,6 +85,10 @@ def pytest_configure(config):
         "hypothesis-overridden",
         max_examples=max_examples,
         suppress_health_check=suppress_health_check,
+        # Do not enable deadline setting for windows CI because it results in random test failures
+        deadline=None
+        if os.getenv("windows_ci")
+        else hypothesis.settings.default.deadline,
     )
     hypothesis.settings.load_profile("hypothesis-overridden")
 
