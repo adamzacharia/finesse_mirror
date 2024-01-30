@@ -6,6 +6,7 @@ import textwrap
 from enum import Enum
 from copy import deepcopy
 import logging
+import operator
 import weakref
 import finesse
 
@@ -598,44 +599,44 @@ cdef class Parameter:
         else:
             return f"❮{self.full_name}={str(self.value)} @ {hex(id(self))}❯"
 
-    def __add__(self, other):
-        return self.value + other
+    def __add__(A, B):
+        return _operator(A, B, operator.add)
 
     def __radd__(self, other):
         return other + self.value
 
-    def __sub__(self, other):
-        return self.value - other
+    def __sub__(A, B):
+        return _operator(A, B, operator.sub)
 
     def __rsub__(self, other):
         return other - self.value
 
-    def __mul__(self, other):
-        return self.value * other
+    def __mul__(A, B):
+        return _operator(A, B, operator.mul)
 
     def __rmul__(self, other):
         return other * self.value
 
-    def __truediv__(self, other):
-        return self.value / other
+    def __truediv__(A, B):
+        return _operator(A, B, operator.truediv)
 
     def __rtruediv__(self, other):
         return  other / self.value
 
-    def __floordiv__(self, other):
-        return self.value // other
+    def __floordiv__(A, B):
+        return _operator(A, B, operator.floordiv)
 
     def __rfloordiv__(self, other):
         return other // self.value
 
-    def __mod__(self, other):
-        return self.value % other
+    def __mod__(A, B):
+        return _operator(A, B, operator.mod)
 
     def __rmod__(self, other):
         return other % self.value
 
-    def __divmod__(self, other):
-        return divmod(self.value, other)
+    def __divmod__(A, B):
+        return _operator(A, B, operator.divmod)
 
     def __rdivmod__(self, other):
         return divmod(other, self.value)
@@ -1018,3 +1019,17 @@ def deref(parameter):
         parameter = parameter.parameter
 
     return parameter
+
+def _operator(A, B, op):
+    """
+    Used in operater dunder methods in Parameter class, for compatibility with cython 0.x, since it handles
+    operator methods and the order of their arguments differently from cython3.
+
+    See https://cython.readthedocs.io/en/latest/src/userguide/special_methods.html#arithmetic-methods
+    for details
+    """
+
+    if isinstance(A, Parameter):
+        return op(A.value, B)
+    else:
+        return op(A, B.value)
