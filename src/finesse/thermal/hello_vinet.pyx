@@ -15,7 +15,7 @@ import numpy as np
 cimport numpy as np
 from finesse.knm.integrators import composite_newton_cotes_weights
 
-T_ext = T_ext # room temp
+T_ext = 293.15 # room temp
 cdef double SIGMA_F = 5.6710e-8
 
 cdef struct f_args:
