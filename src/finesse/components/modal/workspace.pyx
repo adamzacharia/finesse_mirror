@@ -97,7 +97,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             self.onode_ids[2*i] = sim.carrier.node_id(p.i)
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
 
-        cdef np.ndarray[double, ndim=1, mode='c'] scatter_loss
+        cdef np.ndarray[double, ndim=1, mode="c"] scatter_loss
         self.__knm_matrices = []
 
         for i, (conn, (f, t)) in enumerate(self.o2o.items()):
@@ -155,7 +155,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
             free(self.Kws)
 
-        self.__knm_matrices.clear()
+        if self.__knm_matrices:
+            self.__knm_matrices.clear()
 
 
     cpdef set_knm_info(self, connection,
@@ -598,7 +599,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     beta = 0 # rewrite output matrix
                     N = info.bh_mtx.size1
                     zgemm(
-                        'T', 'T', # KnmMatrices are C ordered, but zgemm expects F ordered
+                        "T", "T", # KnmMatrices are C ordered, but zgemm expects F ordered
                         &N, &N, &N, # Square matrix
                         &alpha, # include any phase removal
                         info.bh_mtx.ptr, &N,
