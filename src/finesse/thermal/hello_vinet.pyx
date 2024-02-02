@@ -484,7 +484,7 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=T_ext, root_accura
     N = I.size
     r = np.linspace(0, a, N)
     ns = np.arange(n_max+1)
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
     dr = r[1]-r[0]
     eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     W = composite_newton_cotes_weights(len(r), newton_cotes_order)
@@ -798,7 +798,7 @@ def quasistatic_thermal_lens_coating_absorption_2009(t, r, a, h, w, material, T_
     K = material.kappa
     C = material.C
     rho = material.rho
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
 
     # indexing is [j_max, s_max, t.size, r.size], reshape all the arrays to this shape
     # then we can do simple broadcasting and sum
@@ -884,7 +884,7 @@ def quasistatic_thermal_lens_coating_absorption_1990(t, r, a, h, w, material, T_
     K = material.kappa
     C = material.C
     rho = material.rho
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
 
     # indexing is [j_max, s_max, t.size, r.size], reshape all the arrays to this shape
     # then we can do simple broadcasting and sum
@@ -1197,7 +1197,7 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=T_ext
     """
     assert(n_max == 0)
     # setup up broadcasting with numpy arrays
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
     eta_n_s = zeros_of_xjn_1_minus_chi_jn(chi, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s * eta_n_s
     p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
