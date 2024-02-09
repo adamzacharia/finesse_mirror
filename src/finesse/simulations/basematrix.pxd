@@ -187,7 +187,7 @@ cdef class CarrierSignalMatrixSimulation:
     cpdef update_all_parameter_values(self) noexcept
     cpdef update_map_data(self) noexcept
     cdef void update_cavities(self) noexcept
-    cdef void compute_knm_matrices(self) noexcept
+    cpdef void compute_knm_matrices(self) noexcept
     cdef int set_gouy_phases(self) except -1
     cpdef modal_update(self) noexcept
 

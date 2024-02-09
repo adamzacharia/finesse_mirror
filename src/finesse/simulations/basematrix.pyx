@@ -346,7 +346,7 @@ cdef class MatrixSystemSolver:
                 # coupling multiple frequencies together. For examaple,
                 # Rad pressure, couples all sideband/carrier beats into
                 # a single force state
-                if hasattr(owner, '_couples_frequency'):
+                if hasattr(owner, "_couples_frequency"):
                     does_f_couple = owner._couples_frequency
                 else:
                     does_f_couple = None
@@ -526,7 +526,7 @@ cdef class MatrixSystemSolver:
                 for name, node in nodes:
                     freqs = self.get_node_frequencies(node)
 
-                    if hasattr(comp, '_couples_noise'):
+                    if hasattr(comp, "_couples_noise"):
                         couples_noise = comp._couples_noise
                     else:
                         couples_noise = None
@@ -1065,7 +1065,7 @@ cdef class CarrierSignalMatrixSimulation:
         for ws in self.cavity_workspaces.values():
             ws.update()
 
-    cdef void compute_knm_matrices(self) noexcept:
+    cpdef void compute_knm_matrices(self) noexcept:
         cdef KnmConnectorWorkspace ws
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
@@ -1716,7 +1716,7 @@ cdef class CarrierSignalMatrixSimulation:
 
         carrier_frequencies = list()
 
-        LOGGER.info('Generating simulation with user carrier frequencies %s', self.model.frequencies)
+        LOGGER.info("Generating simulation with user carrier frequencies %s", self.model.frequencies)
 
         for i, f in enumerate(self.model.frequencies):
             try:
@@ -1728,7 +1728,7 @@ cdef class CarrierSignalMatrixSimulation:
             carrier_frequencies.append(Frequency(f_name, self, f, index=i))
 
         N = len(self.model.frequencies)
-        LOGGER.info('Generating simulation with carrier frequencies %s', frequencies_to_use)
+        LOGGER.info("Generating simulation with carrier frequencies %s", frequencies_to_use)
         for i, f in enumerate(frequencies_to_use):
             carrier_frequencies.append(
                 Frequency(
