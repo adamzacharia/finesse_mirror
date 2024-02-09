@@ -252,3 +252,51 @@ def test_optimize_gauss():
     model.run("maximize(P, [g1.w0x, g1.w0y])")
     sol = model.run()
     assert np.allclose(sol["P"], 1)
+
+
+def test_optimize_gauss_symbolic_katscript():
+    model = finesse.script.parse(
+        """
+    l l1
+    mirror n1 T=1 R=0
+    link(l1, n1)
+    gauss g1 l1.p1.o w0x=2 zx=0 w0y=g1.w0x zy=g1.zx
+    gauss g2 n1.p2.o w0x=1 zx=0 w0y=1 zy=0
+    pd P n1.p2.o
+    modes(even, maxtem=2)
+    """
+    )
+    model.run("maximize(P, [g1.zx, g1.w0x])")
+    sol = model.run()
+    assert np.allclose(sol["P"], 1)
+
+
+def test_optimize_gauss_symbolic():
+    model = finesse.script.parse(
+        """
+    var w0 2
+    var z 0.1
+    l l1
+    mirror n1 T=1 R=0
+    link(l1, n1)
+    gauss g1 l1.p1.o w0x=2 zx=0 w0y=1 zy=0
+    gauss g2 n1.p2.o w0x=1 zx=0 w0y=1 zy=0
+    pd P n1.p2.o
+    modes(even, maxtem=2)
+    """
+    )
+
+    model.g1.w0x = model.w0.ref
+    model.g1.w0y = model.w0.ref
+    model.g1.zx = model.z.ref
+    model.g1.zy = model.z.ref
+
+    opt = model.run("maximize(P, [z, w0])")
+    # Should be the same values
+    assert opt.x[0] == float(model.g1.w0x)
+    assert opt.x[0] == float(model.g1.w0y)
+    assert opt.x[1] == float(model.g1.zx)
+    assert opt.x[1] == float(model.g1.zy)
+    # check if the mismatch has been mimimized
+    sol = model.run()
+    assert np.allclose(sol["P"], 1)
