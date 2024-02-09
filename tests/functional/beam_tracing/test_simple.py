@@ -3,6 +3,7 @@
 from collections import OrderedDict
 import pytest
 import finesse
+import numpy as np
 
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import Cavity, Laser, Mirror
@@ -209,3 +210,45 @@ def test_issue_505():
     ifo.parse(script)
     ifo.modes(maxtem=0)
     ifo.run()
+
+
+def test_change_gauss():
+    model = finesse.script.parse(
+        """
+    l l1
+    mirror n1 T=1 R=0
+    link(l1, n1)
+    gauss g1 l1.p1.o w0x=1 zx=0 w0y=1 zy=0
+    gauss g2 n1.p2.o w0x=1 zx=0 w0y=1 zy=0
+    pd P n1.p2.o
+    modes(even, maxtem=2)
+    """
+    )
+
+    model.run("change(g1.w0x=2)")
+
+    assert model.l1.p1.o.qx.w0 == 2
+    assert model.l1.p1.o.qy.w0 == 1
+    assert model.l1.p1.o.qx.z == 0
+    assert model.l1.p1.o.qy.z == 0
+
+    sol = model.run()
+
+    assert sol["P"] < 1
+
+
+def test_optimize_gauss():
+    model = finesse.script.parse(
+        """
+    l l1
+    mirror n1 T=1 R=0
+    link(l1, n1)
+    gauss g1 l1.p1.o w0x=2 zx=0 w0y=2 zy=0
+    gauss g2 n1.p2.o w0x=1 zx=0 w0y=1 zy=0
+    pd P n1.p2.o
+    modes(even, maxtem=2)
+    """
+    )
+    model.run("maximize(P, [g1.w0x, g1.w0y])")
+    sol = model.run()
+    assert np.allclose(sol["P"], 1)
