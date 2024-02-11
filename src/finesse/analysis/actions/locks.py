@@ -509,7 +509,9 @@ class RunLocks(Action):
 
             # throw an exception?
             if self.exception_on_fail:
-                raise Exception("Locks failed: max iterations reached")
+                raise finesse.exceptions.LostLock(
+                    "Locks failed: max iterations reached"
+                )
 
             # display a warning?
             if not self.no_warning:
