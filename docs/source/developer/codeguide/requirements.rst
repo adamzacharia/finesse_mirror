@@ -31,7 +31,6 @@ don't need to install GraphViz.
 
     If used, the :ref:`Conda development <conda_development>` environment installs
     GraphViz.
->>>>>>> feature/m1-ci
 
 |Finesse| also depends on various Python packages to be able to build and run, as
 discussed in the next section.
@@ -39,15 +38,15 @@ discussed in the next section.
 Python package requirements for Finesse
 ---------------------------------------
 
-**Source code:** :source:`setup.py </setup.py>`, :source:`setup.cfg </setup.cfg>`,
-:source:`pyproject.toml </pyproject.toml>`, :source:`environment.yml
-</environment.yml>`, :source:`environment-win.yml </environment-win.yml>`
+**Source code:** :source:`setup.py </setup.py>`, :source:`pyproject.toml
+</pyproject.toml>`, :source:`environment.yml </environment.yml>`,
+:source:`environment-win.yml </environment-win.yml>`
 
-As a short summary, *runtime* requirements should typically be listed in
-:source:`setup.cfg </setup.cfg>`, :source:`environment.yml </environment.yml>`, and
-:source:`environment-win.yml </environment-win.yml>`, whereas *build* requirements
-should be listed in :source:`pyproject.toml </pyproject.toml>`, :source:`environment.yml
-</environment.yml>`, and :source:`environment-win.yml </environment-win.yml>`.
+As a short summary, requirements should typically be listed in :source:`pyproject.toml
+</pyproject.toml>`, :source:`environment.yml </environment.yml>`, and
+:source:`environment-win.yml </environment-win.yml>`. It is important to keep these
+files in sync, which is also tested with a :source:`pre-commit hook
+</.pre-commit-config.yaml>`.
 
 The following section describes the logic behind this redundancy.
 
@@ -58,16 +57,16 @@ Defining dependencies for Finesse
 developers using a hybrid approach: they are listed using standards defined by
 :pep:`517` and in :ref:`Conda environment files <conda_development>`.
 
-In theory, with the :pep:`517` configuration in :source:`setup.cfg </setup.cfg>` and
-:source:`pyproject.toml </pyproject.toml>`, a user or developer can simply run ``pip
-install finesse`` or ``pip install .`` to build and install |Finesse| either from PyPI
-or from the local directory, respectively. This is the case for most Linux and OSX
-systems on x86 architecture. Due to a lack of availability of dependencies on PyPI for
-some systems (such as for AMD64 architecture), environment files for Conda (using the
-conda-forge channel which provides the required PyPI packages across a wider variety of
-systems) are provided. When used, Conda takes over the responsibility for providing the
-required runtime and build dependencies for |Finesse|, allowing users to use the program
-on a wider variety of systems.
+In theory, with the :pep:`517` configuration in :source:`pyproject.toml
+</pyproject.toml>`, a user or developer can simply run ``pip install finesse`` or ``pip
+install .`` to build and install |Finesse| either from PyPI or from the local directory,
+respectively. This is the case for most Linux and OSX systems on x86 architecture. Due
+to a lack of availability of dependencies on PyPI for some systems (such as for AMD64
+architecture), environment files for Conda (using the conda-forge channel which provides
+the required PyPI packages across a wider variety of systems) are provided. When used,
+Conda takes over the responsibility for providing the required runtime and build
+dependencies for |Finesse|, allowing users to use the program on a wider variety of
+systems.
 
 
 .. note::
@@ -78,11 +77,10 @@ on a wider variety of systems.
     package channel that is used to install the dependencies for |Finesse|.
 
 In practice, the hybrid approach means that any changes to |Finesse|'s runtime or build
-dependencies require changes to *both* :source:`setup.cfg </setup.cfg>` or
-:source:`pyproject.toml </pyproject.toml>` (PEP 517 runtime and build dependencies,
-respectively), *and* :source:`environment.yml </environment.yml>` and
-:source:`environment-win.yml </environment-win.yml>` (Conda runtime and build
-dependencies on Linux/OSX and Windows, respectively).
+dependencies require changes to *both* :source:`pyproject.toml </pyproject.toml>` (PEP
+517 runtime and build dependencies, respectively), *and* :source:`environment.yml
+</environment.yml>` and :source:`environment-win.yml </environment-win.yml>` (Conda
+runtime and build dependencies on Linux/OSX and Windows, respectively).
 
 PEP 517 builds
 ~~~~~~~~~~~~~~
@@ -94,12 +92,12 @@ later if a tool offering more useful features becomes available.
 
 The ``setuptools.build_meta`` backend requires *runtime* requirements, i.e. those
 required to be installed in the environment for |Finesse| to run, to be listed in
-``setup.cfg`` and/or ``setup.py`` files in the project root. It's not strictly necessary
-to use *both* files with ``setuptools`` (indeed it's now recommended to use only the
-declarative ``setup.cfg`` where possible), but because |Finesse| needs Cython extensions
-with relatively complex configurations to be built by the backend it uses a ``setup.py``
-to define the required logic. It may be possible to remove ``setup.py`` later (see
-:issue:`367`).
+``pyproject.toml`` and/or ``setup.py`` files in the project root. It's not strictly
+necessary to use *both* files with ``setuptools`` (indeed it's now recommended to use
+only the declarative ``pyproject.toml`` where possible), but because |Finesse| needs
+Cython extensions with relatively complex configurations to be built by the backend it
+uses a ``setup.py`` to define the required logic. It may be possible to remove
+``setup.py`` later (see :issue:`367`).
 
 *Build* requirements, on the other hand, are defined in ``pyproject.toml``.
 
@@ -136,6 +134,14 @@ Conda provides packages for a wide variety of systems, and, unlike pip, takes ca
 installing system dependencies on behalf of the user. For example, Conda can install the
 |Finesse| system requirement *SuiteSparse* without the user having to do it themselves.
 
+.. note::
+
+  Conda commands can be notoriously slow to execute. `Mamba
+  <https://mamba.readthedocs.io/en/latest/user_guide/mamba.html>`__ is a much faster
+  drop-in replacement for all conda commands (e.g. ``conda install`` can be replaced
+  with ``mamba install``). Alternatively, you can add the ``--solver libmamba`` argument
+  when using conda commands.
+
 Requirements for |Finesse| within a Conda environment are defined in
 :source:`environment.yml </environment.yml>` and :source:`environment-win.yml
 </environment-win.yml>`.
@@ -162,6 +168,25 @@ The *extra* dependencies for development (such as ``sphinx`` for building the
 documentation) are also defined in ``environment.yml`` and ``environment-win.yml``, and
 therefore get installed when the user sets up their development environment.
 
+.. warning::
+
+  The conda command-line interface is (at times of writing) a confusing, badly
+  documented mess. They are working to `improve
+  <https://github.com/conda/conda/issues/11633>`__ it, but progress seems to be slow. The
+  main confusion is the presence of ``conda env``. It is an older, completely separate
+  program that was merged into the conda codebase. It supports the environment.yml file
+  syntax and is always aware of the environment it is running in, allowing for a simple
+  ``conda env update/create environment.yml`` to either update or create an environment.
+
+  It unfortunately does not support any of the newer conda features, like specifying the
+  channel with the ``-c`` argument or specifying multiple requirement files. The
+  ``install`` subcommand is also missing.
+
+  The default conda command supports all of the above and adds a few useful commands
+  like ``search`` and ``clean``. However, it is not aware of the current environment and
+  always needs to specify the environment with the ``-n`` command. On top of that it
+  **does not** support the `environment.yml` file syntax at all!
+
 .. _version_pinning:
 Version pinning
 ~~~~~~~~~~~~~~~
@@ -170,7 +195,7 @@ The versions of the |Finesse| runtime requirements are set by a compromise betwe
 desire to use the latest (and usually greatest) versions and the need to help package
 managers include |Finesse| alongside other tools with their own, possibly conflicting,
 requirements. It is therefore best to set only minimum required versions in
-``setup.cfg``, ``pyproject.toml``, ``environment.yml``, and ``environment-win.yml``,
+``pyproject.toml``, ``environment.yml``, and ``environment-win.yml``,
 leaving the maximum version open unless there are known incompatibilities.
 
 We rely on the regular running of the tests in the continuous integration pipeline to
@@ -186,22 +211,21 @@ Modifying requirements
 
 Modification of requirements involves editing typically two or more files:
 
-- Runtime requirements are listed within the ``install_requires`` key of the
-  ``[options]`` section of ``setup.cfg``, and ``environment.yml`` /
+- Runtime requirements are listed within the ``dependencies`` key of the
+  ``[project]`` section of ``pyproject.toml``, and ``environment.yml`` /
   ``environment-win.yml``.
 
 - Build requirements are defined in the ``requires`` key within the ``[build-system]``
-  section of ``pyproject.toml``, and ``environment.yml`` / ``environment-win.yml``.
+  section and the ``inplacebuild`` key of the ``[project.optional-dependencies]`` of
+  ``pyproject.toml``and ``environment.yml`` / ``environment-win.yml``.
 
-- Extra requirements are defined in the ``[options.extras_require]`` section of
-  ``setup.cfg`` and can be used to specify optional requirements for users or
-  developers. These are not installed by most frontends by default. The
-  ``extras_require`` section contains keys and values representing groups of
-  requirements. For example, the key ``docs`` lists requirements for building the
-  documentation. Extras are not currently defined in ``environment.yml`` /
-  ``environment-win.yml`` as they cause issues solving the dependency tree. These are
-  instead installable via pip from within the active Conda environment using ``make
-  develop-conda``.
+- Extra requirements are defined in the ``[project.optional-dependencies]`` section of
+  ``pyproject.toml`` and can be used to specify optional requirements for users or
+  developers. These are not installed by most frontends by default. For example, the key
+  ``docs`` lists requirements for building the documentation. Extras are duplicated in
+  ``environment.yml`` / ``environment-win.yml``. Note thtat `conda does not support optional
+  dependencies <https://github.com/conda/conda/issues/12098>`__, so the extra
+  dependencies always get installed when using conda.
 
 :pep:`508` specifies the format for requirements strings.
 
@@ -210,14 +234,13 @@ Modification of requirements involves editing typically two or more files:
     As described in a previous section, the *building* of |Finesse| usually takes place
     in an isolated environment, so most build requirements these can be pinned in
     ``pyproject.toml`` to whatever version is desired without causing trouble elsewhere.
-    It is important, however, that at least the ``numpy`` and ``cython`` requirements
-    are set to the same versions in ``pyproject.toml`` and ``setup.cfg`` because parts
-    of the |Finesse| code are compiled and linked against the ``numpy`` C ABI. Using
-    different versions of ``numpy`` or ``cython`` for building and running |Finesse|
-    frequently results in numerous warnings issued by ``numpy``, or even errors. It's
-    also very useful from the point of view of debugging to maintain binary
-    compatibility between |Finesse| built in an isolated environment (i.e. via the full
-    build process) and in-place (e.g. via ``make``).
+    It is important, however, that at least the ``numpy`` requirement are set to the
+    same versions in ``pyproject.toml`` because parts of the |Finesse| code are compiled
+    and linked against the ``numpy`` C ABI. Using different versions of ``numpy`` for
+    building and running |Finesse| frequently results in numerous warnings issued by
+    ``numpy``, or even errors. It's also very useful from the point of view of debugging
+    to maintain binary compatibility between |Finesse| built in an isolated environment
+    (i.e. via the full build process) and in-place (e.g. via ``make``).
 
 
 After modifying requirements, verify that the tests still pass and build process still

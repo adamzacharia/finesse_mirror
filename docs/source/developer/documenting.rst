@@ -381,12 +381,12 @@ Linting tools
 
 The `doc8 <https://pypi.org/project/doc8/>`__ package provides a command line tool to
 check documentation. Running ``doc8`` from the project root directory will have it
-automatically pick up the line length setting defined in ``setup.cfg``. For instance,
+automatically pick up the line length setting defined in ``pyproject.toml``. For instance,
 you can lint the whole documentation source with:
 
 .. code-block::
 
-    $ cd /path/to/finesse/git/project/  # The directory that contains setup.cfg.
+    $ cd /path/to/finesse/git/project/  # The directory that contains pyproject.toml.
     $ doc8 docs/source
 
 This will print a list of files and their corresponding issues, if any.

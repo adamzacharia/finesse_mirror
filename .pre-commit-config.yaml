@@ -16,6 +16,14 @@ repos:
           args: ["--in-place", "--wrap-summaries", "88", "--wrap-descriptions", "88"]
     - repo: local
       hooks:
+        - id: check-build-requirements-mismatch
+          name: Check build requirements match
+          description: Check if for any duplicate requirements specifications with differing version numbers
+          entry: ./scripts/check_requirements.py
+          types_or: [toml, text]
+          language: system
+    - repo: local
+      hooks:
         - id: check-class-docstrings
           name: Check class docstrings
           description: Check class docstrings conform to numpydoc recommendations.

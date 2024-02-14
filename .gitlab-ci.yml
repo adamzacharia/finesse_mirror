@@ -160,7 +160,7 @@ build/windows/x64/py312:
     - ${PYBIN}/python -V
     # we can not use an isolated build with ccache because it always places the build dependencies in
     # a randomly named directory, causing the includes not caching
-    - ${PYBIN}/python scripts/extract_extra_requirements.py setup.cfg inplacebuild > requirements-build.txt
+    - ${PYBIN}/python scripts/extract_extra_requirements.py pyproject.toml inplacebuild > requirements-build.txt
     - ${PYBIN}/pip install -r requirements-build.txt
     - ccache -s
     # only update the path here so ccache is only used for finesse and we don't clutter the cache
@@ -323,9 +323,7 @@ macos/conda-osx/arm64/py39:
 .template/test/linux-debian: &template-test-linux-debian
   stage: test
   before_script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - python3 -m pip install -r requirements-test.txt
-    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
     - python3 -V
     - python3 -m pytest tests
@@ -365,9 +363,7 @@ test/coverage:
     - apt update
     - apt install -y libsuitesparse-dev
     # Dependencies for running the tests.
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - pip3 install -r requirements-test.txt
-    - pip3 install wheelhouse/finesse-*.whl
+    - pip3 install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
     # Install coverage extras. The pinned coverage version is due to a Cython
     # incompatibility with newer versions: https://github.com/cython/cython/issues/3515.
     - pip3 install pytest-cov pycobertura coverage[toml]==4.5.4
@@ -410,13 +406,10 @@ test/igwnconda-linux/x86_64/py310:
     - mamba env create -n finesse --file igwn.yaml
     - conda activate finesse
     - python3 -V
-    # Install finesse from the wheelhouse
-    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+    # Install finesse from the wheelhouse with test dependencies
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
     # quick check that we can run finesse
     - python3 -c 'import finesse;print(finesse.__version__)'
-    # install test deps
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - python3 -m pip install -r requirements-test.txt
   script:
     - python3 -V
     - python3 -m pytest tests
@@ -431,9 +424,7 @@ test/igwnconda-linux/x86_64/py310:
   needs:
     - build/manylinux/x86_64/py312 # NOTE use latest stable python
   before_script:
-    - python3 scripts/extract_extra_requirements.py setup.cfg test > requirements-test.txt
-    - python3 -m pip install -r requirements-test.txt
-    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
     # Note: this uses the default ('main') branch of the external repos
     - git clone ${PROJECT_URL} external
@@ -506,10 +497,8 @@ docs/html:
     - build/manylinux/x86_64/py312 # NOTE use latest stable python
   image: python:3.12 # NOTE use latest stable python
   before_script:
-    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
-    - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*manylinux*.whl
+    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs]'
     # Unknown why but python3 kernel doesn't seemed to be installed after some
     # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
     # `Unable to find kernel (exception: No such kernel named python3)`
@@ -545,10 +534,8 @@ docs/pdf:
   before_script:
     - apt update
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
-    - python scripts/extract_extra_requirements.py setup.cfg docs > requirements-doc.txt
-    - pip install -r requirements-doc.txt
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install wheelhouse/finesse-*manylinux*.whl
+    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs]'
     # Unknown why but python3 kernel doesn't seemed to be installed after some
     # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
     # `Unable to find kernel (exception: No such kernel named python3)`

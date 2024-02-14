@@ -203,6 +203,14 @@ Regardless of platform, you need to first install the Conda package manager, eit
 `Anaconda <https://www.anaconda.com/products/individual>`__ or `Miniconda
 <https://docs.conda.io/en/latest/miniconda.html>`__.
 
+.. note::
+
+    Conda commands can be notoriously slow to execute. `Mamba
+    <https://mamba.readthedocs.io/en/latest/user_guide/mamba.html>`__ is a much faster
+    drop-in replacement for all conda commands (e.g. ``conda install`` can be replaced
+    with ``mamba install``). Alternatively, you can add the ``--solver libmamba``
+    argument when using conda commands.
+
 Change directory to your local copy of the |Finesse| repository:
 
 .. code-block:: console
@@ -349,7 +357,7 @@ If you change (or pull changes from upstream) any files with names ending ``.pyx
     small annoyance when quickly trying to rebuild |Finesse| extensions during
     development, whereupon pip (or whatever build frontend is being used) will first
     create a new temporary environment then download (or retrieve from cache) and
-    install the build requirements, then procede to rebuild the full project and
+    install the build requirements, then proceed to rebuild the full project and
     extensions without checking whether anything actually needs rebuilt. This process is
     slow, taking many minutes on some machines. To mitigate this nuisance, the
     ``Makefile`` in the |Finesse| project root builds *in-place*, performing
@@ -358,7 +366,7 @@ If you change (or pull changes from upstream) any files with names ending ``.pyx
     files that have actually changed, but, in order for this to work, the build
     requirements specified in ``pyproject.toml`` have to *also* be installed in the
     local development environment. These are available as an optional set of
-    requirements in ``setup.cfg`` named "inplacebuild", installation of which is
+    requirements named ``"inplacebuild"``, installation of which is
     included in the instructions above.
 
     Once :pep:`660` is widely supported by build frontends like pip, this step may not
