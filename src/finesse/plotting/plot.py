@@ -13,6 +13,74 @@ from ..cymath.homs import HGModes
 LOGGER = logging.getLogger(__name__)
 
 
+def add_arrow(line, position=None, direction="right", size=15, color=None):
+    """Add an arrow to a line.
+
+    Parameters
+    ----------
+    line : Line2D object
+        The line to which the arrow will be added.
+    position : float or iterable[float], optional
+        The x-position of the arrow. If None, the mean of xdata is taken.
+        should be fractional of line x range, 0.5 is in the middle.
+    direction : {'left', 'right'}, optional
+        The direction of the arrow. Default is 'right'.
+    size : int, optional
+        The size of the arrow in fontsize points. Default is 15.
+    color : str, optional
+        The color of the arrow. If None, the line color is taken.
+
+    Examples
+    --------
+    >>> import matplotlib.pyplot as plt
+    >>> line, = plt.plot(np.linspace(0, 1), np.linspace(10, -10))
+    >>> add_arrow(line, [0, 0.5, 1])
+
+
+    Notes
+    -----
+    This function adds an arrow to a line plot using the matplotlib library.
+
+    References
+    ----------
+    - https://stackoverflow.com/questions/34017866/arrow-on-a-line-plot
+    """
+    if color is None:
+        color = line.get_color()
+
+    xdata = line.get_xdata()
+    ydata = line.get_ydata()
+
+    if position is None:
+        position = [xdata.mean()]
+    else:
+        position = np.atleast_1d(position)
+
+    positions = np.interp(position, np.linspace(0, 1, len(xdata)), xdata)
+
+    # find closest index
+    for position in positions:
+        start_ind = np.argmin(np.absolute(xdata - position))
+        if start_ind >= len(xdata) - 1:
+            start_ind = len(xdata) - 2
+
+        if start_ind < 0:
+            start_ind = 0
+
+        if direction == "right":
+            end_ind = start_ind + 1
+        else:
+            end_ind = start_ind - 1
+
+        line.axes.annotate(
+            "",
+            xytext=(xdata[start_ind], ydata[start_ind]),
+            xy=(xdata[end_ind], ydata[end_ind]),
+            arrowprops=dict(arrowstyle="->", color=color),
+            size=size,
+        )
+
+
 def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
