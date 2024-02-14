@@ -1,110 +1,136 @@
 """Setup file.
 
-This file only contains the setup inforamtion for building Cython extensions. Everything
-else is (and should be) in `setup.cfg`. Eventually it should be possible to get rid of
-`setup.py` and make the build system entirely declarative (see #367).
+This file only contains the setup information for building Cython extensions. Everything
+else is (and should be) in `pyproject.toml`. Eventually it should be possible to get rid
+of `setup.py` and make the build system entirely declarative (see #367).
 """
+
+from __future__ import annotations
 
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import asdict, dataclass, field
 from distutils.errors import CompileError
 from pathlib import Path
+from typing import KeysView, Optional, Sequence, Union
 
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 from setuptools import setup
 
+ROOT = Path(__file__).parent.absolute()
+FINESSE_DIR = ROOT / "src" / "finesse"
 SYS_NAME = platform.system()
 NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
-
 CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
 
-
-def check_cc_compilation(
-    code, include_paths=None, lib_paths=None, libs=None, args=None
-):
-    include_paths = [] if include_paths is None else include_paths
-    lib_paths = [] if lib_paths is None else lib_paths
-    libs = [] if libs is None else libs
-    args = [] if args is None else args
-
-    fn = lambda x: [x] if type(x) is str else x
-    tmpdir = tempfile.mkdtemp()
-    curdir = os.getcwd()
-    os.chdir(tmpdir)
-
-    filename = r"test.c"
-    with open(filename, "w") as file:
-        file.write(code)
-    with open(os.devnull, "w") as fnull:
-        args = [
-            os.environ.get("CC", "cc"),
-            filename,
-            *fn(args),
-            *("-I" + _ for _ in fn(include_paths)),
-            *("-L" + _ for _ in fn(lib_paths)),
-            *fn(libs),
-        ]
-        result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
-
-    os.chdir(curdir)
-    # clean up
-    shutil.rmtree(tmpdir)
-    return result == 0
+OPT_STR_LIST = Optional[Union[Sequence[str], str]]
+OPT_PATH_LIST = Optional[Union[Sequence[Union[str, Path, None]], Union[str, Path]]]
 
 
-def is_openmp_installed(include_paths=None, lib_paths=None, libs=None, args=None):
-    include_paths = [] if include_paths is None else include_paths
-    lib_paths = [] if lib_paths is None else lib_paths
-    libs = [] if libs is None else libs
-    args = [] if args is None else args
-    return check_cc_compilation(
-        r"""
+class CompilationCheck:
+    """Only reliable way to check if certain system libraries are available is to
+    compile a small test program that tries to include them."""
+
+    code: str = ""
+
+    @classmethod
+    def check(
+        cls,
+        include_paths: OPT_PATH_LIST = None,
+        lib_paths: OPT_PATH_LIST = None,
+        libs: OPT_STR_LIST = None,
+        args: OPT_STR_LIST = None,
+    ) -> bool:
+        include_paths = cls._process_arg(include_paths)
+        lib_paths = cls._process_arg(lib_paths)
+        libs = cls._process_arg(libs)
+        args = cls._process_arg(args)
+
+        orig_dir = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            try:
+                os.chdir(tmpdir)
+                filename = r"test.c"
+                with open(filename, "w") as file:
+                    file.write(cls.code)
+                with open(os.devnull, "w") as fnull:
+                    args = [
+                        os.environ.get("CC", "cc"),
+                        filename,
+                        *args,
+                        *(f"-I{p}" for p in include_paths),
+                        *(f"-L{p}" for p in lib_paths),
+                        *libs,
+                    ]
+                    result = subprocess.call(args, stdout=fnull, stderr=sys.stderr)
+            finally:
+                os.chdir(orig_dir)
+
+        return result == 0
+
+    @staticmethod
+    def _process_arg(arg: Union[OPT_PATH_LIST, OPT_STR_LIST]) -> list[str]:
+        if arg is None:
+            return []
+        elif isinstance(arg, (str, Path)):
+            return [str(arg)]
+        elif isinstance(arg, (list, tuple)):
+            return [str(a) for a in arg if a is not None]
+        else:
+            raise TypeError
+
+
+class CheckOpenMP(CompilationCheck):
+    code = r"""
         #include <omp.h>
         #include <stdio.h>
         int main() {
         #pragma omp parallel
         printf("Hello from thread %d, nthreads %d\n", omp_get_thread_num(), omp_get_num_threads());
         }
-        """,
-        include_paths,
-        lib_paths,
-        libs,
-        args,
-    )
+        """
+
+    @classmethod
+    def check(
+        cls,
+        include_paths: OPT_PATH_LIST = None,
+        lib_paths: OPT_PATH_LIST = None,
+        libs: OPT_STR_LIST = None,
+        args: OPT_STR_LIST = None,
+    ) -> bool:
+        return super().check(include_paths, lib_paths, libs, args)
 
 
-def is_klu_installed(include_paths=None, lib_paths=None, libs=None, args=None):
-    include_paths = [] if include_paths is None else include_paths
-    lib_paths = [] if lib_paths is None else lib_paths
-    libs = [] if libs is None else libs
-    args = [] if args is None else args
-    return check_cc_compilation(
-        r"""
+class CheckKLU(CompilationCheck):
+    code = r"""
         #include "klu.h"
         int main() {
             klu_l_common klu;
             klu_l_defaults(&klu);
         }
-        """,
-        include_paths,
-        lib_paths,
-        libs,
-        args,
-    )
+        """
+
+    @classmethod
+    def check(
+        cls,
+        include_paths: OPT_PATH_LIST = None,
+        lib_paths: OPT_PATH_LIST = None,
+        libs: OPT_STR_LIST = None,
+        args: OPT_STR_LIST = None,
+    ) -> bool:
+        return super().check(include_paths, lib_paths, libs, args)
 
 
-def get_conda_paths():
+def get_conda_paths() -> tuple[Path, Path] | tuple[None, None]:
     try:
-        library = sys.prefix
-        # library = os.environ["CONDA_PREFIX"]
+        library = Path(sys.prefix)
         if sys.platform == "win32":
-            library = os.path.join(library, "Library")
-        return os.path.join(library, "include"), os.path.join(library, "lib")
+            library = library / "Library"
+        return library / "include", library / "lib"
     except KeyError:
         return None, None
 
@@ -116,116 +142,93 @@ class finesse_build_ext(build_ext):
         self.parallel = NUM_JOBS
 
 
-def make_extension(relpath, **kwargs):
-    import numpy as np
+@dataclass
+class ExtKwargs:
+    """The optional arguments consisting of various directories, macros, compilation
+    args, etc.
 
-    here = Path(__file__).parent.absolute()
-    src_dir = Path("src")
-    finesse_dir = src_dir / "finesse"
+    that will be passed to Extension object constructor. See
+    https://setuptools.pypa.io/en/latest/userguide/ext_modules.html#extension-api-
+    reference
+    """
+
+    include_dirs: list[str] = field(default_factory=list)
+    define_macros: list[tuple[str, str]] = field(default_factory=list)
+    undef_macros: list[str] = field(default_factory=list)
+    library_dirs: list[str] = field(default_factory=list)
+    libraries: list[str] = field(default_factory=list)
+    runtime_library_dirs: list[str] = field(default_factory=list)
+    extra_objects: list[str] = field(default_factory=list)
+    extra_compile_args: list[str] = field(default_factory=list)
+    extra_link_args: list[str] = field(default_factory=list)
+    export_symbols: list[str] = field(default_factory=list)
+    cython_include_dirs: list[str] = field(default_factory=list)
+    cython_directives: list[str] = field(default_factory=list)
+
+
+def make_extension(relpath, **kwargs) -> Extension:
+    import cython
+    import numpy as np
+    from packaging import version
 
     def construct_ext_name(rp):
-        names = []
-        leading, trailing = os.path.split(rp)
+        return ".".join(rp.with_suffix("").parts)
 
-        while trailing != "":
-            names.append(trailing)
-
-            leading, trailing = os.path.split(leading)
-
-        names.reverse()
-        if names[-1].endswith(".pyx"):
-            names[-1] = names[-1].split(".")[0]
-
-        return ".".join(names)
-
-    # The optional arguments consisting of various directories,
-    # macros, compilation args, etc. that will be passed to
-    # Extension object constructor
-    ext_args = {
-        "include_dirs": [],
-        "define_macros": [],
-        "undef_macros": [],
-        "library_dirs": [],
-        "libraries": [],
-        "runtime_library_dirs": [],
-        "extra_objects": [],
-        "extra_compile_args": [],
-        "extra_link_args": [],
-        "export_symbols": [],
-        "cython_include_dirs": [],
-        "cython_directives": [],
-    }
+    ext_kwargs = ExtKwargs()
     ### Setting up some global options that need to be passed ###
     ###                   to all extensions                   ###
 
-    include_dirs = ext_args.get("include_dirs")
     # Include the src/finesse and NumPy header file directories
-    include_dirs.extend([str(here / finesse_dir), np.get_include()])
+    ext_kwargs.include_dirs.extend([str(FINESSE_DIR), np.get_include()])
+    # https://cython.readthedocs.io/en/latest/src/userguide/numpy_tutorial.html#compilation-using-setuptools
+    if version.parse(cython.__version__).major >= 3:
+        ext_kwargs.define_macros.append(
+            ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")
+        )
 
     if SYS_NAME == "Windows":
         # switch off complex.h usage so we can use msvc's nonsensical complex
         # number implementation
-        define_macros = ext_args.get("define_macros")
-        define_macros.append(("CYTHON_CCOMPLEX", 0))
+        ext_kwargs.define_macros.append(("CYTHON_CCOMPLEX", "0"))
 
         # Try and get suitesparse from conda
         conda_include, conda_lib = get_conda_paths()
 
         if conda_include is not None:
-            CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
-            if os.path.exists(CONDA_SUITESPARSE_PATH):
-                include_dirs.append(CONDA_SUITESPARSE_PATH)
+            CONDA_SUITESPARSE_PATH = conda_include / "suitesparse"
+            if CONDA_SUITESPARSE_PATH.exists():
+                ext_kwargs.include_dirs.append(str(CONDA_SUITESPARSE_PATH))
             else:
                 raise FileNotFoundError(
                     "Could not find suitesparse includes, install using `conda install suitesparse -c conda-forge`"
                 )
-            include_dirs.append(conda_include)
-            ext_args.get("library_dirs").append(conda_lib)
+            ext_kwargs.include_dirs.append(str(conda_include))
+            ext_kwargs.library_dirs.append(str(conda_lib))
         else:
             # Can try and use a local build, this is something a user will have to
             # fight with themselves for now
             raise NotImplementedError(
                 "User specificed Suitesparse installation required"
             )
-            # suitesparse = Path("C:\\Users\\a1223695\\git\\vs-suitesparse\\src\\SuiteSparse")
-            # include_dirs.append(str(suitesparse / "SuiteSparse_config"))
-            # include_dirs.append(str(suitesparse / "KLU" / "Include"))
-            # include_dirs.append(str(suitesparse / "AMD" / "Include"))
-            # include_dirs.append(str(suitesparse / "COLAMD" / "Include"))
-            # include_dirs.append(str(suitesparse / "BTF" / "Include"))
-
-            # library_dirs = ext_args.get("library_dirs")
-            # library_dirs.append(
-            #     str(Path("C:\\Users\\a1223695\git\\vs-suitesparse\\src\\x64\\Release"))
-            # )
     else:
         # Now ensure suitesparse headers get included
-        USR_SUITESPARSE_PATH = "/usr/include/suitesparse"
-        if os.path.exists(USR_SUITESPARSE_PATH):
-            include_dirs.append(USR_SUITESPARSE_PATH)
+        USR_SUITESPARSE_PATH = Path("/usr/include/suitesparse")
+        if USR_SUITESPARSE_PATH.exists():
+            ext_kwargs.include_dirs.append(str(USR_SUITESPARSE_PATH))
 
         # Grab the paths to suitesparse from conda if using this
         conda_include, conda_lib = get_conda_paths()
         if conda_include is not None:
-            CONDA_SUITESPARSE_PATH = os.path.join(conda_include, "suitesparse")
-            if os.path.exists(CONDA_SUITESPARSE_PATH):
-                include_dirs.append(CONDA_SUITESPARSE_PATH)
+            CONDA_SUITESPARSE_PATH = conda_include / "suitesparse"
+            if CONDA_SUITESPARSE_PATH.exists():
+                ext_kwargs.include_dirs.append(str(CONDA_SUITESPARSE_PATH))
 
-            include_dirs.append(conda_include)
-            ext_args.get("library_dirs").append(conda_lib)
+            ext_kwargs.include_dirs.append(str(conda_include))
+            ext_kwargs.library_dirs.append(str(conda_lib))
 
-    # define_macros = ext_args.get("define_macros")
-    # define_macros.extend(
-    #     [
-    #         # Stops numpy version warning, cython uses an older API on purpose
-    #         ("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION"),
-    #     ]
-    # )
-
-    extra_compile_args = ext_args.get("extra_compile_args")
     if SYS_NAME != "Windows":
         if CYTHON_DEBUG:
-            extra_compile_args.extend(
+            ext_kwargs.extra_compile_args.extend(
                 [
                     # As cython debugging (cygdb) only works with gdb improve
                     # debugging information for it. This might lead to problems
@@ -236,46 +239,33 @@ def make_extension(relpath, **kwargs):
                 ]
             )
         else:
-            extra_compile_args.append("-O3")
-        extra_compile_args.extend(
-            [
-                # Inlined cpdef functions in finesse.cymath extensions complain
-                # about not being used (they are used outside of these extensions)
-                # so we suppress these warnings for the moment
-                "-Wno-unused-function",
-                "-Wno-unused-variable",
-                # "-DCYTHON_WITHOUT_ASSERTIONS",
-            ]
-        )
+            ext_kwargs.extra_compile_args.append("-O3")
     if sys.maxsize > 2**32 and sys.platform == "win32":  # 64-bit windows
-        extra_compile_args.append("-DMS_WIN64")
+        ext_kwargs.extra_compile_args.append("-DMS_WIN64")
 
     ### Now adding the optional extra args needed for this specific extension ###
-
-    for arg_opt, arg_list in ext_args.items():
-        extra_args = kwargs.get(arg_opt)
-        if extra_args:
-            if isinstance(extra_args, str):
-                extra_args = [extra_args]
-
-            arg_list += extra_args
-
-    ext_name = "finesse." + construct_ext_name(relpath)
-    sources = [str(finesse_dir / relpath)]
+    ext_kwargs_dict = asdict(ext_kwargs)
+    for key, val in kwargs.items():
+        if isinstance(val, str):
+            val = [val]
+        if key in ext_kwargs_dict:
+            ext_arg = ext_kwargs_dict[key]
+            assert isinstance(ext_arg, list)
+            ext_arg.extend(val)
 
     return Extension(
-        ext_name,
-        sources,
+        name=f"finesse.{construct_ext_name(relpath)}",
+        sources=[str(FINESSE_DIR / relpath)],
         language="c",
-        **ext_args,
+        **ext_kwargs_dict,
     )
 
 
-def osx_openmp_check(open_mp_args, lib):
+def osx_openmp_check(open_mp_args, lib) -> bool:
     conda_include, conda_lib = get_conda_paths()
     open_mp_args["extra_link_args"] = [lib]
     # Using the above, check if openmp is actually available or not
-    return is_openmp_installed(
+    return CheckOpenMP.check(
         include_paths=conda_include,
         lib_paths=conda_lib,
         libs=open_mp_args["extra_link_args"],
@@ -283,7 +273,12 @@ def osx_openmp_check(open_mp_args, lib):
     )
 
 
-def scipy_cython_check():
+def scipy_cython_version_check() -> None:
+    """Check that we don't use the unsupported combination of cython3 with SciPy<1.11.2.
+
+    Note that we don't yet want to drop support for SciPy<1.11.2 because of the IGWN
+    Conda environments.
+    """
     import cython
     import scipy
     from packaging import version
@@ -299,15 +294,10 @@ def scipy_cython_check():
         )
 
 
-def ext_modules():
+def get_ext_modules() -> Sequence[Extension]:
     conda_include, conda_lib = get_conda_paths()
     cmatrix_args = {"libraries": "klu"}
     compile_time_env = {"FINESSE3_DISABLE_OPENMP": 0}
-
-    # Check that we don't use the unsupported combination of cython3 with
-    # SciPy<1.11.2. Note that we don't yet want to drop support for SciPy<1.11.2
-    # because of the IGWN Conda environments.
-    scipy_cython_check()
 
     # Argument pattern for extensions requiring OpenMP are annoying
     # various openmp implementations exist. Generally ok on Linux and windows
@@ -332,10 +322,10 @@ def ext_modules():
                     compile_time_env["FINESSE3_DISABLE_OPENMP"] = 1
                     raise CompileError("OSX OpenMP libraries not found.")
 
-        if not is_klu_installed(
+        if not CheckKLU.check(
             include_paths=conda_include,
             lib_paths=conda_lib,
-            libs="-lklu",
+            libs=["-lklu"],
         ):
             raise CompileError("KLU Suitesparse libraries not found.")
     elif SYS_NAME == "Windows":
@@ -350,7 +340,7 @@ def ext_modules():
             "extra_link_args": "-fopenmp",
         }
 
-        if not is_openmp_installed(
+        if not CheckOpenMP.check(
             include_paths=conda_include,
             lib_paths=conda_lib,
             libs=open_mp_args["extra_link_args"],
@@ -358,10 +348,10 @@ def ext_modules():
         ):
             raise CompileError("No OpenMP libraries not found.")
 
-        if not is_klu_installed(
+        if not CheckKLU.check(
             include_paths=[conda_include, "/usr/include/suitesparse"],
-            lib_paths=conda_lib,
-            libs="-lklu",
+            lib_paths=[str(conda_lib)],
+            libs=["-lklu"],
         ):
             raise CompileError("KLU Suitesparse libraries not found.")
 
@@ -397,42 +387,43 @@ def ext_modules():
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
-    ext_args = [
-        ("enums.pyx", default_ext_args),
-        ("cymath/*.pyx", {**default_ext_args, **open_mp_args}),
-        ("thermal/*.pyx", default_ext_args),
-        ("tree.pyx", default_ext_args),
-        ("materials.pyx", default_ext_args),
-        ("constants.pyx", default_ext_args),
-        ("frequency.pyx", default_ext_args),
-        # ("symbols.pyx", default_ext_args),
-        ("parameter.pyx", default_ext_args),
-        ("cyexpr.pyx", default_ext_args),
-        ("element.pyx", default_ext_args),
-        ("cmatrix.pyx", {**default_ext_args, **cmatrix_args}),
-        ("knm/*.pyx", {**default_ext_args, **open_mp_args}),
-        ("simulations/base.pyx", default_ext_args),
-        ("simulations/basematrix.pyx", default_ext_args),
-        ("simulations/KLU.pyx", default_ext_args),
-        ("components/workspace.pyx", default_ext_args),
-        ("components/mechanical.pyx", default_ext_args),
-        ("components/modal/*.pyx", default_ext_args),
-        ("detectors/workspace.pyx", default_ext_args),
-        ("detectors/compute/amplitude.pyx", default_ext_args),
-        ("detectors/compute/camera.pyx", {**default_ext_args, **open_mp_args}),
-        ("detectors/compute/power.pyx", {**default_ext_args, **open_mp_args}),
-        ("detectors/compute/quantum.pyx", default_ext_args),
-        ("detectors/compute/gaussian.pyx", default_ext_args),
-        ("tracing/*.pyx", default_ext_args),
-        ("analysis/runners.pyx", default_ext_args),
-        ("solutions/base.pyx", default_ext_args),
-        ("solutions/array.pyx", default_ext_args),
-        ("utilities/cyomp.pyx", {**default_ext_args, **open_mp_args}),
-    ]
+    # TODO check here whether all pyx files exist and whether there are any missing?
+    ext_kwargs = {
+        Path("enums.pyx"): default_ext_args,
+        Path("cymath/*.pyx"): {**default_ext_args, **open_mp_args},
+        Path("thermal/*.pyx"): default_ext_args,
+        Path("tree.pyx"): default_ext_args,
+        Path("materials.pyx"): default_ext_args,
+        Path("constants.pyx"): default_ext_args,
+        Path("frequency.pyx"): default_ext_args,
+        Path("parameter.pyx"): default_ext_args,
+        Path("cyexpr.pyx"): default_ext_args,
+        Path("element.pyx"): default_ext_args,
+        Path("cmatrix.pyx"): {**default_ext_args, **cmatrix_args},
+        Path("knm/*.pyx"): {**default_ext_args, **open_mp_args},
+        Path("simulations/base.pyx"): default_ext_args,
+        Path("simulations/basematrix.pyx"): default_ext_args,
+        Path("simulations/KLU.pyx"): default_ext_args,
+        Path("components/workspace.pyx"): default_ext_args,
+        Path("components/mechanical.pyx"): default_ext_args,
+        Path("components/modal/*.pyx"): default_ext_args,
+        Path("detectors/workspace.pyx"): default_ext_args,
+        Path("detectors/compute/amplitude.pyx"): default_ext_args,
+        Path("detectors/compute/camera.pyx"): {**default_ext_args, **open_mp_args},
+        Path("detectors/compute/power.pyx"): {**default_ext_args, **open_mp_args},
+        Path("detectors/compute/quantum.pyx"): default_ext_args,
+        Path("detectors/compute/gaussian.pyx"): default_ext_args,
+        Path("tracing/*.pyx"): default_ext_args,
+        Path("analysis/runners.pyx"): default_ext_args,
+        Path("solutions/base.pyx"): default_ext_args,
+        Path("solutions/array.pyx"): default_ext_args,
+        Path("utilities/cyomp.pyx"): {**default_ext_args, **open_mp_args},
+    }
 
     exts = []
-    for ext_rel_path, args in ext_args:
-        exts.append(make_extension(os.path.normpath(ext_rel_path), **args))
+    check_pyx_files(ext_kwargs.keys())
+    for ext_rel_path, kwargs in ext_kwargs.items():
+        exts.append(make_extension(ext_rel_path, **kwargs))
 
     return cythonize(
         exts,
@@ -448,9 +439,47 @@ def ext_modules():
     )
 
 
+def check_pyx_files(pyx_files: KeysView[Path]) -> None:
+    """Checks if the pyx files defined in the `ext_kwargs` dictionary match the files in
+    the repo.
+
+    Parameters
+    ----------
+    pyx_files : KeysView[Path]
+        Dictionary keys of `ext_kwargs` dictionary
+
+    Raises
+    ------
+    FileNotFoundError
+        When a pyx file specified for an extension does not exist
+    ValueError
+        When the set of pyx files specified does not match the existing pyx files
+    """
+    all_pyx = []
+
+    for p in pyx_files:
+        p = FINESSE_DIR / p
+        if p.exists():
+            all_pyx.append(p)
+        elif "*" in str(p):
+            for res in p.parent.glob(str(p.parts[-1])):
+                all_pyx.append(res)
+        else:
+            raise FileNotFoundError(f"pyx file {p} does not exist!")
+
+    all_pyx_set = set(all_pyx)
+    pyx_in_repo = set(FINESSE_DIR.rglob("*.pyx"))
+    mismatch = all_pyx_set.symmetric_difference(pyx_in_repo)
+    if mismatch:
+        raise ValueError(
+            f"Mismatch between pyx files defined for extensions and pyx files in repo: {mismatch}"
+        )
+
+
 if __name__ == "__main__":
+    scipy_cython_version_check()
     setup(
-        ext_modules=ext_modules(),
+        ext_modules=get_ext_modules(),
         cmdclass={"build_ext": finesse_build_ext},
         setup_requires=["setuptools_scm"],
     )

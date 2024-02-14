@@ -28,8 +28,17 @@ ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/438
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/463
 	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace --compiler=msvc
+	CONDA_YML = environment-win.yml
 else
 	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
+	CONDA_YML = environment.yml
+endif
+
+# use mamba when available because it is faster
+ifeq ($(shell which mamba),'')
+	CONDA_CMD = conda
+else
+	CONDA_CMD = mamba
 endif
 
 default:
@@ -82,9 +91,11 @@ develop-pep517:
 	# installable by pip via PyPI (Python build dependencies, e.g. Cython).
 	python -m pip install -e .[test,docs,lint,inplacebuild]
 
+conda-update:
+	# Update the current conda environment with the appropriate environment file
+	"$(CONDA_CMD)" env update --solver libmamba -f $(CONDA_YML)
+
 # Install/reinstall Finesse as a local editable package (within conda environment).
-develop-conda:
-	# Update the current conda environment (assume we're not on Windows).
-	conda env update -f environment.yml
+develop-conda: conda-update
 	# Build in-tree, using dependencies provided by the conda environment.
 	python -m pip install -e . --no-build-isolation --no-deps

@@ -25,7 +25,9 @@ If you are using `Conda` then please follow the Conda installation instructions 
 Linux / macOS
 ~~~~~~~~~~~~~
 
-|Finesse| is not a pure python package needs to be compiled.
+|Finesse| is not a pure python package, it needs to be compiled. For most platforms,
+there should be binary wheels available, which avoids compilation during finesse
+installation.
 
 To create a virtual environment, open up a terminal and run:
 
@@ -77,13 +79,13 @@ it yourself from source.
 Limitations
 ~~~~~~~~~~~
 
-The packaged versions of |Finesse| hosted on PyPi(pip) should be compatiable with
+The packaged versions of |Finesse| hosted on PyPi(pip) should be compatible with
 most systems: Many Linux distros 64-bit and MacOS (Intel and Apple Silicon). As
 these packages are built to work on a vast array of different systems you may not
-get optimal performance for running complex simulations. 
+get optimal performance for running complex simulations.
 
 * The PyPi MacOS wheels have OpenMP disabled as it isn't included by default on OSX systems
 * Specific CPU optimisations have been disabled so that they run on as many different CPUs as possible
 
-If you want the highest performance you can get in |Finesse| we recommend you install 
+If you want the highest performance you can get in |Finesse| we recommend you install
 it from source code, where it can then make system specific optimisations.

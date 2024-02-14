@@ -15,6 +15,6 @@ Tool configuration
 
 Settings for most tools can be found in their own sections in :source:`pyproject.toml
 </pyproject.toml>`. One exception is ``flake8`` which doesn't support ``pyproject.toml``
-and instead has its configuration in :source:`setup.cfg </setup.cfg>`.
+and instead has its configuration in :source:`tox.ini </tox.ini>`.
 
 .. todo:: briefly document the purpose of included development tools
