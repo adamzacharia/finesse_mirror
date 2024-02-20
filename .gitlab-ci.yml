@@ -160,8 +160,8 @@ build/windows/x64/py312:
     - ${PYBIN}/python -V
     # we can not use an isolated build with ccache because it always places the build dependencies in
     # a randomly named directory, causing the includes not caching
-    - ${PYBIN}/python scripts/extract_extra_requirements.py pyproject.toml inplacebuild > requirements-build.txt
-    - ${PYBIN}/pip install -r requirements-build.txt
+    - ${PYBIN}/pip install pip-tools
+    - pip-sync build_requirements.txt
     - ccache -s
     # only update the path here so ccache is only used for finesse and we don't clutter the cache
     - export PATH=/ccache_symlinks:$PATH
@@ -321,7 +321,9 @@ macos/conda-osx/arm64/py39:
 .template/test/linux-debian: &template-test-linux-debian
   stage: test
   before_script:
-    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
+    - python3 -m pip install wheelhouse/finesse-*manylinux*.whl
+    - python3 -m pip install pip-tools
+    - python3 -m pip-sync test_requirements.txt
   script:
     - python3 -V
     - python3 -m pytest --durations=20 tests
@@ -496,7 +498,9 @@ docs/html:
   image: python:3.12 # NOTE use latest stable python
   before_script:
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs]'
+    - pip install wheelhouse/finesse-*manylinux*.whl
+    - pip install pip-tools
+    - pip-sync docs_requirements.txt
     # Unknown why but python3 kernel doesn't seemed to be installed after some
     # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
     # `Unable to find kernel (exception: No such kernel named python3)`
