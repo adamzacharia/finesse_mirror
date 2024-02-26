@@ -37,8 +37,8 @@ This equation can be expanded using the *Bessel functions of the first kind*
 :math:`J_k(m)`. We can write
 
 .. math::
-    E=E_0~\exp{\left(\mathrm{i}\,\omega_0\,t\right)}~\sum_{k=-\infty}^{\infty}\mathrm{i}\,^{\,k}~J_k(m)~\exp{\left(\mathrm{i}\,
-    k \omega_m\,t\right)}.
+    E = E_0 ~ \exp{\left(\mathrm{i}\,\omega_0\,t\right)} ~ \sum_{k=-\infty}^{\infty}
+    \mathrm{i}^{\,k} ~ J_k(m) ~ \exp{\left( \mathrm{i} \, k \, \omega_m \, t \right)}.
     :label: bessel0
 
 
