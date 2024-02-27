@@ -1859,7 +1859,10 @@ class Model(Freezable):
         """
         targets = [self]
         if check_namespaces:
-            targets += self._get_namespaces()
+            # we check the namespaces first, since the model is the most likely target
+            # and a missing attribute on the model produces the most helpful suggestions
+            # https://gitlab.com/ifosim/finesse/finesse3/-/issues/622
+            targets = self._get_namespaces() + targets
         orig_attrs = deepcopy(attrs)
 
         while len(targets):

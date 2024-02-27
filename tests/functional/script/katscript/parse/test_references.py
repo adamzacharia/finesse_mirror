@@ -171,6 +171,25 @@ def test_default_reference():
             ),
             id="ref-to-nonexistent-same-element-arg--component-with-kwargs",
         ),
+        # see https://gitlab.com/ifosim/finesse/finesse3/-/issues/622
+        pytest.param(
+            dedent_multiline(
+                """
+                m m1 L=1 T=0
+                m m2 L=1 T=0
+                s s1 m1.p2 m2.p1
+                l l1 P=qqq.P
+                """
+            ),
+            (
+                "\nline 4: model has no attribute 'qqq'\n"
+                "\nNo suggestions found for 'qqq'\n"
+                "   3: s s1 m1.p2 m2.p1\n"
+                "-->4: l l1 P=qqq.P\n"
+                "             ^^^^^"
+            ),
+            id="ref-to-non-existent-element-with-spaces",
+        ),
     ),
 )
 def test_invalid_reference(script, error):
