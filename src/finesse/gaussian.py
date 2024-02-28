@@ -1198,48 +1198,57 @@ class BeamParam:
         one particular q value. This function is parameterised with t from 0 to 2pi,
         which can provide all the possible beam parameters that are M% mismatched.
 
-        q1 - reference beam parameter
-        M  - Mismatch factor (1-overlap) [0 -> 1]
-        t  - Selection parameter [0 -> 2pi]
+        Parameters
+        ----------
+        q1 : :class:`.BeamParam` or tuple
+            reference beam parameter, can be a tuple of (qx,qy) beam parameters
+        M : float
+            Mismatch factor (1-overlap) [0 -> 1]
+        t : float
+            Selection parameter [0 -> 2pi]
 
         Examples
         --------
         Plots the contours of mismatch for 0.1% and 1% from some initial q value::
 
-            import numpy as np
-            import matplotlib.pyplot as plt
-            import finesse
-
-            qin = finesse.BeamParam(w0=1e-3, z=20)
-            t = np.linspace(0, 2*np.pi, 100)
-
-            # use vectorised functions to select a cerain property of the beam paramters
-            vx  = np.vectorize(lambda q: q.z)
-            vy  = np.vectorize(lambda q: q.w/1e-3)
-
-            for mm in [1e-3, 2e-2]:
-                mmc = finesse.BeamParam.overlap_contour(qin, mm, t)
-
-                plt.text(vx(mmc[20]), vy(mmc[20]), "%1.1f%%" % ((mm*100)),alpha=0.5, fontsize=8)
-                l, = plt.plot(vx(mmc),     vy(mmc),     ls='--', alpha=0.2, zorder=-10, c='k')
-
-            plt.show()
+        >>>   import numpy as np
+        >>>   import matplotlib.pyplot as plt
+        >>>   import finesse
+        >>>
+        >>>   qin = finesse.BeamParam(w0=1e-3, z=20)
+        >>>   t = np.linspace(0, 2*np.pi, 100)
+        >>>
+        >>>   # use vectorised functions to select a cerain property of the beam paramters
+        >>>   vx  = np.vectorize(lambda q: q.z)
+        >>>   vy  = np.vectorize(lambda q: q.w/1e-3)
+        >>>
+        >>>   for mm in [1e-3, 2e-2]:
+        >>>       mmc = finesse.BeamParam.overlap_contour(qin, mm, t)
+        >>>       plt.text(vx(mmc[20]), vy(mmc[20]), "%1.1f%%" % ((mm*100)),alpha=0.5, fontsize=8)
+        >>>       l, = plt.plot(vx(mmc),     vy(mmc),     ls='--', alpha=0.2, zorder=-10, c='k')
+        >>>
+        >>>   plt.show()
         """
-        M = np.asarray(M)
-        if np.any(M >= 1) or np.any(M < 0):
-            raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
-        from numpy import vectorize
+        if isinstance(q1, tuple):
+            X = BeamParam.overlap_contour(q1[0], M, t)
+            Y = BeamParam.overlap_contour(q1[1], M, t)
+            return X, Y
+        else:
+            M = np.asarray(M)
+            if np.any(M >= 1) or np.any(M < 0):
+                raise RuntimeError("Mismatch values out of bounds, 0 <= M < 1")
+            from numpy import vectorize
 
-        vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
+            vbp = vectorize(lambda x: BeamParam(q1.wavelength, q1.nr, x))
 
-        z1 = np.real(q1)
-        zR1 = np.imag(q1)
-        r = (2 * np.sqrt(M) * zR1) / (1 - M)
-        y0 = ((M + 1) * zR1) / (1 - M)
-        x0 = z1
-        q2 = r * np.cos(t) + x0 + 1j * (r * np.sin(t) + y0)
+            z1 = np.real(q1)
+            zR1 = np.imag(q1)
+            r = (2 * np.sqrt(M) * zR1) / (1 - M)
+            y0 = ((M + 1) * zR1) / (1 - M)
+            x0 = z1
+            q2 = r * np.cos(t) + x0 + 1j * (r * np.sin(t) + y0)
 
-        return vbp(q2)
+            return vbp(q2)
 
     def conjugate(self):
         """Computes and returns the complex conjugate of the beam parameter.
