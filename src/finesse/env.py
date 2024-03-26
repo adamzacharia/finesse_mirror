@@ -3,6 +3,8 @@
 import sys
 import warnings
 import shutil
+import traceback
+import abc
 
 try:
     from IPython.core.ultratb import AutoFormattedTB
@@ -21,7 +23,10 @@ INDENT = " " * 4
 
 
 def traceback_handler_instance():
-    return datastore.init_singleton(_TracebackHandler)
+    if AutoFormattedTB is None:
+        return datastore.init_singleton(_TracebackHandler)
+    else:
+        return datastore.init_singleton(_TracebackHandlerInteractive)
 
 
 def session_instance():
@@ -72,10 +77,19 @@ def show_tracebacks(show_tb=None):
     return previous
 
 
-def tb():
-    """Show the last traceback in full."""
+# see https://gitlab.com/ifosim/finesse/finesse3/-/issues/597 for colors argument
+def tb(colors=True):
+    """Show the last traceback in full.
+
+    Parameters
+    ----------
+    colors : bool, optional
+        Use colored output (using ANSI escape sequences), by default True
+        Can set to false if output is saved to a medium that doesn't support it
+        (for example, html and pdf docs)
+    """
     tb = traceback_handler_instance()
-    tb.show_last()
+    tb.show_last(colors=colors)
 
 
 def has_pygraphviz():
@@ -110,7 +124,7 @@ def warn(*args, stacklevel=1, **kwargs):
     session_instance().warn(*args, stacklevel=stacklevel + 1, **kwargs)
 
 
-class _TracebackHandler:
+class _TracebackHandlerBase(abc.ABC):
     """Handler for user errors during parse and build.
 
     This detects the environment within which the user is running Finesse - either a
@@ -130,25 +144,42 @@ class _TracebackHandler:
         self.tb = None
         self.stb = None
         self.text = None
-        self.a = None
-
-        if AutoFormattedTB is not None:
-            self.a = AutoFormattedTB(
-                mode="Context", color_scheme="Neutral", tb_offset=1
-            )
 
     def store_tb(self):
-        import traceback
-
         self.etype, self.evalue, self.tb = sys.exc_info()
 
-        if AutoFormattedTB is not None:
-            self.stb = self.a.structured_traceback(
-                self.etype, self.evalue, self.tb, tb_offset=1
-            )
-            self.text = self.a.stb2text(self.stb)
-        else:
-            self.text = traceback.format_exc()
+    @abc.abstractmethod
+    def _format_tb(self):
+        pass
+
+    @abc.abstractmethod
+    def get_stb(self):
+        pass
+
+    def show_last(self):
+        self._format_tb()
+        print(self.text)
+
+
+class _TracebackHandlerInteractive(_TracebackHandlerBase):
+    def __init__(self):
+        super().__init__()
+        assert AutoFormattedTB
+        self.formatter = AutoFormattedTB(
+            mode="Context", color_scheme="Neutral", tb_offset=1
+        )
+
+    def store_tb(self):
+        super().store_tb()
+        self._format_tb()
+
+    def _format_tb(self):
+        # make sure an exception has been stored
+        assert self.etype is not None
+        self.stb = self.formatter.structured_traceback(
+            self.etype, self.evalue, self.tb, tb_offset=1
+        )
+        self.text = self.formatter.stb2text(self.stb)
 
     def get_stb(self):
         if self.show_tb:
@@ -156,11 +187,31 @@ class _TracebackHandler:
         else:
             return self.stb[-1:]
 
-    def get_text(self):
-        return self.text
+    def show_last(self, colors=True):
+        """Print the latest traceback.
 
-    def show_last(self):
-        print(self.text)
+        Parameters
+        ----------
+        colors : bool, optional
+            Use coloured output (using ANSI escape sequences), by default True
+            Can set to false if output is saved to a medium that doesn't support it
+            (for example, html and pdf docs)
+        """
+        if (colors and not self.formatter.has_colors) or (
+            not colors and self.formatter.has_colors
+        ):
+            self.formatter.color_toggle()
+        return super().show_last()
+
+
+class _TracebackHandler(_TracebackHandlerBase):
+    def _format_tb(self):
+        self.text = traceback.format_exc()
+
+    def get_stb(self):
+        raise NotImplementedError(
+            "Structured traceback not available for non-interactive environment"
+        )
 
 
 class _FinesseSession:

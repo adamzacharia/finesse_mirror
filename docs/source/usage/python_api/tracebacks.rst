@@ -47,7 +47,7 @@ We can print the full traceback:
 
 .. jupyter-execute::
 
-    finesse.tb()
+    finesse.tb(colors=False)
 
 To switch tracebacks on globally:
 
