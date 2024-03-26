@@ -165,7 +165,7 @@ def get_close_matches(
     case_sensitive: bool = True,
 ) -> Iterable[str] | None:
     """Wrapper around the py-spellchecker module. Filters words from `options` that are
-    similar to `word`, using the 'Levenshtein distance'
+    similar to `word`, using the 'Levenshtein distance'.
 
     Parameters
     ----------
@@ -187,4 +187,8 @@ def get_close_matches(
         language=None, case_sensitive=case_sensitive, distance=edit_distance
     )
     checker.word_frequency.load_words(options)
-    return checker.candidates(word)
+    candidates = checker.candidates(word)
+    if candidates is not None:
+        # spellchecker will return the word itself under some conditions
+        candidates -= {word}
+    return candidates

@@ -26,6 +26,17 @@ def fake_element_keyword_args_cls(fake_element_cls):
 
 
 @pytest.fixture
+def fake_element_keyword_args_suggestions_cls(fake_element_cls):
+    class FakeElementKeywordArgsSuggestions(fake_element_cls):
+        def __init__(self, name, apple=None, banana=None):
+            super().__init__(name)
+            self.apple = apple
+            self.banana = banana
+
+    return FakeElementKeywordArgsSuggestions
+
+
+@pytest.fixture
 def fake_element_mixed_args_cls(fake_element_cls):
     class FakeElementMixedArgs(fake_element_cls):
         def __init__(self, name, a, b, c, d=None):
@@ -92,6 +103,7 @@ def spec(
     fake_element_adapter_factory,
     fake_element_positional_args_cls,
     fake_element_keyword_args_cls,
+    fake_element_keyword_args_suggestions_cls,
     fake_element_mixed_args_cls,
     fake_element_variadic_mixed_args_cls,
     fake_command_adapter_factory,
@@ -110,6 +122,12 @@ def spec(
     spec.register_element(
         fake_element_adapter_factory(
             fake_element_keyword_args_cls, "fake_element_with_kwargs"
+        )
+    )
+    spec.register_element(
+        fake_element_adapter_factory(
+            fake_element_keyword_args_suggestions_cls,
+            "fake_element_with_kwargs_suggestions",
         )
     )
     spec.register_element(
@@ -605,5 +623,32 @@ def test_duplicate_arguments(compiler, script, error):
     keyword) are tested in ../resolver/test_arguments.py as they are caught by the
     resolver, not builder.
     """
+    with pytest.raises(KatScriptError, match=escape_full(error)):
+        compiler.compile(script)
+
+
+@pytest.mark.parametrize(
+    "script,error",
+    (
+        pytest.param(
+            "fake_element_with_kwargs_suggestions name aapple=1",
+            "\nline 1: 'fake_element_with_kwargs_suggestions' got an unexpected keyword argument 'aapple'\n"
+            "\nDid you mean 'apple'?\n"
+            "-->1: fake_element_with_kwargs_suggestions name aapple=1\n"
+            "                                                ^^^^^^\n"
+            "Syntax: fake_element_with_kwargs_suggestions name apple=none banana=none",
+            id="suggestion",
+        ),
+        pytest.param(
+            "fake_element_with_kwargs_suggestions name cantaloupe=1",
+            "\nline 1: 'fake_element_with_kwargs_suggestions' got an unexpected keyword argument 'cantaloupe'\n"
+            "-->1: fake_element_with_kwargs_suggestions name cantaloupe=1\n"
+            "                                                ^^^^^^^^^^\n"
+            "Syntax: fake_element_with_kwargs_suggestions name apple=none banana=none",
+            id="no-suggestion",
+        ),
+    ),
+)
+def test_suggestions(compiler, script, error):
     with pytest.raises(KatScriptError, match=escape_full(error)):
         compiler.compile(script)
