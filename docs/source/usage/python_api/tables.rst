@@ -133,7 +133,6 @@ For handling different alignments in a column the `\multicolumn` command is used
             ]
     )
     print(tab.latex())
-    print(tab)
 
 You can also save the data of the table as a csv file using the syntax of the `csv` package. The file will not contain any formatting or color information. The function returns the used csv writer, so you can write further data to the file.
 
@@ -233,7 +232,6 @@ You can also color the numbers and their background by applying a function to th
         colfunc = cmap1,
         bgcolfunc = cmap2
     )
-    print(tab)
     tab.print()
 
 As the colormaps expect values between 0 and 1, you can provide a normalization function.
