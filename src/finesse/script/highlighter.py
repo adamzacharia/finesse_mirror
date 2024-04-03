@@ -1,11 +1,13 @@
-"""KatScript lexer for syntax highlighting with Pygments."""
+"""KatScript lexer for syntax highlighting with Pygments.
 
+Note that this plugin is used in the documentation as well, it provides the syntax
+highlighting for the code-block:katscript directive
+"""
 
-import re
-
+from pygments.lexer import Lexer, RegexLexer, using, bygroups
 import pygments
 import pygments.token as token
-from pygments.lexer import Lexer, RegexLexer, bygroups, using
+import re
 
 
 class KatScriptPygmentsLexer(Lexer):
@@ -39,8 +41,8 @@ class KatScriptPygmentsLexer(Lexer):
     }
 
     def get_tokens_unprocessed(self, text):
-        import finesse.script.containers as containers
         from finesse.script.parser import KatParser
+        import finesse.script.containers as containers
 
         parser = KatParser()
         script = parser.parse(text)

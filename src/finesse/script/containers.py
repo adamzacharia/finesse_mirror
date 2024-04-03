@@ -384,17 +384,12 @@ class KatFile(Addressable):
 
 
 @dataclass(eq=True)
-class KatMetaToken(TokenContainer):
-    """A token that may not map to a real token.
-
-    Meta tokens are employed by :class:`.KatTokenizer` when converting whitespace and
-    newline tokens (provided by :class:`.KatRawTokenizer`) used as delimiters into
-    DELIMITER. The use of a single meta token for DELIMITER in this case simplifies the
-    parser rules.
-
-    By definition, the value of a meta token does not matter so the class doesn't
-    support having one. Similarly, to help prevent bugs, an exception is raised if the
-    token is attempted to be displayed.
+class TokenMixin(TokenContainer):
+    """
+    A class that provides functionality shared by :class:`.KatMetaToken` and
+    :class:`.KatToken` Injected this way to prevent :class:`.KatToken` inheriting from
+    :class:`.KatMetaToken`, which would be confusing since they are both tokens, but one
+    represent real tokens while the other does not.
     """
 
     lineno: int
@@ -415,7 +410,22 @@ class KatMetaToken(TokenContainer):
 
 
 @dataclass(eq=True)
-class KatToken(KatMetaToken):
+class KatMetaToken(TokenMixin):
+    """A token that may not map to a real token.
+
+    Meta tokens are employed by :class:`.KatTokenizer` when converting whitespace and
+    newline tokens (provided by :class:`.KatRawTokenizer`) used as delimiters into
+    DELIMITER. The use of a single meta token for DELIMITER in this case simplifies the
+    parser rules.
+
+    By definition, the value of a meta token does not matter so the class doesn't
+    support having one. Similarly, to help prevent bugs, an exception is raised if the
+    token is attempted to be displayed.
+    """
+
+
+@dataclass(eq=True)
+class KatToken(TokenMixin):
     """A real token with the corresponding text's location, type and value."""
 
     raw_value: Any
