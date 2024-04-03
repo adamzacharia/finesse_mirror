@@ -9,6 +9,7 @@ David Beazley's SLY (https://github.com/dabeaz/sly/).
 
 Sean Leavey <sean.leavey@ligo.org>
 """
+
 import re
 from io import StringIO
 from ..env import INDENT
