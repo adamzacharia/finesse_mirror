@@ -436,6 +436,7 @@ def get_ext_modules() -> Sequence[Extension]:
         gdb_debug=CYTHON_DEBUG,
         compile_time_env=compile_time_env,
         build_dir="builddir",
+        force=True if os.environ.get("CYTHON_FORCE", "0") == "1" else False,
     )
 
 
