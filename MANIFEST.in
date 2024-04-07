@@ -3,3 +3,4 @@ prune examples
 prune docs
 prune code_review
 include pyproject.toml
+include src/finesse/plotting/style/*.mplstyle
