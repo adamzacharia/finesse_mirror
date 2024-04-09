@@ -6,6 +6,7 @@ from collections import defaultdict, ChainMap
 import weakref
 from copy import deepcopy
 import logging
+import warnings
 
 from .parameter cimport (
     Parameter,
@@ -112,15 +113,21 @@ class ModelElement:
         new.__model = weakref.ref(memo[id(self.__model())])
         return new
 
-    def info(self):
+    def info(self, eval_refs=False):
         """Element information.
+
+        Parameters
+        ----------
+        eval_refs : bool
+            Whether to evaluate symbolic references to their numerical values.
+            Defaults to False.
 
         Returns
         -------
         str
             The formatted info.
         """
-        params = str(self.parameter_table())
+        params = self.parameter_table(eval_refs=eval_refs, return_str=True)
         info_params = self.info_parameter_table()
 
         msg = f"{self.__class__.__name__} {self.name}\n"
@@ -136,13 +143,24 @@ class ModelElement:
 
         return msg
 
-    def parameter_table(self):
+    def parameter_table(self, eval_refs=False, return_str=False):
         """Model parameter table.
+
+        Parameters
+        ----------
+        eval_refs : bool
+            Whether to evaluate symbolic references to their numerical values. Does not
+            have effect when `return_str` is False. Defaults to False.
+        return_str : bool
+            Return str representation instead of :class:`finesse.utilities.Table`.
+            Necessary when setting `eval_refs` to True. Defaults to False.
 
         Returns
         -------
-        finesse.utilities.Table
+        :class:`finesse.utilities.Table`
             The formatted parameter info table.
+        str
+            String representation of the table, if 'return_str' is True
         None
             If there are no parameters.
         """
@@ -150,16 +168,34 @@ class ModelElement:
         if not self.parameters:
             return
 
+        if eval_refs and not return_str:
+            warnings.warn(
+                "'eval_refs' will not have any effect when 'return_str' False"
+                )
         table = [["Description", "Value"]]
 
-        # Loop in reverse so we can keep the natural order of each element's parameters in its
-        # corresponding model parameter class decorators.
-        table += [
-            [field.description, field]
-            for field in reversed(self.parameters)
-        ]
+        try:
+            field_rows = []
+            old_eval_strings = []
+            # Loop in reverse so we can keep the natural order of each element's
+            # parameters in its corresponding model parameter class decorators.
+            for field in reversed(self.parameters):
+                old_eval_strings.append(field.eval_string)
+                field.eval_string = eval_refs
+                field_rows.append([field.description, field])
+            tab = Table(table + field_rows, headerrow = True, headercolumn = False)
+            # If we want `eval_refs` to have any effect, we need to convert the table
+            # before returning, since we are resetting the `eval_string` attribute in
+            # this function
+            if return_str:
+                return str(tab)
+            else:
+                return tab
+        # we don't want to permanently change the Parameter string representation
+        finally:
+            for eval_string, field in zip(old_eval_strings, reversed(self.parameters)):
+                field.eval_string = eval_string
 
-        return Table(table, headerrow = True, headercolumn = False)
 
     def info_parameter_table(self):
         """Info parameter table.
