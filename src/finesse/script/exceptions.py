@@ -4,9 +4,8 @@ These are special exceptions that add extra context-specific information when er
 occur during parsing or unparsing.
 """
 
-from collections import defaultdict
 from itertools import chain
-
+from collections import defaultdict
 from ..exceptions import FinesseException
 from ..utilities import add_linenos, ngettext, option_list
 from .containers import KatBounds, KatCoordinate
@@ -18,6 +17,18 @@ class KatParsingError(FinesseException):
 
     This handles errors raised by the tokenizer, parser and builder. These are,
     confusingly, collectively referred to as the "parser".
+    """
+
+
+class KatParsingWarning(UserWarning):
+    """A warning during the parsing, indicating that exceptions might occur later."""
+
+
+class KatParsingInputSizeWarning(UserWarning):
+    """Warns the users of an unreasonable input size, either the in the total size of
+    the katscript or the length of an individual line.
+
+    Both of these might lead to recursion errors or low performance.
     """
 
 
