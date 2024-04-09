@@ -6,6 +6,8 @@ from hypothesis import HealthCheck, given, settings
 
 from finesse.model import Model
 from finesse.script import parse, parse_file
+from finesse.script.parser import KatParser
+from finesse.script.exceptions import KatParsingInputSizeWarning
 from testutils.diff import assert_models_equivalent
 from testutils.fuzzing import DEADLINE, kat_script_line
 from testutils.text import dedent_multiline
@@ -86,3 +88,39 @@ def test_pythonic_names(model):
     out_kat = m_kat.run("xaxis(laser1.P, lin, 0, 1, 10)")
     out_pythonic = m_pythonic.run("Xaxis(laser1.P, lin, 0, 1, 10)")
     np.testing.assert_equal(out_kat.data, out_pythonic.data)
+
+
+@pytest.mark.parametrize(
+    "n_lines, warns",
+    (
+        (1, False),
+        (10, True),
+    ),
+)
+def test_unreasonable_input_size(n_lines, warns, monkeypatch):
+    monkeypatch.setattr(KatParser, "_script_size_limit", 0.1)
+    script = "\n".join(f"m m{i} R=0.99 T=0.01" for i in range(n_lines))
+    m = Model()
+    if warns:
+        with pytest.warns(KatParsingInputSizeWarning):
+            m.parse(script)
+    else:
+        m.parse(script)
+
+
+@pytest.mark.parametrize(
+    "n_words, warns",
+    (
+        (1, False),
+        (20, True),
+    ),
+)
+def test_unreasonable_line_length(n_words, warns, monkeypatch):
+    monkeypatch.setattr(KatParser, "_script_line_limit", 10)
+    m = Model()
+    m.parse("m m1 R=0.9 T=0.1")
+    if warns:
+        with pytest.warns(KatParsingInputSizeWarning):
+            m.parse(f"sweep(m1.phi, {[i for i in range(n_words)]}, True)")
+    else:
+        m.parse(f"sweep(m1.phi, {[i for i in range(n_words)]}, True)")

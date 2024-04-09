@@ -16,6 +16,8 @@ Sean Leavey <sean.leavey@ligo.org>
 # NOTE: do not run black on this file! (excluded in pyproject.toml black settings)
 
 import logging
+import os
+import warnings
 from io import StringIO
 from .containers import (
     KatScript,
@@ -29,7 +31,12 @@ from .containers import (
 )
 from .tokenizer import KatTokenizer
 from .memoize import memoize, memoize_left_rec
-from .exceptions import KatSyntaxError, KatMissingAfterDirective
+from .exceptions import (
+    KatSyntaxError,
+    KatMissingAfterDirective,
+    KatParsingInputSizeWarning,
+    KatParsingError
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +49,8 @@ class KatParser:
     :class:`.KatScriptItem` objects containing the associated :class:`tokens
     <.KatToken>`.
     """
+    _script_size_limit = 15  # kb
+    _script_line_limit = 500  # words
 
     def __init__(self):
         self.tokens = None
@@ -89,12 +98,26 @@ class KatParser:
         self.memos = {}
         self._log_stack = []
 
+        self._check_inputsize(fobj)
+
         # Perform parse.
         self._tokenizer = KatTokenizer()
         self._token_stream = self._tokenizer.tokenize_file(fobj)
 
-        if (script := self.expect_production("start")) is not None:
-            return script
+        recursion_error = False
+        try:
+            if (script := self.expect_production("start")) is not None:
+                return script
+        except RecursionError:
+            recursion_error = True
+
+        if recursion_error:
+            msg = (
+                "Recursion limit reached during parsing. Probably caused by an "
+                "unreasonable line length. \nTry increasing recursion limit with "
+                "`sys.setrecursionlimit` or use the python interface."
+            )
+            raise KatParsingError(msg)
 
         # There was an error.
         self._diagnose_error()
@@ -106,6 +129,25 @@ class KatParser:
             error_token = self.tokens[-1]
 
         raise KatSyntaxError("syntax error", self.script, error_token)
+
+    def _check_inputsize(self, fobj):
+        "Check for unreasonable input sizes that might break the parser"
+        for i, line in enumerate(fobj.readlines()):
+            if (line_size := len(line.split())) > self._script_line_limit:
+                msg = (
+                    f"Unreasonable line length: {line_size} words in line {i}.\n"
+                    "Low performance or recursion error possible.\n"
+                    f"Content: '{line[:100]}...'"
+                )
+                warnings.warn(msg, KatParsingInputSizeWarning, stacklevel=1)
+
+        if (script_size := (fobj.seek(0, os.SEEK_END) / 1000)) > self._script_size_limit:
+            msg = (
+                f"Unreasonable script size: {int(script_size)} kb. "
+                f"Low performance or recursion error possible."
+            )
+            warnings.warn(msg, KatParsingInputSizeWarning, stacklevel=1)
+        fobj.seek(0)
 
     def mark(self):
         return self.pos
