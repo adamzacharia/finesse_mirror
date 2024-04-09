@@ -186,6 +186,7 @@ cdef class Parameter:
         self.__external_setters = {}
         self.__is_tunable = False
         self.__update_state()
+        self.__eval_string = False
         self.is_geometric = False
 
         self.__resolving = False
@@ -207,6 +208,7 @@ cdef class Parameter:
     cdef __cdeepcopy__(self, Parameter new, dict memo) noexcept:
         new.__units = self.__units
         new.__name = self.__name
+        new.__eval_string = self.__eval_string
         new.__datatype = self.__datatype
         new.__datatype_cast = self.__datatype_cast
         new.__full_name = self.__full_name
@@ -224,7 +226,17 @@ cdef class Parameter:
 
         # TODO: (jwp) temporary solution, see above.
         new.is_geometric = self.is_geometric
+
         new.is_nr = self.is_nr
+
+    @property
+    def eval_string(self):
+        "Whether to cal 'eval' on the parameter value in the string representation"
+        return self.__eval_string
+
+    @eval_string.setter
+    def eval_string(self, val):
+        self.__eval_string = bool(val)
 
     def __deepcopy__(self, memo):
         new = Parameter.__new__(Parameter)
@@ -591,7 +603,11 @@ cdef class Parameter:
         units = self.units
         if units:
             units = " " + units
-        return f"{self.value}{units}"
+        if isinstance(self.value, (Parameter, ParameterRef)) and self.eval_string:
+            value = self.value.eval()
+        else:
+            value = self.value
+        return f"{value}{units}"
 
     def __repr__(self):
         if self.__owner() is None:
