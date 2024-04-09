@@ -5,6 +5,7 @@ correct order.
 
 Sean Leavey <sean.leavey@ligo.org>
 """
+
 from __future__ import annotations
 
 import logging
@@ -12,6 +13,7 @@ from collections import defaultdict, ChainMap
 from collections.abc import Iterable
 from io import StringIO
 import re
+from typing import Optional
 from functools import singledispatchmethod
 from networkx import (
     selfloop_edges,
@@ -52,6 +54,7 @@ from .containers import (
 from .parser import KatParser
 from .exceptions import KatScriptError, KatSyntaxError, KatMissingAfterDirective
 from .util import duplicates, merge_attributes
+from finesse.script.adapter import ArgumentType
 
 LOGGER = logging.getLogger(__name__)
 
@@ -88,7 +91,10 @@ def _user_arg_productions_by_name(name, statement_node, adapter, graph):
 
 
 def _get_unknown_token_message(
-    token_type: str, token_name: str, options: Iterable[str]
+    token_type: str,
+    token_name: str,
+    options: Iterable[str],
+    prefix: Optional[str] = None,
 ) -> str:
     """Utility function to build an error message for an unknown token, possibly
     including suggestions for corrections.
@@ -101,13 +107,18 @@ def _get_unknown_token_message(
         name of the unrecognized token
     options : Iterable[str]
         Iterable of options that are relevant in the current context
+    prefix: Optional[str]
+        String to be prefixed to the 'did you mean message'.
 
     Returns
     -------
     str
         Formatted error message, possibly including suggestions
     """
-    msg = f"unknown {token_type} '{token_name}'"
+    if prefix is None:
+        msg = f"unknown {token_type} '{token_name}'"
+    else:
+        msg = str(prefix)
     if suggestions := get_close_matches(token_name, options):
         suggestions_text = option_list(suggestions, quotechar="'", sort=True)
         msg += f"\n\nDid you mean {suggestions_text}?"
@@ -718,6 +729,7 @@ class KatCompiler:
 
     @_do_build.register(KatNodeType.ELEMENT)
     def _(self, node, data, model):
+        # needs change here?
         args, kwargs = self._built_directive_params(node, model)
         adapter = self._element_adapter(data["token"].value)
 
@@ -1063,6 +1075,21 @@ class KatDirectiveBuildError(KatDirectiveError):
             # Mark the matching kwarg key in the error.
             item = _production(kwarg_node, graph)
             error_items = [[item.key]]
+            # do not produce suggestions for single-character keyword arguments
+            # since the suggestions will always contain all other single-character
+            # options (which is not very helpful)
+            if len(item.key.raw_value) > 1:
+                possible_kwargs = [
+                    k
+                    for k, v in adapter.setter.arguments().items()
+                    if v.kind in [ArgumentType.ANY, ArgumentType.KEYWORD_ONLY]
+                ]
+                msg = _get_unknown_token_message(
+                    token_type="",
+                    token_name=item.key.raw_value,
+                    options=possible_kwargs,
+                    prefix=msg,
+                )
         elif matches := re.search(
             r"missing (\d+) required positional arguments?:", msg
         ):
