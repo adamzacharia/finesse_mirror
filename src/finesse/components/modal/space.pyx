@@ -92,9 +92,9 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         if sim.signal:
             # If we have a signal simulation then we need to cache some indicies
             # for grabbing data when filling
-            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)["rhs_index"]
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)["rhs_index"]
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)["nhoms"]
             self.strain_signal_enabled = owner.h.i.full_name in sim.signal.nodes
             self.phase_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
             self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
@@ -110,7 +110,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
         cy_expr_free(self.sym_abcd_B)
 
-    cpdef compile_abcd_cy_exprs(self) noexcept:
+    cpdef compile_abcd_cy_exprs(self) :
         cdef:
             object space = self.owner
             cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
@@ -125,7 +125,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
-    cpdef update_parameter_values(self) noexcept:
+    cpdef update_parameter_values(self) :
         ConnectorWorkspace.update_parameter_values(self)
 
         if self.sym_abcd_B != NULL:
@@ -136,7 +136,7 @@ space_carrier_fill = FillFuncWrapper.make_from_ptr(c_space_carrier_fill)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_space_carrier_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_space_carrier_fill(ConnectorWorkspace cws) :
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `space` component.
@@ -247,7 +247,7 @@ space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_space_signal_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_space_signal_fill(ConnectorWorkspace cws) :
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
@@ -511,7 +511,7 @@ cdef _space_mismatch_bug_report(
     complex_t q2,
     complex_t q2e, # expected q
     direction, # "x" or "y"
-) noexcept:
+) :
     node1_name = list(ws.sim.carrier.nodes.keys())[node1_id]
     node2_name = list(ws.sim.carrier.nodes.keys())[node2_id]
 

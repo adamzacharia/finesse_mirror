@@ -70,4 +70,4 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         bint add_gouy_phase
 
 
-cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) noexcept
+cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws)

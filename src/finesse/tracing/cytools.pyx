@@ -140,7 +140,7 @@ cpdef object compute_symbolic_acc_gouy(
     object q_in,
     unicode direction,
     bint deg=True,
-) noexcept:
+) :
     cdef:
         # Total accumulated Gouy phase
         object agouy = 0.0
@@ -195,7 +195,7 @@ cpdef tuple propagate_beam_numeric(
     TraceTree t,
     q_in,
     unicode direction,
-) noexcept:
+) :
     cdef:
         bint is_x_plane = direction == "x"
         object q = q_in
@@ -335,7 +335,7 @@ def propagate_beam_symbolic(
 
 ### Debugging tools ###
 
-cpdef generate_rt_abcd_str(TraceTree tree) noexcept:
+cpdef generate_rt_abcd_str(TraceTree tree) :
     cdef TraceTree t = tree
     src_node = t.node
 

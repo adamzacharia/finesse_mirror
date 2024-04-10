@@ -34,11 +34,11 @@ cdef class Parameter:
         # TODO: (jwp) moved from GeometricParameter as temporary solution, see parameter.pyx
         readonly bint is_nr
 
-    cdef __cdeepcopy__(self, Parameter new, dict memo) noexcept
-    cdef __update_state(self) noexcept
+    cdef __cdeepcopy__(self, Parameter new, dict memo)
+    cdef __update_state(self)
     cdef bint _is_changing(self) noexcept
-    cdef _get_value(self) noexcept
-    cdef _set_value(self, value) noexcept
+    cdef _get_value(self)
+    cdef _set_value(self, value)
     cdef int set_double_value(self, double value) except -1
 
 

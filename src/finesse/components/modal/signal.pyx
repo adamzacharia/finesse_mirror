@@ -29,7 +29,7 @@ cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
 
 
 siggen_fill_rhs = FillFuncWrapper.make_from_ptr(c_siggen_fill_rhs)
-cdef object c_siggen_fill_rhs(ConnectorWorkspace cws) noexcept:
+cdef object c_siggen_fill_rhs(ConnectorWorkspace cws) :
     cdef:
         SignalGeneratorWorkspace ws = <SignalGeneratorWorkspace>cws
         complex_t A

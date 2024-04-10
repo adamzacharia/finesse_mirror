@@ -92,7 +92,7 @@ cdef void fill_hom_vector(complex_t E, LaserWorkspace ws) noexcept:
 
 
 laser_carrier_fill_rhs = FillFuncWrapper.make_from_ptr(c_laser_carrier_fill_rhs)
-cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) noexcept:
+cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
     r"""
     Fills the right hand side (RHS) vector corresponding to the light source `laser`.
 
@@ -140,7 +140,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) noexcept:
 
 
 laser_fill_qnoise = FillFuncWrapper.make_from_ptr(c_laser_fill_qnoise)
-cdef object c_laser_fill_qnoise(ConnectorWorkspace cws) noexcept:
+cdef object c_laser_fill_qnoise(ConnectorWorkspace cws) :
     r"""
     Fills the quantum noise input matrix corresponding to the light source `laser`.
     """
@@ -159,7 +159,7 @@ cdef object c_laser_fill_qnoise(ConnectorWorkspace cws) noexcept:
 
 
 laser_fill_signal = FillFuncWrapper.make_from_ptr(c_laser_fill_signal)
-cdef object c_laser_fill_signal(ConnectorWorkspace cws) noexcept:
+cdef object c_laser_fill_signal(ConnectorWorkspace cws) :
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
         laser_connections conns = <laser_connections>ws.lc.ptrs

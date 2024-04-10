@@ -294,7 +294,7 @@ cdef class HGModeWorkspace:
 
         self.set_values(qx, qy, nr, lambda0)
 
-    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None) noexcept:
+    cpdef set_values(self, qx=None, qy=None, nr=None, lambda0=None) :
 
         if qx is not None:
             self.qx = complex(qx)
@@ -312,7 +312,7 @@ cdef class HGModeWorkspace:
 
         unm_ws_recache(&self.uws, self.qx, self.qy, self.nr, self.lambda0, &self.n, &self.m)
 
-    cpdef u_n(self, x, complex_t[::1] out=None) noexcept:
+    cpdef u_n(self, x, complex_t[::1] out=None) :
         from finesse.utilities.misc import is_iterable
 
         if not is_iterable(x):
@@ -338,7 +338,7 @@ cdef class HGModeWorkspace:
 
         return out.base
 
-    cpdef u_m(self, y, complex_t[::1] out=None) noexcept:
+    cpdef u_m(self, y, complex_t[::1] out=None) :
         from finesse.utilities.misc import is_iterable
 
         if not is_iterable(y):
@@ -360,7 +360,7 @@ cdef class HGModeWorkspace:
 
         return out.base
 
-    cpdef u_nm(self, x, y, out=None) noexcept:
+    cpdef u_nm(self, x, y, out=None) :
         U_n = self.u_n(x)
         if self.n != self.m or self.is_astigmatic:
             U_m = self.u_m(y)
@@ -503,7 +503,7 @@ cdef class HGModes:
         unm_ws_recache_from_bp(&self.unm_ws, qx, qy)
         unm_factor_store_recache(&self.unm_factor_ws, &self.unm_ws, self.reverse_gouy, self.flip_odd_x_modes)
 
-    cpdef compute_1d_modes(self, double[::1] x, double[::1] y) noexcept:
+    cpdef compute_1d_modes(self, double[::1] x, double[::1] y) :
         """Calculates the Un and Um modes arrays for the modes that
         were specificied when creating this HGModes object.
 
@@ -523,7 +523,7 @@ cdef class HGModes:
         Un, Um = self.c_compute_1d_modes(x, y)
         return np.asarray(Un), np.asarray(Um)
 
-    cdef c_compute_1d_modes_T(self, double[::1] x, double[::1] y) noexcept:
+    cdef c_compute_1d_modes_T(self, double[::1] x, double[::1] y) :
         cdef Py_ssize_t i, j, Nx, Ny
         cdef complex_t[:, ::1] Un = np.zeros((len(x), len(self.unique_n)), dtype=np.complex128)
         cdef complex_t[:, ::1] Um = np.zeros((len(y), len(self.unique_m)), dtype=np.complex128)
@@ -543,7 +543,7 @@ cdef class HGModes:
 
         return Un, Um
 
-    cdef c_compute_1d_modes(self, double[::1] x, double[::1] y) noexcept:
+    cdef c_compute_1d_modes(self, double[::1] x, double[::1] y) :
         cdef Py_ssize_t i, j, Nx, Ny
         cdef complex_t[:, ::1] Un = np.zeros((len(self.unique_n), len(x)), dtype=np.complex128)
         cdef complex_t[:, ::1] Um = np.zeros((len(self.unique_m), len(y)), dtype=np.complex128)
@@ -563,7 +563,7 @@ cdef class HGModes:
 
         return Un, Um
 
-    cpdef compute_2d_modes(self, double[::1] x, double[::1] y) noexcept:
+    cpdef compute_2d_modes(self, double[::1] x, double[::1] y) :
         """Calculates the Unm modes that were specificied when creating this
         HGModes object.
 
@@ -581,7 +581,7 @@ cdef class HGModes:
         Unm = self.c_compute_2d_modes(x, y)
         return np.asarray(Unm)
 
-    cpdef compute_points(self, double[::1] x, double[::1] y) noexcept:
+    cpdef compute_points(self, double[::1] x, double[::1] y) :
         """Calculates the Unm modes over a set of (x,y) points.
 
         Parameters
@@ -615,7 +615,7 @@ cdef class HGModes:
 
         return Unm
 
-    cdef c_compute_2d_modes(self, double[::1] x, double[::1] y) noexcept:
+    cdef c_compute_2d_modes(self, double[::1] x, double[::1] y) :
         cdef:
             complex_t[:, ::1] Un
             complex_t[:, ::1] Um

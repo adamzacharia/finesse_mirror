@@ -8,7 +8,7 @@ cpdef compute_map_scattering_coeffs_riemann_optimised(
             complex_t[:,:,::1] Umm_,
             complex_t[:,:,::1] tmp,
             complex_t[:,:,:,::1] result,
-        ) noexcept
+        )
 
 cdef void c_riemann_optimised(
             int Nx,

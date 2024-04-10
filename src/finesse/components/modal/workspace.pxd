@@ -67,12 +67,12 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         KnmInfo *oconn_info
         list __knm_matrices # store references to KnmMatrices used
 
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace self) noexcept
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
     cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self, set changing_couplings) noexcept
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) noexcept
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self) noexcept
     cdef void compute_knm_losses(KnmConnectorWorkspace self) noexcept nogil
-    cdef update_map_data(KnmConnectorWorkspace self) noexcept
+    cdef update_map_data(KnmConnectorWorkspace self)
 
     cpdef set_knm_info(
         self,
@@ -89,4 +89,4 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Map apply_map = ?,
         double map_phase_factor = ?,
         bint map_fliplr = ?
-    ) noexcept
+    )

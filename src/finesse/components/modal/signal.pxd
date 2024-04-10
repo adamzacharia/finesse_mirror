@@ -12,4 +12,4 @@ cdef class SignalGeneratorWorkspace(ConnectorWorkspace):
         Py_ssize_t rhs_idx
         double scaling
 
-cdef object c_siggen_fill_rhs(ConnectorWorkspace cws) noexcept
+cdef object c_siggen_fill_rhs(ConnectorWorkspace cws)

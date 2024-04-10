@@ -131,7 +131,7 @@ cdef inline complex_t eval_tf(complex_t s, const double* num, int N, complex_t d
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out) noexcept:
+cpdef eval_tf_vec(const complex_t[::1] s, const double[::1] num, const double[::1] den, complex_t[::1] out) :
     cdef:
         int i
         int N = len(s)
@@ -150,7 +150,7 @@ mimo_fill = FillFuncWrapper.make_from_ptr(c_mimo_fill)
 @cython.wraparound(False)
 @cython.boundscheck(False)
 @cython.initializedcheck(False)
-cdef c_mimo_fill(ConnectorWorkspace cws) noexcept:
+cdef c_mimo_fill(ConnectorWorkspace cws) :
     cdef MIMOTFWorkspace ws = <MIMOTFWorkspace>cws
     cdef complex_t s = 0
     cdef tuple key

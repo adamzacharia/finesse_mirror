@@ -23,7 +23,7 @@ cdef class OutputInformation:
 cdef class OutputFuncWrapper:
     cdef fptr_c_output func
     @staticmethod
-    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f) noexcept
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f)
 
 
 cdef class DetectorWorkspace(ElementWorkspace):
@@ -41,7 +41,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         Py_ssize_t block_size # Size of output (typically unity)
         bint ignore_sim_mask # Whether to ignore masking and continue call to get_output
 
-    cpdef get_output(self) noexcept
+    cpdef get_output(self)
 
 
 cdef class MaskedDetectorWorkspace(DetectorWorkspace):

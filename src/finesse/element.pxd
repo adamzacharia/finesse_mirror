@@ -16,8 +16,8 @@ cdef class BaseCValues:
         double **ptr
         tuple params
 
-    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start) noexcept
-    cdef get_param_ptr(self, unicode name, double**ptr) noexcept
+    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start)
+    cdef get_param_ptr(self, unicode name, double**ptr)
 
 
 cdef class ElementWorkspace:
@@ -35,4 +35,4 @@ cdef class ElementWorkspace:
         bint first
 
     cpdef int compile_cy_exprs(self) except -1
-    cpdef update_parameter_values(self) noexcept
+    cpdef update_parameter_values(self)

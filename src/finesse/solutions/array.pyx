@@ -152,7 +152,7 @@ cdef class ArraySolution(BaseSolution):
             for p in params:
                 self.axis_info[p.full_name] = {
                     "name" : p.full_name,
-                    "component" : p.owner.name if hasattr(p.owner, 'name') else "",
+                    "component" : p.owner.name if hasattr(p.owner, "name") else "",
                     "unit" : p.units
                 }
 
@@ -161,7 +161,7 @@ cdef class ArraySolution(BaseSolution):
         else:
             self._axes = 1
 
-    cpdef enable_update(self, detector_workspaces) noexcept:
+    cpdef enable_update(self, detector_workspaces) :
         """This method will setup this solution to allow for fast C access for
         updating the solution in simulations. It must be called before any update
         calls are made. This will allocate memory for the workspaces to write
@@ -218,12 +218,12 @@ cdef class ArraySolution(BaseSolution):
 
     def __getattr__(self, key):
         try:
-            if key[0] == 'x':
+            if key[0] == "x":
                 idx = int(key[1:])
                 if 1 < idx > len(self.x):
                     raise IndexError(f"Can only select x1 to x{len(self.x)}")
                 return self.x[idx-1]
-            if key[0] == 'p':
+            if key[0] == "p":
                 idx = int(key[1:])
                 if 1 < idx > len(self.params):
                     raise IndexError(f"Can only select p1 to p{len(self.params)}")
@@ -465,38 +465,38 @@ cdef class ArraySolution(BaseSolution):
 
                 if "abs" in axis["axes"]:
                     data.append(np.real(d))
-                    column_names.append(str(name)+' abs')
+                    column_names.append(str(name)+" abs")
                 if "deg" in axis["axes"] and any_complex:
                     data.append(np.angle(d, deg=True))
-                    column_names.append(str(name)+' deg')
+                    column_names.append(str(name)+" deg")
                 if "db" in axis["axes"]:
                     data.append(20 * np.log10(np.abs(d)))
-                    column_names.append(str(name)+' db')
+                    column_names.append(str(name)+" db")
                 if "re" in axis["axes"]:
                     data.append(np.real(d))
-                    column_names.append(str(name)+' re')
+                    column_names.append(str(name)+" re")
                 if "im" in axis["axes"]:
                     data.append(np.imag(d))
-                    column_names.append(str(name)+' im')
+                    column_names.append(str(name)+" im")
             else:
                 if "abs" in axis["axes"]:
                     data.append(np.abs(d))
-                    column_names.append(str(name)+' abs')
+                    column_names.append(str(name)+" abs")
                 if "deg" in axis["axes"]:
                     data.append(np.angle(d, deg=True))
-                    column_names.append(str(name)+' deg')
+                    column_names.append(str(name)+" deg")
                 if "db" in axis["axes"]:
                     data.append(20 * np.log10(np.abs(d)))
-                    column_names.append(str(name)+' db')
+                    column_names.append(str(name)+" db")
                 if "re" in axis["axes"]:
                     data.append(np.real(d))
-                    column_names.append(str(name)+' re')
+                    column_names.append(str(name)+" re")
                 if "im" in axis["axes"]:
                     data.append(np.imag(d))
-                    column_names.append(str(name)+' im')
+                    column_names.append(str(name)+" im")
 
 
-        plot_type = '2D plot'
+        plot_type = "2D plot"
         for name, el in model.elements.items():
             if isinstance(el, finesse.detectors.CCDScanLine) or isinstance(
                 el, finesse.detectors.FieldScanLine
@@ -512,7 +512,7 @@ cdef class ArraySolution(BaseSolution):
                 for idx, ax in enumerate(outfile):
                     outfile[idx] = np.array(ax)
                 add_yaxis(el, data, np.ravel(d))
-                plot_type = '3D plot'
+                plot_type = "3D plot"
                 break
 
             if isinstance(el, finesse.detectors.CCDCamera) or isinstance(
@@ -532,7 +532,7 @@ cdef class ArraySolution(BaseSolution):
                 for idx, point in enumerate(data):
                     data[idx] = point * np.ones(np.ravel(d).shape)
                 add_yaxis(el, np.ravel(d))
-                plot_type = '3D plot'
+                plot_type = "3D plot"
                 break
             if isinstance(el, finesse.detectors.Detector):
                 d = np.array(self[name]).flatten()
@@ -591,12 +591,12 @@ cdef class ArraySolution(BaseSolution):
                 )
             legacy_data, column_names, plot_type = self.get_legacy_data(model)
 
-        hdr = 'Finesse3 '+'({})\n'.format(finesse.__version__)
-        hdr += str(plot_type) + '\n'
-        hdr += ', '.join([_n for _n in column_names]) + '\n'
-        hdr += '\n'
+        hdr = "Finesse3 "+"({})\n".format(finesse.__version__)
+        hdr += str(plot_type) + "\n"
+        hdr += ", ".join([_n for _n in column_names]) + "\n"
+        hdr += "\n"
 
-        np.savetxt(filename, legacy_data, header=hdr,comments=r'%')
+        np.savetxt(filename, legacy_data, header=hdr,comments=r"%")
 
 
 #---------------------------------------------------------------------------------------
@@ -637,30 +637,30 @@ def deserialize(
 
 
 def from_array_solution_hdf(data, parent):
-    _axes = data.attrs['_axes']
-    x = tuple(data.attrs[f'x{i}'] for i in range(_axes))
+    _axes = data.attrs["_axes"]
+    x = tuple(data.attrs[f"x{i}"] for i in range(_axes))
     args = ( # __init__ args for ArraySolution
-        data.attrs['__solution__.name'],
+        data.attrs["__solution__.name"],
         parent,
-        tuple(data.attrs['shape'].tolist()),
+        tuple(data.attrs["shape"].tolist()),
         x,
-        tuple(json.loads(data.attrs['params']))
+        tuple(json.loads(data.attrs["params"]))
     )
-    trace_info = json.loads(data.attrs['trace_info'])
+    trace_info = json.loads(data.attrs["trace_info"])
     for det in trace_info:
-        trace_info[det]['detector_type'] = type_from_json(trace_info[det]['detector_type'])
-        trace_info[det]['dtype'] = type_from_json(trace_info[det]['dtype'])
-    dtype = np_dtype_from_json(data.attrs['dtype'])
+        trace_info[det]["detector_type"] = type_from_json(trace_info[det]["detector_type"])
+        trace_info[det]["dtype"] = type_from_json(trace_info[det]["dtype"])
+    dtype = np_dtype_from_json(data.attrs["dtype"])
     return deserialize(
         args,
         dtype,
-        data.attrs['masked'],
-        np.asarray(data['data'], dtype=dtype),
-        json.loads(data.attrs['detectors']),
+        data.attrs["masked"],
+        np.asarray(data["data"], dtype=dtype),
+        json.loads(data.attrs["detectors"]),
         _axes,
-        data.attrs['_num'],
+        data.attrs["_num"],
         trace_info,
-        json.loads(data.attrs['axis_info']),
+        json.loads(data.attrs["axis_info"]),
     )
 
 
@@ -669,22 +669,22 @@ def to_array_solution_hdf(sol, grp):
         info = deepcopy(info)
         for key in info:
             # Replace objects with string representation
-            info[key]['detector_type'] = type_to_json(info[key]['detector_type'])
-            info[key]['dtype'] = type_to_json(info[key]['dtype'])
+            info[key]["detector_type"] = type_to_json(info[key]["detector_type"])
+            info[key]["dtype"] = type_to_json(info[key]["dtype"])
         return json.dumps(info)
 
-    grp.attrs['axis_info'] = dict_to_json(sol.axis_info)
-    grp.attrs['trace_info'] = plot_info_to_json(sol.trace_info)
-    grp.attrs['dtype'] = np_dtype_to_json(sol.dtype)
-    grp.attrs['masked'] = sol.masked
-    grp.attrs['shape'] = sol.shape
-    grp.attrs['detectors'] = json.dumps(sol.detectors)
-    grp.attrs['params'] = json.dumps(sol.params)
+    grp.attrs["axis_info"] = dict_to_json(sol.axis_info)
+    grp.attrs["trace_info"] = plot_info_to_json(sol.trace_info)
+    grp.attrs["dtype"] = np_dtype_to_json(sol.dtype)
+    grp.attrs["masked"] = sol.masked
+    grp.attrs["shape"] = sol.shape
+    grp.attrs["detectors"] = json.dumps(sol.detectors)
+    grp.attrs["params"] = json.dumps(sol.params)
     for i in range(sol._axes):
-        grp.attrs[f'x{i}'] = sol.x[i]
-    grp.attrs['_num'] = sol._num
-    grp.attrs['_axes'] = sol._axes
-    grp.create_dataset('data', data=sol.data)
+        grp.attrs[f"x{i}"] = sol.x[i]
+    grp.attrs["_num"] = sol._num
+    grp.attrs["_axes"] = sol._axes
+    grp.create_dataset("data", data=sol.data)
 
 # Set that this type should use these load/dump methods
 dump_mapping[ArraySolution] = to_array_solution_hdf

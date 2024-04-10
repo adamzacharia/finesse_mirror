@@ -174,7 +174,7 @@ cpdef compute_map_scattering_coeffs_riemann_optimised(
             complex_t[:,:,::1] Umm_,
             complex_t[:,:,::1] tmp,
             complex_t[:,:,:,::1] result,
-        ) noexcept:
+        ) :
     """Calculates a mode scattering matrix using a Riemann sum. This method
     uses an computationally optimised approach making use of fast BLAS
     functions. This requires the input modes to be specified in specific

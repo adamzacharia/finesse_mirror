@@ -14,10 +14,10 @@ from finesse.cymath.complex cimport conj
 from finesse.cymath cimport complex_t # type: np.complex128_t (i.e. double complex)
 from finesse.exceptions import NoLinearEquations
 
-cdef sortkey(x) noexcept:
+cdef sortkey(x) :
     return int(x.to)
 
-cdef status_string(int status) noexcept:
+cdef status_string(int status) :
     if status == KLU_SINGULAR:
         return "KLU_SINGULAR"
     elif status == KLU_OUT_OF_MEMORY:
@@ -124,7 +124,7 @@ cdef class CCSMatrix:
         unicode name,
         is_diagonal = True,
         add_view = True
-    ) noexcept:
+    ) :
         """
         This defines generally what equations exist in the matrix. It essentially defines
         the order of the RHS vector for which equations map to what index.
@@ -179,7 +179,7 @@ cdef class CCSMatrix:
         return mat
 
     cpdef _declare_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
-                        unicode name, callback=None, type_="m") noexcept:
+                        unicode name, callback=None, type_="m") :
         """
         Adds a submatrix to the matrix. The nomenclature of `_from` and `_to` refer to the variable
         dependency of the equations this submatrix represents, i.e. the equations in submatrix
@@ -211,7 +211,7 @@ cdef class CCSMatrix:
 
         if callback: self.__callbacks.append(callback)
 
-    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0) noexcept:
+    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=0) :
         """Sets the value of the entry at position `index` of the `rhs_index`th right-hand-side
         vector to `value`.
 
@@ -351,7 +351,7 @@ cdef class CCSMatrix:
         for cb in self.__callbacks:
             cb._updateview_()
 
-    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index) noexcept:
+    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index) :
         """
         Returns the submatrix that describes the coupling from a given
         block to another. For example, if you know the index for the block
@@ -582,7 +582,7 @@ cdef class CCSMatrix:
             print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
 
 
-    cpdef clear_rhs(self, unsigned rhs_index=0) noexcept:
+    cpdef clear_rhs(self, unsigned rhs_index=0) :
         """
         Zero all elements in the rhs vector corresponding to `rhs_index`.
 
@@ -595,10 +595,10 @@ cdef class CCSMatrix:
             raise ValueError(f"Invalid rhs index {rhs_index}")
         memset(&self.rhs[rhs_index * self.num_eqs], 0, self.num_eqs*sizeof(complex_t))
 
-    cpdef factor(self) noexcept:
+    cpdef factor(self) :
         raise NotImplementedError()
 
-    cpdef refactor(self) noexcept:
+    cpdef refactor(self) :
         raise NotImplementedError()
 
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0) noexcept:
@@ -1451,7 +1451,7 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)
         if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
 
-    cpdef factor(self) noexcept:
+    cpdef factor(self) :
         """Factor the matrix."""
         self.Symbolic = klu_l_analyze(self.num_eqs,
                                       self.col_ptr,
@@ -1475,7 +1475,7 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Common.status != KLU_OK:
             raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
-    cpdef refactor(self) noexcept:
+    cpdef refactor(self) :
         """Re-factor the matrix."""
         klu_zl_refactor(self.col_ptr,
                         self.row_idx,

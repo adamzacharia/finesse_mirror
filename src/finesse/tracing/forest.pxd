@@ -8,10 +8,10 @@ cdef class tree_container:
         # All the optical nodes covered by all the trees
         set node_coverage
 
-    cdef clear(self) noexcept
-    cdef append(self, TraceTree tree) noexcept
-    cdef remove(self, TraceTree tree) noexcept
-    cdef _update_after_sub_remove(self, TraceTree sub_tree) noexcept
+    cdef clear(self)
+    cdef append(self, TraceTree tree)
+    cdef remove(self, TraceTree tree)
+    cdef _update_after_sub_remove(self, TraceTree sub_tree)
 
 
 cdef class TraceForest:
@@ -39,7 +39,7 @@ cdef class TraceForest:
     cdef int _add_beamsplitter_branch_trees(self) except -1
     cdef int _add_backwards_nonsymm_trees(self) except -1
 
-    cpdef set find_untraversed_nodes(self) noexcept
+    cpdef set find_untraversed_nodes(self)
 
     ### Searching and attributes ###
 
@@ -52,35 +52,35 @@ cdef class TraceForest:
     cdef list _get_trees_upred(self, bint (*predicate)(TraceTree))
     cdef list _get_trees_bpred(self, bint (*predicate)(TraceTree, object), object o)
 
-    cpdef list trees_of_dependency(self, object dependency) noexcept
-    cdef list get_internal_cavity_trees(self) noexcept
-    cdef list get_external_cavity_trees(self) noexcept
-    cdef list get_gauss_trees(self) noexcept
+    cpdef list trees_of_dependency(self, object dependency)
+    cdef list get_internal_cavity_trees(self)
+    cdef list get_external_cavity_trees(self)
+    cdef list get_gauss_trees(self)
 
-    cpdef TraceTree find_tree_from_node(self, object node) noexcept
-    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=?) noexcept
+    cpdef TraceTree find_tree_from_node(self, object node)
+    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=?)
 
-    cdef object node_from_name(self, name) noexcept
+    cdef object node_from_name(self, name)
 
     ### Changing geometric parameter forest algorithms ###
 
-    cpdef TraceForest make_changing_forest(self) noexcept
+    cpdef TraceForest make_changing_forest(self)
 
     ### Automatic mode mismatch coupling determination ###
 
-    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=?) noexcept
-    cpdef tuple find_intersection_couplings(self, TraceForest other=?) noexcept
+    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=?)
+    cpdef tuple find_intersection_couplings(self, TraceForest other=?)
     cpdef tuple get_mirror_reflection_couplings(
         self,
         bint ignore_internal_cavities=?,
         list skip_dependencies=?,
-    ) noexcept
+    )
 
     ### Drawing ###
 
-    cpdef draw_by_dependency(self) noexcept
-    cpdef draw(self) noexcept
+    cpdef draw_by_dependency(self)
+    cpdef draw(self)
 
     ### Propagating beams ###
 
-    cpdef dict trace_beam(self) noexcept
+    cpdef dict trace_beam(self)

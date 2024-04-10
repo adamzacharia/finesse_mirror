@@ -48,12 +48,12 @@ cdef class tree_container:
     def trees(self):
         return self.trees[:]
 
-    cdef clear(self) noexcept:
+    cdef clear(self) :
         self.trees.clear()
         self.node_coverage.clear()
         self.size = 0
 
-    cdef append(self, TraceTree tree) noexcept:
+    cdef append(self, TraceTree tree) :
         if tree is None:
             return
 
@@ -61,7 +61,7 @@ cdef class tree_container:
         self.size += 1
         self.node_coverage.update(tree.get_all_nodes())
 
-    cdef remove(self, TraceTree tree) noexcept:
+    cdef remove(self, TraceTree tree) :
         if tree is None:
             return
 
@@ -69,7 +69,7 @@ cdef class tree_container:
         self.size -= 1
         self.node_coverage.difference_update(tree.get_all_nodes())
 
-    cdef _update_after_sub_remove(self, TraceTree sub_tree) noexcept:
+    cdef _update_after_sub_remove(self, TraceTree sub_tree) :
         """Method to be called after removing sub-trees from the forest (via
         remove_left, remove_right on forest trees). Ensures that node_coverage
         remains consistent with forest state."""
@@ -580,7 +580,7 @@ cdef class TraceForest:
 
             self.forest.append(ttr)
 
-    cpdef set find_untraversed_nodes(self) noexcept:
+    cpdef set find_untraversed_nodes(self) :
         """Finds all the optical nodes in the model which are not
         covered by the trace forest."""
         cdef:
@@ -688,7 +688,7 @@ cdef class TraceForest:
 
         return trees
 
-    cpdef list trees_of_dependency(self, object dependency) noexcept:
+    cpdef list trees_of_dependency(self, object dependency) :
         """Get a list of all the :class:`.TraceTree` instances with the
         associated trace `dependency` object.
 
@@ -704,28 +704,28 @@ cdef class TraceForest:
         """
         return self._get_trees_bpred(dep_match_pred, dependency)
 
-    cdef list get_internal_cavity_trees(self) noexcept:
+    cdef list get_internal_cavity_trees(self) :
         return self._get_trees_upred(internal_cav_pred)
 
     @property
     def internal_cavity_trees(self):
         return self.get_internal_cavity_trees()
 
-    cdef list get_external_cavity_trees(self) noexcept:
+    cdef list get_external_cavity_trees(self) :
         return self._get_trees_upred(external_cav_pred)
 
     @property
     def external_cavity_trees(self):
         return self.get_external_cavity_trees()
 
-    cdef list get_gauss_trees(self) noexcept:
+    cdef list get_gauss_trees(self) :
         return self._get_trees_upred(gauss_pred)
 
     @property
     def gauss_trees(self):
         return self.get_gauss_trees()
 
-    cpdef TraceTree find_tree_from_node(self, object node) noexcept:
+    cpdef TraceTree find_tree_from_node(self, object node) :
         """Given an optical node, this finds the :class:`.TraceTree` instance
         corresponding to this node (if one exists).
 
@@ -752,7 +752,7 @@ cdef class TraceForest:
 
         return None
 
-    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=True) noexcept:
+    cpdef object find_dependency_from_node(self, object node, bint raise_not_found=True) :
         """Finds the dependency object associated with the optical `node`.
 
         If no tree is found associated with this node, and `raise_not_found` is true,
@@ -785,12 +785,12 @@ cdef class TraceForest:
         else:
             return None
 
-    cdef object node_from_name(self, name) noexcept:
+    cdef object node_from_name(self, name) :
         return self.model.network.nodes[name]["weakref"]()
 
     ### Changing geometric parameter forest algorithms ###
 
-    cpdef TraceForest make_changing_forest(self) noexcept:
+    cpdef TraceForest make_changing_forest(self) :
         """Constructs a new TraceForest from this forest, consisting
         of only the trees which will have changing beam parameters.
 
@@ -849,7 +849,7 @@ cdef class TraceForest:
 
     ### Automatic mode mismatch coupling determination ###
 
-    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None) noexcept:
+    cpdef tuple find_potential_mismatch_couplings(self, TraceForest other=None) :
         """Retrieves the node couplings which are potentially mode mismatched. If
         `other` is not given then the couplings which are local to this forest only
         will be found, otherwise couplings between this forest and `other` will
@@ -951,7 +951,7 @@ cdef class TraceForest:
         return intersect_couplings + tuple(set(refls))
 
 
-    cpdef tuple find_intersection_couplings(self, TraceForest other=None) noexcept:
+    cpdef tuple find_intersection_couplings(self, TraceForest other=None) :
         """Finds the node couplings at which trees with differing trace dependencies intersect.
 
         Parameters
@@ -1031,7 +1031,7 @@ cdef class TraceForest:
         self,
         bint ignore_internal_cavities=True,
         list skip_dependencies=None,
-    ) noexcept:
+    ) :
         """Get the node couplings in the forest which correspond to self-reflections
         from mirror-like components.
 
@@ -1137,7 +1137,7 @@ cdef class TraceForest:
 
     ### Drawing ###
 
-    cpdef draw_by_dependency(self) noexcept:
+    cpdef draw_by_dependency(self) :
         """Draws the forest as a string representation.
 
         All the trees in the forest are sorted by their dependency and
@@ -1178,7 +1178,7 @@ cdef class TraceForest:
 
         return all_trees_str
 
-    cpdef draw(self) noexcept:
+    cpdef draw(self) :
         """Draws the forest, by trace priority, as a string representation.
 
         The order in which trees appear in this string represents the order in which
@@ -1221,7 +1221,7 @@ cdef class TraceForest:
 
     ### Propagating beams ###
 
-    cpdef dict trace_beam(self) noexcept:
+    cpdef dict trace_beam(self) :
         """Performs a "model-time" beam trace on all trace trees.
 
         This method is called internally by :meth:`.Model.beam_trace`. One should

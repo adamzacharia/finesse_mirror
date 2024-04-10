@@ -189,15 +189,15 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         self.P4o_id = sim.carrier.node_id(owner.p4.o)
 
         if sim.signal:
-            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
-            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
-            self.car_p3o_rhs_idx = sim.carrier.get_node_info(owner.p3.o)['rhs_index']
-            self.car_p3i_rhs_idx = sim.carrier.get_node_info(owner.p3.i)['rhs_index']
-            self.car_p4o_rhs_idx = sim.carrier.get_node_info(owner.p4.o)['rhs_index']
-            self.car_p4i_rhs_idx = sim.carrier.get_node_info(owner.p4.i)['rhs_index']
-            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)["rhs_index"]
+            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)["rhs_index"]
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)["rhs_index"]
+            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)["rhs_index"]
+            self.car_p3o_rhs_idx = sim.carrier.get_node_info(owner.p3.o)["rhs_index"]
+            self.car_p3i_rhs_idx = sim.carrier.get_node_info(owner.p3.i)["rhs_index"]
+            self.car_p4o_rhs_idx = sim.carrier.get_node_info(owner.p4.o)["rhs_index"]
+            self.car_p4i_rhs_idx = sim.carrier.get_node_info(owner.p4.i)["rhs_index"]
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)["nhoms"]
 
             self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
             if self.z_signal_enabled:
@@ -250,7 +250,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             free(self.sym_abcd_elements[k])
             self.sym_abcd_elements[k] = NULL
 
-    cpdef compile_abcd_cy_exprs(self) noexcept:
+    cpdef compile_abcd_cy_exprs(self) :
         cdef:
             object beamsplitter = self.owner
             list abcd_handles = list(beamsplitter._abcd_matrices.values())
@@ -307,7 +307,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
                                 ch_sym,
                             )
 
-    cpdef update_parameter_values(self) noexcept:
+    cpdef update_parameter_values(self) :
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t k, i
@@ -376,7 +376,7 @@ cdef inline void beamsplitter_fill_optical_2_optical(
 
 
 beamsplitter_carrier_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_carrier_fill)
-cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `beamsplitter` component.
@@ -464,7 +464,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) noexcept:
 
 
 beamsplitter_signal_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_signal_fill)
-cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) :
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
         double r = sqrt(ws.cvalues.R)
@@ -1018,7 +1018,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
 
 
 beamsplitter_fill_qnoise = FillFuncWrapper.make_from_ptr(c_beamsplitter_fill_qnoise)
-cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws) noexcept:
+cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws) :
     r"""
     Fills the quantum noise input matrix elements corresponding to this `beamsplitter`.
     """

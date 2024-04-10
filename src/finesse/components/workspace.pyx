@@ -26,7 +26,7 @@ cdef class FillFuncWrapper:
        self.func = NULL
 
     @staticmethod
-    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f) noexcept:
+    cdef FillFuncWrapper make_from_ptr(fptr_c_fill f) :
         cdef FillFuncWrapper out = FillFuncWrapper()
         out.func = f
         return out
@@ -56,7 +56,7 @@ cdef class GouyFuncWrapper:
        self.func = NULL
 
     @staticmethod
-    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f) noexcept:
+    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f) :
         cdef GouyFuncWrapper out = GouyFuncWrapper()
         out.func = f
         return out
@@ -192,7 +192,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         if sim.signal:
             self.setup_quantum_noise()
 
-    cdef setup_quantum_noise(self) noexcept:
+    cdef setup_quantum_noise(self) :
         cdef:
             int i
             int num_input_nodes
@@ -239,7 +239,7 @@ cdef class ConnectorWorkspace(ElementWorkspace):
         else:
             self.fn_gouy_py = callback
 
-    cpdef compile_abcd_cy_exprs(self) noexcept:
+    cpdef compile_abcd_cy_exprs(self) :
     # TODO ddb shouldn't this raise a not implemented error?
         pass
 
@@ -257,7 +257,7 @@ cdef class NoiseInfo:
             free(self.node_info)
 
 optical_quantum_noise_plane_wave = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_plane_wave)
-cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws) noexcept:
+cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws) :
     cdef:
         int i, j
         double qn

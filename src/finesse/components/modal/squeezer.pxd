@@ -57,4 +57,4 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
         DenseZVector c_p1_o
 
 
-cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws) noexcept
+cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws)

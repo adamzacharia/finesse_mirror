@@ -205,7 +205,7 @@ cdef class Parameter:
         # is necessary.
         self.is_nr = False
 
-    cdef __cdeepcopy__(self, Parameter new, dict memo) noexcept:
+    cdef __cdeepcopy__(self, Parameter new, dict memo) :
         new.__units = self.__units
         new.__name = self.__name
         new.__eval_string = self.__eval_string
@@ -265,7 +265,7 @@ cdef class Parameter:
 
         return new
 
-    cdef __update_state(self) noexcept:
+    cdef __update_state(self) :
         prev_state = self.state
         if issubclass(type(self.__value), allowed_datatypes):
             self.state = ParameterState.Numeric
@@ -463,7 +463,7 @@ cdef class Parameter:
         else:
             return self.value
 
-    cdef _get_value(self) noexcept:
+    cdef _get_value(self) :
         return self.__value
 
     @property
@@ -521,7 +521,7 @@ cdef class Parameter:
         """Resets the C-level value. To be used in clean-up stage of an action."""
         self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
 
-    cdef _set_value(self, value) noexcept:
+    cdef _set_value(self, value) :
         from finesse.element import ModelElement
         setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
@@ -952,7 +952,7 @@ def bool_parameter(
 cdef object model_parameter(
     str name, str description, type _type, object _type_cast, str units, str validate, str setter,
     bint is_default, bint is_geometric, bint changeable_during_simulation
-) noexcept:
+) :
     """Decorator to register a model parameter with a double datatype field in the class.
     This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """
