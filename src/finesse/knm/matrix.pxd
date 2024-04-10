@@ -17,8 +17,8 @@ cdef class KnmMatrix:
     cdef complex_t coupling(self, int n1, int m1, int n2, int m2) noexcept nogil
 
 
-cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes) noexcept
-cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes) noexcept
+cpdef make_unscaled_X_scatter_knm_matrix(int[:,::1] modes)
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:,::1] modes)
 
 
 # Compute loss from scattering for each coupling,

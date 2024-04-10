@@ -112,7 +112,7 @@ cdef class OutputFuncWrapper:
         return self.func(ws)
 
     @staticmethod
-    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f) noexcept:
+    cdef OutputFuncWrapper make_from_ptr(fptr_c_output f) :
         cdef OutputFuncWrapper out = OutputFuncWrapper()
         out.func = f
         return out
@@ -193,7 +193,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         self.block_size = oinfo.dtype_size
         self.ignore_sim_mask = False
 
-    cpdef get_output(self) noexcept:
+    cpdef get_output(self) :
         self.update_parameter_values()
         if self.fn_c is not None:
             return self.fn_c.func(self)

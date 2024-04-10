@@ -38,7 +38,7 @@ cpdef run_fsig_sweep(
         bint compute_open_loop,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
-    ) noexcept:
+    ) :
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
     It does not use detectors to compute outputs, it will just solve
@@ -141,7 +141,7 @@ cpdef run_fsig_sweep2(
         complex_t[:, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
-    ) noexcept:
+    ) :
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
 
@@ -236,7 +236,7 @@ cpdef run_fsig_sweep3(
         complex_t[:, :, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
-    ) noexcept:
+    ) :
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
 
@@ -342,7 +342,7 @@ def run_axes_scan(
         int Na = len(axes)
         int Nos = len(out_shape)
         int i, step
-        np.ndarray[double, ndim=1, mode='c'] narr
+        np.ndarray[double, ndim=1, mode="c"] narr
         double** ptr_axes = NULL
         int* ptr_axes_len = NULL
         PyObject** ptr_params = NULL
@@ -372,7 +372,7 @@ def run_axes_scan(
             raise MemoryError()
 
         for i in range(Na):
-            narr = <np.ndarray[double, ndim=1, mode='c']?> axes[i]
+            narr = <np.ndarray[double, ndim=1, mode="c"]?> axes[i]
             if narr.size != out_shape[i]:
                 raise Exception(f"Out shape[{i}]={out_shape[i]} is not the correct size for the axes[i]={narr.size}")
 

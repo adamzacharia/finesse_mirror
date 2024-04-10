@@ -57,7 +57,7 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         cy_expr_free(self.sym_abcd_Cx)
         cy_expr_free(self.sym_abcd_Cy)
 
-    cpdef compile_abcd_cy_exprs(self) noexcept:
+    cpdef compile_abcd_cy_exprs(self) :
         cdef:
             dict abcd_handles = self.owner._abcd_matrices
             tuple keyx = (self.owner.p1.i, self.owner.p2.o, "x")
@@ -79,7 +79,7 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
                 self.sym_abcd_Cy = cy_expr_new()
                 cy_expr_init(self.sym_abcd_Cy, ch_sym)
 
-    cpdef update_parameter_values(self) noexcept:
+    cpdef update_parameter_values(self) :
         ConnectorWorkspace.update_parameter_values(self)
 
         if self.sym_abcd_Cx != NULL:
@@ -91,7 +91,7 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
 # TODO (sjr) make c_lens_fill function?
 
 lens_fill_qnoise = FillFuncWrapper.make_from_ptr(c_lens_fill_qnoise)
-cdef object c_lens_fill_qnoise(ConnectorWorkspace cws) noexcept:
+cdef object c_lens_fill_qnoise(ConnectorWorkspace cws) :
     r"""
     Fills the quantum noise input matrix elements corresponding to this `mirror`.
     """

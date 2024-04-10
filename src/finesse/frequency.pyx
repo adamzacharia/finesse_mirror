@@ -50,7 +50,7 @@ cdef class FrequencyContainer:
         }
         return rtn
 
-    cdef initialise_frequency_info(self) noexcept:
+    cdef initialise_frequency_info(self) :
         cdef Py_ssize_t i, cidx
 
         for i in range(self.size):
@@ -78,7 +78,7 @@ cdef class FrequencyContainer:
         #             fcnt.frequency_info[j].f = <double>fcnt.frequencies[j].f
         #             fcnt.frequency_info[j].index = <Py_ssize_t>fcnt.frequencies[j].index
 
-    cdef update_frequency_info(self) noexcept:
+    cdef update_frequency_info(self) :
         """Updates the values of all frequencies in the c-type frequency_info struct."""
         cdef Py_ssize_t i
 

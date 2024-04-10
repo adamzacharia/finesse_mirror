@@ -41,7 +41,7 @@ IF UNAME_SYSNAME == "Windows":
     cdef extern from "<math.h>":
         double nan(const char* input)
 
-    cdef double NAN = nan('')
+    cdef double NAN = nan("")
 ELSE:
     cdef double NAN = 0.0/0.0
 
@@ -270,7 +270,7 @@ cdef class PD0Workspace(MaskedDetectorWorkspace):
 
 
 pd0_DC_output = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output)
-cdef c_pd0_DC_output(DetectorWorkspace dws) noexcept:
+cdef c_pd0_DC_output(DetectorWorkspace dws) :
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node."""
     cdef:
         PD0Workspace ws = <PD0Workspace> dws
@@ -284,7 +284,7 @@ cdef c_pd0_DC_output(DetectorWorkspace dws) noexcept:
 
 
 pd0_DC_output_segmented = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_segmented)
-cdef c_pd0_DC_output_segmented(DetectorWorkspace dws) noexcept:
+cdef c_pd0_DC_output_segmented(DetectorWorkspace dws) :
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node
     with segmentation assumed in the photodiode. Where :math:`E` is the vector of
     complex fields, and :math:`K` is a modal scattering Knm matrix describing the
@@ -314,7 +314,7 @@ cdef c_pd0_DC_output_segmented(DetectorWorkspace dws) noexcept:
 
 
 pd0_DC_output_masked = OutputFuncWrapper.make_from_ptr(c_pd0_DC_output_masked)
-cdef c_pd0_DC_output_masked(DetectorWorkspace dws) noexcept:
+cdef c_pd0_DC_output_masked(DetectorWorkspace dws) :
     """This expects a `PD0Workspace` input. Fast computation of DC power at a node where
     a HOM mask has been applied to the PD."""
     cdef:
@@ -399,7 +399,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             self.update_parameter_values()
             self.update_beats()
 
-    cpdef update_beats(self) noexcept:
+    cpdef update_beats(self) :
         """
         Requires full initialisation and `self.update_parameter_values` calling
         before using
@@ -469,7 +469,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
 
 
 pd1_AC_output = OutputFuncWrapper.make_from_ptr(c_pd1_AC_output)
-cdef object c_pd1_AC_output(DetectorWorkspace dws) noexcept:
+cdef object c_pd1_AC_output(DetectorWorkspace dws) :
     """Computes a single signal frequency demodulation of some power output.
     This single function will handle:
         - masks
@@ -539,7 +539,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws) noexcept:
 
 
 pd1_DC_output = OutputFuncWrapper.make_from_ptr(c_pd1_DC_output)
-cdef object c_pd1_DC_output(DetectorWorkspace dws) noexcept:
+cdef object c_pd1_DC_output(DetectorWorkspace dws) :
     """Computes a single RF demodulation of a power output.
     This single function will handle:
         - masks
@@ -694,7 +694,7 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
 
 
 pd2_DC_output = OutputFuncWrapper.make_from_ptr(c_pd2_DC_output)
-cdef object c_pd2_DC_output(DetectorWorkspace dws) noexcept:
+cdef object c_pd2_DC_output(DetectorWorkspace dws) :
     """This expects a `PD2Workspace` input"""
     cdef:
         PD2Workspace ws = <PD2Workspace> dws
@@ -751,7 +751,7 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws) noexcept:
 
 
 pd2_AC_output = OutputFuncWrapper.make_from_ptr(c_pd2_AC_output)
-cdef object c_pd2_AC_output(DetectorWorkspace dws) noexcept:
+cdef object c_pd2_AC_output(DetectorWorkspace dws) :
     """This expects a `PD2Workspace` input"""
     cdef:
         PD2Workspace ws = <PD2Workspace> dws

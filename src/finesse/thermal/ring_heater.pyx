@@ -32,7 +32,7 @@ cdef double f_u_m(double x, void *args) noexcept:
     cdef f_args *fargs = <f_args*>args
     return x - fargs.tau * 1/tan(x * fargs.h_2a)
 
-cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy) noexcept:
+cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy) :
     """Compute the roots of the equation
 
     .. math::
@@ -83,7 +83,7 @@ cpdef zeros_v_m(double a, double h, double tau, int m_max, double accuracy) noex
     return np.asarray(zeros)
 
 
-cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy) noexcept:
+cpdef zeros_u_m(double a, double h, double tau, int m_max, double accuracy) :
     """Compute the roots of the equation
 
     .. math::

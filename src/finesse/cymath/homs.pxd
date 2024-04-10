@@ -113,8 +113,8 @@ cdef class HGModeWorkspace:
 
     cdef unm_workspace uws
 
-    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?) noexcept
+    cpdef set_values(self, qx=?, qy=?, nr=?, lambda0=?)
 
-    cpdef u_n(self, x, complex_t[::1] out=?) noexcept
-    cpdef u_m(self, y, complex_t[::1] out=?) noexcept
-    cpdef u_nm(self, x, y, out=?) noexcept
+    cpdef u_n(self, x, complex_t[::1] out=?)
+    cpdef u_m(self, y, complex_t[::1] out=?)
+    cpdef u_nm(self, x, y, out=?)

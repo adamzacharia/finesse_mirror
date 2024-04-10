@@ -107,11 +107,11 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         bint phase_signal_enabled
         bint amp_signal_enabled
 
-    cpdef compile_abcd_cy_exprs(self) noexcept
-    cpdef update_parameter_values(self) noexcept
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)
 
 
-cdef object c_space_carrier_fill(ConnectorWorkspace cws) noexcept
+cdef object c_space_carrier_fill(ConnectorWorkspace cws)
 cdef void space_fill_optical_2_optical(
         space_optical_connections *conn,
         SpaceWorkspace ws,

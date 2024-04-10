@@ -27,7 +27,7 @@ cdef double f(double x, void *args) noexcept:
     return x * jv(fargs.n + 1, x) - fargs.chi * jv(fargs.n, x)
 
 
-cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) noexcept:
+cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) :
     """Compute the roots of the equation
 
     .. math::

@@ -94,18 +94,18 @@ cdef class CCSMatrix:
         unicode name,
         is_diagonal = ?,
         add_view = ?
-    ) noexcept
+    )
     cpdef _declare_submatrix(self, SuiteSparse_long _from, SuiteSparse_long _to,
-                        unicode name, callback=?, type_=?) noexcept
-    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=?) noexcept
+                        unicode name, callback=?, type_=?)
+    cpdef set_rhs(self, SuiteSparse_long index, complex_t value, unsigned rhs_index=?)
     cdef int c_set_rhs(self, SuiteSparse_long index, complex_t value, Py_ssize_t rhs_index) except -1
     cdef unsigned request_rhs_view(self) noexcept
     cpdef complex_t[::1] get_rhs_view(self, unsigned index) noexcept
-    cpdef construct(self, complex_t diagonal_fill=?) noexcept
-    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index) noexcept
-    cpdef clear_rhs(self, unsigned rhs_index=?) noexcept
-    cpdef factor(self) noexcept
-    cpdef refactor(self) noexcept
+    cpdef construct(self, complex_t diagonal_fill=?)
+    cdef np.ndarray get_numpy_array_view(self, SuiteSparse_long _from, SuiteSparse_long _to, complex_t** start_ptr, SuiteSparse_long* from_rhs_index)
+    cpdef clear_rhs(self, unsigned rhs_index=?)
+    cpdef factor(self)
+    cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unsigned rhs_index=?) noexcept
     cpdef void solve_extra_rhs(self, int transpose=?, bint conjugate=?) noexcept
     cdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=?) noexcept
@@ -184,8 +184,8 @@ cdef class KLUMatrix(CCSMatrix):
         klu_l_numeric* Numeric
         klu_l_symbolic* Symbolic
 
-    cpdef factor(self) noexcept
-    cpdef refactor(self) noexcept
+    cpdef factor(self)
+    cpdef refactor(self)
     cpdef const complex_t[::1] solve(self, int transpose=?, bint conjugate=?, unsigned rhs_index=?) noexcept
     cpdef void solve_extra_rhs(self, int transpose=?, bint conjugate=?) noexcept
     cpdef double rgrowth(self) noexcept

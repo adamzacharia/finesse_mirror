@@ -184,5 +184,5 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         Py_ssize_t pitch_mech_freqs_size
 
 
-    cpdef compile_abcd_cy_exprs(self) noexcept
-    cpdef update_parameter_values(self) noexcept
+    cpdef compile_abcd_cy_exprs(self)
+    cpdef update_parameter_values(self)

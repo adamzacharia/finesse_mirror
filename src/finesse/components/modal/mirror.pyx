@@ -127,11 +127,11 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         if sim.signal:
             # If we have a signal simulation then we need to cache some indicies
             # for grabbing data when filling
-            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)['rhs_index']
-            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)['rhs_index']
-            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)['rhs_index']
-            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)['rhs_index']
-            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)['nhoms']
+            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)["rhs_index"]
+            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)["rhs_index"]
+            self.car_p1i_rhs_idx = sim.carrier.get_node_info(owner.p1.i)["rhs_index"]
+            self.car_p2i_rhs_idx = sim.carrier.get_node_info(owner.p2.i)["rhs_index"]
+            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)["nhoms"]
 
             self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
             if self.z_signal_enabled:
@@ -166,7 +166,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         for i in range(8):
             cy_expr_free(self.sym_abcd_Cs[i])
 
-    cpdef compile_abcd_cy_exprs(self) noexcept:
+    cpdef compile_abcd_cy_exprs(self) :
         cdef:
             object mirror = self.owner
             list abcd_handles = list(mirror._abcd_matrices.values())
@@ -191,7 +191,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
-    cpdef update_parameter_values(self) noexcept:
+    cpdef update_parameter_values(self) :
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t i
@@ -248,7 +248,7 @@ cdef inline void mirror_fill_optical_2_optical(
 
 
 mirror_carrier_fill = FillFuncWrapper.make_from_ptr(c_mirror_carrier_fill)
-cdef object c_mirror_carrier_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_mirror_carrier_fill(ConnectorWorkspace cws) :
     r"""
     Fills the sub-matrix of the interferometer matrix held by `sim`, corresponding
     to the `mirror` component.
@@ -327,7 +327,7 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws) noexcept:
 
 
 mirror_signal_opt_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_opt_fill)
-cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) :
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
         double t = sqrt(ws.mv.T)
@@ -347,7 +347,7 @@ cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) noexcept:
 
 
 mirror_signal_mech_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_mech_fill)
-cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws) noexcept:
+cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws) :
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
         double phi = radians(ws.mv.phi)
@@ -701,7 +701,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
 
 
 mirror_fill_qnoise = FillFuncWrapper.make_from_ptr(c_mirror_fill_qnoise)
-cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws) noexcept:
+cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws) :
     r"""
     Fills the quantum noise input matrix elements corresponding to this `mirror`.
     """

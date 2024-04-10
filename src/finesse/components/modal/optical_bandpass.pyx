@@ -76,7 +76,7 @@ cdef void fill_optical_matrix(
 
 
 optical_bandpass_carrier_fill = FillFuncWrapper.make_from_ptr(c_fill_carrier)
-cdef object c_fill_carrier(ConnectorWorkspace ws) noexcept:
+cdef object c_fill_carrier(ConnectorWorkspace ws) :
     fill_optical_matrix(
         ws,
         ws.sim.carrier,
@@ -84,7 +84,7 @@ cdef object c_fill_carrier(ConnectorWorkspace ws) noexcept:
     )
 
 optical_bandpass_signal_fill = FillFuncWrapper.make_from_ptr(c_fill_signal)
-cdef object c_fill_signal(ConnectorWorkspace ws) noexcept:
+cdef object c_fill_signal(ConnectorWorkspace ws) :
     fill_optical_matrix(
         ws,
         ws.sim.signal,

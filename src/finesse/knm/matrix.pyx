@@ -414,7 +414,7 @@ cdef class KnmMatrix:
         return fig
 
 
-cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes) noexcept:
+cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes) :
     """ This method returns an unscaled KnmMatrix object that represents
     a distortion from the integral:
 
@@ -445,7 +445,7 @@ cpdef make_unscaled_X_scatter_knm_matrix(int[:, ::1] modes) noexcept:
     return k_yaw
 
 
-cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes) noexcept:
+cpdef make_unscaled_Y_scatter_knm_matrix(int[:, ::1] modes) :
     """ This method returns an unscaled KnmMatrix object that represents
     a distortion from the integral:
 

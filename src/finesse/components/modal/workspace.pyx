@@ -172,7 +172,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         Map apply_map = None,
         double map_phase_factor = 1,
         bint map_fliplr = False
-    ) noexcept:
+    ) :
         """
         Python facing method to set how Knm calculations should be handled for a
         particular connection. When the workspace is being created this should be called
@@ -256,7 +256,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 raise NotImplementedError("Changing angle of incidence not supported yet")
 
 
-    cdef initialise_knm_workspaces(KnmConnectorWorkspace self) noexcept:
+    cdef initialise_knm_workspaces(KnmConnectorWorkspace self) :
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -372,7 +372,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
 
-    cdef update_map_data(KnmConnectorWorkspace self) noexcept:
+    cdef update_map_data(KnmConnectorWorkspace self) :
         cdef:
             KnmInfo *info
         # not the most efficient way to loop over all possible
@@ -657,7 +657,7 @@ optical_quantum_noise_knm = FillFuncWrapper.make_from_ptr(c_optical_quantum_nois
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws) noexcept:
+cdef object c_optical_quantum_noise_knm(ConnectorWorkspace cws) :
     cdef:
         KnmConnectorWorkspace ws = <KnmConnectorWorkspace> cws
         NoiseInfo noises = ws.output_noise

@@ -74,30 +74,30 @@ cdef class MatrixSystemSolver:
         # Edges that have a changing mode mismatch, Node ID pair (in, out)
         readonly int[:, ::1] changing_mismatch_node_ids
 
-    cpdef setup_nodes(self, list nodes, dict node_map) noexcept
-    cpdef clear_rhs(self) noexcept
-    cdef initial_fill(self) noexcept
-    cpdef refill(self) noexcept
-    cdef fill_rhs(self) noexcept
-    cdef fill_noise_inputs(self) noexcept
-    cdef refactor(self) noexcept
-    cdef factor(self) noexcept
-    cdef solve(self) noexcept
-    cdef solve_noises(self) noexcept
-    cdef construct(self) noexcept
-    cdef destruct(self) noexcept
-    cdef initial_run(self) noexcept
-    cpdef run(self) noexcept
+    cpdef setup_nodes(self, list nodes, dict node_map)
+    cpdef clear_rhs(self)
+    cdef initial_fill(self)
+    cpdef refill(self)
+    cdef fill_rhs(self)
+    cdef fill_noise_inputs(self)
+    cdef refactor(self)
+    cdef factor(self)
+    cdef solve(self)
+    cdef solve_noises(self)
+    cdef construct(self)
+    cdef destruct(self)
+    cdef initial_run(self)
+    cpdef run(self)
 
-    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr) noexcept
-    cdef tuple get_node_frequencies(self, node) noexcept
+    cdef get_node_matrix_params(self, node, Py_ssize_t *Ns, Py_ssize_t *Nf, frequency_info_t** fptr)
+    cdef tuple get_node_frequencies(self, node)
 
-    cdef update_frequency_info(self) noexcept
-    cdef assign_submatrices(self, workspaces) noexcept
-    cdef assign_noise_submatrices(self, workspaces) noexcept
+    cdef update_frequency_info(self)
+    cdef assign_submatrices(self, workspaces)
+    cdef assign_noise_submatrices(self, workspaces)
 
-    cdef add_noise_matrix(self, object key) noexcept
-    cdef add_rhs(self, unicode key) noexcept
+    cdef add_noise_matrix(self, object key)
+    cdef add_rhs(self, unicode key)
 
     cpdef Py_ssize_t findex(self, object node, Py_ssize_t freq) noexcept
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) noexcept nogil
@@ -120,7 +120,7 @@ cdef class MatrixSystemSolver:
     cdef int set_source_fast_3(self, Py_ssize_t rhs_idx, complex_t value, unsigned rhs_index) except -1
 
     cpdef Py_ssize_t node_id(self, object node) noexcept
-    cpdef get_node_info(self, name) noexcept
+    cpdef get_node_info(self, name)
 
 
 
@@ -176,33 +176,33 @@ cdef class CarrierSignalMatrixSimulation:
 
         SimConfigData config_data
 
-    cdef initialise_model_settings(self) noexcept
-    cdef initialise_sim_config_data(self) noexcept
+    cdef initialise_model_settings(self)
+    cdef initialise_sim_config_data(self)
 
-    cpdef initialise_workspaces(self) noexcept
-    cpdef initialise_noise_matrices(self) noexcept
-    cpdef initialise_noise_sources(self) noexcept
-    cpdef initialise_noise_selection_vectors(self) noexcept
-    cdef initialise_trace_forest(self, optical_nodes) noexcept
-    cpdef update_all_parameter_values(self) noexcept
-    cpdef update_map_data(self) noexcept
+    cpdef initialise_workspaces(self)
+    cpdef initialise_noise_matrices(self)
+    cpdef initialise_noise_sources(self)
+    cpdef initialise_noise_selection_vectors(self)
+    cdef initialise_trace_forest(self, optical_nodes)
+    cpdef update_all_parameter_values(self)
+    cpdef update_map_data(self)
     cdef void update_cavities(self) noexcept
     cpdef void compute_knm_matrices(self) noexcept
     cdef int set_gouy_phases(self) except -1
-    cpdef modal_update(self) noexcept
+    cpdef modal_update(self)
 
-    cpdef run_carrier(self) noexcept
-    cpdef run_signal(self, solve_noises=?) noexcept
+    cpdef run_carrier(self)
+    cpdef run_signal(self, solve_noises=?)
 
     # Methods to construct the changing TraceForest for the simulation
-    cdef _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?) noexcept
+    cdef _determine_changing_beam_params(self, TraceForest forest=?, bint set_tree_node_ids=?)
     cdef void _setup_trace_forest(self, TraceForest forest=?, bint set_tree_node_ids=?) noexcept
     cdef void _setup_single_trace_tree(self, TraceTree tree, bint set_tree_node_ids=?) noexcept
 
     # Find the newly unstable cavity instances from the changing forest
-    cdef tuple _find_new_unstable_cavities(self) noexcept
-    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities) noexcept
+    cdef tuple _find_new_unstable_cavities(self)
+    cdef TraceForest _initialise_contingent_forest(self, tuple unstable_cavities)
 
     # Perform the beam trace on the changing TraceForest
     cdef void _propagate_trace(self, TraceTree tree, bint symmetric) noexcept
-    cpdef trace_beam(self) noexcept
+    cpdef trace_beam(self)
