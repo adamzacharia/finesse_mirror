@@ -289,7 +289,7 @@ build/linux-debug/x86_64/py312: # NOTE use latest stable python
     - delocate-listdeps wheelhouse/*.whl
     - delocate-wheel -vv wheelhouse/*.whl
     - pip install wheelhouse/*.whl
-    - pytest tests
+    - pytest --durations=20 tests
   artifacts:
     paths:
       - wheelhouse
@@ -324,7 +324,7 @@ macos/conda-osx/arm64/py39:
     - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
     - python3 -V
-    - python3 -m pytest tests
+    - python3 -m pytest --durations=20 tests
     - python3 -V
     # test if any child processes left dangling
     - ps
@@ -410,7 +410,7 @@ test/igwnconda-linux/x86_64/py310:
     - python3 -c 'import finesse;print(finesse.__version__)'
   script:
     - python3 -V
-    - python3 -m pytest tests
+    - python3 -m pytest --durations=20 tests
     # test if any child processes left dangling
     - ps
     - top -bn1
@@ -428,7 +428,7 @@ test/igwnconda-linux/x86_64/py310:
     - git clone ${PROJECT_URL} external
     - cd external
     - python3 -m pip install .
-    - pytest tests
+    - pytest --durations=20 tests
 
 test/finesse-ligo:
   extends: .test/external_packages
@@ -450,7 +450,7 @@ test/random-order:
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
-    - pytest tests --random-order
+    - pytest --durations=20 tests --random-order
 
 test/performance:
   stage: test
