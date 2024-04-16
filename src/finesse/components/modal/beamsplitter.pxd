@@ -1,10 +1,11 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelSettings, NodeBeamParam
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
-from finesse.element cimport BaseCValues
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.homsolver cimport HOMSolver
+from finesse.element_workspace cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
@@ -233,6 +234,13 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         double nr1
         double nr2
 
+        # Node indices for the carrier simulation
+        Py_ssize_t car_p1i_idx, car_p1o_idx
+        Py_ssize_t car_p2i_idx, car_p2o_idx
+        Py_ssize_t car_p3i_idx, car_p3o_idx
+        Py_ssize_t car_p4i_idx, car_p4o_idx
+
+        # Node RHS index location in the carrier simulation
         Py_ssize_t car_p1o_rhs_idx, car_p1i_rhs_idx
         Py_ssize_t car_p2o_rhs_idx, car_p2i_rhs_idx
         Py_ssize_t car_p3o_rhs_idx, car_p3i_rhs_idx
@@ -296,7 +304,6 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         frequency_info_t *pitch_mech_freqs
         Py_ssize_t pitch_mech_freqs_size
 
-    cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
 

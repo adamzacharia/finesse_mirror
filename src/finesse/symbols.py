@@ -19,6 +19,7 @@ from collections import defaultdict
 from finesse import constants
 from finesse.exceptions import FinesseException
 from finesse.utilities import is_iterable
+import finesse.cymath.ufuncs as ufuncs
 
 LOGGER = logging.getLogger(__name__)
 
@@ -217,6 +218,13 @@ def reduce_mul_args(args):
             a[0].append(b)
         return a
 
+    def _reduce_exp_args(a, b):
+        if hasattr(b, "op") and b.op == np.exp:
+            a[1] += b.args[0]
+        else:
+            a[0].append(b)
+        return a
+
     def _reduce_mul_args_pows(a, b):
         base, exp = base_exponent(b)
         if np.all(a[-1][0] == base):
@@ -232,6 +240,15 @@ def reduce_mul_args(args):
                 return [1]
             else:
                 scalars.pop(0)
+        # Exp function is an unusual one because it is actually a power function
+        # so we need to collect it as if it was
+        non_exp_args, exp_arg = reduce(_reduce_exp_args, scalars, [[1], 0])
+        scalars = non_exp_args
+        if exp_arg != 0:
+            # if there is an exp arg then it needs to be added to the list
+            # of non exp args
+            scalars.append(np.exp(exp_arg))
+
         # Sort arguments alphabetically using str form of symbols
         scalars.sort(key=mul_sort_key)
         # Now it's ordered, powers will be grouped
@@ -254,45 +271,64 @@ def MAKE_simplify_mul(dir):
             else:
                 return Function("*", operator.mul, other, self)
 
-        if np.all(self == 0):
-            return 0
-        elif np.all(other == 0):
-            return 0
-        elif np.all(self == 1):
-            return other
-        elif np.all(other == 1):
-            return self
-        else:
+        # Check if an obvious simplication can be made here when 0 or 1 are used
+        if isinstance(self, np.ndarray):
+            if np.all(self == 0):
+                return 0
+            elif np.all(self == 1):
+                return other
 
-            def process(a):
-                try:
-                    if a.op is operator_mul:
-                        a = a.args
-                    elif a.op is operator.pos:
-                        a = [+1, *a.args]
-                    elif a.op is operator.neg:
-                        a = [-1, *a.args]
-                    else:
-                        a = (a,)
-                except AttributeError:
+        if isinstance(other, np.ndarray):
+            if np.all(other == 0):
+                return 0
+            elif np.all(other == 1):
+                return self
+
+        if isinstance(self, (Number, Constant)):
+            if self == 0:
+                return 0
+            elif self == 1:
+                return other
+
+        if isinstance(other, (Number, Constant)):
+            if other == 0:
+                return 0
+            elif other == 1:
+                return self
+
+        # If not extract out the arguments and sort them depending on whether it
+        # is a LOP or ROP
+        def process(a):
+            try:
+                if a.op is operator_mul:
+                    a = a.args
+                elif a.op is operator.pos:
+                    a = [+1, *a.args]
+                elif a.op is operator.neg:
+                    a = [-1, *a.args]
+                else:
                     a = (a,)
-                return a
+            except AttributeError:
+                a = (a,)
+            return a
 
-            a = process(self)
-            b = process(other)
+        a = process(self)
+        b = process(other)
 
-            if dir == "LOP":
-                args = [*a, *b]
-            else:
-                args = [*b, *a]
+        if dir == "LOP":
+            args = [*a, *b]
+        else:
+            args = [*b, *a]
 
-            args = reduce_mul_args(args)
-            if len(args) > 1:
-                return Function("*", operator_mul, *args)
-            elif len(args) == 1:
-                return args[0]
-            else:
-                return Constant(1)
+        args = reduce_mul_args(args)
+        if len(args) > 1:
+            # Create a n-arg multiplication
+            return Function("*", operator_mul, *args)
+        elif len(args) == 1:
+            return args[0]  # reduced to a single argument
+        else:
+            # 0 arguments left then it's cancelled out the args
+            return Constant(1)
 
     return simplify_mul
 
@@ -343,6 +379,16 @@ def MAKE_simplify_pow(dir):
             self, exp = exp, self
         if not _SIMPLIFICATION_ENABLED:
             return Function("**", operator.pow, self, exp)
+
+        if hasattr(self, "op"):
+            # If we're doing a power of a power then we can do some obvious
+            # multiplication of the power terms. We override self and exp
+            # so that the other simplification logic can then take place
+            # i.e. (x**0.5)**2 -> x
+            if self.op is operator.pow:
+                z = self.args[0]
+                exp = self.args[1] * exp
+                self = z
 
         if np.all(exp == 0):
             return Constant(1)
@@ -454,6 +500,7 @@ PYFUNCTION_MAP = {
     "linspace": np.linspace,
     "logspace": np.logspace,
     "geomspace": np.geomspace,
+    "jv": ufuncs.jv,
 }
 
 
@@ -494,6 +541,7 @@ FUNCTIONS = {
     "geomspace": lambda a, b, c: Function(
         "geomspace", np.geomspace, float(a), float(b), int(c)
     ),
+    "jv": lambda v, x: Function("jv", ufuncs.jv, v, x),
 }
 
 
@@ -516,7 +564,7 @@ op_repr = {
 }
 
 
-def display(a, dunder=False):
+def display(a, dunder=()):
     """For a given Symbol this method will return a human readable string representing
     the various operations it contains.
 
@@ -524,9 +572,9 @@ def display(a, dunder=False):
     ----------
     a : :class:`.Symbol`
         Symbol to print
-    dunder : bool
-        If True, the names of variables have double underscores pre- and suf-fixing
-        the names. Functions are not double underscored.
+    dunder : tuple
+        Names of variables to display with double underscores pre- and suf-fixing
+        the names.
 
     Returns
     -------
@@ -539,11 +587,11 @@ def display(a, dunder=False):
         else:  # if not just treat it as a function
             sop = (a.op.__name__ + "(" + ("{}," * len(a.args)).rstrip(",") + ")").format
 
-        sargs = (display(_) for _ in a.args)
+        sargs = (display(_, dunder=dunder) for _ in a.args)
 
         return sop(*sargs).replace("-1*", "-").replace("+-", "-").replace("*1/", "/")
     elif hasattr(a, "name"):  # Anything with a name attribute just display that
-        if dunder:
+        if a in dunder:
             return "__" + a.name + "__"
         else:
             return a.name
@@ -570,7 +618,7 @@ def finesse2sympy(expr, iter_num=0):
     iter_num += 1
     if isinstance(expr, Constant):
         return expr.value
-    elif isinstance(expr, ParameterRef):
+    elif isinstance(expr, (ParameterRef, Variable)):
         return sympy.Symbol(expr.name)
     elif isinstance(expr, Function):
         sympy_args = [finesse2sympy(arg, iter_num) for arg in expr.args]
@@ -786,6 +834,9 @@ class Symbol(abc.ABC):
             obj = obj.to_nary_add_mul()
         if isinstance(self, Function) and not self._is_narg_expression_tree:
             self = self.to_nary_add_mul()
+            # Might have been simplified to a number
+            if isinstance(self, Number):
+                return self == obj
 
         return self.__symeq__(obj)
 
@@ -867,6 +918,11 @@ class Symbol(abc.ABC):
         ----------
         predicate : callable
             Method which takes in an argument and returns True if it matches.
+
+        Examples
+        --------
+        To select all `Constant`s and `Variable`s from an expression `y`:
+        >>> y.all(lambda a: isinstance(a, (Constant, Variable)))
         """
         if memo is None:
             memo = set()
@@ -992,11 +1048,7 @@ class Symbol(abc.ABC):
         else:
             return self
 
-    def lambdify(
-        self,
-        *args,
-        expand_symbols=False,
-    ):
+    def lambdify(self, *args, expand_symbols=False, ignore_unused_symbols=False):
         """Converts this symbolic expression into a function that can be called.
 
         Parameters
@@ -1019,21 +1071,28 @@ class Symbol(abc.ABC):
         else:
             expr = self
 
-        sym_str = display(expr, dunder=True)
+        # We dunder the arugments so we can easily find and string replace them
+        # later with the lambda function argument. This has to be done as `.`
+        # can't be used in variable name (i.e. l1.P). This should stop clashes
+        # with other names.
+        sym_str = display(expr, dunder=args)
         params = expr.all(lambda x: isinstance(x, (Variable, ParameterRef)))
 
+        fix_curly = lambda x: x.replace("{", "Ç").replace("}", "ç")
         ARGS = []
         for arg in args:
-            if arg not in params:
+            if not ignore_unused_symbols and arg not in params:
                 raise NameError(
                     f"`{arg}` is not a valid symbol to make as an argument to this the lambda function in this expression: {sym_str}"
                 )
             if hasattr(arg, "full_name"):
                 ARGS.append(arg.full_name.replace(".", "__"))
-                sym_str = sym_str.replace(arg.full_name, ARGS[-1])
+                ARGS[-1] = fix_curly(ARGS[-1])
+                sym_str = sym_str.replace("__" + arg.full_name + "__", ARGS[-1])
             else:
                 ARGS.append(arg.name.replace(".", "__"))
-                sym_str = sym_str.replace(arg.name, ARGS[-1])
+                ARGS[-1] = fix_curly(ARGS[-1])
+                sym_str = sym_str.replace("__" + arg.name + "__", ARGS[-1])
 
         _globals = {}
 
@@ -1052,7 +1111,8 @@ class Symbol(abc.ABC):
             if func.__class__.__module__ != "__builtin__":
                 _globals[func.name] = func.op
 
-        return eval(f"lambda {','.join(ARGS)}: {sym_str}", _globals)
+        s = f"lambda {','.join(ARGS)}: {sym_str}"
+        return eval(s, _globals)
 
     @staticmethod
     def _check_substitution(subs):
@@ -1106,7 +1166,7 @@ class Matrix(Symbol):
     def __hash__(self):
         return hash((self.name,))
 
-    def eval(self):
+    def eval(self, **kwargs):
         return self
 
 

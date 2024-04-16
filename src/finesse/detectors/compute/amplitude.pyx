@@ -11,7 +11,7 @@ from ...cymath.complex cimport cnorm, COMPLEX_0
 from ...cymath.math cimport sqrt
 from ...knm cimport KnmMatrix
 from ...components.node import NodeType
-from ...simulations.basematrix cimport MatrixSystemSolver
+from ...simulations.homsolver cimport HOMSolver
 from ...env import warn
 from ..workspace cimport (
     DetectorWorkspace,
@@ -26,11 +26,13 @@ LOGGER = logging.getLogger(__name__)
 
 cdef class ADWorkspace(MaskedDetectorWorkspace):
     cdef public:
-        Py_ssize_t idx
         object ntype
         double scaling
         bint is_f_changing
-        MatrixSystemSolver mtx
+        Py_ssize_t node_id
+        Py_ssize_t freq_idx
+        Py_ssize_t hom_idx
+        HOMSolver solver
 
     def __init__(self, owner, sim):
         self.is_f_changing = owner.f.is_changing
@@ -55,9 +57,9 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                 f"    Found multiple frequency bins at {owner.f}"
             )
 
-        freq, self.mtx = fs[0]
+        freq, self.solver = fs[0]
 
-        if self.mtx is sim.carrier:
+        if self.solver is sim.carrier:
             super().__init__(owner, sim, needs_carrier=True)
         else:
             super().__init__(owner, sim, needs_signal=True)
@@ -75,8 +77,9 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
                             f"Error in amplitude detector {owner.name}:\n"
                             f"    HOM (n={owner.n}, m={owner.m}) not found in the model"
                         )
-
-        self.idx = self.mtx.field(owner.node, freq.index, hom_idx)
+        self.freq_idx = freq.index
+        self.node_id = self.solver.node_id(owner.node)
+        self.hom_idx = hom_idx
 
         if not multi_field_mode:
             if self.has_mask and not self.hom_in_modes(hom_idx):
@@ -116,12 +119,20 @@ cdef class ADWorkspace(MaskedDetectorWorkspace):
 ad_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output)
 cdef c_ad_single_field_output(DetectorWorkspace dws) :
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.scaling * ws.mtx.out_view[ws.idx]
+    cdef Py_ssize_t N = 0
+    cdef complex_t *ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+    assert(N > 0)
+    assert(ptr != NULL)
+    return ws.scaling * ptr[ws.hom_idx]
 
 ad_conj_single_field_output = OutputFuncWrapper.make_from_ptr(c_ad_conj_single_field_output)
 cdef c_ad_conj_single_field_output(DetectorWorkspace dws) :
     cdef ADWorkspace ws = <ADWorkspace> dws
-    return ws.scaling * conj(ws.mtx.out_view[ws.idx])
+    cdef Py_ssize_t N = 0
+    cdef complex_t *ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+    assert(N > 0)
+    assert(ptr != NULL)
+    return ws.scaling * conj(ptr[ws.hom_idx])
 
 ad_single_field_output_masked = OutputFuncWrapper.make_from_ptr(c_ad_single_field_output_masked)
 cdef c_ad_single_field_output_masked(DetectorWorkspace dws) :
@@ -132,16 +143,20 @@ ad_multi_field_output = OutputFuncWrapper.make_from_ptr(c_ad_multi_field_output)
 cdef c_ad_multi_field_output(DetectorWorkspace dws) :
     cdef:
         ADWorkspace ws = <ADWorkspace> dws
-        complex_t field_amp = COMPLEX_0
         complex_t fields_sum = COMPLEX_0
         double amp = 0.0
         double phase = 0.0
         Py_ssize_t i # field index
+        Py_ssize_t N = 0
+        complex_t *ptr = NULL
 
-    for i in range(ws.sim.model_settings.num_HOMs):
-        field_amp = ws.mtx.out_view[ws.idx + i]
-        fields_sum += field_amp
-        amp += cnorm(field_amp)
+    ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+    assert(N > 0)
+    assert(ptr != NULL)
+
+    for i in range(N):
+        fields_sum += ptr[i]
+        amp += cnorm(ptr[i])
 
     phase = carg(fields_sum)
     amp = sqrt(amp)
@@ -156,9 +171,14 @@ cdef c_ad_multi_field_output_masked(DetectorWorkspace dws) :
         double amp = 0.0
         double phase = 0.0
         Py_ssize_t i # field index
+        Py_ssize_t N = 0
+        complex_t *ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+
+    assert(N > 0)
+    assert(ptr != NULL)
 
     for i in range(ws.num_unmasked_HOMs):
-        field_amp = ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]]
+        field_amp = ptr[ws.unmasked_mode_indices[i]]
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -176,9 +196,14 @@ cdef c_ad_conj_multi_field_output(DetectorWorkspace dws) :
         double amp = 0.0
         double phase = 0.0
         Py_ssize_t i # field index
+        Py_ssize_t N = 0
+        complex_t *ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+
+    assert(N > 0)
+    assert(ptr != NULL)
 
     for i in range(ws.sim.model_settings.num_HOMs):
-        field_amp = conj(ws.mtx.out_view[ws.idx + i])
+        field_amp = conj(ptr[i])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 
@@ -196,9 +221,14 @@ cdef c_ad_conj_multi_field_output_masked(DetectorWorkspace dws) :
         double amp = 0.0
         double phase = 0.0
         Py_ssize_t i # field index
+        Py_ssize_t N = 0
+        complex_t *ptr = ws.solver.node_field_vector_fast(ws.node_id, ws.freq_idx, &N)
+
+    assert(N > 0)
+    assert(ptr != NULL)
 
     for i in range(ws.num_unmasked_HOMs):
-        field_amp = conj(ws.mtx.out_view[ws.idx + ws.unmasked_mode_indices[i]])
+        field_amp = conj(ptr[ws.unmasked_mode_indices[i]])
         fields_sum += field_amp
         amp += cnorm(field_amp)
 

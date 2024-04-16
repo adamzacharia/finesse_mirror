@@ -232,12 +232,7 @@ class ReadoutDC(_Readout):
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
             cidx = freq.audio_carrier_index
-            rhs_idx = ws.sim.carrier.field(self.p1.i, cidx, 0)
-            Ec = np.conjugate(
-                ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
-                ]
-            )
+            Ec = np.conjugate(ws.sim.carrier.node_field_vector(self.p1.i, cidx))
             for efreq in ws.frequencies:
                 if ws.signal.connections.P1i_DC_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
@@ -424,15 +419,9 @@ class ReadoutRF(_Readout):
             for f2 in ws.sim.carrier.optical_frequencies.frequencies:
                 df = f1.f - f2.f
                 # Get the carrier HOMs for this frequency
-                rhs_idx = ws.sim.carrier.field(self.p1.i, f1.index, 0)
-                E1 = ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
-                ]
+                E1 = ws.sim.carrier.node_field_vector(self.p1.i, f1.index)
                 E1c = np.conjugate(E1)
-                rhs_idx = ws.sim.carrier.field(self.p1.i, f2.index, 0)
-                E2 = ws.sim.carrier.out_view[
-                    rhs_idx : (rhs_idx + ws.sim.model_settings.num_HOMs)
-                ]
+                E2 = ws.sim.carrier.node_field_vector(self.p1.i, f2.index)
                 E2c = np.conjugate(E2)
 
                 if df == -ws.values.f:

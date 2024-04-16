@@ -24,7 +24,7 @@ from finesse.detectors.workspace cimport (
     DetectorWorkspace,
     OutputFuncWrapper,
 )
-from finesse.components.workspace cimport ConnectorWorkspace
+from finesse.simulations.workspace cimport ABCDWorkspace
 from finesse.components.modal.space cimport SpaceWorkspace
 
 from finesse.gaussian import BeamParam
@@ -38,7 +38,7 @@ cdef class BPDetectorWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim, needs_modal_update=True)
 
-        cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
+        cdef Py_ssize_t n_id = self.sim.trace_node_index[owner.node]
         if owner.direction == "x":
             self.q = &self.sim.trace[n_id].qx
         else:
@@ -193,7 +193,7 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
         self.detecting = owner.detecting
 
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
-        cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.cavity.source)
+        cdef Py_ssize_t n_id = self.sim.trace_node_index[owner.cavity.source]
         # Set the q ptr to cav_ws eigenmode of relevant plane
         if owner.direction == "x":
             self.q = &self.sim.trace[n_id].qx
@@ -266,7 +266,7 @@ cdef class AstigmatismDetectorWorkspace(DetectorWorkspace):
     def __init__(self, owner, sim):
         super().__init__(owner, sim, needs_modal_update=True)
 
-        cdef Py_ssize_t n_id = self.sim.carrier.node_id(owner.node)
+        cdef Py_ssize_t n_id = self.sim.trace_node_index[owner.node]
         self.q = &self.sim.trace[n_id]
 
         self.initial = 1.0 - bp_overlap(&self.q.qx, &self.q.qy)
@@ -296,7 +296,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
         comp = node1.component
         direction = owner.direction
 
-        cdef ConnectorWorkspace ws = None
+        cdef ABCDWorkspace ws = None
         for cws in self.sim.workspaces:
             if cws.owner is comp:
                 ws = cws
@@ -308,8 +308,8 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
                 f"with the component of name {comp.name}"
             )
 
-        cdef Py_ssize_t n1_id = self.sim.carrier.node_id(node1)
-        cdef Py_ssize_t n2_id = self.sim.carrier.node_id(node2)
+        cdef Py_ssize_t n1_id = self.sim.trace_node_index[node1]
+        cdef Py_ssize_t n2_id = self.sim.trace_node_index[node2]
         if owner.direction == "x":
             self.q1 = &self.sim.trace[n1_id].qx
             self.q2 = &self.sim.trace[n2_id].qx

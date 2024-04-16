@@ -60,6 +60,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     cdef:
         readonly dict o2o # dict[str, (node, node)] for optical connections
         Py_ssize_t* onode_ids # An array of input, output ordered node ids for each port in index order
+        Py_ssize_t* trace_node_indices # An array of input, output ordered indices to access the simulation trace
         knm_bh_workspace* Kws # Array of workspaces for calculating Knm matricies
         double[::1] total_losses  # Temporary array used during loss-induced quantum noise calculations
         int N_opt_ports
@@ -68,11 +69,9 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         list __knm_matrices # store references to KnmMatrices used
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
-    cdef void flag_changing_knm_workspaces(KnmConnectorWorkspace self, set changing_couplings) noexcept
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) noexcept
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self) noexcept
     cdef void compute_knm_losses(KnmConnectorWorkspace self) noexcept nogil
-    cdef update_map_data(KnmConnectorWorkspace self)
 
     cpdef set_knm_info(
         self,

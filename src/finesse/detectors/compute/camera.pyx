@@ -59,6 +59,7 @@ from finesse.cymath.homs cimport (
 )
 
 from finesse.utilities.cyomp cimport determine_nthreads_even
+from finesse.simulations.sparse.solver cimport SparseSolver
 
 ctypedef (double*,) ptr_tuple_1
 
@@ -75,8 +76,9 @@ cdef class CameraWorkspace(MaskedDetectorWorkspace):
     def __init__(self, owner, sim, values=None):
         super().__init__(owner, sim, values, needs_carrier=True)
 
-        self.node_id = self.sim.carrier.node_id(owner.node)
+        self.node_id = self.sim.trace_node_index[owner.node]
         self.q = &self.sim.trace[self.node_id]
+        self.sparse_carrier_solver = <SparseSolver>(self.sim.carrier)
 
         x = owner.xdata
         y = owner.ydata
@@ -202,7 +204,6 @@ cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) 
         frequency_info_t *freq
 
         Py_ssize_t node_id = cws.node_id
-
         Py_ssize_t Nfreqs = cws.sim.carrier.optical_frequencies.size
         Py_ssize_t Nfields = cws.num_unmasked_HOMs
 
@@ -221,7 +222,7 @@ cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) 
                 at += (
                     unm
                     * crotate2(
-                        cws.sim.carrier.get_out_fast(node_id, freq_idx, field_idx),
+                        cws.sparse_carrier_solver.get_out_fast(node_id, freq_idx, field_idx),
                         cph,
                         sph
                     )
@@ -267,7 +268,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) noexcept nog
                 at1 += (
                     unm
                     * crotate2(
-                        cws.sim.carrier.get_out_fast(node_id, freq_idx_outer, field_idx),
+                        cws.sparse_carrier_solver.get_out_fast(node_id, freq_idx_outer, field_idx),
                         cph,
                         sph
                     )
@@ -276,7 +277,7 @@ cdef double ccd_beam_pixel(CameraWorkspace cws, double x, double y) noexcept nog
                 at2 += (
                     unm
                     * crotate2(
-                        cws.sim.carrier.get_out_fast(node_id, freq_idx_inner, field_idx),
+                        cws.sparse_carrier_solver.get_out_fast(node_id, freq_idx_inner, field_idx),
                         cph,
                         sph
                     )

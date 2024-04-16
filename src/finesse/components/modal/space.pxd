@@ -1,10 +1,11 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelSettings
 from finesse.frequency cimport frequency_info_t
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
-from finesse.element cimport BaseCValues
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.simulations.workspace cimport GouyFuncWrapper
+from finesse.element_workspace cimport BaseCValues
 
 from finesse.cyexpr cimport (
     cy_expr,
@@ -84,6 +85,9 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         Py_ssize_t P2i_id
         Py_ssize_t P2o_id
 
+        Py_ssize_t car_p1o_idx
+        Py_ssize_t car_p2o_idx
+
         # ABCD matrix view (note same for all couplings)
         double[:, ::1] abcd
 
@@ -107,7 +111,6 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
         bint phase_signal_enabled
         bint amp_signal_enabled
 
-    cpdef compile_abcd_cy_exprs(self)
     cpdef update_parameter_values(self)
 
 

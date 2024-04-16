@@ -1,5 +1,6 @@
 from finesse.components.workspace import Connections
 from finesse.cymath.complex cimport cexp, complex_t
+from finesse.simulations.homsolver cimport HOMSolver
 
 ctypedef (double*, double*) ptr_tuple_2
 
@@ -32,7 +33,8 @@ siggen_fill_rhs = FillFuncWrapper.make_from_ptr(c_siggen_fill_rhs)
 cdef object c_siggen_fill_rhs(ConnectorWorkspace cws) :
     cdef:
         SignalGeneratorWorkspace ws = <SignalGeneratorWorkspace>cws
+        HOMSolver signal = ws.sim.signal
         complex_t A
 
     A = (ws.v.amplitude * ws.scaling) * cexp(1j * ws.v.phase * DEG2RAD)
-    ws.sim.signal.set_source_fast_2(ws.rhs_idx, A)
+    signal.set_source_fast_2(ws.rhs_idx, A)

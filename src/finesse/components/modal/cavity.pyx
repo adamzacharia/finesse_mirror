@@ -8,12 +8,12 @@ from finesse.symbols import Symbol
 
 
 cdef class CavityWorkspace(ElementWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, BaseSimulation sim):
         cdef:
             TraceTree tree
             Py_ssize_t tree_idx
 
-        super().__init__(owner)
+        super().__init__(sim, owner)
 
         self.tree = None
         for tree_idx in range(sim.trace_forest.size()):

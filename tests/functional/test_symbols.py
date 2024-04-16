@@ -6,6 +6,7 @@ import finesse
 import numpy as np
 import pytest
 from finesse.symbols import (
+    FUNCTIONS,
     Constant,
     Variable,
     coefficient_and_term,
@@ -148,10 +149,47 @@ def test_sub(a_b_variables):
     assert y.args == [b, a]
 
 
+def test_exp_reduction(a, b):
+    with finesse.symbols.simplification():
+        z = 2 * a * np.exp(a + b) * np.exp(a - b) * b
+    assert z.args == [2, a, b, np.exp(2 * a)]
+
+
+def test_exp_reduction_cancel(a):
+    with finesse.symbols.simplification():
+        z = np.exp(a) * np.exp(-a)
+    assert z.value == 1, z
+
+
+def test_mul_pow(a):
+    with finesse.symbols.simplification():
+        z = a**0.5 * a**0.5
+    assert z == a
+
+
+def test_mul_pow_2(a):
+    with finesse.symbols.simplification():
+        z = a**0.5 * a**1.5
+    assert z == a**2
+
+
 def test_mul(a_b_variables):
     a, b = a_b_variables
     assert str(a * b) == "(a*b)"
     assert str(2 * a * b) == "((2*a)*b)"
+
+
+def test_pow(a):
+    with finesse.symbols.simplification():
+        z = (a**0.5) ** 2
+    assert z == a
+
+
+def test_pow_2(a):
+    with finesse.symbols.simplification():
+        z = (a**0.5) ** 4
+    assert z == a**2
+    assert z.op == operator.pow
 
 
 def test_numpy_fn(a_b_variables):
@@ -832,3 +870,38 @@ def test_aligo_path_eval():
     y = sum(s.L * s.nr for s in path.spaces)
     # just check that indeed a float is returned when eval'd
     assert type(y.eval()) == np.float64
+
+
+def test_jv(a, b):
+    f = FUNCTIONS["jv"](a, b)
+    assert f.op == finesse.cymath.ufuncs.jv
+    assert f.args == [a, b]
+
+
+def test_jv_eval():
+    from scipy.special import jv
+
+    a, b = Variable("a"), Variable("b")
+    f = FUNCTIONS["jv"](a, b)
+    assert f.eval() == FUNCTIONS["jv"](a, b)
+    f = FUNCTIONS["jv"](a, 1.23)
+    assert f.eval() == FUNCTIONS["jv"](a, 1.23)
+    f = FUNCTIONS["jv"](2, 1.23)
+    assert f.eval() == jv(2, 1.23)
+
+
+def test_single_paramref_lambda_eval():
+    model = finesse.script.parse("l l1 P=pi")
+    y = model.l1.P.ref
+    z = y.lambdify()
+    assert z() == model.l1.P.value
+
+    y = 10 + model.l1.P.ref
+    z = y.lambdify()
+    assert z() == 10 + model.l1.P.value
+
+    y = 10 + model.l1.P.ref + model.l1.f.ref
+    z = y.lambdify(model.l1.f.ref)
+
+    assert z(0) == 10 + model.l1.P.value
+    assert z(-10) == 10 + model.l1.P.value - 10

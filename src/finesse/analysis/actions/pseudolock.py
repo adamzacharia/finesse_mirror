@@ -136,7 +136,7 @@ class PseudoLockCavity(Action):
         cav = (
             model.elements[self.cavity] if isinstance(self.cavity, str) else self.cavity
         )
-        memo["keep_nodes"].extend((_.full_name for _ in cav.path.nodes))
+        memo["output_nodes"].extend((_.full_name for _ in cav.path.nodes))
         if not any(np.all(model.homs == self.mode, axis=1)):
             raise FinesseException(
                 f"HG mode {self.mode} was not found in the simulation"
@@ -314,10 +314,10 @@ class PseudoLockDRFPMI(Action):
 
     def _requests(self, model, memo, first=True):
         for _from, _to, via in self.operators.values():
-            memo["keep_nodes"].append(_from)
-            memo["keep_nodes"].append(_to)
+            memo["output_nodes"].append(_from)
+            memo["output_nodes"].append(_to)
             if via:
-                memo["keep_nodes"].append(via)
+                memo["output_nodes"].append(via)
 
         if self.apply_tunings:
             memo["changing_parameters"].append("SRCL.DC")

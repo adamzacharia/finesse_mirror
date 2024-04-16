@@ -38,3 +38,16 @@ def test_issue_163():
     assert np.allclose(out["pd"], out0["pd"])
     assert np.allclose(out["pd"], out1["pd"])
     assert np.allclose(out["pd"], out2["pd"])
+
+
+def test_pd0_sidebands():
+    model = finesse.script.parse(
+        """
+    l l1 P=3
+    mod mod1 f=10M midx=1 order=5
+    link(l1, mod1)
+    pd P mod1.p2.o
+    """
+    )
+    sol = model.run()
+    assert np.allclose(sol["P"], float(model.l1.P), atol=1e-14)

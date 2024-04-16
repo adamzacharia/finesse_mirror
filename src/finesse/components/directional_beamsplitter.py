@@ -2,10 +2,12 @@
 
 import logging
 import numpy as np
+import finesse
 
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.utilities import refractive_index
+from finesse.symbols import Matrix, Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -70,6 +72,24 @@ class DirectionalBeamsplitter(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
+
+    def optical_equations(self):
+        with finesse.symbols.simplification():
+            if self._model._settings.is_modal:
+                return {
+                    f"{self.name}.P1i_P3o": Matrix(f"{self.name}.K13"),
+                    f"{self.name}.P3i_P4o": Matrix(f"{self.name}.K34"),
+                    f"{self.name}.P4i_P2o": Matrix(f"{self.name}.K42"),
+                    f"{self.name}.P2i_P1o": Matrix(f"{self.name}.K21"),
+                }
+            else:
+                # No scattering matrix for non-modal simulations
+                return {
+                    f"{self.name}.P1i_P3o": Constant(1),
+                    f"{self.name}.P3i_P4o": Constant(1),
+                    f"{self.name}.P4i_P2o": Constant(1),
+                    f"{self.name}.P2i_P1o": Constant(1),
+                }
 
     def _get_workspace(self, sim):
         from finesse.components.modal.workspace import KnmConnectorWorkspace

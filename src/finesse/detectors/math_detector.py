@@ -1,13 +1,14 @@
 from finesse.detectors.general import Detector
-from finesse.components.readout import ReadoutDetectorOutput
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.symbols import Symbol, Constant, Variable
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
     """MathDetectorWorkspace."""
 
     def __init__(self, owner, sim):
+        from finesse.components.readout import ReadoutDetectorOutput
+        from finesse.symbols import Symbol, Constant, Variable
+
         self.expression = owner.expression
         if not isinstance(self.expression, Symbol):
             self.expression = Constant(self.expression)

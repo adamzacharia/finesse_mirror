@@ -4,7 +4,7 @@ from finesse.solutions import BaseSolution
 from .base import Action, convert_str_to_parameter
 import numpy as np
 import logging
-from finesse.simulations import CarrierSignalMatrixSimulation
+from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
 # from finesse.components.readout import ReadoutDetectorOutput
 from finesse.utilities.misc import is_iterable
@@ -161,7 +161,7 @@ class Optimize(Action):
 
         if state.sim is None:
             raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
+        if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
         out_wss = set(  # workspaces can be in both lists

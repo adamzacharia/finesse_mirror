@@ -252,10 +252,11 @@ def make_extension(relpath, **kwargs) -> Extension:
             ext_arg = ext_kwargs_dict[key]
             assert isinstance(ext_arg, list)
             ext_arg.extend(val)
-
+            
+    sources = [str(FINESSE_DIR / relpath)] + kwargs.get("sources", [])
     return Extension(
         name=f"finesse.{construct_ext_name(relpath)}",
-        sources=[str(FINESSE_DIR / relpath)],
+        sources=sources,
         language="c",
         **ext_kwargs_dict,
     )
@@ -384,13 +385,20 @@ def get_ext_modules() -> Sequence[Extension]:
     if CYTHON_DEBUG:
         compiler_directives["profile"] = True
 
+    graph_args = {
+        "sources": [
+            "src/finesse/graph/core_operator_graph.c",
+            "src/finesse/graph/nary_expression_tree.c",
+            "src/finesse/graph/list.c",
+        ]
+    }
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
-    # TODO check here whether all pyx files exist and whether there are any missing?
     ext_kwargs = {
+        Path("graph/*.pyx"): {**default_ext_args, **graph_args},
         Path("enums.pyx"): default_ext_args,
-        Path("cymath/*.pyx"): {**default_ext_args, **open_mp_args},
+        Path("cymath/*.pyx"): {**default_ext_args, **open_mp_args, **cmatrix_args},
         Path("thermal/*.pyx"): default_ext_args,
         Path("tree.pyx"): default_ext_args,
         Path("materials.pyx"): default_ext_args,
@@ -398,12 +406,10 @@ def get_ext_modules() -> Sequence[Extension]:
         Path("frequency.pyx"): default_ext_args,
         Path("parameter.pyx"): default_ext_args,
         Path("cyexpr.pyx"): default_ext_args,
-        Path("element.pyx"): default_ext_args,
-        Path("cmatrix.pyx"): {**default_ext_args, **cmatrix_args},
+        Path("element_workspace.pyx"): default_ext_args,
         Path("knm/*.pyx"): {**default_ext_args, **open_mp_args},
-        Path("simulations/base.pyx"): default_ext_args,
-        Path("simulations/basematrix.pyx"): default_ext_args,
-        Path("simulations/KLU.pyx"): default_ext_args,
+        Path("simulations/*.pyx"): default_ext_args,
+        Path("simulations/sparse/*.pyx"): {**default_ext_args},
         Path("components/workspace.pyx"): default_ext_args,
         Path("components/mechanical.pyx"): default_ext_args,
         Path("components/modal/*.pyx"): default_ext_args,

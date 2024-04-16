@@ -1,5 +1,7 @@
 ### Python ###
 
+.benchmarks
+
 cython_debug
 
 # Byte-compiled / optimized / DLL files

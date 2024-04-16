@@ -1,6 +1,6 @@
 """Optical components performing modulation of beams."""
 import logging
-
+import finesse
 import numpy as np
 
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
@@ -12,7 +12,7 @@ from finesse.parameter import (
     enum_parameter,
     ParameterState,
 )
-
+from finesse.symbols import Variable, Matrix
 from finesse.enums import ModulatorType
 
 LOGGER = logging.getLogger(__name__)
@@ -117,8 +117,29 @@ class Modulator(Connector, FrequencyGenerator):
         self._register_node_coupling("amp_P1o", self.amp.i, self.p1.o)
         self._register_node_coupling("amp_P2o", self.amp.i, self.p2.o)
 
-        self.__freqs_changing = None
-        self.__changing_check = set((self.midx, self.phase))
+    def optical_equations(self):
+        settings = self._model._settings
+
+        with finesse.symbols.simplification():
+            if self.mod_type == ModulatorType.pm:
+                jv = finesse.symbols.FUNCTIONS["jv"]
+                _k_ = Variable("_k_")  # modulation order of the operator
+
+                # Scalar for a phase modulation operator
+                scalar = (1j) ** _k_ * jv(_k_, self.midx.ref)
+
+                if settings.is_modal:
+                    return {
+                        f"{self.name}.P1i_P2o": scalar * Matrix(f"{self.name}.K12"),
+                        f"{self.name}.P2i_P1o": scalar * Matrix(f"{self.name}.K21"),
+                    }
+                else:
+                    return {
+                        f"{self.name}.P1i_P2o": scalar,
+                        f"{self.name}.P2i_P1o": scalar,
+                    }
+            else:
+                raise NotImplementedError()
 
     def _modulation_frequencies(self):
         order = self.order.eval()

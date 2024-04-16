@@ -178,8 +178,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         elif not needs_simulation and flags:
             raise Exception(f"Detector workspace {self} is marked as not needing a simulation result but is flagging that it does.")
 
-        super().__init__(owner, values)
-        self.sim = sim
+        super().__init__(sim, owner, values)
         self.needs_noise = needs_noise
         self.needs_signal = needs_signal
         self.needs_carrier = needs_carrier
@@ -228,7 +227,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         for k in ws.unmasked_indices_arr:
             # Do something with k, e.g. get field at 0 Hz freq. offset
             # at the given node for the mode index k:
-            a_0k = ws.sim.carrier.get_out_fast(ws.dc_node_id, 0, k)
+            a_0k = carrier.get_out_fast(ws.dc_node_id, 0, k)
             # use a_0k for some calculation ...
 
     .. rubric:: Using via Cython
@@ -246,7 +245,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
             k = ws.unmasked_mode_indices[i]
             # Do something with k, e.g. get field at 0 Hz freq. offset
             # at the given node for the mode index k:
-            a_0k = ws.sim.carrier.get_out_fast(ws.dc_node_id, 0, k)
+            a_0k = carrier.get_out_fast(ws.dc_node_id, 0, k)
             # use a_0k for some calculation ...
 
     where each ``k`` is then the index of the mode at position ``i`` in the unmasked
@@ -259,7 +258,7 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
         will simply be an array from ``[0, Nhoms)`` where ``Nhoms`` is the total
         number of modes in the simulation.
     """
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, values=None, *, oinfo=None, **kwargs):
+    def __init__(self, owner, BaseSimulation sim, values=None, *, oinfo=None, **kwargs):
         super().__init__(owner, sim, values, oinfo=oinfo, **kwargs)
 
         self.unmasked_mode_indices = NULL

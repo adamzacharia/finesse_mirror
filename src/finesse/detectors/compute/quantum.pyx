@@ -18,7 +18,9 @@ from finesse.detectors.compute.power cimport (
     c_pd2_AC_output,
 )
 from finesse.frequency cimport frequency_info_t, FrequencyContainer
-from finesse.element cimport BaseCValues
+from finesse.element_workspace cimport BaseCValues
+from finesse.simulations.homsolver cimport HOMSolver
+from finesse.simulations.sparse.solver cimport SparseSolver
 
 cdef extern from "constants.h":
     long double H_PLANCK
@@ -92,25 +94,27 @@ cdef class QND0Workspace(DetectorWorkspace):
 
     cpdef fill_selection_vector(self) :
         cdef:
+            HOMSolver carrier = self.sim.carrier
+            HOMSolver signal = self.sim.signal
             Py_ssize_t i, j
             Py_ssize_t s_idx
             frequency_info_t fc, fs
             complex_t tmp
 
         self.update_parameter_values()
-        for i in range(self.sim.signal.optical_frequencies.size):
-            fs = self.sim.signal.optical_frequencies.frequency_info[i]
-            fc = self.sim.carrier.optical_frequencies.frequency_info[fs.audio_carrier_index]
-            for j in range(nmax(self.sim.signal.nhoms, 1)):
-                s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, j)
-                tmp = self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, j) * ROOT2
+        for i in range(signal.optical_frequencies.size):
+            fs = signal.optical_frequencies.frequency_info[i]
+            fc = carrier.optical_frequencies.frequency_info[fs.audio_carrier_index]
+            for j in range(nmax(signal.nhoms, 1)):
+                s_idx = signal.field_fast(self.ac_node_id, fs.index, j)
+                tmp = carrier.get_out_fast(self.dc_node_id, fc.index, j) * ROOT2
                 if fs.audio_order > 0:
                     self.s[s_idx] = tmp
                 else:
                     self.s[s_idx] = conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
+            signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
     cdef fill_source_selection_vector(self, sources, complex_t fill_value) :
         cdef:
@@ -118,28 +122,30 @@ cdef class QND0Workspace(DetectorWorkspace):
             Py_ssize_t node_id
             Py_ssize_t idx
             FrequencyContainer frequencies
+            HOMSolver signal = self.sim.signal
+
         for comp in sources:
             for node_name in comp.nodes:
-                if node_name not in self.sim.signal.nodes:
+                if node_name not in signal.nodes:
                     continue
-                node = self.sim.signal.nodes[node_name]
-                node_id = self.sim.signal.node_id(node)
+                node = signal.nodes[node_name]
+                node_id = signal.node_id(node)
                 if node.type == NodeType.OPTICAL:
-                    for i in range(self.sim.signal.optical_frequencies.size):
-                        fs = self.sim.signal.optical_frequencies.frequency_info[i]
-                        for j in range(nmax(self.sim.signal.nhoms, 1)):
-                            idx = self.sim.signal.field_fast(node_id, fs.index, j)
+                    for i in range(signal.optical_frequencies.size):
+                        fs = signal.optical_frequencies.frequency_info[i]
+                        for j in range(nmax(signal.nhoms, 1)):
+                            idx = signal.field_fast(node_id, fs.index, j)
                             self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
-                        frequencies = self.sim.signal.signal_frequencies[node]
+                        frequencies = signal.signal_frequencies[node]
                     elif node.type == NodeType.ELECTRICAL:
-                        frequencies = self.sim.signal.signal_frequencies[node]
+                        frequencies = signal.signal_frequencies[node]
                     else:
                         continue
                     for i in range(frequencies.size):
                         fs = frequencies.frequency_info[i]
-                        idx = self.sim.signal.field_fast(node_id, fs.index)
+                        idx = signal.field_fast(node_id, fs.index)
                         self.source_s[idx] = fill_value
 
     cpdef get_source_selection_vector(self) :
@@ -203,6 +209,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
 
     def __init__(self, owner, sim, carrier_demods, nsr, sources, exclude_sources):
         assert(sim.signal is not None)
+        assert(isinstance(sim.signal, SparseSolver))
 
         self.carrier_demods = carrier_demods
         num_carrier_demod = len(carrier_demods)
@@ -268,6 +275,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
             Py_ssize_t base_idx
             frequency_info_t f
             double freq
+            HOMSolver signal = self.sim.signal
 
         self.freqs[0] = self.cvalues.f1
         self.phases[0] = self.cvalues.phase1
@@ -313,8 +321,8 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                 freq = self.demod_f[base_idx + nf]
                 for j in range(self.Nf):
                     # Check frequencies against any existing signals
-                    for k in range(self.sim.signal.optical_frequencies.size):
-                        if float_eq(self.demod_f[j], self.sim.signal.optical_frequencies.frequency_info[k].f):
+                    for k in range(signal.optical_frequencies.size):
+                        if float_eq(self.demod_f[j], signal.optical_frequencies.frequency_info[k].f):
                             self.demod_f_sig[j] = k
                             break
                     if self.demod_f_sig[j] != -1:
@@ -333,10 +341,13 @@ cdef class QNDNWorkspace(DetectorWorkspace):
 
     cpdef fill_selection_vector(self) :
         cdef:
+
             Py_ssize_t i, j, k
             Py_ssize_t f_idx, s_idx
             frequency_info_t fc, fs
             complex_t tmp
+            HOMSolver signal = self.sim.signal
+            HOMSolver carrier = self.sim.carrier
 
         self.update_parameter_values()
         self.fill_carrier_qnoise_contributions()
@@ -352,10 +363,10 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                 # product between the i'th carrier and this.
                 f_idx = self.demod_f_sig[i * self.Ndm + j]
                 if f_idx >= 0:
-                    fs = self.sim.signal.optical_frequencies.frequency_info[f_idx]
-                    for k in range(nmax(self.sim.signal.nhoms, 1)):
-                        s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, k)
-                        tmp = self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, k) * ROOT2
+                    fs = signal.optical_frequencies.frequency_info[f_idx]
+                    for k in range(nmax(signal.nhoms, 1)):
+                        s_idx = signal.field_fast(self.ac_node_id, fs.index, k)
+                        tmp = carrier.get_out_fast(self.dc_node_id, fc.index, k) * ROOT2
                         tmp = crotate(tmp, self.demod_phi[j])
                         if fs.audio_order > 0:
                             self.s[s_idx] = self.s[s_idx] + tmp
@@ -363,7 +374,7 @@ cdef class QNDNWorkspace(DetectorWorkspace):
                             self.s[s_idx] = self.s[s_idx] + conj(tmp)
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_3(i, self.s[i], self.rhs_index)
+            signal.set_source_fast_3(i, self.s[i], self.rhs_index)
 
     cdef fill_source_selection_vector(self, sources, complex_t fill_value) :
         cdef:
@@ -371,28 +382,30 @@ cdef class QNDNWorkspace(DetectorWorkspace):
             Py_ssize_t node_id
             Py_ssize_t idx
             FrequencyContainer frequencies
+            HOMSolver signal = self.sim.signal
+
         for comp in sources:
             for node_name in comp.nodes:
-                if node_name not in self.sim.signal.nodes:
+                if node_name not in signal.nodes:
                     continue
-                node = self.sim.signal.nodes[node_name]
-                node_id = self.sim.signal.node_id(node)
+                node = signal.nodes[node_name]
+                node_id = signal.node_id(node)
                 if node.type == NodeType.OPTICAL:
-                    for i in range(self.sim.signal.optical_frequencies.size):
-                        fs = self.sim.signal.optical_frequencies.frequency_info[i]
-                        for j in range(nmax(self.sim.signal.nhoms, 1)):
-                            idx = self.sim.signal.field_fast(node_id, fs.index, j)
+                    for i in range(signal.optical_frequencies.size):
+                        fs = signal.optical_frequencies.frequency_info[i]
+                        for j in range(nmax(signal.nhoms, 1)):
+                            idx = signal.field_fast(node_id, fs.index, j)
                             self.source_s[idx] = fill_value
                 else:
                     if node.type == NodeType.MECHANICAL:
-                        frequencies = self.sim.signal.signal_frequencies[node]
+                        frequencies = signal.signal_frequencies[node]
                     elif node.type == NodeType.ELECTRICAL:
-                        frequencies = self.sim.signal.signal_frequencies[node]
+                        frequencies = signal.signal_frequencies[node]
                     else:
                         continue
                     for i in range(frequencies.size):
                         fs = frequencies.frequency_info[i]
-                        idx = self.sim.signal.field_fast(node_id, fs.index, 0)
+                        idx = signal.field_fast(node_id, fs.index, 0)
                         self.source_s[idx] = fill_value
 
     cpdef get_source_selection_vector(self) :
@@ -407,6 +420,7 @@ qndN_output = OutputFuncWrapper.make_from_ptr(c_qndN_output)
 cdef object c_qndN_output(DetectorWorkspace self) :
     cdef:
         QNDNWorkspace ws = <QNDNWorkspace> self
+        HOMSolver carrier = ws.sim.carrier
         Py_ssize_t i, j, k
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
@@ -429,7 +443,7 @@ cdef object c_qndN_output(DetectorWorkspace self) :
                 if ws.demod_vac_contri[i][k] == -1:
                     break
                 car_sum += crotate(
-                        ws.sim.carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][k], j),
+                        carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][k], j),
                         # FIXME: There should be a minus sign here, why isn't there?
                         ws.demod_phi[ws.demod_vac_contri_phi[i][k]]
                         )
@@ -526,6 +540,7 @@ qshot0_output = OutputFuncWrapper.make_from_ptr(c_qshot0_output)
 cdef object c_qshot0_output(DetectorWorkspace self) :
     cdef:
         QShot0Workspace ws = <QShot0Workspace> self
+        HOMSolver carrier = ws.sim.carrier
         Py_ssize_t i, j
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
@@ -545,12 +560,12 @@ cdef object c_qshot0_output(DetectorWorkspace self) :
             break
         if ws.demod_vac_contri[i][1] == -1:
             for j in range(Nhom):
-                c1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][0], j)
+                c1 = carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][0], j)
                 rtn += cabs(c1)**2 * (1 + f / f0)
         else:
             for j in range(Nhom):
-                c1 = ws.sim.carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][0], j)
-                c2 = ws.sim.carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][1], j)
+                c1 = carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][0], j)
+                c2 = carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][1], j)
                 rtn += cabs(c1 + c2)**2 * (1 + f / f0)
 
     # Compensate for demod 0.5 factor when demodulating a signal
@@ -715,6 +730,7 @@ qshotN_output = OutputFuncWrapper.make_from_ptr(c_qshotN_output)
 cdef object c_qshotN_output(DetectorWorkspace self) :
     cdef:
         QShotNWorkspace ws = <QShotNWorkspace> self
+        HOMSolver carrier = ws.sim.carrier
         Py_ssize_t i, j, k
         Py_ssize_t Nhom = max(ws.sim.signal.nhoms, 1)
         double rtn = 0
@@ -738,7 +754,7 @@ cdef object c_qshotN_output(DetectorWorkspace self) :
                 if ws.demod_vac_contri[i][k] == -1:
                     break
                 car_sum += crotate(
-                        ws.sim.carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][k], j),
+                        carrier.get_out_fast(ws.dc_node_id, ws.demod_vac_contri[i][k], j),
                         # FIXME: There should be a minus sign here, why isn't there?
                         ws.demod_phi[ws.demod_vac_contri_phi[i][k]]
                         )
@@ -804,6 +820,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         self.set_output_fn(self.c_qnoised_output)
 
     cpdef fill_selection_vector(self) :
+        cdef HOMSolver signal = self.sim.signal
+
         self.demod_f[:] = 0
         self.demod_f_sig[:] = 0
         self.demod_phi[:] = 0
@@ -814,7 +832,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         self.fill_qnoised_selection_vector()
 
         for i in range(self.neq):
-            self.sim.signal.set_source_fast_3(i, self.s[i], self.owner.name)
+            signal.set_source_fast_3(i, self.s[i], self.owner.name)
 
     cpdef set_covariance_matrix(self, complex_t[::1] v, unicode name) :
         # TODO: Should this be a copy?
@@ -849,6 +867,7 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
             Py_ssize_t i, j, k
             Py_ssize_t car_idx
             frequency_info_t f
+            HOMSolver signal = self.sim.signal
 
         self.demod_vac_contri = {}
 
@@ -861,8 +880,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                 # Check frequencies against any existing signals, if we're not
                 # only considering pure vacuum states
                 if not self.owner.shot_only:
-                    for k in range(self.sim.signal.optical_frequencies.size):
-                        f = self.sim.signal.optical_frequencies.frequency_info[k]
+                    for k in range(signal.optical_frequencies.size):
+                        f = signal.optical_frequencies.frequency_info[k]
                         if float_eq(self.demod_f[car_idx][j], f.f):
                             self.demod_f_sig[car_idx][j] = k
                             break
@@ -892,6 +911,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
             Py_ssize_t i, j, k
             Py_ssize_t s_idx
             frequency_info_t fc, fs
+            HOMSolver signal = self.sim.signal
+
         # For each carrier field check if the corresponding demodulated
         # frequency is a signal sideband. If so, we need to include it in the
         # selection vector.
@@ -901,18 +922,18 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                 if self.demod_f_sig[j][k] >= 0:
                     # If this is a signal sideband frequency this is the
                     # product between the j'th carrier and this.
-                    fs = self.sim.signal.optical_frequencies.frequency_info[self.demod_f_sig[j][k]]
+                    fs = signal.optical_frequencies.frequency_info[self.demod_f_sig[j][k]]
                     if fs.audio_order > 0:
-                        for i in range(nmax(self.sim.signal.nhoms, 1)):
-                            s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, i)
+                        for i in range(nmax(signal.nhoms, 1)):
+                            s_idx = signal.field_fast(self.ac_node_id, fs.index, i)
                             self.s[s_idx] = self.s[s_idx] + (
                                 self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, i)
                                 * ROOT2
                                 * cexp(-1j * radians(self.demod_phi[k]))
                             )
                     else:
-                        for i in range(nmax(self.sim.signal.nhoms, 1)):
-                            s_idx = self.sim.signal.field_fast(self.ac_node_id, fs.index, i)
+                        for i in range(nmax(signal.nhoms, 1)):
+                            s_idx = signal.field_fast(self.ac_node_id, fs.index, i)
                             self.s[s_idx] = self.s[s_idx] + conj(
                                 self.sim.carrier.get_out_fast(self.dc_node_id, fc.index, i)
                                 * ROOT2
@@ -932,6 +953,8 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
             double f0 = self.sim.model_settings.f0
             double unit_vacuum = self.sim.model_settings.UNIT_VACUUM
             double nf_factor = 0.25**self.Nf
+            HOMSolver signal = self.sim.signal
+            HOMSolver carrier = self.sim.carrier
 
         if not self.owner.shot_only:
             for i in range(self.neq):
@@ -942,11 +965,11 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
         # vacuum noise and demodulate that into our signal.
         for el in self.demod_vac_contri.values():
             if len(el["c_idx"]) > 1:
-                for j in range(max(self.sim.signal.nhoms, 1)):
+                for j in range(max(signal.nhoms, 1)):
                     val = 0
                     for k in el["c_idx"]:
                         val += (
-                            self.sim.carrier.get_out_fast(self.dc_node_id, k, j)
+                            carrier.get_out_fast(self.dc_node_id, k, j)
                         ).conjugate() * np.exp(
                             1j * np.deg2rad(self.demod_phi[<int>el["phi_idx"][j]])
                         )
@@ -956,15 +979,14 @@ cdef class QuantumNoiseDetectorWorkspace(DetectorWorkspace):
                     rtn += abs(val)**2 * (1 + el["f"] / f0)
             else:
                 val = 0
-                for j in range(max(self.sim.signal.nhoms, 1)):
-                    # val += abs(self.sim.carrier.out[self.sim.carrier.field(self.node, el["c_idx"][0], j)])**2
-                    val += abs(self.sim.carrier.get_out_fast(self.dc_node_id, el["c_idx"][0], j)) ** 2
+                for j in range(max(signal.nhoms, 1)):
+                    val += abs(carrier.get_out_fast(self.dc_node_id, el["c_idx"][0], j)) ** 2
                 rtn += val * (1 + el["f"] / f0)
 
         for f in self.owner.freqs:
             # Compensate for demod 0.5 factor if demodulating a signal
             # frequency as this is what a network analyser would do.
-            if np.isclose(float(f), float(self.sim.signal.model.fsig.f)):
+            if np.isclose(float(f), float(signal.model.fsig.f)):
                 rtn *= 2
 
         return (

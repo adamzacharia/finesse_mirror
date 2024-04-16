@@ -250,10 +250,10 @@ class Operator(Action):
         self.frequency = frequency
 
     def _requests(self, model, memo, first=True):
-        memo["keep_nodes"].append(model.get(self.start_node))
-        memo["keep_nodes"].append(model.get(self.end_node))
+        memo["input_nodes"].append(model.get(self.start_node))
+        memo["output_nodes"].append(model.get(self.end_node))
         if self.via is not None:
-            memo["keep_nodes"].append(model.get(self.via))
+            memo["input_nodes"].append(model.get(self.via))
 
     def _do(self, state):
         sim = state.sim

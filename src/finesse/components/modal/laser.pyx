@@ -2,13 +2,15 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cexp
 from finesse.cymath.math cimport sqrt, radians
 from finesse.cymath.gaussbeam cimport bp_gouy, bp_beamsize
-from finesse.cmatrix cimport SubCCSView
+from finesse.cymath.cmatrix cimport SubCCSView
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
 from finesse.cymath.math cimport sgn
-from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.homsolver cimport HOMSolver
 from finesse.cymath.complex cimport DenseZVector
 from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
+from finesse.simulations.workspace cimport ABCDWorkspace
 
 import numpy as np
 cimport numpy as np
@@ -24,7 +26,7 @@ cdef extern from "constants.h":
     double DEG2RAD
 
 cdef class LaserConnections:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, HOMSolver mtx):
         cdef:
             int Nfo =  mtx.optical_frequencies.size
 
@@ -56,7 +58,7 @@ cdef class LaserValues(BaseCValues):
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, object owner, BaseSimulation sim):
         super().__init__(
                 owner,
                 sim,
@@ -68,7 +70,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
         self.lc = self.signal.connections if sim.signal else None
         self.PIj_2 = PI*0.5j
         # indexes for beam tracing
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
+        self.P1o_id = sim.trace_node_index[owner.p1.o]
         self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_settings.homs_view)
         self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_settings.homs_view)
         self.hom_vector = np.zeros(sim.model_settings.num_HOMs, dtype=complex)
@@ -110,7 +112,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
     laser : :class:`.Laser`
         The laser object to fill.
 
-    sim : :class:`.CarrierSignalMatrixSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict
@@ -121,6 +123,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
     """
     cdef:
         LaserWorkspace ws = <LaserWorkspace>cws
+        HOMSolver carrier = ws.sim.carrier
         complex_t Ein = laser_scalar(ws)
         Py_ssize_t i
 
@@ -128,14 +131,14 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
         return
 
     if not ws.sim.is_modal:
-        ws.sim.carrier.set_source_fast(
-            ws.node_car_id, ws.fsrc_car_idx, 0, Ein,
+        carrier.set_source_fast(
+            ws.node_car_id, ws.fsrc_car_idx, 0, Ein, 0
         )
     else:
         fill_hom_vector(Ein, ws)
         for i in range(ws.sim.model_settings.num_HOMs):
-            ws.sim.carrier.set_source_fast(
-                ws.node_car_id, ws.fsrc_car_idx, i, ws.hom_vector[i],
+            carrier.set_source_fast(
+                ws.node_car_id, ws.fsrc_car_idx, i, ws.hom_vector[i], 0
             )
 
 
@@ -223,7 +226,7 @@ laser_set_gouy = GouyFuncWrapper.make_from_ptr(set_tem_gouy_phases)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef int set_tem_gouy_phases(ConnectorWorkspace ws) except -1:
+cdef int set_tem_gouy_phases(ABCDWorkspace ws) except -1:
     cdef:
         const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1o_id]
         double gouy_x

@@ -64,10 +64,19 @@ def request_dict_reduction(A, B):
 
 
 class AnalysisState(TreeNode):
-    def __init__(self, model, name="AnalysisState", parent=None):
+    def __init__(
+        self,
+        model,
+        name="AnalysisState",
+        parent=None,
+        simulation_type=None,
+        simulation_options=None,
+    ):
         super().__init__(f"{name} {model}", parent=parent)
         assert isinstance(model, finesse.model.Model)
         self.__model = model
+        self.__simulation_type = simulation_type
+        self.__simulation_options = simulation_options
         self.__sim = None
         self.__previous_solution = None
         self.model_finished_with = True
@@ -107,7 +116,7 @@ class AnalysisState(TreeNode):
         state = AnalysisState(self.model.deepcopy(), parent=self)
         return state
 
-    def build_model(self, changing_params, keep_nodes):
+    def build_model(self, changing_params, extra_input_nodes, extra_output_nodes):
         if not self.model_finished_with:
             raise Exception(
                 "Trying to build new model whilst current one is in use. Make sure to call `finished()` on this state if the simulation has been completed."
@@ -125,15 +134,26 @@ class AnalysisState(TreeNode):
         for p in changing_params:
             p.is_tunable = True
 
-        self.keep_nodes = tuple(names_to_nodes(self.model, keep_nodes))
+        self.keep_nodes = tuple(
+            names_to_nodes(self.model, extra_input_nodes + extra_output_nodes)
+        )
 
         # Tell node it is being used as some sort of output so it doesn't get removed
         # TODO ddb : could refactor the naming for more generic use instead of detector
         for obj in self.keep_nodes:
             obj.used_in_detector_output.append(self)
 
+        sim_opts = {
+            "extra_input_nodes": extra_input_nodes,
+            "extra_output_nodes": extra_output_nodes,
+        }
+        if self.__simulation_options is not None:
+            sim_opts.update(self.__simulation_options)
+
         self.__changing_params = changing_params
-        self.__sim = self.model._build()
+        self.__sim = self.model._build(
+            simulation_type=self.__simulation_type, simulation_options=sim_opts
+        )
         self.__sim.__enter__()
         self.model_finished_with = False
 
@@ -171,7 +191,14 @@ class Action(metaclass=abc.ABCMeta):
     def analysis_state_manager(self):
         return self.__analysis_state_manager
 
-    def _run(self, model, return_state=False, progress_bar=False):
+    def _run(
+        self,
+        model,
+        return_state=False,
+        progress_bar=False,
+        simulation_type=None,
+        simulation_options=None,
+    ):
         """Runs this Action on some input model and returns a solution.
 
         Parameters
@@ -182,6 +209,8 @@ class Action(metaclass=abc.ABCMeta):
             If True the AnalysisState object is returned along with the solution
         progress_bar : bool, optional
             Whether to show progress bars or not
+        simulation_options : dict
+            Options for simulation to build and run
 
         Returns
         -------
@@ -196,7 +225,11 @@ class Action(metaclass=abc.ABCMeta):
         before = finesse.config.show_progress_bars
         finesse.config.show_progress_bars = progress_bar
 
-        state = AnalysisState(model)
+        state = AnalysisState(
+            model,
+            simulation_type=simulation_type,
+            simulation_options=simulation_options,
+        )
         try:
             if not self.analysis_state_manager:
                 action = Series(self)
@@ -236,12 +269,15 @@ class Action(metaclass=abc.ABCMeta):
 
         memo['changing_parameters'] - append to this list the full name string
                                       of parameters that this action needs
-        memo['keep_nodes'] - append to this list the full name string
-                                    of nodes that this action needs to keep.
-                                    This should be used where actions are
-                                    accessing node outputs without using a
-                                    detector element (which registers that
-                                    nodes should be kept already).
+        memo['input_nodes'] - append to this list the full-name string
+                            of nodes that this action needs to keep. This should
+                            list nodes that are inputted.
+        memo['output_nodes'] - append to this list the full-name string
+                            of nodes that this action needs to keep.
+                            This should be used where actions are
+                            accessing node outputs without using a
+                            detector element (which registers that
+                            nodes should be kept already).
 
         Parameters
         ----------

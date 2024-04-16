@@ -194,3 +194,23 @@ def test_deep_copied_model_elements_have_same_properties(deep_copied_model):
     for original_element, copied_element in zip(original.elements, copied.elements):
         # FIXME: check objects within the elements dict too.
         assert original_element == copied_element
+
+
+def test_deepcopy_add():
+    import finesse
+
+    base = finesse.script.parse(
+        """
+    laser L0
+    gauss IMC L0.p1.o z=0 zr=1
+    m ITMX
+    link(L0, ITMX)
+    """
+    )
+
+    model = base.deepcopy()
+    model.modes("off")
+    model.fsig.f = 1
+    model.parse("m ETMX")
+    model.link("ITMX", "ETMX")
+    model.beam_trace()

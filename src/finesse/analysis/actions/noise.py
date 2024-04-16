@@ -162,7 +162,9 @@ class NoiseProjection(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend(self.output_nodes)
+        memo["output_nodes"].extend(self.output_nodes)
         if self.scaling:
-            memo["keep_nodes"].append(self.scaling)
-        memo["keep_nodes"].extend((el.node.full_name for n, el in model.noises.items()))
+            memo["input_nodes"].append(self.scaling)
+        memo["input_nodes"].extend(
+            (el.node.full_name for n, el in model.noises.items())
+        )

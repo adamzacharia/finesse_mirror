@@ -7,7 +7,7 @@ from finesse.parameter import float_parameter
 from finesse.symbols import Symbol
 from finesse.components.general import unique_element
 
-from libc.stdlib cimport free, malloc
+from libc.stdlib cimport free, calloc
 
 cdef class FrequencyContainer:
     """Contains an array of frequency objects and their associated
@@ -23,7 +23,7 @@ cdef class FrequencyContainer:
         self.frequencies = tuple(frequencies)
         if self.frequency_info != NULL:
             raise MemoryError()
-        self.frequency_info = <frequency_info_t*> malloc(self.size * sizeof(frequency_info_t))
+        self.frequency_info = <frequency_info_t*> calloc(self.size, sizeof(frequency_info_t))
         if not self.frequency_info:
             raise MemoryError()
         if carrier_cnt:
@@ -255,21 +255,21 @@ cdef class Frequency:
     def __init__(
         self,
         name,
-        sim,
         symbol,
+        *,
         index=None,
         audio=False,
         audio_carrier_index=None,
+        audio_carrier_object=None,
         audio_order=0,
     ):
         self.__name = name
         self.__symbol = symbol
         self.__index = index
         self.__is_audio = audio
-        #self.__sim = sim
         self.__symbol_changing = symbol.is_changing
         self.__start_value = self.__symbol.eval()
-        self.__lambdified = eval(f"lambda: {symbol}", sim.model.elements)
+        self.__lambdified = self.__symbol.lambdify()
 
         if audio:
             if audio_carrier_index is None:
@@ -280,7 +280,7 @@ cdef class Frequency:
 
             self.__order = audio_order
             self.__carrier = audio_carrier_index
-            self.__carrier_obj = sim.carrier.optical_frequencies.frequencies[audio_carrier_index]
+            self.__carrier_obj = audio_carrier_object
         else:
             self.__order = 0
             self.__carrier = 0
@@ -298,10 +298,6 @@ cdef class Frequency:
         raise Exception(
             "Frequency objects cannot be deepcopied as they are associated with Simulations"
         )
-
-    #@property
-    #def simulation(self):
-    #    return self.__sim
 
     @property
     def symbol(self):

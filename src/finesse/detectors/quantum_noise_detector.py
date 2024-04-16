@@ -120,6 +120,7 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
             raise FinesseException(
                 f"Detector {self} requires an `fsig` frequency to be set"
             )
+
         ws = QNDNWorkspace(
             self,
             sims,

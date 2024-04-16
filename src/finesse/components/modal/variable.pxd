@@ -1,4 +1,4 @@
-# from finesse.element cimport BaseCValues, ElementWorkspace
+# from finesse.element_workspace cimport BaseCValues, ElementWorkspace
 
 
 # cdef class VariableValues(BaseCValues):

@@ -2,17 +2,21 @@
 
 import logging
 import types
-
+import finesse
 import numpy as np
 
 from finesse.parameter import float_parameter, bool_parameter
 from finesse.utilities import refractive_index
 
-from finesse.components.general import InteractionType, NoiseType, LocalDegreeOfFreedom
+from finesse.components.general import (
+    InteractionType,
+    NoiseType,
+    LocalDegreeOfFreedom,
+)
 from finesse.components.surface import Surface
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.node import NodeType, NodeDirection
 from finesse.tracing import abcd
-from finesse.symbols import Constant
+from finesse.symbols import Constant, Variable, Matrix
 
 LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +108,7 @@ class Mirror(Surface):
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self.misaligned = misaligned
+        self.surface_map = None
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -174,8 +179,6 @@ class Mirror(Surface):
         self._register_node_coupling("pitch_P1o", self.mech.pitch, self.p1.o)
         self._register_node_coupling("pitch_P2o", self.mech.pitch, self.p2.o)
 
-        self.surface_map = None
-
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
         self.dofs.z = LocalDegreeOfFreedom(
@@ -204,6 +207,58 @@ class Mirror(Surface):
             None,
             AC_OUT=self.mech.pitch,
         )
+
+    def optical_equations(self):
+        with finesse.symbols.simplification():
+            _f_ = Variable("_f_")
+            _f0_ = Variable("_f0_")
+
+            r = (self.R.ref) ** 0.5
+            t = (self.T.ref) ** 0.5
+            phi = self.phi.ref * (1 + _f_ / _f0_) * np.pi / 180
+
+            nr1 = self.ports[0].refractive_index
+            nr2 = self.ports[1].refractive_index
+
+            if self._model._settings.phase_config.v2_transmission_phase or nr1 == nr2:
+                # old v2 phase on transmission
+                # The usual i on transmission and reflections
+                # are opposite phase on each side, ignores refractive index
+                phi_r1 = 2 * phi
+                r1 = r * np.exp(1j * phi_r1)
+                r2 = r * np.exp(-1j * phi_r1)
+                t12 = t21 = 1j * t
+            else:
+                # Uses N=-1, Eq.2.25 in Living Reviews in Relativity (2016)
+                # 19:3 DOI 10.1007/s41114-016-0002-8
+                # beamsplitter transmission phase depends on the reflectivity
+                # refractive indices and angle of incidence
+                phi_r1 = +2 * phi * nr1
+                phi_r2 = -2 * phi * nr2
+                phi_t = np.pi / 2 + 0.5 * (phi_r1 + phi_r2)
+                r1 = r * np.exp(1j * phi_r1)
+                r2 = r * np.exp(1j * phi_r2)
+                t12 = t * np.exp(1j * phi_t)
+                t21 = t * np.exp(-1j * phi_t)
+
+            if self._model._settings.is_modal:
+                return {
+                    f"{self.name}.P1i_P1o": r1
+                    * (1 - self.misaligned.ref)
+                    * Matrix(f"{self.name}.K11"),
+                    f"{self.name}.P2i_P2o": r2
+                    * (1 - self.misaligned.ref)
+                    * Matrix(f"{self.name}.K22"),
+                    f"{self.name}.P1i_P2o": t12 * Matrix(f"{self.name}.K12"),
+                    f"{self.name}.P2i_P1o": t21 * Matrix(f"{self.name}.K21"),
+                }
+            else:
+                return {
+                    f"{self.name}.P1i_P1o": r1 * (1 - self.misaligned.ref),
+                    f"{self.name}.P2i_P2o": r2 * (1 - self.misaligned.ref),
+                    f"{self.name}.P1i_P2o": t12,
+                    f"{self.name}.P2i_P1o": t21,
+                }
 
     def _resymbolise_ABCDs(self):
         # -> reflections
@@ -404,9 +459,9 @@ class Mirror(Surface):
 
     def _get_workspace(self, sim):
         """Returns a workspace to use in a simulation."""
-        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
-        if isinstance(sim, CarrierSignalMatrixSimulation):
+        if isinstance(sim, SparseMatrixSimulation):
             from finesse.components.modal.mirror import (
                 mirror_carrier_fill,
                 mirror_signal_opt_fill,

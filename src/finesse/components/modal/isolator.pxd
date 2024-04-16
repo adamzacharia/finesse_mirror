@@ -1,8 +1,9 @@
-from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.cymath.cmatrix cimport SubCCSView1DArray
 from finesse.knm cimport KnmMatrix
 from finesse.components.workspace cimport ConnectorWorkspace
-from finesse.element cimport BaseCValues
-from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
+from finesse.element_workspace cimport BaseCValues
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.sparse.solver cimport SparseSolver
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 
 from cpython.ref cimport PyObject

@@ -1,8 +1,8 @@
-from finesse.components.general import NoiseType
-from libc.stdlib cimport calloc, free
-from finesse.cmatrix cimport SubCCSView
+from finesse.simulations.workspace cimport ABCDWorkspace
+from finesse.cymath.cmatrix cimport SubCCSView
 from finesse.frequency cimport frequency_info_t
 
+from libc.stdlib cimport calloc, free
 from cpython.ref cimport PyObject, Py_XINCREF, Py_XDECREF
 
 cdef class FillFuncWrapper:
@@ -28,36 +28,6 @@ cdef class FillFuncWrapper:
     @staticmethod
     cdef FillFuncWrapper make_from_ptr(fptr_c_fill f) :
         cdef FillFuncWrapper out = FillFuncWrapper()
-        out.func = f
-        return out
-
-
-cdef class GouyFuncWrapper:
-    """
-    Helper class for wrapping a C fill function that
-    can be referenced from Python by objects. This
-    allows a direct C call to the function from other
-    cdef functions.
-
-    Wraps a cdef for setting the gouy phase during a
-    modal simulation.
-
-    Examples
-    --------
-    Create a C function then wrap it using this class:
-
-    >>> cdef int c_set_gouy(ConnectorWorkspace ptr_ws) noexcept:
-    >>>    cdef MirrorWorkspace ws = <MirrorWorkspace>ptr_ws
-    >>>    ...
-    >>>
-    >>> fill = GouyFuncWrapper.make_from_ptr(c_set_gouy)
-    """
-    def __cinit__(self):
-       self.func = NULL
-
-    @staticmethod
-    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f) :
-        cdef GouyFuncWrapper out = GouyFuncWrapper()
         out.func = f
         return out
 
@@ -143,6 +113,8 @@ cdef class ConnectorMatrixSimulationInfo:
         fill the noise matrix elements. This can either be a Python
         function, which accepts a
         """
+        from finesse.components.general import NoiseType
+
         if noise_type == NoiseType.QUANTUM:
             if type(callback) is FillFuncWrapper:
                 self.fn_quantum_noise_c = callback
@@ -169,7 +141,7 @@ cdef class ConnectorMatrixSimulationInfo:
         self.callback_flag = <ConnectorCallbacks> (self.callback_flag | ConnectorCallbacks.FILL_INPUT_NOISE)
 
 
-cdef class ConnectorWorkspace(ElementWorkspace):
+cdef class ConnectorWorkspace(ABCDWorkspace):
     """
     This workspace represents the basic container for storing details
     for modelling Connector elements - those which form edges and nodes
@@ -178,14 +150,13 @@ cdef class ConnectorWorkspace(ElementWorkspace):
     def __init__(
         self,
         object owner,
-        CarrierSignalMatrixSimulation sim,
+        object sim,
         object carrier_connections=None,
         object signal_connections=None,
         object values=None,
         object noise_sources=None
     ):
-        super().__init__(owner, values)
-        self.sim = sim
+        super().__init__(sim, owner, values=values)
         self.carrier = ConnectorMatrixSimulationInfo(carrier_connections)
         self.signal = ConnectorMatrixSimulationInfo(signal_connections, noise_sources)
 
@@ -228,20 +199,6 @@ cdef class ConnectorWorkspace(ElementWorkspace):
 
         self.signal.set_fill_quantum_noise_input_function(optical_quantum_noise_plane_wave)
 
-    def set_gouy_function(self, callback):
-        """ This sets the callback function that will be used by the model to
-        compute the gouy phase terms for an element.
-        This can either be a Python function or cdef wrapped with `GouyFuncWrapper`.
-
-        """
-        if type(callback) is GouyFuncWrapper:
-            self.fn_gouy_c = callback
-        else:
-            self.fn_gouy_py = callback
-
-    cpdef compile_abcd_cy_exprs(self) :
-    # TODO ddb shouldn't this raise a not implemented error?
-        pass
 
 cdef class NoiseInfo:
     def __init__(self, int num_nodes, int num_frequencies):
@@ -255,6 +212,7 @@ cdef class NoiseInfo:
     def __del__(self):
         if self.node_info:
             free(self.node_info)
+
 
 optical_quantum_noise_plane_wave = FillFuncWrapper.make_from_ptr(c_optical_quantum_noise_plane_wave)
 cdef c_optical_quantum_noise_plane_wave(ConnectorWorkspace ws) :

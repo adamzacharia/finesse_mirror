@@ -216,8 +216,8 @@ class FrequencyResponse(Action):
         self.open_loop = open_loop
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_rhs_indices = np.zeros(len(self.inputs), dtype=int)
-        output_rhs_indices = np.zeros(len(self.outputs), dtype=int)
+        input_node_indices = np.zeros(len(self.inputs), dtype=int)
+        output_node_indices = np.zeros(len(self.outputs), dtype=int)
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.inputs), dtype=float)
@@ -235,7 +235,8 @@ class FrequencyResponse(Action):
                 if node.type is NodeType.MECHANICAL:
                     input_scaling[i] /= state.sim.model_settings.x_scale
 
-                input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+                input_node_indices[i] = state.sim.signal.node_id(node)
+
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
         ):
@@ -248,7 +249,7 @@ class FrequencyResponse(Action):
                 if node.type is NodeType.MECHANICAL:
                     output_scaling[i] *= state.sim.model_settings.x_scale
 
-                output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+                output_node_indices[i] = state.sim.signal.node_id(node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
@@ -258,8 +259,8 @@ class FrequencyResponse(Action):
         rtn = run_fsig_sweep(
             state.sim,
             self.f,
-            input_rhs_indices,
-            output_rhs_indices,
+            input_node_indices,
+            output_node_indices,
             input_scaling,
             output_scaling,
             None,
@@ -283,8 +284,8 @@ class FrequencyResponse(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend((_, ("input",)) for _ in self.inputs)
-        memo["keep_nodes"].extend((_, ("output",)) for _ in self.outputs)
+        memo["input_nodes"].extend((_, ("input",)) for _ in self.inputs)
+        memo["output_nodes"].extend((_, ("output",)) for _ in self.outputs)
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
@@ -406,8 +407,9 @@ class FrequencyResponse2(Action):
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_rhs_indices = np.zeros(len(self.input_nodes), dtype=int)
-        output_rhs_indices = np.zeros(len(self.output_nodes), dtype=int)
+        input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
+        input_freq_indices = np.zeros(len(self.input_nodes), dtype=int)
+        output_node_indices = np.zeros(len(self.output_nodes), dtype=int)
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)
@@ -420,19 +422,19 @@ class FrequencyResponse2(Action):
             )
         ):
             freq_obj = state.sim.signal.get_frequency_object(freq, node)
-            freq_idx = freq_obj.index
+            input_freq_indices[i] = freq_obj.index
 
             if node.type is NodeType.OPTICAL:
-                input_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
+                input_node_indices[i] = state.sim.signal.node_id(node)
             else:
-                if freq_idx != 0:
+                if input_freq_indices[i] != 0:
                     raise FinesseException(
                         f"Input frequency for {node} should be the signal frequency"
                     )
                 # set scaling for mechanical input signals
                 if node.type is NodeType.MECHANICAL:
                     input_scaling[i] /= state.sim.model_settings.x_scale
-                input_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+                input_node_indices[i] = state.sim.signal.node_id(node)
 
         for i, node in enumerate(
             names_to_nodes(state.model, self.output_nodes, default_hints=("output",))
@@ -445,7 +447,7 @@ class FrequencyResponse2(Action):
                 # set scaling for mechanical output signals
                 if node.type is NodeType.MECHANICAL:
                     output_scaling[i] *= state.sim.model_settings.x_scale
-                output_rhs_indices[i] = state.sim.signal.field(node, 0, 0)
+                output_node_indices[i] = state.sim.signal.node_id(node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
@@ -455,8 +457,9 @@ class FrequencyResponse2(Action):
         rtn = run_fsig_sweep2(
             state.sim,
             self.f,
-            input_rhs_indices,
-            output_rhs_indices,
+            input_node_indices,
+            input_freq_indices,
+            output_node_indices,
             input_scaling,
             output_scaling,
             None,
@@ -488,8 +491,8 @@ class FrequencyResponse2(Action):
                 )
 
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
-        memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
+        memo["input_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
+        memo["output_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
@@ -606,8 +609,10 @@ class FrequencyResponse3(Action):
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_rhs_indices = np.zeros(len(self.input_nodes), dtype=int)
-        output_rhs_indices = np.zeros(len(self.output_nodes), dtype=int)
+        input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
+        input_freq_indices = np.zeros(len(self.input_nodes), dtype=int)
+        output_node_indices = np.zeros(len(self.output_nodes), dtype=int)
+        output_freq_indices = np.zeros(len(self.output_nodes), dtype=int)
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)
@@ -621,8 +626,8 @@ class FrequencyResponse3(Action):
         ):
             if node.type is NodeType.OPTICAL:
                 freq_obj = state.sim.signal.get_frequency_object(freq, node)
-                freq_idx = freq_obj.index
-                input_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
+                input_freq_indices[i] = freq_obj.index
+                input_node_indices[i] = state.sim.signal.node_id(node)
             else:
                 raise FinesseException(
                     f"Optical nodes ({node}) must be used with the FrequencyResponse3 action"
@@ -638,8 +643,8 @@ class FrequencyResponse3(Action):
         ):
             if node.type is NodeType.OPTICAL:
                 freq_obj = state.sim.signal.get_frequency_object(freq, node)
-                freq_idx = freq_obj.index
-                output_rhs_indices[i] = state.sim.signal.field(node, freq_idx, 0)
+                output_freq_indices[i] = freq_obj.index
+                output_node_indices[i] = state.sim.signal.node_id(node)
             else:
                 raise FinesseException(
                     f"Optical nodes ({node}) must be used with the FrequencyResponse3 action"
@@ -653,8 +658,10 @@ class FrequencyResponse3(Action):
         rtn = run_fsig_sweep3(
             state.sim,
             self.f,
-            input_rhs_indices,
-            output_rhs_indices,
+            input_node_indices,
+            input_freq_indices,
+            output_node_indices,
+            input_freq_indices,
             input_scaling,
             output_scaling,
             None,
@@ -687,5 +694,5 @@ class FrequencyResponse3(Action):
                     )
 
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
-        memo["keep_nodes"].extend((_, ("output",)) for _ in self.output_nodes)
+        memo["input_nodes"].extend((_, ("input",)) for _ in self.input_nodes)
+        memo["output_nodes"].extend((_, ("output",)) for _ in self.output_nodes)

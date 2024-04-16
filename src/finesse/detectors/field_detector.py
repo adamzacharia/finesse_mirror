@@ -55,16 +55,16 @@ class FDWorkspace(DetectorWorkspace):
             owner, sim, needs_carrier=needs_carrier, needs_signal=needs_signal
         )
         freq, self.mtx = fs[0]
-        self.idx = self.mtx.field(owner.node, freq.index, 0)
+        self.fidx = freq.index
+        self.node_idx = int(self.mtx.node_id(owner.node))
         self.set_output_fn(self.__output)
 
-    def __output(self, ws):
+    @staticmethod
+    def __output(ws):
         if ws.sim.is_modal:
-            z = np.asarray(
-                ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
-            ) / np.sqrt(2)
+            z = np.asarray(ws.mtx.node_field_vector(ws.node_idx, ws.fidx)) / np.sqrt(2)
 
-            if self.lower_audio:
+            if ws.lower_audio:
                 return z.conj()
             else:
                 return z

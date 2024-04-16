@@ -77,7 +77,7 @@ cdef class CCSMatrix:
         self.col_ptr = NULL
         self.row_idx = NULL
         self.diag_map = {}
-        self.__nnz  = 0
+        self.nnz  = 0
         self.__callbacks = []
 
     @property
@@ -157,6 +157,8 @@ cdef class CCSMatrix:
             If add_view == True, a view of the diagonal submatrix for these elements
             will be returned.
         """
+        if Neqs <= 0:
+            raise Exception("Must have at least one equation")
         if index in self.sub_columns:
             raise Exception("Diagonal elements already specified at index {}".format(index))
         mat = None
@@ -252,7 +254,7 @@ cdef class CCSMatrix:
         if not self.rhs:
             raise Exception("RHS not initialised")
         if index < 0 or i > self.num_eqs * self.num_rhs:
-            raise Exception("Index out of bounds")
+            raise Exception(f"Index out of bounds, {index}, for rhs {rhs_index}")
         self.rhs[i] = value
         return 0
 
@@ -346,7 +348,7 @@ cdef class CCSMatrix:
                 ccol += 1
 
         self.col_ptr[self.num_eqs] = cnnz
-        self.__nnz = cnnz
+        self.nnz = cnnz
 
         for cb in self.__callbacks:
             cb._updateview_()
@@ -475,7 +477,7 @@ cdef class CCSMatrix:
         cols = []
 
         ccol = -1
-        for i in range(self.__nnz):
+        for i in range(self.nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
             data.append(self.values[i])
@@ -485,16 +487,46 @@ cdef class CCSMatrix:
         return data, rows, cols
 
     def to_scipy_coo(self):
+        """
+        Converts the current matrix to a scipy COO (Coordinate) sparse matrix.
+
+        This method retrieves the matrix elements using the `get_matrix_elements` method and then uses these elements to create a scipy COO sparse matrix.
+
+        Returns
+        -------
+        coo_matrix
+            The scipy COO sparse matrix representation of the current matrix.
+        """
         from scipy.sparse import coo_matrix
         data, rows, cols = self.get_matrix_elements()
         return coo_matrix((data, (rows, cols)), dtype=complex)
 
     def to_scipy_csr(self):
+        """
+        Converts the current matrix to a scipy CSR (Compressed Sparse Row) sparse matrix.
+
+        This method retrieves the matrix elements using the `get_matrix_elements` method and then uses these elements to create a scipy CSR sparse matrix.
+
+        Returns
+        -------
+        csr_matrix
+            The scipy CSR sparse matrix representation of the current matrix.
+        """
         from scipy.sparse import csr_matrix
         data, rows, cols = self.get_matrix_elements()
         return csr_matrix((data, (rows, cols)), dtype=complex)
 
     def to_scipy_csc(self):
+        """
+        Converts the current matrix to a scipy CSC (Compressed Sparse Column) sparse matrix.
+
+        This method retrieves the matrix elements using the `get_matrix_elements` method and then uses these elements to create a scipy CSC sparse matrix.
+
+        Returns
+        -------
+        csc_matrix
+            The scipy CSC sparse matrix representation of the current matrix.
+        """
         from scipy.sparse import csc_matrix
         data, rows, cols = self.get_matrix_elements()
         return csc_matrix((data, (rows, cols)), dtype=complex)
@@ -523,19 +555,19 @@ cdef class CCSMatrix:
         #print(Ms)
 
         print("")
-        print(f"Matrix {self.name}: nnz={self.__nnz} neqs={self.num_eqs}")
+        print(f"Matrix {self.name}: nnz={self.nnz} neqs={self.num_eqs}")
         print("    (col, row) = value")
         ccol = -1
 
         longest = np.zeros(2, dtype=int)
-        for i in range(self.__nnz):
+        for i in range(self.nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
             longest[0] = max(longest[0], len(f"({ccol}, {self.row_idx[i]})"))
             longest[1] = max(longest[1], len(f"{self.values[i]}"))
 
         ccol = -1
-        for i in range(self.__nnz):
+        for i in range(self.nnz):
             if self.col_ptr[ccol+1] == i:
                 ccol += 1
 
@@ -596,21 +628,133 @@ cdef class CCSMatrix:
         memset(&self.rhs[rhs_index * self.num_eqs], 0, self.num_eqs*sizeof(complex_t))
 
     cpdef factor(self) :
+        """
+        Factors the matrix.
+
+        This method is not yet implemented.
+
+        Raises
+        ------
+        NotImplementedError
+            Always, as this method is not yet implemented.
+        """
         raise NotImplementedError()
 
     cpdef refactor(self) :
+        """
+        Refactors the matrix.
+
+        This method is not yet implemented.
+
+        Raises
+        ------
+        NotImplementedError
+            Always, as this method is not yet implemented.
+        """
         raise NotImplementedError()
 
     cpdef const complex_t[::1] solve(self, int transpose=False, bint conjugate=False, unsigned rhs_index=0) noexcept:
+        """
+        Solves the matrix equation.
+
+        This method is not yet implemented.
+
+        Parameters
+        ----------
+        transpose : int, optional
+            Whether to transpose the matrix before solving, by default False.
+        conjugate : bint, optional
+            Whether to conjugate the matrix before solving, by default False.
+        rhs_index : unsigned, optional
+            The index of the right-hand side to solve for, by default 0.
+
+        Raises
+        ------
+        NotImplementedError
+            Always, as this method is not yet implemented.
+
+        Returns
+        -------
+        complex_t[::1]
+            The solution to the matrix equation.
+        """
         raise NotImplementedError()
 
     cpdef void solve_extra_rhs(self, int transpose=False, bint conjugate=False) noexcept:
+        """
+        Solves the matrix equation for extra right-hand sides.
+
+        This method is not yet implemented.
+
+        Parameters
+        ----------
+        transpose : int, optional
+            Whether to transpose the matrix before solving, by default False.
+        conjugate : bint, optional
+            Whether to conjugate the matrix before solving, by default False.
+
+        Raises
+        ------
+        NotImplementedError
+            Always, as this method is not yet implemented.
+        """
         raise NotImplementedError()
 
     cdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=0) noexcept:
+        """
+        Performs a matrix-vector multiplication.
+
+        This method is not yet implemented.
+
+        Parameters
+        ----------
+        out : complex_t[::1]
+            The output vector.
+        rhs_index : unsigned, optional
+            The index of the right-hand side to multiply with, by default 0.
+
+        Raises
+        ------
+        NotImplementedError
+            Always, as this method is not yet implemented.
+        """
         raise NotImplementedError()
 
+
 cdef class SubCCSView:
+    """
+    An abstract class representing common features between dense and sparse diagonal
+    structured sub-matrices.
+
+    This class serves as a base class for other classes that represent specific types of
+    sub-matrices, such as dense or sparse diagonal structured sub-matrices. It provides a
+    unified interface for accessing and manipulating these sub-matrices.
+
+    The class holds a weak reference to the original matrix, the starting and ending
+    indices of the submatrix view in the original matrix, and a flag indicating whether
+    to fill the submatrix view with the conjugate of the original matrix values.
+
+    It also provides properties to get the starting and ending indices of the submatrix
+    view (`from_idx` and `to_idx`), the shape of the submatrix view (`shape`), and the
+    strides of the submatrix view (`strides`).
+
+    Attributes
+    ----------
+    name : unicode
+        The name of the submatrix view.
+    M : weakref
+        A weak reference to the original matrix.
+    A : NoneType
+        Placeholder for the actual submatrix data. This should be implemented in
+        subclasses.
+    _from : Py_ssize_t
+        The starting index of the submatrix view in the original matrix.
+    _to : Py_ssize_t
+        The ending index of the submatrix view in the original matrix.
+    conjugate_fill : bint
+        Whether to fill the submatrix view with the conjugate of the original matrix
+        values.
+    """
     def __init__(self, CCSMatrix Matrix, Py_ssize_t _from, Py_ssize_t _to, unicode name, bint conjugate_fill):
         self.name = name
         self.M = weakref.ref(Matrix)
@@ -620,17 +764,51 @@ cdef class SubCCSView:
         self.conjugate_fill = conjugate_fill
 
     @property
-    def from_idx(self): return self._from
+    def from_idx(self):
+        """
+        Returns the starting index of the submatrix view in the original matrix.
+
+        Returns
+        -------
+        Py_ssize_t
+            The starting index of the submatrix view.
+        """
+        return self._from
 
     @property
-    def to_idx(self): return self._to
+    def to_idx(self):
+        """
+        Returns the ending index of the submatrix view in the original matrix.
+
+        Returns
+        -------
+        Py_ssize_t
+            The ending index of the submatrix view.
+        """
+        return self._to
 
     @property
     def shape(self):
+        """
+        Returns the shape of the submatrix view.
+
+        Returns
+        -------
+        tuple
+            The shape of the submatrix view, as a tuple of two integers.
+        """
         return (self.size1, self.size2)
 
     @property
     def strides(self):
+        """
+        Returns the strides of the submatrix view.
+
+        Returns
+        -------
+        tuple
+            The strides of the submatrix view, as a tuple of two integers.
+        """
         return (self.stride1, self.stride2)
 
     @property
@@ -648,6 +826,20 @@ cdef class SubCCSView:
             self.A[key] = -value # minus sign for off-diag blocks
 
     def _updateview_(self):
+        """
+        Updates the numpy array view of the submatrix when the underlying matrix
+        has been constructed.
+
+        This method retrieves the numpy array view of the submatrix from the original
+        matrix, and stores it along with some details about it. These details are used
+        in the fast filling routines.
+
+        It also updates the shape and strides of the submatrix view, and the view and
+        size of the right-hand side (rhs) of the system of equations represented by
+        the original matrix.
+
+        Note: This method is intended to be called internally, not by users of the class.
+        """
         # Here we store the numpy array wrapper for the memory location
         # as well as some details about it. The details are used in the
         # fast filling routines
@@ -1437,6 +1629,23 @@ cdef class KLUMatrix(CCSMatrix):
     and solve the matrix via KLU.
     """
     def __cinit__(self, unicode name, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0):
+        """
+        Initializes the KLU matrix object.
+
+        Parameters
+        ----------
+        name : unicode
+            The name of the matrix.
+        klu_ordering : int, optional
+            The ordering method to use in KLU, by default 0.
+        klu_scale : int, optional
+            The scaling method to use in KLU, by default 2.
+        klu_btf : int, optional
+            Whether to use BTF preordering in KLU, by default 1.
+        klu_maxwork : int, optional
+            The maximum amount of work to do in KLU, by default 0.
+
+        """
         self.Symbolic = NULL
         self.Numeric  = NULL
 
@@ -1452,7 +1661,20 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Symbolic: klu_l_free_symbolic(&self.Symbolic, &self.Common)
 
     cpdef factor(self) :
-        """Factor the matrix."""
+        """
+        Factor the matrix using KLU.
+
+        This method first analyzes the matrix structure using `klu_l_analyze`,
+        then factors the matrix using `klu_zl_factor`, and finally sorts the
+        factorization using `klu_zl_sort`.
+
+        Raises
+        ------
+        Exception
+            If an error occurs in KLU during analysis, factoring, or sorting,
+            an exception is raised with a message indicating the status code
+            and its corresponding string.
+        """
         self.Symbolic = klu_l_analyze(self.num_eqs,
                                       self.col_ptr,
                                       self.row_idx,
@@ -1476,7 +1698,21 @@ cdef class KLUMatrix(CCSMatrix):
             raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
 
     cpdef refactor(self) :
-        """Re-factor the matrix."""
+        """
+        Refactor the matrix using KLU.
+
+        This method attempts to refactor the matrix using `klu_zl_refactor`. If the
+        refactorization is not successful and the matrix appears singular (status
+        code 1), it tries to factor the matrix again using the `factor` method. If
+        the matrix is still not factorizable, an exception is raised.
+
+        Raises
+        ------
+        RuntimeError
+            If an error occurs in KLU during refactorization and the matrix does not
+            appear singular, a runtime error is raised with a message indicating the
+            status code and its corresponding string.
+        """
         klu_zl_refactor(self.col_ptr,
                         self.row_idx,
                          <double*>self.values,

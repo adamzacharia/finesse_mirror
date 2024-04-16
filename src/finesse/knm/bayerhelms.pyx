@@ -438,7 +438,7 @@ cdef void compute_knm_matrix_bh(
         int nthreads = 0
 
     if parallel:
-        # See CarrierSignalMatrixSimulation.initialise_sim_config_data
+        # See SparseMatrixSimulation.initialise_sim_config_data
         # for details on the thread count setting logic used here
         nthreads = determine_nthreads_even(N, 10)
 

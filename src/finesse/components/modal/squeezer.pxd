@@ -1,7 +1,7 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.cymath.complex cimport complex_t
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.element cimport BaseCValues
+from finesse.element_workspace cimport BaseCValues
 from finesse.cymath.complex cimport DenseZVector
 
 import numpy as np
