@@ -1,5 +1,3 @@
-"""Cython utility functions for OpenMP multi-threading support."""
-
 from finesse.cymath.math cimport ceil, floor
 from finesse.cymath.math cimport nmin
 

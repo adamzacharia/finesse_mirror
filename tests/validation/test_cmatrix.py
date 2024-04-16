@@ -1,6 +1,6 @@
+from finesse.cymath.cmatrix import KLUMatrix
 import numpy as np
 import pytest
-from finesse.cmatrix import KLUMatrix
 from scipy.sparse import random
 
 

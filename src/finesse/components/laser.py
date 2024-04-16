@@ -126,8 +126,24 @@ class Laser(Connector, FrequencyGenerator):
             f"{self.name}.dofs.pitch", None, self.mech.pitch, 1
         )
 
+    def optical_equations(self):
+        return {}
+
     def _source_frequencies(self):
         return [self.f.ref]
+
+    def source_equation(self, node, f):
+        """Returns optical carrier field to inject for a simulation."""
+        E = self.get_output_field(self._model.homs)
+
+        eps0_c = self._model._settings.EPSILON0_C
+        if node is self.p1.o and (f is self.f.ref or f == self.f.value):
+            scalar = np.sqrt(2 * self.P.ref / eps0_c) * np.exp(
+                1.0j * np.pi / 180 * self.phase.ref
+            )
+            return scalar * E
+        else:
+            return None
 
     @property
     def power_coeffs(self):

@@ -1,12 +1,13 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj, cexp
 from finesse.simulations.base cimport ModelSettings
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
-from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, GouyFuncWrapper
-from finesse.element cimport BaseCValues
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
+from finesse.simulations.workspace cimport GouyFuncWrapper
+from finesse.element_workspace cimport BaseCValues
 
 import numpy as np
 cimport numpy as np

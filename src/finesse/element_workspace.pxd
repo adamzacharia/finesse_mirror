@@ -1,6 +1,5 @@
 from cpython.ref cimport PyObject
-
-#cdef struct cy_expr
+from finesse.simulations.simulation cimport BaseSimulation
 
 from .cyexpr cimport (
     cy_expr,
@@ -22,6 +21,7 @@ cdef class BaseCValues:
 
 cdef class ElementWorkspace:
     cdef:
+        readonly BaseSimulation sim # simulation object this workspace is attached to
         readonly bint _unique_element # Only a single element of this type can be added to a model
         readonly object owner # Model element that owns this workspace
         public int owner_id # Owner's id for this particular simualation

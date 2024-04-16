@@ -3,18 +3,18 @@
 import logging
 
 import numpy as np
-from tqdm.auto import tqdm
 
 import finesse.config
 
 from ...env import is_interactive, warn
 from ...parameter import Parameter, deref
-from ...simulations import CarrierSignalMatrixSimulation
 from ...solutions import BaseSolution
 from . import elements_to_name
 from .base import Action, convert_str_to_parameter
 from .random import Change
 from .sensing import SensingMatrixDC, SensingMatrixSolution
+from ...simulations.sparse.simulation import SparseMatrixSimulation
+from tqdm.auto import tqdm
 
 LOGGER = logging.getLogger(__name__)
 
@@ -262,7 +262,7 @@ class RunLocks(Action):
         # we need a carrier signal simulation to run the locks
         if state.sim is None:
             raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
+        if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
         # gather locks from the model
@@ -816,18 +816,28 @@ class SetLockGains(Action):
             )
 
     def _do(self, state):
-        err_sigs = [lck.error_signal for lck in self.locks]
+        if state.sim is None:
+            raise Exception("Simulation has not been built")
+        if not isinstance(state.sim, SparseMatrixSimulation):
+            raise NotImplementedError()
+
+        if len(self.locks) == 0:
+            locks = tuple(lck for lck in state.model.locks)
+        else:
+            locks = tuple(state.model.elements[lock.name] for lock in self.locks)
+
+        err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
 
         gain_matrix = state.apply(self.sensing_action)
-        for idx, _ in enumerate(self.locks):
+        for idx, lock in enumerate(locks):
             err_sig = err_sig_names[idx]
             val = gain_matrix.out[idx, idx]
             if "_Q" in err_sig:
                 gain = val.imag
             else:
                 gain = val.real
-            self.locks[idx].gain = -self.gain_scale / gain
+            lock.gain = -self.gain_scale / gain
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:

@@ -10,7 +10,7 @@ from finesse.detectors.general import Detector
 from finesse.exceptions import ConvergenceException, FinesseException
 from finesse.parameter import float_parameter, bool_parameter
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.gaussian import optimise_HG00_q, optimise_HG00_q_scipy
+from finesse.gaussian import optimise_HG00_q_scipy
 
 LOGGER = logging.getLogger(__name__)
 
@@ -64,7 +64,9 @@ class OptimalQWorkspace(DetectorWorkspace):
             owner, sim, needs_carrier=needs_carrier, needs_signal=needs_signal
         )
         freq, self.mtx = fs[0]
-        self.idx = self.mtx.field(owner.node, freq.index, 0)
+        self.node_idx = self.mtx.node_id(owner.node)
+        self.f_idx = freq.index
+
         self.set_output_fn(self.__output)
         self.fix_spot_size = bool(owner.fix_spot_size.value)
         self.astigmatic = bool(owner.astigmatic.value)
@@ -72,9 +74,7 @@ class OptimalQWorkspace(DetectorWorkspace):
         self.direction = owner.direction
 
     def __output(self, ws):
-        E = np.asarray(
-            ws.mtx.out_view[ws.idx : (ws.idx + ws.sim.model_settings.num_HOMs)]
-        )
+        E = np.asarray(ws.mtx.node_field_vector(ws.node_idx, ws.f_idx))
         # Directly accessing the node q doesn't work during
         # a simulation as they are not updated
         # qx = ws.oinfo.nodes[0].qx
@@ -84,19 +84,16 @@ class OptimalQWorkspace(DetectorWorkspace):
         # qy = ws.sim.model.last_trace[ws.oinfo.nodes[0]].qy
         qx, qy = ws.sim.get_q(ws.oinfo.nodes[0])
         try:
-            if ws.fix_spot_size or not ws.astigmatic:
-                result = np.asarray(
-                    optimise_HG00_q_scipy(
-                        E,
-                        (qx, qy),
-                        ws.sim.model.homs,
-                        fix_spot_size=ws.fix_spot_size,
-                        astigmatic=ws.astigmatic,
-                        accuracy=self.accuracy,
-                    )
+            result = np.asarray(
+                optimise_HG00_q_scipy(
+                    E,
+                    (qx, qy),
+                    ws.sim.model.homs,
+                    fix_spot_size=ws.fix_spot_size,
+                    astigmatic=ws.astigmatic,
+                    accuracy=self.accuracy,
                 )
-            else:
-                result = np.asarray(optimise_HG00_q(E, (qx, qy), ws.sim.model.homs))
+            )
         except ConvergenceException:
             q = BeamParam(w0=np.nan, z=np.nan)
             result = np.array([q, q])
@@ -171,7 +168,7 @@ class OptimalQ(Detector):
         *,
         fix_spot_size=False,
         astigmatic=False,
-        accuracy=1e-6,
+        accuracy=1e-9,
         direction="both",
     ):
         if node.type is not NodeType.OPTICAL:

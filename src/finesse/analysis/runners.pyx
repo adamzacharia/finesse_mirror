@@ -1,16 +1,17 @@
-# cython: profile=False
+
 
 import logging
 
 cimport numpy as np
 import numpy as np
 import cython
-from libc.stdlib cimport free, malloc
+from libc.stdlib cimport free, calloc
 from cpython.ref cimport PyObject
 from finesse.cymath cimport complex_t
 import finesse
 from finesse.parameter cimport Parameter
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.simulations.sparse.simulation cimport BaseSimulation
+from finesse.simulations.homsolver cimport HOMSolver
 from finesse.solutions.array import ArraySolution
 from finesse.solutions.array cimport ArraySolution
 from finesse.detectors.workspace import DetectorWorkspace
@@ -21,41 +22,78 @@ from tqdm.auto import tqdm
 LOGGER = logging.getLogger(__name__)
 
 
-ctypedef object (*fptr_callback)(CarrierSignalMatrixSimulation)
+ctypedef object (*fptr_callback)(BaseSimulation)
 
 
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cpdef run_fsig_sweep(
-        CarrierSignalMatrixSimulation sim,
+        BaseSimulation sim,
         double[::1] axis,
-        long[::1] input_rhs_indices,
-        long[::1] output_rhs_indices,
+        long[::1] input_node_indices,
+        long[::1] output_node_indices,
         double[::1] input_scaling,
         double[::1] output_scaling,
         complex_t[:,:,::1] out,
         bint compute_open_loop,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
-    ) :
-    """ Runs a simulation to sweep over a signal frequency axis.
-    It does this in an optimised way for multiple inputs and outputs.
-    It does not use detectors to compute outputs, it will just solve
-    the matrix and return transfer functions between nodes. This is
-    so it can be used internally for computing TFs without need to add
-    detectors everywhere which the user has not specified.
+    ):
+    """Runs a simulation to sweep over a signal frequency axis. It does this in an
+    optimised way for multiple inputs and outputs. It does not use detectors to
+    compute outputs, it will just solve the matrix and return transfer functions
+    between nodes. This is so it can be used internally for computing TFs without
+    need to add detectors everywhere which the user has not specified.
+
+    Parameters
+    ----------
+    sim : BaseSimulation
+        The simulation object.
+    axis : numpy.ndarray
+        The signal frequency axis.
+    input_node_indices : numpy.ndarray
+        The indices of the input nodes.
+    output_node_indices : numpy.ndarray
+        The indices of the output nodes.
+    input_scaling : numpy.ndarray
+        The scaling factors for the input nodes.
+    output_scaling : numpy.ndarray
+        The scaling factors for the output nodes.
+    out : numpy.ndarray
+        The output array to store the transfer functions.
+    compute_open_loop : bool
+        A flag indicating whether to compute open loop transfer functions.
+    fsig_independant_outputs : tuple, optional
+        A tuple of fsig independent outputs.
+    fsig_dependant_outputs : tuple, optional
+        A tuple of fsig dependent outputs.
+
+    Returns
+    -------
+    out : numpy.ndarray
+        The transfer functions between nodes.
+    other_outputs : dict, optional
+        A dictionary of other outputs if fsig independent or dependent outputs are provided.
     """
     cdef:
+        HOMSolver signal = sim.signal
         int Na = len(axis)
-        int Ni = len(input_rhs_indices)
-        int No = len(output_rhs_indices)
+        int Ni = len(input_node_indices)
+        int No = len(output_node_indices)
         int i, o, j
         complex_t denom
         Parameter f = sim.model.fsig.f
         bint cast_out = False
         DetectorWorkspace dws
         dict other_outputs = None
+
+    for i in range(Ni):
+        if not (0 <= input_node_indices[i] < signal.num_nodes):
+            raise Exception(f"Input node index error: 0 <= {input_node_indices[i]} < {signal.num_nodes}")
+    for o in range(No):
+        if not (0 <= output_node_indices[o] < signal.num_nodes):
+            raise Exception(f"Output node index error: 0 <= {output_node_indices[o]} < {signal.num_nodes}")
 
     if out is None:
         out = np.zeros((Na, Ni, No), dtype=np.complex128)
@@ -69,41 +107,42 @@ cpdef run_fsig_sweep(
         other_outputs = {}
 
     # We'll be making our own RHS inputs for this simulation
-    sim.signal.manual_rhs = True
+    signal.manual_rhs = True
     cdef double ifsig = sim.model_settings.fsig
 
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
-        sim.signal.refill()
+        signal.refill()
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
                 other_outputs[dws.oinfo.name] = dws.get_output()
 
         for i in range(Ni):
-            sim.signal.clear_rhs()
-            sim.signal.set_source_fast_2(
-                input_rhs_indices[i], 1 * input_scaling[i]
+            signal.clear_rhs()
+            signal.set_source_fast(
+                input_node_indices[i], 0, 0, input_scaling[i], 0
             )
-            sim.signal.solve()
+            signal.solve()
             if not compute_open_loop:
+                signal.get_out_fast
                 for o in range(No):
-                    out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
+                    out[j][i][o] = signal.get_out_fast(output_node_indices[o], 0, 0)
 
                     # scale output
                     out[j][i][o] = out[j][i][o] * output_scaling[o]
             else:
                 for o in range(No):
-                    out[j][i][o] = sim.signal.out_view[output_rhs_indices[o]]
+                    out[j][i][o] = signal.get_out_fast(output_node_indices[o], 0, 0)
 
-                    if input_rhs_indices[i] == output_rhs_indices[o]:
+                    if input_node_indices[i] == output_node_indices[o]:
                         out[j][i][o] = out[j][i][o] - 1 # remove injected signal
                         out[j][i][o] = out[j][i][o]/(1+out[j][i][o])
                     else:
                         # We can divide out the 1/(1-H) closed loop behaviours by
                         # using the coupling computed back into the same input node
-                        denom = sim.signal.out_view[input_rhs_indices[i]] / input_scaling[i]
+                        denom = signal.get_out_fast(input_node_indices[i], 0, 0) / input_scaling[i]
                         if denom.real == denom.imag == 0:
                             out[j][i][o] = 0
                         else:
@@ -112,7 +151,7 @@ cpdef run_fsig_sweep(
                     # scale output
                     out[j][i][o] = out[j][i][o] * output_scaling[o]
 
-    sim.signal.manual_rhs = False
+    signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
     f.set_double_value(ifsig)
 
@@ -132,16 +171,17 @@ cpdef run_fsig_sweep(
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cpdef run_fsig_sweep2(
-        CarrierSignalMatrixSimulation sim,
+        BaseSimulation sim,
         double[::1] axis,
-        long[::1] input_rhs_indices,
-        long[::1] output_rhs_indices,
+        long[::1] input_node_indices,
+        long[::1] input_freq_indices,
+        long[::1] output_node_indices,
         double[::1] input_scaling,
         double[::1] output_scaling,
         complex_t[:, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
-    ) :
+    ):
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
 
@@ -158,36 +198,50 @@ cpdef run_fsig_sweep2(
         shape of (frequencies, outputs, inputs, HOMs)
     """
     cdef:
-        int Nm = sim.signal.nhoms
+        HOMSolver signal = sim.signal
+        int Nm = signal.nhoms
         int Na = len(axis)
-        int Ni = len(input_rhs_indices)
-        int No = len(output_rhs_indices)
+        int Ni = len(input_node_indices)
+        int No = len(output_node_indices)
         int i, o, j, k
         Parameter f = sim.model.fsig.f
         bint cast_out = False
         DetectorWorkspace dws
         dict other_outputs = None
 
+    if len(input_node_indices) != len(input_freq_indices):
+        raise Exception("input node and frequency indices should be the same length")
+
+    for i in range(Ni):
+        if not (0 <= input_node_indices[i] < signal.num_nodes):
+            raise Exception(f"Input node index error: 0 <= {input_node_indices[i]} < {signal.num_nodes}")
+        if not (0 <= input_freq_indices[i] < signal.optical_frequencies.size):
+            raise Exception(f"Input frequency index error: 0 <= {input_freq_indices[i]} < {signal.optical_frequencies.size}")
+
+    for o in range(No):
+        if not (0 <= output_node_indices[o] < signal.num_nodes):
+            raise Exception(f"Output node index error: 0 <= {output_node_indices[o]} < {signal.num_nodes}")
+
     if out is None:
         out = np.zeros((Na, No, Ni, Nm), dtype=np.complex128)
         cast_out = True
     else:
-        assert(out.shape[0] == Ni)
-        assert(out.shape[1] == Na)
-        assert(out.shape[2] == No)
-        assert(out.shape[3] == Nm)
+        assert out.shape[0] == Ni
+        assert out.shape[1] == Na
+        assert out.shape[2] == No
+        assert out.shape[3] == Nm
 
     if fsig_independant_outputs or fsig_dependant_outputs:
         other_outputs = {}
 
     # We'll be making our own RHS inputs for this simulation
-    sim.signal.manual_rhs = True
+    signal.manual_rhs = True
     cdef double ifsig = sim.model_settings.fsig
 
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
-        sim.signal.refill()
+        signal.refill()
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
@@ -195,19 +249,19 @@ cpdef run_fsig_sweep2(
 
         for i in range(Ni):
             for k in range(Nm):
-                sim.signal.clear_rhs()
+                signal.clear_rhs()
                 # Loop over each mode at this node
-                sim.signal.set_source_fast_2(
-                    input_rhs_indices[i] + k, 1 * input_scaling[i]
+                signal.set_source_fast(
+                    input_node_indices[i], input_freq_indices[i], k, input_scaling[i], 0,
                 )
-                sim.signal.solve()
+                signal.solve()
                 for o in range(No):
-                    out[j][o][i][k] = sim.signal.out_view[output_rhs_indices[o]]
+                    out[j][o][i][k] = signal.get_out_fast(output_node_indices[o], 0, 0)
                     # scale output
                     out[j][o][i][k] = out[j][o][i][k] * output_scaling[o]
 
     out /= np.sqrt(2) # normalise for the correct amplitude
-    sim.signal.manual_rhs = False
+    signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
     f.set_double_value(ifsig)
 
@@ -227,10 +281,12 @@ cpdef run_fsig_sweep2(
 @cython.wraparound(False)
 @cython.initializedcheck(False)
 cpdef run_fsig_sweep3(
-        CarrierSignalMatrixSimulation sim,
+        BaseSimulation sim,
         double[::1] axis,
-        long[::1] input_rhs_indices,
-        long[::1] output_rhs_indices,
+        long[::1] input_node_indices,
+        long[::1] input_freq_indices,
+        long[::1] output_node_indices,
+        long[::1] output_freq_indices,
         double[::1] input_scaling,
         double[::1] output_scaling,
         complex_t[:, :, :, :, ::1] out,
@@ -253,15 +309,33 @@ cpdef run_fsig_sweep3(
         shape of (frequencies, outputs, inputs, HOMs, HOMs)
     """
     cdef:
-        int Nm = sim.signal.nhoms
+        HOMSolver signal = sim.signal
+        int Nm = signal.nhoms
         int Na = len(axis)
-        int Ni = len(input_rhs_indices)
-        int No = len(output_rhs_indices)
+        int Ni = len(input_node_indices)
+        int No = len(output_node_indices)
         int i, o, j, k, l
         Parameter f = sim.model.fsig.f
         bint cast_out = False
         DetectorWorkspace dws
         dict other_outputs = None
+
+    if len(input_node_indices) != len(input_freq_indices):
+        raise Exception("Input node and frequency indices should be the same length")
+    if len(output_node_indices) != len(output_freq_indices):
+        raise Exception("Output node and frequency indices should be the same length")
+
+    for i in range(Ni):
+        if not (0 <= input_node_indices[i] < signal.num_nodes):
+            raise Exception(f"Input node index error: 0 <= {input_node_indices[i]} < {signal.num_nodes}")
+        if not (0 <= input_freq_indices[i] < signal.optical_frequencies.size):
+            raise Exception(f"Input frequency index error: 0 <= {input_freq_indices[i]} < {signal.optical_frequencies.size}")
+
+    for o in range(No):
+        if not (0 <= output_node_indices[o] < signal.num_nodes):
+            raise Exception(f"Output node index error: 0 <= {output_node_indices[o]} < {signal.num_nodes}")
+        if not (0 <= output_freq_indices[i] < signal.optical_frequencies.size):
+            raise Exception(f"Output frequency index error: 0 <= {output_freq_indices[i]} < {signal.optical_frequencies.size}")
 
     if out is None:
         out = np.zeros((Na, No, Ni, Nm, Nm), dtype=np.complex128)
@@ -277,13 +351,13 @@ cpdef run_fsig_sweep3(
         other_outputs = {}
 
     # We'll be making our own RHS inputs for this simulation
-    sim.signal.manual_rhs = True
+    signal.manual_rhs = True
     cdef double ifsig = sim.model_settings.fsig
 
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
-        sim.signal.refill()
+        signal.refill()
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
@@ -291,20 +365,20 @@ cpdef run_fsig_sweep3(
 
         for i in range(Ni):
             for k in range(Nm):
-                sim.signal.clear_rhs()
+                signal.clear_rhs()
                 # Loop over each mode at this node
-                sim.signal.set_source_fast_2(
-                    input_rhs_indices[i] + k, 1 * input_scaling[i]
+                signal.set_source_fast(
+                    input_node_indices[i], input_freq_indices[i], k, 1 * input_scaling[i], 0
                 )
-                sim.signal.solve()
+                signal.solve()
                 for o in range(No):
                     for l in range(Nm):
                         # select output mode and scale output
-                        out[j][o][i][l][k] = sim.signal.out_view[output_rhs_indices[o]+l] * output_scaling[o]
+                        out[j][o][i][l][k] = signal.get_out_fast(output_node_indices[o], output_freq_indices[o], l) * output_scaling[o]
 
     # Do not need this 1/sqrt{2} scaling as we're just doing optical to optical
     #out /= np.sqrt(2) # normalise for the correct amplitude
-    sim.signal.manual_rhs = False
+    signal.manual_rhs = False
     sim.model_settings.fsig = ifsig
     f.set_double_value(ifsig)
 
@@ -336,7 +410,7 @@ def run_axes_scan(
         str progress_bar_desc = ""
     ):
     cdef:
-        CarrierSignalMatrixSimulation sim = state.sim
+        BaseSimulation sim = state.sim
         int Np = len(params)
         int No = len(offsets)
         int Na = len(axes)
@@ -363,11 +437,11 @@ def run_axes_scan(
         # Can't have a memory view of typed ndarray apparently.
         # So here we check the axes are double c-continuous and
         # then save the double pointer
-        ptr_axes = <double**> malloc(Na*sizeof(double*))
+        ptr_axes = <double**> calloc(Na, sizeof(double*))
         if not ptr_axes:
             raise MemoryError()
 
-        ptr_axes_len = <int*> malloc(Na * sizeof(int))
+        ptr_axes_len = <int*> calloc(Na, sizeof(int))
         if not ptr_axes_len:
             raise MemoryError()
 
@@ -382,7 +456,7 @@ def run_axes_scan(
         # Then to get around some annoying python referencing and issues
         # with accessing cdefs of extension types in a memory view we
         # make an array of PyObjects
-        ptr_params = <PyObject**> malloc(Np*sizeof(PyObject*))
+        ptr_params = <PyObject**> calloc(Np, sizeof(PyObject*))
         if not ptr_params:
             raise MemoryError()
         for i in range(Np):

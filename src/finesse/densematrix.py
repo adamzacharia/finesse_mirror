@@ -3,7 +3,7 @@ import weakref
 import numpy as np
 
 
-from finesse.cmatrix import _Column, _SubMatrix
+from finesse.cymath.cmatrix import _Column, _SubMatrix
 from numpy.lib.stride_tricks import as_strided
 
 LOGGER = logging.getLogger(__name__)

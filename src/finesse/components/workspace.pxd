@@ -1,11 +1,9 @@
-from finesse.element cimport ElementWorkspace
-from finesse.cmatrix cimport SubCCSView2DArray
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.cymath.cmatrix cimport SubCCSView2DArray
+from finesse.simulations.workspace cimport ABCDWorkspace
 
 from cpython.ref cimport PyObject
 
 ctypedef object (*fptr_c_fill)(ConnectorWorkspace)
-ctypedef int (*fptr_c_gouy)(ConnectorWorkspace) except -1
 
 cpdef enum ConnectorCallbacks:
     FILL_MATRIX = 1,
@@ -23,11 +21,6 @@ cdef class FillFuncWrapper:
     cdef fptr_c_fill func
     @staticmethod
     cdef FillFuncWrapper make_from_ptr(fptr_c_fill f)
-
-cdef class GouyFuncWrapper:
-    cdef fptr_c_gouy func
-    @staticmethod
-    cdef GouyFuncWrapper make_from_ptr(fptr_c_gouy f)
 
 cdef struct node_noise_info:
     Py_ssize_t idx
@@ -70,15 +63,11 @@ cdef class ConnectorMatrixSimulationInfo:
         readonly dict connection_settings
 
 
-cdef class ConnectorWorkspace(ElementWorkspace):
+cdef class ConnectorWorkspace(ABCDWorkspace):
     cdef readonly:
         ConnectorMatrixSimulationInfo carrier
         ConnectorMatrixSimulationInfo signal
-        CarrierSignalMatrixSimulation sim
         NoiseInfo input_noise
         NoiseInfo output_noise
-        GouyFuncWrapper fn_gouy_c  # C set Gouy phase function
-        object fn_gouy_py  # Python set gouy function
 
     cdef setup_quantum_noise(self)
-    cpdef compile_abcd_cy_exprs(self)

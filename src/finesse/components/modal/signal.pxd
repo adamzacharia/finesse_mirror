@@ -1,5 +1,5 @@
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
-from finesse.element cimport BaseCValues
+from finesse.element_workspace cimport BaseCValues
 
 cdef class SignalGeneratorValues(BaseCValues):
     cdef public:

@@ -1,13 +1,13 @@
-# cython: profile=False
+
 
 import logging
 import numpy as np
 
 from finesse.config import config_instance
-from finesse.cmatrix import KLUMatrix
-from finesse.cmatrix cimport KLUMatrix
+from finesse.cymath.cmatrix import KLUMatrix
+from finesse.cymath.cmatrix cimport KLUMatrix
 from finesse.cymath cimport complex_t
-from finesse.simulations.basematrix cimport MatrixSystemSolver
+from .solver cimport SparseSolver
 
 LOGGER = logging.getLogger(__name__)
 
@@ -44,15 +44,12 @@ class KLUStatsDetector(Detector):
         return ws.fn()
 
 
-cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
-    cdef double prev_rcond
-    cdef double rcond_diff_lim
-
+cdef class KLUSolver(SparseSolver):
     def __init__(self, *args, **kwargs):
         super().__init__(KLUMatrix, *args, **kwargs)
         self.rcond_diff_lim = float(config_instance()["klu"]["rcond_diff_lim"])
 
-    cdef refactor(self) :
+    cpdef refactor(self) :
         #cdef double rcond = (<KLUMatrix>self._M).rcond()
         #cdef double diff = abs((self.prev_rcond - rcond)/self.prev_rcond)
 
@@ -63,13 +60,11 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
         #    self._M.refactor()
         self._M.refactor()
 
-    cdef solve(self) :
+    cpdef solve(self) :
         self._M.solve()
         self.num_solves += 1
-        #self._M.print_rhs()
-        #self._M.print_matrix()
 
-    cdef solve_noises(self) :
+    cpdef solve_noises(self) :
         cdef:
             Py_ssize_t idx, i
             bint factor = False
@@ -147,56 +142,17 @@ cdef class KLUMatrixSystemSolver(MatrixSystemSolver):
     cpdef double rgrowth(self) noexcept:
         return (<KLUMatrix>self._M).rgrowth()
 
-    cdef construct(self) :
-        # Initialising the simulation expects there to be a self._M class that handles the
-        # matrix build/memory/etc. This must be set before initialising.
-        self._M.construct()
-        if self.is_signal_matrix:
-            for M in self._noise_matrices.values():
-                M.construct(diagonal_fill=0)
-        # Point output of matrix to RHS view which klu replaces with solution after solving
-        self.out_view = self._M.rhs_view[0]
-
-    cdef initial_run(self) :
+    cpdef initial_run(self) :
         self.initial_fill()
         self._M.factor()
         self.prev_rcond = self._M.rcond()
         self.fill_rhs()
         self.solve()
 
-    cdef add_noise_matrix(self, object key) :
+    cpdef add_noise_matrix(self, object key):
         if key in self._noise_matrices:
             raise ValueError(f"Noise matrix '{key}' already added to system.")
         self._noise_matrices[key] = KLUMatrix(str(key))
 
-    cdef add_rhs(self, unicode key) :
+    cpdef add_rhs(self, unicode key) :
         self._M.get_rhs_index(key)
-
-    # def __enter__(self):
-    #     """
-    #     When entered the Simulation object will create the matrix to be used in
-    #     the simulation.
-
-    #     This is where the matrix gets allocated and constructed. It will expect
-    #     that the model structure does not change after this until it has been
-    #     exited.
-    #     """
-    #     # Set the matrix method we'll be using to run this simulation
-    #     self._M = KLUMatrix(self.name)
-    #     # Initialising the simulation expects there to be a self._M class that handles the
-    #     # matrix build/memory/etc. This must be set before initialising.
-
-    #     self._initialise()
-
-    #     self._M.construct()
-    #     # Point output to RHS view which klu replaces with solution after solving
-    #     self.out_view = self._M.rhs_view
-
-    #     self.initial_fill()
-    #     self._M.factor()
-    #     self.prev_rcond = self._M.rcond()
-    #     self.rcond_diff_lim = float(config_instance()['klu']['rcond_diff_lim'])
-    #     self.fill_rhs()
-    #     self.solve()
-
-    #     return self

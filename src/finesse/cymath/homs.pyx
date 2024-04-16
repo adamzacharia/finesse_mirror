@@ -328,10 +328,6 @@ cdef class HGModeWorkspace:
 
         cdef int nthreads = determine_nthreads_even(N, 50)
 
-        print(self.uws.xpre_factor)
-        print(hermite(self.uws.n, self.uws.root2_on_wx * xs[0]))
-        print(cexp(self.uws.xgauss_exponent * xs[0] * xs[0]))
-
         cdef Py_ssize_t i
         for i in prange(N, nogil=True, num_threads=nthreads):
             out[i] = u_nconst(&self.uws, xs[i])

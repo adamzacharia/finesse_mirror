@@ -11,6 +11,7 @@ from finesse.detectors.general import (
     NoiseDetector,
     SymbolDetector,
 )
+from .math_detector import MathDetector
 from finesse.detectors.amplitude_detector import AmplitudeDetector
 from finesse.detectors.field_detector import FieldDetector
 from finesse.detectors.bpdetector import BeamProperty, BeamPropertyDetector
@@ -46,7 +47,6 @@ from finesse.detectors.quantum_noise_detector import (
     GeneralQuantumNoiseDetector,
 )
 from .optimal_q import OptimalQ
-from .math_detector import MathDetector
 
 __all__ = (
     "Detector",

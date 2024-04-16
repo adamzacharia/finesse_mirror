@@ -1,7 +1,6 @@
 """Transmissive optical components which focus or disperse light beams."""
 
 import logging
-
 import numpy as np
 
 from finesse.components.general import Connector, InteractionType, NoiseType
@@ -9,6 +8,7 @@ from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 from finesse.tracing import abcd
+from finesse.symbols import Matrix, Constant
 
 from finesse.env import warn
 from finesse.warnings import UnreasonableComponentValueWarning
@@ -51,7 +51,6 @@ class Lens(Connector):
 
     def __init__(self, name, f=np.inf):
         super().__init__(name)
-
         self.f = f
         self.OPD_map = None
 
@@ -76,6 +75,18 @@ class Lens(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
+
+    def optical_equations(self):
+        if self._model._settings.is_modal:
+            return {
+                f"{self.name}.P1i_P2o": Matrix(f"{self.name}.K12"),
+                f"{self.name}.P2i_P1o": Matrix(f"{self.name}.K21"),
+            }
+        else:
+            return {
+                f"{self.name}.P1i_P2o": Constant(1),
+                f"{self.name}.P2i_P1o": Constant(1),
+            }
 
     def _check_f(self, value):
         if value == 0:
@@ -215,9 +226,9 @@ class Lens(Connector):
         self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
 
     def _get_workspace(self, sim):
-        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
-        if isinstance(sim, CarrierSignalMatrixSimulation):
+        if isinstance(sim, SparseMatrixSimulation):
             from finesse.components.modal.lens import LensWorkspace, lens_fill_qnoise
 
             _, is_changing = self._eval_parameters()

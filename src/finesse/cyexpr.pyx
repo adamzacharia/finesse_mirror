@@ -13,12 +13,11 @@ The ``cy_expr`` struct, and associated functions, are wrappers around the C
 based math parsing and evaluation engine, `tinyexpr <https://github.com/codeplea/tinyexpr>`_.
 """
 
+from libc.stdlib cimport calloc, free
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
-from libc.stdlib cimport malloc, free
-
 
 cdef cy_expr* cy_expr_new() except NULL nogil:
-    cdef cy_expr* ce_p = <cy_expr*> malloc(sizeof(cy_expr))
+    cdef cy_expr* ce_p = <cy_expr*> calloc(1, sizeof(cy_expr))
     if not ce_p:
         with gil:
             raise MemoryError()
@@ -34,7 +33,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)
 
-    ex.variables = <te_variable*> malloc(Nparams * sizeof(te_variable))
+    ex.variables = <te_variable*> calloc(Nparams, sizeof(te_variable))
     if not ex.variables:
         raise MemoryError()
 
@@ -62,7 +61,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     ex.expr = te_compile(byte_op_str, ex.variables, Nparams, &err)
 
     if not ex.expr:
-        error_loc_str = "    {m: <{pos}}^".format(m='', pos=str(err - 1))
+        error_loc_str = "    {m: <{pos}}^".format(m="", pos=str(err - 1))
         raise RuntimeError(
             "Bug encountered! Internal cy_expr parsing error on:\n"
            f"    {op_str}\n" +

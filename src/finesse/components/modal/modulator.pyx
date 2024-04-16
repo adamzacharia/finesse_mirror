@@ -2,10 +2,11 @@
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport radians
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.sparse.solver cimport SparseSolver
 from finesse.frequency cimport frequency_info_t
 from finesse.utilities import refractive_index
-from finesse.cmatrix cimport SubCCSView
+from finesse.cymath.cmatrix cimport SubCCSView
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 from numpy cimport ndarray
@@ -38,7 +39,7 @@ cdef class ModulatorOpticalConnections:
     """Contains C accessible references to submatrices for
     optical connections for this element.
     """
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, SparseSolver mtx):
         cdef int Nf = mtx.optical_frequencies.size
 
         self.P1i_P2o = SubCCSView2DArray(Nf, Nf)
@@ -51,7 +52,7 @@ cdef class ModulatorSignalConnections:
     """Contains C accessible references to submatrices for
     optical connections for this element.
     """
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, SparseSolver mtx):
         cdef int Nf = mtx.optical_frequencies.size
 
         self.amp_P2o = SubCCSView2DArray(1, Nf)
@@ -102,7 +103,7 @@ cdef void set_coupling_orders(ndarray orders, int set_order, double f, mtx, modu
 
 
 cdef class ModulatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, object owner, BaseSimulation sim):
         cdef Py_ssize_t i
         super().__init__(owner,
             sim,
@@ -388,7 +389,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
             ws.increment_sig[f.index] |= 1
 
 
-# def modulator_fill(object modulator, ModulatorWorkspace ws, MatrixSystemSolver mtx, connections, dict values, dict cporders, unicode
+# def modulator_fill(object modulator, ModulatorWorkspace ws, SparseSolver mtx, connections, dict values, dict cporders, unicode
 #         mod_type, bint quantum_fill=False):
 
 

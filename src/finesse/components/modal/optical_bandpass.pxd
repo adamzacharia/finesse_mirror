@@ -1,9 +1,9 @@
 from finesse.frequency cimport frequency_info_t
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.knm cimport KnmMatrix
 from finesse.cymath cimport complex_t
 from finesse.simulations.base cimport ModelSettings, NodeBeamParam
-from finesse.element cimport BaseCValues
+from finesse.element_workspace cimport BaseCValues
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from cpython.ref cimport PyObject

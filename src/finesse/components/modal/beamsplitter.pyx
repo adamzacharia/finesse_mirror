@@ -8,7 +8,7 @@ from finesse.cymath.complex cimport conj, cexp
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.cymath.math cimport sqrt
 from finesse.frequency cimport FrequencyContainer
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.symbols import Symbol
 from finesse.cymath.complex cimport DenseZVector
 from finesse.utilities import refractive_index
@@ -30,7 +30,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class BeamsplitterOpticalConnections:
-    def __cinit__(self, object bs, MatrixSystemSolver mtx):
+    def __cinit__(self, object bs, HOMSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
         Nf = mtx.optical_frequencies.size
@@ -54,7 +54,7 @@ cdef class BeamsplitterOpticalConnections:
 
 
 cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
-    def __cinit__(self, object bs, MatrixSystemSolver mtx):
+    def __cinit__(self, object bs, HOMSolver mtx):
         cdef:
             int Nfo =  mtx.optical_frequencies.size
 
@@ -150,7 +150,7 @@ cdef class BeamsplitterValues(BaseCValues):
 
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, BaseSimulation sim):
         cdef FrequencyContainer fcnt
 
         super().__init__(
@@ -179,14 +179,23 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.cos_alpha_2 = np.cos(np.arcsin(self.nr1 / self.nr2 * np.sin(float(owner.alpha.value*DEG2RAD))))
 
         # tracing node information
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
-        self.P3i_id = sim.carrier.node_id(owner.p3.i)
-        self.P3o_id = sim.carrier.node_id(owner.p3.o)
-        self.P4i_id = sim.carrier.node_id(owner.p4.i)
-        self.P4o_id = sim.carrier.node_id(owner.p4.o)
+        self.P1i_id = sim.trace_node_index[owner.p1.i]
+        self.P1o_id = sim.trace_node_index[owner.p1.o]
+        self.P2i_id = sim.trace_node_index[owner.p2.i]
+        self.P2o_id = sim.trace_node_index[owner.p2.o]
+        self.P3i_id = sim.trace_node_index[owner.p3.i]
+        self.P3o_id = sim.trace_node_index[owner.p3.o]
+        self.P4i_id = sim.trace_node_index[owner.p4.i]
+        self.P4o_id = sim.trace_node_index[owner.p4.o]
+
+        self.car_p1o_idx = sim.carrier.node_id(owner.p1.o)
+        self.car_p1i_idx = sim.carrier.node_id(owner.p1.i)
+        self.car_p2o_idx = sim.carrier.node_id(owner.p2.o)
+        self.car_p2i_idx = sim.carrier.node_id(owner.p2.i)
+        self.car_p3o_idx = sim.carrier.node_id(owner.p3.o)
+        self.car_p3i_idx = sim.carrier.node_id(owner.p3.i)
+        self.car_p4o_idx = sim.carrier.node_id(owner.p4.o)
+        self.car_p4i_idx = sim.carrier.node_id(owner.p4.i)
 
         if sim.signal:
             self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)["rhs_index"]
@@ -197,7 +206,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             self.car_p3i_rhs_idx = sim.carrier.get_node_info(owner.p3.i)["rhs_index"]
             self.car_p4o_rhs_idx = sim.carrier.get_node_info(owner.p4.o)["rhs_index"]
             self.car_p4i_rhs_idx = sim.carrier.get_node_info(owner.p4.i)["rhs_index"]
-            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)["nhoms"]
+            self.car_p_num_hom = sim.carrier.get_node_info(owner.p1.o)["nhoms"]
 
             self.z_signal_enabled = owner.mech.z.full_name in sim.signal.nodes
             if self.z_signal_enabled:
@@ -250,7 +259,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             free(self.sym_abcd_elements[k])
             self.sym_abcd_elements[k] = NULL
 
-    cpdef compile_abcd_cy_exprs(self) :
+    def compile_abcd_cy_exprs(self):
         cdef:
             object beamsplitter = self.owner
             list abcd_handles = list(beamsplitter._abcd_matrices.values())
@@ -427,7 +436,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
     beamsplitter : :class:`.Beamsplitter`
         The beamsplitter object to fill.
 
-    sim : :class:`.CarrierSignalMatrixSimulation`
+    sim : :class:`.BaseSimulation`
         A handle to the simulation.
 
     values : dict
@@ -444,7 +453,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
     """
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
-
+        HOMSolver carrier = ws.sim.carrier
         double r = sqrt(ws.cvalues.R)
         double t = sqrt(ws.cvalues.T)
         double phi = DEG2RAD * ws.cvalues.phi
@@ -454,8 +463,8 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
         frequency_info_t *frequencies
         bs_optical_connections *conn = &ws.boc.opt_conn_ptrs
 
-    size = ws.sim.carrier.optical_frequencies.size
-    frequencies = ws.sim.carrier.optical_frequencies.frequency_info
+    size = carrier.optical_frequencies.size
+    frequencies = carrier.optical_frequencies.frequency_info
 
     for i in range(size):
         beamsplitter_fill_optical_2_optical(
@@ -467,6 +476,7 @@ beamsplitter_signal_fill = FillFuncWrapper.make_from_ptr(c_beamsplitter_signal_f
 cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) :
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
+        HOMSolver carrier = ws.sim.carrier
         double r = sqrt(ws.cvalues.R)
         double t = sqrt(ws.cvalues.T)
         double phi = DEG2RAD * ws.cvalues.phi
@@ -494,15 +504,15 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) :
         for i in range(size):
             freq = &(frequencies[i])
             if ws.z_mech_freqs_size == 1:
-                single_z_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+                single_z_mechanical_frequency_signal_calc(ws, carrier, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
-                multiple_z_mechanical_freq_signal_calc(ws, sconn, car_conn, freq, phi)
+                multiple_z_mechanical_freq_signal_calc(ws, carrier, sconn, car_conn, freq, phi)
 
     if ws.yaw_signal_enabled:
         for i in range(size):
             freq = &(frequencies[i])
             if ws.yaw_mech_freqs_size == 1:
-                single_yaw_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+                single_yaw_mechanical_frequency_signal_calc(ws, carrier, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
                 raise NotImplementedError()
 
@@ -510,17 +520,17 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) :
         for i in range(size):
             freq = &(frequencies[i])
             if ws.pitch_mech_freqs_size == 1:
-                single_pitch_mechanical_frequency_signal_calc(ws, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
+                single_pitch_mechanical_frequency_signal_calc(ws, carrier, sconn, car_conn, freq, phi, 0, freq.audio_carrier_index)
             else:
                 raise NotImplementedError()
 
 
-cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
+cdef void get_carrier_vectors(BeamsplitterWorkspace ws, HOMSolver carrier, int carrier_index,
         DenseZVector *c_p1_i, DenseZVector *c_p2_i,
         DenseZVector *c_p3_i, DenseZVector *c_p4_i,
         DenseZVector *c_p1_o, DenseZVector *c_p2_o,
         DenseZVector *c_p3_o, DenseZVector *c_p4_o
-    ) noexcept:
+    ) noexcept nogil:
     assert(c_p1_i)
     assert(c_p2_i)
     assert(c_p3_i)
@@ -529,40 +539,49 @@ cdef void get_carrier_vectors(BeamsplitterWorkspace ws, int carrier_index,
     assert(c_p2_o)
     assert(c_p3_o)
     assert(c_p4_o)
+    cdef Py_ssize_t N = 0
 
     c_p1_i.size = c_p1_o.size = c_p2_i.size = c_p2_o.size = ws.car_p_num_hom
     c_p1_i.stride = c_p1_o.stride = c_p2_i.stride = c_p2_o.stride = 1
     c_p3_i.size = c_p3_o.size = c_p4_i.size = c_p4_o.size = ws.car_p_num_hom
     c_p3_i.stride = c_p3_o.stride = c_p4_i.stride = c_p4_o.stride = 1
     # Get incoming/outgoing carrier field amplitudes
-    c_p1_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p2_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p3_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p3i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p4_i.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p4i_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p1_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p2_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p3_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p3o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
-    c_p4_o.ptr = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p4o_rhs_idx, ws.car_p_num_hom, carrier_index, 0
-    )]
+    c_p1_i.ptr = carrier.node_field_vector_fast(ws.car_p1i_idx, carrier_index, &N)
+    assert(c_p1_i.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p2_i.ptr = carrier.node_field_vector_fast(ws.car_p2i_idx, carrier_index, &N)
+    assert(c_p2_i.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p3_i.ptr = carrier.node_field_vector_fast(ws.car_p3i_idx, carrier_index, &N)
+    assert(c_p3_i.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p4_i.ptr = carrier.node_field_vector_fast(ws.car_p4i_idx, carrier_index, &N)
+    assert(c_p4_i.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p1_o.ptr = carrier.node_field_vector_fast(ws.car_p1o_idx, carrier_index, &N)
+    assert(c_p1_o.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p2_o.ptr = carrier.node_field_vector_fast(ws.car_p2o_idx, carrier_index, &N)
+    assert(c_p2_o.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p3_o.ptr = carrier.node_field_vector_fast(ws.car_p3o_idx, carrier_index, &N)
+    assert(c_p3_o.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p4_o.ptr = carrier.node_field_vector_fast(ws.car_p4o_idx, carrier_index, &N)
+    assert(c_p4_o.ptr != NULL)
+    assert(ws.car_p_num_hom == N)
 
 
 cdef void multiple_z_mechanical_freq_signal_calc (
         BeamsplitterWorkspace ws,
+        HOMSolver carrier,
         bs_signal_connections *conn,
         bs_optical_connections *car_conn,
         frequency_info_t *freq,
@@ -573,8 +592,8 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
     cdef:
         Py_ssize_t i, j
-        frequency_info_t *ofrequencies = ws.sim.carrier.optical_frequencies.frequency_info
-        Py_ssize_t osize = ws.sim.carrier.optical_frequencies.size
+        frequency_info_t *ofrequencies = carrier.optical_frequencies.frequency_info
+        Py_ssize_t osize = carrier.optical_frequencies.size
         double fs, fc, fm
 
     for i in range(osize): # Loop over optical DC
@@ -585,12 +604,13 @@ cdef void multiple_z_mechanical_freq_signal_calc (
 
             if (fc-fs == fm) or (fs-fc == fm):
                 single_z_mechanical_frequency_signal_calc(
-                    ws, conn, car_conn, freq, phi, j, i
+                    ws, carrier, conn, car_conn, freq, phi, j, i
                 )
 
 
 cdef void single_z_mechanical_frequency_signal_calc (
         BeamsplitterWorkspace ws,
+        HOMSolver carrier,
         bs_signal_connections *conn,
         bs_optical_connections *car_conn,
         frequency_info_t *freq,
@@ -603,7 +623,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
 
-    get_carrier_vectors(ws, carrier_index,
+    get_carrier_vectors(ws, carrier, carrier_index,
         &c_p1_i, &c_p2_i, &c_p3_i, &c_p4_i,
         &c_p1_o, &c_p2_o, &c_p3_o, &c_p4_o,
     )
@@ -700,6 +720,7 @@ cdef void single_z_mechanical_frequency_signal_calc (
 
 cdef void single_yaw_mechanical_frequency_signal_calc (
         BeamsplitterWorkspace ws,
+        HOMSolver carrier,
         bs_signal_connections *conn,
         bs_optical_connections *car_conn,
         frequency_info_t *freq, # audio sideband
@@ -726,7 +747,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
 
-    get_carrier_vectors(ws, carrier_index,
+    get_carrier_vectors(ws, carrier, carrier_index,
         &c_p1_i, &c_p2_i, &c_p3_i, &c_p4_i,
         &c_p1_o, &c_p2_o, &c_p3_o, &c_p4_o,
     )
@@ -862,6 +883,7 @@ cdef void single_yaw_mechanical_frequency_signal_calc (
 
 cdef void single_pitch_mechanical_frequency_signal_calc (
         BeamsplitterWorkspace ws,
+        HOMSolver carrier,
         bs_signal_connections *conn,
         bs_optical_connections *car_conn,
         frequency_info_t *freq, # audio sideband
@@ -888,7 +910,7 @@ cdef void single_pitch_mechanical_frequency_signal_calc (
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
         DenseZVector c_p3_i, c_p4_i, c_p3_o, c_p4_o
 
-    get_carrier_vectors(ws, carrier_index,
+    get_carrier_vectors(ws, carrier, carrier_index,
         &c_p1_i, &c_p2_i, &c_p3_i, &c_p4_i,
         &c_p1_o, &c_p2_o, &c_p3_o, &c_p4_o,
     )

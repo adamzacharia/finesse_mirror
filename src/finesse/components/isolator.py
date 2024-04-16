@@ -1,13 +1,17 @@
 """Optical components performing directional suppression of beams."""
 
 import logging
-
+import finesse
 import numpy as np
 
-from finesse.components.general import Connector, InteractionType
-from finesse.components.node import NodeDirection, NodeType
+from finesse.components.node import NodeType, NodeDirection
+from finesse.components.general import (
+    Connector,
+    InteractionType,
+)
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
+from finesse.symbols import Matrix
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,7 +32,6 @@ class Isolator(Connector):
 
     def __init__(self, name, S=0.0):
         super().__init__(name)
-
         self.S = S
 
         self._add_port("p1", NodeType.OPTICAL)
@@ -52,6 +55,20 @@ class Isolator(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
+
+    def optical_equations(self):
+        with finesse.symbols.simplification():
+            S = 10 ** (-self.S.ref / 20)
+            if self._model._settings.is_modal:
+                return {
+                    f"{self.name}.P1i_P2o": S * Matrix(f"{self.name}.K12"),
+                    f"{self.name}.P2i_P1o": S * Matrix(f"{self.name}.K21"),
+                }
+            else:
+                return {
+                    f"{self.name}.P1i_P2o": S,
+                    f"{self.name}.P2i_P1o": S,
+                }
 
     def _get_workspace(self, sim):
         from finesse.components.modal.isolator import IsolatorWorkspace

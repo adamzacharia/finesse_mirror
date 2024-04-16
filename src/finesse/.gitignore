@@ -3,5 +3,7 @@ SuiteSparse/bin
 SuiteSparse/lib
 *.c
 !tinyexpr.c
+!core_operator_graph.c
+!nary_expression_tree.c
 
 *.html

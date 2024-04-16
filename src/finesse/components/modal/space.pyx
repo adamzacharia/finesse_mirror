@@ -4,10 +4,12 @@ from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport cexp, ceq, creal, cimag, cabs
 from finesse.cymath.math cimport fabs, radians, degrees
 from finesse.cymath.gaussbeam cimport bp_gouy, transform_q
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView1DArray, SubCCSView2DArray
 from finesse.simulations.base cimport NodeBeamParam
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation, MatrixSystemSolver
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.homsolver cimport HOMSolver
+from finesse.simulations.workspace cimport ABCDWorkspace
 from finesse.symbols import Symbol
 
 cimport cython
@@ -31,7 +33,7 @@ cdef extern from "constants.h":
 
 
 cdef class SpaceOpticalConnections:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, HOMSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
         Nf = mtx.optical_frequencies.size
@@ -42,7 +44,7 @@ cdef class SpaceOpticalConnections:
 
 
 cdef class SpaceSignalConnections(SpaceOpticalConnections):
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, HOMSolver mtx):
         # Only 1D arrays of views as spaces don't
         # couple frequencies together.
         if not mtx.is_signal_matrix:
@@ -71,33 +73,40 @@ cdef class SpaceValues(BaseCValues):
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, object owner, BaseSimulation sim):
+        cdef HOMSolver carrier = sim.carrier
+        cdef HOMSolver signal = sim.signal
+
         super().__init__(
             owner, sim,
-            SpaceOpticalConnections(sim.carrier),
-            SpaceSignalConnections(sim.signal) if sim.signal else None,
+            SpaceOpticalConnections(carrier),
+            SpaceSignalConnections(signal) if signal is not None else None,
             SpaceValues()
         )
+
         # Here we cast connections and values to a non-specific object
         # so the fill functions don't have to and cython can optimise better
         self.sco = self.carrier.connections
-        self.scs = self.signal.connections if sim.signal else None
+        self.scs = self.signal.connections if signal is not None else None
         self.sv = self.values
 
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+        self.P1i_id = sim.trace_node_index[owner.p1.i]
+        self.P1o_id = sim.trace_node_index[owner.p1.o]
+        self.P2i_id = sim.trace_node_index[owner.p2.i]
+        self.P2o_id = sim.trace_node_index[owner.p2.o]
 
-        if sim.signal:
+        self.car_p1o_idx = sim.carrier.node_id(owner.p1.o)
+        self.car_p2o_idx = sim.carrier.node_id(owner.p2.o)
+
+        if signal is not None:
             # If we have a signal simulation then we need to cache some indicies
             # for grabbing data when filling
-            self.car_p1o_rhs_idx = sim.carrier.get_node_info(owner.p1.o)["rhs_index"]
-            self.car_p2o_rhs_idx = sim.carrier.get_node_info(owner.p2.o)["rhs_index"]
-            self.car_p_num_hom =   sim.carrier.get_node_info(owner.p1.o)["nhoms"]
-            self.strain_signal_enabled = owner.h.i.full_name in sim.signal.nodes
-            self.phase_signal_enabled = owner.phs.i.full_name in sim.signal.nodes
-            self.amp_signal_enabled = owner.amp.i.full_name in sim.signal.nodes
+            self.car_p1o_rhs_idx = carrier.get_node_info(owner.p1.o)["rhs_index"]
+            self.car_p2o_rhs_idx = carrier.get_node_info(owner.p2.o)["rhs_index"]
+            self.car_p_num_hom =   carrier.get_node_info(owner.p1.o)["nhoms"]
+            self.strain_signal_enabled = owner.h.i.full_name in signal.nodes
+            self.phase_signal_enabled = owner.phs.i.full_name in signal.nodes
+            self.amp_signal_enabled = owner.amp.i.full_name in signal.nodes
 
         self.couplings = <complex_t*> calloc(sim.model_settings.num_HOMs, sizeof(complex_t))
         if not self.couplings:
@@ -110,7 +119,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
 
         cy_expr_free(self.sym_abcd_B)
 
-    cpdef compile_abcd_cy_exprs(self) :
+    def compile_abcd_cy_exprs(self):
         cdef:
             object space = self.owner
             cdef object[:, ::1] M_sym = list(space._abcd_matrices.values())[0][0]
@@ -175,6 +184,7 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws) :
     """
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
+        HOMSolver carrier = ws.sim.carrier
         space_optical_connections *conns = <space_optical_connections*>&ws.sco.opt_ptrs
 
         double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
@@ -191,8 +201,8 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws) :
     gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
     gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
 
-    frequencies = ws.sim.carrier.optical_frequencies.frequency_info
-    size = ws.sim.carrier.optical_frequencies.size
+    frequencies = carrier.optical_frequencies.frequency_info
+    size = carrier.optical_frequencies.size
 
     for i in range(size):
         freq = &frequencies[i]
@@ -250,6 +260,7 @@ space_signal_fill = FillFuncWrapper.make_from_ptr(c_space_signal_fill)
 cdef object c_space_signal_fill(ConnectorWorkspace cws) :
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
+        HOMSolver signal = ws.sim.signal
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
         space_signal_connections *sconns = <space_signal_connections*>&ws.scs.sig_ptrs
 
@@ -266,8 +277,8 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws) :
     gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
     gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
 
-    frequencies = ws.sim.signal.optical_frequencies.frequency_info
-    size = ws.sim.signal.optical_frequencies.size
+    frequencies = signal.optical_frequencies.frequency_info
+    size = signal.optical_frequencies.size
 
     for i in range(size): # for each optical signal sideband
         space_fill_optical_2_optical(
@@ -299,6 +310,8 @@ cdef inline void phase_signal_fill(
     frequency_info_t *freq
 ) noexcept:
     cdef:
+        Py_ssize_t N = 0
+        HOMSolver carrier = ws.sim.carrier
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
         complex_t z = -1j * 0.5 # Just some pure phase modulation on the space outputs
@@ -308,18 +321,13 @@ cdef inline void phase_signal_fill(
     # This ensures that we include any gouy phase terms, etc.
     # that would otherwise need to be applied here as well,
     # compared to using the incoming fields.
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
+    c_p1_o = carrier.node_field_vector_fast(ws.car_p1o_idx, freq.audio_carrier_index, &N)
+    assert(c_p1_o != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p2_o = carrier.node_field_vector_fast(ws.car_p2o_idx, freq.audio_carrier_index, &N)
+    assert(c_p2_o != NULL)
+    assert(ws.car_p_num_hom == N)
 
     if sconns.SIGPHS_P1o[0][freq.index]:
         # Assume H only has a single frequency as input...
@@ -343,6 +351,8 @@ cdef inline void amplitude_signal_fill(
     frequency_info_t *freq
 ) noexcept:
     cdef:
+        Py_ssize_t N = 0
+        HOMSolver carrier = ws.sim.carrier
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
         # Just some pure amplitude modulate whatever
@@ -353,18 +363,13 @@ cdef inline void amplitude_signal_fill(
     # This ensures that we include any gouy phase terms, etc.
     # that would otherwise need to be applied here as well,
     # compared to using the incoming fields.
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
+    c_p1_o = carrier.node_field_vector_fast(ws.car_p1o_idx, freq.audio_carrier_index, &N)
+    assert(c_p1_o != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p2_o = carrier.node_field_vector_fast(ws.car_p2o_idx, freq.audio_carrier_index, &N)
+    assert(c_p2_o != NULL)
+    assert(ws.car_p_num_hom == N)
 
     if sconns.SIGAMP_P1o[0][freq.index]:
         # Assume H only has a single frequency as input...
@@ -388,10 +393,12 @@ cdef void strain_signal_fill(
     frequency_info_t *freq
 ) noexcept:
     cdef:
+        Py_ssize_t N = 0
         double w_g, m_g, w_0
         const complex_t* c_p1_o = NULL
         const complex_t* c_p2_o = NULL
         complex_t z
+        HOMSolver carrier = ws.sim.carrier
 
     # Reference for strain signal over a space...
     # Interferometer responses to gravitational waves:
@@ -415,18 +422,13 @@ cdef void strain_signal_fill(
     # This ensures that we include any gouy phase terms, etc.
     # that would otherwise need to be applied here as well,
     # compared to using the incoming fields.
-    c_p1_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p1o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
-    c_p2_o = &ws.sim.carrier.out_view[ws.sim.carrier.field_fast_2(
-        ws.car_p2o_rhs_idx,
-        ws.car_p_num_hom,
-        freq.audio_carrier_index,
-        0 # Select zeroth element, HOM storage is continuous in memory
-    )]
+    c_p1_o = carrier.node_field_vector_fast(ws.car_p1o_idx, freq.audio_carrier_index, &N)
+    assert(c_p1_o != NULL)
+    assert(ws.car_p_num_hom == N)
+
+    c_p2_o = carrier.node_field_vector_fast(ws.car_p2o_idx, freq.audio_carrier_index, &N)
+    assert(c_p2_o != NULL)
+    assert(ws.car_p_num_hom == N)
 
     if sconns.H_P1o[0][freq.index]:
         # Assume H only has a single frequency as input...
@@ -445,7 +447,7 @@ space_set_gouy = GouyFuncWrapper.make_from_ptr(c_set_gouy_phase)
 @cython.boundscheck(False)
 @cython.wraparound(False)
 @cython.initializedcheck(False)
-cdef int c_set_gouy_phase(ConnectorWorkspace cws) except -1:
+cdef int c_set_gouy_phase(ABCDWorkspace cws) except -1:
     cdef:
         SpaceWorkspace ws = <SpaceWorkspace>cws
         const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1i_id]

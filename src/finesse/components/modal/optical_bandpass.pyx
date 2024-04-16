@@ -1,4 +1,6 @@
-from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.sparse.solver cimport SparseSolver
+
 
 import numpy as np
 cimport numpy as np
@@ -16,7 +18,7 @@ cdef class OpticalBandpassConnections:
     """Contains C accessible references to submatrices for
     optical connections for this element.
     """
-    def __cinit__(self, object mirror, MatrixSystemSolver mtx):
+    def __cinit__(self, object mirror, SparseSolver mtx):
         # Only 1D arrays of submatrices as no frequency coupling happening
         cdef int Nf = mtx.optical_frequencies.size
         self.P1i_P2o = SubCCSView1DArray(Nf)
@@ -26,7 +28,7 @@ cdef class OpticalBandpassConnections:
 
 
 cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim, object HOM_filter_index):
+    def __init__(self, owner, BaseSimulation sim, object HOM_filter_index):
         cdef int index
         super().__init__(
             owner,
@@ -53,7 +55,7 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
 
 cdef void fill_optical_matrix(
         OpticalBandpassWorkspace ws,
-        MatrixSystemSolver matrix,
+        SparseSolver matrix,
         optical_bandpass_connections *connections
     ) noexcept:
     cdef double B = 2*np.pi*ws.cvalues.bandwidth

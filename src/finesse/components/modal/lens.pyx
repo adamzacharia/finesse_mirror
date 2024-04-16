@@ -1,11 +1,11 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
-from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.cymath.cmatrix cimport SubCCSView1DArray
 from finesse.symbols import Symbol
 from finesse.frequency cimport frequency_info_t
-from finesse.cmatrix cimport SubCCSView, SubCCSView1DArray
+from finesse.cymath.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport FillFuncWrapper
 from cpython.ref cimport PyObject
 
@@ -25,7 +25,7 @@ cdef class LensValues(BaseCValues):
 
 
 cdef class LensConnections:
-    def __cinit__(self, CarrierSignalMatrixSimulation sim):
+    def __cinit__(self, BaseSimulation sim):
         self.P1i_P2o = SubCCSView1DArray(sim.carrier.optical_frequencies.size)
         self.P2i_P1o = SubCCSView1DArray(sim.carrier.optical_frequencies.size)
 
@@ -34,7 +34,7 @@ cdef class LensConnections:
 
 
 cdef class LensWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, BaseSimulation sim):
         super().__init__(
             owner,
             sim,
@@ -45,10 +45,10 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         self.lc = self.carrier.connections
         self.lv = self.values
 
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+        self.P1i_id = sim.trace_node_index[owner.p1.i]
+        self.P1o_id = sim.trace_node_index[owner.p1.o]
+        self.P2i_id = sim.trace_node_index[owner.p2.i]
+        self.P2o_id = sim.trace_node_index[owner.p2.o]
 
         self.sym_abcd_Cx = NULL
         self.sym_abcd_Cy = NULL
@@ -57,7 +57,7 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         cy_expr_free(self.sym_abcd_Cx)
         cy_expr_free(self.sym_abcd_Cy)
 
-    cpdef compile_abcd_cy_exprs(self) :
+    def compile_abcd_cy_exprs(self):
         cdef:
             dict abcd_handles = self.owner._abcd_matrices
             tuple keyx = (self.owner.p1.i, self.owner.p2.o, "x")

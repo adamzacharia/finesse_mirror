@@ -2,8 +2,9 @@
 import logging
 
 cimport cython
-from ..cmatrix import SubCCSView
-from ..cmatrix cimport SubCCSView
+
+from finesse.cymath.cmatrix import SubCCSView
+from finesse.cymath.cmatrix cimport SubCCSView
 from ..components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from ..components.workspace import Connections
 from ..cymath cimport complex_t

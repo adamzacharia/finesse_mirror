@@ -10,7 +10,7 @@ from ...env import warn
 from finesse.cymath.complex cimport carg, cexp
 from scipy.linalg.cython_blas cimport zscal, zgemm
 
-from libc.stdlib cimport free, malloc, calloc
+from libc.stdlib cimport free, calloc
 from cpython.ref cimport PyObject
 
 from finesse.knm cimport (
@@ -26,7 +26,7 @@ from finesse.knm cimport (
 from finesse.knm.bayerhelms cimport fast_compute_knm_matrix_bh
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.knm.matrix cimport knm_loss, c_flip_odd_horizontal
-from finesse.cmatrix cimport SubCCSView
+from finesse.cymath.cmatrix cimport SubCCSView
 from finesse.components.workspace cimport ConnectorWorkspace, FillFuncWrapper, NoiseInfo
 from finesse.components.general import NodeType, NoiseType
 from finesse.cymath.gaussbeam cimport c_transform_q
@@ -55,8 +55,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         self.Kws = NULL
 
     def __init__(self, object owner, object sim, *args, **kwargs):
-        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
-        assert(isinstance(sim, CarrierSignalMatrixSimulation))
+        from finesse.simulations.simulation import BaseSimulation
+        assert(isinstance(sim, BaseSimulation))
         ConnectorWorkspace.__init__(self, owner, sim, *args, **kwargs)
 
         # Here we automatically generate the coupling strings used
@@ -77,17 +77,22 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         if self.onode_ids != NULL or self.oconn_info != NULL or self.Kws != NULL:
             raise MemoryError()
 
-        self.onode_ids = <Py_ssize_t*> malloc(sizeof(Py_ssize_t) * self.N_opt_ports * 2)
+        self.onode_ids = <Py_ssize_t*> calloc(self.N_opt_ports * 2, sizeof(Py_ssize_t))
         if not self.onode_ids:
             raise MemoryError()
 
-        self.oconn_info = <KnmInfo*> calloc(sizeof(KnmInfo), self.N_opt_conns)
+        self.oconn_info = <KnmInfo*> calloc(self.N_opt_conns, sizeof(KnmInfo))
         if not self.oconn_info:
             raise MemoryError()
 
         # 2 lots per connection because of x and y planes
-        self.Kws = <knm_bh_workspace*> calloc(sizeof(knm_bh_workspace), 2*self.N_opt_conns)
+        self.Kws = <knm_bh_workspace*> calloc(2*self.N_opt_conns, sizeof(knm_bh_workspace))
         if not self.Kws:
+            raise MemoryError()
+
+        # Indexes for access the simulation trace, 2 because we have inputs and outputs
+        self.trace_node_indices = <Py_ssize_t*> calloc(self.N_opt_ports * 2, sizeof(Py_ssize_t))
+        if not self.trace_node_indices:
             raise MemoryError()
 
         # need these node ids for the simulation for indexing traces
@@ -96,6 +101,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i, p in enumerate(oports):
             self.onode_ids[2*i] = sim.carrier.node_id(p.i)
             self.onode_ids[2*i+1] = sim.carrier.node_id(p.o)
+            self.trace_node_indices[2*i] = sim.trace_node_index[p.i]
+            self.trace_node_indices[2*i+1] = sim.trace_node_index[p.o]
 
         cdef np.ndarray[double, ndim=1, mode="c"] scatter_loss
         self.__knm_matrices = []
@@ -148,6 +155,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 if self.oconn_info[i].use_map:
                     free_knm_map_workspace(&self.oconn_info[i].map_ws)
             free(self.oconn_info)
+
+        free(self.trace_node_indices)
 
         if self.Kws:
             for i in range(2*self.N_opt_conns):
@@ -291,10 +300,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if info.beta_y == NULL and info.beta_y_factor != 0:
                 raise Exception(f"Knm info beta_y for connection {oconn_names[i]} at {self.owner.name} is NULL but has a beta_y_factor set")
 
-            ni_idx = self.onode_ids[2*info.from_port_idx]
-            no_idx = self.onode_ids[2*info.to_port_idx+1]
-            q_from = &self.sim.trace[ni_idx]
-            q_to = &self.sim.trace[no_idx]
+            q_from = &self.sim.trace[self.trace_node_indices[2*info.from_port_idx]]
+            q_to = &self.sim.trace[self.trace_node_indices[2*info.to_port_idx+1]]
             # Get any misalignment factor is one has been set
             beta_x = info.beta_x[0] if info.beta_x else 0
             beta_y = info.beta_y[0] if info.beta_y else 0
@@ -372,7 +379,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
 
-    cdef update_map_data(KnmConnectorWorkspace self) :
+    cpdef update_map_data(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
         # not the most efficient way to loop over all possible
@@ -384,10 +391,10 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 update_map_data_in_workspace(&info.map_ws)
 
 
-    cdef void flag_changing_knm_workspaces(
+    cpdef flag_changing_beam_parameters(
         KnmConnectorWorkspace self,
         set changing_mismatch_edges
-    ) noexcept:
+    ):
         """Iterate through all optical connections and checks/flag which optical
         connections need to having their scattering matrices recalculated. This
         occurs if the beam tracer traces some new q-parameters, or if an ABCD has
@@ -417,8 +424,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             if info.use_bh:
                 ni_idx = self.onode_ids[2*info.from_port_idx]
                 no_idx = self.onode_ids[2*info.to_port_idx+1]
-                q_from = &self.sim.trace[ni_idx]
-                q_to = &self.sim.trace[no_idx]
+                q_from = &self.sim.trace[self.trace_node_indices[2*info.from_port_idx]]
+                q_to = &self.sim.trace[self.trace_node_indices[2*info.to_port_idx+1]]
 
                 is_mm_changing = (
                     not q_from.is_fixed or not q_to.is_fixed
@@ -446,10 +453,8 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
             if info.use_bh:
-                ni_idx = self.onode_ids[2*info.from_port_idx]
-                no_idx = self.onode_ids[2*info.to_port_idx+1]
-                q_from = &self.sim.trace[ni_idx]
-                q_to = &self.sim.trace[no_idx]
+                q_from = &self.sim.trace[self.trace_node_indices[2*info.from_port_idx]]
+                q_to = &self.sim.trace[self.trace_node_indices[2*info.to_port_idx+1]]
 
                 # if there's some changing Knm then we need to recompute it. Which parts need
                 # to be recomputed are decided here then performed

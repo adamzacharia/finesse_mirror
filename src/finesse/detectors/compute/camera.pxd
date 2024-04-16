@@ -7,8 +7,8 @@ from finesse.detectors.workspace cimport (
     MaskedDetectorWorkspace,
     OutputFuncWrapper,
 )
-from finesse.element cimport BaseCValues
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
+from finesse.element_workspace cimport BaseCValues
+from finesse.simulations.sparse.solver cimport SparseSolver
 from finesse.frequency cimport frequency_info_t
 
 from finesse.simulations.base cimport NodeBeamParam
@@ -20,6 +20,7 @@ cdef enum ScanningAxis:
 cdef class CameraWorkspace(MaskedDetectorWorkspace):
     cdef:
         Py_ssize_t node_id
+        SparseSolver sparse_carrier_solver
 
         unm_workspace uws
         unm_factor_store ufs

@@ -3,16 +3,17 @@
 import logging
 import types
 import numpy as np
+import finesse
 
 from finesse.exceptions import TotalReflectionError
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 
+from finesse.symbols import Constant, Variable, Matrix
 from finesse.components.general import InteractionType, LocalDegreeOfFreedom, NoiseType
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
 from finesse.tracing import abcd
-from finesse.symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
 
@@ -243,6 +244,76 @@ class Beamsplitter(Surface):
             None,
             AC_OUT=self.mech.pitch,
         )
+
+    def optical_equations(self):
+        with finesse.symbols.simplification():
+            _f_ = Variable("_f_")
+            _f0_ = Variable("_f0_")
+            nr1 = self.ports[0].refractive_index
+            nr2 = self.ports[1].refractive_index
+            pi = finesse.symbols.CONSTANTS["pi"]
+
+            cos_alpha = np.cos(self.alpha.ref * pi / 180)
+            cos_alpha_2 = np.cos(
+                np.arcsin(nr1 / nr2 * np.sin(self.alpha.ref * pi / 180))
+            )
+
+            r = (self.R.ref) ** 0.5
+            t = (self.T.ref) ** 0.5
+            phi = self.phi.ref * (1 + _f_ / _f0_)
+            aligned = 1  # (1 - self.misaligned.ref)
+
+            if self._model._settings.phase_config.v2_transmission_phase or nr1 == nr2:
+                # old v2 phase on transmission
+                # The usual i on transmission and reflections
+                # are opposite phase on each side, ignores refractive index
+                phi_r1 = 2 * phi * cos_alpha
+                r1 = r * np.exp(1j * phi_r1)
+                r2 = r * np.exp(-1j * phi_r1)
+                t12 = t21 = 1j * t
+            else:
+                # Uses N=-1, Eq.2.25 in Living Reviews in Relativity (2016)
+                # 19:3 DOI 10.1007/s41114-016-0002-8
+                # beamsplitter transmission phase depends on the reflectivity
+                # refractive indices and angle of incidence
+                phi_r1 = +2 * phi * cos_alpha * nr1
+                phi_r2 = -2 * phi * cos_alpha_2 * nr2
+                phi_t = np.pi / 2 + 0.5 * (phi_r1 + phi_r2)
+                r1 = r * np.exp(1j * phi_r1)
+                r2 = r * np.exp(1j * phi_r2)
+                t12 = t * np.exp(1j * phi_t)
+                t21 = t * np.exp(-1j * phi_t)
+
+            plane_wave_equations = {
+                f"{self.name}.P1i_P2o": r1 * aligned,
+                f"{self.name}.P2i_P1o": r1 * aligned,
+                f"{self.name}.P3i_P4o": r2 * aligned,
+                f"{self.name}.P4i_P3o": r2 * aligned,
+                f"{self.name}.P1i_P3o": t12,
+                f"{self.name}.P2i_P4o": t12,
+                f"{self.name}.P3i_P1o": t21,
+                f"{self.name}.P4i_P2o": t21,
+            }
+
+            if self._model._settings.is_modal:
+                # Apply scatter matrices to equations for HOMs
+                hom_equations = {
+                    (key := f"{self.name}.P{a}i_P{b}o"): plane_wave_equations[key]
+                    * Matrix(f"{self.name}.K{a}{b}")
+                    for a, b in [
+                        (1, 2),
+                        (2, 1),
+                        (3, 4),
+                        (4, 3),
+                        (1, 3),
+                        (2, 4),
+                        (3, 1),
+                        (4, 2),
+                    ]
+                }
+                return hom_equations
+            else:
+                return plane_wave_equations
 
     def get_adjacent_port(self, p):
         """Get the port adjacent (on the same side of the surface) as `p`."""

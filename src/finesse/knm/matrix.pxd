@@ -6,6 +6,7 @@ cdef class KnmMatrix:
     cdef readonly:
         np.ndarray data
         np.ndarray modes
+        np.ndarray homs
         str name
 
     cdef:

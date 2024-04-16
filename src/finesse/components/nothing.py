@@ -6,6 +6,7 @@ import numpy as np
 from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.workspace import ConnectorWorkspace
+from finesse.symbols import Matrix, Constant
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -56,6 +57,18 @@ class Nothing(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
+
+    def optical_equations(self):
+        if self._model._settings.is_modal:
+            return {
+                f"{self.name}.P1i_P2o": Matrix(f"{self.name}.K12"),
+                f"{self.name}.P2i_P1o": Matrix(f"{self.name}.K21"),
+            }
+        else:
+            return {
+                f"{self.name}.P1i_P2o": Constant(1),
+                f"{self.name}.P2i_P1o": Constant(1),
+            }
 
     def _get_workspace(self, sim):
         ws = NothingWorkspace(self, sim)

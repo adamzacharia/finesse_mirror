@@ -1,6 +1,6 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
-from finesse.cmatrix cimport SubCCSView1DArray
+from finesse.cymath.cmatrix cimport SubCCSView1DArray
 
 from cpython.ref cimport PyObject
 
@@ -21,7 +21,7 @@ cdef class IsolatorValues(BaseCValues):
 
 
 cdef class IsolatorConnections:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, SparseSolver mtx):
         size = mtx.optical_frequencies.size
         self.P1i_P2o = SubCCSView1DArray(size)
         self.P2i_P1o = SubCCSView1DArray(size)
@@ -31,7 +31,7 @@ cdef class IsolatorConnections:
 
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, owner, BaseSimulation sim):
         super().__init__(
             owner,
             sim,
@@ -39,7 +39,7 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
             IsolatorConnections(sim.signal),
             IsolatorValues()
         )
-        self.P1i_id = sim.carrier.node_id(owner.p1.i)
-        self.P1o_id = sim.carrier.node_id(owner.p1.o)
-        self.P2i_id = sim.carrier.node_id(owner.p2.i)
-        self.P2o_id = sim.carrier.node_id(owner.p2.o)
+        self.P1i_id = sim.trace_node_index[owner.p1.i]
+        self.P1o_id = sim.trace_node_index[owner.p1.o]
+        self.P2i_id = sim.trace_node_index[owner.p2.i]
+        self.P2o_id = sim.trace_node_index[owner.p2.o]

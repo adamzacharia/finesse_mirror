@@ -56,7 +56,7 @@ cdef class KnmMatrix:
             self.name = f"K{kdir}"
 
         self.modes_view = modes
-        self.modes = np.asarray(self.modes_view)
+        self.homs = self.modes = np.asarray(self.modes_view)
         matrix = np.eye(self.modes_view.shape[0], dtype=np.complex128)
         self.data = matrix
         self.data_view = self.data

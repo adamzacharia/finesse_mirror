@@ -1,5 +1,5 @@
-from finesse.simulations.basematrix cimport CarrierSignalMatrixSimulation
-from finesse.element cimport ElementWorkspace
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.element_workspace cimport ElementWorkspace
 
 import numpy as np
 cimport numpy as np
@@ -30,7 +30,6 @@ cdef class DetectorWorkspace(ElementWorkspace):
     cdef:
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
-        readonly CarrierSignalMatrixSimulation sim
         readonly OutputInformation oinfo
         np.flatiter flatiter
         readonly bint needs_carrier # Requires sim.run_carrier

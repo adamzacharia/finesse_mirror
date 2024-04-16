@@ -2,21 +2,22 @@
 
 import logging
 import types
-
+import finesse
 import numpy as np
 
-from ..env import warn
-from ..parameter import float_parameter
-from ..exceptions import ContextualTypeError, ContextualValueError
-from ..components.general import (
+from finesse.symbols import Variable, Matrix
+from finesse.env import warn
+from finesse.parameter import float_parameter
+from finesse.exceptions import ContextualTypeError, ContextualValueError
+from finesse.components.general import (
     Connector,
     InteractionType,
     borrows_nodes,
     LocalDegreeOfFreedom,
 )
-from ..components.workspace import ConnectionSetting
-from ..components.node import NodeDirection, NodeType, Port
-from ..tracing import abcd
+from finesse.components.workspace import ConnectionSetting
+from finesse.components.node import NodeType, Port, NodeDirection
+from finesse.tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -120,11 +121,13 @@ class Space(Connector):
         self.__portA = portA
         self.__portB = portB
         self._add_to_model_namespace = True
+
         if given_name is None:
             self._namespace = (".spaces",)
         else:
             # Also put into main namespace if it has a specific name
             self._namespace = (".", ".spaces")
+
         self.L = L
         self.nr = nr
         self.user_gouy_x = user_gouy_x
@@ -145,13 +148,45 @@ class Space(Connector):
 
         if portA is not None and portB is not None:
             self.connect(portA, portB)
-        self.__changing_check = set((self.L, self.nr))
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
         # Strain doesn't have a DC term really in Finesse
         # changing a space length won't generate a signal
         self.dofs.h = LocalDegreeOfFreedom(f"{self.name}.dofs.h", None, self.h.i, 1)
+
+    def optical_equations(self):
+        """Calculates the optical equations for the space component.
+
+        Returns
+        -------
+            dict: A dictionary containing the optical equations for the space component.
+                The keys match the optical couplings defined by the Space, and the values
+                represent the corresponding complex coupling equations.
+        """
+        with finesse.symbols.simplification():
+            settings = self._model._settings
+            _f_ = Variable("_f_")
+            _c0_ = finesse.symbols.CONSTANTS["c0"]
+            pi = finesse.symbols.CONSTANTS["pi"]
+            gouy = Matrix(f"{self.name}.gouy")
+
+            pre_factor = 2 * pi * self.nr.ref * self.L.ref / _c0_
+            phi = pre_factor * _f_
+
+            if settings.is_modal:
+                return {
+                    f"{self.name}.P1i_P2o": np.exp(-1j * phi) * gouy,
+                    f"{self.name}.P2i_P1o": np.exp(-1j * phi) * gouy,
+                }
+            else:
+                # Otherwise we just get the phase from the propagation along the
+                # space if the frequency is different to that of the model reference
+                # wavelength
+                return {
+                    f"{self.name}.P1i_P2o": np.exp(-1j * phi),
+                    f"{self.name}.P2i_P1o": np.exp(-1j * phi),
+                }
 
     @property
     def gouy_x(self):

@@ -330,7 +330,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
     information cannot be brought back to fix the 6th order mode. The result
     is that this method may not reduce higher order terms.
     """
-    from finesse.knm.tools import make_scatter_matrix
+    from finesse.knm.tools import make_bayerhelms_matrix
 
     e = np.array(e, dtype=complex).copy()
     if np.squeeze(e).ndim != 1:
@@ -356,7 +356,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
         qx2 = -4 * e[hg20_idx] / abs(e[0]) * qx.zr / (1j * np.sqrt(2)) + qx
         qy2 = -4 * e[hg02_idx] / abs(e[0]) * qy.zr / (1j * np.sqrt(2)) + qy
         # Compute the scattering matrix, returning a KnmMatrix object
-        kmat = make_scatter_matrix("bayerhelms", qx, qx2, qy, qy2, 0, 0, select=homs)
+        kmat = make_bayerhelms_matrix(qx, qx2, qy, qy2, 0, 0, select=homs)
         qx = qx2  # new q
         qy = qy2  # new q
         e = kmat.data @ e  # new mode vector
@@ -377,6 +377,7 @@ def optimise_HG00_q_scipy(
     return_fit_result=False,
     fix_spot_size=False,
     astigmatic=False,
+    method="nelder-mead",
 ):
     """Computes the optimal complex beam parameter to describe an optical field,
     described by a vector of HG modes. This optimisation assumes that the field to be
@@ -416,7 +417,7 @@ def optimise_HG00_q_scipy(
         optimised HG mode amplitude array, only when
         `return_fit_result == True`
     """
-    from finesse.knm.tools import make_scatter_matrix
+    from finesse.knm.tools import make_bayerhelms_matrix
     from scipy.optimize import minimize
     import finesse
 
@@ -439,10 +440,17 @@ def optimise_HG00_q_scipy(
             rey = rex
             imy = imx
         # Compute the scattering matrix, returning a KnmMatrix object
-        kmat = make_scatter_matrix(
-            "bayerhelms", qx, rex + 1j * imx, qy, rey + 1j * imy, 0, 0, select=homs
+        kmat = make_bayerhelms_matrix(
+            qx,
+            rex + 1j * imx,
+            qy,
+            rey + 1j * imy,
+            0,
+            0,
+            select=homs,
+            reverse_gouy=True,
         )
-        return -abs((kmat.data @ e)[0]) ** 2
+        return 1 - abs((kmat.data @ e)[0])
 
     def fun_fix_w(x):
         if not astigmatic:
@@ -451,8 +459,7 @@ def optimise_HG00_q_scipy(
             Rcx = np.inf if x[0] == 0 else 1 / x[0]
             Rcy = np.inf if x[1] == 0 else 1 / x[1]
         # Compute the scattering matrix, returning a KnmMatrix object
-        kmat = make_scatter_matrix(
-            "bayerhelms",
+        kmat = make_bayerhelms_matrix(
             qx,
             finesse.BeamParam(w=qx.w, Rc=Rcx, wavelength=qx.wavelength, nr=qx.nr),
             qy,
@@ -460,14 +467,13 @@ def optimise_HG00_q_scipy(
             0,
             0,
             select=homs,
+            reverse_gouy=True,
         )
-        return -abs((kmat.data @ e)[0]) ** 2
+        return 1 - abs((kmat.data @ e)[0])
 
     if not fix_spot_size:
         if astigmatic:
-            res = minimize(
-                fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method="nelder-mead"
-            )
+            res = minimize(fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method=method)
             qx = finesse.BeamParam(
                 q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
             )
@@ -479,7 +485,7 @@ def optimise_HG00_q_scipy(
                 fun,
                 ((qx.z + qy.z) / 2, (qx.zr + qy.zr) / 2),
                 tol=accuracy,
-                method="nelder-mead",
+                method=method,
             )
             qx = finesse.BeamParam(
                 q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
@@ -490,7 +496,7 @@ def optimise_HG00_q_scipy(
     else:
         if astigmatic:
             res = minimize(
-                fun_fix_w, (1 / qx.Rc, 1 / qy.Rc), tol=accuracy, method="nelder-mead"
+                fun_fix_w, (1 / qx.Rc, 1 / qy.Rc), tol=accuracy, method=method
             )
             qx = finesse.BeamParam(
                 w=qx.w,
@@ -509,7 +515,7 @@ def optimise_HG00_q_scipy(
                 fun_fix_w,
                 (1 / qx.Rc + 1 / qy.Rc) / 2,
                 tol=accuracy,
-                method="nelder-mead",
+                method=method,
             )
             qx = finesse.BeamParam(
                 w=qx.w,

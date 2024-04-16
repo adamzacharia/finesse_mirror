@@ -81,7 +81,7 @@ cdef class CCSMatrix:
         complex_t *rhs
         readonly complex_t[:, ::1] rhs_view
 
-        SuiteSparse_long   __nnz
+        SuiteSparse_long nnz
         readonly dict sub_columns
         dict diag_map
         list __callbacks

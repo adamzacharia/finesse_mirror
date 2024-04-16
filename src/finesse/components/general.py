@@ -506,7 +506,11 @@ class Connector(ModelElement):
             The type of interaction between the specified nodes.
         """
         try:
-            return self.__interaction_types[(from_node.full_name, to_node.full_name)]
+            if hasattr(from_node, "full_name"):
+                from_node = from_node.full_name
+            if hasattr(to_node, "full_name"):
+                to_node = to_node.full_name
+            return self.__interaction_types[(from_node, to_node)]
         except KeyError:
             return None
 

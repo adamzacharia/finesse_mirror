@@ -62,9 +62,9 @@ class OpticalBandpassFilter(Connector):
         )
 
     def _get_workspace(self, sim):
-        from finesse.simulations.basematrix import CarrierSignalMatrixSimulation
+        from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
-        if isinstance(sim, CarrierSignalMatrixSimulation):
+        if isinstance(sim, SparseMatrixSimulation):
             _, is_changing = self._eval_parameters()
             refill = (
                 sim.is_component_in_mismatch_couplings(self)

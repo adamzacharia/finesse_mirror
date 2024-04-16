@@ -4,13 +4,12 @@ from finesse.detectors.workspace cimport (
         DetectorWorkspace,
         MaskedDetectorWorkspace,
 )
-from finesse.element cimport BaseCValues
+from finesse.element_workspace cimport BaseCValues
 
 cdef class PD0Workspace(MaskedDetectorWorkspace):
     cdef readonly:
         int dc_node_id
         Py_ssize_t rhs_index
-        Py_ssize_t size
         CSRMatrix K
 
 cdef class PD1Workspace(MaskedDetectorWorkspace):
@@ -29,7 +28,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
     cdef:
         double phase_offset
         Py_ssize_t num_pre_set_beats
-        Py_ssize_t* pre_set_beats[2] # 2 x num_pre_set_beats
+        complex** pre_set_beats[2] # 2 x num_pre_set_beats
 
     cpdef update_beats(self)
 

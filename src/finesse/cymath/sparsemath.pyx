@@ -4,7 +4,7 @@
 
 import numpy as np
 cimport numpy as np
-from libc.stdlib cimport free, malloc
+from libc.stdlib cimport free, calloc
 from finesse.cymath.complex cimport conj
 
 
@@ -26,13 +26,13 @@ cdef class CSRMatrix:
         self.M.cols = A.shape[1]
         rows, cols = np.nonzero(A)
         self.M.nnz = len(rows)
-        self.M.row_ptr = <unsigned int*> malloc(sizeof(unsigned int) * (self.M.rows+1))
+        self.M.row_ptr = <unsigned int*> calloc(self.M.rows+1, sizeof(unsigned int))
         if not self.M.row_ptr:
             raise MemoryError()
-        self.M.col_index = <unsigned int*> malloc(sizeof(unsigned int) * self.M.nnz)
+        self.M.col_index = <unsigned int*> calloc(self.M.nnz, sizeof(unsigned int))
         if not self.M.col_index:
             raise MemoryError()
-        self.M.values = <complex*> malloc(sizeof(complex) * self.M.nnz)
+        self.M.values = <complex*> calloc(self.M.nnz, sizeof(complex))
         if not self.M.values:
             raise MemoryError()
 

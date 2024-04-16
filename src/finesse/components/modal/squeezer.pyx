@@ -1,9 +1,10 @@
-from finesse.cmatrix cimport SubCCSView, SubCCSView2DArray
+from finesse.cymath.cmatrix cimport SubCCSView, SubCCSView2DArray
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport crotate, conj
 from finesse.cymath.math cimport radians, cosh, sinh
 from finesse.frequency cimport frequency_info_t
-from finesse.simulations.basematrix cimport MatrixSystemSolver, CarrierSignalMatrixSimulation
+from finesse.simulations.simulation cimport BaseSimulation
+from finesse.simulations.sparse.solver cimport SparseSolver
 import numpy as np
 cimport numpy as np
 
@@ -17,7 +18,7 @@ cdef extern from "constants.h":
 
 
 cdef class SqueezerConnections:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, SparseSolver mtx):
         cdef:
             int Nfo =  mtx.optical_frequencies.size
 
@@ -28,7 +29,7 @@ cdef class SqueezerConnections:
 
 
 cdef class SqueezerNoiseSources:
-    def __cinit__(self, MatrixSystemSolver mtx):
+    def __cinit__(self, SparseSolver mtx):
         cdef:
             int Nfo =  mtx.optical_frequencies.size
 
@@ -44,7 +45,7 @@ cdef class SqueezerValues(BaseCValues):
 
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
-    def __init__(self, object owner, CarrierSignalMatrixSimulation sim):
+    def __init__(self, object owner, BaseSimulation sim):
         super().__init__(
             owner,
             sim,
@@ -128,12 +129,12 @@ cdef object c_squeezer_fill_rhs(ConnectorWorkspace cws) :
 
     if not ws.sim.is_modal:
         ws.sim.set_source_fast(
-            ws.node_id, ws.fsrc_car_idx, 0, 0,
+            ws.node_id, ws.fsrc_car_idx, 0, 0, 0
         )
     else:
         for i in range(ws.signal.nhoms):
             ws.sim.set_source_fast(
-                ws.node_id, ws.fsrc_car_idx, i, 0,
+                ws.node_id, ws.fsrc_car_idx, i, 0, 0
             )
 
 

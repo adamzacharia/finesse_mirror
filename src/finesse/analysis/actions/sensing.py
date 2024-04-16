@@ -12,9 +12,9 @@ from finesse.parameter import Parameter, ParameterRef
 from finesse.utilities.misc import deprecation_warning
 
 from ...parameter import deref
-from ...simulations import CarrierSignalMatrixSimulation
 from ...solutions import BaseSolution
 from ...utilities.tables import NumberTable
+from ...simulations.sparse.simulation import SparseMatrixSimulation
 from . import elements_to_name
 from .base import Action
 from .lti import FrequencyResponse
@@ -577,8 +577,8 @@ class SensingMatrixAC(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].append("fsig.f")
-        memo["keep_nodes"].extend((dof, ("input",)) for dof in self.dofs)
-        memo["keep_nodes"].extend((node, ("output",)) for node in self.nodes)
+        memo["input_nodes"].extend((dof, ("input",)) for dof in self.dofs)
+        memo["output_nodes"].extend((node, ("output",)) for node in self.nodes)
         return memo
 
 
@@ -633,7 +633,7 @@ class CheckLinearity(Action):
     def _do(self, state):
         if state.sim is None:
             raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
+        if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
         if len(self.locks) == 0:
@@ -809,13 +809,13 @@ class GetErrorSignals(Action):
     def _do(self, state):
         if state.sim is None:
             raise Exception("Simulation has not been built")
-        if not isinstance(state.sim, CarrierSignalMatrixSimulation):
+        if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
         if len(self.locks) == 0:
             locks = state.model.locks
         else:
-            locks = tuple(state.model.elements[name] for name in self.locks)
+            locks = tuple(state.model.elements[lock] for lock in self.locks)
 
         out_wss = set(  # workspaces can be in both lists so combine them
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
