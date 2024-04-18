@@ -1,5 +1,7 @@
 """Collection of Actions that deal linear time invariant (LTI) modelling tasks."""
 
+import warnings
+
 from finesse.solutions import BaseSolution
 from .base import Action, convert_str_to_parameter
 import numpy as np
@@ -10,6 +12,10 @@ from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 from finesse.utilities.misc import is_iterable
 
 LOGGER = logging.getLogger(__name__)
+
+
+class OptimizationWarning(RuntimeWarning):
+    pass
 
 
 class OptimizeSolution(BaseSolution):
@@ -56,9 +62,11 @@ class Optimize(Action):
 
     xatol : float, optional
         Absolute error in xopt between iterations that is acceptable for convergence.
+        Defaults to 1e-4.
 
     fatol : float, optional
         Absolute error in func(xopt) between iterations that is acceptable for convergence.
+        Defaults to 1e-4.
 
     These can be set as keyword arguments to the action.
 
@@ -240,6 +248,12 @@ class Optimize(Action):
             method=self.method,
             args=(params, state, dws),
         )
+        if res.nit == 1:
+            warnings.warn(
+                "Optimisation finished after 1 iteration, tolerances might be too high",
+                OptimizationWarning,
+                stacklevel=1,
+            )
         if self.verbose:
             if self.offset == 0:
                 print(
@@ -249,6 +263,11 @@ class Optimize(Action):
                 print(
                     f"Optimized {self.detector} to {self.offset:g}{res.fun:+.6g} at {self.parameter_names} = {res.x[0]:.6g}"
                 )
+        # in case the values from the last iterations were not the optimal ones
+        # explicitly set the parameter values to the optimal values
+        for opt_value, param in zip(res.x, params):
+            param.value = opt_value
+
         sol.result = res
         sol.x = res.x
         sol.parameters = self.parameter_names

@@ -1,5 +1,9 @@
-import finesse
 import numpy as np
+import pytest
+
+import finesse
+from finesse.analysis.actions import Maximize
+from finesse.analysis.actions.optimisation import OptimizationWarning
 
 
 def test_minimize_basic():
@@ -28,6 +32,39 @@ def test_minimize_basic_nelder_mead():
     )
     sol = model.run()
     assert sol.x < 1e-6
+
+
+@pytest.fixture
+def converge_first_value():
+    model = finesse.Model()
+    model.parse(
+        """
+        laser l1 P=1
+        link(l1, ITM)
+        m ITM
+        link(ITM, ETM)
+        m ETM
+        pd circ ITM.p2.o
+    """
+    )
+    action = Maximize(model.circ, model.ETM.phi, verbose=True)
+    return model, action
+
+
+# https://gitlab.com/ifosim/finesse/finesse3/-/issues/635
+def test_maximize_converge_first_value(converge_first_value):
+    model, action = converge_first_value
+    assert model.ETM.phi.value == 0
+    sol = model.run(action)
+    assert sol.x[0] == 0
+    assert model.ETM.phi.value == 0
+
+
+def test_single_iteration_warning(converge_first_value):
+    model, action = converge_first_value
+    model.ETM.phi.value = 1e-3
+    with pytest.warns(OptimizationWarning):
+        model.run(action)
 
 
 def test_minimize_RF_readout_phase():
