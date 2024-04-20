@@ -1562,7 +1562,7 @@ class Model(Freezable):
                 ...
 
             # Reset everything apart from all phi parameters
-            with model.temporary_parameters(exclude="m[13].phi"):
+            with model.temporary_parameters(exclude="m[1-3].phi"):
                 ...
         """
         params = self.get_parameters(include=include, exclude=exclude)
