@@ -1877,6 +1877,9 @@ cdef class KLUMatrix(CCSMatrix):
 
         return self.Common.condest
 
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.initializedcheck(False)
     cpdef void zgemv(self, complex_t[::1] out, unsigned rhs_index=0) noexcept:
         """
         Multiply this matrix with the rhs vector corresponding to `rhs_index`, and store the result
