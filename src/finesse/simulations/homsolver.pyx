@@ -207,7 +207,8 @@ cdef class HOMSolver(BaseSolver):
         return self.field_fast(self.node_id(node), freq, hom)
 
     cdef Py_ssize_t field_fast(self, Py_ssize_t node_id, Py_ssize_t freq=0, Py_ssize_t hom=0) noexcept nogil:
-        assert self._c_node_info != NULL
+        if self._c_node_info == NULL:
+            return -1
         cdef:
             CNodeInfo ni = self._c_node_info[node_id]
             Py_ssize_t Nh = ni.nhoms
@@ -219,7 +220,7 @@ cdef class HOMSolver(BaseSolver):
         Py_ssize_t node_rhs_idx,
         Py_ssize_t num_hom,
         Py_ssize_t freq,
-        Py_ssize_t hom) nogil:
+        Py_ssize_t hom) noexcept nogil:
         """Inlined function to return field index fast."""
         return node_rhs_idx + freq * num_hom + hom
 
@@ -282,14 +283,18 @@ cdef class HOMSolver(BaseSolver):
         """
         cdef:
             Py_ssize_t N = 0
+            Py_ssize_t i = 0
             complex_t *ptr = NULL
 
         if cython.int is node_id_str_object or cython.long is node_id_str_object:
             ptr = self.node_field_vector_fast(node, freq_idx, &N)
         else:
-            ptr = self.node_field_vector_fast(self.node_id(node), freq_idx, &N)
+            i = self.node_id(node)
+            ptr = self.node_field_vector_fast(i, freq_idx, &N)
 
-        return np.copy(<complex_t[:N]>ptr)
+        # TODO this is marked as slow in cython annotation, should check if we
+        # can speed that up, maybe many cases do not need a copy but a view
+        return (<complex_t[:N]>ptr)[:]
 
     @cython.boundscheck(False)
     @cython.wraparound(False)

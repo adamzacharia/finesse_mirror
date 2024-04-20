@@ -32,7 +32,7 @@ cdef class HOMSolver(BaseSolver):
         Py_ssize_t num_hom,
         Py_ssize_t freq,
         Py_ssize_t hom
-    ) nogil
+    ) noexcept nogil
 
     cdef Py_ssize_t findex_fast(self, Py_ssize_t node_id, Py_ssize_t freq) nogil
 
