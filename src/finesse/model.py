@@ -184,7 +184,7 @@ def make_optical_network_view(model):
     optical nodes and edges."""
     return nx.subgraph_view(
         model.network,
-        filter_node=lambda n: model.get(n).type == NodeType.OPTICAL,
+        filter_node=lambda n: model.network.nodes[n]["type"] == NodeType.OPTICAL,
         filter_edge=lambda i, o: model.network[i][o]["coupling_type"]
         == CouplingType.OPTICAL_TO_OPTICAL,
     )
@@ -2181,7 +2181,7 @@ class Model(Freezable):
             self.network.add_node(
                 ref, weakref=weakref.ref(node), owner=weakref.ref(owner)
             )
-
+            self.network.nodes[ref]["type"] = node.type
             if node.type == NodeType.OPTICAL:
                 self.network.nodes[ref]["optical"] = True
             elif node.type == NodeType.MECHANICAL:
