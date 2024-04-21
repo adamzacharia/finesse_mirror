@@ -268,14 +268,10 @@ class RunLocks(Action):
         # gather locks from the model
         if len(self.locks) > 0:
             # use specified locks if they are enabled
-            locks = tuple(
-                state.model.elements[name]
-                for name in self.locks
-                # if not state.model.elements[name].disabled
-            )
+            locks = tuple(state.model.elements[name] for name in self.locks)
         else:
             # otherwise use all enabled locks
-            locks = tuple(lck for lck in state.model.locks if not lck.disabled)
+            locks = tuple(lck for lck in state.model.locks if lck.enabled)
 
         # collect all lock related workspaces
         dws = tuple(
@@ -533,14 +529,10 @@ class RunLocks(Action):
         # gather locks from the model
         if len(self.locks) > 0:
             # use specified locks if they are not enabled
-            locks = tuple(
-                model.elements[name]
-                for name in self.locks
-                # if not model.elements[name].disabled
-            )
+            locks = tuple(model.elements[name] for name in self.locks)
         else:
             # otherwise use all enabled locks
-            locks = tuple(lck for lck in model.locks if not lck.disabled)
+            locks = tuple(lck for lck in model.locks if lck.enabled)
 
         for lock in locks:
             # the lock feedback values will be changing
@@ -830,6 +822,7 @@ class SetLockGains(Action):
         err_sig_names = [sig.name for sig in err_sigs]
 
         gain_matrix = state.apply(self.sensing_action)
+
         for idx, lock in enumerate(locks):
             err_sig = err_sig_names[idx]
             val = gain_matrix.out[idx, idx]
@@ -841,7 +834,7 @@ class SetLockGains(Action):
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:
-            self.locks = tuple(lck for lck in model.locks if not lck.disabled)
+            self.locks = tuple(lck for lck in model.locks if lck.enabled)
         else:
             self.locks = tuple(model.get(name) for name in self.locks)
 

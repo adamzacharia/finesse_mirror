@@ -637,12 +637,12 @@ class CheckLinearity(Action):
             raise NotImplementedError()
 
         if len(self.locks) == 0:
-            locks = tuple(lck for lck in state.model.locks if not lck.disabled)
+            locks = tuple(lck for lck in state.model.locks if lck.enabled)
         else:
             locks = tuple(
                 state.model.elements[name]
                 for name in self.locks
-                if not state.model.elements[name].disabled
+                if not state.model.elements[name].enabled
             )
 
         if self.xlim is not None:

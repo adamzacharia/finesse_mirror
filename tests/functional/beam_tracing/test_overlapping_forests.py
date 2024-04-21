@@ -173,7 +173,7 @@ def aligo_model():
     lock PRCL_lock POP9.outputs.I PRCL.DC 2.8 1e-6
     lock SRCL_lock POP45.outputs.I SRCL.DC 42 1e-6
     lock DARM_rf_lock AS45.outputs.I DARM.DC -0.003 1e-6
-    lock DARM_dc_lock AS.outputs.DC DARM.DC -0.003 1e-6 offset=20m disabled=true
+    lock DARM_dc_lock AS.outputs.DC DARM.DC -0.003 1e-6 offset=20m enabled=False
 
     ###############################################################################
     ### DC power measurements

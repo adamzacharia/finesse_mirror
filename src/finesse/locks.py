@@ -11,7 +11,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("gain", "Gain of the lock")
 @float_parameter("accuracy", "Accuracy to reach for the lock")
 @float_parameter("offset", "Offset applied to the input of the error signal")
-@bool_parameter("disabled", "Whether the lock is disabled or not")
+@bool_parameter("enabled", "Whether the lock is enabled or not")
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Lock(ModelElement):
     """A simple lock which computes and applies the feedback to a given parameter using
@@ -35,8 +35,8 @@ class Lock(ModelElement):
     accuracy : float
         Threshold to decide whether the loop is locked.
 
-    disabled : boolean
-        If true this lock will not run when the `RunLocks()` action is used. Explicitly specifying
+    enabled : boolean
+        If true this lock will run when the `RunLocks()` action is used. Explicitly specifying
         the name of the lock will override this setting, e.g. `RunLocks(name)`.
 
     offset : float
@@ -44,20 +44,24 @@ class Lock(ModelElement):
     """
 
     def __init__(
-        self, name, error_signal, feedback, gain, accuracy, *, disabled=False, offset=0
+        self, name, error_signal, feedback, gain, accuracy, *, enabled=True, offset=0
     ):
         super().__init__(name)
 
+        self.enabled = enabled
         self.__errsig = error_signal
         self.__feedback = feedback
         self.gain = gain
         self.accuracy = accuracy
         self.offset = offset
-        self.disabled = disabled
 
     def _on_add(self, model):
         if isinstance(self.__errsig, str):
             self.__errsig = model.elements[self.__errsig]
+
+    @property
+    def disabled(self):
+        return not self.enabled.value
 
     @property
     def error_signal(self):
