@@ -28,7 +28,8 @@ Core Finesse development:
   .. figure:: /images/andreas.jpg
 
 .. cssclass:: avatar-text
-**Andreas Freise**, VU Amsterdam and Nikhef: project lead
+**Andreas Freise**, VU Amsterdam and Nikhef: Project lead
+
 
 .. only:: html
 
@@ -36,7 +37,17 @@ Core Finesse development:
   .. figure:: /images/daniel.jpg
 
 .. cssclass:: avatar-text
-**Daniel Brown**, University of Adelaide: project and programming lead
+**Daniel Brown**, University of Adelaide: Project and programming lead
+
+
+.. only:: html
+
+  .. cssclass:: avatar
+  .. figure:: /images/miron.jpeg
+
+.. cssclass:: avatar-text
+**Miron Van Der Kolk**, Nikhef: Core developer. Development of polarisation
+features as well as maintenance and improvements to |Finesse| on all fronts.
 
 
 .. only:: html
@@ -59,6 +70,7 @@ and design, and the Sphinx documentation.
 **Philip Jones**, University of Birmingham: developer with key contributions to
 the quantum noise implementation, signal and noise features, the legacy parser, and the
 external Jupyter and Pygments extensions.
+
 
 .. only:: html
 
