@@ -526,7 +526,7 @@ docs/pdf:
   needs:
     # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
     # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
-    - build/manylinux/x86_64/py311
+    - build/manylinux/x86_64/py312
   image: sphinxdoc/sphinx-latexpdf
   allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
