@@ -8,6 +8,7 @@ Developer guide
     codeguide/index
     tools
     packaging
+    releasing
     documenting
     extensions
     code_style
