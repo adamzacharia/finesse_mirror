@@ -17,6 +17,10 @@
 # ---------
 
 import datetime
+import subprocess
+import warnings
+import sys
+import traceback
 
 import sphinxcontrib.katex as katex
 
@@ -605,11 +609,30 @@ jupyter_execute_data_priority = [
 finesse_issue_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/issues/%d"
 
 # The URL templates to use for links to Finesse source code.
-# FIXME: figure out the current branch and insert it here instead of 'master', then the
-# built links in the docs will link to the corresponding version's source code.
+try:
+    commit_sha = subprocess.run(
+        "git rev-parse HEAD",
+        text=True,
+        shell=True,
+        check=True,
+        capture_output=True,
+    ).stdout.strip()
+except Exception as e:
+    commit_sha = "develop"
+    warnings.warn(
+        "Could not find current commit hash for documentation source file references. "
+        "Because of error:\n"
+        f"{traceback.format_exc()}"
+        f"Falling back to '{commit_sha}'",
+        stacklevel=1,
+    )
+
+
 # The URL to files within the project root.
-finesse_source_root_uri = "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s"
+finesse_source_root_uri = (
+    f"https://gitlab.com/ifosim/finesse/finesse3/-/blob/{commit_sha}/%s"
+)
 # The URL to files within the `finesse` Python package.
 finesse_source_package_uri = (
-    "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s"
+    f"https://gitlab.com/ifosim/finesse/finesse3/-/blob/{commit_sha}/src/finesse/%s"
 )
