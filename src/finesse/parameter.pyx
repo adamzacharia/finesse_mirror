@@ -611,9 +611,9 @@ cdef class Parameter:
 
     def __repr__(self):
         if self.__owner() is None:
-            return f"❮LOST WEAKREF.{self.name}={str(self.value)}❯"
+            return f"<LOST WEAKREF.{self.name}={str(self.value)}>"
         else:
-            return f"❮{self.full_name}={str(self.value)} @ {hex(id(self))}❯"
+            return f"<{self.full_name}={str(self.value)} @ {hex(id(self))}>"
 
     def __add__(A, B):
         return _operator(A, B, operator.add)

@@ -185,7 +185,7 @@ cdef class BaseSolution(ParameterChangingTreeNode):
             raise FinesseException(f"Could not find an output `{key}` in the solution object {repr(self)}")
 
     def __repr__(self):
-        return f"❮{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}❯"
+        return f"<{self.__class__.__name__} of {self.get_path()} @ {hex(id(self))} children={len(self.children)}>"
 
     # NOTE [ssl]: this exists to allow the CLI to plot any solution (so it doesn't need
     # to know ahead of time if a given action is plottable). In general plotting across

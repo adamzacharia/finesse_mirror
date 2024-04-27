@@ -156,7 +156,7 @@ class Port(Freezable):
         self._freeze()
 
     def __repr__(self):
-        return f"❮Port {self.component.name}.{self.name} Type={self.__type} @ {hex(id(self))}❯"
+        return f"<Port {self.component.name}.{self.name} Type={self.__type} @ {hex(id(self))}>"
 
     @property
     def full_name(self):
@@ -355,7 +355,7 @@ class Node:
         return new
 
     def __repr__(self):
-        return f"❮{self.__class__.__name__} {self.full_name} @ {hex(id(self))}❯"
+        return f"<{self.__class__.__name__} {self.full_name} @ {hex(id(self))}>"
 
     @property
     def is_input(self):

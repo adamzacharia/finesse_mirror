@@ -73,7 +73,7 @@ class ElementContainer:
         self.element = element
 
     def __repr__(self):
-        return f"❮{self.__class__.__name__}({repr(self.element)})❯"
+        return f"<{self.__class__.__name__}({repr(self.element)})>"
 
 
 class CommandContainer:
@@ -84,7 +84,7 @@ class CommandContainer:
         self.params = params
 
     def __repr__(self):
-        return f"❮{self.__class__.__name__}({self.adapter.full_name})>"
+        return f"<{self.__class__.__name__}({self.adapter.full_name})>"
 
 
 class KatUnbuilder:

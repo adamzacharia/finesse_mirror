@@ -596,7 +596,7 @@ def display(a, dunder=()):
         else:
             return a.name
     elif type(a) is Symbol:
-        return f"❮Symbol @ {hex(id(a))}❯"
+        return f"<Symbol @ {hex(id(a))}>"
     else:
         return str(a)
 
@@ -876,7 +876,7 @@ class Symbol(abc.ABC):
         return display(self)
 
     def __repr__(self):
-        return f"❮Symbolic='{display(self)}' @ {hex(id(self))}❯"
+        return f"<Symbolic='{display(self)}' @ {hex(id(self))}>"
 
     def __bool__(self):
         return bool(self.eval())

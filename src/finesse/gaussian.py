@@ -659,10 +659,10 @@ class BeamParam:
 
     def __repr__(self):
         return (
-            f"❮{self.__class__.__name__} ("
+            f"<{self.__class__.__name__} ("
             f"w0={scale_si(self.w0, units='m')}, w={scale_si(self.w, units='m')}, "
             f"z={scale_si(self.z, units='m')}, nr={scale_si(self.nr)}, "
-            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}❯"
+            f"λ={scale_si(self.wavelength, units='m')}) at {hex(id(self))}>"
         )
 
     @property

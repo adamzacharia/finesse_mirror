@@ -89,7 +89,7 @@ class ModelElement:
         return f"{self.__class__.__name__}({', '.join(values)})"
 
     def __repr__(self):
-        return "❮'{}' @ {} ({})❯".format(
+        return "<'{}' @ {} ({})>".format(
             self.name, hex(id(self)), self.__class__.__name__
         )
 

@@ -28,8 +28,8 @@ def test_value_error(model):
     with pytest.raises(
         ContextualValueError,
         match=(
-            r"\n'portB': invalid value ❮Port m1.mech Type=NodeType.MECHANICAL @ "
-            r"(.*)❯ \(must be an optical port\)"
+            r"\n'portB': invalid value \<Port m1.mech Type=NodeType.MECHANICAL @ "
+            r"(.*)\> \(must be an optical port\)"
         ),
     ):
         model.add(laser)
