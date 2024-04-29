@@ -1526,8 +1526,9 @@ cdef class SubCCSView1DArray:
     def __dealloc__(self):
         cdef int i
         for i in range(self.size):
-            if self.views[i] == NULL:
+            if self.views[i] != NULL:
                 Py_XDECREF(self.views[i])
+
         free(self.views)
 
 
@@ -1618,7 +1619,7 @@ cdef class SubCCSView2DArray:
         cdef int j
         for i in range(self.rows):
             for j in range(self.cols):
-                if self.views[i][j] == NULL:
+                if self.views[i][j] != NULL:
                     Py_XDECREF(self.views[i][j])
             free(self.views[i])
         free(self.views)
