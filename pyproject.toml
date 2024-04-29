@@ -68,6 +68,7 @@ test = [
     "jupyter-sphinx >= 0.4",
     "pytest-random-order",
     "pyyaml",
+    "psutil",
 ]
 docs = [
     "sphinx < 6",

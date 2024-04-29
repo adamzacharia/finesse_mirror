@@ -101,19 +101,21 @@ def test_expr(op_str, value=None):
         False on parse fail
     """
     cdef int err
+    cdef cy_expr* ex = cy_expr_new()
 
-    ex = cy_expr_new()
+    try:
+        byte_op_str = op_str.encode("UTF-8")
 
-    byte_op_str = op_str.encode("UTF-8")
+        ex.expr = te_compile(byte_op_str, ex.variables, 0, &err)
 
-    ex.expr = te_compile(byte_op_str, ex.variables, 0, &err)
+        # test if expression compiled
+        if not ex.expr:
+            return False
 
-    # test if expression compiled
-    if not ex.expr:
-        return False
+        if value:
+            # test if expression evaluates
+            return te_eval(ex.expr) == value
 
-    if value:
-        # test if expression evaluates
-        return te_eval(ex.expr) == value
-
-    return True
+        return True
+    finally:
+        cy_expr_free(ex)

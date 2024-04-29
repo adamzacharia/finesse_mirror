@@ -27,6 +27,7 @@ dependencies:
   - isort
   - jupyter-sphinx >= 0.4
   - pyyaml
+  - psutil
 # Documentation building requirements
   - sphinx < 6
   - sphinx_rtd_theme
