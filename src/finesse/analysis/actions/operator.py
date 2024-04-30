@@ -119,6 +119,57 @@ class EigenmodesSolution(BaseSolution):
         plt.xlabel("Eigenvalue index")
         plt.ylabel("Eigenvalue phase [rad]")
 
+    def plot_field(
+            self,
+            mode_idx,
+            *,
+            x=None,
+            y=None,
+            samples=100,
+            scale=3,
+            ax=None,
+            colorbar=True,
+            **kwargs,
+    ):
+        """Plots a 2D optical field for one of the eigenmodes
+
+        x and y dimensions can be specified if required, otherwise it
+        will return an area of `scale` times the spot sizes. When `x` and
+        `y` are provided `scale` and `samples` will not do anything.
+
+        Parameters
+        ----------
+        mode_idx : int
+            index of the mode to plot
+        x, y : ndarray, optional
+            Specify x and y coordinates to plot beam
+        samples : int, optional
+            Number of sample points to use in x and y
+        scale : float, optional
+            Number of sample points to use in x and y
+        ax : Axis, optional
+            A Matplotlib axis to put the image on. If None,
+            a new figure will be made.
+        colorbar : bool
+            When True the colorbar will be added
+        **kwargs
+            Extra keyword arguments will be passed to the
+            pcolormesh plotting function.
+        """
+        from ...plotting import plot_field
+        plot_field(
+            modes=self.homs,
+            amplitudes=self.eigvectors[:, mode_idx],
+            qs=self.q,
+            x=x,
+            y=y,
+            samples=samples,
+            scale=scale,
+            ax=ax,
+            colorbar=colorbar,
+            **kwargs,
+        )
+
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Eigenmodes(Action):
@@ -131,8 +182,8 @@ class Eigenmodes(Action):
 
     Parameters
     ----------
-    cavity : str
-        cavity name
+    cavity : str or :class:`.Cavity`
+        cavity name or :class:`.Cavity` instance
     frequency : float
         Frequency to use for calculating the operators
     name : str, optional
@@ -173,6 +224,7 @@ class Eigenmodes(Action):
         sol = EigenmodesSolution(self.name)
         sol.cavity_planewave_loss = cav.loss
         sol.homs = model.homs.copy()
+        sol.q = cav.source.q
         sol.connections = tuple(
             (n1.full_name, n2.full_name) for n1, n2 in pairwise(nodes)
         )

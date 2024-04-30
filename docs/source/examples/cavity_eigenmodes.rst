@@ -129,7 +129,9 @@ only source of loss.
 
 When you have an array of HG mode amplitudes the optical field can be plotted easily
 using the utility function :func:`.plot_field`. This can be used to visually inspect
-each mode. We should see the usual HG eigenmodes.
+each mode. The :class:`.EigenmodesSolution` itself also has a :func:`.plot_field`
+function which plots a given eigenmode using the beam parameter used in the
+calculation. We should see the usual HG eigenmodes.
 
 .. jupyter-execute::
 
@@ -140,11 +142,7 @@ each mode. We should see the usual HG eigenmodes.
         sol["c0"].eigvectors[:, 0],
         model.cavity.source.q
     )
-    plot_field(
-        model.homs,
-        sol["c0"].eigvectors[:, 1],
-        model.cavity.source.q
-    )
+    sol["c0"].plot_field(mode_idx=1)
 
 Adding defects
 ~~~~~~~~~~~~~~
