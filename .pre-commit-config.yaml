@@ -22,14 +22,20 @@ repos:
           entry: ./scripts/check_requirements.py
           types_or: [toml, text]
           language: system
-    - repo: local
-      hooks:
         - id: check-class-docstrings
           name: Check class docstrings
           description: Check class docstrings conform to numpydoc recommendations.
           entry: ./scripts/check_docstrings.py
           language: system
           types: [python]
+        - id: check-benchmark-match-examples
+          name: Check benchmark matches examples
+          description: Check if the current code in the examples section of the documentation matches the benchmarks derived from it.
+          entry: pytest tests/benchmarks/test_benchmarks.py::test_benchmark_creation
+          language: system
+          pass_filenames: false
+          files: "docs/source/examples/*"
+
     - repo: https://github.com/psf/black
       rev: 23.1.0
       hooks:
