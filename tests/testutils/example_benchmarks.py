@@ -948,7 +948,7 @@ def ex_cavity_eigenmodes():
     from finesse.plotting import plot_field
 
     plot_field(model.homs, sol["c0"].eigvectors[:, 0], model.cavity.source.q)
-    plot_field(model.homs, sol["c0"].eigvectors[:, 1], model.cavity.source.q)
+    sol["c0"].plot_field(mode_idx=1)
     x = y = np.linspace(-0.17, 0.17, 100)
     ligo_ap = circular_aperture(x, y, 0.17)
     ligo_ap[:, abs(y) >= 0.163] = 0
