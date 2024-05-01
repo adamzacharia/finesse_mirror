@@ -32,7 +32,7 @@ The optical setup and kat code are shown below.
 .. jupyter-execute::
 
     import finesse
-
+    print('I am different')
     finesse.configure(plotting=True)
 
     model = finesse.Model()

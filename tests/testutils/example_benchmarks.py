@@ -71,6 +71,7 @@ def ex_02_pdh_lock():
     matplotlib.use("Agg")
     import finesse
 
+    print("I am different")
     finesse.configure(plotting=True)
     model = finesse.Model()
     model.parse(
