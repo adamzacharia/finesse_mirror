@@ -34,7 +34,7 @@ repos:
           entry: pytest tests/benchmarks/test_benchmarks.py::test_benchmark_creation
           language: system
           pass_filenames: false
-          files: "docs/source/examples/*"
+          files: "docs/source/examples/.*"
 
     - repo: https://github.com/psf/black
       rev: 23.1.0
