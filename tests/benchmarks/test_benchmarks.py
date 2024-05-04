@@ -17,13 +17,15 @@ from testutils.example_benchmarks import (
     ex_lock_actions,
 )
 
-from scripts.examples_to_script import main as examples_to_script
+from scripts import examples_to_script
+from difflib import unified_diff
 
 
 @pytest.mark.linux
 def test_benchmark_creation(tmp_path):
     path = tmp_path / "destination.py"
-    examples_to_script(path)
+    # set hide_output to False for debugging
+    examples_to_script.main(path, hide_output=True)
     with open(path, "r") as f:
         current_version = f.read()
     import testutils.example_benchmarks
@@ -31,7 +33,19 @@ def test_benchmark_creation(tmp_path):
     with open(testutils.example_benchmarks.__file__, "r") as f:
         committed_version = f.read()
 
-    assert current_version == committed_version
+    if current_version != committed_version:
+        diff = unified_diff(
+            committed_version.splitlines(),
+            current_version.splitlines(),
+            fromfile=testutils.example_benchmarks.__file__,
+            tofile=str(path),
+        )
+        msg = (
+            "Benchmark code does not match code in Examples section of documentation! "
+            f"Run 'python {examples_to_script.__file__}' ?\n"
+        )
+        msg += "\n".join(diff)
+        raise Exception(msg)
 
 
 def test_01_simple_cav(benchmark):
