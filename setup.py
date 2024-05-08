@@ -252,7 +252,7 @@ def make_extension(relpath, **kwargs) -> Extension:
             ext_arg = ext_kwargs_dict[key]
             assert isinstance(ext_arg, list)
             ext_arg.extend(val)
-            
+
     sources = [str(FINESSE_DIR / relpath)] + kwargs.get("sources", [])
     return Extension(
         name=f"finesse.{construct_ext_name(relpath)}",
@@ -324,7 +324,7 @@ def get_ext_modules() -> Sequence[Extension]:
                     raise CompileError("OSX OpenMP libraries not found.")
 
         if not CheckKLU.check(
-            include_paths=conda_include,
+            include_paths=[conda_include, conda_include / "suitesparse"],
             lib_paths=conda_lib,
             libs=["-lklu"],
         ):
