@@ -300,6 +300,7 @@ def get_ext_modules() -> Sequence[Extension]:
     cmatrix_args = {"libraries": "klu"}
     compile_time_env = {"FINESSE3_DISABLE_OPENMP": 0}
 
+    suitesparse_include = (conda_include, conda_include / "suitesparse")
     # Argument pattern for extensions requiring OpenMP are annoying
     # various openmp implementations exist. Generally ok on Linux and windows
     # but OSX clang doesn't support openmp out of the box...
@@ -324,7 +325,7 @@ def get_ext_modules() -> Sequence[Extension]:
                     raise CompileError("OSX OpenMP libraries not found.")
 
         if not CheckKLU.check(
-            include_paths=[conda_include, conda_include / "suitesparse"],
+            include_paths=suitesparse_include,
             lib_paths=conda_lib,
             libs=["-lklu"],
         ):
@@ -350,7 +351,7 @@ def get_ext_modules() -> Sequence[Extension]:
             raise CompileError("No OpenMP libraries not found.")
 
         if not CheckKLU.check(
-            include_paths=[conda_include, "/usr/include/suitesparse"],
+            include_paths=[*suitesparse_include, "/usr/include/suitesparse"],
             lib_paths=[str(conda_lib)],
             libs=["-lklu"],
         ):
