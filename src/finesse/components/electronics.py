@@ -6,6 +6,31 @@ from finesse.components.node import NodeDirection, NodeType
 from finesse.parameter import float_parameter
 
 
+class TestPoint(Connector):
+    """A simple component which has an arbitrary number of test nodes that can be
+    connected to and from.
+
+    Examples
+    --------
+    You could make an electronic element that has three ports:
+
+    >>> from finesse.components.electronics import TestPoint
+    >>> model.add(TestPoint('test', 'A', 'B', 'C'))
+
+    The element is called `test`. This has three ports called A, B, and C, each
+    with a single node called `io`, as it can be outputed to inputted to.
+    """
+
+    def __init__(self, name, *ports: str):
+        super().__init__(name)
+        for port in ports:
+            port = self._add_port(port, NodeType.ELECTRICAL)
+            port._add_node("io", NodeDirection.BIDIRECTIONAL)
+
+    def _get_workspace(self, sim):
+        return None
+
+
 class FilterWorkspace(ConnectorWorkspace):
     pass
 
