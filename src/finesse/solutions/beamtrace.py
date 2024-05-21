@@ -1779,7 +1779,7 @@ class PropagationSolution(BaseSolution):
             ):
                 for i in range(Np):
                     vline = comp_pos_lines[j + i]
-                    vline.set_xdata(zs[frame_index])
+                    vline.set_xdata([zs[frame_index]])
 
             for ctname_txt, offset, zs in zip(
                 comp_name_texts, comp_name_offsets, comp_positions.values()
@@ -2231,8 +2231,8 @@ class BeamTraceSolution(BaseSolution):
         """A copy of the underlying `data` dictionary but with only the tangential plane
         beam parameters selected.
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 tangential plane beam parameters (read-only).
+        :getter: Returns a dictionary of traced nodes with corresponding tangential
+        plane beam parameters (read-only).
         """
         return {node: qx for node, (qx, _) in self._data.items()}
 
@@ -2241,8 +2241,8 @@ class BeamTraceSolution(BaseSolution):
         """A copy of the underlying `data` dictionary but with only the sagittal plane
         beam parameters selected.
 
-        :getter: Returns a dictionary of traced nodes with corresponding
-                 sagittal plane beam parameters (read-only).
+        :getter: Returns a dictionary of traced nodes with corresponding sagittal plane
+        beam parameters (read-only).
         """
         return {node: qy for node, (_, qy) in self._data.items()}
 

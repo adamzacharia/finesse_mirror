@@ -337,7 +337,7 @@ cdef class KnmMatrix:
         }
         label_map = {
             "amplitude": "abs",
-            "phase": f"phase [{'deg' if deg else 'rad'}]",
+            "phase": f"phase [{"deg" if deg else "rad"}]",
             "real": "real",
             "imag": "imag",
         }
@@ -361,7 +361,7 @@ cdef class KnmMatrix:
             if log and mode == "amplitude":
                 norm = colors.LogNorm()
                 # Make sure any zero couplings get displayed as black rather than white
-                cmap_handle = copy.copy(plt.cm.get_cmap(cmap))
+                cmap_handle = copy.copy(plt.colormaps.get_cmap(cmap))
                 cmap_handle.set_bad((0,0,0))
             else:
                 norm = None

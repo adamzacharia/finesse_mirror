@@ -435,7 +435,7 @@ def ws_phase_space(
     clabel_kwargs.setdefault("inline", True)
     clabel_kwargs.setdefault("colors", contour_kwargs["colors"])
 
-    CS = ax.contourf(W, S, OL, cmap=plt.cm.get_cmap(cmap), levels=levels)
+    CS = ax.contourf(W, S, OL, cmap=plt.colormaps.get_cmap(cmap), levels=levels)
     CS2 = ax.contour(W, S, OL, levels=CS.levels, **contour_kwargs)
     ax.clabel(CS2, **clabel_kwargs)
 

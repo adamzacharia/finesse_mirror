@@ -222,8 +222,8 @@ You can also color the numbers and their background by applying a function to th
 .. jupyter-execute::
 
     import matplotlib as mpl
-    cmap1 = mpl.cm.get_cmap('viridis')
-    cmap2 = mpl.cm.get_cmap('Greys')
+    cmap1 = mpl.colormaps.get_cmap('viridis')
+    cmap2 = mpl.colormaps.get_cmap('Greys')
     tab = NumberTable(
         data,
         rownames=['x','y'],
@@ -314,7 +314,7 @@ These classes are used in finesse by several functions to display information. F
     ps = model.propagate_beam(model.ITM.p1.o, model.SRM.p1.i)
 
     import matplotlib as mpl
-    cmap = mpl.cm.get_cmap('viridis')
+    cmap = mpl.colormaps.get_cmap('viridis')
     norm = mpl.colors.Normalize(vmin=-200, vmax=200)
 
     tab = ps.distances_matrix_table(
