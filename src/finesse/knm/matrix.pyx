@@ -337,7 +337,7 @@ cdef class KnmMatrix:
         }
         label_map = {
             "amplitude": "abs",
-            "phase": f"phase [{"deg" if deg else "rad"}]",
+            "phase": f"phase [{'deg' if deg else 'rad'}]",
             "real": "real",
             "imag": "imag",
         }
