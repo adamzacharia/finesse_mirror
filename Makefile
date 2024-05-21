@@ -35,7 +35,7 @@ else
 endif
 
 # use mamba when available because it is faster
-ifeq ($(shell which mamba),'')
+ifeq ($(shell mamba 2> /dev/null || echo 0), 0)
 	CONDA_CMD = conda
 else
 	CONDA_CMD = mamba
@@ -93,7 +93,7 @@ develop-pep517:
 
 conda-update:
 	# Update the current conda environment with the appropriate environment file
-	"$(CONDA_CMD)" env update --solver libmamba -f $(CONDA_YML)
+	$(CONDA_CMD) env update --solver libmamba -f $(CONDA_YML)
 
 # Install/reinstall Finesse as a local editable package (within conda environment).
 develop-conda: conda-update
