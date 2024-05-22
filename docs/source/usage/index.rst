@@ -25,3 +25,4 @@ advanced usage via the new script syntax and Python API.
     logging
     cli
     numerical_precision
+    bespoke_models
