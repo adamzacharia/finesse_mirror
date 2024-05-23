@@ -19,11 +19,19 @@ def kat(model):
     return model
 
 
+def test_pwr(kat):
+    kat.parse("sgen DIFF l1.pwr.i phase=10")
+    sol = kat.run()
+    assert np.allclose(sol["REFL_DC1"], sol["REFL_DC2"])
+    assert np.allclose(abs(sol["REFL_DC1"]), 1)
+    assert np.allclose(np.rad2deg(np.angle(sol["REFL_DC1"])), 10)
+
+
 def test_amp(kat):
     kat.parse("sgen DIFF l1.amp.i phase=10")
     sol = kat.run()
     assert np.allclose(sol["REFL_DC1"], sol["REFL_DC2"])
-    assert np.allclose(abs(sol["REFL_DC1"]), 1)
+    assert np.allclose(abs(sol["REFL_DC1"]), 2)
     assert np.allclose(np.rad2deg(np.angle(sol["REFL_DC1"])), 10)
 
 

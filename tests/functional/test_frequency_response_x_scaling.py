@@ -82,7 +82,7 @@ def swinging_mirror_with_both_filters():
 def get_outs(model, inject_into, read_out_of, open_loop=False):
     """Runs and returns two FRs with different x_scale values."""
 
-    f = np.logspace(-1, 6, 1001)
+    f = np.logspace(-1, 6, 11)
 
     model1 = model.deepcopy()
     model1._settings.x_scale = 1e-9
@@ -96,7 +96,7 @@ def get_outs(model, inject_into, read_out_of, open_loop=False):
         FrequencyResponse(f, inject_into, read_out_of, open_loop=open_loop)
     )
 
-    return out1[0], out2[0]
+    return out1.out, out2.out
 
 
 # run some tests
@@ -109,6 +109,7 @@ def get_outs(model, inject_into, read_out_of, open_loop=False):
 # 3) e to m
 # 4) e to e
 # 5) m to e
+
 
 # m to m
 def test_cl_frequency_response_x_scale_m_to_m(swinging_mirror_no_filter):

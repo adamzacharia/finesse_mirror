@@ -59,7 +59,7 @@ def test_plane_wave_equal(sol_plane_wave):
     z = np.deg2rad(sol.x1) / k
     dz = z[1] - z[0]
     grad_res = np.gradient(sol["REFL_I"], dz)
-    sig_res = abs(sol["REFL_I_fsig"]) * np.sign(sol["REFL_I_fsig"]).real
+    sig_res = abs(sol["REFL_I_fsig", :]) * np.sign(sol["REFL_I_fsig", :]).real
 
     assert all(abs(grad_res - sig_res) / abs(sig_res) < 0.01)
 
@@ -71,7 +71,7 @@ def test_hom_equal(sol_hom):
     z = np.deg2rad(sol.x1) / k
     dz = z[1] - z[0]
     grad_res = np.gradient(sol["REFL_I"], dz)
-    sig_res = abs(sol["REFL_I_fsig"]) * np.sign(sol["REFL_I_fsig"]).real
+    sig_res = abs(sol["REFL_I_fsig", :]) * np.sign(sol["REFL_I_fsig", :]).real
 
     assert all(abs(grad_res - sig_res) < 30e3)
 
@@ -171,7 +171,7 @@ def compute_fp_cavity_readout_pd1_slope_I(freq_resp_noxaxis_fp_cavity):
     sol, base = freq_resp_noxaxis_fp_cavity
     k = 2 * np.pi / base.lambda0
     TF_gain1 = sol["noxaxis"]["TF_I"]
-    TF_gain = sol["tf"]["REFL9.I"].squeeze()
+    TF_gain = sol["tf"]["REFL9.I", :].squeeze()
     error = sol["xaxis"]["REFL9_I"]
     x = sol["xaxis"].x1
     # convert degree sweep into meters
@@ -184,7 +184,7 @@ def compute_fp_cavity_readout_pd1_slope_Q(freq_resp_noxaxis_fp_cavity):
     sol, base = freq_resp_noxaxis_fp_cavity
     k = 2 * np.pi / base.lambda0
     TF_gain1 = sol["noxaxis"]["TF_Q"]
-    TF_gain = sol["tf"]["REFL9.Q"].squeeze()
+    TF_gain = sol["tf"]["REFL9.Q", :].squeeze()
     error = sol["xaxis"]["REFL9_Q"]
     x = sol["xaxis"].x1
     # convert degree sweep into meters
@@ -197,7 +197,7 @@ def compute_fp_cavity_detuned_readout_pd1_slope_I(freq_resp_noxaxis_fp_cavity_de
     sol, base = freq_resp_noxaxis_fp_cavity_detuned
     k = 2 * np.pi / base.lambda0
     TF_gain1 = sol["noxaxis"]["TF_I"]
-    TF_gain = sol["tf"]["REFL9.I"].squeeze()
+    TF_gain = sol["tf"]["REFL9.I", :].squeeze()
     error = sol["xaxis"]["REFL9_I"]
     x = sol["xaxis"].x1
     # convert degree sweep into meters
@@ -210,7 +210,7 @@ def compute_fp_cavity_detuned_readout_pd1_slope_Q(freq_resp_noxaxis_fp_cavity_de
     sol, base = freq_resp_noxaxis_fp_cavity_detuned
     k = 2 * np.pi / base.lambda0
     TF_gain1 = sol["noxaxis"]["TF_Q"]
-    TF_gain = sol["tf"]["REFL9.Q"].squeeze()
+    TF_gain = sol["tf"]["REFL9.Q", :].squeeze()
     error = sol["xaxis"]["REFL9_Q"]
     x = sol["xaxis"].x1
     # convert degree sweep into meters

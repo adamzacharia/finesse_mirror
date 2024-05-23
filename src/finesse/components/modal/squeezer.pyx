@@ -143,7 +143,7 @@ cdef object c_squeezer_fill_signal(ConnectorWorkspace cws) :
     cdef:
         SqueezerWorkspace ws = <SqueezerWorkspace>cws
         squeezer_connections conns = <squeezer_connections>ws.conns.ptrs
-        complex_t factor = crotate(1/np.sqrt(2), radians(ws.v.angle))
+        complex_t factor = crotate(np.sqrt(2), radians(ws.v.angle))
         frequency_info_t *f = NULL
 
     # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index

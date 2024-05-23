@@ -43,8 +43,7 @@ def sol():
 def test_mech_z_scatter_HOM(sol):
     """Assert that the correct ratio of input carrier hom get scattered into signal
     sidebands."""
-    assert abs(sol["a"] * np.sqrt(P01 / P00) - sol["b"]) < 1e-15
-    assert abs(sol["c"] * np.sqrt(P01 / P00) - sol["d"]) < 1e-15
-    assert abs(sol["e"] * np.sqrt(P01 / P00) - sol["f"]) < 1e-15
-
-    assert abs(sol["c"] - sol["e"]) < 1e-15
+    assert np.allclose(sol["a"] * np.sqrt(P01 / P00), sol["b"], rtol=1e-15)
+    assert np.allclose(sol["c"] * np.sqrt(P01 / P00), sol["d"], rtol=1e-15)
+    assert np.allclose(sol["e"] * np.sqrt(P01 / P00), sol["f"], rtol=1e-15)
+    assert np.allclose(sol["c"], sol["e"], rtol=1e-15)

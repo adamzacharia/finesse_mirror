@@ -120,3 +120,68 @@ def test_laser_gouy_phase_fsig():
     model.l1.tem(1, 0, 1, 0)
     sol = model.run()
     assert np.allclose(sol["E"][1], 1j * sol["E"][0], atol=1e-14)
+
+
+def test_laser_signal_amp():
+    out = finesse.script.parse(
+        """
+        fsig(1)
+        l l1 P=1
+        readout_dc PD
+        link(l1, PD)
+        ad up l1.p1.o +fsig
+        ad lo l1.p1.o -fsig
+        sgen sg l1.amp.i amplitude=1 phase=0
+        """
+    ).run()
+    assert np.allclose(out["up"], 0.5, atol=1e-14)
+    assert np.allclose(out["lo"], 0.5, atol=1e-14)
+
+
+def test_laser_signal_power():
+    out = finesse.script.parse(
+        """
+        fsig(1)
+        l l1 P=1
+        readout_dc PD
+        link(l1, PD)
+        ad up l1.p1.o +fsig
+        ad lo l1.p1.o -fsig
+        sgen sg l1.pwr.i amplitude=1 phase=0
+        """
+    ).run()
+    assert np.allclose(out["up"], 0.25, atol=1e-14)
+    assert np.allclose(out["lo"], 0.25, atol=1e-14)
+
+
+def test_laser_signal_phase():
+    out = finesse.script.parse(
+        """
+        fsig(1)
+        l l1 P=1
+        readout_dc PD
+        link(l1, PD)
+        ad up l1.p1.o +fsig
+        ad lo l1.p1.o -fsig
+        sgen sg l1.phs.i amplitude=1 phase=0
+        """
+    ).run()
+    assert np.allclose(out["up"], 0.5j, atol=1e-14)
+    assert np.allclose(out["lo"], 0.5j, atol=1e-14)
+
+
+def test_laser_signal_frequency():
+    model = finesse.script.parse(
+        """
+    fsig(10)
+    l l1 P=1
+    readout_dc PD
+    link(l1, PD)
+    ad up l1.p1.o +fsig
+    ad lo l1.p1.o -fsig
+    sgen sg l1.frq.i amplitude=1 phase=0
+    """
+    )
+    out = model.run()
+    assert np.allclose(out["up"], +0.5 / model.fsig.f, atol=1e-13)
+    assert np.allclose(out["lo"], -0.5 / model.fsig.f, atol=1e-13)

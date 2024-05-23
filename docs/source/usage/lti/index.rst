@@ -33,5 +33,5 @@ to more advanced features.
     :maxdepth: 2
 
     signals
-    readouts
+    frequency_response
     loops

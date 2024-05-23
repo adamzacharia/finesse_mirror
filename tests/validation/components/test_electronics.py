@@ -11,7 +11,7 @@ def test_zpk_filter():
     l l1 P=1
     readout_dc PD l1.p1.o
     # Amplitude modulate a laser
-    sgen sig l1.amp
+    sgen sig l1.pwr
 
     variable R 1
     variable C 1

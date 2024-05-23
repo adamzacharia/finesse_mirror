@@ -31,6 +31,7 @@ cdef class LaserConnections:
             int Nfo =  mtx.optical_frequencies.size
 
         # There are no carrier connections at a laser, just signals
+        self.SIGPWR_P1o = SubCCSView2DArray(1, Nfo)
         self.SIGAMP_P1o = SubCCSView2DArray(1, Nfo)
         self.SIGFRQ_P1o = SubCCSView2DArray(1, Nfo)
         self.SIGPHS_P1o = SubCCSView2DArray(1, Nfo)
@@ -40,6 +41,7 @@ cdef class LaserConnections:
         self.xbeta_P1o = SubCCSView2DArray(1, Nfo)
         self.ybeta_P1o = SubCCSView2DArray(1, Nfo)
 
+        self.ptrs.SIGPWR_P1o = <PyObject***>self.SIGPWR_P1o.views
         self.ptrs.SIGAMP_P1o = <PyObject***>self.SIGAMP_P1o.views
         self.ptrs.SIGFRQ_P1o = <PyObject***>self.SIGFRQ_P1o.views
         self.ptrs.SIGPHS_P1o = <PyObject***>self.SIGPHS_P1o.views
@@ -192,7 +194,12 @@ cdef object c_laser_fill_signal(ConnectorWorkspace cws) :
         f = &ws.sim.signal.optical_frequencies.frequency_info[ws.fcar_sig_sb_idx[i]]
         # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index
         if conns.SIGAMP_P1o[0][f.index]:
-            (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5 * 0.5, &c_p1_o)
+            # m/2 to get 2 * m * cosine power fluctuations
+            (<SubCCSView>conns.SIGAMP_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5, &c_p1_o)
+
+        if conns.SIGPWR_P1o[0][f.index]:
+            # m/4 to get m * cosine power fluctuations
+            (<SubCCSView>conns.SIGPWR_P1o[0][f.index]).fill_negative_za_zv(factor * 0.5 * 0.5, &c_p1_o)
 
         if conns.SIGFRQ_P1o[0][f.index]:
             frq_sig =  0.5 / ws.sim.model_settings.fsig * sgn(f.audio_order)

@@ -27,7 +27,6 @@ def siso_laser_amplitude():
         geomspace(1m, 10M, 7),
         witness.DC
     )
-
     """
     )
 

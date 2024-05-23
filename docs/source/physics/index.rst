@@ -32,3 +32,4 @@ described
    higher_order_modes/index
    radiation_pressure/index
    thermal_effects/index
+   .. quantum_effects/index

@@ -76,18 +76,18 @@ def test_sidles_sigg():
 
     # Make sure resonance peak is near to analytic
     assert np.allclose(
-        sol.f[np.argmax(abs(sol["HARD.AC.i", "HARD.AC.o"]))],
+        sol.f[np.argmax(abs(sol["HARD.AC.o", "HARD.AC.i"]))],
         omega_plus / 2 / np.pi,
         atol=0.01,
     )
     assert np.allclose(
-        sol.f[np.argmax(abs(sol["SOFT.AC.i", "SOFT.AC.o"]))],
+        sol.f[np.argmax(abs(sol["SOFT.AC.o", "SOFT.AC.i"]))],
         omega_minus / 2 / np.pi,
         atol=0.01,
     )
     # Make sure SOFT and HARD tend to same high frequency response
     assert np.allclose(
-        sol["SOFT.AC.i", "SOFT.AC.o"][-1],
-        sol["HARD.AC.i", "HARD.AC.o"][-1],
+        sol["SOFT.AC.o", "SOFT.AC.i"][-1],
+        sol["HARD.AC.o", "HARD.AC.i"][-1],
         atol=0.0001,
     )

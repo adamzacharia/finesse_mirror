@@ -5,7 +5,7 @@ Getting help
 ============
 
 For general or technical questions on using Finesse we have a user chat channel
-on `Matrix https://matrix.org/`_ `https://matrix.to/#/#finesse:matrix.org https://matrix.to/#/#finesse:matrix.org`_.
+on `Matrix <https://matrix.org/>`_ `https://matrix.to/#/#finesse:matrix.org <https://matrix.to/#/#finesse:matrix.org>`_.
 This is open to the general public and is the easiest way to get
 
 There is also a mailing list which can also be used for those that prefer email

@@ -52,7 +52,7 @@ def test_power_detector_1_fsig():
         """
     l l1
     pd1 Y l1.p1.o f=fsig
-    sgen sg l1.amp.i phase=90
+    sgen sg l1.pwr.i phase=90
     mathd Z1 Y
     mathd Z2 Y*10
     xaxis(fsig, log, 1, 10, 3)
