@@ -148,3 +148,6 @@ tags
 
 playground/*
 examples/*
+
+# emacs backups
+*~

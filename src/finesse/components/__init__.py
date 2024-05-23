@@ -34,6 +34,7 @@ from .electronics import (
     ZPKFilter,
     ButterFilter,
     Cheby1Filter,
+    TestPoint,
 )
 from .dof import DegreeOfFreedom
 from .mechanical import SuspensionTFPlant, FreeMass, Pendulum, SuspensionZPK
@@ -76,4 +77,5 @@ __all__ = (
     "Pendulum",
     "FrequencyLoss",
     "SuspensionZPK",
+    "TestPoint",
 )

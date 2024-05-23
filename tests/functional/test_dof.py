@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 
 
-def test_symbolic_dof_amplitude():
+def test_symbolic_dof_power():
     model = finesse.script.parse(
         """
     var Y 1
     l l1
     readout_dc PD
     link(l1, PD)
-    dof INT l1.dofs.amp Y
+    dof INT l1.dofs.pwr Y
     fsig(1)
     """
     )
@@ -113,12 +113,9 @@ def test_external_set_error():
         l l1
         readout_dc PD
         link(l1, PD)
-        dof INT l1.dofs.amp Y
+        dof INT l1.dofs.pwr Y
         fsig(1)
         """
     )
     with pytest.raises(ExternallyControlledException):
         model.run("xaxis(l1.P, lin, 0, 1, 1)")
-
-
-# %%

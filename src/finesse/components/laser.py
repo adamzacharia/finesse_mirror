@@ -66,6 +66,8 @@ class Laser(Connector, FrequencyGenerator):
         self.p1._add_node("o", NodeDirection.OUTPUT)
 
         # Modulation inputs
+        self._add_port("pwr", NodeType.ELECTRICAL)
+        self.pwr._add_node("i", NodeDirection.INPUT)
         self._add_port("amp", NodeType.ELECTRICAL)
         self.amp._add_node("i", NodeDirection.INPUT)
         self._add_port("phs", NodeType.ELECTRICAL)
@@ -82,6 +84,7 @@ class Laser(Connector, FrequencyGenerator):
         self.pitch._add_node("i", NodeDirection.INPUT)
 
         self._register_node_coupling("SIGAMP_P1o", self.amp.i, self.p1.o)
+        self._register_node_coupling("SIGPWR_P1o", self.pwr.i, self.p1.o)
         self._register_node_coupling("SIGPHS_P1o", self.phs.i, self.p1.o)
         self._register_node_coupling("SIGFRQ_P1o", self.frq.i, self.p1.o)
 
@@ -107,8 +110,11 @@ class Laser(Connector, FrequencyGenerator):
 
         # Define typical degrees of freedom for this component
         self.dofs = types.SimpleNamespace()
+        self.dofs.pwr = LocalDegreeOfFreedom(
+            f"{self.name}.dofs.pwr", self.P, self.pwr.i, 1
+        )
         self.dofs.amp = LocalDegreeOfFreedom(
-            f"{self.name}.dofs.amp", self.P, self.amp.i, 1
+            f"{self.name}.dofs.amp", None, self.amp.i, 1
         )
         self.dofs.phs = LocalDegreeOfFreedom(
             f"{self.name}.dofs.phs", self.phase, self.phs.i, 1
@@ -150,7 +156,7 @@ class Laser(Connector, FrequencyGenerator):
         """The relative power factors and phase offsets for each HGnm mode.
 
         :getter: Returns the mode factors and phase offsets as a dict with the mode
-                 indices as keys. Read-only.
+        indices as keys. Read-only.
         """
         return self.__power_coeffs.copy()
 

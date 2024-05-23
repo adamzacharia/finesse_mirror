@@ -81,7 +81,7 @@ def test_mirror_z_pitch_yaw_forces_side1():
         ad Fyaw m1.mech.F_yaw fsig.f
         ad Fpitch m1.mech.F_pitch fsig.f
 
-        sgen signal l1.amp
+        sgen signal l1.pwr
 
         fsig({1/(2*np.pi)})
         modes(maxtem=1)
@@ -137,7 +137,7 @@ def test_mirror_z_pitch_yaw_forces_side2():
         ad Fyaw m1.mech.F_yaw fsig.f
         ad Fpitch m1.mech.F_pitch fsig.f
 
-        sgen signal l2.amp
+        sgen signal l2.pwr
 
         fsig({1/(2*np.pi)})
         modes(maxtem=1)
@@ -204,7 +204,7 @@ def test_mirror_xybeta_curved_mirror():
 
 @pytest.fixture
 def tilted_plate():
-    """Transmissive 1m thick plate, refractive index = 2"""
+    """Transmissive 1m thick plate, refractive index = 2."""
     return """
     l l1 1 0 n0
     l l2 1 0 n5

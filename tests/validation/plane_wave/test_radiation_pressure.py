@@ -21,7 +21,7 @@ def mirror_radiation_pressure_single_side_model(model):
         ad upper s1.p1.o fsig.f
         ad lower s1.p1.o -fsig.f
 
-        sgen sig l1.amp.i 0.1
+        sgen sig l1.pwr.i 0.1
 
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
@@ -47,7 +47,7 @@ def mirror_radiation_pressure_two_sides_one_modulation_model(model):
         ad upper s2.p2.o fsig.f
         ad lower s2.p2.o -fsig.f
 
-        sgen sig l1.amp.i 0.1
+        sgen sig l1.pwr.i 0.1
         xaxis(sig.f, log, 0.1, 1e7, 400)
     """
     )
@@ -75,8 +75,8 @@ def mirror_radiation_pressure_two_sides_two_modulations_model(model):
         ad upper_right s2.p2.o fsig.f
         ad lower_right s2.p2.o -fsig.f
 
-        sgen sig1 l1.amp.i 0.1
-        sgen sig2 l2.amp.i 0.1 phase=29
+        sgen sig1 l1.pwr.i 0.1
+        sgen sig2 l2.pwr.i 0.1 phase=29
 
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
@@ -188,9 +188,7 @@ def test_mirror_radiation_pressure_two_sides_two_mod(
     omega_0 = 2 * sy.pi * c / lambda0
     r = sy.sqrt(R)
 
-    D = sy.sqrt(
-        n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2
-    )
+    D = sy.sqrt(n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2)
     theta_left = sy.atan2(n2 * P2 * sy.sin(psi), n1 * P1 - n2 * P2 * sy.cos(psi))
     theta_right = sy.atan2(n1 * P1 * sy.sin(-psi), n2 * P2 - n1 * P1 * sy.cos(-psi))
     # Effective modulation index due to radiation pressure feedback
@@ -276,7 +274,7 @@ def beamsplitter_radiation_pressure_single_side_model(model):
         ad upper s2.p2.o fsig.f
         ad lower s2.p2.o -fsig.f
 
-        sgen sig l1.amp.i 0.1
+        sgen sig l1.pwr.i 0.1
 
         xaxis(fsig.f, log, 0.1, 1e7, 400)
         """
@@ -305,7 +303,7 @@ def beamsplitter_radiation_pressure_two_sides_one_modulation_model(model):
         ad upper sout.p2.o fsig.f
         ad lower sout.p2.o -fsig.f
 
-        sgen sig l1.amp.i 0.1
+        sgen sig l1.pwr.i 0.1
 
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
@@ -341,8 +339,8 @@ def beamsplitter_radiation_pressure_two_sides_two_modulations_model(model):
         ad upper_right sout_right.p2.o fsig.f
         ad lower_right sout_right.p2.o -fsig.f
 
-        sgen sig1 l1.amp.i 0.1
-        sgen sig2 l2.amp.i 0.1 phase=29
+        sgen sig1 l1.pwr.i 0.1
+        sgen sig2 l2.pwr.i 0.1 phase=29
 
         xaxis(fsig.f, log, 0.1, 1e7, 400)
     """
@@ -371,13 +369,7 @@ def test_beamsplitter_radiation_pressure_single_side(
 
     # Effective modulation index due to radiation pressure feedback
     rp_mod_index = (
-        2
-        * n
-        * (1 + R - T)
-        * P
-        * omega_0
-        / (m * c**2 * omega**2)
-        * sy.cos(alpha) ** 2
+        2 * n * (1 + R - T) * P * omega_0 / (m * c**2 * omega**2) * sy.cos(alpha) ** 2
     )
 
     upper = r * sy.sqrt(P) * sy.exp(-2j * omega * tau) * (n + 2j * rp_mod_index) / 4
@@ -466,9 +458,7 @@ def test_beamsplitter_radiation_pressure_two_sides_two_mod(
     omega_0 = 2 * sy.pi * c / lambda0
     r = sy.sqrt(R)
 
-    D = sy.sqrt(
-        n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2
-    )
+    D = sy.sqrt(n1**2 * P1**2 - 2 * n1 * n2 * P1 * P2 * sy.cos(psi) + n2**2 * P2**2)
     theta_left = sy.atan2(n2 * P2 * sy.sin(psi), n1 * P1 - n2 * P2 * sy.cos(psi))
     theta_right = sy.atan2(n1 * P1 * sy.sin(-psi), n2 * P2 - n1 * P1 * sy.cos(-psi))
     # Effective modulation index due to radiation pressure feedback

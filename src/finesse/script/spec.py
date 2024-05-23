@@ -499,6 +499,9 @@ class KatSpec:
             )
         )
         self.register_element(
+            make_element(electronics.TestPoint, "test_point", short_name="test")
+        )
+        self.register_element(
             make_element(electronics.ZPKFilter, "filter_zpk", short_name="zpk")
         )
         self.register_element(
@@ -776,6 +779,27 @@ class KatSpec:
         self.register_analysis(
             make_analysis(
                 actions.FrequencyResponse, "frequency_response", short_name="freqresp"
+            )
+        )
+        self.register_analysis(
+            make_analysis(
+                actions.FrequencyResponse2,
+                "frequency_response2",
+                short_name="freqresp2",
+            )
+        )
+        self.register_analysis(
+            make_analysis(
+                actions.FrequencyResponse3,
+                "frequency_response3",
+                short_name="freqresp3",
+            )
+        )
+        self.register_analysis(
+            make_analysis(
+                actions.FrequencyResponse4,
+                "frequency_response4",
+                short_name="freqresp4",
             )
         )
         self.register_analysis(

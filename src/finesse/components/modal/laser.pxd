@@ -15,6 +15,7 @@ from cpython.ref cimport PyObject
 
 cdef struct laser_connections:
     # 1D array of SubCCSViews
+    PyObject*** SIGPWR_P1o
     PyObject*** SIGAMP_P1o
     PyObject*** SIGFRQ_P1o
     PyObject*** SIGPHS_P1o
@@ -26,6 +27,7 @@ cdef struct laser_connections:
 
 cdef class LaserConnections:
     cdef public:
+        int SIGPWR_P1o_idx
         int SIGAMP_P1o_idx
         int SIGFRQ_P1o_idx
         int SIGPHS_P1o_idx
@@ -36,6 +38,7 @@ cdef class LaserConnections:
         int xbeta_P1o_idx
 
     cdef readonly:
+        SubCCSView2DArray SIGPWR_P1o
         SubCCSView2DArray SIGAMP_P1o
         SubCCSView2DArray SIGFRQ_P1o
         SubCCSView2DArray SIGPHS_P1o

@@ -17,7 +17,12 @@ from .random import (
     Execute,
 )
 from .debug import Debug
-from .lti import FrequencyResponse, FrequencyResponse2, FrequencyResponse3
+from .lti import (
+    FrequencyResponse,
+    FrequencyResponse2,
+    FrequencyResponse3,
+    FrequencyResponse4,
+)
 from .sensing import (
     OptimiseRFReadoutPhaseDC,
     SensingMatrixDC,
@@ -59,6 +64,7 @@ __all__ = (
     "FrequencyResponse",
     "FrequencyResponse2",
     "FrequencyResponse3",
+    "FrequencyResponse4",
     "OptimiseRFReadoutPhaseDC",
     "CheckLinearity",
     "SensingMatrixDC",

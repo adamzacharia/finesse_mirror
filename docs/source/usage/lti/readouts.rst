@@ -1,7 +1,7 @@
 .. include:: /defs.hrst
 
-The 'frequency_response' action for modelling transfer functions
-****************************************************************
+Readouts for frequency domain analysis
+**************************************
 
 As seen in the previous section we can manually compute single input to multiple output
 (SIMO) transfer functions with a few lines of KatScript. If we wanted to inject multiple
@@ -13,7 +13,15 @@ In |Finesse| 3 we have introduced the ``Readout`` component. This is a mix of a 
 and a component. it has one optical port for light to be incident on, then it can have
 one or several output electrical ports. This means instead of taking transfer functions
 from some signal generator to a detector, we can simple take specify electrical or
-mechanical nodes to inject a signal at, then simply read the result out at another node.
+mechanical nodes to inject a signal at, then simply read the result out at
+another node.
+
+Several readout components exist:
+
+ - :class:`finesse.components.ReadoutDC`: A DC photodiode readout with a single
+      `readout.DC.o` signal node
+ - :class:`finesse.components.ReadoutRF`: A single RF demodulated readout which
+      has `I` and `Q` demodulated signals
 
 Consider a similar example to what we discussed in the previous section: a laser beam
 reflected from a mirror far away then back on to a photodiode. Instead of specifying a
@@ -58,14 +66,18 @@ array (or singular in this case) output node.
     )
     """)
     sol = model.run()
-    sol.plot();
+    # sol.plot() defaults to .plot_inputs
+    sol.plot_inputs();
 
 .. jupyter-execute::
 
-    sol.plot_readouts(); # alternate plot method
-
+    sol.plot_outputs(); # alternate plot method
 
 .. note::
     In cases where a port only has a single node you can just write the port for
     shorthand ``REFL.DC.o`` is equivalent to ``REFL.DC`` when some element or command
     expects a node.
+
+Computing frequency domain responses is a key feature of |Finesse|, much more
+details can be found in the following section on the variety of analyses that
+can be performed, :ref:`frequency_response_actions`.

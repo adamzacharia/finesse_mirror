@@ -136,7 +136,8 @@ class NoiseProjection(Action):
         ).T
         # Use this to broadcast from the frequency response output to get the right
         # transfer function for each noise source
-        out_indices = tuple(inv_noise_node_map[name] for name in noise_ASDs.keys())
+        inp_indices = tuple(inv_noise_node_map[name] for name in noise_ASDs.keys())
+
         # Here we can compute some projection for calculating equivalent noise budgets
         if self.scaling:
             sol.scaling_solution = FrequencyResponse(
@@ -145,19 +146,19 @@ class NoiseProjection(Action):
         sol.out = {}
         # compute abs(H)**2 for noise projection of PSDS
         HH = np.zeros(
-            (len(self.f), len(out_indices), len(self.output_nodes)), dtype=float
+            (len(self.f), len(self.output_nodes), len(inp_indices)), dtype=float
         )
-        np.abs(sol.freqresp.out[:, out_indices, :], out=HH)
+        np.abs(sol.freqresp.out[:, :, inp_indices], out=HH)
         np.multiply(HH, HH, out=HH)
         # The final index of HH is the output node index, so we can quickly iterate over
         # them here to project the noises
         for i, output_node in enumerate(self.output_nodes):
             # sqrt(output**2/node**2 * node**2/Hz) => output/rtHz
-            sol.out[output_node] = np.sqrt(HH[:, :, i] * sol.PSDs)
+            sol.out[output_node] = np.sqrt(HH[:, i, :] * sol.PSDs)
             if self.scaling:
                 # output / scaling
                 # sqrt(output**2/node**2 * node**2/Hz) => scaling/rtHz
-                sol.out[output_node] /= np.abs(sol.scaling_solution.out[:, :, 0])
+                sol.out[output_node] /= np.abs(sol.scaling_solution.out[:, 0, :])
         return sol
 
     def _requests(self, model, memo, first=True):
