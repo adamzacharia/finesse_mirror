@@ -21,8 +21,8 @@ using |Finesse|.
     08_optical_spring
     09_aligo_sensitivity
     10_shifted_beam
-    11_bespoke_models
     cavity_eigenmodes
     lock_actions
     frequency_dependant_squeezing
     coupled_cavity_commands
+    inference_example
