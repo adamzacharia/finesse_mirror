@@ -11,12 +11,18 @@ with |Finesse|. This is a method that can also be used to infer optical model
 parameters from measured data. Although here we generate simulated data and
 compare against some known true values.
 
+.. note::
 
-.. code:: ipython3
+    Running this complete example takes too long to be included in Finesse's
+    documentation build. Therefore only the first two cells are ran and are guaranteed
+    to run successfully. The other cells containing the ``dynesty`` code are included
+    statically and are not guaranteed to run successfully in the future.
+
+
+.. jupyter-execute::
 
     import os
     import numpy as np
-    import dynesty
 
     import finesse
     from scipy.stats import truncnorm
@@ -29,9 +35,9 @@ compare against some known true values.
 
 Define the |Finesse| model, parameters. We will generate a mock signal:
 the power as a function of detuning phase (a cavity scan). We will add
-some reaslitic measurement noise on a photodiode in the next cell
+some realistic measurement noise on a photodiode in the next cell
 
-.. code:: ipython3
+.. jupyter-execute::
 
     # create the finesse model with a fixed RoC, and beam offsets xbeta and ybeta
 
@@ -66,10 +72,10 @@ some reaslitic measurement noise on a photodiode in the next cell
 
     signal = np.sum(abs(sol["scan"]["E_arm"])**2,axis=1)
 
-Now add some simulated noise to make the siganl in the data look more
+Now add some simulated noise to make the signal in the data look more
 realistic. The noise on the power measured by the photodiode is modelled
 as random draws from a normal distribution with: mean zero and standard
-deviation :math:`10^{-2.5}`, and truncated to positive values (because measurments
+deviation :math:`10^{-2.5}`, and truncated to positive values (because measurements
 of optical power are non-negative). The mock data is then just the sum
 of the simulated signal and modelled noise.
 
@@ -190,6 +196,8 @@ define a prior distribution for inference.
 
 
 .. code:: ipython3
+
+    import dynesty
 
     sampler = dynesty.NestedSampler(lnLikelihood, prior_transform, ndims,
                        bound=bound, sample=sample, nlive=nlive, update_interval=update_interval)
