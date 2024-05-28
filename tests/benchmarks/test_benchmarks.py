@@ -1,4 +1,10 @@
+import inspect
+
+from difflib import unified_diff
+
 import pytest
+
+import testutils.example_benchmarks
 from testutils.example_benchmarks import (
     ex_01_simple_cav,
     ex_02_pdh_lock,
@@ -18,7 +24,6 @@ from testutils.example_benchmarks import (
 )
 
 from scripts import examples_to_script
-from difflib import unified_diff
 
 
 @pytest.mark.linux
@@ -46,6 +51,18 @@ def test_benchmark_creation(tmp_path):
         )
         msg += "\n".join(diff)
         raise Exception(msg)
+
+
+def test_all_benchmarks_imported():
+    benchmarks_functions = set(
+        v
+        for k, v in inspect.getmembers(
+            testutils.example_benchmarks, predicate=lambda f: inspect.isfunction(f)
+        )
+    )
+    imported_functions = set(f for f in globals().values() if inspect.isfunction(f))
+
+    assert benchmarks_functions.issubset(imported_functions)
 
 
 def test_01_simple_cav(benchmark):

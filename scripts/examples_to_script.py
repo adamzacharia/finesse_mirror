@@ -19,6 +19,7 @@ from jupyter_sphinx import JupyterCell, JupyterCellNode
 directives.register_directive("jupyter-execute", JupyterCell)
 ROOT = Path(__file__).parent.parent
 StrPath = Union[str, Path]
+SKIPPED_FILES = {"index", "inference_on_RoC"}
 
 
 def run(cmd: str, hide_output: bool):
@@ -62,7 +63,7 @@ def main(destination_file: StrPath, hide_output: bool = True):
 
     for source in sorted(examples_dir.glob("*.rst")):
         # skip index.rst
-        if source.stem == "index":
+        if source.stem in SKIPPED_FILES:
             continue
 
         with contextlib.redirect_stderr(stderr):
