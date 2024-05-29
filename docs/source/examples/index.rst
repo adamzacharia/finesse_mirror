@@ -25,4 +25,4 @@ using |Finesse|.
     lock_actions
     frequency_dependant_squeezing
     coupled_cavity_commands
-    inference_example
+    inference_on_RoC
