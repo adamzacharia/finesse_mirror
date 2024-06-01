@@ -338,6 +338,11 @@ class FrequencyResponse(Action):
         Mechanical or electrical nodes to measure output at
     open_loop : bool, optional
         Computes open loop transfer functions if the system has closed
+    carrier_solution : :class:`.DCFieldsSolutions`, optional
+        When provided these DC fields will be used to compute the signal
+        matrix with. It is up to the user to input a sensible carrier
+        field.
+
     name : str, optional
         Solution name
 
@@ -365,7 +370,14 @@ class FrequencyResponse(Action):
     """
 
     def __init__(
-        self, f, inputs, outputs, *, open_loop=False, name="frequency_response"
+        self,
+        f,
+        inputs,
+        outputs,
+        *,
+        open_loop=False,
+        carrier_solution=None,
+        name="frequency_response",
     ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
@@ -399,6 +411,7 @@ class FrequencyResponse(Action):
         self.inputs = list(process(i, True) for i in inputs)
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
+        self.carrier_solution = carrier_solution
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.inputs), dtype=int)
@@ -440,7 +453,19 @@ class FrequencyResponse(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.run_carrier()
+
+        if self.carrier_solution is not None:
+            # For user custom DC field setting we can just override the carrier
+            # RHS vector so that the signal fill can use it. Then after we fix
+            # it back to the previous value
+            prev_carrier = state.sim.carrier.M().rhs_view[0, :].copy()
+            # sqrt(2) to convert from external user P=|E|^2 -> P=|E|^2/2 used internally
+            state.sim.carrier.M().rhs_view[0, :] = self.carrier_solution.fields.flat[
+                :
+            ] * np.sqrt(2)
+        else:
+            state.sim.run_carrier()
+
         rtn = run_fsig_sweep(
             state.sim,
             self.f,
@@ -460,7 +485,12 @@ class FrequencyResponse(Action):
                 if fsig_dependant_outputs is not None
                 else None
             ),
+            forced_refill=self.carrier_solution is not None,
         )
+
+        if self.carrier_solution is not None:
+            state.sim.carrier.M().rhs_view[0, :] = prev_carrier
+
         if (fsig_dependant_outputs is not None) or (
             fsig_independant_outputs is not None
         ):
@@ -511,6 +541,10 @@ class FrequencyResponse2(Action):
         look at.
     outputs : iterable[str or Element]
         Mechanical or electrical (signal)nodes to measure output to
+    carrier_solution : :class:`.DCFieldsSolutions`, optional
+        When provided these DC fields will be used to compute the signal
+        matrix with. It is up to the user to input a sensible carrier
+        field.
     name : str, optional
         Solution name
 
@@ -547,7 +581,9 @@ class FrequencyResponse2(Action):
     ... )
     """
 
-    def __init__(self, f, inputs, outputs, *, name="frequency_response2"):
+    def __init__(
+        self, f, inputs, outputs, *, carrier_solution=None, name="frequency_response2"
+    ):
         super().__init__(name)
 
         if f is None:
@@ -590,6 +626,7 @@ class FrequencyResponse2(Action):
 
         self.input_nodes = list(process_node(i, True) for i in self.input_nodes)
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
+        self.carrier_solution = carrier_solution
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
@@ -639,7 +676,19 @@ class FrequencyResponse2(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.run_carrier()
+
+        if self.carrier_solution is not None:
+            # For user custom DC field setting we can just override the carrier
+            # RHS vector so that the signal fill can use it. Then after we fix
+            # it back to the previous value
+            prev_carrier = state.sim.carrier.M().rhs_view[0, :].copy()
+            # sqrt(2) to convert from external user P=|E|^2 -> P=|E|^2/2 used internally
+            state.sim.carrier.M().rhs_view[0, :] = self.carrier_solution.fields.flat[
+                :
+            ] * np.sqrt(2)
+        else:
+            state.sim.run_carrier()
+
         rtn = run_fsig_sweep2(
             state.sim,
             self.f,
@@ -659,7 +708,12 @@ class FrequencyResponse2(Action):
                 if fsig_dependant_outputs is not None
                 else None
             ),
+            forced_refill=self.carrier_solution is not None,
         )
+
+        if self.carrier_solution is not None:
+            state.sim.carrier.M().rhs_view[0, :] = prev_carrier
+
         if (fsig_dependant_outputs is not None) or (
             fsig_independant_outputs is not None
         ):
@@ -722,6 +776,10 @@ class FrequencyResponse3(Action):
         Optical node and frequency tuple to measure output at. A symbolic reference to the
         model's fsig.f parameter should always be used when defining a frequency to
         look at.
+    carrier_solution : :class:`.DCFieldsSolutions`, optional
+        When provided these DC fields will be used to compute the signal
+        matrix with. It is up to the user to input a sensible carrier
+        field.
     name : str, optional
         Solution name
 
@@ -761,7 +819,9 @@ class FrequencyResponse3(Action):
     ... )
     """
 
-    def __init__(self, f, inputs, outputs, *, name="frequency_response3"):
+    def __init__(
+        self, f, inputs, outputs, *, carrier_solution=None, name="frequency_response3"
+    ):
         super().__init__(name)
 
         if f is None:
@@ -806,6 +866,7 @@ class FrequencyResponse3(Action):
 
         self.input_nodes = list(process_node(i, True) for i in self.input_nodes)
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
+        self.carrier_solution = carrier_solution
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
@@ -854,7 +915,19 @@ class FrequencyResponse3(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.run_carrier()
+
+        if self.carrier_solution is not None:
+            # For user custom DC field setting we can just override the carrier
+            # RHS vector so that the signal fill can use it. Then after we fix
+            # it back to the previous value
+            prev_carrier = state.sim.carrier.M().rhs_view[0, :].copy()
+            # sqrt(2) to convert from external user P=|E|^2 -> P=|E|^2/2 used internally
+            state.sim.carrier.M().rhs_view[0, :] = self.carrier_solution.fields.flat[
+                :
+            ] * np.sqrt(2)
+        else:
+            state.sim.run_carrier()
+
         rtn = run_fsig_sweep3(
             state.sim,
             self.f,
@@ -875,7 +948,12 @@ class FrequencyResponse3(Action):
                 if fsig_dependant_outputs is not None
                 else None
             ),
+            forced_refill=self.carrier_solution is not None,
         )
+
+        if self.carrier_solution is not None:
+            state.sim.carrier.M().rhs_view[0, :] = prev_carrier
+
         if (fsig_dependant_outputs is not None) or (
             fsig_independant_outputs is not None
         ):
@@ -936,6 +1014,10 @@ class FrequencyResponse4(Action):
         Optical node and frequency tuple to measure output at. A symbolic reference to the
         model's fsig.f parameter should always be used when defining a frequency to
         look at.
+    carrier_solution : :class:`.DCFieldsSolutions`, optional
+        When provided these DC fields will be used to compute the signal
+        matrix with. It is up to the user to input a sensible carrier
+        field.
     name : str, optional
         Solution name
 
@@ -961,7 +1043,9 @@ class FrequencyResponse4(Action):
     ... )
     """
 
-    def __init__(self, f, inputs, outputs, *, name="frequency_response4"):
+    def __init__(
+        self, f, inputs, outputs, *, carrier_solution=None, name="frequency_response4"
+    ):
         super().__init__(name)
 
         if f is None:
@@ -1004,6 +1088,7 @@ class FrequencyResponse4(Action):
 
         self.input_nodes = list(process_node(i, True) for i in self.input_nodes)
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
+        self.carrier_solution = carrier_solution
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
@@ -1050,7 +1135,19 @@ class FrequencyResponse4(Action):
         sol.f = self.f
         sol.inputs = self.inputs
         sol.outputs = self.outputs
-        state.sim.run_carrier()
+
+        if self.carrier_solution is not None:
+            # For user custom DC field setting we can just override the carrier
+            # RHS vector so that the signal fill can use it. Then after we fix
+            # it back to the previous value
+            prev_carrier = state.sim.carrier.M().rhs_view[0, :].copy()
+            # sqrt(2) to convert from external user P=|E|^2 -> P=|E|^2/2 used internally
+            state.sim.carrier.M().rhs_view[0, :] = self.carrier_solution.fields.flat[
+                :
+            ] * np.sqrt(2)
+        else:
+            state.sim.run_carrier()
+
         rtn = run_fsig_sweep4(
             state.sim,
             self.f,
@@ -1070,7 +1167,10 @@ class FrequencyResponse4(Action):
                 if fsig_dependant_outputs is not None
                 else None
             ),
+            forced_refill=self.carrier_solution is not None,
         )
+        if self.carrier_solution is not None:
+            state.sim.carrier.M().rhs_view[0, :] = prev_carrier
         if (fsig_dependant_outputs is not None) or (
             fsig_independant_outputs is not None
         ):

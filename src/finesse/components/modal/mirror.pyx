@@ -638,7 +638,6 @@ cdef void single_z_mechanical_frequency_signal_calc (
         DenseZVector c_p1_i, c_p2_i, c_p1_o, c_p2_o
 
     get_carrier_vectors(carrier, ws, carrier_index, &c_p1_i, &c_p2_i, &c_p1_o, &c_p2_o)
-
     # -------------------------------------------------
     # Optical to mechanical connections
     # -------------------------------------------------

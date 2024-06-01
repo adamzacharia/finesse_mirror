@@ -438,3 +438,68 @@ def test_laser_siggen_equals_frequency_response_2(type):
     H = sol.out.squeeze()
     assert np.allclose(H[0], out["up"], atol=1e-14)
     assert np.allclose(H[1].conj(), out["lo"], atol=1e-14)
+
+
+def test_custom_DC():
+    model = finesse.script.parse(
+        """
+        fsig(1)
+        l l1 P=1
+        readout_dc PD
+        link(l1, PD)
+        """
+    )
+    sol = model.run(FrequencyResponse([10], "l1.pwr", "PD.DC"))
+    assert np.allclose(sol.out, [1])
+
+    DC = model.run("dc_fields()")
+    DC[:] = 0
+    sol = model.run(FrequencyResponse([10], "l1.pwr", "PD.DC", carrier_solution=DC))
+    assert np.allclose(sol.out, [0])
+
+    DC["PD.p1.i"] = np.sqrt(10)  # E = |P|^2
+    sol = model.run(FrequencyResponse([10], "l1.pwr", "PD.DC", carrier_solution=DC))
+    assert np.allclose(sol.out, [10])
+
+
+def test_custom_DC_mirror():
+    model = finesse.script.parse(
+        """
+        fsig(1)
+        m m1 R=1 T=0
+        """
+    )
+    fsig = model.fsig.f.ref
+    DC = model.run("dc_fields()")
+    DC[:] = 0  # zero everything same as setting laser off
+    sol = model.run(
+        fa.FrequencyResponse4(
+            [10],
+            [
+                model.m1.mech.z,
+            ],
+            [
+                (model.m1.p1.o, +fsig),
+                (model.m1.p1.o, -fsig),
+            ],
+            carrier_solution=DC,
+        ),
+    )
+    assert np.allclose(sol.out, [0])
+
+    DC[:] = 1  # zero everything same as setting laser off
+    sol = model.run(
+        fa.FrequencyResponse4(
+            [10],
+            [
+                model.m1.mech.z,
+            ],
+            [
+                (model.m1.p1.o, +fsig),
+                (model.m1.p1.o, -fsig),
+            ],
+            carrier_solution=DC,
+        ),
+    )
+    assert np.allclose(sol.out[:, 0], [+model.k0 * 1j])
+    assert np.allclose(sol.out[:, 1], [-model.k0 * 1j])

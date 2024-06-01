@@ -39,6 +39,7 @@ cpdef run_fsig_sweep(
         bint compute_open_loop,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
+        bint forced_refill=False,
     ):
     """Runs a simulation to sweep over a signal frequency axis. It does this in an
     optimised way for multiple inputs and outputs. It does not use detectors to
@@ -68,6 +69,9 @@ cpdef run_fsig_sweep(
         A tuple of fsig independent outputs.
     fsig_dependant_outputs : tuple, optional
         A tuple of fsig dependent outputs.
+    forced_refill : bool, optional
+        If true the signal matrix fill is forcibly refilled
+        without doing any optimisations
 
     Returns
     -------
@@ -113,7 +117,13 @@ cpdef run_fsig_sweep(
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
+        if forced_refill:
+            signal.forced_refill = True
+
         signal.refill()
+
+        if forced_refill:
+            signal.forced_refill = False
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
@@ -181,6 +191,7 @@ cpdef run_fsig_sweep2(
         complex_t[:, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
+        bint forced_refill=False,
     ):
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
@@ -241,7 +252,13 @@ cpdef run_fsig_sweep2(
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
+        if forced_refill:
+            signal.forced_refill = True
+
         signal.refill()
+
+        if forced_refill:
+            signal.forced_refill = False
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
@@ -292,6 +309,7 @@ cpdef run_fsig_sweep3(
         complex_t[:, :, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
+        bint forced_refill=False,
     ) :
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
@@ -357,7 +375,13 @@ cpdef run_fsig_sweep3(
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
+        if forced_refill:
+            signal.forced_refill = True
+
         signal.refill()
+
+        if forced_refill:
+            signal.forced_refill = False
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:
@@ -406,6 +430,7 @@ cpdef run_fsig_sweep4(
         complex_t[:, :, :, ::1] out,
         tuple fsig_independant_outputs = None,
         tuple fsig_dependant_outputs = None,
+        bint forced_refill=False,
     ):
     """ Runs a simulation to sweep over a signal frequency axis.
     It does this in an optimised way for multiple inputs and outputs.
@@ -462,7 +487,15 @@ cpdef run_fsig_sweep4(
     for j in range(Na):
         f.set_double_value(axis[j])
         sim.model_settings.fsig = axis[j]
+
+        if forced_refill:
+            signal.forced_refill = True
+
         signal.refill()
+
+        if forced_refill:
+            signal.forced_refill = False
+
         # For each output that is fsig independant get and store the output
         if fsig_independant_outputs:
             for dws in fsig_independant_outputs:

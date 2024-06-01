@@ -221,18 +221,21 @@ class ReadoutDC(_Readout):
         return wss
 
     def _fill_matrix(self, ws):
-        """
-        Computing E.conj() * upper + E * lower.conj()
-        """
+        """Computing E.conj() * upper + E * lower.conj()"""
         # if the previous fill was done with this carrier then there
         # is no need to refill it...
-        if ws.prev_carrier_solve_num == ws.sim.carrier.num_solves:
+        if (
+            ws.prev_carrier_solve_num == ws.sim.carrier.num_solves
+            and not ws.sim.signal.forced_refill
+        ):
             return
 
         for freq in ws.sim.signal.optical_frequencies.frequencies:
             # Get the carrier HOMs for this frequency
             cidx = freq.audio_carrier_index
             Ec = np.conjugate(ws.sim.carrier.node_field_vector(self.p1.i, cidx))
+            # print("%%%", Ec)
+            # print("!!", np.array(ws.sim.carrier.M().rhs_view))
             for efreq in ws.frequencies:
                 if ws.signal.connections.P1i_DC_idx > -1:
                     with ws.sim.signal.component_edge_fill3(
@@ -396,7 +399,10 @@ class ReadoutRF(_Readout):
         return wss
 
     def _fill_matrix(self, ws):
-        if ws.prev_carrier_solve_num == ws.sim.carrier.num_solves:
+        if (
+            ws.prev_carrier_solve_num == ws.sim.carrier.num_solves
+            and not ws.sim.signal.forced_refill
+        ):
             return
 
         # extra factor of two we do not apply here as we work
