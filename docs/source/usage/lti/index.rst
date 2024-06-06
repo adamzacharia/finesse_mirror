@@ -35,3 +35,4 @@ to more advanced features.
     signals
     frequency_response
     loops
+    degree_of_freedom

@@ -1,6 +1,7 @@
 """Sweep Action."""
 
 from finesse.exceptions import FinesseException
+from finesse.components import DegreeOfFreedom
 from ...parameter import Parameter, GeometricParameter, ParameterRef
 from ...element import ModelElement
 from ...solutions import ArraySolution
@@ -77,8 +78,12 @@ class Sweep(Action):
         def process_input_parameter(p):
             if isinstance(p, ModelElement):
                 if p.default_parameter_name is None:
+                    extra = ""
+                    if isinstance(p, DegreeOfFreedom):
+                        extra = f".\nDid you mean '{p.name}.DC'?"
                     raise ValueError(
-                        f"{repr(p)} does not have a default parameter, please specify one to use"
+                        f"{repr(p)} does not have a default parameter, please specify "
+                        "one to use" + extra
                     )
                 p = getattr(p, p.default_parameter_name)
             elif isinstance(p, ParameterRef):
