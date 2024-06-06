@@ -6,7 +6,7 @@ requires = [
     "wheel",
     "numpy >= 1.20, < 2.0",
     "cython >= 0.29.36",
-    "scipy >= 1.4",  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+    "scipy >= 1.4",            #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
     "tqdm >= 4.40",
 ]
 build-backend = "setuptools.build_meta"
@@ -38,7 +38,7 @@ classifiers = [
 scripts = { "kat3" = "finesse.__main__:cli" }
 dependencies = [
     "numpy >= 1.20, < 2.0",
-    "scipy >= 1.4",  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+    "scipy >= 1.4",                 #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
     "matplotlib >= 3.5",
     "networkx >= 2.4",
     "sly >= 0.4",
@@ -96,7 +96,7 @@ inplacebuild = [
     "wheel",
     "numpy >= 1.20, < 2.0",
     "cython >= 0.29.36",
-    "scipy >= 1.4",  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+    "scipy >= 1.4",            #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
     "tqdm >= 4.40",
 ]
 graphviz = ["pygraphviz"]
@@ -145,3 +145,7 @@ force-exclude = "parser.py"
 
 [tool.cython-lint]
 no-pycodestyle = true
+
+[tool.generate_conda_yml]
+system_deps = ["make", "c-compiler", "suitesparse", "pip"]
+system_deps_win = ["m2-base", "m2w64-make", "suitesparse", "libpython", "pip"]
