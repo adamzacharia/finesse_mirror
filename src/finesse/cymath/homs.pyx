@@ -437,8 +437,8 @@ cdef class HGModes:
                 self.max_m = m
 
         self.unique_map = np.zeros_like(self.modes)
-        self.unique_n, a = np.unique(np.array(modes)[:,0], return_inverse=True)
-        self.unique_m, b = np.unique(np.array(modes)[:,1], return_inverse=True)
+        self.unique_n, a = np.unique(self.modes[:,0], return_inverse=True)
+        self.unique_m, b = np.unique(self.modes[:,1], return_inverse=True)
         # copy mapping to variables for use later
         np.asarray(self.unique_map)[:, 0] = a
         np.asarray(self.unique_map)[:, 1] = b
