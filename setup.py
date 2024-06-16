@@ -476,7 +476,11 @@ def check_pyx_files(pyx_files: KeysView[Path]) -> None:
             raise FileNotFoundError(f"pyx file {p} does not exist!")
 
     all_pyx_set = set(all_pyx)
-    pyx_in_repo = set(FINESSE_DIR.rglob("*.pyx"))
+    pyx_in_repo = set(
+        path
+        for path in FINESSE_DIR.rglob("*.pyx")
+        if not any(part.startswith(".") for part in path.parts)
+    )
     mismatch = all_pyx_set.symmetric_difference(pyx_in_repo)
     if mismatch:
         raise ValueError(
