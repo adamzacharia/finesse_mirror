@@ -69,6 +69,7 @@ test = [
     "pytest-random-order",
     "pyyaml",
     "psutil",
+    "cython >= 0.29.36",
 ]
 docs = [
     "sphinx < 6",
