@@ -394,7 +394,7 @@ cdef class Map:
         Returns
         -------
         Rcx, Rcy
-            Focal length in each direction, in units of meters
+            Radius of curvature in each direction, in units of meters
 
         Notes
         -----
