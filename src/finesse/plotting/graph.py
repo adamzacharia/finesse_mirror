@@ -8,6 +8,10 @@ from ..utilities.graph import remove_orphans
 from .tools import _in_ipython
 from matplotlib import cm
 from matplotlib.colors import rgb2hex
+from matplotlib.patches import BoxStyle, ArrowStyle
+import warnings
+import tempfile
+import webbrowser
 
 
 def plot_graph(
@@ -22,9 +26,10 @@ def plot_graph(
         raise ModuleNotFoundError(
             "The graphviz option requires pygraphviz and graphviz to be installed"
         )
-
-    plotter = plot_graphviz if graphviz else plot_nx_graph
-    plotter(network, layout, **kwargs)
+    if graphviz:
+        return graphviz_draw(network=network, layout=layout, **kwargs)
+    else:
+        return plot_nx_graph(network, layout, **kwargs)
 
 
 def plot_nx_graph(
@@ -38,6 +43,7 @@ def plot_nx_graph(
     label_font_size=12,
     attr_font_size=6,
     edge_font_size=6,
+    bounding_ellipses=True,
     **kwargs,
 ):
     """Plot graph with NetworkX.
@@ -76,6 +82,12 @@ def plot_nx_graph(
         Font size for node labels, attributes and edges. Defaults to 12, 6 and 6,
         respectively.
 
+    bounding_ellipses: bool, optional
+        Hijack the node label bounding boxes to draw the node labels inside of an
+        ellipse (similar to graphviz neato layout). This guarantees the label is
+        readable, but the arrow direction might not always be clear and might not
+        combine well with `node_color_key`. Defaults to `True`.
+
     Other Parameters
     ----------------
     kwargs
@@ -96,7 +108,11 @@ def plot_nx_graph(
             raise ValueError(
                 "cannot specify both 'node_color' and 'node_color_key' arguments"
             )
-
+        if bounding_ellipses:
+            warnings.warn(
+                "'node_color_key' might not work as intended with 'bounding_ellipses'!",
+                stacklevel=2,
+            )
         # Assign node colors.
         cycler = iter(plt.rcParams["axes.prop_cycle"].by_key()["color"])
         group_colors = defaultdict(lambda: next(cycler))
@@ -138,12 +154,28 @@ def plot_nx_graph(
                 "Graph cannot be represented with a planar layout. Try a different layout."
             ) from e
 
+    bbox_kwargs = {}
+    if bounding_ellipses:
+        bbox_kwargs = {
+            # We draw an ellipsoid bounding box over the node name, so the name is always
+            # readable (like in pygraphviz) neato layout
+            "bbox": {
+                "facecolor": "white",
+                "edgecolor": "black",
+                "alpha": 1.0,
+                "boxstyle": BoxStyle.Ellipse(pad=0.1),
+            },
+            # we need to make the arrow head longer, so it is not obscured by the bounding
+            # box
+            "arrowstyle": ArrowStyle("-|>", head_length=2.0, head_width=0.3),
+        }
+
     nx.draw(
         network,
         pos,
         with_labels=node_labels,
-        verticalalignment="bottom",
         font_size=label_font_size,
+        **bbox_kwargs,
         **kwargs,
     )
 
@@ -258,7 +290,7 @@ def graphviz_draw(
     ratio=0.45,
     edge_len=1.0,
     size=(13, 7),
-    pad=(0.5, 0.5),
+    pad=(0.0, 0.0),
     format="svg",
     maxiter=500,
     layout="neato",
@@ -326,6 +358,7 @@ def graphviz_draw(
     A.graph_attr["maxiter"] = maxiter
     A.graph_attr["size"] = f"{size[0]},{size[1]}"
     A.graph_attr["pad"] = f"{pad[0]},{pad[1]}"
+    A.graph_attr["margin"] = 1
     A.graph_attr["normalize"] = angle
     A.graph_attr["overlap"] = overlap
     A.edge_attr["len"] = edge_len
@@ -338,9 +371,8 @@ def graphviz_draw(
         A.node_attr["style"] = "filled"
         A.node_attr["label"] = " "
 
-    byt = A.draw(format=format, prog=layout)
-
     if _in_ipython():
+        byt = A.draw(format=format, prog=layout)
         from IPython.display import Image, SVG
 
         if format == "svg":
@@ -350,6 +382,15 @@ def graphviz_draw(
         else:
             raise ValueError(f"unknown {format}")
     else:
+        path = tempfile.NamedTemporaryFile(suffix=f".{format}", delete=False)
+        byt = A.draw(path=path, format=None, prog=layout)
+        if format == "svg":
+            webbrowser.open(f"file://{path.name}")
+        else:
+            from PIL import Image
+
+            path.close()
+            Image.open(path.name).show()
         out = byt
     # TODO add option to write to file
     return out

@@ -1,7 +1,9 @@
 """Test cases for shallow copying models."""
 
 import copy
+
 import numpy as np
+from networkx.utils import graphs_equal
 import pytest
 
 
@@ -57,7 +59,7 @@ def test_shallow_copied_model_networks_match(shallow_copied_model):
 def test_shallow_copied_model_optical_networks_match(shallow_copied_model):
     """Check that shallow copied model optical networks are the same."""
     original, copied = shallow_copied_model
-    assert original.optical_network == copied.optical_network
+    assert graphs_equal(original.optical_network, copied.optical_network)
 
 
 def test_shallow_copied_model_cavities_match(shallow_copied_model):
