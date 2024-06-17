@@ -1196,3 +1196,9 @@ kbd {
 .kat-instruction-syntax pre {
     padding: 0.4em !important;
 }
+
+/* jupyter-sphinx too large code output */
+.jupyter_container .cell_output {
+    max-height: 50em;
+    overflow-y: scroll;
+}

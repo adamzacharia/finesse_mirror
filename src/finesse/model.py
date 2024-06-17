@@ -40,7 +40,7 @@ from .components.node import NodeType, OpticalNode, Node, SignalNode
 from .components.trace_dependency import TraceDependency
 from . import detectors
 from .element import ModelElement
-from .env import warn
+from .env import warn, has_pygraphviz
 from .exceptions import (
     FinesseException,
     NodeException,
@@ -574,8 +574,8 @@ class Model(Freezable):
     def analysis(self):
         """The root action to apply to the model when :meth:`Model.run` is called.
 
-        :getter: Returns the root analysis attached to this model.
-        :setter: Sets the model's root analysis.
+        :getter: Returns the root analysis attached to this model. :setter: Sets the
+        model's root analysis.
         """
         return self.__analysis
 
@@ -619,10 +619,13 @@ class Model(Freezable):
 
         :getter: Returns the optical-only directed graph-view (read-only).
         """
-        # This always needs to be True otherwise we're referencing some other
-        # graph and can mix up nodes/edges that may or may not exist
         assert self.__opt_net_view._graph is self.network
         return self.__opt_net_view
+
+        def filter_node(node):
+            return self.network.nodes[node]["type"] == NodeType.OPTICAL
+
+        return nx.subgraph_view(self.network, filter_node=filter_node)
 
     def to_component_network(self):
         """Generate an undirected graph containing components as the nodes of the graph
@@ -694,7 +697,8 @@ class Model(Freezable):
     def gausses(self):
         """A dictionary of optical node to :class:`.Gauss` instance mappings.
 
-        :getter: Returns the dictionary of user defined beam parameter nodes (read-only).
+        :getter: Returns the dictionary of user defined beam parameter nodes (read-
+        only).
         """
         return self.__gausses
 
@@ -702,8 +706,7 @@ class Model(Freezable):
     def lambda0(self):
         """The default wavelength to use for the model.
 
-        :getter: Returns wavelength in meters
-        :setter: Sets the wavelength in meters
+        :getter: Returns wavelength in meters :setter: Sets the wavelength in meters
         """
         return self._settings.lambda0
 
@@ -1079,8 +1082,8 @@ class Model(Freezable):
     def source_frequencies(self):
         """The source frequencies stored in the model as a :py:class:`dict` instance.
 
-        The frequencies are the keys, and the values are list of components that depend on the given
-        frequency.
+        The frequencies are the keys, and the values are list of components that depend
+        on the given frequency.
 
         :getter: Returns a dict of the model source frequencies (read-only).
         """
@@ -1180,8 +1183,8 @@ class Model(Freezable):
         """A convenience property to retrieve a list of the names of each
         :class:`.TraceDependency` instance in :attr:`.Model.trace_order`.
 
-        :getter: Returns a list of the names of the dependencies in the order
-                 they will be traced. Read-only.
+        :getter: Returns a list of the names of the dependencies in the order they will
+        be traced. Read-only.
         """
         return [d.name for d in self.trace_order]
 
@@ -1389,7 +1392,8 @@ class Model(Freezable):
         """An instance of :class:`.BeamTraceSolution` containing the output of the most
         recently stored beam trace performed on the model.
 
-        :getter: Returns a copy of the most recently stored beam trace output. Read-only.
+        :getter: Returns a copy of the most recently stored beam trace output. Read-
+        only.
         """
         return copy(self.__last_trace)
 
@@ -1952,20 +1956,18 @@ class Model(Freezable):
             raise FinesseException("Model is locked and cannot be added or removed to.")
 
         if is_iterable(obj):
-            for o in obj:
-                self.add(o)
-            return
+            return [self.add(o) for o in obj]
 
         try:
             if obj._model is not None:
-                raise Exception(
+                raise FinesseException(
                     f"Element {obj.name} already thinks it is attached to a different model"
                 )
         except ComponentNotConnected:
             pass
 
         if obj.name in self.__elements:
-            raise Exception(
+            raise FinesseException(
                 f"An element with the name {obj.name} is already present"
                 f" in the model ({self.__elements[obj.name]})"
             )
@@ -2971,7 +2973,9 @@ class Model(Freezable):
 
         display_loops_blockdiag(self, *nodes, **kwargs)
 
-    def plot_graph(self, network_type="components", layout="spring", **kwargs):
+    def plot_graph(
+        self, network_type="components", layout="neato", graphviz=True, **kwargs
+    ):
         """Plot the node network.
 
         Parameters
@@ -2987,9 +2991,27 @@ class Model(Freezable):
         **kwargs
             Keywords supported by :func:`.plot_nx_graph`.
         """
-        from .plotting import plot_nx_graph
+        from .plotting import plot_graph
 
-        plot_nx_graph(self.get_network(network_type), layout=layout, **kwargs)
+        if graphviz and not has_pygraphviz():
+            warnings.warn(
+                "Graphviz plot requested, but graphviz is not available."
+                "Reverting to networkx.",
+                stacklevel=2,
+            )
+            graphviz = False
+
+        if not has_pygraphviz() and layout in ["neato", "dot", "fdp", "sfdp", "circo"]:
+            warnings.warn(
+                f"Requested layout {layout} not available in networkx, reverting to"
+                " spring layout.",
+                stacklevel=2,
+            )
+            layout = "spring"
+
+        return plot_graph(
+            self.get_network(network_type), layout=layout, graphviz=graphviz, **kwargs
+        )
 
     def __toggle_param_locks(self, state):
         """Togglin."""
@@ -3739,7 +3761,7 @@ class Model(Freezable):
 
     def space_gouys_table(self, deg=True, numfmt="{:.4f}", **kwargs):
         """Prints the space Gouy phases, as computed by
-                :meth:`Model.compute_space_gouys`, to an easily readable table.
+        :meth:`Model.compute_space_gouys`, to an easily readable table.
 
                 Parameters
                 ----------

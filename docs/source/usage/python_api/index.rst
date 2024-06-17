@@ -2,13 +2,14 @@
 
 .. _python_api:
 
-==========
-Python API
-==========
+================
+Python Interface
+================
 
 .. toctree::
     :maxdepth: 2
 
     model_element
+    models_components_python
     tables
     tracebacks
