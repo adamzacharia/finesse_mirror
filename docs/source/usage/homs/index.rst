@@ -29,3 +29,4 @@ The pages below focus on the non-simulation aspects of HOM modelling, e.g. using
 
     propagating_beams
     scattering_matrices
+    maps
