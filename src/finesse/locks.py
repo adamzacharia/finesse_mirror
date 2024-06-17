@@ -83,3 +83,6 @@ class Lock(ModelElement):
     @feedback.setter
     def feedback(self, value):
         self.__feedback = value
+
+    def __repr__(self):
+        return f"<'{self.name}' @ {hex(id(self))} ({self.__class__.__name__}) enabled={self.enabled.value}>"

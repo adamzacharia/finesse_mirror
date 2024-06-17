@@ -816,7 +816,9 @@ class SetLockGains(Action):
         if len(self.locks) == 0:
             locks = tuple(lck for lck in state.model.locks)
         else:
-            locks = tuple(state.model.elements[lock.name] for lock in self.locks)
+            locks = tuple(
+                state.model.elements[lock.name] for lock in self.locks if lock.enabled
+            )
 
         err_sigs = [lck.error_signal for lck in locks]
         err_sig_names = [sig.name for sig in err_sigs]
@@ -830,6 +832,9 @@ class SetLockGains(Action):
                 gain = val.imag
             else:
                 gain = val.real
+
+            if gain == 0:
+                raise ZeroDivisionError(f"{lock.name} found a gain of zero")
             lock.gain = -self.gain_scale / gain
 
     def _requests(self, model, memo, first=True):
