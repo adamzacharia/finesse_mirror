@@ -646,12 +646,13 @@ cdef class BaseSimulation:
             ws = det._get_workspace(self)
             self.workspace_name_map[det.name] = ws
 
-            if not isinstance(ws, DetectorWorkspace):
-                raise TypeError(f"Detector ({det}) workspace ({ws}) not a DetectorWorkspace type")
+            if ws is not None:
+                if not isinstance(ws, DetectorWorkspace):
+                    raise TypeError(f"Detector ({det}) workspace ({ws}) not a DetectorWorkspace type")
 
-            self.detector_workspaces.append(ws)
-            if self.signal and isinstance(ws.owner, NoiseDetector):
-                self.signal.workspaces.noise_detectors.append(ws)
+                self.detector_workspaces.append(ws)
+                if self.signal and isinstance(ws.owner, NoiseDetector):
+                    self.signal.workspaces.noise_detectors.append(ws)
 
         for _ in self.detector_workspaces:
             _.compile_cy_exprs()

@@ -1,7 +1,6 @@
 """Photodiode quantum noise detector."""
 
 import numpy as np
-from finesse.exceptions import FinesseException
 from finesse.detectors.compute.quantum import (
     QND0Workspace,
     QNDNWorkspace,
@@ -58,9 +57,7 @@ class QuantumNoiseDetector(Detector, NoiseDetector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QND0Workspace(self, sims, self.nsr, self.sources, self.exclude_sources)
         return ws
 
@@ -117,9 +114,7 @@ class QuantumNoiseDetectorDemod1(Detector, NoiseDetector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
 
         ws = QNDNWorkspace(
             self,
@@ -203,9 +198,7 @@ class QuantumNoiseDetectorDemod2(Detector, NoiseDetector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QNDNWorkspace(
             self,
             sims,
@@ -248,9 +241,7 @@ class QuantumShotNoiseDetector(Detector):
 
     def _get_workspace(self, sim):
         if sim.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QShot0Workspace(self, sim, self.nsr)
         return ws
 
@@ -296,9 +287,7 @@ class QuantumShotNoiseDetectorDemod1(Detector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QShotNWorkspace(
             self,
             sims,
@@ -361,9 +350,7 @@ class QuantumShotNoiseDetectorDemod2(Detector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QShotNWorkspace(
             self, sims, [(self.f1, self.phase1), (self.f2, self.phase2)], self.nsr
         )
@@ -419,8 +406,6 @@ class GeneralQuantumNoiseDetector(Detector, NoiseDetector):
 
     def _get_workspace(self, sims):
         if sims.signal is None:
-            raise FinesseException(
-                f"Detector {self} requires an `fsig` frequency to be set"
-            )
+            return None
         ws = QuantumNoiseDetectorWorkspace(self, sims)
         return ws
