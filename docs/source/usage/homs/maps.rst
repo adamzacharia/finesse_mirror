@@ -252,7 +252,7 @@ It is important to remember that the OPD of map for a mirror in |Finesse| descri
 mirror surface height difference, not a total OPD (This will be fixed with a
 name change in a later fix). You can apply mirror surface maps using:
 
-.. juypter-execute::
+.. jupyter-execute::
 
     model = finesse.script.parse("m m1 R=0.9 T=0.1")
     model.m1.surface_map = my_map
