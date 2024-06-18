@@ -10,6 +10,6 @@ Python Interface
     :maxdepth: 2
 
     model_element
-    models_components_python
+    models_components
     tables
     tracebacks
