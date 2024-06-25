@@ -82,6 +82,9 @@ def main(destination_file: StrPath, hide_output: bool = True):
             + script
         )
         with tempfile.NamedTemporaryFile(mode="w+", suffix=".py") as temp:
+            if not hide_output:
+                print("File before formatting\n" + "=" * 15)
+                print(script)
             temp.write(script)
             format_file(temp.name, hide_output)
             temp.seek(0)

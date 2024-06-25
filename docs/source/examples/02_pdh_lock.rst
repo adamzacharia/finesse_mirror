@@ -203,7 +203,7 @@ argument of the differentiated value.
 .. jupyter-execute::
 
     eps = 1e-9 # finite difference step size for gradient calculation
-    model.parse(f"xaxis(m1.phi, lin, -{eps/2}, {eps/2}, 1, relative=True)")
+    model.parse(f"xaxis(m1.phi, lin, - {eps / 2}, {eps / 2}, 1, relative=True)")
     sol = model.run()
     # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
@@ -223,7 +223,7 @@ quadrature signals and plot the error signal.
 
     model.parse(f"""
     pd1 pdh_I m1.p1.o f=eo1.f phase={opt_demod}
-    pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod+90}
+    pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod + 90}
     xaxis(m1.phi, lin, -50, 50, 200)
     """)
     sol = model.run()
