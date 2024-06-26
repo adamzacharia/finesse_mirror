@@ -152,7 +152,7 @@ def ex_02_pdh_lock():
         """
     )
     eps = 1e-9  # finite difference step size for gradient calculation
-    model.parse(f"xaxis(m1.phi, lin, - {eps / 2}, {eps / 2}, 1, relative=True)")
+    model.parse(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
     sol = model.run()
     # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
