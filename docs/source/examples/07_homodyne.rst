@@ -84,13 +84,7 @@ and antisqueezing.
 
 .. jupyter-execute::
 
-    def to_db(quantity, reference, isAmplitude=False):
-        if isAmplitude: factor = 20
-        else: factor = 10
-
-        return factor*np.log10(quantity/reference)
-
-    sqz_db =  to_db(out['sqzd_noise'], out['shot_noise'], isAmplitude=True)
+    sqz_db =  20 * np.log10(out["sqzd_noise"] / out["shot_noise"])
 
     fig, ax = plt.subplots()
     ax.plot(out.x0, sqz_db)
