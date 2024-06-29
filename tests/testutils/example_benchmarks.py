@@ -152,7 +152,7 @@ def ex_02_pdh_lock():
         """
     )
     eps = 1e-9  # finite difference step size for gradient calculation
-    model.parse(f"xaxis(m1.phi, lin, -{eps/2}, {eps/2}, 1, relative=True)")
+    model.parse(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
     sol = model.run()
     # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
@@ -165,7 +165,7 @@ def ex_02_pdh_lock():
     model.parse(
         f"""
     pd1 pdh_I m1.p1.o f=eo1.f phase={opt_demod}
-    pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod+90}
+    pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod + 90}
     xaxis(m1.phi, lin, -50, 50, 200)
     """
     )
@@ -434,7 +434,7 @@ def ex_04_geometrical_params():
     )
     ax.set_ylabel("Difference in predicted\n spot position [µm]")
     ax.set_xlabel("Mirror transmissivity")
-    ax.set_title(f"Mirror M2 tuning {1e6*kat.M2.xbeta:.0f}urad")
+    ax.set_title(f"Mirror M2 tuning {1e6 * kat.M2.xbeta:.0f}urad")
     ax.legend()
 
 
@@ -505,17 +505,20 @@ def ex_07_homodyne():
 
     # Suppress plot showing
     matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import numpy as np
+
     import finesse
 
     finesse.configure(plotting=True)
     kat = finesse.Model()
     kat.parse(
         """
-        l l1 P=1
+        l l1 P=1-bs1.T
         s s1 l1.p1 bs1.p4 L=1
         sq sq1 db=10
         s s2 sq1.p1 bs1.p1
-        bs bs1 R=0.5 L=0 alpha=45
+        bs bs1 R=0.999 L=0 alpha=45
         # Set a signal frequency to activate the signal simulation
         # (needed for squeezing effects to be observed)
         fsig(1)
@@ -524,10 +527,23 @@ def ex_07_homodyne():
         qnoised sqzd_noise bs1.p2.o
         qshot shot_noise bs1.p2.o
         xaxis(l1.phase, lin, -90, 90, 360)
-        """
+    """
     )
     out = kat.run()
     out.plot(separate=False)
+
+    def to_db(quantity, reference, isAmplitude=False):
+        if isAmplitude:
+            factor = 20
+        else:
+            factor = 10
+        return factor * np.log10(quantity / reference)
+
+    sqz_db = to_db(out["sqzd_noise"], out["shot_noise"], isAmplitude=True)
+    fig, ax = plt.subplots()
+    ax.plot(out.x0, sqz_db)
+    ax.set_ylabel("SQZ / ASQZ [dB]")
+    ax.set_xlabel("LO Phase [deg]")
 
 
 def ex_08_optical_spring():
@@ -862,7 +878,7 @@ def ex_angular_radiation_pressure():
         -70,
         60,
         ls="--",
-        label=f"$\\omega_{{0}} = {omega_0.real/2/np.pi:0.2f}$Hz",
+        label=f"$\\omega_{{0}} = {omega_0.real / 2 / np.pi:0.2f}$Hz",
         color="k",
         zorder=-100,
     )
@@ -871,7 +887,7 @@ def ex_angular_radiation_pressure():
         -70,
         60,
         ls="--",
-        label=f"$\\omega_{{+}} = {omega_plus.real/2/np.pi:0.2f}$Hz",
+        label=f"$\\omega_{{+}} = {omega_plus.real / 2 / np.pi:0.2f}$Hz",
         zorder=-100,
     )
     axs[0].vlines(
@@ -880,12 +896,12 @@ def ex_angular_radiation_pressure():
         60,
         color="red",
         ls="--",
-        label=f"$\\omega_{{-}} = {omega_minus.real/2/np.pi:0.2f}$Hz",
+        label=f"$\\omega_{{-}} = {omega_minus.real / 2 / np.pi:0.2f}$Hz",
         zorder=-100,
     )
     axs[0].margins(0)
     axs[0].set_title(
-        f"E.Hirose, Appl. Opt. 49, 3474-3484 (2010)\nEq.2 vs FINESSE3, P={P/1e3:0.0f}kW"
+        f"E.Hirose, Appl. Opt. 49, 3474-3484 (2010)\nEq.2 vs FINESSE3, P={P / 1e3:0.0f}kW"
     )
     axs[0].legend()
     axs[0].set_ylabel("Magnitude [dB - rad/Nm]")

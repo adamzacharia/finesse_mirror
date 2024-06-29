@@ -280,8 +280,8 @@ Lastly, we can define a function to process these results and plot the output.
         ax2col = "darkgreen"
 
         # Plot dx1
-        l3, = ax[0].plot(xaxis, 1e6*delta_x1, "-", label="Geometric")
-        l4, = ax[0].plot(xaxis, 1e6*dx_finesse_1, "--",label="Modal")
+        l3, = ax[0].plot(xaxis, 1e6 * delta_x1, "-", label="Geometric")
+        l4, = ax[0].plot(xaxis, 1e6 * dx_finesse_1, "--",label="Modal")
         ax[0].plot([], [], "--", color=ax2col, label="Difference")
         ax[0].set_ylabel(r"$\Delta \mathrm{x}_1$ [µm]")
 
@@ -292,26 +292,26 @@ Lastly, we can define a function to process these results and plot the output.
         ax1_2.set_ylabel("Diff. [pm]", color=ax2col)
 
         # plot dx2
-        ax[1].plot(xaxis, 1e6*delta_x2, "-", label="Geometric")
-        ax[1].plot(xaxis, 1e6*dx_finesse_2, "--", label="Modal")
+        ax[1].plot(xaxis, 1e6 * delta_x2, "-", label="Geometric")
+        ax[1].plot(xaxis, 1e6 * dx_finesse_2, "--", label="Modal")
         ax[1].plot([], [], "--", color=ax2col, label="Difference")
         ax[1].set_ylabel(r"$\Delta \mathrm{x}_2$ [µm]")
 
         # plot dx2 err
         ax2_2 = ax[1].twinx()
-        ax2_2.plot(xaxis, 1e12*(delta_x2 - dx_finesse_2), "--", color=ax2col)
+        ax2_2.plot(xaxis, 1e12 * (delta_x2 - dx_finesse_2), "--", color=ax2col)
         ax2_2.tick_params(axis="y", colors=ax2col)
         ax2_2.set_ylabel("Diff. [pm]", color=ax2col)
 
         # plot dtheta1
-        ax[2].plot(xaxis, 1e6*delta_theta, "-", label="Geometric")
-        ax[2].plot(xaxis, 1e6*dtheta_1, "--", label="Modal")
+        ax[2].plot(xaxis, 1e6 * delta_theta, "-", label="Geometric")
+        ax[2].plot(xaxis, 1e6 * dtheta_1, "--", label="Modal")
         ax[2].plot([], [], "--", color=ax2col, label="Difference")
         ax[2].set_ylabel(r"$\theta^\mathrm{x}_0$ at M1 [µrad]")
 
         # plot dtheta1 err
         ax3_2 = ax[2].twinx()
-        ax3_2.plot(xaxis, 1e12*(dtheta_1 - delta_theta), "--", color=ax2col)
+        ax3_2.plot(xaxis, 1e12 * (dtheta_1 - delta_theta), "--", color=ax2col)
         ax3_2.tick_params(axis="y", colors=ax2col)
         ax3_2.set_ylabel("Diff. [prad]",color=ax2col)
 
@@ -372,11 +372,11 @@ model. We can see the effect of this by reducing the mirror reflectivity.
     fig, ax = plt.subplots(figsize=(8,8/3))
 
     ## Plot phases
-    ax.loglog(xaxis, 1e6*np.abs(delta_x1[-1] - dx_finesse_1), "-", label="Plane mirror (M1)")
-    ax.loglog(xaxis, 1e6*np.abs(delta_x2[-1] - dx_finesse_2), "--", label="Hemispherical mirror (M2)")
+    ax.loglog(xaxis, 1e6 * np.abs(delta_x1[-1] - dx_finesse_1), "-", label="Plane mirror (M1)")
+    ax.loglog(xaxis, 1e6 * np.abs(delta_x2[-1] - dx_finesse_2), "--", label="Hemispherical mirror (M2)")
     ax.set_ylabel("Difference in predicted\n spot position [µm]")
     ax.set_xlabel("Mirror transmissivity")
-    ax.set_title(f"Mirror M2 tuning {1e6*kat.M2.xbeta:.0f}urad")
+    ax.set_title(f"Mirror M2 tuning {1e6 * kat.M2.xbeta:.0f}urad")
     ax.legend()
 
 As shown, when the mirror transmission is very low, the spot position is accurately
