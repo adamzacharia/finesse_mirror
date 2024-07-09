@@ -13,6 +13,7 @@ from functools import reduce
 from numbers import Number
 
 import numpy as np
+from packaging.version import parse
 
 from collections import defaultdict
 
@@ -763,9 +764,13 @@ def evaluate(x):
         y = np.array(x, dtype=np.complex128)
         if not np.any(y.imag):  # purely real symbols in array
             with warnings.catch_warnings():
+                if parse(np.__version__) < parse("1.25"):
+                    category = np.ComplexWarning
+                else:
+                    category = np.exceptions.ComplexWarning
                 # suppress 'casting to float discards imag part' warning
                 # as we know that all imag parts are zero here anyway
-                warnings.simplefilter("ignore", category=np.ComplexWarning)
+                warnings.simplefilter("ignore", category=category)
                 y = np.array(y, dtype=np.float64)
 
         return y

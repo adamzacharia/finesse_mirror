@@ -12,9 +12,9 @@ dependencies:
   - setuptools >= 45
   - setuptools_scm >= 8.0.3
   - wheel
-  - numpy >= 1.20, < 2.0
+  - numpy >= 1.20  # building with numpy1 won't run with numpy2
   - cython >= 0.29.36
-  - scipy >= 1.4  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+  - scipy >= 1.4  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810. For numpy 2 SciPy>=1.13.0
   - tqdm >= 4.40
 # Testing requirements
   - pytest
@@ -45,18 +45,18 @@ dependencies:
   - doc8
   - cython-lint
 # Runtime requirements
-  - numpy >= 1.20, < 2.0
-  - scipy >= 1.4  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810.
+  - numpy >= 1.20
+  - scipy >= 1.4  #NB: for cython3 SciPy>=1.11.2, see !159#note_1619762810. For numpy 2 SciPy>=1.13.0
   - matplotlib >= 3.5
   - networkx >= 2.4
   - sly >= 0.4
   - click >= 7.1
   - click-default-group >= 1.2.2
   - control >= 0.9
-  - sympy >= 1.6
+  - sympy >= 1.6 # for numpy 2 >= 12.1
   - more-itertools >= 8.7
   - tqdm >= 4.40
-  - h5py >= 3.0
+  - h5py >= 3.0 # for numpy 2 >= 3.11
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
   - quantiphy >= 2.15

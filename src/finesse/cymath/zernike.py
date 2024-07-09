@@ -4,6 +4,7 @@ TODO: write tests and document these functions properly
 """
 
 import numpy as np
+import scipy
 
 
 def Rnm_p(n, m):
@@ -11,11 +12,11 @@ def Rnm_p(n, m):
     pc = []
     m = abs(m)
     for ik in range(int((n - m) / 2) + 1):
-        num = (-1) ** ik * np.math.factorial(int(n - ik))
+        num = (-1) ** ik * scipy.special.factorial(int(n - ik))
         den = (
-            np.math.factorial(int(ik))
-            * np.math.factorial(int((n + m) / 2 - ik))
-            * np.math.factorial(int((n - m) / 2 - ik))
+            scipy.special.factorial(int(ik))
+            * scipy.special.factorial(int((n + m) / 2 - ik))
+            * scipy.special.factorial(int((n - m) / 2 - ik))
         )
         pc.append(num / den)
     return np.array(pc)

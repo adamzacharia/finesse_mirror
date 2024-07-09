@@ -20,7 +20,8 @@ def test_explicit_fast_hermite_function(x):
     For n > 20, the recursive relation is used in the cymath implementation so no need
     to test above this limit.
     """
-    ns = np.arange(21)
+    # needs specific dtype on windows https://github.com/scipy/scipy/issues/21052 ?
+    ns = np.arange(21, dtype=np.int32)
 
     expected = scs.eval_hermite(ns, x)
     computed = [cymath.math.hermite(n, x) for n in ns]
