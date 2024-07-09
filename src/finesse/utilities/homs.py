@@ -2,14 +2,12 @@
 
 import logging
 import numbers
-import math
 
 import numpy as np
 import scipy.special
 
 from ..env import warn
 from ..exceptions import ContextualValueError
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -361,7 +359,7 @@ def HG_to_LG(n, m):
     ps, ls: array_like
         LG mode indices corresponding to coefficients.
     """
-    factorial = math.factorial
+    factorial = scipy.special.factorial
     # Mode order
     N = n + m
     # Create empty vectors for LG coefficients/ indices

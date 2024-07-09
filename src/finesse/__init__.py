@@ -1,5 +1,4 @@
 # flake8: noqa
-
 """Finesse is a Python package for simulating interferometers in the frequency
 domain."""
 
@@ -12,6 +11,13 @@ try:
     from .version import version as __version__
 except ImportError:
     raise Exception("Could not find version.py. Ensure you have run setup.")
+
+# Check numpy 2 compatibility
+from finesse.numpy2_check import (
+    check_numpy2_compatibility as _check_numpy2_compatibility,
+)
+
+_check_numpy2_compatibility()
 
 # Set up some sensible default runtime options.
 from .config import configure, autoconfigure

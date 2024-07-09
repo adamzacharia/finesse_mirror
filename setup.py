@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass, field
 from distutils.errors import CompileError
 from pathlib import Path
 from typing import KeysView, Optional, Sequence, Union
+import warnings
 
 from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
@@ -295,6 +296,33 @@ def scipy_cython_version_check() -> None:
         )
 
 
+def scipy_numpy_2_check() -> None:
+    import scipy
+    import numpy
+    from packaging import version
+
+    min_scipy_version = "1.13.0"
+
+    if version.parse(numpy.__version__).major > 1 and version.parse(
+        scipy.__version__
+    ) < version.parse(min_scipy_version):
+        raise Exception(
+            f"Compiling with numpy2 requires SciPy version>={min_scipy_version}, "
+            f"but {scipy.__version__} is installed"
+        )
+
+
+def numpy_1_check() -> None:
+    import numpy
+    from packaging import version
+
+    if version.parse(numpy.__version__).major == 1:
+        warnings.warn(
+            "Compiling with numpy1 results in cython extensions incompatible "
+            "with numpy2!"
+        )
+
+
 def get_ext_modules() -> Sequence[Extension]:
     conda_include, conda_lib = get_conda_paths()
     cmatrix_args = {"libraries": "klu"}
@@ -490,6 +518,8 @@ def check_pyx_files(pyx_files: KeysView[Path]) -> None:
 
 if __name__ == "__main__":
     scipy_cython_version_check()
+    scipy_numpy_2_check()
+    numpy_1_check()
     setup(
         ext_modules=get_ext_modules(),
         cmdclass={"build_ext": finesse_build_ext},

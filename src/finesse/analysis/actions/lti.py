@@ -401,8 +401,8 @@ class FrequencyResponse(Action):
         self.open_loop = open_loop
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_node_indices = np.zeros(len(self.inputs), dtype=int)
-        output_node_indices = np.zeros(len(self.outputs), dtype=int)
+        input_node_indices = np.zeros(len(self.inputs), dtype=np.dtype("long"))
+        output_node_indices = np.zeros(len(self.outputs), dtype=np.dtype("long"))
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.inputs), dtype=float)
@@ -592,9 +592,9 @@ class FrequencyResponse2(Action):
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
-        input_freq_indices = np.zeros(len(self.input_nodes), dtype=int)
-        output_node_indices = np.zeros(len(self.output_nodes), dtype=int)
+        input_node_indices = np.zeros(len(self.input_nodes), dtype=np.dtype("long"))
+        input_freq_indices = np.zeros(len(self.input_nodes), dtype=np.dtype("long"))
+        output_node_indices = np.zeros(len(self.output_nodes), dtype=np.dtype("long"))
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)
@@ -808,10 +808,10 @@ class FrequencyResponse3(Action):
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
-        input_freq_indices = np.zeros(len(self.input_nodes), dtype=int)
-        output_node_indices = np.zeros(len(self.output_nodes), dtype=int)
-        output_freq_indices = np.zeros(len(self.output_nodes), dtype=int)
+        input_node_indices = np.zeros(len(self.input_nodes), dtype=np.dtype("long"))
+        input_freq_indices = np.zeros(len(self.input_nodes), dtype=np.dtype("long"))
+        output_node_indices = np.zeros(len(self.output_nodes), dtype=np.dtype("long"))
+        output_freq_indices = np.zeros(len(self.output_nodes), dtype=np.dtype("long"))
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)
@@ -1006,9 +1006,9 @@ class FrequencyResponse4(Action):
         self.output_nodes = list(process_node(o, False) for o in self.output_nodes)
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
-        input_node_indices = np.zeros(len(self.input_nodes), dtype=int)
-        output_node_indices = np.zeros(len(self.output_nodes), dtype=int)
-        output_freq_indices = np.zeros(len(self.output_nodes), dtype=int)
+        input_node_indices = np.zeros(len(self.input_nodes), dtype=np.dtype("long"))
+        output_node_indices = np.zeros(len(self.output_nodes), dtype=np.dtype("long"))
+        output_freq_indices = np.zeros(len(self.output_nodes), dtype=np.dtype("long"))
 
         # some signals will need to be scaled
         input_scaling = np.ones(len(self.input_nodes), dtype=float)

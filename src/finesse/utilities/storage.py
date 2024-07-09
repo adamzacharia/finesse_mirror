@@ -98,7 +98,7 @@ def create_object_dataset(grp, key, obj):
 
 
 def str_array_to_hdf(s):
-    return np.string_(s)
+    return np.bytes_(s)
 
 
 def to_generic_hdf(obj, grp):
