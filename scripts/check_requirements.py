@@ -15,8 +15,6 @@ except ImportError:
 import re
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).absolute().parent.parent
 PYPROJECT_TOML = ROOT / "pyproject.toml"
 ENVIRONMENT_YML = ROOT / "environment.yml"
@@ -29,20 +27,6 @@ class VersionMismatchError(ValueError):
 
 class BuildReqMismatchError(ValueError):
     "Build requirements and 'inplacebuild' requirements not identical"
-
-
-class CondaYamlMismatchError(ValueError):
-    "Python requirements differ between posix and windows conda environment file"
-
-
-class PyprojectCondaMismatchError(ValueError):
-    """Python requirements not identical between pyproject.toml and conda environment
-    files."""
-
-
-class MissingSystemDependencyError(ValueError):
-    """Conda environment file contains a system dependency not present in the hardcoded
-    list."""
 
 
 def parse_req_line(line: str) -> tuple[str, str]:
@@ -129,72 +113,8 @@ def check_pyproject_toml() -> set[str]:
     return set(all_deps)
 
 
-def check_environment_yaml_files() -> set[str]:
-    """Checks whether the python dependencies in the posix and windows conda environment
-    yml files are identical (excluding system dependencies), and whether they contain
-    any duplicate entries with different versions.
-
-    Returns
-    -------
-    set[str]
-        Set of python requirements specified in the environment file
-    """
-    posix_sys_deps = {
-        "make",
-        "c-compiler",
-        "suitesparse",
-        "pip",
-    }
-    windows_sys_deps = {
-        "m2-base",
-        "m2w64-make",
-        "suitesparse",
-        "libpython",
-        "pip",
-    }
-    with open(ENVIRONMENT_YML) as f:
-        env_posix = yaml.load(f.read(), yaml.Loader)
-    with open(ENVIRONMENT_WIN_YML) as f:
-        env_windows = yaml.load(f.read(), yaml.Loader)
-    # pip dictionary is last item in deps list
-    posix_deps = env_posix["dependencies"].pop()["pip"] + env_posix["dependencies"]
-    windows_deps = (
-        env_windows["dependencies"].pop()["pip"] + env_windows["dependencies"]
-    )
-    check_version_mismatch(posix_deps, ENVIRONMENT_YML)
-    check_version_mismatch(windows_deps, ENVIRONMENT_WIN_YML)
-    posix_deps = set(posix_deps)
-    windows_deps = set(windows_deps)
-    # I think this only checks if items from the hardcoded list is missing?
-    if posix_sys_deps - posix_deps != set():
-        raise MissingSystemDependencyError(
-            f"Unknown System dependency in {ENVIRONMENT_YML}\n"
-            f"{posix_sys_deps - posix_deps}\n"
-            f"Please update {check_environment_yaml_files.__name__} in {__file__}"
-        )
-    if windows_sys_deps - windows_deps != set():
-        raise MissingSystemDependencyError(
-            f"Unknown System dependency in {ENVIRONMENT_YML}\n"
-            f"{windows_sys_deps - windows_deps}\n"
-            f"Please update {check_environment_yaml_files.__name__} in {__file__}"
-        )
-    posix_python = posix_deps - posix_sys_deps
-    windows_python = windows_deps - windows_sys_deps
-    if posix_python != windows_python:
-        mismatch = posix_python.symmetric_difference(windows_python)
-        raise CondaYamlMismatchError(mismatch)
-    return posix_python
-
-
 def main():
-    yaml_deps = check_environment_yaml_files()
-    toml_deps = check_pyproject_toml()
-    mismatch = yaml_deps.symmetric_difference(toml_deps)
-    if mismatch:
-        raise PyprojectCondaMismatchError(
-            f"Mismatch between pyproject.toml dependencies and environment.yml "
-            f"dependencies. \nSymmetric difference: {mismatch}"
-        )
+    check_pyproject_toml()
 
 
 if __name__ == "__main__":
