@@ -20,7 +20,21 @@ repos:
           name: Check build requirements match
           description: Check if for any duplicate requirements specifications with differing version numbers
           entry: ./scripts/check_requirements.py
-          types_or: [toml, text]
+          files: ^pyproject.toml
+          types: [toml]
+          language: system
+        - id: generate-environment-files
+          name: Generate conda environment files
+          description: Generates conda environment files based on  the requirements in 'pyproject.toml'
+          entry: ./scripts/generate_environment_files.py
+          verbose: true
+          files: |
+            (?x)^(
+                pyproject.toml|
+                environment-win.yml|
+                environment.yml
+            )$
+          types_or: [toml,yaml]
           language: system
         - id: check-class-docstrings
           name: Check class docstrings

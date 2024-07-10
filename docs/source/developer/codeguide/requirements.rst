@@ -40,13 +40,19 @@ Python package requirements for Finesse
 
 **Source code:** :source:`setup.py </setup.py>`, :source:`pyproject.toml
 </pyproject.toml>`, :source:`environment.yml </environment.yml>`,
-:source:`environment-win.yml </environment-win.yml>`
+:source:`environment-win.yml </environment-win.yml>`,
+:source:`generate_environment_files.py </scripts/generate_environment_files.py>`
 
-As a short summary, requirements should typically be listed in :source:`pyproject.toml
-</pyproject.toml>`, :source:`environment.yml </environment.yml>`, and
-:source:`environment-win.yml </environment-win.yml>`. It is important to keep these
-files in sync, which is also tested with a :source:`pre-commit hook
-</.pre-commit-config.yaml>`.
+As a short summary, requirements should be manually added to :source:`pyproject.toml
+</pyproject.toml>`. There is a pre-commit hook that automatically regenerates the
+:source:`environment.yml </environment.yml>` and :source:`environment-win.yml
+</environment-win.yml>` files.
+
+This ensures these three requirements files are kept in sync.
+
+There is another pre-commit hook that ensures that requirements that are listed multiple
+times in :source:`pyproject.toml</pyproject.toml>` are identical (NumPy is listed as a
+build requirement and a runtime requirement for instance)
 
 The following section describes the logic behind this redundancy.
 
@@ -209,22 +215,22 @@ case.
 Modifying requirements
 ~~~~~~~~~~~~~~~~~~~~~~
 
-Modification of requirements involves editing typically two or more files:
+Modification of requirements should only be done in the ``pyproject.toml`` file, the
+conda files should update automatically with the pre-commit hook:
 
 - Runtime requirements are listed within the ``dependencies`` key of the
-  ``[project]`` section of ``pyproject.toml``, and ``environment.yml`` /
-  ``environment-win.yml``.
+  ``[project]`` section of ``pyproject.toml``.
 
 - Build requirements are defined in the ``requires`` key within the ``[build-system]``
   section and the ``inplacebuild`` key of the ``[project.optional-dependencies]`` of
-  ``pyproject.toml``and ``environment.yml`` / ``environment-win.yml``.
+  ``pyproject.toml``.
 
 - Extra requirements are defined in the ``[project.optional-dependencies]`` section of
   ``pyproject.toml`` and can be used to specify optional requirements for users or
   developers. These are not installed by most frontends by default. For example, the key
   ``docs`` lists requirements for building the documentation. Extras are duplicated in
-  ``environment.yml`` / ``environment-win.yml``. Note thtat `conda does not support optional
-  dependencies <https://github.com/conda/conda/issues/12098>`__, so the extra
+  ``environment.yml`` / ``environment-win.yml``. Note that `conda does not support
+  optional dependencies <https://github.com/conda/conda/issues/12098>`__, so the extra
   dependencies always get installed when using conda.
 
 :pep:`508` specifies the format for requirements strings.

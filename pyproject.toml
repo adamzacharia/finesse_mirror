@@ -147,3 +147,10 @@ force-exclude = "parser.py"
 
 [tool.cython-lint]
 no-pycodestyle = true
+
+# consumed by scripts/generate_environment_files.py to generate conda environment files
+[tool.generate_conda_yml]
+pip_only.docs = ["sphinxcontrib-katex","sphinxcontrib-svg2pdfconverter", "reslate"]
+pip_only.test = ["pytest-random-order"]
+system_deps = ["make", "c-compiler", "suitesparse", "pip"]
+system_deps_win = ["m2-base", "m2w64-make", "suitesparse", "libpython", "pip"]
