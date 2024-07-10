@@ -7,7 +7,8 @@ from finesse.components.general import Connector, LocalDegreeOfFreedom
 from finesse.components.node import NodeDirection, NodeType
 from finesse.components.workspace import Connections, ConnectorWorkspace
 from finesse.parameter import Parameter, ParameterRef, float_parameter
-from finesse.symbols import Symbol
+from finesse.symbols import Symbol, Resolving
+from finesse.exceptions import IllegalSelfReferencing
 
 
 class DOFWorkspace(ConnectorWorkspace):
@@ -46,6 +47,10 @@ class DegreeOfFreedom(Connector):
                 node = node.parameter  # get actual parameter
 
             if not isinstance(node, (LocalDegreeOfFreedom, Parameter)):
+                if isinstance(node, Resolving):
+                    raise IllegalSelfReferencing(
+                        f"{self.__class__.__name__} does not support self-referencing."
+                    )
                 raise Exception(
                     f"Input ({name}) input `{node}` should be a {LocalDegreeOfFreedom.__name__} or a component Parameter not a {type(node)}"
                 )
@@ -153,7 +158,8 @@ class DegreeOfFreedom(Connector):
 
     @property
     def dc_enabled(self):
-        """:getter: Returns True if all driving nodes have an associated DC parameter that can be varied."""
+        """:getter: Returns True if all driving nodes have an associated DC parameter
+        that can be varied."""
         return all((_.dc_parameter is not None for _ in self.drives))
 
     def _get_workspace(self, sim):

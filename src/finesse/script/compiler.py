@@ -33,6 +33,7 @@ from finesse.utilities.text import get_close_matches
 from ..utilities.functools import flagdispatchmethod
 from ..exceptions import (
     FinesseException,
+    IllegalSelfReferencing,
     ModelAttributeError,
     ModelParameterDefaultValueError,
     ModelParameterSelfReferenceError,
@@ -1055,6 +1056,22 @@ class KatDirectiveBuildError(KatDirectiveError):
         error_items = [[_production(statement_node, graph)]]
 
         return str(error), error_items, False
+
+    # see #642
+    @_rewrite.register(IllegalSelfReferencing)
+    def _(self, error, directive, script, statement_node, adapter, graph, spec):
+        name = graph.nodes[statement_node]["name_token"].raw_value
+        error_items = []
+        for node in graph.nodes:
+            if node == statement_node:
+                continue
+            node = graph.nodes[node]
+            if node["type"] == KatNodeType.REFERENCE and node[
+                "token"
+            ].raw_value.startswith(f"{name}."):
+                error_items.append([node["token"]])
+
+        return str(error).strip(), error_items, False
 
     @_rewrite.register(TypeError)
     def _(self, error, directive, script, statement_node, adapter, graph, spec):

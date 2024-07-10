@@ -224,3 +224,12 @@ def test_geometric_parameters_as_references():
     assert model.spaces.CAV.L.value == model.L
     # Check value.
     assert model.spaces.CAV.L.eval() == 1
+
+
+def test_illegal_self_reference():
+    match = """
+line 1: DegreeOfFreedom does not support self-referencing.
+-->1: dof mirror_1 mirror_1.DC +1
+                   ^^^^^^^^^^^"""
+    with pytest.raises(KatScriptError, match=escape_full(match)):
+        parse("dof mirror_1 mirror_1.DC +1")

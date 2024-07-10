@@ -25,11 +25,15 @@ class FinesseException(Exception):
         super().__init__(message, **kwargs)
 
     def _render_traceback_(self):
-        """use custom traceback in IPython/Jupyter."""
+        """Use custom traceback in IPython/Jupyter."""
         tb = traceback_handler_instance()
         tb.store_tb()
 
         return tb.get_stb()
+
+
+class IllegalSelfReferencing(FinesseException):
+    """Raised by elements who do not allow self referencing for arg/kwarg values."""
 
 
 class ExternallyControlledException(FinesseException):
