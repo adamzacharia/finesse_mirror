@@ -79,7 +79,11 @@ class DCFieldsSolutions(BaseSolution):
                     raise KeyError(f"`{i}` is not in the solution nodes")
             key[0] = tuple(self.nodes.index(i) for i in nodes)
 
-        return self.fields[tuple(key)]
+        result = self.fields[tuple(key)]
+        if result.shape[0] == 1:
+            return result[0]  # single node returned
+        else:
+            return result
 
 
 class DCFields(Action):
