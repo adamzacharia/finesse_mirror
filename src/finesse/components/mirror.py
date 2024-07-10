@@ -47,13 +47,15 @@ LOGGER = logging.getLogger(__name__)
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Mirror(Surface):
     """The mirror component represents a thin dielectric surface with associated
-    properties such as reflectivity, tuning, and radius of curvature. It has two optical
-    ports `p1` and `p2` which decsribe the two beams incident on either side of this
-    surface. It also has a mechanical port `mech` which has nodes for longitudinal, yaw,
-    and pitch motions. These mechanical nodes are purely for exciting small signal
-    oscillations of the mirror. Static offsets in longitudinal displacements are set by
-    the `phi` parameter (in units of degrees), yaw by the `xbeta` parameter, and pitch
-    the `ybeta` parameter.
+    properties such as reflectivity, tuning, and radius of curvature. Mirror components
+    are nominally at normal incidence to the beams. It has two optical ports `p1` and
+    `p2` which describes the two beams incident on either side of this surface. The
+    surface normal points out of the mirror on the p1 side. A mirror also has a
+    mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
+    These mechanical nodes are purely for exciting small signal oscillations of the
+    mirror. Static offsets in longitudinal displacements are set by the `phi` parameter
+    (in units of degrees), yaw by the `xbeta` parameter, and pitch the `ybeta`
+    parameter.
 
     Parameters
     ----------
@@ -73,8 +75,11 @@ class Mirror(Surface):
         Tuning of the mirror (in degrees); defaults to 0.0.
 
     Rc : float or container of two floats, optional
-        The radius of curvature of the mirror (in metres); defaults to a flat mirror (`Rc=np.inf`).
+        The radius of curvature of the mirror (in metres);
+        defaults to a flat mirror (`Rc=np.inf`).
         Astigmatic mirrors can also be set with `Rc=(Rcx, Rcy)`.
+        A positive value results in a concave mirror on the p1
+        side of the mirror.
 
     xbeta, ybeta : float, optional
         Misalignment of the mirror in yaw and pitch in units of radians
