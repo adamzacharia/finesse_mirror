@@ -81,7 +81,6 @@ docs = [
     "sphinxcontrib-katex",
     "sphinxcontrib-svg2pdfconverter",
     "reslate",
-    "cython >= 0.29.36",
 ]
 lint = [
     "black",

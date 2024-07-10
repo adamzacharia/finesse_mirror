@@ -48,7 +48,6 @@ dependencies:
   - sphinxcontrib-programoutput
   - jupyter-sphinx >= 0.4
   - numpydoc
-  - cython >= 0.29.36
 # Lint dependencies
   - black
   - pre-commit

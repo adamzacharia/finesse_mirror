@@ -14,7 +14,6 @@ def check_numpy2_compatibility():
 
     # see https://github.com/numpy/numpy/issues/26191
     numpy2_versions = {
-        "cython": "3.0.4",
         "h5py": "3.11.0",
         "matplotlib": "3.8.4",
         "networkx": "3.3",
