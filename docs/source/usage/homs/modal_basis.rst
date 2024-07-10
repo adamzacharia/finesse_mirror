@@ -135,10 +135,9 @@ cavity is scanned whilst the power on transmission is detected.
     pd trns ETM.p2.o
 
     modes(maxtem=4)
-    xaxis(ETM.phi, lin, -180, 180, 500)
     """)
 
-    out_no_cav = model.run()
+    out_no_cav = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
 
 Now we add a Cavity object to the model and run it again, we also display the mismatches
 that are now present in the system due to the manually set beam parameter at the laser
@@ -154,7 +153,7 @@ more.
 
     print(model.mismatches_table())
 
-    out_cav = model.run()
+    out_cav = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
 
 And then plot the results of each to show the difference:
 
@@ -175,7 +174,129 @@ peaks corresponding to the fundamental (TEM00) mode and the 02/20 and 04/40 mode
 latter arising due to the mismatch present within the system. Without the cavity object
 present, the transmitted power trace obtained is nonsensical.
 
+
 Defining manual beam parameters
 ```````````````````````````````
 
-.. todo:: Document using gauss commands and setting qs at nodes via python API
+Before we demonstrated how we can use the cavity command to automatically set
+the beam parameters in a model. In certain cases you may also need to specify
+what beam parameter to use manually. For example, if you wanted the beam shape
+coming out of a laser to be of a particular shape and see what mismatch there is
+to a cavity.
+
+Here we start with a cavity and defines the mode shape using the cavity command.
+
+.. jupyter-execute::
+
+    import finesse
+    import finesse.components as components
+    import matplotlib.pyplot as plt
+
+    finesse.init_plotting()
+
+    model = finesse.Model()
+    model.parse("""
+    l L0 P=1
+    s s0 L0.p1 ITM.p1
+
+    m ITM R=0.99 T=0.01 Rc=-2.5
+    s sCAV ITM.p2 ETM.p1 L=1
+    m ETM R=0.99 T=0.01 Rc=2.5
+    cav FP ITM.p2
+    # detect the transmitted power
+    pd trns ETM.p2.o
+    modes(maxtem=4)
+    """)
+
+    # run the simulation to get the ideal case
+    out0 = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
+
+Next we use :kat:command:`gauss` command to set what shape the beam is at the
+output of the laser, this will add a new object to the model called `g1`.
+
+.. jupyter-execute::
+
+    model.parse("gauss g1 L0.p1.o w0=1m z=0")
+    out1 = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
+
+We can see what beam parameters are being set by a "gauss" command using:
+
+.. jupyter-execute::
+
+    model.gausses
+
+Lastly we can plot the result and see that we have scattering into higher order
+modes due to the mismatch.
+
+.. jupyter-execute::
+
+    fig = plt.figure()
+    plt.semilogy(out0.x1, out0["trns"], label="Ideal mode matching")
+    plt.semilogy(out1.x1, out1["trns"], label="With manual laser shape")
+    plt.xlabel("ETM phi [deg]")
+    plt.ylabel("Transmitted power [W]")
+    plt.legend();
+
+We can also look at the table of mismatches that are ocurring in the ABCD beam
+tracing calculations. With this we should see siginifcant mismatches around the
+ITM mirror.
+
+.. jupyter-execute::
+
+    model.mismatches_table()
+
+Remove a manual beam parameter or cavity
+````````````````````````````````````````
+
+To remove a manually set beam parameter or cavity command you can use the remove
+command with the name of the target:
+
+.. jupyter-execute::
+
+    model.remove('g1')
+
+
+Defining manual beam parameters with the Python API
+```````````````````````````````````````````````````
+
+Above we defined the beam parameter using the KatScript command. To achieve the
+same result from using the Python API we need to look at the optical nodes `q`
+property. We can print these easily:
+
+.. jupyter-execute::
+
+    model = finesse.script.parse("""
+    l L0 P=1
+    s s0 L0.p1 ITM.p1
+
+    m ITM R=0.99 T=0.01 Rc=-2.5
+    s sCAV ITM.p2 ETM.p1 L=1
+    m ETM R=0.99 T=0.01 Rc=2.5
+    cav FP ITM.p2
+    # detect the transmitted power
+    pd trns ETM.p2.o
+    modes(maxtem=4)
+    """)
+    model.beam_trace()
+    print(model.L0.p1.o.qx)
+    print(model.L0.p1.o.qy)
+
+We can also easily set them as well:
+
+.. jupyter-execute::
+
+    # qx and qy can be set separately or you can set .q to set both at the same time
+    model.L0.p1.o.q = finesse.BeamParam(w0=1e-3, z=0)
+    model.beam_trace()
+
+Setting the beam parameter this way will not automatically perform a new beam
+trace through the model. If you want to query the new beam parameters due to
+your change you must run a :code:`model.beam_trace()`.
+
+Doing the above will have the same effect as using a gaussian beam command as
+seen before. If you check you will see a :class:`Gauss` is actually added to
+the model with an auto-generated name and can be removed if needed.
+
+.. jupyter-execute::
+
+    model.gausses
