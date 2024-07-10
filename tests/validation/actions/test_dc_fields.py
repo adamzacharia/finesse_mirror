@@ -46,8 +46,8 @@ def test_shapes(solution):
     n_freqs = 2
     n_homs = 6
     assert sol.fields.shape == (n_nodes, n_freqs, n_homs)
-    assert sol["l2.p1.i"].shape == (1, n_freqs, n_homs)
-    assert sol["l2.p1.i", :, 0].shape == (1, n_freqs)
+    assert sol["l2.p1.i"].shape == (n_freqs, n_homs)
+    assert sol["l2.p1.i", :, 0].shape == (n_freqs,)
     assert sol[("l2.p1.i", "m1.p1.o")].shape == (2, n_freqs, n_homs)
     assert sol[:, :, sol.homs.index([0, 1])].shape == (n_nodes, n_freqs)
     assert sol[5].shape == (n_freqs, n_homs)
