@@ -450,7 +450,7 @@ def optimise_HG00_q_scipy(
             select=homs,
             reverse_gouy=True,
         )
-        return 1 - abs((kmat.data @ e)[0])
+        return 1 - np.abs(e @ kmat.data[0])
 
     def fun_fix_w(x):
         if not astigmatic:
@@ -469,7 +469,7 @@ def optimise_HG00_q_scipy(
             select=homs,
             reverse_gouy=True,
         )
-        return 1 - abs((kmat.data @ e)[0])
+        return 1 - np.abs(e @ kmat.data[0])
 
     if not fix_spot_size:
         if astigmatic:
@@ -716,8 +716,8 @@ class BeamParam:
     def wavelength(self):
         """The wavelength of the beam (in metres).
 
-        :getter: Returns the wavelength of the beam.
-        :setter: Sets the wavelength of the beam.
+        :getter: Returns the wavelength of the beam. :setter: Sets the wavelength of the
+        beam.
         """
         return self.__lambda
 
@@ -729,8 +729,7 @@ class BeamParam:
     def nr(self):
         """The refractive index associated with the `BeamParam`.
 
-        :getter: Returns the index of refraction.
-        :setter: Sets the index of refraction.
+        :getter: Returns the index of refraction. :setter: Sets the index of refraction.
         """
         return self.__nr
 
@@ -750,8 +749,8 @@ class BeamParam:
     def z(self):
         """The relative distance to the waist of the beam (in metres).
 
-        :getter: Returns the relative distance to the waist.
-        :setter: Sets the relative distance to the waist.
+        :getter: Returns the relative distance to the waist. :setter: Sets the relative
+        distance to the waist.
         """
         return self.__q.real
 
@@ -766,8 +765,7 @@ class BeamParam:
     def zr(self):
         """The Rayleigh range (:math:`z_R`) of the beam (in metres).
 
-        :getter: Returns the Rayleigh range.
-        :setter: Sets the Rayleigh range.
+        :getter: Returns the Rayleigh range. :setter: Sets the Rayleigh range.
         """
         return self.__q.imag
 
@@ -1362,8 +1360,8 @@ class BeamParam:
         """The real part of the complex beam parameter, equal to the relative distance
         to the beam waist (in metres).
 
-        :getter: Returns the real part of the beam parameter.
-        :setter: Sets the real part of the beam parameter.
+        :getter: Returns the real part of the beam parameter. :setter: Sets the real
+        part of the beam parameter.
         """
         return self.z
 
@@ -1376,8 +1374,8 @@ class BeamParam:
         """The imaginary part of the complex beam parameter, equal to the Rayleigh range
         :math:`z_R` of the beam (in metres).
 
-        :getter: Returns the imaginary part of the beam parameter.
-        :setter: Sets the imaginary part of the beam parameter.
+        :getter: Returns the imaginary part of the beam parameter. :setter: Sets the
+        imaginary part of the beam parameter.
         """
         return self.zr
 
