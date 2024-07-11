@@ -2,7 +2,7 @@
 
 import pytest
 from finesse.__main__ import config
-from finesse.config import config_instance
+from finesse.config import config_instance, _FinesseConfig
 from testutils.cli import sanitized_output
 
 
@@ -37,28 +37,29 @@ def test_dump(dumped_config, key, value):
     assert value in dumped_config
 
 
-@pytest.mark.xfail(reason="The --yes noninteractive option is currently not supported")
 def test_user_config_reset(monkeypatch, tmp_path, cli):
     """Test user config reset."""
-    config = config_instance()
+    config_inst = config_instance()
 
     # Mock the user config location and write the default user config there.
-    monkeypatch.setattr(config, "user_config_dir", lambda: tmp_path)
-    config.write_user_config()
+    # Note that since 'user_config_dir' is a class method, we have to mock the class
+    # attribute, not the instance attribute.
+    monkeypatch.setattr(_FinesseConfig, "user_config_dir", lambda: tmp_path)
+    config_inst.write_user_config()
 
     # String to write into the current (temporary) config to verify it gets reset.
     test_message = "# __TEST__"
 
     # Add test message to existing config and verify it's there.
-    with config.user_config_path().open("w") as fobj:
+    with config_inst.user_config_path().open("w") as fobj:
         fobj.writelines([test_message])
-    with config.user_config_path().open("r") as fobj:
+    with config_inst.user_config_path().open("r") as fobj:
         lines = fobj.readlines()
     assert test_message in lines
 
     # Reset the config and verify the test message is gone.
-    cli_result = cli.invoke(config, ["--reset", "--yes"])
+    cli_result = cli.invoke(config, args=["--reset"], input="y")
     assert cli_result.exit_code == 0
-    with config.user_config_path().open("r") as fobj:
+    with config_inst.user_config_path().open("r") as fobj:
         lines = fobj.readlines()
     assert test_message not in lines
