@@ -170,7 +170,11 @@ class _FinesseConfig(RawConfigParser):
 
             user_config_path.parent.mkdir(parents=True, exist_ok=True)
             with user_config_path.open("wb") as fobj:
-                fobj.write(importlib.resources.read_binary(__package__, "usr.ini.dist"))
+                fobj.write(
+                    importlib.resources.files(__package__)
+                    .joinpath("usr.ini.dist")
+                    .read_bytes()
+                )
 
     def _load_finesse_configs(self):
         """Read the built-in and any user configuration files.
