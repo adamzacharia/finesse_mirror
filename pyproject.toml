@@ -59,6 +59,7 @@ dependencies = [
 test = [
     "pytest",
     "pytest-benchmark",
+    "pytest-xdist",
     "faker",
     "hypothesis",
     "docutils",
@@ -131,7 +132,9 @@ version_file = "src/finesse/version.py"
 testpaths = ["tests"]
 norecursedirs = ["tests/testutils"]
 # Avoids need for __init__.py in test directories and run benchmarks only once by default
-addopts = "--import-mode=importlib --benchmark-disable"
+# Meaning of 'auto' is determined by pytest hook in conftest.py
+# Use PYTEST_XDIST_AUTO_NUM_WORKERS env variable to overwrite
+addopts = "--import-mode=importlib --benchmark-disable -n auto --dist loadfile"
 
 [tool.doc8]
 # Documentation line length consistent with Black, and roughly maximum to avoid
