@@ -320,6 +320,8 @@ macos/conda-osx/arm64/py39:
 
 .template/test/linux-debian: &template-test-linux-debian
   stage: test
+  tags:
+    - saas-linux-medium-amd64
   before_script:
     - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
@@ -461,7 +463,7 @@ test/performance:
   before_script:
     - !reference [.template/test/linux-debian, before_script]
   script:
-    - pytest --benchmark-enable --benchmark-only --benchmark-autosave tests
+    - pytest -n 0 --benchmark-enable --benchmark-only --benchmark-autosave tests
   artifacts:
     when: on_success
     paths:

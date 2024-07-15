@@ -86,9 +86,9 @@ def pytest_configure(config):
         max_examples=max_examples,
         suppress_health_check=suppress_health_check,
         # Do not enable deadline setting for windows CI because it results in random test failures
-        deadline=None
-        if os.getenv("windows_ci")
-        else hypothesis.settings.default.deadline,
+        deadline=(
+            None if os.getenv("windows_ci") else hypothesis.settings.default.deadline
+        ),
     )
     hypothesis.settings.load_profile("hypothesis-overridden")
 
@@ -96,6 +96,18 @@ def pytest_configure(config):
     pytest.expected_locale = locale.getlocale(locale.LC_NUMERIC)
     for plat in PLATFORMS:
         config.addinivalue_line("markers", f"{plat}: mark test to run only on {plat}")
+
+
+def pytest_xdist_auto_num_workers(config):
+    import psutil
+
+    # There are diminishing returns after using more than 3 cores
+    if psutil.cpu_count(logical=False) > 2:
+        return 3
+    elif psutil.cpu_count(logical=False) > 1:
+        return 2
+    else:
+        return 0
 
 
 def pytest_runtest_teardown(item, nextitem):
