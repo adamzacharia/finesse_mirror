@@ -7,9 +7,12 @@ which traces a beam through a specified path of a model. See :ref:`propagating_b
 for details and examples.
 """
 
+from __future__ import annotations
+
 import logging
 
 import numpy as np
+from collections.abc import Callable
 
 from ..components import Cavity
 from ..components.general import InteractionType
@@ -67,8 +70,10 @@ def compute_abcd(
         Direction of ABCD matrix computation (can be 'x', for tangential plane,
         or 'y', for sagittal plane).
 
-    symbolic : bool, optional
-        Flag indicating whether to compute a symbolic ABCD matrix.
+    symbolic : bool, tuple(Parameters), optional; default: False
+        If False a numerical ABCD propagation is computed. If True, a symbolic
+        ABCD propagation is calculated instead. A tuple of parameters can also
+        be provided, in this case these parameters will be kept symbolic
 
     simplify : bool, optional
         Attempt to simplify symbolic equations, can be slow for complex models
@@ -90,10 +95,14 @@ def compute_abcd(
 
     t.node._model._update_symbolic_abcds()
 
-    if symbolic:
-        M = cytools.compute_symbolic_abcd(t, direction, simplify)
-    else:
-        M = cytools.compute_numeric_abcd(t, direction)
+    M = handle_symbolic(
+        t,
+        direction,
+        simplify=simplify,
+        symbolic=symbolic,
+        sym_func=cytools.compute_symbolic_abcd,
+        num_func=cytools.compute_numeric_abcd,
+    )
 
     fn = path.nodes[0]
     tn = path.nodes[-1]
@@ -306,16 +315,15 @@ def propagate_beam(
         )
         symbolic = True
 
-    if symbolic:
-        if symbolic is True:
-            _symbolic = None  # use all symbols
-        else:
-            _symbolic = symbolic
-        node_info, comp_info = cytools.propagate_beam_symbolic(
-            t, q_in, direction, simplify, _symbolic
-        )
-    else:
-        node_info, comp_info = cytools.propagate_beam_numeric(t, q_in, direction)
+    node_info, comp_info = handle_symbolic(
+        t,
+        q_in,
+        direction,
+        symbolic=symbolic,
+        simplify=simplify,
+        sym_func=cytools.propagate_beam_symbolic,
+        num_func=cytools.propagate_beam_numeric,
+    )
 
     if solution_name is None:
         fn = path.nodes[0]
@@ -410,6 +418,50 @@ def propagate_beam_astig(
             solution_name += "_sym"
 
     return AstigmaticPropagationSolution(solution_name, ps_x, ps_y)
+
+
+def handle_symbolic(
+    *args,
+    symbolic: tuple | bool,
+    simplify: bool,
+    sym_func: Callable,
+    num_func: Callable,
+):
+    """Handles logic for the 'symbolic' argument for :func:`propagate_beam` and
+    :func:`compute_abcd`.
+
+    Parameters
+    ----------
+    symbolic : tuple | bool
+        If True or a tuple, returns a symbolic equation. If tuple, only returns symbolic
+        equation with symbols in the tuple. Else returns numeric.
+    simplify : bool
+        Wether to simplify the symbolics
+    sym_func : Callable
+        Function to call for symbolic solution
+    num_func : Callable
+        Function to call for numeric solution
+
+    Returns
+    -------
+    Any
+        Symbolic or numeric solution
+
+    Raises
+    ------
+    ValueError
+        When 'symbolic' is not a tuple or a boolean
+    """
+    if not isinstance(symbolic, (tuple, bool)):
+        raise ValueError(f"{symbolic} must be Tuple or Boolean")
+    if isinstance(symbolic, tuple):
+        _symbolic = symbolic
+    elif symbolic:
+        _symbolic = None  # use all symbols
+    else:
+        return num_func(*args)
+
+    return sym_func(*args, simplify, _symbolic)
 
 
 ### Computing mode mismatches ###

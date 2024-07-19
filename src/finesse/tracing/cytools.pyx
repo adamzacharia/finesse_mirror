@@ -51,7 +51,15 @@ cpdef np.ndarray[double, ndim=2] compute_numeric_abcd(TraceTree last_branch, uni
 
     return M
 
-cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, unicode direction, bint simplify, tuple symbols_to_keep=None):
+def extract_symbols_to_keep(symbols):
+    return tuple(s if isinstance(s, str) else s.full_name for s in symbols)
+
+cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(
+    TraceTree last_branch,
+    unicode direction,
+    bint simplify,
+    tuple symbols_to_keep=None,
+):
     cdef:
         np.ndarray[object, ndim=2] M = np.eye(2, dtype=object)
         object[:, ::1] M2
@@ -59,6 +67,9 @@ cpdef np.ndarray[object, ndim=2] compute_symbolic_abcd(TraceTree last_branch, un
         bint is_x_plane = direction == "x"
 
         TraceTree t = last_branch.parent
+
+    if symbols_to_keep is not None:
+        symbols_to_keep = extract_symbols_to_keep(symbols_to_keep)
 
     while t is not None:
         if is_x_plane:
@@ -282,7 +293,7 @@ def propagate_beam_symbolic(
     # simplify = True, means symbol.simplify() is called on the final result
     with simplification():
         if symbols_to_keep is not None:
-            symbols_to_keep = tuple(s if isinstance(s, str) else s.full_name for s in symbols_to_keep)
+            symbols_to_keep = extract_symbols_to_keep(symbols_to_keep)
 
         while t is not None:
             space = t.node.space
