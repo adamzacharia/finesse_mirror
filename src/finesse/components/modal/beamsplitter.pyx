@@ -18,7 +18,7 @@ from libc.stdlib cimport free, calloc
 
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
+ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "constants.h":
     long double PI
@@ -144,8 +144,8 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
 
 cdef class BeamsplitterValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha")
+        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha, &self.plane, &self.misaligned)
+        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha","plane","misaligned")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -340,6 +340,9 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         double phi_0,
         double alpha
     ) noexcept:
+    if ws.cvalues.misaligned >= 1:
+        r = 0
+
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
