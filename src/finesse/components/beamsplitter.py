@@ -6,7 +6,7 @@ import numpy as np
 import finesse
 
 from finesse.exceptions import TotalReflectionError
-from finesse.parameter import float_parameter
+from finesse.parameter import float_parameter, enum_parameter, bool_parameter
 from finesse.utilities import refractive_index
 
 from finesse.symbols import Constant, Variable, Matrix
@@ -14,6 +14,7 @@ from finesse.components.general import InteractionType, LocalDegreeOfFreedom, No
 from finesse.components.surface import Surface
 from finesse.components.node import NodeDirection, NodeType, Node
 from finesse.tracing import abcd
+from finesse.enums import PlaneOfIncidence
 
 LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +46,14 @@ LOGGER = logging.getLogger(__name__)
 )
 @float_parameter("xbeta", "Yaw misalignment", units="radians")
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
+@enum_parameter(
+    "plane",
+    "Plane of incidence",
+    PlaneOfIncidence,
+    changeable_during_simulation=False,
+    validate="_check_plane_of_incidence",
+)
+@bool_parameter("misaligned", "Misaligns beamsplitter reflection (R=0 when True)")
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class Beamsplitter(Surface):
     """The beamsplitter component represents a thin dielectric surface with associated
@@ -90,6 +99,14 @@ class Beamsplitter(Surface):
         Angle of misalignment in the yaw plane (xbeta) and pitch
         (ybeta), respectively (in radians); defaults to `0`.
 
+    plane : str, optional
+        Plane of incidence, either 'xz' or 'yz'. Defaults to 'xz'.
+
+    misaligned : bool, optional
+        When True the beamsplitter will be significantly misaligned and
+        assumes any reflected beam is dumped. Transmissions will
+        still occur.
+
     Attributes
     ----------
     Attributes are set via the Python API and not available via KatScript.
@@ -101,9 +118,23 @@ class Beamsplitter(Surface):
     """
 
     def __init__(
-        self, name, R=None, T=None, L=None, phi=0, alpha=0, Rc=np.inf, xbeta=0, ybeta=0
+        self,
+        name,
+        R=None,
+        T=None,
+        L=None,
+        phi=0,
+        alpha=0,
+        Rc=np.inf,
+        xbeta=0,
+        ybeta=0,
+        plane=PlaneOfIncidence.xz,
+        misaligned=False,
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
+        self.plane = plane
+        self.misaligned = misaligned
+
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
         self.p1._add_node("o", NodeDirection.OUTPUT)
@@ -261,7 +292,7 @@ class Beamsplitter(Surface):
             r = (self.R.ref) ** 0.5
             t = (self.T.ref) ** 0.5
             phi = self.phi.ref * (1 + _f_ / _f0_)
-            aligned = 1  # (1 - self.misaligned.ref)
+            aligned = 1 - self.misaligned.ref
 
             if self._model._settings.phase_config.v2_transmission_phase or nr1 == nr2:
                 # old v2 phase on transmission
@@ -417,6 +448,17 @@ class Beamsplitter(Surface):
         alpha2_rad = np.arcsin(sin_alpha2_rad)
         return np.degrees(alpha2_rad)
 
+    def _plane_of_incidence(self, direction):
+        assert direction in ["x", "y"]
+        if self.plane == PlaneOfIncidence.xz:
+            return direction
+        elif self.plane == PlaneOfIncidence.yz:
+            return "x" if direction == "y" else "y"
+        else:
+            raise ValueError(
+                f"PlaneOfIncidence must be one of {tuple(_ for _ in PlaneOfIncidence.__members__.keys())}"
+            )
+
     def __symbolise_ABCD(self, from_node, to_node, direction):
         if direction == "x":
             Rc = self.Rcx.ref
@@ -437,20 +479,36 @@ class Beamsplitter(Surface):
             # reflection
             if from_node.port is self.p3 or from_node.port is self.p4:
                 M_sym = abcd.beamsplitter_refl(
-                    -Rc, alpha2, nr1=nri, nr2=nro, direction=direction
+                    -Rc,
+                    alpha2,
+                    nr1=nri,
+                    nr2=nro,
+                    direction=self._plane_of_incidence(direction),
                 )
             else:
                 M_sym = abcd.beamsplitter_refl(
-                    Rc, alpha1, nr1=nri, nr2=nro, direction=direction
+                    Rc,
+                    alpha1,
+                    nr1=nri,
+                    nr2=nro,
+                    direction=self._plane_of_incidence(direction),
                 )
         else:  # transmission
             if from_node.port is self.p3 or from_node.port is self.p4:
                 M_sym = abcd.beamsplitter_trans(
-                    -Rc, alpha2, nr1=nri, nr2=nro, direction=direction
+                    -Rc,
+                    alpha2,
+                    nr1=nri,
+                    nr2=nro,
+                    direction=self._plane_of_incidence(direction),
                 )
             else:
                 M_sym = abcd.beamsplitter_trans(
-                    Rc, alpha1, nr1=nri, nr2=nro, direction=direction
+                    Rc,
+                    alpha1,
+                    nr1=nri,
+                    nr2=nro,
+                    direction=self._plane_of_incidence(direction),
                 )
 
         key = (from_node, to_node, direction)
@@ -911,3 +969,15 @@ class Beamsplitter(Surface):
                 NoiseType.QUANTUM, beamsplitter_fill_qnoise
             )
         return ws
+
+    def _check_plane_of_incidence(self, value):
+        try:
+            value = PlaneOfIncidence(value)
+        except ValueError:
+            try:
+                value = PlaneOfIncidence[value]
+            except KeyError:
+                raise ValueError(
+                    f"'{value}' is not a valid plane of incidence, options are {tuple(_ for _ in PlaneOfIncidence.__members__.keys())}"
+                )
+        return value

@@ -926,7 +926,15 @@ def enum_parameter(
         if type(value) is enum:
             return value
         else:
-            return enum[value]
+            try:
+                return enum[value]
+            except KeyError as e:
+                if validate:
+                    return value
+                else:
+                    raise ValueError(
+                        f"'{value}' is not a valid {enum} enum, valid options: "
+                        f"{enum.__members__.keys()}") from e
 
     return model_parameter(
         name, description, int, enum_cast,

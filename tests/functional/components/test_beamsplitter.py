@@ -6,9 +6,12 @@ Tests for the code shared with :class:`.Surface` are in test_surface.py.
 import pytest
 import numpy as np
 import finesse
-from finesse.components import Beamsplitter, Laser, Space
+from finesse.components import Beamsplitter, Laser, Space, Nothing, Mirror
 from finesse.detectors import PowerDetector
+from finesse.tracing import abcd
 from testutils.data import RADII_OF_CURVATURE_PAIRS, LASER_POWERS, RTL_SETS
+from finesse.exceptions import NoCouplingError
+from finesse.analysis.actions import DCFields
 
 
 @pytest.mark.parametrize("Rcx,Rcy", RADII_OF_CURVATURE_PAIRS)
@@ -118,3 +121,90 @@ def test_alpha2():
     assert np.allclose(float(model.BS.alpha2), 29.186885954108114)
     assert np.allclose(float(model.BSAR1.alpha2), -45)
     assert np.allclose(float(model.BSAR2.alpha2), +45)
+
+
+def test_plane_of_incidence(model):
+    """Tests that the ABCD matrices are correctly swapped when the beamsplitter plane of
+    incidence is swapped."""
+    aoi = 20
+    Rcx = 2000
+    Rcy = 3000
+    nr = 1.45
+
+    def add_bs(name, plane, Rc):
+        bs = model.add(
+            Beamsplitter(
+                name,
+                T=0.5,
+                L=0,
+                alpha=aoi,
+                Rc=Rc,
+                plane=plane,
+            )
+        )
+        tp = model.add(Nothing(f"{name}_tp"))
+        model.connect(bs.p3, tp.p1, L=1, nr=nr)
+        return bs
+
+    bs_xz = add_bs("xz", "xz", (Rcx, Rcx))
+    bs_yz = add_bs("yz", "yz", (Rcx, Rcx))
+    bs_xz2 = add_bs("xz2", "xz", (Rcx, Rcy))
+    bs_yz2 = add_bs("yz2", "yz", (Rcx, Rcy))
+
+    # check that all of the couplings are swapped when the RoCs are equal
+    for p_fr in range(1, 5):
+        for p_to in range(1, 5):
+            try:
+                assert np.allclose(
+                    bs_xz.ABCD(p_fr, p_to, "x"),
+                    bs_yz.ABCD(p_fr, p_to, "y"),
+                )
+            except NoCouplingError:
+                pass
+
+    # check that the transmissions correctly swap the planes with unequal RoCs
+    assert np.allclose(
+        bs_xz2.ABCD(1, 3, "x"),
+        abcd.beamsplitter_trans(Rcx, aoi, 1, nr, "x"),
+    )
+    assert np.allclose(
+        bs_xz2.ABCD(1, 3, "y"),
+        abcd.beamsplitter_trans(Rcy, aoi, 1, nr, "y"),
+    )
+    assert np.allclose(
+        bs_yz2.ABCD(1, 3, "x"),
+        abcd.beamsplitter_trans(Rcx, aoi, 1, nr, "y"),
+    )
+    assert np.allclose(
+        bs_yz2.ABCD(1, 3, "y"),
+        abcd.beamsplitter_trans(Rcy, aoi, 1, nr, "x"),
+    )
+
+
+@pytest.mark.parametrize("modes_kw", [{"modes": "off"}, {"maxtem": 2}])
+def test_misaligned(model, modes_kw):
+    """Tests that misaligning Mirrors and Beamsplitters sets the reflections to zero but
+    keeps the transmissions unchanged."""
+    model.add(Mirror("M1", T=0.25, L=0.01, misaligned=True))
+    model.add(Mirror("M2", T=0.25, L=0.01, misaligned=True))
+    model.add(Beamsplitter("BS1", T=0.25, L=0.01, misaligned=True))
+    model.add(Beamsplitter("BS2", T=0.25, L=0.01, misaligned=True))
+    L1 = model.add(Laser("L1"))
+    L2 = model.add(Laser("L2"))
+    L3 = model.add(Laser("L3"))
+    L4 = model.add(Laser("L4"))
+    model.connect(model.L1.p1, model.M1.p1)
+    model.connect(model.L2.p1, model.M2.p2)
+    model.connect(model.L3.p1, model.BS1.p1)
+    model.connect(model.L4.p1, model.BS2.p4)
+    q = finesse.BeamParam(w0=1, z=0)
+    for comp in [L1, L2, L3, L4]:
+        comp.p1.o.q = q
+    model.modes(**modes_kw)
+    sol = model.run(DCFields())
+    refls = sol[("M1.p1.o"), ("M2.p2.o"), ("BS1.p2.o"), ("BS2.p3.o")]
+    trans = sol[("M1.p2.o"), ("M2.p1.o"), ("BS1.p3.o"), ("BS2.p2.o")]
+    # when the components are misaligned all reflections should be zero
+    # but only the DC field of HG00 will be non-zero on transmission
+    assert np.all(refls == 0)
+    assert np.all(trans[..., 0] == 0.5j)

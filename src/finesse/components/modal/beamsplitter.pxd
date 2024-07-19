@@ -191,6 +191,8 @@ cdef class BeamsplitterValues(BaseCValues):
         double xbeta
         double ybeta
         double alpha
+        double plane
+        double misaligned
 
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
