@@ -358,7 +358,7 @@ cdef class HGModeWorkspace:
 
     cpdef u_nm(self, x, y, out=None) :
         U_n = self.u_n(x)
-        if self.n != self.m or self.is_astigmatic:
+        if self.n != self.m or self.is_astigmatic or x.shape != y.shape:
             U_m = self.u_m(y)
         else:
             U_m = U_n
