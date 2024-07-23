@@ -21,11 +21,16 @@ cdef class TreeNode:
     empty : bool, optional
         Whether this node is considered "empty", which determines which character to use
         to represent the node in the tree; defaults to True.
+
+    edge_info : str, optional
+        String information on how this node is connected to its parent node. Will be used
+        in :meth:`TreeNode.draw_tree`
     """
-    def __init__(self, str name, TreeNode parent=None, bint empty=True):
+    def __init__(self, str name, TreeNode parent=None, bint empty=True, str edge_info=None):
         self.__name = name
         self.children = []
         self.empty = empty
+        self.edge_info = edge_info
         if parent:
             parent.add(self)
         self.parent = parent
@@ -61,7 +66,9 @@ cdef class TreeNode:
 
         def add_children(tree_node, node_name):
             for child in tree.successors(node_name):
-                child_tree_node = cls(child, parent=tree_node)
+                # Verbose component networks store edge information here
+                edge_info = network.nodes[child].get(node_name, None)
+                child_tree_node = cls(child, parent=tree_node, edge_info=edge_info)
                 add_children(child_tree_node, child)
 
         head_node = cls(root)
@@ -121,7 +128,8 @@ cdef class TreeNode:
             if idx > -1:
                 curr = curr.children[idx]
             else:
-                raise Exception(f"Could not find '{'/'.join(els[:(i+1)])}'")
+                path = "/".join(els[:(i+1)])
+                raise Exception(f"Could not find '{path}'")
 
         return curr
 
@@ -163,7 +171,13 @@ cdef class TreeNode:
         end = "╰─"
         dash = "─"
 
-        fn_name = fn_name or (lambda x: x.name)
+        def format_name(t: TreeNode) -> str:
+            if t.edge_info is None:
+                return t.name
+            else:
+                return f"{t.name} ({t.edge_info})"
+
+        fn_name = fn_name or format_name
 
         if show_max_children is not None:
             show_max_children = int(show_max_children)

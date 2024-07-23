@@ -29,6 +29,7 @@ also be accessed using the python ``help`` method
 
     from finesse import Model
     from finesse.components import Laser, Mirror, Space, Beamsplitter
+    from finesse.detectors import PowerDetector
 
     help(Laser)
 
@@ -191,13 +192,29 @@ create a simple interferometer.
     ETMy = Mirror("ETMy", R=1, T=0)
     m.link(bs.p2, ETMy)
 
+    signal = PowerDetector("signal", m.bs.p4.o)
+    m.add(signal)
+
 We can use :func:`.finesse.model.Model.component_tree` to draw a tree of the model using
-ASCI characters. This is a compact way to see the connections between components, but
-does not show which ports are used in the connections.
+ASCI characters.
 
 .. jupyter-execute::
 
     print(m.component_tree())
+
+We can exchange some clarity with verbosity by showing the ports components are connected
+to by using the ``show_ports`` argument.
+
+.. jupyter-execute::
+
+    print(m.component_tree(show_ports=True))
+
+We can also include the detectors in the component tree, although they are strictly speaking not
+components since they are not part of the optical network.
+
+.. jupyter-execute::
+
+    print(m.component_tree(show_detectors=True))
 
 You can also directly visualize the :ref:`key_concepts` by using :mod:`.networkx` via
 :func:`.finesse.model.Model.plot_graph`.

@@ -627,7 +627,7 @@ class Model(Freezable):
 
         return nx.subgraph_view(self.network, filter_node=filter_node)
 
-    def to_component_network(self):
+    def to_component_network(self, add_edge_info: bool = False):
         """Generate an undirected graph containing components as the nodes of the graph
         and connections (spaces, wires) between component nodes as the edges of the
         graph.
@@ -638,11 +638,11 @@ class Model(Freezable):
             The component network.
         """
 
-        cnetwork = nx.Graph()
+        c_net = nx.Graph()
 
         # Add components as nodes.
         for component in self.components:
-            cnetwork.add_node(component.name)
+            c_net.add_node(component.name)
 
         # Add spaces, wires as edges.
         for u, v, data in self.network.edges(data=True):
@@ -659,16 +659,23 @@ class Model(Freezable):
             u = in_ref.component.name
             v = out_ref.component.name
 
-            if u not in cnetwork.nodes or v not in cnetwork.nodes:
+            if u not in c_net.nodes or v not in c_net.nodes:
                 # Only add edges between components (not e.g. connections between components and
                 # spaces, like phase couplings).
                 continue
 
-            # Since the network is a graph, not a digraph, we only need to add one direction.
-            if (u, v) not in cnetwork.edges:
-                cnetwork.add_edge(u, v, connection=data["owner"])
+            if add_edge_info:
+                # add info on connections between nodes for verbose component tree
+                out_name = f"{out_ref.component.name}.{out_ref.port.name}"
+                in_name = f"{in_ref.component.name}.{in_ref.port.name}"
+                c_net.nodes[u][v] = f"{out_name} ↔ {in_name}"
+                c_net.nodes[v][u] = f"{in_name} ↔ {out_name}"
 
-        return cnetwork
+            # Since the network is a graph, not a digraph, we only need to add one direction.
+            if (u, v) not in c_net.edges:
+                c_net.add_edge(u, v, connection=data["owner"])
+
+        return c_net
 
     def __nodes_of(self, *node_types):
         return [
@@ -3578,7 +3585,7 @@ class Model(Freezable):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def component_tree(self, root=None):
+    def component_tree(self, root=None, show_detectors=False, show_ports=False):
         """Retrieves a tree containing the network representing the components connected
         to the specified root.
 
@@ -3586,6 +3593,11 @@ class Model(Freezable):
         ----------
         root : :class:`.ModelElement`
             The component to use as the root of the tree.
+        show_detectors : bool, optional
+            Whether to show detectors in the tree. Defaults to False
+        show_ports : bool, optional
+            Whether to show the ports that components and detectors are connected to.
+            Defaults to False.
 
         Returns
         -------
@@ -3606,7 +3618,19 @@ class Model(Freezable):
         else:
             if root not in self.components:
                 raise ValueError("Specified root is not a component.")
-        return TreeNode.from_network(self.to_component_network(), root.name)
+        network = self.to_component_network(add_edge_info=show_ports)
+        if show_detectors:
+            for node in self.optical_nodes + self.signal_nodes:
+                for detector in node.used_in_detector_output:
+                    if detector.name in network.nodes:
+                        continue
+                    comp_name = node.component.name
+                    edge_info = {}
+                    if show_ports:
+                        edge_info = {comp_name: f"{comp_name}.{node.port_name}"}
+                    network.add_node(detector.name, **edge_info)
+                    network.add_edge(comp_name, detector.name)
+        return TreeNode.from_network(network, root.name)
 
     # Method name is a little mis-leading here but anyway...
     def _update_symbolic_abcds(self):
