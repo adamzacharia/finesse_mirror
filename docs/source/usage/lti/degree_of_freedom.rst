@@ -17,14 +17,13 @@ The typical degrees of freedom in an interferometer are :cite:`PhDMaggiore`:
     - DARM: Differential ARM length. The output channel of the detector. Generally
       operated with a small DC offset relative to the dark fringe
       conditions. :math:`L_N - L_W`
-    - CARM: Common ARM length. Used to keep the arms on resonance. :math:`\frac{L_N +
-      L_W}{2}`
+    - CARM: Common ARM length. Used to keep the arms on resonance. :math:`\frac{L_N + L_W}{2}`
     - MICH: Controls the short arms of the Michelson and determines the fringe at the
       dark port. :math:`l_N - l_W`
 
-.. figure:: /images/dof_maggiore.png
+.. figure:: /images/dof_maggiore.*
 
-    Simplified layout of AdV+ :cite:`PhDMaggiore`
+    Simplified layout of AdV+
 
 Creating a basic version of this interferometer.
 
