@@ -48,9 +48,10 @@ LOGGER = logging.getLogger(__name__)
 class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
-    This class stores the shortest path between the start node and end node of the cavity and
-    holds symbolic expressions for each physical attribute of the cavity. Numeric values
-    corresponding to these attributes are obtained through the relevant properties.
+    This class stores the shortest round-trip path from the start node of cavity 
+    (via a given node) back to the same node, and holds symbolic expressions for 
+    each physical attribute of the cavity. Numeric values corresponding to these 
+    attributes are obtained through the relevant properties.
 
     Adding a Cavity to a :class:`.Model` results in the beam parameters of all nodes in the cavity
     path being set according to the cavity eigenmode (:attr:`Cavity.q`) when a beam trace is
@@ -155,8 +156,9 @@ class Cavity(TraceDependency):
     def path(self):
         """The :class:`.OpticalPath` instance of the cavity.
 
-        :getter: Returns the path of the cavity (read-only).
-
+        :getter: Returns the path of the cavity (read-only), i.e. the shortest round trip 
+        path from the start node of cavity (via a given node) back to the same node.
+        
         See Also
         --------
         finesse.model.Model.path : Retrieves an ordered container of the path trace between two
