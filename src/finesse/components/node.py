@@ -29,16 +29,16 @@ class NodeType(enum.Enum):
 class NodeDirection(enum.Enum):
     """Enum describing the direction that information at a :class:`.Node` flows.
 
-    This is largely a description to help understand how external information
-    flows in and out of a component. Inside a component all nodes will
-    couple to one another in more complex ways.
+    This is largely a description to help understand how external information flows in
+    and out of a component. Inside a component all nodes will couple to one another in
+    more complex ways.
 
-    Input nodes are those going into a component, whereas output
-    describe those leaving. For example incident and reflected light fields.
+    Input nodes are those going into a component, whereas output describe those leaving.
+    For example incident and reflected light fields.
 
-    Bidrectional takes information either direction. For example a mechanical
-    degree of freedom, external forces can be applied to it, or
-    its motion can be coupled to some external system.
+    Bidrectional takes information either direction. For example a mechanical degree of
+    freedom, external forces can be applied to it, or its motion can be coupled to some
+    external system.
     """
 
     INPUT = 0
@@ -160,9 +160,7 @@ class Port(Freezable):
 
     @property
     def full_name(self):
-        """
-        :getter: Returns a full name of the port: {component name}.{port name}
-        """
+        """:`getter`: Returns a full name of the port: {component name}.{port name}"""
         return self.__full_name
 
     @property
@@ -173,7 +171,7 @@ class Port(Freezable):
     def type(self):
         """:class:`.NodeType` of the port object.
 
-        :getter: Returns the node-type of the port (read-only).
+        :`getter`: Returns the node-type of the port (read-only).
         """
         return self.__type
 
@@ -181,7 +179,7 @@ class Port(Freezable):
     def name(self):
         """Name of the port object.
 
-        :getter: Returns the name of the port (read-only).
+        :`getter`: Returns the name of the port (read-only).
         """
         return self.__name
 
@@ -193,7 +191,7 @@ class Port(Freezable):
     def component(self):
         """The component which has ownership of this port.
 
-        :getter: Returns the component that this port belongs to (read-only).
+        :`getter`: Returns the component that this port belongs to (read-only).
         """
         return self.__component()
 
@@ -201,7 +199,7 @@ class Port(Freezable):
     def is_connected(self):
         """Flag indicating whether the port is attached to another component.
 
-        :getter: Returns true if this port is attached to another component (read-only).
+        :`getter`: Returns true if this port is attached to another component (read-only).
         """
         return any(len(n.connections) > 0 for n in self.nodes)
 
@@ -211,9 +209,9 @@ class Port(Freezable):
         connected to :class:`Space` elements. Ports containing signal nodes can have
         multiple connections and returns a Set.
 
-        :getter: Returns the component this port is attached to, or returns None
-                 if no such connected component exists. Signal ports return a Set
-                 of components attached (read-only).
+        :`getter`: Returns the component this port is attached to, or returns None
+                   if no such connected component exists. Signal ports return a Set
+                   of components attached (read-only).
         """
         if self.type == NodeType.OPTICAL:
             spaces = [_.space for _ in self.nodes]
@@ -253,7 +251,7 @@ class Port(Freezable):
     def space(self):
         """Space that the port is attached to. Equivalent to :attr:`Port.attached_to`.
 
-        :getter: Returns the space that this port is attached to (read-only).
+        :`getter`: Returns the space that this port is attached to (read-only).
         """
         if self.type != NodeType.OPTICAL:
             raise Exception("Port type is not optical, cannot retrieve attached space.")
@@ -263,7 +261,7 @@ class Port(Freezable):
     def nodes(self):
         """Nodes associated with the port.
 
-        :getter: Returns a tuple of the associated nodes at this port (read-only).
+        :`getter`: Returns a tuple of the associated nodes at this port (read-only).
         """
         return tuple(self.__nodes.values())
 
@@ -361,7 +359,7 @@ class Node:
     def is_input(self):
         """Flag indicating whether this node is an input to the associated component.
 
-        :getter: Returns `True` if the field at this node
+        :`getter`: Returns `True` if the field at this node
                  goes into `self.component` (read-only).
         """
         return self.direction == NodeDirection.INPUT
@@ -370,7 +368,7 @@ class Node:
     def full_name(self):
         """Full name.
 
-        :getter: Returns a full name of the node: {component name}.{port name}.{node name}
+        :`getter`: Returns a full name of the node: {component name}.{port name}.{node name}
         """
         return self.__full_name
 
@@ -378,7 +376,7 @@ class Node:
     def port_name(self):
         """Port name.
 
-        :getter: Returns a shortened name of the node: {port name}.{node name}
+        :`getter`: Returns a shortened name of the node: {port name}.{node name}
         """
         return self.__port_name
 
@@ -386,17 +384,17 @@ class Node:
     def type(self):
         """:class:`.NodeType` of the node object.
 
-        :getter: Returns the node-type of the node (read-only).
+        :`getter`: Returns the node-type of the node (read-only).
         """
         return self.__type
 
     @property
     def direction(self):
-        """
-        :class:`.NodeDirection` of this node. This is largely a
-        description to help understand how external information flow
-        in and out of a component. Inside a component all nodes will
-        couple to one another in more complex ways.
+        """:class:`.NodeDirection` of this node.
+
+        This is largely a description to help understand how external
+        information flow in and out of a component. Inside a component all nodes
+        will couple to one another in more complex ways.
 
         Input nodes are those going into a component, whereas output
         describe those leaving. For example incident and reflected light fields.
@@ -405,7 +403,7 @@ class Node:
         degree of freedom, external forces can be applied to it, or
         its motion can be coupled to some external system.
 
-        :getter: Returns the directionality of the node (read-only).
+        :`getter`: Returns the directionality of the node (read-only).
         """
         return self.__direction
 
@@ -413,7 +411,7 @@ class Node:
     def port(self):
         """:class:`.Port` this node is attached to.
 
-        :getter: Returns the port of this node (read-only).
+        :`getter`: Returns the port of this node (read-only).
         """
         return self.__port()
 
@@ -421,7 +419,7 @@ class Node:
     def name(self):
         """Name of the node object.
 
-        :getter: Returns the name of the node (read-only).
+        :`getter`: Returns the name of the node (read-only).
         """
         return self.__name
 
@@ -429,7 +427,7 @@ class Node:
     def tag(self):
         """Tagged name of the node object.
 
-        :getter: Returns the tagged (user-defined) name of the node (read-only).
+        :`getter`: Returns the tagged (user-defined) name of the node (read-only).
         """
         return self.__tag_name
 
@@ -444,7 +442,7 @@ class Node:
     def component(self):
         """The component which has ownership of this node.
 
-        :getter: Returns the component that this node belongs to (read-only).
+        :`getter`: Returns the component that this node belongs to (read-only).
         """
         return self.port.component
 
@@ -479,8 +477,9 @@ class Node:
 
     @property
     def connections(self):
-        """:getter: Returns a collection of :class:`.Space`, :class:`.Wire`,
-        or :class:`DegreeOfFreedom` objects attached to this node (read-only).
+        """Connections of this node.
+
+        :`getter`: Returns a collection of :class:`.Space`, :class:`.Wire`, or :class:`DegreeOfFreedom` objects attached to this node (read-only).
         """
 
         try:
@@ -622,7 +621,7 @@ class OpticalNode(Node):
     def opposite(self):
         """The opposite direction node.
 
-        :getter: Returns the opposite direction node to this one.
+        :`getter`: Returns the opposite direction node to this one.
         """
         return getattr(self.port, "o" if self.is_input else "i")
 
@@ -630,7 +629,7 @@ class OpticalNode(Node):
     def q(self):
         """Beam parameter value at this node.
 
-        :getter: Returns the beam parameter at this node. If the beam
+        :`getter`: Returns the beam parameter at this node. If the beam
                  parameters in the tangential and sagittal planes are
                  different then it returns a tuple of the two parameters.
         :setter: Sets the beam parameter at this node. If the argument
@@ -660,7 +659,7 @@ class OpticalNode(Node):
     def qx(self):
         """Beam parameter value in the tangential plane.
 
-        :getter: Returns the beam parameter at the node in the
+        :`getter`: Returns the beam parameter at the node in the
                  tangential plane.
         :setter: Sets the beam parameter at the node in the
                  tangential plane.
@@ -708,7 +707,7 @@ class OpticalNode(Node):
     def qy(self):
         """Beam parameter value in the sagittal plane.
 
-        :getter: Returns the beam parameter at the node in the
+        :`getter`: Returns the beam parameter at the node in the
                  sagittal plane.
         :setter: Sets the beam parameter at the node in the
                  sagittal plane.
@@ -756,8 +755,8 @@ class OpticalNode(Node):
     def space(self):
         """A reference to the :class:`.Space` object attached to this node.
 
-        :getter: Returns a reference to the :class:`.Space`
-                 object attached to the node (read-only).
+        :`getter`: Returns a reference to the :class:`.Space`
+                   object attached to the node (read-only).
         """
         if self.__space is not None:
             return self.__space()

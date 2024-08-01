@@ -59,7 +59,7 @@ class ABCDSolution(BaseSolution):
         """The plane in which this ABCD matrix was computed - 'x'
         for tangential, 'y' for sagittal.
 
-        :getter: Returns the ABCD matrix plane.
+        :`getter`: Returns the ABCD matrix plane.
         """
         return self.__direction
 
@@ -67,7 +67,7 @@ class ABCDSolution(BaseSolution):
     def symbolic(self):
         """Indicates whether this ABCD solution is symbolic.
 
-        :getter: Returns `True` if this stores symbolic expressions, `False` otherwise.
+        :`getter`: Returns `True` if this stores symbolic expressions, `False` otherwise.
         """
         return self.__symbolic
 
@@ -75,7 +75,7 @@ class ABCDSolution(BaseSolution):
     def M(self):
         """A copy of the underlying ABCD matrix as a :class:`numpy.ndarray`.
 
-        :getter: Returns a copy of underlying ABCD matrix.
+        :`getter`: Returns a copy of underlying ABCD matrix.
         """
         return self._M.copy()
 
@@ -2222,7 +2222,7 @@ class BeamTraceSolution(BaseSolution):
     def data(self):
         """A copy of the underlying dictionary of beam trace solution data.
 
-        :getter: Returns the beam trace solution data. Read-only.
+        :`getter`: Returns the beam trace solution data. Read-only.
         """
         return self._data.copy()
 
@@ -2231,8 +2231,8 @@ class BeamTraceSolution(BaseSolution):
         """A copy of the underlying `data` dictionary but with only the tangential plane
         beam parameters selected.
 
-        :getter: Returns a dictionary of traced nodes with corresponding tangential
-        plane beam parameters (read-only).
+        :`getter`: Returns a dictionary of traced nodes with corresponding tangential
+                   plane beam parameters (read-only).
         """
         return {node: qx for node, (qx, _) in self._data.items()}
 
@@ -2241,8 +2241,8 @@ class BeamTraceSolution(BaseSolution):
         """A copy of the underlying `data` dictionary but with only the sagittal plane
         beam parameters selected.
 
-        :getter: Returns a dictionary of traced nodes with corresponding sagittal plane
-        beam parameters (read-only).
+        :`getter`: Returns a dictionary of traced nodes with corresponding sagittal plane
+                   beam parameters (read-only).
         """
         return {node: qy for node, (_, qy) in self._data.items()}
 

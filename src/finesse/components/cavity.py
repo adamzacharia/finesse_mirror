@@ -48,9 +48,9 @@ LOGGER = logging.getLogger(__name__)
 class Cavity(TraceDependency):
     """Represents a cavity in an interferometer configuration.
 
-    This class stores the shortest round-trip path from the start node of cavity 
-    (via a given node) back to the same node, and holds symbolic expressions for 
-    each physical attribute of the cavity. Numeric values corresponding to these 
+    This class stores the shortest round-trip path from the start node of the cavity
+    (via a given node) back to the same node, and holds symbolic expressions for
+    each physical attribute of the cavity. Numeric values corresponding to these
     attributes are obtained through the relevant properties.
 
     Adding a Cavity to a :class:`.Model` results in the beam parameters of all nodes in the cavity
@@ -156,9 +156,9 @@ class Cavity(TraceDependency):
     def path(self):
         """The :class:`.OpticalPath` instance of the cavity.
 
-        :getter: Returns the path of the cavity (read-only), i.e. the shortest round trip 
-        path from the start node of cavity (via a given node) back to the same node.
-        
+        :`getter`: Returns the path of the cavity (read-only), i.e. the shortest round trip
+                   path from the start node of cavity (via a given node) back to the same node.
+
         See Also
         --------
         finesse.model.Model.path : Retrieves an ordered container of the path trace between two
@@ -170,7 +170,7 @@ class Cavity(TraceDependency):
     def source(self):
         """Starting node of the cavity.
 
-        :getter: Returns the cavity starting node (read-only).
+        :`getter`: Returns the cavity starting node (read-only).
         """
         return self.__source
 
@@ -178,7 +178,7 @@ class Cavity(TraceDependency):
     def via(self):
         """Via node of the cavity.
 
-        :getter: Returns the cavity via node (read-only).
+        :`getter`: Returns the cavity via node (read-only).
         """
         return self.__via
 
@@ -186,7 +186,7 @@ class Cavity(TraceDependency):
     def is_fabry_perot(self):
         """Flag indicating whether the cavity is a Fabry-Perot cavity.
 
-        :getter: Returns true if the cavity is a Fabry-Perot, false otherwise (read-only).
+        :`getter`: Returns true if the cavity is a Fabry-Perot, false otherwise (read-only).
         """
         if self.path is None:
             return False
@@ -209,7 +209,7 @@ class Cavity(TraceDependency):
         where :math:`c` is the speed of light and :math:`L` is the
         length of the cavity.
 
-        :getter: Returns the cavity free-spectral-range (read-only).
+        :`getter`: Returns the cavity free-spectral-range (read-only).
         """
         return self._FSR.eval()
 
@@ -226,7 +226,7 @@ class Cavity(TraceDependency):
         i.e. one minus the product of all reflections multiplied with the product of all
         transmissions for a round-trip of the cavity.
 
-        :getter: Returns the fractional round-trip cavity loss (read-only).
+        :`getter`: Returns the fractional round-trip cavity loss (read-only).
         """
         return self._loss.eval()
 
@@ -242,7 +242,7 @@ class Cavity(TraceDependency):
         where :math:`\widetilde{l} = \sqrt{1 - L}` and :math:`L`
         is the cavity loss.
 
-        :getter: Returns the cavity finesse (read-only).
+        :`getter`: Returns the cavity finesse (read-only).
         """
 
         return self._finesse.eval()
@@ -258,7 +258,7 @@ class Cavity(TraceDependency):
 
         where :math:`\mathcal{F}` is the cavity finesse.
 
-        :getter: Returns the FWHM of the cavity (read-only).
+        :`getter`: Returns the FWHM of the cavity (read-only).
 
         See Also
         --------
@@ -279,7 +279,7 @@ class Cavity(TraceDependency):
         where :math:`\mathrm{FWHM}` is the full-width at half-maximum
         of the cavity resonance.
 
-        :getter: Returns the storage time of the cavity (read-only).
+        :`getter`: Returns the storage time of the cavity (read-only).
 
         See Also
         --------
@@ -299,7 +299,7 @@ class Cavity(TraceDependency):
         where :math:`\mathrm{FWHM}` is the full-width at half-maximum
         of the cavity resonance.
 
-        :getter: Returns the cavity pole-frequency (read-only).
+        :`getter`: Returns the cavity pole-frequency (read-only).
 
         See Also
         --------
@@ -313,16 +313,16 @@ class Cavity(TraceDependency):
     def round_trip_optical_length(self):
         """The round-trip optical path length of the cavity (in metres).
 
-        :getter: Returns the length of a single round-trip of the cavity (read-only).
+        :`getter`: Returns the length of a single round-trip of the cavity (read-only).
         """
         return self._optical_length.eval()
 
     @property
     def ABCD(self):
-        """The round-trip ABCD matrix of the cavity in both plannes.
+        """The round-trip ABCD matrix of the cavity in both planes.
 
-        :getter: Returns a :class:`numpy.ndarray` with shape ``(2, 2, 2)`` of the cavity
-                 round-trip matrices in the tangential and sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` with shape ``(2, 2, 2)`` of the cavity
+                   round-trip matrices in the tangential and sagittal planes, respectively (read-only).
         """
         self.__tree.compute_rt_abcd(self._ABCDx, self._ABCDy)
         Ms = np.zeros((2, 2, 2))
@@ -337,8 +337,8 @@ class Cavity(TraceDependency):
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
 
-        :getter: Returns the cavity round-trip matrix in the
-                 tangential plane (read-only).
+        :`getter`: Returns the cavity round-trip matrix in the tangential plane
+                   (read-only).
         """
         self.__tree.compute_rt_abcd(abcdx=self._ABCDx)
         return self._ABCDx
@@ -347,8 +347,7 @@ class Cavity(TraceDependency):
     def ABCDy(self):
         """The sagittal round-trip ABCD matrix of the cavity.
 
-        :getter: Returns the cavity round-trip matrix in the
-                 sagittal plane (read-only).
+        :`getter`: Returns the cavity round-trip matrix in the sagittal plane (read-only).
         """
         self.__tree.compute_rt_abcd(abcdy=self._ABCDy)
         return self._ABCDy
@@ -365,9 +364,9 @@ class Cavity(TraceDependency):
         where :math:`A`, :math:`B`, :math:`C` and :math:`D` are the elements of the
         round-trip ABCD matrix of the cavity for this plane.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity eigenmodes in the tangential and
-                 sagittal planes, respectively, where both values are :class:`.BeamParam`
-                 instances. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity eigenmodes in the tangential and
+                   sagittal planes, respectively, where both values are :class:`.BeamParam`
+                   instances (read-only).
         """
         return np.array([self.qx, self.qy])
 
@@ -407,7 +406,7 @@ class Cavity(TraceDependency):
     def qx(self):
         """The eigenmode of the cavity in the tangential plane.
 
-        :getter: Returns the cavity's tangential plane eigenmode (read-only).
+        :`getter`: Returns the cavity's tangential plane eigenmode (read-only).
 
         See Also
         --------
@@ -424,7 +423,7 @@ class Cavity(TraceDependency):
     def qy(self):
         """The eigenmode of the cavity in the sagittal plane.
 
-        :getter: Returns the cavity's sagittal plane eigenmode (read-only).
+        :`getter`: Returns the cavity's sagittal plane eigenmode (read-only).
 
         See Also
         --------
@@ -441,8 +440,8 @@ class Cavity(TraceDependency):
     def w0(self):
         """The waist size of the cavity in both planes.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity waist size in the tangential
-                 and sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity waist size in the tangential
+                   and sagittal planes, respectively (read-only).
         """
         return np.array([self.w0x, self.w0y])
 
@@ -452,7 +451,7 @@ class Cavity(TraceDependency):
 
         Equivalent to ``cavity.qx.w0``.
 
-        :getter: Returns the cavity waist size in the tangential plane (read-only).
+        :`getter`: Returns the cavity waist size in the tangential plane (read-only).
         """
         if not self.is_stable_x:
             return np.nan
@@ -465,7 +464,7 @@ class Cavity(TraceDependency):
 
         Equivalent to ``cavity.qy.w0``.
 
-        :getter: Returns the cavity waist size in the sagittal plane (read-only).
+        :`getter`: Returns the cavity waist size in the sagittal plane (read-only).
         """
         if not self.is_stable_y:
             return np.nan
@@ -479,8 +478,8 @@ class Cavity(TraceDependency):
         This distance to the waist is measured using the position of :attr:`Cavity.source`
         node as the origin.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity waist position in the tangential
-                 and sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity waist position in the tangential
+                   and sagittal planes, respectively (read-only).
         """
         return np.array([self.waistpos_x, self.waistpos_y])
 
@@ -490,7 +489,7 @@ class Cavity(TraceDependency):
 
         Equivalent to ``cavity.qx.z``.
 
-        :getter: Returns the cavity waist position in the tangential plane (read-only).
+        :`getter`: Returns the cavity waist position in the tangential plane (read-only).
         """
         if not self.is_stable_x:
             return np.nan
@@ -503,7 +502,7 @@ class Cavity(TraceDependency):
 
         Equivalent to ``cavity.qy.z``.
 
-        :getter: Returns the cavity waist position in the sagittal plane (read-only).
+        :`getter`: Returns the cavity waist position in the sagittal plane (read-only).
         """
         if not self.is_stable_y:
             return np.nan
@@ -524,8 +523,8 @@ class Cavity(TraceDependency):
         .. math::
             -1 \leq m \leq 1.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity stability in the tangential and
-                 sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity stability in the tangential and
+                   sagittal planes, respectively (read-only).
         """
         return np.array([self.mx, self.my])
 
@@ -540,7 +539,7 @@ class Cavity(TraceDependency):
     def mx(self):
         """The stability, m, of the cavity in the tangential plane.
 
-        :getter: Returns the tangential plane m-factor (read-only).
+        :`getter`: Returns the tangential plane m-factor (read-only).
 
         See Also
         --------
@@ -553,7 +552,7 @@ class Cavity(TraceDependency):
     def my(self):
         """The stability, m, of the cavity in the sagittal plane.
 
-        :getter: Returns the sagittal plane m-factor (read-only).
+        :`getter`: Returns the sagittal plane m-factor (read-only).
 
         See Also
         --------
@@ -576,8 +575,8 @@ class Cavity(TraceDependency):
         .. math::
             0 \leq g \leq 1.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity stability in the tangential and
-                 sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity stability in the tangential and
+                   sagittal planes, respectively (read-only).
         """
         return np.array([self.gx, self.gy])
 
@@ -589,7 +588,7 @@ class Cavity(TraceDependency):
     def gx(self):
         """The stability, g, of the cavity in the tangential plane.
 
-        :getter: Returns the tangential plane g-factor (read-only).
+        :`getter`: Returns the tangential plane g-factor (read-only).
 
         See Also
         --------
@@ -602,7 +601,7 @@ class Cavity(TraceDependency):
     def gy(self):
         """The stability, g, of the cavity in the sagittal plane.
 
-        :getter: Returns the sagittal plane g-factor (read-only).
+        :`getter`: Returns the sagittal plane g-factor (read-only).
 
         See Also
         --------
@@ -625,8 +624,8 @@ class Cavity(TraceDependency):
         ABCD matrix and :math:`g` is the cavity stability parameter
         returned by :attr:`Cavity.g`.
 
-        :getter: Returns a :class:`numpy.ndarray` of the accumulated round-trip Gouy phase in the
-                 tangential and sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the accumulated round-trip Gouy phase in the
+                   tangential and sagittal planes, respectively (read-only).
         """
         return np.array([self.gouy_x, self.gouy_y])
 
@@ -648,7 +647,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the tangential plane round-trip Gouy phase (read-only).
+        :`getter`: Returns the tangential plane round-trip Gouy phase (read-only).
 
         See Also
         --------
@@ -665,7 +664,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the sagittal plane round-trip Gouy phase (read-only).
+        :`getter`: Returns the sagittal plane round-trip Gouy phase (read-only).
 
         See Also
         --------
@@ -694,8 +693,8 @@ class Cavity(TraceDependency):
         where :math:`\psi_{\mathrm{rt}}` is the accumulated round-trip Gouy phase
         and :math:`\Delta f` is the FSR of the cavity.
 
-        :getter: Returns a :class:`numpy.ndarray` of the mode separation frequency in the tangential
-                 and sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the mode separation frequency in the tangential
+                   and sagittal planes, respectively (read-only).
         """
         return np.array([self.mode_separation_x, self.mode_separation_y])
 
@@ -715,7 +714,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the tangential plane mode separation frequency (read-only).
+        :`getter`: Returns the tangential plane mode separation frequency (read-only).
 
         See Also
         --------
@@ -732,7 +731,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the sagittal plane mode separation frequency (read-only).
+        :`getter`: Returns the sagittal plane mode separation frequency (read-only).
 
         See Also
         --------
@@ -761,8 +760,8 @@ class Cavity(TraceDependency):
         where :math:`\psi_{\mathrm{rt}}` is the round-trip Gouy phase and :math:`\mathcal{F}` is the
         cavity finesse.
 
-        :getter: Returns a :class:`numpy.ndarray` of the cavity resolution in the tangential and
-                 sagittal planes, respectively. (read-only).
+        :`getter`: Returns a :class:`numpy.ndarray` of the cavity resolution in the tangential and
+                   sagittal planes, respectively (read-only).
         """
         return np.array([self.Sx, self.Sy])
 
@@ -782,7 +781,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the tangential plane resolution (read-only).
+        :`getter`: Returns the tangential plane resolution (read-only).
 
         See Also
         --------
@@ -799,7 +798,7 @@ class Cavity(TraceDependency):
 
         If the cavity is not stable, then ``np.nan`` is returned.
 
-        :getter: Returns the sagittal plane resolution (read-only).
+        :`getter`: Returns the sagittal plane resolution (read-only).
 
         See Also
         --------
@@ -819,8 +818,8 @@ class Cavity(TraceDependency):
         This only returns `True` if *both* planes of the cavity eigenmode
         are stable.
 
-        :getter: Returns `True` if :math:`0 \leq g \leq 1`,
-                 `False` otherwise (for both tangential, sagittal planes).
+        :`getter`: Returns `True` if :math:`0 \leq g \leq 1`,
+                   `False` otherwise (for both tangential, sagittal planes).
 
         See Also
         --------
@@ -832,7 +831,7 @@ class Cavity(TraceDependency):
     def is_stable_x(self):
         r"""Flag indicating whether cavity is stable in the tangential plane.
 
-        :getter: Returns `True` if :math:`0 \leq g_x \leq 1`, `False` otherwise.
+        :`getter`: Returns `True` if :math:`0 \leq g_x \leq 1`, `False` otherwise.
 
         See Also
         --------
@@ -845,7 +844,7 @@ class Cavity(TraceDependency):
     def is_stable_y(self):
         r"""Flag indicating whether cavity is stable in the sagittal plane.
 
-        :getter: Returns `True` if :math:`0 \leq g_y \leq 1`, `False` otherwise.
+        :`getter`: Returns `True` if :math:`0 \leq g_y \leq 1`, `False` otherwise.
 
         See Also
         --------
@@ -861,8 +860,8 @@ class Cavity(TraceDependency):
         This only returns `True` if *both* planes of the cavity eigenmode
         are critically stable.
 
-        :getter: Returns `True` if :math:`g = 0` or :math:`g = 1`,
-                 `False` otherwise (for both tangential, sagittal planes).
+        :`getter`: Returns `True` if :math:`g = 0` or :math:`g = 1`,
+                   `False` otherwise (for both tangential, sagittal planes).
 
         See Also
         --------
@@ -875,8 +874,8 @@ class Cavity(TraceDependency):
         r"""Flag indicating whether the cavity is critically stable in the tangential
         plane.
 
-        :getter: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
-                 `False` otherwise.
+        :`getter`: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
+                   `False` otherwise.
 
         See Also
         --------
@@ -891,8 +890,8 @@ class Cavity(TraceDependency):
         r"""Flag indicating whether the cavity is critically stable in the sagittal
         plane.
 
-        :getter: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
-                 `False` otherwise.
+        :`getter`: Returns `True` if :math:`g_x = 0` or :math:`g_x = 1`,
+                   `False` otherwise.
 
         See Also
         --------
