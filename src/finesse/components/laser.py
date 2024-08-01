@@ -155,8 +155,8 @@ class Laser(Connector, FrequencyGenerator):
     def power_coeffs(self):
         """The relative power factors and phase offsets for each HGnm mode.
 
-        :getter: Returns the mode factors and phase offsets as a dict with the mode
-        indices as keys. Read-only.
+        :`getter`: Returns the mode factors and phase offsets as a dict with the mode
+                   indices as keys. Read-only.
         """
         return self.__power_coeffs.copy()
 

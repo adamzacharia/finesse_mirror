@@ -133,8 +133,8 @@ class Gauss(TraceDependency):
     def qx(self):
         """Tangential plane beam parameter.
 
-        :getter: Returns the beam parameter in the tangential plane.
-        :setter: Sets the beam parameter for the tangential plane.
+        :`getter`: Returns the beam parameter in the tangential plane.
+        :`setter`: Sets the beam parameter for the tangential plane.
         """
         return self.__qx
 
@@ -153,8 +153,8 @@ class Gauss(TraceDependency):
     def qy(self):
         """Sagittal plane beam parameter.
 
-        :getter: Returns the beam parameter in the sagittal plane.
-        :setter: Sets the beam parameter for the sagittal plane.
+        :`getter`: Returns the beam parameter in the sagittal plane.
+        :`setter`: Sets the beam parameter for the sagittal plane.
         """
         return self.__qy
 
@@ -173,7 +173,7 @@ class Gauss(TraceDependency):
     def node(self):
         """The optical node associated with the `Gauss` object.
 
-        :getter: Returns the associated :class:`.OpticalNode` instance (read-only).
+        :`getter`: Returns the associated :class:`.OpticalNode` instance (read-only).
         """
         return self.__node
 

@@ -669,7 +669,7 @@ class BeamParam:
     def symbolic(self):
         """Flag indicating whether the beam parameter is a symbolic object.
 
-        :getter: True if symbolic, false otherwise (read-only).
+        :`getter`: True if symbolic, false otherwise (read-only).
         """
         return self.__symbolic
 
@@ -716,8 +716,8 @@ class BeamParam:
     def wavelength(self):
         """The wavelength of the beam (in metres).
 
-        :getter: Returns the wavelength of the beam. :setter: Sets the wavelength of the
-        beam.
+        :`getter`: Returns the wavelength of the beam.
+        :`setter`: Sets the wavelength of the beam.
         """
         return self.__lambda
 
@@ -729,7 +729,8 @@ class BeamParam:
     def nr(self):
         """The refractive index associated with the `BeamParam`.
 
-        :getter: Returns the index of refraction. :setter: Sets the index of refraction.
+        :`getter`: Returns the index of refraction.
+        :`setter`: Sets the index of refraction.
         """
         return self.__nr
 
@@ -741,7 +742,7 @@ class BeamParam:
     def q(self):
         """The complex beam parameter value (:math:`q`).
 
-        :getter: Returns the complex beam parameter value.
+        :`getter`: Returns the complex beam parameter value.
         """
         return self.__q
 
@@ -749,8 +750,8 @@ class BeamParam:
     def z(self):
         """The relative distance to the waist of the beam (in metres).
 
-        :getter: Returns the relative distance to the waist. :setter: Sets the relative
-        distance to the waist.
+        :`getter`: Returns the relative distance to the waist.
+        :`setter`: Sets the relative distance to the waist.
         """
         return self.__q.real
 
@@ -765,7 +766,8 @@ class BeamParam:
     def zr(self):
         """The Rayleigh range (:math:`z_R`) of the beam (in metres).
 
-        :getter: Returns the Rayleigh range. :setter: Sets the Rayleigh range.
+        :`getter`: Returns the Rayleigh range.
+        :`setter`: Sets the Rayleigh range.
         """
         return self.__q.imag
 
@@ -797,7 +799,7 @@ class BeamParam:
             Use :meth:`.BeamParam.beamsize` to compute the beam size as a function of
             any of the above dependent arguments.
 
-        :getter: Returns the radius, often denoted as "beam-size", of the beam. Read-only.
+        :`getter`: Returns the radius, often denoted as "beam-size", of the beam. Read-only.
         """
         return np.abs(self.__q) * np.sqrt(
             self.__lambda / (self.__nr * math.pi * self.zr)
@@ -816,7 +818,7 @@ class BeamParam:
         where :math:`\lambda` is the wavelength and :math:`w_0`
         is the waist size of the beam.
 
-        :getter: Returns the beam divergence. Read-only.
+        :`getter`: Returns the beam divergence. Read-only.
         """
         return self.wavelength / (self.w0 * np.pi)
 
@@ -835,8 +837,8 @@ class BeamParam:
         by :attr:`BeamParam.wavelength`) and :math:`n_r` is the refractive index of
         the associated medium (given by :attr:`BeamParam.nr`).
 
-        :getter: Returns the beam waist-size.
-        :setter: Sets the beam waist-size.
+        :`getter`: Returns the beam waist-size.
+        :`setter`: Sets the beam waist-size.
         """
         return np.sqrt(self.zr * self.__lambda / (self.__nr * math.pi))
 
@@ -870,7 +872,7 @@ class BeamParam:
             Use :meth:`.BeamParam.roc` to compute the radius of curvature as a
             function of any of the above dependent arguments.
 
-        :getter: Returns the beams' radius of curvature. Read-only.
+        :`getter`: Returns the beams' radius of curvature. Read-only.
         """
         if not self.z:
             return np.inf
@@ -897,7 +899,7 @@ class BeamParam:
             Use :meth:`.BeamParam.curvature` to compute the curvature as a function of
             any of the above dependent arguments.
 
-        :getter: Returns the defocus of the beam parameter. Read-only.
+        :`getter`: Returns the defocus of the beam parameter. Read-only.
         """
         return self.z / (self.z * self.z + self.zr * self.zr)
 
@@ -920,7 +922,7 @@ class BeamParam:
             Use :meth:`.BeamParam.gouy` to compute the Gouy phase as a function of
             any of the above dependent arguments.
 
-        :getter: Returns the Gouy phase (in radians) of the beam parameter. Read-only.
+        :`getter`: Returns the Gouy phase (in radians) of the beam parameter. Read-only.
         """
         if self.symbolic:
             atan2 = FUNCTIONS["arctan2"]
@@ -1360,8 +1362,8 @@ class BeamParam:
         """The real part of the complex beam parameter, equal to the relative distance
         to the beam waist (in metres).
 
-        :getter: Returns the real part of the beam parameter. :setter: Sets the real
-        part of the beam parameter.
+        :`getter`: Returns the real part of the beam parameter.
+        :`setter`: Sets the real part of the beam parameter.
         """
         return self.z
 
@@ -1374,8 +1376,8 @@ class BeamParam:
         """The imaginary part of the complex beam parameter, equal to the Rayleigh range
         :math:`z_R` of the beam (in metres).
 
-        :getter: Returns the imaginary part of the beam parameter. :setter: Sets the
-        imaginary part of the beam parameter.
+        :`getter`: Returns the imaginary part of the beam parameter.
+        :`setter`: Sets the imaginary part of the beam parameter.
         """
         return self.zr
 

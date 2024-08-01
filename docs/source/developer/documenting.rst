@@ -108,16 +108,16 @@ style guide).
 
     There is currently no directly supported method for documenting properties in
     numpydoc, instead you should use reST syntax in the docstrings for a class property.
-    This involves using docstrings only for the "getter" and passing the tags `:getter:`
-    and `:setter:` to document both. An example is shown below for the `nr` property of
+    This involves using docstrings only for the "getter" and passing the tags `:\`getter\`:`
+    and `:\`setter\`:` to document both. An example is shown below for the `nr` property of
     the class :class:`~finesse.gaussian.BeamParam`::
 
         @property
         def nr(self):
             """The refractive index associated with the `BeamParam`.
 
-            :getter: Returns the index of refraction.
-            :setter: Sets the index of refraction.
+            :`getter`: Returns the index of refraction.
+            :`setter`: Sets the index of refraction.
             """
             return self.__nr
 
@@ -220,8 +220,8 @@ which creates a link to the :class:`networkx.DiGraph` class::
         :class:`.Space` instances as edges, where the former has
         access to its associated component via :attr:`.Node.component`.
 
-        :getter: Returns the directed graph object containing the configuration
-                 (read-only).
+        :`getter`: Returns the directed graph object containing the configuration
+                   (read-only).
         """
         return self.__network
 

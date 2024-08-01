@@ -566,7 +566,7 @@ class Model(Freezable):
         a model. This information is used to generate DC locks to put the model at an
         operating point defined by the error signals used.
 
-        :getter: Returns an InputMatrix object.
+        :`getter`: Returns an InputMatrix object.
         """
         return self.__inmtx_dc
 
@@ -574,8 +574,8 @@ class Model(Freezable):
     def analysis(self):
         """The root action to apply to the model when :meth:`Model.run` is called.
 
-        :getter: Returns the root analysis attached to this model. :setter: Sets the
-        model's root analysis.
+        :`getter`: Returns the root analysis attached to this model.
+        :`setter`: Sets the model's root analysis.
         """
         return self.__analysis
 
@@ -606,8 +606,8 @@ class Model(Freezable):
         See the NetworkX documentation for further details and a reference to the data
         structures and algorithms within this module.
 
-        :getter: Returns the directed graph object containing the configuration
-                 (read-only).
+        :`getter`: Returns the directed graph object containing the configuration
+                   (read-only).
         """
         return self.__network
 
@@ -617,7 +617,7 @@ class Model(Freezable):
         but only containing nodes of type :class:`.OpticalNode` and only with edges that
         have couplings to optical nodes.
 
-        :getter: Returns the optical-only directed graph-view (read-only).
+        :`getter`: Returns the optical-only directed graph-view (read-only).
         """
         assert self.__opt_net_view._graph is self.network
         return self.__opt_net_view
@@ -688,7 +688,7 @@ class Model(Freezable):
     def optical_nodes(self):
         """The optical nodes stored in the model.
 
-        :getter: Returns a list of all the optical nodes in the model (read-only).
+        :`getter`: Returns a list of all the optical nodes in the model (read-only).
         """
         return self.__nodes_of(NodeType.OPTICAL)
 
@@ -696,7 +696,7 @@ class Model(Freezable):
     def signal_nodes(self):
         """The signal nodes stored in the model.
 
-        :getter: Returns a list of all the signal nodes in the model (read-only).
+        :`getter`: Returns a list of all the signal nodes in the model (read-only).
         """
         return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
@@ -704,8 +704,8 @@ class Model(Freezable):
     def gausses(self):
         """A dictionary of optical node to :class:`.Gauss` instance mappings.
 
-        :getter: Returns the dictionary of user defined beam parameter nodes (read-
-        only).
+        :`getter`: Returns the dictionary of user defined beam parameter nodes
+                   (read-only).
         """
         return self.__gausses
 
@@ -713,7 +713,8 @@ class Model(Freezable):
     def lambda0(self):
         """The default wavelength to use for the model.
 
-        :getter: Returns wavelength in meters :setter: Sets the wavelength in meters
+        :`getter`: Returns wavelength in meters
+        :`setter`: Sets the wavelength in meters
         """
         return self._settings.lambda0
 
@@ -732,7 +733,7 @@ class Model(Freezable):
         """The default frequency to use for the model. This is determinde by the value
         of `lambda0`.
 
-        :getter: Returns frequency in Hertz
+        :`getter`: Returns frequency in Hertz
         """
         return self._settings.f0
 
@@ -741,7 +742,7 @@ class Model(Freezable):
         """The default wavenumber used for the model. This is determinde by the value of
         `lambda0`.
 
-        :getter: Returns frequency in Hertz
+        :`getter`: Returns frequency in Hertz
         """
         return self._settings.k0
 
@@ -749,7 +750,7 @@ class Model(Freezable):
     def is_modal(self):
         """Flag indicating whether the model is modal or plane-wave.
 
-        :getter: `True` if the modal is modal, `False` if it is plane-wave.
+        :`getter`: `True` if the modal is modal, `False` if it is plane-wave.
         """
         return self._settings.is_modal
 
@@ -762,9 +763,9 @@ class Model(Freezable):
     def homs(self):
         """An array of higher-order modes (HOMs) included in the model.
 
-        :getter: Returns a copy of the array of the HOMs in the model.
-        :setter: Sets the HOMs to be included in the model. See :meth:`Model.modes`
-                 for the options available.
+        :`getter`: Returns a copy of the array of the HOMs in the model.
+        :`setter`: Sets the HOMs to be included in the model. See :meth:`Model.modes`
+                   for the options available.
         """
         return self._settings.homs
 
@@ -783,7 +784,7 @@ class Model(Freezable):
         """An ordered dictionary where the key type is the modes in the model and the
         mapped type is the index of the mode.
 
-        :getter: Returns the map of modes to indices (read-only).
+        :`getter`: Returns the map of modes to indices (read-only).
         """
         return {(n, m): i for i, (n, m) in enumerate(self._settings.homs)}
 
@@ -997,9 +998,9 @@ class Model(Freezable):
         """An integer corresponding to the phase level given to the phase command of a
         Finesse 2 kat script.
 
-        :getter: Returns the phase level.
-        :setter: Sets the phase level - turns on/off specific flags
-                 for the scaling of coupling coefficient and Gouy phases.
+        :`getter`: Returns the phase level.
+        :`setter`: Sets the phase level - turns on/off specific flags
+                   for the scaling of coupling coefficient and Gouy phases.
         """
         warn(
             "`Model.phase_level = n` deprecrated, use `Model.phase_config` instead",
@@ -1073,7 +1074,7 @@ class Model(Freezable):
     def Nhoms(self):
         """Number of higher-order modes (HOMs) included in the model.
 
-        :getter: Returns the number of HOMs in the model (read-only).
+        :`getter`: Returns the number of HOMs in the model (read-only).
         """
         return self._settings.num_HOMs
 
@@ -1081,7 +1082,7 @@ class Model(Freezable):
     def frequencies(self):
         """The frequencies stored in the model as a :py:class:`list` instance.
 
-        :getter: Returns a list of the model frequencies (read-only).
+        :`getter`: Returns a list of the model frequencies (read-only).
         """
         return tuple(self.__frequencies)
 
@@ -1092,7 +1093,7 @@ class Model(Freezable):
         The frequencies are the keys, and the values are list of components that depend
         on the given frequency.
 
-        :getter: Returns a dict of the model source frequencies (read-only).
+        :`getter`: Returns a dict of the model source frequencies (read-only).
         """
         return tuple(self.__source_frequencies.keys())
 
@@ -1100,7 +1101,7 @@ class Model(Freezable):
     def components(self):
         """The components stored in the model as a tuple object.
 
-        :getter: Returns a tuple of the components in the model (read-only).
+        :`getter`: Returns a tuple of the components in the model (read-only).
         """
         return tuple(self.__components.keys())
 
@@ -1108,7 +1109,7 @@ class Model(Freezable):
     def detectors(self):
         """The detectors stored in the model as a tuple object.
 
-        :getter: Returns a tuple of the detectors in the model (read-only).
+        :`getter`: Returns a tuple of the detectors in the model (read-only).
         """
         return tuple(self.__detectors.keys())
 
@@ -1116,7 +1117,7 @@ class Model(Freezable):
     def cavities(self):
         """The cavities stored in the model as a tuple object.
 
-        :getter: Returns a tuple of the cavities in the model (read-only).
+        :`getter`: Returns a tuple of the cavities in the model (read-only).
         """
         return tuple(self.__cavities.keys())
 
@@ -1135,7 +1136,7 @@ class Model(Freezable):
         When this evaluates to `True`, the structure of the underlying matrix
         should not be changed.
 
-        :getter: `True` if the model has been built, `False` otherwise.
+        :`getter`: `True` if the model has been built, `False` otherwise.
         """
         return self.__is_built
 
@@ -1181,7 +1182,7 @@ class Model(Freezable):
         argument of :meth:`.Model.sim_trace_config_manager` to temporarily use any arbitrary
         dependency order within a context.
 
-        :getter: Returns a list giving the order in which dependencies will be traced. Read-only.
+        :`getter`: Returns a list giving the order in which dependencies will be traced. Read-only.
         """
         return self.__trace_order.copy()
 
@@ -1190,7 +1191,7 @@ class Model(Freezable):
         """A convenience property to retrieve a list of the names of each
         :class:`.TraceDependency` instance in :attr:`.Model.trace_order`.
 
-        :getter: Returns a list of the names of the dependencies in the order they will
+        :`getter`: Returns a list of the names of the dependencies in the order they will
         be traced. Read-only.
         """
         return [d.name for d in self.trace_order]
@@ -1231,7 +1232,7 @@ class Model(Freezable):
             to get a forest-like structure of all the beam tracing trees which represent the
             current state (as of the last :meth:`.Model.beam_trace` call) of the model.
 
-        :getter: The :class:`.TraceForest` object associated with this model. Read-only.
+        :`getter`: The :class:`.TraceForest` object associated with this model. Read-only.
         """
         return self.__trace_forest
 
@@ -1329,7 +1330,7 @@ class Model(Freezable):
             temporarily set simulation beam tracing configuration options, rather than modifying
             the entries here directly (which then requires manual re-setting as outlined below).
 
-        :getter: Beam tracing configuration options for simulations.
+        :`getter`: Beam tracing configuration options for simulations.
 
         Examples
         --------
@@ -1390,7 +1391,7 @@ class Model(Freezable):
             it *does not* mean that the last stored beam trace (i.e. :attr:`.Model.last_trace`)
             corresponds to the latest state of the model.
 
-        :getter: `True` if the mode has been traced at least once, `False` otherwise.
+        :`getter`: `True` if the mode has been traced at least once, `False` otherwise.
         """
         return self.last_trace is not None
 
@@ -1399,8 +1400,8 @@ class Model(Freezable):
         """An instance of :class:`.BeamTraceSolution` containing the output of the most
         recently stored beam trace performed on the model.
 
-        :getter: Returns a copy of the most recently stored beam trace output. Read-
-        only.
+        :`getter`: Returns a copy of the most recently stored beam trace output. Read-
+                   only.
         """
         return copy(self.__last_trace)
 
