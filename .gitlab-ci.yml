@@ -537,6 +537,8 @@ docs/pdf:
     - apt update
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
     - apt install -y graphviz graphviz-dev
+    # pip install graphviz builds (and installs) wheel for pygraphviz which requires gcc
+    - apt install -y gcc
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
     # Unknown why but python3 kernel doesn't seemed to be installed after some
