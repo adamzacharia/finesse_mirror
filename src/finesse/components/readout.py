@@ -75,6 +75,10 @@ class _Readout(Connector):
                 f"{repr(self)} is using a node {self.node} from a different model"
             )
 
+    def _on_remove(self):
+        for output in self.outputs.__dict__.values():
+            self._model.remove(output)
+
     def _get_output_workspaces(self, model):
         return None
 
@@ -221,9 +225,7 @@ class ReadoutDC(_Readout):
         return wss
 
     def _fill_matrix(self, ws):
-        """
-        Computing E.conj() * upper + E * lower.conj()
-        """
+        """Computing E.conj() * upper + E * lower.conj()"""
         # if the previous fill was done with this carrier then there
         # is no need to refill it...
         if ws.prev_carrier_solve_num == ws.sim.carrier.num_solves:
@@ -282,6 +284,7 @@ class ReadoutRF(_Readout):
         self.outputs = types.SimpleNamespace()
         self.outputs.I = f"{self.name}_I"
         self.outputs.Q = f"{self.name}_Q"
+        self.outputs.DC = f"{self.name}_DC"
 
     @property
     def optical_node(self):

@@ -33,7 +33,7 @@ from .components import (
     Gauss,
 )
 from .components.general import InteractionType, Variable
-from .components.readout import _Readout
+from .components.readout import _Readout, ReadoutDetectorOutput
 from .components.dof import DegreeOfFreedom
 from .components.general import CouplingType
 from .components.node import NodeType, OpticalNode, Node, SignalNode
@@ -1762,6 +1762,11 @@ class Model(Freezable):
                 del self.__locks[obj]
             elif obj in self.__dofs:
                 del self.__dofs[obj]
+            elif isinstance(obj, ReadoutDetectorOutput):
+                self.network.remove_nodes_from(
+                    (n.full_name for n in obj.readout.signal_nodes)
+                )
+                self._rebuild_trace_forest = True
             else:
                 raise Exception(
                     "Element with name {} not in this model".format(obj.name)
