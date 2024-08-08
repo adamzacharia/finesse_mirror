@@ -5,7 +5,9 @@ from .base import Action
 
 
 class DCFieldsSolutions(BaseSolution):
-    """Contains the result of a :class:`DCFields` action.
+    """Contains the result of a :class:`DCFields` action. The returned fields are the
+    internal description of the carrier are all nodes, modes, and frequencies. Fields
+    are defined as P=|E|^2.
 
     Attributes
     ----------
@@ -49,7 +51,7 @@ class DCFieldsSolutions(BaseSolution):
     frequencies = None
     fields = None
 
-    def __getitem__(self, key):
+    def selector(self, key):
         if isinstance(key, (str, int, slice, np.ndarray)):
             # specifying a single node or a slice of multiple nodes
             key = [key]
@@ -79,11 +81,10 @@ class DCFieldsSolutions(BaseSolution):
                     raise KeyError(f"`{i}` is not in the solution nodes")
             key[0] = tuple(self.nodes.index(i) for i in nodes)
 
-        result = self.fields[tuple(key)]
-        if result.shape[0] == 1:
-            return result[0]  # single node returned
-        else:
-            return result
+        return tuple(key)
+
+    def __getitem__(self, key):
+        return self.fields[self.selector(key)]
 
 
 class DCFields(Action):
