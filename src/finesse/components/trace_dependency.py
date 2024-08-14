@@ -34,9 +34,9 @@ class TraceDependency(ModelElement):
         dependency priority values. Dependencies with equal priority values
         will be ordered alphabetically by their names.
 
-        :getter: Returns the priority value.
-        :setter: Sets the priority value and re-sorts the associated
-                 :attr:`.Model.trace_order` accordingly.
+        :`getter`: Returns the priority value.
+        :`setter`: Sets the priority value and re-sorts the associated
+                   :attr:`.Model.trace_order` accordingly.
         """
         return self.__priority
 

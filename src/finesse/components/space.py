@@ -374,7 +374,7 @@ class Space(Connector):
         Equivalent to any of ``space.ABCD(1, 2, "x")``, ``space.ABCD(2, 1, "x")``,
         ``space.ABCD(1, 2, "y")``, ``space.ABCD(2, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix (read-only).
         """
         return self.ABCD(1, 2, "x")
 

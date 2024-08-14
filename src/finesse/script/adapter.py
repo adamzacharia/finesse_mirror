@@ -211,7 +211,7 @@ class ItemAdapter:
     def aliases(self):
         """The instruction alias(es).
 
-        :getter: Sequence of aliases for this instruction.
+        :`getter`: Sequence of aliases for this instruction.
         """
         aliases = [self.full_name]
         if self.short_name:

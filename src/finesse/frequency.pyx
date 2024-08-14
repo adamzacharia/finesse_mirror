@@ -10,9 +10,8 @@ from finesse.components.general import unique_element
 from libc.stdlib cimport free, calloc
 
 cdef class FrequencyContainer:
-    """Contains an array of frequency objects and their associated
-    faster access C struct information.
-    """
+    """Contains an array of frequency objects and their associated faster access C
+    struct information."""
     def __cinit__(self, *args, **kwargs):
         self.size = 0
         self.frequency_info = NULL
@@ -115,14 +114,12 @@ cdef class FrequencyContainer:
         return f_idx
 
 def generate_frequency_list(model):
-    """
-    For a given model a symbolic list of frequencies is generated.
-    The result can be used to generate a set of frequencies bins to
-    be modelled in a simulation.
+    """For a given model a symbolic list of frequencies is generated. The result can be
+    used to generate a set of frequencies bins to be modelled in a simulation.
 
-    This method relies on using :class:`.Symbol`. Using
-    symbolic statements this method attempts to isolate uniqe frequency
-    bins whilst leaving those changing during a simulation present.
+    This method relies on using :class:`.Symbol`. Using symbolic statements this method
+    attempts to isolate uniqe frequency bins whilst leaving those changing during a
+    simulation present.
 
     Returns
     -------
@@ -130,11 +127,8 @@ def generate_frequency_list(model):
     """
 
     def unique_indices(arr):
-        """
-        Simple unique element finder which doesn't require any
-        greater or less than operations. This isn't tuned for
-        efficiency at all.
-        """
+        """Simple unique element finder which doesn't require any greater or less than
+        operations, this isn't tuned for efficiency at all."""
         lst = list(arr)
         lst2 = list(arr)
         for i in range(len(lst)):
@@ -210,10 +204,10 @@ def generate_frequency_list(model):
 @unique_element() # only one fsig per model
 @float_parameter("f", "Signal frequency", units="Hz", validate="_validate_fsig", is_default=True)
 class Fsig(ModelElement):
-    """This element represents the signal frequency (``fsig``) used in a model. It is
-    a unique element, which means only one can be added to any given model. This is done
-    automatically with the name ``fsig``. It has a single parameter ``f`` for the frequency
-    of the signal.
+    """This element represents the signal frequency (``fsig``) used in a model. It is a
+    unique element, which means only one can be added to any given model. This is done
+    automatically with the name ``fsig``. It has a single parameter ``f`` for the
+    frequency of the signal.
 
     The signal frequency must be set by the user to enable transfer functions and noise
     projections to be simulated.
@@ -319,7 +313,7 @@ cdef class Frequency:
     def audio_carrier_index(self):
         """The carrier frequency.
 
-        :getter: Returns the carrier frequency index (read-only).
+        :`getter`: Returns the carrier frequency index (read-only).
         """
         return self.__carrier
 
@@ -327,7 +321,7 @@ cdef class Frequency:
     def name(self):
         """Name of the frequency object.
 
-        :getter: Returns the name of the frequency (read-only).
+        :`getter`: Returns the name of the frequency (read-only).
         """
         return self.__name
 
@@ -335,7 +329,7 @@ cdef class Frequency:
     def audio_order(self):
         """Audio modulation order of this frequency.
 
-        :getter: Returns the order of the frequency (read-only).
+        :`getter`: Returns the order of the frequency (read-only).
         """
         return self.__order
 
@@ -343,16 +337,16 @@ cdef class Frequency:
     def index(self):
         """Index of the frequency object.
 
-        :getter: Returns the index of the frequency (read-only).
+        :`getter`: Returns the index of the frequency (read-only).
         """
         return self.__index
 
     @property
     def audio_carrier(self):
-        """Frequency object for the carrier frequency of this sideband, if it
-        is a sideband.
+        """Frequency object for the carrier frequency of this sideband, if it is a
+        sideband.
 
-        :getter: Returns the index of the frequency (read-only).
+        :`getter`: Returns the index of the frequency (read-only).
         """
         if self.__is_audio:
             return self.__carrier_obj

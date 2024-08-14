@@ -526,7 +526,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(1, 2, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "x")
 
@@ -536,7 +537,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(1, 2, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "y")
 
@@ -546,7 +548,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(2, 1, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 1, "x")
 
@@ -556,7 +559,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(2, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 1, "y")
 
@@ -566,7 +570,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(3, 4, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(3, 4, "x")
 
@@ -576,7 +581,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(3, 4, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(3, 4, "y")
 
@@ -586,7 +592,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(4, 3, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(4, 3, "x")
 
@@ -596,7 +603,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(4, 3, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(4, 3, "y")
 
@@ -606,7 +614,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(1, 3, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 3, "x")
 
@@ -616,7 +625,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(1, 3, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 3, "y")
 
@@ -626,7 +636,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(3, 1, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(3, 1, "x")
 
@@ -636,7 +647,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(3, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(3, 1, "y")
 
@@ -646,7 +658,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(2, 4, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 4, "x")
 
@@ -656,7 +669,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(2, 4, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 4, "y")
 
@@ -666,7 +680,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(4, 2, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(4, 2, "x")
 
@@ -676,7 +691,8 @@ class Beamsplitter(Surface):
 
         Equivalent to ``beamsplitter.ABCD(4, 2, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(4, 2, "y")
 

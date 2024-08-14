@@ -54,20 +54,19 @@ cdef class SparseSolver(HOMSolver):
 
     @property
     def M(self):
-        """
-        A weak reference to the underlying Matrix object.
+        """A weak reference to the underlying Matrix object.
 
         .. note::
 
             References to the Matrix should not be kept.
 
-        :getter: Returns a weak reference to the underlying matrix (read-only).
+        :`getter`: Returns a weak reference to the underlying matrix (read-only).
         """
         return weakref.ref(self._M)
 
     def _add_matrix_equations(self, node_2_index):
-        """Adds elements to the system matrix that must be solved for. By default
-        this will add all nodes into the matrix
+        """Adds elements to the system matrix that must be solved for. By default this
+        will add all nodes into the matrix.
 
         Parameters
         ----------
@@ -555,8 +554,8 @@ cdef class SparseSolver(HOMSolver):
     cpdef destruct(self):
         """This is called when finishing and unbuilding the simulation.
 
-        Classes that override this call should mindful of what this method is doing
-        to and call it.
+        Classes that override this call should mindful of what this method is doing to
+        and call it.
         """
         self._M = None
         HOMSolver.destruct(self)

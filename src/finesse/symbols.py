@@ -1458,8 +1458,8 @@ class Function(Symbol):
     def contains_unresolved_symbol(self):
         """Whether the operation contains any unresolved symbols.
 
-        :getter: Returns true if any symbol in the operation is an instance
-                 of :class:`.Resolving`, false otherwise. Read-only.
+        :`getter`: Returns true if any symbol in the operation is an instance
+                   of :class:`.Resolving`, false otherwise. Read-only.
         """
         for arg in self.args:
             if isinstance(arg, Resolving):

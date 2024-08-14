@@ -224,7 +224,7 @@ class Addressable(metaclass=abc.ABCMeta):
     def start(self):
         """Start coordinate.
 
-        :getter: The start :class:`.KatCoordinate`.
+        :`getter`: The start :class:`.KatCoordinate`.
         """
         return self.bounds.start
 
@@ -232,7 +232,7 @@ class Addressable(metaclass=abc.ABCMeta):
     def stop(self):
         """Stop coordinate.
 
-        :getter: The stop :class:`.KatCoordinate`.
+        :`getter`: The stop :class:`.KatCoordinate`.
         """
         return self.bounds.stop
 
@@ -241,7 +241,7 @@ class Addressable(metaclass=abc.ABCMeta):
     def bounds(self):
         """Container bounds.
 
-        :getter: :class:`.KatBounds` for this container.
+        :`getter`: :class:`.KatBounds` for this container.
         """
         raise NotImplementedError
 
@@ -254,7 +254,7 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
     def tokens(self):
         """Tokens contained in the container.
 
-        :getter: :class:`list` of :class:`.KatToken` objects within this container.
+        :`getter`: :class:`list` of :class:`.KatToken` objects within this container.
         """
         return []
 
@@ -262,8 +262,8 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
     def sorted_tokens(self):
         """Tokens contained in the container, in ascending coordinate order.
 
-        :getter: sorted :class:`list` of :class:`.KatToken` objects within this
-                 container.
+        :`getter`: sorted :class:`list` of :class:`.KatToken` objects within this
+                   container.
         """
         return sorted(self.tokens, key=lambda item: item.start)
 
@@ -271,7 +271,7 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
     def first_token(self):
         """First container token by coordinate.
 
-        :getter: first :class:`.KatToken` within this container.
+        :`getter`: first :class:`.KatToken` within this container.
         """
         return self.sorted_tokens[0]
 
@@ -279,7 +279,7 @@ class TokenContainer(Addressable, metaclass=abc.ABCMeta):
     def last_token(self):
         """Last container token by coordinate.
 
-        :getter: last :class:`.KatToken` within this container.
+        :`getter`: last :class:`.KatToken` within this container.
         """
         return self.sorted_tokens[-1]
 
@@ -385,9 +385,10 @@ class KatFile(Addressable):
 
 @dataclass(eq=True)
 class TokenMixin(TokenContainer):
-    """
-    A class that provides functionality shared by :class:`.KatMetaToken` and
-    :class:`.KatToken` Injected this way to prevent :class:`.KatToken` inheriting from
+    """A class that provides functionality shared by :class:`.KatMetaToken` and
+    :class:`.KatToken`.
+
+    Injected this way to prevent :class:`.KatToken` inheriting from
     :class:`.KatMetaToken`, which would be confusing since they are both tokens, but one
     represent real tokens while the other does not.
     """

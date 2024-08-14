@@ -25,15 +25,13 @@ cdef class OutputInformation:
 
     @property
     def detector_type(self):
-        """The type of the detector that has generated this output information.
-        """
+        """The type of the detector that has generated this output information."""
         return self.__detector_type
 
     @property
     def needs_fields(self):
-        """Flag indicating whether the detector requires light fields (i.e. solving
-        of the interferometer matrix).
-        """
+        """Flag indicating whether the detector requires light fields (i.e. solving of
+        the interferometer matrix)."""
         return self.__needs_fields
 
     @property
@@ -45,7 +43,7 @@ cdef class OutputInformation:
     def nodes(self):
         """The nodes this detector observes.
 
-        :getter: Returns copy of detected nodes.
+        :`getter`: Returns copy of detected nodes.
         """
         return copy(self.__nodes)
 
@@ -58,8 +56,8 @@ cdef class OutputInformation:
         return self.__dtype_shape
 
     def _update_dtype_shape(self, shape):
-        """Only to be used internally by detectors like Cameras
-        for updating the shape if resolution is changed."""
+        """Only to be used internally by detectors like Cameras for updating the shape
+        if resolution is changed."""
         self.__dtype_shape = shape
 
     @property
@@ -89,11 +87,8 @@ cdef class OutputInformation:
 
 
 cdef class OutputFuncWrapper:
-    """
-    Helper class for wrapping a C fill function that
-    can be referenced from Python by objects. This
-    allows a direct C call to the function from other
-    cdef functions.
+    """Helper class for wrapping a C fill function that can be referenced from Python by
+    objects. This allows a direct C call to the function from other cdef functions.
 
     Examples
     --------
@@ -119,9 +114,9 @@ cdef class OutputFuncWrapper:
 
 
 cdef class DetectorWorkspace(ElementWorkspace):
-    """A base class that all detector workspaces should inherit from. Provides a
-    generic set of data needed to compute values and output them with metadata
-    needed for storing the outputs.
+    """A base class that all detector workspaces should inherit from. Provides a generic
+    set of data needed to compute values and output them with metadata needed for
+    storing the outputs.
 
     Parameters
     ----------

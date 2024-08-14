@@ -222,11 +222,11 @@ following must be specified:
         """The radius of curvature of the mirror in metres, for both the tangential and
         sagittal planes.
 
-        :getter: Returns values of both planes' radii of curvature as a
-                 :class:`numpy.ndarray` where the first element is the tangential plane
-                 RoC and the second element is the sagittal plane RoC.
+        :`getter`: Returns values of both planes' radii of curvature as a
+                   :class:`numpy.ndarray` where the first element is the tangential
+                   plane RoC and the second element is the sagittal plane RoC.
 
-        :setter: Sets the radius of curvature.
+        :`setter`: Sets the radius of curvature.
 
         Examples
         --------

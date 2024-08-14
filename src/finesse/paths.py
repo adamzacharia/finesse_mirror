@@ -55,7 +55,7 @@ class OpticalPath:
     def data(self):
         """A handle to the underlying path data.
 
-        :getter: Returns the list of 2-tuples containing the path data.
+        :`getter`: Returns the list of 2-tuples containing the path data.
         """
         return self.__path
 
@@ -63,7 +63,7 @@ class OpticalPath:
     def nodes(self):
         """The path data with only the :class:`.OpticalNode` sequence.
 
-        :getter: Returns a list of the sequence of traversed optical nodes.
+        :`getter`: Returns a list of the sequence of traversed optical nodes.
         """
         return [pair[0] for pair in self.__path]
 
@@ -71,7 +71,7 @@ class OpticalPath:
     def nodes_only(self):
         """The path data with only the :class:`.OpticalNode` sequence.
 
-        :getter: Returns a list of the sequence of traversed optical nodes.
+        :`getter`: Returns a list of the sequence of traversed optical nodes.
         """
         deprecation_warning("Use .nodes instead of .nodes_only", "3.0")
         return self.nodes
@@ -80,7 +80,7 @@ class OpticalPath:
     def components(self):
         """The path data with only the component sequence.
 
-        :getter: Returns a list of the sequence of traversed components.
+        :`getter`: Returns a list of the sequence of traversed components.
         """
         return [pair[1] for pair in self.__path if pair[1] is not None]
 
@@ -88,7 +88,7 @@ class OpticalPath:
     def components_only(self):
         """The path data with only the component sequence.
 
-        :getter: Returns a list of the sequence of traversed components.
+        :`getter`: Returns a list of the sequence of traversed components.
         """
         deprecation_warning("Use .components instead of .components_only", "3.0")
         return self.components
@@ -97,7 +97,7 @@ class OpticalPath:
     def spaces(self):
         """The spaces in the optical path.
 
-        :getter: Yields the spaces in the optical path.
+        :`getter`: Yields the spaces in the optical path.
         """
         from finesse.components import Space
 
@@ -110,7 +110,7 @@ class OpticalPath:
         """This returns the optical path length, i.e. the geometric length of each space
         scaled by its refractive index.
 
-        :getter: Returns the total traversed length of the optical path (in metres).
+        :`getter`: Returns the total traversed length of the optical path (in metres).
         """
         if self.symbolic:
             with simplification(allow_flagged=True):
@@ -122,7 +122,7 @@ class OpticalPath:
     def physical_length(self):
         """This returns the physical path length.
 
-        :getter: Returns the total length (in metres).
+        :`getter`: Returns the total length (in metres).
         """
         if self.symbolic:
             with simplification(allow_flagged=True):

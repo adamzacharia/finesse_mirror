@@ -79,7 +79,7 @@ class AmplitudeDetector(MaskedDetector):
     def n(self):
         """The tangential mode index to probe.
 
-        :getter: Returns the tangential mode index being probed (read-only).
+        :`getter`: Returns the tangential mode index being probed (read-only).
         """
         return self.__n
 
@@ -87,7 +87,7 @@ class AmplitudeDetector(MaskedDetector):
     def m(self):
         """The sagittal mode index to probe.
 
-        :getter: Returns the sagittal mode index being probed (read-only).
+        :`getter`: Returns the sagittal mode index being probed (read-only).
         """
         return self.__m
 
