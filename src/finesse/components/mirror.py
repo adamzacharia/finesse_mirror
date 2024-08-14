@@ -330,7 +330,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(1, 1, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 1, "x")
 
@@ -340,7 +341,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(1, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 1, "y")
 
@@ -350,7 +352,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(2, 2, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 2, "x")
 
@@ -360,7 +363,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(2, 2, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 2, "y")
 
@@ -370,7 +374,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(1, 2, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "x")
 
@@ -380,7 +385,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(1, 2, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "y")
 
@@ -390,7 +396,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(2, 1, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 1, "x")
 
@@ -400,7 +407,8 @@ class Mirror(Surface):
 
         Equivalent to ``mirror.ABCD(2, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(2, 1, "y")
 

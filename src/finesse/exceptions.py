@@ -79,9 +79,8 @@ class NodeException(FinesseException):
     def node(self):
         """The node(s) responsible for raising this exception instance.
 
-        :getter: Returns the node(s) (either a single :class:`.Node` object
-                 or a sequence of these objects) responsible for the exception
-                 (read-only).
+        :`getter`: Returns the node(s) (either a single :class:`.Node` object or a
+                   sequence of these objects) responsible for the exception (read-only).
         """
         return self.__node
 
@@ -116,7 +115,7 @@ class TotalReflectionError(FinesseException):
     def coupling(self):
         """The tuple of (from, to) nodes responsible for the total reflection error.
 
-        :getter: Returns the nodes responsible for the exception (read-only).
+        :`getter`: Returns the nodes responsible for the exception (read-only).
         """
         return (self.__from_node, self.__to_node)
 

@@ -125,7 +125,8 @@ class Lens(Connector):
 
         Equivalent to ``lens.ABCD(1, 2, "x")`` and ``lens.ABCD(2, 1, "x")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "x")
 
@@ -135,7 +136,8 @@ class Lens(Connector):
 
         Equivalent to ``lens.ABCD(2, 1, "y")`` and ``lens.ABCD(2, 1, "y")``.
 
-        :getter: Returns a copy of the (numeric) ABCD matrix for this coupling (read-only).
+        :`getter`: Returns a copy of the (numeric) ABCD matrix for this coupling
+                   (read-only).
         """
         return self.ABCD(1, 2, "y")
 

@@ -849,9 +849,9 @@ class KatSpec:
     def directives(self):
         """All top level parser directives.
 
-        :getter: Returns a mapping of top level parser directive aliases to
-                 :class:`adapters <.ItemAdapter>`.
-        :type: :class:`~collections.ChainMap`
+        :`getter`: Returns a mapping of top level parser directive aliases to
+                   :class:`adapters <.ItemAdapter>`.
+        :`type`: :class:`~collections.ChainMap`
         """
         # ChainMap yields in LIFO order so key order becomes elements, then commands,
         # then analyses. This order is relied upon by :func:`.syntax`.
@@ -861,9 +861,9 @@ class KatSpec:
     def function_directives(self):
         """All top level function-style parser directives.
 
-        :getter: Returns a mapping of top level function parser directive aliases to
-                 :class:`adapters <.ItemAdapter>`.
-        :type: :class:`~collections.ChainMap`
+        :`getter`: Returns a mapping of top level function parser directive aliases to
+                   :class:`adapters <.ItemAdapter>`.
+        :`type`: :class:`~collections.ChainMap`
         """
         return ChainMap(self.analyses, self.commands)
 
@@ -873,8 +873,8 @@ class KatSpec:
 
         This is primarily useful for tests.
 
-        :getter: Returns the names reserved in the parser as special production types.
-        :type: :class:`list`
+        :`getter`: Returns the names reserved in the parser as special production types.
+        :`type`: :class:`list`
         """
         return list(self.keywords) + list(self.constants)
 

@@ -371,7 +371,7 @@ class Connector(ModelElement):
     def optical_nodes(self):
         """The optical nodes stored by the connector.
 
-        :getter: Returns a list of the stored optical nodes (read-only).
+        :`getter`: Returns a list of the stored optical nodes (read-only).
         """
         return self.__nodes_of(NodeType.OPTICAL)
 
@@ -379,7 +379,7 @@ class Connector(ModelElement):
     def signal_nodes(self):
         """The signal nodes stored by the connector.
 
-        :getter: Returns a list of the stored signal nodes (read-only).
+        :`getter`: Returns a list of the stored signal nodes (read-only).
         """
         return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
@@ -616,9 +616,9 @@ class Connector(ModelElement):
             self.__enabled_checks[connection_id] = enabled_check
 
         if interaction_type is not None:
-            self.__interaction_types[
-                (from_node.full_name, to_node.full_name)
-            ] = interaction_type
+            self.__interaction_types[(from_node.full_name, to_node.full_name)] = (
+                interaction_type
+            )
 
     def is_valid_coupling(self, from_node, to_node):
         """Flags whether the provided node coupling exists at this connector."""

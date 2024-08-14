@@ -107,7 +107,7 @@ class Detector(ABC, ModelElement):
     def node(self):
         """The nodes this detector observes.
 
-        :getter: Returns the detected node.
+        :`getter`: Returns the detected node.
         """
         return self.__output_information.nodes[0]
 
@@ -185,9 +185,9 @@ class MaskedDetector(Detector, ABC):
         """An array of HOMs to mask from the output. Any contributions from these modes
         will be zeroed when calculating the detector output.
 
-        :getter: Returns the array of masked indices.
-        :setter: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for
-                 the options available.
+        :`getter`: Returns the array of masked indices.
+        :`setter`: Sets the masked indices. See :meth:`.MaskedDetector.select_mask` for
+                   the options available.
         """
         return self._mask
 

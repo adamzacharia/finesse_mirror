@@ -125,7 +125,7 @@ class BeamPropertyDetector(Detector):
     def detecting(self):
         """The property of the beam which is being detected.
 
-        :getter: Returns the detected property (read-only).
+        :`getter`: Returns the detected property (read-only).
         """
         return self.__prop
 

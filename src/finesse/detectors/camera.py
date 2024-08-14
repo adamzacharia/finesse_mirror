@@ -74,7 +74,8 @@ class Camera(MaskedDetector, ABC):
         """Flag for whether the x and y co-ordinates have been scaled by the waist-size
         of the beam parameter at the detection node.
 
-        :getter: Returns `True` if x and y have been scaled by the beam waist, `False` otherwise.
+        :`getter`: Returns `True` if x and y have been scaled by the beam waist, `False`
+                   otherwise.
         """
         return self.__w0_scaled
 
@@ -173,8 +174,8 @@ class Image:
     def xlim(self):
         """The limits of the x coordinate data.
 
-        :getter: Returns a tuple of ``(xmin, xmax)``.
-        :setter: Sets the x-axis limits.
+        :`getter`: Returns a tuple of ``(xmin, xmax)``.
+        :`setter`: Sets the x-axis limits.
         """
         return self._x[0], self._x[-1]
 
@@ -187,8 +188,8 @@ class Image:
     def ylim(self):
         """The limits of the y coordinate data.
 
-        :getter: Returns a tuple of ``(ymin, ymax)``.
-        :setter: Sets the y-axis limits.
+        :`getter`: Returns a tuple of ``(ymin, ymax)``.
+        :`setter`: Sets the y-axis limits.
         """
         return self._y[0], self._y[-1]
 
@@ -201,7 +202,8 @@ class Image:
     def xdata(self):
         """The array of data points for the x-axis.
 
-        :getter: Returns a copy of the :class:`numpy.ndarray` containing the x-axis points.
+        :`getter`: Returns a copy of the :class:`numpy.ndarray` containing the x-axis
+                   points.
         """
         return self._x.copy()
 
@@ -209,7 +211,8 @@ class Image:
     def ydata(self):
         """The array of data points for the y-axis.
 
-        :getter: Returns a copy of the :class:`numpy.ndarray` containing the y-axis points.
+        :`getter`: Returns a copy of the :class:`numpy.ndarray` containing the y-axis
+                   points.
         """
         return self._y.copy()
 
@@ -217,8 +220,8 @@ class Image:
     def npts(self):
         """Number of pixels in each axis.
 
-        :getter: Returns the number of pixels in each axis.
-        :setter: Sets the number of pixels in each axis.
+        :`getter`: Returns the number of pixels in each axis.
+        :`setter`: Sets the number of pixels in each axis.
         """
         return self._x.shape[0]
 
@@ -235,7 +238,7 @@ class Image:
         Currently this is always square (i.e. number of points in both axes
         always equal).
 
-        :getter: Returns the tuple ``(xpts, ypts)``.
+        :`getter`: Returns the tuple ``(xpts, ypts)``.
         """
         return self.npts, self.npts
 
@@ -389,7 +392,7 @@ class ScanLine:
     def direction(self):
         """The slice axis - i.e. 'x' for x-axis, 'y' for y-axis.
 
-        :getter: Returns a string determining the slice axis (read-only).
+        :`getter`: Returns a string determining the slice axis (read-only).
         """
         return self.__direction
 
@@ -399,8 +402,8 @@ class ScanLine:
 
         If :attr:`.ScanLine.direction` is 'x' then this will return ``None``.
 
-        :getter: Returns the x coordinate of the slice.
-        :setter: Sets the x coordinate of the slice.
+        :`getter`: Returns the x coordinate of the slice.
+        :`setter`: Sets the x coordinate of the slice.
         """
         if self.direction == "x":
             return None
@@ -422,8 +425,8 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
 
-        :getter: Returns the y coordinate of the slice.
-        :setter: Sets the y coordinate of the slice.
+        :`getter`: Returns the y coordinate of the slice.
+        :`setter`: Sets the y coordinate of the slice.
         """
         if self.direction == "y":
             return None
@@ -445,8 +448,8 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'y' then this will return ``None``.
 
-        :getter: Returns a tuple of ``(xmin, xmax)``.
-        :setter: Sets the x-axis limits.
+        :`getter`: Returns a tuple of ``(xmin, xmax)``.
+        :`setter`: Sets the x-axis limits.
         """
         if self.direction == "y":
             return None
@@ -467,8 +470,8 @@ class ScanLine:
 
         If :attr:`ScanLine.direction` is 'x' then this will return ``None``.
 
-        :getter: Returns a tuple of ``(ymin, ymax)``.
-        :setter: Sets the y-axis limits.
+        :`getter`: Returns a tuple of ``(ymin, ymax)``.
+        :`setter`: Sets the y-axis limits.
         """
         if self.direction == "x":
             return None
@@ -490,7 +493,7 @@ class ScanLine:
         If :attr:`ScanLine.direction` is 'x' then this will be a copy of the array of
         values, otherwise it is a single value equivalent to :attr:`.ScanLine.x`.
 
-        :getter: The x coordinate value(s). Read-only.
+        :`getter`: The x coordinate value(s). Read-only.
         """
         if self.direction == "x":
             return self._x.copy()
@@ -504,7 +507,7 @@ class ScanLine:
         If :attr:`ScanLine.direction` is 'y' then this will be a copy of the array of
         values, otherwise it is a single value equivalent to :attr:`.ScanLine.y`.
 
-        :getter: The y coordinate value(s). Read-only.
+        :`getter`: The y coordinate value(s). Read-only.
         """
         if self.direction == "y":
             return self._y.copy()
@@ -515,8 +518,8 @@ class ScanLine:
     def npts(self):
         """Number of pixels in the scanning axis.
 
-        :getter: Returns the number of pixels in the slice axis.
-        :setter: Sets the number of pixels in the slice axis.
+        :`getter`: Returns the number of pixels in the slice axis.
+        :`setter`: Sets the number of pixels in the slice axis.
         """
         if self.direction == "x":
             return self._x.shape[0]
@@ -564,8 +567,8 @@ class Pixel:
     def x(self):
         """The x coordinate of the pixel.
 
-        :getter: Returns the x coordinate of the pixel.
-        :setter: Sets the x coordinate of the pixel.
+        :`getter`: Returns the x coordinate of the pixel.
+        :`setter`: Sets the x coordinate of the pixel.
         """
         return self._x
 
@@ -577,7 +580,7 @@ class Pixel:
     def xdata(self):
         """Equivalent to :attr:`.Pixel.x`.
 
-        :getter: Returns the x coordinate of the pixel. Read-only version.
+        :`getter`: Returns the x coordinate of the pixel. Read-only version.
         """
         return self._x
 
@@ -585,8 +588,8 @@ class Pixel:
     def y(self):
         """The y coordinate of the pixel.
 
-        :getter: Returns the y coordinate of the pixel.
-        :setter: Sets the y coordinate of the pixel.
+        :`getter`: Returns the y coordinate of the pixel.
+        :`setter`: Sets the y coordinate of the pixel.
         """
         return self._y
 
@@ -598,7 +601,7 @@ class Pixel:
     def ydata(self):
         """Equivalent to :attr:`.Pixel.y`.
 
-        :getter: Returns the y coordinate of the pixel. Read-only version.
+        :`getter`: Returns the y coordinate of the pixel. Read-only version.
         """
         return self._y
 
@@ -646,8 +649,8 @@ class CCDCamera(Camera, ABC):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCD(CCDCamera, Image):
-    r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, where
-    the unscaled x and y coordinate arrays used are :attr:`.xdata` and :attr:`.ydata`,
+    r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, where the
+    unscaled x and y coordinate arrays used are :attr:`.xdata` and :attr:`.ydata`,
     respectively. Note that this is just the intensity at the points (x,y), not an
     integrated power over some finite pixel size.
 
@@ -701,13 +704,13 @@ class CCD(CCDCamera, Image):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDScanLine(CCDCamera, ScanLine):
-    r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, along
-    a 1D slice. Where the unscaled x and y coordinate arrays used are :attr:`.xdata`
-    and :attr:`.ydata`, respectively. Note that this is just the intensity at the
-    points (x,y), not an integrated power over some finite pixel size.
+    r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, along a 1D
+    slice. Where the unscaled x and y coordinate arrays used are :attr:`.xdata` and
+    :attr:`.ydata`, respectively. Note that this is just the intensity at the points
+    (x,y), not an integrated power over some finite pixel size.
 
-    The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined
-    from which of `xlim` or `ylim` is specified.
+    The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined from which of
+    `xlim` or `ylim` is specified.
 
     Parameters
     ----------
@@ -778,10 +781,10 @@ class CCDScanLine(CCDCamera, ScanLine):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDPixel(CCDCamera, Pixel):
-    """Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, at a
-    single point. Where the unscaled x and y coordinate used is :attr:`.xdata`
-    and :attr:`.ydata`, respectively. Note that this is just the intensity at (x,y),
-    not an integrated power over some finite pixel dimension.
+    """Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, at a single
+    point. Where the unscaled x and y coordinate used is :attr:`.xdata` and
+    :attr:`.ydata`, respectively. Note that this is just the intensity at (x,y), not an
+    integrated power over some finite pixel dimension.
 
     Parameters
     ----------

@@ -80,7 +80,7 @@ class ModeMismatchDetector(Detector):
     def in_node(self):
         """Input node.
 
-        :getter: Returns the input node. Read-only.
+        :`getter`: Returns the input node (read-only).
         """
         return self.__node1
 
@@ -88,7 +88,7 @@ class ModeMismatchDetector(Detector):
     def out_node(self):
         """Output node.
 
-        :getter: Returns the output node. Read-only.
+        :`getter`: Returns the output node (read-only).
         """
         return self.__node2
 
@@ -96,7 +96,7 @@ class ModeMismatchDetector(Detector):
     def component(self):
         """The component at which the mode mismatch is calculated.
 
-        :getter: Returns the associated component. Read-only.
+        :`getter`: Returns the associated component (read-only).
         """
         return self.in_node.component
 
@@ -104,8 +104,8 @@ class ModeMismatchDetector(Detector):
     def in_percent(self):
         """Flag indicating whether the mismatch is computed as a percentage.
 
-        :getter: Returns the percentage flag.
-        :setter: Sets the percentage flag.
+        :`getter`: Returns the percentage flag.
+        :`setter`: Sets the percentage flag.
         """
         return self.__percent
 
@@ -120,7 +120,8 @@ class ModeMismatchDetector(Detector):
         A value of "x" represents the tangential plane, whilst "y" gives
         the sagittal plane.
 
-        :getter: Returns the plane of computation as a string representation. Read-only.
+        :`getter`: Returns the plane of computation as a string representation
+                   (read-only).
         """
         return self.__direction
 

@@ -141,12 +141,18 @@ class DegreeOfFreedom(Connector):
 
     @property
     def drives(self):
-        ":getter: Returns The nodes this degree of freedom drives."
+        """Nodes this degree of freedom is driving.
+
+        :`getter`: Returns the nodes this degree of freedom drives.
+        """
         return tuple(self.__drives)
 
     @property
     def amplitudes(self):
-        ":getter: Returns copy of the amplitudes which a node is driven."
+        """Amplitudes a node is driving.
+
+        :`getter`: Returns copy of the amplitudes a node is driving.
+        """
         return copy(self.__amplitudes)
 
     @amplitudes.setter
@@ -158,8 +164,11 @@ class DegreeOfFreedom(Connector):
 
     @property
     def dc_enabled(self):
-        """:getter: Returns True if all driving nodes have an associated DC parameter
-        that can be varied."""
+        """Whether all driving nodes have an associated DC parameter.
+
+        :`getter`: Returns True if all driving nodes have an associated DC parameter
+                   that can be varied.
+        """
         return all((_.dc_parameter is not None for _ in self.drives))
 
     def _get_workspace(self, sim):

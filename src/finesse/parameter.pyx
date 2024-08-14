@@ -42,10 +42,10 @@ ParameterInfo = namedtuple(
 )
 
 class ParameterRef(Symbol):
-    """
-    A symbolic instance of a parameter in the model. A parameter
-    is owned by some model element, which can be used to connect
-    its value to other aspects of the simulation.
+    """A symbolic instance of a parameter in the model.
+
+    A parameter is owned by some model element, which can be used to connect its value
+    to other aspects of the simulation.
     """
 
     def __init__(self, param):
@@ -70,8 +70,7 @@ class ParameterRef(Symbol):
 
     @property
     def cyexpr_name(self):
-        """Name of the parameter reference in ``cyexpr`` compatibility
-        format.
+        """Name of the parameter reference in ``cyexpr`` compatibility format.
 
         This is equivalent to :attr:`.ParameterRef.name` but with ``"."``
         replaced with ``"_"``, converted to lower case and encoded
@@ -86,7 +85,7 @@ class ParameterRef(Symbol):
             exists primarily to act as the owner for the parameter name strings (avoiding
             dangling pointers in the expression code).
 
-        :getter: Returns the ``cyexpr`` compatible name format of the pref name (read-only).
+        :`getter`: Returns the ``cyexpr`` compatible name format of the pref name (read-only).
         """
         return self.__cyexpr_name
 
@@ -276,7 +275,7 @@ cdef class Parameter:
         elif callable(self.__value):
             self.state = ParameterState.Unresolved
         else:
-            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value))})")
+            raise Exception(f"Unexpected parameter value '{self.__value}' ({type(self.__value)})")
 
         if self.__disable_state_type_change and prev_state != self.state:
             raise RuntimeError(f"Trying to chanage {repr(self)} from state {prev_state} to {self.state} which should not be happening.")
@@ -293,13 +292,13 @@ cdef class Parameter:
 
     @property
     def datatype(self):
-        """The underlying C datatype of this parameter"""
+        """The underlying C datatype of this parameter."""
         return self.__datatype
 
     def datatype_cast(self, value, ignore_failure=False):
         """Casts a value into the datatype of this parameter.
-        If ignore_failure is True then if this value cannot
-        be cast it is just returned.
+
+        If ignore_failure is True then if this value cannot be cast it is just returned.
         """
         try:
             return self.__datatype_cast(value)
@@ -311,9 +310,8 @@ cdef class Parameter:
 
     @property
     def owner(self):
-        """The component/element this parameter is associated with, this could
-        be a :class:`finesse.element.ModelElement` or a :class:`finesse.model.Model`.
-        """
+        """The component/element this parameter is associated with, this could be a
+        :class:`finesse.element.ModelElement` or a :class:`finesse.model.Model`."""
         return self.__owner()
 
     def _set_owner(self, owner):
@@ -321,7 +319,7 @@ cdef class Parameter:
 
     @property
     def locked(self):
-        """If locked, this parameters value cannot be changed"""
+        """If locked, this parameters value cannot be changed."""
         return self._locked
 
     @property
@@ -334,15 +332,14 @@ cdef class Parameter:
 
     @property
     def changeable_during_simulation(self):
-        """True if this parameter cannot be changed during a simulation"""
+        """True if this parameter cannot be changed during a simulation."""
         return self.__changeable_during_simulation
 
     @property
     def _model(self):
-        """
-        Returns the model that this owner is connected to. Raises an exception if
-        it is not connected to anything to stop code accidently using unconnected
-        owner by accident.
+        """Returns the model that this owner is connected to. Raises an exception if it
+        is not connected to anything to stop code accidently using unconnected owner by
+        accident.
 
         Returns
         -------
@@ -369,7 +366,8 @@ cdef class Parameter:
 
     @property
     def ref(self):
-        """Returns a reference to this parameter's value to be used in symbolic expressions."""
+        """Returns a reference to this parameter's value to be used in symbolic
+        expressions."""
         return ParameterRef(self)
 
     cdef bint _is_changing(self) noexcept:
@@ -380,17 +378,17 @@ cdef class Parameter:
 
     @property
     def is_changing(self):
-        """True if this parameter will be changing during a simulation"""
+        """True if this parameter will be changing during a simulation."""
         return self._is_changing()
 
     @property
     def is_tunable(self):
-        """True if this parameter will be directly changed during a simulation"""
+        """True if this parameter will be directly changed during a simulation."""
         return self.__is_tunable
 
     @property
     def is_symbolic(self):
-        """True if this parameter's value is symbolic"""
+        """True if this parameter's value is symbolic."""
         return self.state == ParameterState.Symbolic
 
     @is_tunable.setter
@@ -409,10 +407,9 @@ cdef class Parameter:
         self.__is_tunable = value
 
     def resolve(self):
-        """When this parameters value has some dependency whose value has not yet been set,
-        like during parsing, its value will be a callable object. This method will call this
-        function to return the value.
-        """
+        """When this parameters value has some dependency whose value has not yet been
+        set, like during parsing, its value will be a callable object, this method will
+        call this function to return the value."""
         self.__resolving = True
 
         if callable(self.value):
@@ -436,19 +433,18 @@ cdef class Parameter:
             for i, arg in enumerate(args):
                 ARGS.append(arg.full_name.replace(".", "__"))
                 sym_str = sym_str.replace(arg.full_name, ARGS[-1])
-            return eval(f"lambda {','.join(ARGS)}: {sym_str}", refs)
+            return eval(f'lambda {",".join(ARGS)}: {sym_str}', refs)
         else:
             # if len(args) > 0:
             #     raise Exception("Can't specify symbolic arguments to lambdify if this parameter isn't symbolic.")
             return lambda *x: self.value
 
     def eval(self, bint keep_changing_symbols=False):
-        """
-        Evaluates the value of this parameter. If the parameter
-        is dependant on some symbolic statement this will evaluate
-        that. If it is not the value itself is returned. This method
-        should be used when filling in matrices for computing solutions
-        of a model.
+        """Evaluates the value of this parameter.
+
+        If the parameter is dependant on some symbolic statement this will evaluate
+        that. If it is not the value itself is returned. This method should be used when
+        filling in matrices for computing solutions of a model.
         """
         if self.state == ParameterState.Unresolved:
             self.resolve()
@@ -471,8 +467,8 @@ cdef class Parameter:
         return self._get_value()
 
     def set_external_setter(self, element, symbol):
-        """Sets an element as an external controller of the value of this parameter.
-        It is used in cases where an element is physically imposing its value onto this
+        """Sets an element as an external controller of the value of this parameter. It
+        is used in cases where an element is physically imposing its value onto this
         one, such as degrees of freedom.
 
         Parameters
@@ -503,7 +499,7 @@ cdef class Parameter:
         del self.__external_setters[element]
 
     def _get_unset_value(self):
-        """Returns what the value of this parameter without any external setters"""
+        """Returns what the value of this parameter without any external setters."""
         if not self.is_externally_controlled:
             return self.__value
         else:
@@ -514,11 +510,11 @@ cdef class Parameter:
 
     @property
     def is_externally_controlled(self):
-        "Whether this parameter is being externally controlled by another element"
+        "Whether this parameter is being externally controlled by another element."
         return len(self.__external_setters) > 0
 
     def _reset_cvalue(self):
-        """Resets the C-level value. To be used in clean-up stage of an action."""
+        """Resets the C-level value, to be used in clean-up stage of an action."""
         self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
 
     cdef _set_value(self, value) :
@@ -580,10 +576,7 @@ cdef class Parameter:
         self._set_value(value)
 
     cdef int set_double_value(self, double value) except -1:
-        """
-        UNSAFE!
-        Only use when you know the parameter should be changing.
-        """
+        """UNSAFE, Only use when you know the parameter should be changing!"""
         # TODO (sjr) Not sure setting of self.__value here is reqd
         #            anymore as just setting __cvalue should suffice
         #            here now (as this method should only be called
@@ -725,10 +718,9 @@ cdef class Parameter:
 
 
 cdef class GeometricParameter(Parameter):
-    """Specialised parameter class for variables which are dependencies
-    of ABCD matrices. These include surface radii of curvature, lens focal
-    lengths, beamsplitter angles of incidence, space lengths and space
-    refractive indices.
+    """Specialised parameter class for variables which are dependencies of ABCD
+    matrices. These include surface radii of curvature, lens focal lengths, beamsplitter
+    angles of incidence, space lengths and space refractive indices.
 
     When setting the value of a GeometricParameter *outside of a simulation*, the dependent ABCD
     matrices get updated via the `update_abcd_matrices` C method. Inside a simulation,
@@ -774,8 +766,8 @@ cdef class GeometricParameter(Parameter):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void update_abcd_matrices(self) noexcept:
-        """Method for updating dependent ABCD matrices of the parameter *outside*
-        of a simulation."""
+        """Method for updating dependent ABCD matrices of the parameter *outside* of a
+        simulation."""
         cdef:
             dict abcd_matrices = self.owner._abcd_matrices
             list matrix_handles = list(abcd_matrices.values())
@@ -836,23 +828,23 @@ cdef class GeometricParameter(Parameter):
 
 
 class parameterproperty(property):
-    """
-    Descriptor class for declaring a simulation parameter. A simulation parameter
-    is one that can be changed during a simulation and affect the resulting outputs.
-    The idea is that output dependant variables should be marked as having been changed
-    or will be changed during a simulation run. This allows us to then optimise parts of
+    """Descriptor class for declaring a simulation parameter. A simulation parameter is
+    one that can be changed during a simulation and affect the resulting outputs. The
+    idea is that output dependant variables should be marked as having been changed or
+    will be changed during a simulation run. This allows us to then optimise parts of
     the model, as we can determine what will or will not be changing. This descriptor is
     paired with the :class:Parameter.
 
-    Parameters can then be superficially locked once a model has been built so accidentally
-    changing some parameter that isn't expected to change can flag a warning.
+    Parameters can then be superficially locked once a model has been built so
+    accidentally changing some parameter that isn't expected to change can flag a
+    warning.
     """
 
     def __init__(self, fget, fset, flocked, doc=None):
         super().__init__(fget, fset, doc=doc)
         self.__doc__ = doc
-        self.fget.__doc__ = ":getter: " + doc
-        self.fset.__doc__ = ":setter: " + doc
+        self.fget.__doc__ = ":`getter`: " + doc
+        self.fset.__doc__ = ":`setter`: " + doc
         self.flocked = flocked
         self.flocked.__doc__ = "Parameter locking function for " + doc
 
@@ -882,7 +874,8 @@ def float_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
-    """A parameter of an element whose value is decribed by a 64-bit floating point number"""
+    """A parameter of an element whose value is decribed by a 64-bit floating point
+    number."""
     return model_parameter(
         name, description, float, float,
         units=units, validate=validate, setter=setter,
@@ -895,7 +888,7 @@ def int_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
-    """A parameter of an element whose value is decribed by a 64-bit integer number"""
+    """A parameter of an element whose value is decribed by a 64-bit integer number."""
     return model_parameter(
         name, description, int, int,
         units=units, validate=validate, setter=setter,
@@ -909,8 +902,9 @@ def enum_parameter(
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     """A parameter of an element whose value is decribed by a Enum definition.
-    Enum must only use integer values to describe its members. Unlike a general
-    python Enum which can use strings.
+
+    Enum must only use integer values to describe its members. Unlike a general python
+    Enum which can use strings.
     """
     if not issubclass(enum, Enum):
         raise Exception("enum argument should be an enum.Enum type object")
@@ -948,7 +942,7 @@ def bool_parameter(
     name, description, units=None, validate=None, setter=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
-    """A parameter of an element whose value is decribed by a True or False value"""
+    """A parameter of an element whose value is decribed by a True or False value."""
     return model_parameter(
         name, description, bool, bool,
         units=units, validate=validate, setter=setter,
@@ -961,7 +955,9 @@ cdef object model_parameter(
     str name, str description, type _type, object _type_cast, str units, str validate, str setter,
     bint is_default, bint is_geometric, bint changeable_during_simulation
 ) :
-    """Decorator to register a model parameter with a double datatype field in the class.
+    """Decorator to register a model parameter with a double datatype field in the
+    class.
+
     This shouldn't be called by users. Use the [type]_parameter functions above instead.
     """
     if not issubclass(_type, allowed_datatypes):
@@ -1023,7 +1019,8 @@ cdef object model_parameter(
 def info_parameter(name, description, units=None):
     """Decorator to register an info parameter field in the class.
 
-    Info parameters are purely informative properties, and cannot be directly scanned using an axis.
+    Info parameters are purely informative properties, and cannot be directly scanned
+    using an axis.
     """
     def func(cls):
         cls._info_param_dict[cls][name] = (description, units)
@@ -1045,11 +1042,12 @@ def deref(parameter):
     return parameter
 
 def _operator(A, B, op):
-    """
-    Used in operater dunder methods in Parameter class, for compatibility with cython 0.x, since it handles
-    operator methods and the order of their arguments differently from cython3.
+    """Used in operater dunder methods in Parameter class, for compatibility with cython
+    0.x, since it handles operator methods and the order of their arguments differently
+    from cython3.
 
-    See https://cython.readthedocs.io/en/latest/src/userguide/special_methods.html#arithmetic-methods
+    See
+    https://cython.readthedocs.io/en/latest/src/userguide/special_methods.html#arithmetic-methods
     for details
     """
 

@@ -156,8 +156,9 @@ class Cavity(TraceDependency):
     def path(self):
         """The :class:`.OpticalPath` instance of the cavity.
 
-        :getter: Returns the path of the cavity (read-only), i.e. the shortest round trip
-        path from the start node of cavity (via a given node) back to the same node.
+        :`getter`: Returns the path of the cavity (read-only), i.e. the shortest round
+                   trip path from the start node of cavity (via a given node) back to
+                   the same node.
 
         See Also
         --------
@@ -186,8 +187,8 @@ class Cavity(TraceDependency):
     def is_fabry_perot(self):
         """Flag indicating whether the cavity is a Fabry-Perot cavity.
 
-        :getter: Returns true if the cavity is a Fabry-Perot, false otherwise (read-
-        only).
+        :`getter`: Returns true if the cavity is a Fabry-Perot, false otherwise
+                   (read-only).
         """
         if self.path is None:
             return False
@@ -338,18 +339,8 @@ class Cavity(TraceDependency):
     def ABCDx(self):
         """The tangential round-trip ABCD matrix of the cavity.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
         :`getter`: Returns the cavity round-trip matrix in the tangential plane
                    (read-only).
-=======
-        :getter: Returns the cavity round-trip matrix in the          tangential plane
-        (read-only).
->>>>>>> f066b085 (fix lint)
-=======
-        :getter: Returns the cavity round-trip matrix in the tangential plane (read-
-        only).
->>>>>>> 4b4060ce (more lint fix)
         """
         self.__tree.compute_rt_abcd(abcdx=self._ABCDx)
         return self._ABCDx
@@ -358,16 +349,7 @@ class Cavity(TraceDependency):
     def ABCDy(self):
         """The sagittal round-trip ABCD matrix of the cavity.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
         :`getter`: Returns the cavity round-trip matrix in the sagittal plane (read-only).
-=======
-        :getter: Returns the cavity round-trip matrix in the          sagittal plane
-        (read-only).
->>>>>>> f066b085 (fix lint)
-=======
-        :getter: Returns the cavity round-trip matrix in the sagittal plane (read-only).
->>>>>>> 4b4060ce (more lint fix)
         """
         self.__tree.compute_rt_abcd(abcdy=self._ABCDy)
         return self._ABCDy
