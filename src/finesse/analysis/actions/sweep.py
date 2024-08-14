@@ -243,8 +243,8 @@ class TupleSweep(Action):
 
     def __init__(
         self,
-        params: tuple[str | Parameter],
-        arrays: tuple[np.ndarray],
+        params: tuple[str | Parameter, ...],
+        arrays: tuple[np.ndarray, ...],
     ):
         """Sweep over multiple parameters, changing all of them every step of the sweep.
 
@@ -318,8 +318,7 @@ class TupleSweep(Action):
 
     def _requests(self, model, memo, first=True):
         memo["changing_parameters"].extend(self.params)
-        for action in self.actions:
-            action._requests(model, memo, False)
+        self.noaxis._requests(model, memo, False)
 
 
 class TupleSweepSolution(BaseSolution):
