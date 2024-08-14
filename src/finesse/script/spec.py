@@ -774,6 +774,7 @@ class KatSpec:
         self.register_analysis(
             make_analysis(actions.Sweep, "sweep", ref_args=("*args",))
         )
+        self.register_analysis(make_analysis(actions.TupleSweep, "tuplesweep"))
         self.register_analysis(make_analysis(actions.Change, "change"))
         self.register_analysis(make_analysis(actions.UpdateMaps, "update_maps"))
         self.register_analysis(

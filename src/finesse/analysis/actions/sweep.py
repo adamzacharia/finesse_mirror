@@ -1,21 +1,24 @@
-"""Sweep Action."""
+"""Sweep and TupleSweep Action."""
 
-from finesse.exceptions import FinesseException
+import logging
+import warnings
+from typing import Any
+
+import numpy as np
+
+from finesse import Parameter
+from finesse.analysis.actions.base import Action, convert_str_to_parameter
 from finesse.components import DegreeOfFreedom
-from ...parameter import Parameter, GeometricParameter, ParameterRef
+from finesse.env import warn
+from finesse.exceptions import FinesseException
+from finesse.solutions import BaseSolution
+from finesse.warnings import InvalidSweepVariableWarning, ModelParameterSettingWarning
+
 from ...element import ModelElement
+from ...parameter import GeometricParameter, ParameterRef
 from ...solutions import ArraySolution
 from ..runners import run_axes_scan
-from .base import Action, convert_str_to_parameter
 from .folder import Folder
-import logging
-import numpy as np
-import warnings
-from finesse.warnings import (
-    InvalidSweepVariableWarning,
-    ModelParameterSettingWarning,
-)
-from finesse.env import warn
 
 LOGGER = logging.getLogger(__name__)
 
@@ -227,3 +230,136 @@ class Sweep(Action):
                 #    state.model.beam_trace()
 
         return sol
+
+
+def to_tuple(arg: Any) -> tuple:
+    if isinstance(arg, (str, Parameter)):
+        return (arg,)
+    else:
+        return tuple(arg)
+
+
+class TupleSweep(Action):
+
+    def __init__(
+        self,
+        params: tuple[str | Parameter],
+        arrays: tuple[np.ndarray],
+    ):
+        """Sweep over multiple parameters, changing all of them every step of the sweep.
+
+        Examples
+        --------
+
+        >>> model.run(
+                TupleSweep(
+                    ('l1.P', 'm1.T'),
+                    (np.array([1, 2, 3]), np.array([0.2, 0.4, 0.6]))
+                    )
+                )
+
+        Will sweep in three steps:
+
+            - l1.P = 1, m1.T = 0.2
+            - l1.P = 2, m1.T = 0.4
+            - l1.P = 3, m1.T = 0.6
+
+        Parameters
+        ----------
+        params : tuple[str | Parameter]
+            Model parameters to sweep over.
+        arrays : tuple[np.ndarray]
+            Tuple of arrays containing sweep values. Needs 1 array per parameter and all
+            arrays should be the same length.
+        """
+        super().__init__("TupleSweep", True)
+        self.params: tuple[str | Parameter] = to_tuple(params)
+        self.arrays: tuple[np.ndarray] = to_tuple(arrays)
+        if len(self.params) != len(self.arrays):
+            raise ValueError("Number of parameters is not equal to number of arrays!")
+        for arr in self.arrays:
+            if len(arr) != len(self.arrays[0]):
+                raise ValueError("Arrays are not of equal length!")
+        self.n_values = len(self.arrays[0])
+        # prevent circular import
+        from finesse.analysis.actions import Noxaxis
+
+        self.noaxis = Noxaxis()
+
+    def _do(self, state):
+        rq = self.get_requests(state.model)
+        # need to call this function to make sure the parameter is actually the one in
+        # the model!
+        converted_params = tuple(
+            convert_str_to_parameter(state.model, par) for par in self.params
+        )
+        params = tuple(
+            [
+                *converted_params,
+                *(
+                    convert_str_to_parameter(state.model, _)
+                    for _ in rq["changing_parameters"]
+                ),
+            ]
+        )
+        if state.sim is None:
+            state.build_model(params, rq["input_nodes"], rq["output_nodes"])
+
+        sol = TupleSweepSolution(self.name, idcs=np.arange(self.n_values))
+        sol.parameter = self.params
+        sol.values = self.arrays
+
+        for i in range(self.n_values):
+            for param, array in zip(converted_params, self.arrays):
+                param.value = array[i]
+            state.sim.update_all_parameter_values()
+            sol.add(state.apply(self.noaxis))
+        return sol
+
+    def _requests(self, model, memo, first=True):
+        memo["changing_parameters"].extend(self.params)
+        for action in self.actions:
+            action._requests(model, memo, False)
+
+
+class TupleSweepSolution(BaseSolution):
+
+    def __init__(self, name: str, idcs: np.ndarray):
+        """Holds the output of a TupleSweep. For now inefficiently holds a child
+        solution for every single data point. Accessing a detector will concatenate all
+        values into a single array.
+
+        Parameters
+        ----------
+        name : str
+            Name of the solution
+        idcs : np.ndarray
+            Range of indices spanning the length of the TupleSweep arrays
+        """
+        super().__init__(name=name)
+        self.idcs = idcs
+        self._cache: dict[str, np.ndarray] = {}
+
+    @property
+    def detectors(self) -> tuple[str]:
+        assert all(
+            child.detectors == self.children[0].detectors for child in self.children
+        )
+        return self.children[0].detectors
+
+    def __getitem__(self, key):
+        # this is probably inefficient and will break if you add data to the solution
+        # after the TupleSweep is complete
+        if isinstance(key, str) and key in self.detectors:
+            if key not in self._cache:
+                self._cache[key] = np.empty_like(self.idcs, dtype=np.float64)
+                for i in self.idcs:
+                    self._cache[key][i] = self.children[i][key]
+            return self._cache[key]
+        else:
+            return super().__getitem__(key)
+
+    def plot(self, *args, **kwargs):
+        raise NotImplementedError(
+            "For now use manual plotting by accessing detector data directly"
+        )
