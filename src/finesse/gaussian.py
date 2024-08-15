@@ -374,9 +374,9 @@ def optimise_HG00_q_scipy(
     q,
     homs,
     accuracy=1e-6,
-    return_fit_result=False,
     fix_spot_size=False,
     astigmatic=False,
+    full_output=False,
     method="nelder-mead",
 ):
     """Computes the optimal complex beam parameter to describe an optical field,
@@ -398,24 +398,28 @@ def optimise_HG00_q_scipy(
         List of HG mode indices for each element in e
     accuracy : float, optional
         level to suppress HG20 and HG02 modes to
-    return_fit_result : bool, optional
-        When True the optimised result from Scipy minimize
-        is returned.
     fix_spot_size : bool, optional
         When True a non-linear optimiser is used and keeps the spot sized fixed
         to its current value. Useful for when you expect just the curvature of a
-        beam to be changing.
+        beam to be changing. Default, False.
     astigmatic : bool, optional
         When True the x and y beam parameters will be optimised separately. If
-        you know they should be equal then set this to False.
+        you know they should be equal then set this to False. Default False.
+    full_output : bool, optional
+        When True, a dictionary with the optimized array of HG modes and the result
+        returned by the scipy minimize function is returned. Default False.
+    method : str, optional
+        Optimization method used by scipy, Default 'nelder-mead'
 
     Returns
     -------
     qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
         Optimised beam parameters
-    res : Scipy fit result
-        optimised HG mode amplitude array, only when
-        `return_fit_result == True`
+    ret : dict
+        When full_output is True, a dictionary with entries
+
+        * 'field': optimized GH mode amplitude array
+        * 'res': Scipy fit result
     """
     from finesse.knm.tools import make_bayerhelms_matrix
     from scipy.optimize import minimize
@@ -425,12 +429,13 @@ def optimise_HG00_q_scipy(
     if np.squeeze(e).ndim != 1:
         raise RuntimeError("Optical field array should be 1-dimensional")
     # Remove HG00 phase otherwise this algortim fails to converge
-    e *= np.exp(-1j * np.angle(e[0]))
+    phase = np.angle(e[0])
+    e *= np.exp(-1j * phase)
     # Try and extract the q values
     try:
-        qx, qy = q
+        qx0, qy0 = q
     except TypeError:
-        qx = qy = q
+        qx0 = qy0 = q
 
     def fun(x):
         if astigmatic:
@@ -441,9 +446,9 @@ def optimise_HG00_q_scipy(
             imy = imx
         # Compute the scattering matrix, returning a KnmMatrix object
         kmat = make_bayerhelms_matrix(
-            qx,
+            qx0,
             rex + 1j * imx,
-            qy,
+            qy0,
             rey + 1j * imy,
             0,
             0,
@@ -460,10 +465,10 @@ def optimise_HG00_q_scipy(
             Rcy = np.inf if x[1] == 0 else 1 / x[1]
         # Compute the scattering matrix, returning a KnmMatrix object
         kmat = make_bayerhelms_matrix(
-            qx,
-            finesse.BeamParam(w=qx.w, Rc=Rcx, wavelength=qx.wavelength, nr=qx.nr),
-            qy,
-            finesse.BeamParam(w=qy.w, Rc=Rcy, wavelength=qy.wavelength, nr=qy.nr),
+            qx0,
+            finesse.BeamParam(w=qx0.w, Rc=Rcx, wavelength=qx0.wavelength, nr=qx0.nr),
+            qy0,
+            finesse.BeamParam(w=qy0.w, Rc=Rcy, wavelength=qy0.wavelength, nr=qy0.nr),
             0,
             0,
             select=homs,
@@ -473,65 +478,78 @@ def optimise_HG00_q_scipy(
 
     if not fix_spot_size:
         if astigmatic:
-            res = minimize(fun, (qx.z, qx.zr, qy.z, qy.zr), tol=accuracy, method=method)
+            res = minimize(
+                fun, (qx0.z, qx0.zr, qy0.z, qy0.zr), tol=accuracy, method=method
+            )
             qx = finesse.BeamParam(
-                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+                q=res.x[0] + 1j * res.x[1], wavelength=qx0.wavelength, nr=qx0.nr
             )
             qy = finesse.BeamParam(
-                q=res.x[2] + 1j * res.x[3], wavelength=qy.wavelength, nr=qy.nr
+                q=res.x[2] + 1j * res.x[3], wavelength=qy0.wavelength, nr=qy0.nr
             )
         else:
             res = minimize(
                 fun,
-                ((qx.z + qy.z) / 2, (qx.zr + qy.zr) / 2),
+                ((qx0.z + qy0.z) / 2, (qx0.zr + qy0.zr) / 2),
                 tol=accuracy,
                 method=method,
             )
             qx = finesse.BeamParam(
-                q=res.x[0] + 1j * res.x[1], wavelength=qx.wavelength, nr=qx.nr
+                q=res.x[0] + 1j * res.x[1], wavelength=qx0.wavelength, nr=qx0.nr
             )
             qy = finesse.BeamParam(
-                q=res.x[0] + 1j * res.x[1], wavelength=qy.wavelength, nr=qy.nr
+                q=res.x[0] + 1j * res.x[1], wavelength=qy0.wavelength, nr=qy0.nr
             )
     else:
         if astigmatic:
             res = minimize(
-                fun_fix_w, (1 / qx.Rc, 1 / qy.Rc), tol=accuracy, method=method
+                fun_fix_w, (1 / qx0.Rc, 1 / qy0.Rc), tol=accuracy, method=method
             )
             qx = finesse.BeamParam(
-                w=qx.w,
+                w=qx0.w,
                 Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
-                wavelength=qx.wavelength,
-                nr=qx.nr,
+                wavelength=qx0.wavelength,
+                nr=qx0.nr,
             )
             qy = finesse.BeamParam(
-                w=qy.w,
+                w=qy0.w,
                 Rc=1 / res.x[1] if res.x[1] != 0 else np.inf,
-                wavelength=qy.wavelength,
-                nr=qy.nr,
+                wavelength=qy0.wavelength,
+                nr=qy0.nr,
             )
         else:
             res = minimize(
                 fun_fix_w,
-                (1 / qx.Rc + 1 / qy.Rc) / 2,
+                (1 / qx0.Rc + 1 / qy0.Rc) / 2,
                 tol=accuracy,
                 method=method,
             )
             qx = finesse.BeamParam(
-                w=qx.w,
+                w=qx0.w,
                 Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
-                wavelength=qx.wavelength,
-                nr=qx.nr,
+                wavelength=qx0.wavelength,
+                nr=qx0.nr,
             )
             qy = finesse.BeamParam(
-                w=qy.w,
+                w=qy0.w,
                 Rc=1 / res.x[0] if res.x[0] != 0 else np.inf,
-                wavelength=qy.wavelength,
-                nr=qy.nr,
+                wavelength=qy0.wavelength,
+                nr=qy0.nr,
             )
 
-    if return_fit_result:
-        return qx, qy, res
+    if full_output:
+        kmat = make_bayerhelms_matrix(
+            qx0,
+            qx,
+            qy0,
+            qy,
+            0,
+            0,
+            select=homs,
+            reverse_gouy=False,
+        )
+        field = np.exp(1j * phase) * kmat.data @ e
+        return qx, qy, dict(field=field, res=res)
     else:
         return qx, qy
 

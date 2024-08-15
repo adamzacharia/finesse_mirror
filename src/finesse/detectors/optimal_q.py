@@ -92,6 +92,7 @@ class OptimalQWorkspace(DetectorWorkspace):
                     fix_spot_size=ws.fix_spot_size,
                     astigmatic=ws.astigmatic,
                     accuracy=self.accuracy,
+                    full_output=False,
                 )
             )
         except ConvergenceException:
