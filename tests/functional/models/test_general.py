@@ -1,7 +1,8 @@
-import finesse
-from finesse.exceptions import ModelMissingAttributeError, ModelClassAttributeError
-
 import pytest
+
+import finesse
+from finesse.components import Mirror
+from finesse.exceptions import ModelClassAttributeError, ModelMissingAttributeError
 
 
 @pytest.fixture
@@ -143,3 +144,16 @@ def test_get_namespaces_with_elements(model):
     """
     )
     assert model._get_namespaces() == [model.noises, model.spaces, model.wires]
+
+
+def test_get_elements_of_type(model):
+    model.parse(
+        """
+    m m1
+    m m2
+    l l1
+    """
+    )
+    assert model.get_elements_of_type("m") == (model.m1, model.m2)
+    assert model.get_elements_of_type(Mirror) == (model.m1, model.m2)
+    assert model.get_elements_of_type(Mirror, "Laser") == (model.m1, model.m2, model.l1)

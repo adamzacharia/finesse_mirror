@@ -587,7 +587,7 @@ class Model(Freezable):
     @property
     def readouts(self):
         """Returns all readouts in the model."""
-        return tuple(self.get_elements_of_type(_Readout))
+        return self.get_elements_of_type(_Readout)
 
     @property
     def elements(self):
@@ -1986,7 +1986,7 @@ class Model(Freezable):
             )
 
         if obj._unique_element:
-            if len(tuple(self.get_elements_of_type(type(obj)))) > 0:
+            if len(self.get_elements_of_type(type(obj))) > 0:
                 raise FinesseException(
                     f"An element with type {type(obj)} has already been added to the model"
                 )
@@ -3219,7 +3219,9 @@ class Model(Freezable):
         else:
             raise FinesseException(f"Cannot get an element using the input {value}")
 
-    def get_elements_of_type(self, *element_type):
+    def get_elements_of_type(
+        self, *element_type: type | str
+    ) -> tuple[ModelElement, ...]:
         """Extracts elements of a specific type from this model.
 
         Parameters
@@ -3229,19 +3231,30 @@ class Model(Freezable):
 
         Returns
         -------
-        generator
+        tuple
             The filtered results.
 
         Examples
         --------
         >>> IFO.get_elements_of_type(finesse.components.Mirror)
-        <filter object at 0x7fa34da6a080>
-        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
         (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
-        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror, finesse.components.Beamsplitter))
+        >>> tuple(IFO.get_elements_of_type("Mirror"))
+        (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
+        >>> IFO.get_elements_of_type(finesse.components.Mirror, finesse.components.Beamsplitter))
         (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>, <'bs1' @ 0x7ff81a50bf33 (Beamsplitter)>)
         """
-        return filter(lambda x: isinstance(x, element_type), self.elements.values())
+        # circular import
+        from finesse.script import KATSPEC
+
+        element_types = []
+        for el_type in element_type:
+            if isinstance(el_type, str):
+                element_types.append(KATSPEC.get_element_class(el_type))
+            elif isinstance(el_type, type):
+                element_types.append(el_type)
+        return tuple(
+            el for el in self.elements.values() if isinstance(el, tuple(element_types))
+        )
 
     def get_active_signal_nodes(self):
         """Returns the electrical and mechanical nodes that are active in a model, i.e.
