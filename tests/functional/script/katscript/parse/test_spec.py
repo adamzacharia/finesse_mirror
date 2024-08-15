@@ -1,5 +1,6 @@
 import pytest
 from finesse.script.spec import KATSPEC, KatSpec, make_element
+from finesse.components import Mirror
 
 
 @pytest.mark.parametrize("directive", KATSPEC.directives.keys())
@@ -19,3 +20,12 @@ def test_python_class_name_present_in_spec():
     spec = Spec()
     assert "int" in spec.directives
     assert "integer" in spec.directives
+
+
+def test_get_element_class():
+    assert KATSPEC.get_element_class("Mirror") is Mirror
+
+
+def test_get_element_class_missing():
+    with pytest.raises(ValueError):
+        KATSPEC.get_element_class("FooMirror")

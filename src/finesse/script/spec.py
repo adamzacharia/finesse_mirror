@@ -969,6 +969,29 @@ class KatSpec:
 
         return descriptors.get(_type, default)
 
+    def get_element_class(self, name: str) -> type:
+        """Get the corresponding python class for a katscript model element.
+
+        Parameters
+        ----------
+        name : str
+            name of a katscript element
+
+        Returns
+        -------
+        type
+            Python class for this element
+
+        Raises
+        ------
+        ValueError
+            When the element can not be found
+        """
+        try:
+            return self.elements[name].factory.item_type
+        except KeyError:
+            raise ValueError(f"'{name}' does not represent an element in KatScript")
+
 
 # Shared KatSpec instance.
 KATSPEC = KatSpec()
