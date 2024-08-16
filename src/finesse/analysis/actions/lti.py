@@ -7,7 +7,7 @@ from finesse.analysis.runners import (
     run_fsig_sweep4,
 )
 from finesse.solutions import BaseSolution
-from finesse.components import DegreeOfFreedom, Mirror, Pendulum
+from finesse.components import DegreeOfFreedom, Mirror, Pendulum, FreeMass
 from finesse.analysis.actions.base import Action, names_to_nodes
 import numpy as np
 import logging
@@ -21,6 +21,10 @@ from finesse.utilities.misc import deprecation_warning
 from typing import List, Tuple
 
 LOGGER = logging.getLogger(__name__)
+
+
+class UnsuspendedMirrorWarning(UserWarning):
+    """Warns the user of using an unsuspended mirror in a FrequencyResponse."""
 
 
 class FrequencyResponseSolution(BaseSolution):
@@ -405,13 +409,14 @@ class FrequencyResponse(Action):
     def _warn_unsuspended_mirrors(self, node: Node) -> None:
         if not isinstance(node.component, Mirror):
             return
-        for pend in node.component._model.get_elements_of_type(Pendulum):
+        for pend in node.component._model.get_elements_of_type(Pendulum, FreeMass):
             print(pend.connected_to)
-            if pend.connected_to is node:
+            if pend.connected_to is node or pend.connected_to is node.port:
                 return
         warnings.warn(
-            f"Using {self.__class__.__name__} action on "
-            f"unsuspended mirror {node.component}",
+            f"Using {self.__class__.__name__} action on unsuspended mirror"
+            f" {node.component}, consider adding a Pendulum or FreeMass",
+            UnsuspendedMirrorWarning,
             stacklevel=1,
         )
 

@@ -17,6 +17,7 @@ from finesse.components import (
 )
 import finesse.components as fc
 import finesse.analysis.actions as fa
+from finesse.analysis.actions.lti import UnsuspendedMirrorWarning
 
 
 @pytest.fixture
@@ -438,3 +439,21 @@ def test_laser_siggen_equals_frequency_response_2(type):
     H = sol.out.squeeze()
     assert np.allclose(H[0], out["up"], atol=1e-14)
     assert np.allclose(H[1].conj(), out["lo"], atol=1e-14)
+
+
+def test_unsuspended_mirror_warning():
+    m = Model()
+
+    m.parse(
+        """
+            l l1 P=1
+            m m1 R=0.01 T=0.99 phi=10
+            m m2 R=0.99 T=0.01
+            link(l1, m1, m2)
+            ReadoutDC trans m2.p2.o output_detectors=true
+            fsig(1)
+            """
+    )
+    f = np.geomspace(1e0, 1e5, 10)
+    with pytest.warns(UnsuspendedMirrorWarning):
+        m.run(FrequencyResponse(f, m.m2.mech.z, m.trans.DC))
