@@ -7,12 +7,14 @@ from finesse.analysis.runners import (
     run_fsig_sweep4,
 )
 from finesse.solutions import BaseSolution
-from finesse.components import DegreeOfFreedom
+from finesse.components import DegreeOfFreedom, Mirror, Pendulum
 from finesse.analysis.actions.base import Action, names_to_nodes
 import numpy as np
 import logging
 
-from finesse.components.node import NodeType
+import warnings
+
+from finesse.components.node import NodeType, Node
 from finesse.exceptions import FinesseException
 import collections.abc
 from finesse.utilities.misc import deprecation_warning
@@ -400,6 +402,19 @@ class FrequencyResponse(Action):
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
+    def _warn_unsuspended_mirrors(self, node: Node) -> None:
+        if not isinstance(node.component, Mirror):
+            return
+        for pend in node.component._model.get_elements_of_type(Pendulum):
+            print(pend.connected_to)
+            if pend.connected_to is node:
+                return
+        warnings.warn(
+            f"Using {self.__class__.__name__} action on "
+            f"unsuspended mirror {node.component}",
+            stacklevel=1,
+        )
+
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.inputs), dtype=np.dtype("long"))
         output_node_indices = np.zeros(len(self.outputs), dtype=np.dtype("long"))
@@ -421,6 +436,7 @@ class FrequencyResponse(Action):
                     input_scaling[i] /= state.sim.model_settings.x_scale
 
                 input_node_indices[i] = state.sim.signal.node_id(node)
+            self._warn_unsuspended_mirrors(node)
 
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
@@ -435,6 +451,7 @@ class FrequencyResponse(Action):
                     output_scaling[i] *= state.sim.model_settings.x_scale
 
                 output_node_indices[i] = state.sim.signal.node_id(node)
+            self._warn_unsuspended_mirrors(node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f

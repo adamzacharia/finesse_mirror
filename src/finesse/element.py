@@ -1,13 +1,19 @@
+from __future__ import annotations
+
 import weakref
 from copy import deepcopy
 import logging
 import warnings
+from typing import TYPE_CHECKING
 
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
 from .utilities.tables import Table
 from .freeze import canFreeze
 
 from collections import defaultdict, ChainMap
+
+if TYPE_CHECKING:
+    from finesse import Model
 
 LOGGER = logging.getLogger(__name__)
 
@@ -282,7 +288,7 @@ class ModelElement:
         return getattr(self, self.default_parameter_name).ref
 
     @property
-    def _model(self):
+    def _model(self) -> Model:
         """Internal reference to the model this element has been added to.
 
         Raises

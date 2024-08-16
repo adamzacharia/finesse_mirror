@@ -8,7 +8,7 @@ from finesse.cymath.cmatrix cimport SubCCSView
 from ..components.workspace cimport ConnectorWorkspace, FillFuncWrapper
 from ..components.workspace import Connections
 from ..cymath cimport complex_t
-from ..components import Connector, NodeType, NodeDirection
+from ..components import Connector, NodeType, NodeDirection, Port
 from ..parameter import float_parameter
 from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
@@ -28,15 +28,20 @@ cdef extern from "constants.h":
     long double PI
 
 
-def get_mechanical_port(connect_to):
+def get_mechanical_port(connect_to, requester):
+    error_msg = f"{requester} failed to find mechanical port of {connect_to} "
     # Handle different types of elements or mech ports to connect to
+    # mkolk: I don't believe a component like this exists
     if isinstance(connect_to, Connector):
         mech_ports = [p for p in connect_to.ports if p.type == NodeType.MECHANICAL]
         if len(mech_ports) > 1:
-            raise Exception(f"{connect_to} has more than one mechanical node so please specify which to use.")
+            raise ValueError(f"{error_msg} which has more than one mechanical node so please specify which to use.")
         return mech_ports[0]
-    else:
+    elif isinstance(connect_to, Port) and connect_to.type == NodeType.MECHANICAL:
         return connect_to
+    else:
+        raise TypeError(f"{error_msg} which is neither a mechanical port nor a model element containing a mechanical port")
+
 
 
 cdef class MIMOTFWorkspace(ConnectorWorkspace):
@@ -181,7 +186,7 @@ class FreeMass(Connector):
     def __init__(self, name, connected_to, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
         super().__init__(name)
         self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        mech_port = get_mechanical_port(connected_to, self)
         self.mass = mass
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
@@ -276,7 +281,7 @@ class Pendulum(Connector):
     def __init__(self, name, connected_to, mass=np.inf, Qz=1000, fz=1, I_yaw=np.inf, Qyaw=1000, fyaw=1, I_pitch=np.inf, Qpitch=1000, fpitch=1):
         super().__init__(name)
         self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        mech_port = get_mechanical_port(connected_to, self)
         self.mass = mass
         self.Qz = Qz
         self.fz = fz
@@ -411,7 +416,7 @@ class SuspensionZPK(Connector):
     def __init__(self, name, connected_to, zpk_plant):
         super().__init__(name)
         self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        mech_port = get_mechanical_port(connected_to, self)
         self.zpk_plant = zpk_plant
 
         # Add motion and force nodes to mech port.
