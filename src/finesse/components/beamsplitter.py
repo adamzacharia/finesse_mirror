@@ -31,6 +31,13 @@ LOGGER = logging.getLogger(__name__)
     changeable_during_simulation=False,
 )
 @float_parameter(
+    "Rcval",
+    "Radius of curvature iff x==y",
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@float_parameter(
     "Rcx",
     "Radius of curvature (x)",
     units="m",

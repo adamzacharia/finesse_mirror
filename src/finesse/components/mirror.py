@@ -28,6 +28,13 @@ LOGGER = logging.getLogger(__name__)
     "phi", "Microscopic tuning (360 degrees = 1 default wavelength)", units="degrees"
 )
 @float_parameter(
+    "Rcval",
+    "Radius of curvature iff x==y",
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@float_parameter(
     "Rcx",
     "Radius of curvature (x)",
     units="m",

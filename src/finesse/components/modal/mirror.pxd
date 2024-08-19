@@ -26,6 +26,7 @@ cdef class MirrorValues(BaseCValues):
         double T
         double L
         double phi
+        double Rcval
         double Rcx
         double Rcy
         double xbeta

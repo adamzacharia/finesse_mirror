@@ -13,6 +13,13 @@ from .general import Connector
 @float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
+    "Rcval",
+    "Radius of curvature iff x==y",
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@float_parameter(
     "Rcx",
     "Radius of curvature (x)",
     units="m",
@@ -241,16 +248,33 @@ following must be specified:
 
         >>> m.Rc = (2.5, 2.7)
         """
-        return np.array([self.Rcx.value, self.Rcy.value])
+        # When Rcx and Rcy are equal, return Rcval otherwise [Rcx, Rcy]
+        # Setting Rcx, Rcy and Rcval here in the Rc-getter is a hack.
+        # Unfortunately Rcx, Rcy or Rcval might be set directly.
+        if self.Rcx == self.Rcy:
+            # ensure Rcval, Rcx and Rcy are setup correctly
+            if self.Rcx != self.Rcval.ref:
+                self.Rcval = self.Rcx
+                self.Rcx = self.Rcy = self.Rcval.ref
+            return self.Rcval
+        else:
+            self.Rcval = None
+            return np.array([self.Rcx.value, self.Rcy.value])
 
     @Rc.setter
     def Rc(self, value):
         try:
-            self.Rcx = value[0]
-            self.Rcy = value[1]
+            if value[0] == value[1]:
+                self.Rcval = value[0]
+                self.Rcx = self.Rcy = self.Rcval.ref
+            else:
+                self.Rcx = value[0]
+                self.Rcy = value[1]
+                self.Rcval = None
         except (IndexError, TypeError):
-            self.Rcx = value
-            self.Rcy = value
+            # we did not get an array, assume scalar value
+            self.Rcval = value
+            self.Rcx = self.Rcy = self.Rcval.ref
 
     def actuate_roc(self, dioptres, direction=("x", "y")):
         r"""Actuate on the radius of curvature (RoC) of the surface with a specified
@@ -277,10 +301,20 @@ following must be specified:
             RoC plane to shift, defaults to both tangential and sagittal.
         """
         rcnew = lambda x: 2 / (dioptres + 2 / x)
-        if "x" in direction:
-            self.Rcx = rcnew(self.Rcx.value)
-        if "y" in direction:
-            self.Rcy = rcnew(self.Rcy.value)
+        myRc = self.Rc
+        try:
+            if "x" in direction:
+                myRc[0] = rcnew(myRc[0])
+            if "y" in direction:
+                myRc[1] = rcnew(myRc[1])
+            self.Rc = myRc
+        except (IndexError, TypeError):
+            myRc_arr = [myRc, myRc]
+            if "x" in direction:
+                myRc_arr[0] = rcnew(myRc)
+            if "y" in direction:
+                myRc_arr[1] = rcnew(myRc)
+            self.Rc = myRc_arr
 
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned
