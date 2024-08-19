@@ -80,13 +80,13 @@ class Surface(ABC, Connector):
 
     def _check_R(self, value):
         if not 0 <= value <= 1:
-            raise ValueError("Reflectivity must satisfy 0 <= R <= 1, but is {value}")
+            raise ValueError(f"Reflectivity must satisfy 0 <= R <= 1, but is {value}")
 
         return value
 
     def _check_T(self, value):
         if not 0 <= value <= 1:
-            raise ValueError("Transmissivity must satisfy 0 <= T <= 1, but is {value}")
+            raise ValueError(f"Transmissivity must satisfy 0 <= T <= 1, but is {value}")
 
         return value
 
