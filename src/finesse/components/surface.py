@@ -13,6 +13,13 @@ from .general import Connector
 @float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
+    "Rcval",
+    "Radius of curvature iff x==y",
+    units="m",
+    validate="_check_Rc",
+    is_geometric=True,
+)
+@float_parameter(
     "Rcx",
     "Radius of curvature (x)",
     units="m",
@@ -73,19 +80,19 @@ class Surface(ABC, Connector):
 
     def _check_R(self, value):
         if not 0 <= value <= 1:
-            raise ValueError("Reflectivity must satisfy 0 <= R <= 1")
+            raise ValueError("Reflectivity must satisfy 0 <= R <= 1, but is {value}")
 
         return value
 
     def _check_T(self, value):
         if not 0 <= value <= 1:
-            raise ValueError("Transmissivity must satisfy 0 <= T <= 1")
+            raise ValueError("Transmissivity must satisfy 0 <= T <= 1, but is {value}")
 
         return value
 
     def _check_L(self, value):
         if not 0 <= value <= 1:
-            raise ValueError("Loss must satisfy 0 <= L <= 1")
+            raise ValueError(f"Loss must satisfy 0 <= L <= 1, but is {value}")
 
         return value
 
@@ -143,20 +150,26 @@ class Surface(ABC, Connector):
         if L is not None and not isinstance(L, Symbol):
             L = self.L.datatype_cast(L)
 
+        # Count number of specified parameters in R, T, L
+        N = sum(x is not None for x in (R, T, L))
+
         # if any of R, T, L set with parameter refs in kat file
         # syntax then just set each attribute directly here and
         # skip completion of third argument / checking of RTL sum
         if any(isinstance(x, Resolving) for x in (R, T, L)):
-            if R is not None:
+            # at least of the R, T, L parameters references one of the other 3.
+            # Since we don't have access to the symbolic values here, we cannot
+            # resolve the 3rd from the other 2, so we require all 3 to be set
+            # explicitly.
+            if N == 3:
                 self.R = R
-            if T is not None:
                 self.T = T
-            if L is not None:
                 self.L = L
-
+            else:
+                msg = f"""Invalid combination passed to {self.name}.set_RTL. If R, T or L is referencing one of the other 3, all 3 parameters need to be specified.
+                """
+                raise ValueError(msg.strip())
             return
-
-        N = sum(x is not None for x in (R, T, L))
 
         if N < 2:
             msg = f"""Invalid combination passed to {self.name}.set_RTL. One of the
@@ -174,21 +187,22 @@ following must be specified:
             old_T = self.T.value
             old_L = self.L.value
 
+            # We have two out of the three: check which one is None
             try:
-                if R is not None:
+                if L is None:
                     self.R = R
-                else:
-                    self.R = 1 - (T + L)
-
-                if T is not None:
                     self.T = T
-                else:
-                    self.T = 1 - (R + L)
-
-                if L is not None:
+                    self.L = 1 - (self.R.ref + self.T.ref)
+                elif T is None:
+                    self.R = R
                     self.L = L
+                    self.T = 1 - (self.R.ref + self.L.ref)
+                elif R is None:
+                    self.T = T
+                    self.L = L
+                    self.R = 1 - (self.T.ref + self.L.ref)
                 else:
-                    self.L = 1 - (R + T)
+                    raise ValueError(f"Unexpected combination R={R}, T={T}, L={L}")
             except ValueError:
                 self.R = old_R
                 self.T = old_T
@@ -196,7 +210,7 @@ following must be specified:
 
                 raise
 
-        else:
+        else:  # i.e. N==3
             RTL_sum = R + T + L
 
             try:
@@ -241,16 +255,33 @@ following must be specified:
 
         >>> m.Rc = (2.5, 2.7)
         """
-        return np.array([self.Rcx.value, self.Rcy.value])
+        # When Rcx and Rcy are equal, return Rcval otherwise [Rcx, Rcy]
+        # Setting Rcx, Rcy and Rcval here in the Rc-getter is a hack.
+        # Unfortunately Rcx, Rcy or Rcval might be set directly.
+        if self.Rcx == self.Rcy:
+            # ensure Rcval, Rcx and Rcy are setup correctly
+            if self.Rcx != self.Rcval.ref:
+                self.Rcval = self.Rcx
+                self.Rcx = self.Rcy = self.Rcval.ref
+            return self.Rcval
+        else:
+            self.Rcval = None
+            return np.array([self.Rcx.value, self.Rcy.value])
 
     @Rc.setter
     def Rc(self, value):
         try:
-            self.Rcx = value[0]
-            self.Rcy = value[1]
+            if value[0] == value[1]:
+                self.Rcval = value[0]
+                self.Rcx = self.Rcy = self.Rcval.ref
+            else:
+                self.Rcx = value[0]
+                self.Rcy = value[1]
+                self.Rcval = None
         except (IndexError, TypeError):
-            self.Rcx = value
-            self.Rcy = value
+            # we did not get an array, assume scalar value
+            self.Rcval = value
+            self.Rcx = self.Rcy = self.Rcval.ref
 
     def actuate_roc(self, dioptres, direction=("x", "y")):
         r"""Actuate on the radius of curvature (RoC) of the surface with a specified
@@ -277,10 +308,20 @@ following must be specified:
             RoC plane to shift, defaults to both tangential and sagittal.
         """
         rcnew = lambda x: 2 / (dioptres + 2 / x)
-        if "x" in direction:
-            self.Rcx = rcnew(self.Rcx.value)
-        if "y" in direction:
-            self.Rcy = rcnew(self.Rcy.value)
+        myRc = self.Rc
+        try:
+            if "x" in direction:
+                myRc[0] = rcnew(myRc[0])
+            if "y" in direction:
+                myRc[1] = rcnew(myRc[1])
+            self.Rc = myRc
+        except (IndexError, TypeError):
+            myRc_arr = [myRc, myRc]
+            if "x" in direction:
+                myRc_arr[0] = rcnew(myRc)
+            if "y" in direction:
+                myRc_arr[1] = rcnew(myRc)
+            self.Rc = myRc_arr
 
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned
