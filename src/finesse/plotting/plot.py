@@ -950,7 +950,7 @@ class Plotter:
                     norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
                 mag_im = mag_ax.imshow(
-                    amplitude,
+                    np.flip(amplitude, 0),
                     extent=extent,
                     norm=norm,
                     cmap=cmap,
@@ -960,7 +960,7 @@ class Plotter:
 
                 phase = np.angle(data, degrees)
                 phase_im = phase_ax.imshow(
-                    phase,
+                    np.flip(phase, 0),
                     extent=extent,
                     cmap=cmap,
                     aspect="auto",
@@ -979,7 +979,7 @@ class Plotter:
                     norm = Plotter.colors.LogNorm(data.min(), data.max())
 
                 im = Plotter.plt.imshow(
-                    data,
+                    np.flip(data, 0),
                     extent=extent,
                     norm=norm,
                     cmap=cmap,
@@ -1108,7 +1108,7 @@ class Plotter:
 
             if not self.out.axes:  # single image
                 im = Plotter.plt.imshow(
-                    data.T,
+                    np.flip(data.T, 0),
                     norm=norm,
                     extent=extent,
                     cmap=cmap,
@@ -1177,7 +1177,7 @@ class Plotter:
             phase = np.angle(data, degrees)
             if not self.out.axes:  # single image
                 mag_im = mag_ax.imshow(
-                    amplitude.T,
+                    np.flip(amplitude.T, 0),
                     norm=norm,
                     extent=extent,
                     cmap=cmap,
@@ -1186,7 +1186,7 @@ class Plotter:
                 add_colorbar(mag_im, label=det + r" Amplitude [$\sqrt{W}$ px]")
 
                 phase_im = phase_ax.imshow(
-                    phase.T,
+                    np.flip(phase.T, 0),
                     extent=extent,
                     cmap=cmap,
                     aspect="equal",
@@ -1263,14 +1263,13 @@ class Plotter:
                 plot_func(x, data, label=det)
             else:
                 extent = [x.min(), x.max(), self.out.x1.min(), self.out.x1.max()]
-
                 if self.out.axes == 1:
                     norm = None
                     if log:
                         norm = Plotter.colors.LogNorm(data.min(), data.max())
 
                     im = Plotter.plt.imshow(
-                        data.T,
+                        np.flip(data, 0),
                         extent=extent,
                         norm=norm,
                         cmap=cmap,
@@ -1376,7 +1375,7 @@ class Plotter:
                         norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
                     mag_im = mag_ax.imshow(
-                        amplitude.T,
+                        np.flip(amplitude, 0),
                         norm=norm,
                         extent=extent,
                         cmap=cmap,
@@ -1385,7 +1384,7 @@ class Plotter:
                     add_colorbar(mag_im, label=r"Ampltide [$\sqrt{W}$ px]")
 
                     phase_im = phase_ax.imshow(
-                        phase.T,
+                        np.flip(phase, 0),
                         extent=extent,
                         cmap=cmap,
                         aspect="auto",
