@@ -12,7 +12,7 @@ def test_mirror_refl_trns_self_ref():
         """
     l L0 P=1
     link(L0, ITM)
-    m ITM R=1 T=1-ITM.R
+    m ITM R=1 T=1-ITM.R L=0
 
     pd refl ITM.p1.o
     pd trns ITM.p2.o
@@ -33,7 +33,7 @@ def test_mirror_refl_trns_via_variable():
         """
     l L0 P=1
     link(L0, ITM)
-    m ITM R=v T=1-v
+    m ITM R=v T=1-v L=0
 
     pd refl ITM.p1.o
     pd trns ITM.p2.o

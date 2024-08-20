@@ -47,7 +47,7 @@ def test_non_geometric_parameter_reset__no_symbols(fp_cavity_model: Model, chang
 
 @pytest.mark.parametrize(
     "change_name,start,stop",
-    (("ITM.Rcx", -1.5, -4), ("sc.L", 0.9, 1.9), ("ETM.Rcy", 2.4, 8.2)),
+    (("ITM.Rc", -1.5, -4), ("sc.L", 0.9, 1.9), ("ETM.Rc", 2.4, 8.2)),
 )
 def test_geometric_parameter_reset__no_symbols(
     fp_cavity_model: Model, change_name, start, stop

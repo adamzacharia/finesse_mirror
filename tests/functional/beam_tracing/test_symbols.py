@@ -28,14 +28,12 @@ def model_cavity():
 def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy):
     if dummy:
         # use dummy variable to scan RoCs instead
-        model_cavity.ETM.Rcx = model_cavity.dummy.ref
+        model_cavity.ETM.Rc = model_cavity.dummy.ref
         model_cavity.parse("xaxis(dummy, lin, 6000, 9000, 1)")
     else:
-        model_cavity.parse("xaxis(ETM.Rcx, lin, 6000, 9000, 1)")
+        model_cavity.parse("xaxis(ETM.Rc, lin, 6000, 9000, 1)")
 
-    model_cavity.ETM.Rcy = model_cavity.ETM.Rcx.ref
-    model_cavity.ITM.Rcx = -1 * model_cavity.ETM.Rcx.ref
-    model_cavity.ITM.Rcy = -1 * model_cavity.ETM.Rcx.ref
+    model_cavity.ITM.Rc = -1 * model_cavity.ETM.Rc.ref
 
     m1 = model_cavity.elements[mirror].ABCD(node1, node2, direction=direction).copy()
     model_cavity.run()
@@ -45,10 +43,8 @@ def test_ABCDs_xaxis_reset(model_cavity, mirror, direction, node1, node2, dummy)
 
 def test_cvalues_update_abcd(model_cavity):
     IFO = model_cavity
-    IFO.ETM.Rcy = IFO.ETM.Rcx.ref
-    IFO.ITM.Rcx = -1 * IFO.ETM.Rcx.ref
-    IFO.ITM.Rcy = -1 * IFO.ETM.Rcx.ref
-    IFO.parse("xaxis(ETM.Rcx, lin, 5580, 9000, 1)")
+    IFO.ITM.Rc = -1 * IFO.ETM.Rc.ref
+    IFO.parse("xaxis(ETM.Rc, lin, 5580, 9000, 1)")
     IFO.add_matched_gauss(IFO.L0.p1.o, "gL0")
     IFO.add(KnmDetector("k00", IFO.ITM, "11", 0, 0, 0, 0))
 

@@ -142,7 +142,7 @@ model, which you might not be able to lock to immediately.
 
     print("Results of dragging locks:")
     kat.run(DragLocks(method="newton",
-					  parameters=["NE.Rcx"],
+					  parameters=["NE.Rc"],
 					  stop_points=[1.8],
 				      relative=True,
 					  max_iterations=100))

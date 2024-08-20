@@ -468,9 +468,9 @@ can use :meth:`.Model.unparse` or :meth:`.Model.unparse_file`. Note that this do
         """
         l l1 P=10
         s s1 l1.p1 m1.p1
-        m m1 R=0.995 T=1-m1.R
+        m m1 R=0.995 T=1-m1.R L=0
         s s2 m1.p2 m2.p1 L=10
-        m m2 R=0.9999 T=1-m2.R
+        m m2 R=0.9999 T=1-m2.R L=0
         pd pd1 m2.p1.i
         pd pd2 m2.p2.o
         """

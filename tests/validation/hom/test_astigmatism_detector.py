@@ -34,6 +34,7 @@ def simple_laser_model():
         ("gL0.w0y", 1.3e-5, 3e-3),
         ("gL0.zx", -5.4, 6.3),
         ("gL0.zy", -11.1, 2.7),
+        # TODO: Not clear how get expect for Rcval or Rc and for Rcx/Rcy not astigmatic
         ("BS.Rcx", 32.5, 76.2),
         ("BS.Rcy", -23.2, 90.1),
         ("BS.alpha", -12, 33),
@@ -67,6 +68,20 @@ def test_astig_detector(simple_laser_model: Model, scan):
         # The above gives v. small astigmatism for small alpha so
         # set a suitable abs tolerance here
         atol = 1e-12
+    elif sparam == "BS.Rcx":
+        # For Rcx / Rcy this doesn't work for Rcval / Rc somehow
+        # otherwise still a reference to Rcval
+        IFO.BS.Rcx = IFO.BS.Rcval
+        IFO.BS.Rcy = IFO.BS.Rcx.ref
+        out = IFO.run(Xaxis(sparam, "lin", lower, upper, N - 1))
+        atol = 0
+    elif sparam == "BS.Rcy":
+        # For Rcx / Rcy we need to manually make it astigmatic, since it is
+        # otherwise still a reference to Rcval
+        IFO.BS.Rcy = IFO.BS.Rcval
+        IFO.BS.Rcx = IFO.BS.Rcy.ref
+        out = IFO.run(Xaxis(sparam, "lin", lower, upper, N - 1))
+        atol = 0
     else:
         out = IFO.run(Xaxis(sparam, "lin", lower, upper, N - 1))
         atol = 0

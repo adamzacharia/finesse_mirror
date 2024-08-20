@@ -1048,7 +1048,9 @@ def ex_coupled_cavity_commands():
     # Maximize the arm power with respect to the PRM curvature and ITMY lens
     # There are multiple optimisations that could be done here, depends on what
     # parameters you want to vary. This model is naturally astigmatic though due
-    # to the off-axis telescope.
+    # to the off-axis telescope, so we need to dereference Rcx and Rcy such that
+    # we can sweep them.
+    _model.PRM.Rcx = _model.PRM.Rcy = _model.PRM.Rcval
     opt_sol = _model.run(
         "maximize(Parm, [ITMYlens.f, PRM.Rcx, PRM.Rcy, PRM.phi, ETMY.phi])"
     )
@@ -1059,8 +1061,7 @@ def ex_coupled_cavity_commands():
     # is no mode-mismatch. If so, we then update the original model to use these
     # new values
     model.ITMYlens.f = opt_sol.x[0]
-    model.PRM.Rcx = opt_sol.x[1]
-    model.PRM.Rcy = opt_sol.x[2]
+    model.PRM.Rc = [opt_sol.x[1], opt_sol.x[2]]
     # Given the model is now in a perfectly matched state we can also take the
     # beam parameter at the input of the PRM and set the original model to use that
     model.PRM.p1.i.q = _model.PRM.p1.i.q
@@ -1396,7 +1397,7 @@ def ex_lock_actions():
     kat.run(
         DragLocks(
             method="newton",
-            parameters=["NE.Rcx"],
+            parameters=["NE.Rc"],
             stop_points=[1.8],
             relative=True,
             max_iterations=100,

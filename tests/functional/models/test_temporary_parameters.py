@@ -21,9 +21,13 @@ def test_simple(model):
         model.m1.Rc = 123.4
         model.m2.phi = 3141
         model.l1.P = 13
+        assert model.m1.Rc == 123.4
+        assert model.m1.Rcx.eval() == 123.4
+        assert model.m1.Rcy.eval() == 123.4
 
-    assert model.m1.Rc[0] != 123.4
-    assert model.m1.Rc[1] != 123.4
+    assert model.m1.Rc != 123.4
+    assert model.m1.Rcx != 123.4
+    assert model.m1.Rcy != 123.4
     assert model.m2.phi != 3141
     assert model.l1.P != 13
 

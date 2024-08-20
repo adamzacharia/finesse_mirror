@@ -270,18 +270,23 @@ following must be specified:
 
     @Rc.setter
     def Rc(self, value):
-        try:
-            if value[0] == value[1]:
-                self.Rcval = value[0]
+        # if we have self-references inside Rc, we can't assume stigmatic
+        if isinstance(value, Resolving):
+            self.Rcx = self.Rcy = value
+            self.Rcval = None
+        else:
+            try:
+                if value[0] == value[1]:
+                    self.Rcval = value[0]
+                    self.Rcx = self.Rcy = self.Rcval.ref
+                else:
+                    self.Rcx = value[0]
+                    self.Rcy = value[1]
+                    self.Rcval = None
+            except (IndexError, TypeError):
+                # we did not get an array, assume scalar value
+                self.Rcval = value
                 self.Rcx = self.Rcy = self.Rcval.ref
-            else:
-                self.Rcx = value[0]
-                self.Rcy = value[1]
-                self.Rcval = None
-        except (IndexError, TypeError):
-            # we did not get an array, assume scalar value
-            self.Rcval = value
-            self.Rcx = self.Rcy = self.Rcval.ref
 
     def actuate_roc(self, dioptres, direction=("x", "y")):
         r"""Actuate on the radius of curvature (RoC) of the surface with a specified

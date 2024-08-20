@@ -31,7 +31,7 @@ def test_in_and_out_of_action_Rc_change():
 
     out1 = ifo.run(
         Series(
-            Change({"PR.Rcx": ifo.PR.Rcx + 2, "PR.Rcy": ifo.PR.Rcy + 2}),
+            Change({"PR.Rc": ifo.PR.Rc + 2}),
             Noxaxis(name="noxaxis"),
         )
     )

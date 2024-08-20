@@ -88,8 +88,7 @@ def test_rc_sets_rcx_and_rcy__single(surface, Rc):
     """Test that setting a surface's Rc sets Rcx and Rcy to the same value."""
     obj = surface(name="cmp1")
     obj.Rc = Rc
-    Rcx, Rcy = obj.Rc
-    assert float(Rcx) == float(Rcy) == pytest.approx(Rc)
+    assert float(obj.Rcx) == float(obj.Rcy) == pytest.approx(Rc)
 
 
 @pytest.mark.parametrize("Rc", RADII_OF_CURVATURE_PAIRS)

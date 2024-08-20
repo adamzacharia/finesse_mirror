@@ -192,6 +192,7 @@ class Sweep(Action):
         # that branch off.
         pre_step = Folder("pre_step", self.pre_step, sol) if self.pre_step else None
         post_step = Folder("post_step", self.post_step, sol) if self.post_step else None
+        # TODO next line gives DeprecationWarning: Conversion of an array with ndim > 0 to a scalar is deprecated, and will error in future. Ensure you extract a single element from your array before performing this operation. (Deprecated NumPy 1.25.)
         run_axes_scan(
             state,
             self.axes,

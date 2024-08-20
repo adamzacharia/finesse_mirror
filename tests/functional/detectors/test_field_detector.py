@@ -25,7 +25,7 @@ def test_field_detector():
     model = finesse.script.parse(
         """
     l l1
-    mirror m1 T=0.09 R=1-m1.T
+    mirror m1 T=0.09 R=1-m1.T L=0
     link(l1.p1, 0, m1.p1)
     sgen sg l1.phs.i
     fsig(10000)
@@ -55,7 +55,7 @@ def test_field_detector_homs():
     model = finesse.script.parse(
         """
     l l1
-    mirror m1 T=0.09 R=1-m1.T
+    mirror m1 T=0.09 R=1-m1.T L=0
     link(l1.p1, 0, m1.p1)
     sgen sg l1.phs.i
     fsig(10000)

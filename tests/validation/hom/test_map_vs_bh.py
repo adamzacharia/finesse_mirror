@@ -162,7 +162,7 @@ def test_mirror_RoC_in_map(Rcx, Rcy):
     )
     x = y = np.linspace(-0.05, 0.05, 1000)
     X, Y = np.meshgrid(x, y)
-    Z = X ** 2 / 2 / model.m1.Rcx.value + Y ** 2 / 2 / model.m1.Rcy.value
+    Z = X**2 / 2 / model.m1.Rcx.eval() + Y**2 / 2 / model.m1.Rcy.eval()
 
     model.m1.surface_map = Map(x, y, opd=Z, is_focusing_element=True)
 

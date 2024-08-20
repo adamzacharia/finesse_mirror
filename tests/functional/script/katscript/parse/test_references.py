@@ -55,7 +55,7 @@ def test_reference():
 
 
 def test_self_reference__mirror():
-    model = parse("m m1 R=1-m1.T T=0.5")
+    model = parse("m m1 R=1-m1.T T=0.5 L=0")
     assert model.m1.T.value == 0.5
     assert model.m1.R.value == Constant(1) - model.m1.T.ref
 
