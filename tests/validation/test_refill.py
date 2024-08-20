@@ -30,12 +30,9 @@ def coupled_cavity():
 @pytest.mark.parametrize(
     "param",
     [
-        "m1.Rcx",
-        "m1.Rcy",
-        "m2.Rcx",
-        "m2.Rcy",
-        "m3.Rcx",
-        "m3.Rcy",
+        "m1.Rc",
+        "m2.Rc",
+        "m3.Rc",
         "s1.L",
         "s2.L",
         "m1.phi",

@@ -60,7 +60,7 @@ def coupled_cavity_model():
 
 @pytest.mark.parametrize(
     "change",
-    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    ("CAV.L", "ITM.Rc"),
 )
 def test_changing_cavity_geometry_forest(cavity_model: Model, change):
     """Check that the changing forest is the whole cavity model when setting a geometric
@@ -221,7 +221,7 @@ def test_changing_pre_bs_space_length_forest(cavity_model: Model):
 
 @pytest.mark.parametrize(
     "change",
-    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    ("CAV.L", "ITM.Rc", "ETM.Rc"),
 )
 def test_changing_cavity_geometry_with_laser_gauss_forest(cavity_model: Model, change):
     """Check that the changing forest is the whole cavity model excluding gauss tree
@@ -353,7 +353,7 @@ def test_changing_laser_gauss_forest(cavity_model: Model, change):
 
 def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
     """Check that the changing forest is the trees coming from BS1 when setting BS1.Rcx
-    tunable and cavity has highest trace priority."""
+    or BS1.Rc tunable and cavity has highest trace priority."""
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=-1")
 
@@ -381,7 +381,11 @@ def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
         (IFO.BS1.p4.i, IFO.BS1.p2.o),
     )
 
-    pchange = IFO.elements["BS1"].Rcx
+    if IFO.elements["BS1"].Rcx == IFO.elements["BS1"].Rcy:
+        pchange = IFO.elements["BS1"].Rc
+    else:
+        pchange = IFO.elements["BS1"].Rcx
+
     pchange.is_tunable = True
     with IFO.built() as sim:
         chng_forest = sim.trace_forest.forest
@@ -396,7 +400,7 @@ def test_changing_bs_roc_with_cavity_priority_forest(cavity_model: Model):
 
 def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
     """Check that the changing forest is the trees coming from BS1 when setting BS1.Rcx
-    tunable and gauss has highest trace priority."""
+    or BS1.Rc tunable and gauss has highest trace priority."""
     IFO = cavity_model
     IFO.parse("gauss gL0 L0.p1.o q=-1+1j priority=1")
 
@@ -428,7 +432,11 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
         (IFO.ITM.p1.i, IFO.ITM.p1.o),
     )
 
-    pchange = IFO.elements["BS1"].Rcx
+    if IFO.elements["BS1"].Rcx == IFO.elements["BS1"].Rcy:
+        pchange = IFO.elements["BS1"].Rc
+    else:
+        pchange = IFO.elements["BS1"].Rcx
+
     pchange.is_tunable = True
     with IFO.built() as sim:
         chng_forest = sim.trace_forest.forest
@@ -443,7 +451,7 @@ def test_changing_bs_roc_with_gauss_priority_forest(cavity_model: Model):
 
 @pytest.mark.parametrize(
     "change",
-    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    ("CAV.L", "ITM.Rc", "ETM.Rc"),
 )
 def test_changing_cavity_geometry_with_laser_gauss_disabled_forest(
     cavity_model: Model, change
@@ -529,7 +537,11 @@ def test_changing_itm_roc_with_laser_gauss_forest(cavity_model: Model):
         (IFO.ITM.p1.i, IFO.ITM.p1.o),
     )
 
-    IFO.ITM.Rcx.is_tunable = True
+    if IFO.ITM.Rcx == IFO.ITM.Rcy:
+        IFO.ITM.Rc.is_tunable = True
+    else:
+        IFO.ITM.Rcx.is_tunable = True
+
     with IFO.built() as sim:
         chng_forest = sim.trace_forest.forest
 
@@ -547,7 +559,7 @@ def test_changing_itm_roc_with_laser_gauss_forest(cavity_model: Model):
 )
 @pytest.mark.parametrize(
     "change_gauss",
-    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    ("CAV.L", "ITM.Rc", "ETM.Rc"),
 )
 def test_changing_cavity_geometry_and_laser_gauss_forest(
     cavity_model: Model, change_cav, change_gauss
@@ -612,7 +624,7 @@ def test_changing_cavity_geometry_and_laser_gauss_forest(
 
 @pytest.mark.parametrize(
     "change",
-    ("CAV.L", "ITM.Rcx", "ETM.Rcy"),
+    ("CAV.L", "ITM.Rc", "ETM.Rc"),
 )
 def test_changing_cavity_geometry_and_laser_gauss_reversed_priorities_forest(
     cavity_model: Model, change
@@ -686,7 +698,11 @@ def test_coupled_cavity_intersection_couplings(coupled_cavity_model: Model):
         (IFO.m2.p2.i, IFO.m2.p1.o),
     )
 
-    pchange = IFO.elements["m1"].Rcx
+    if IFO.elements["m1"].Rcx == IFO.elements["m1"].Rcy:
+        pchange = IFO.elements["m1"].Rc
+    else:
+        pchange = IFO.elements["m1"].Rcx
+
     pchange.is_tunable = True
     with IFO.built() as sim:
         assert len(sim.changing_mismatch_couplings) == len(expect_mm_couplings)
