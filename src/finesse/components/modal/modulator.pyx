@@ -1,7 +1,6 @@
 #cython: boundscheck=False, wraparound=False, initializedcheck=False
 
 from finesse.cymath cimport complex_t
-from finesse.cymath.math cimport radians
 from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.simulations.simulation cimport BaseSimulation
 from finesse.simulations.sparse.solver cimport SparseSolver
@@ -13,6 +12,7 @@ from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 from numpy cimport ndarray
 
+from scipy.special.cython_special cimport cosdg, sindg
 import numpy as np
 cimport numpy as np
 from scipy.special import jn
@@ -219,7 +219,7 @@ cdef object compute_factors(ModulatorWorkspace ws) :
     This function still needs optimising, plenty of Python calls still
     """
     cdef:
-        double phi = radians(ws.cvalues.phase)
+        double phi = ws.cvalues.phase
         double midx = ws.cvalues.midx
         Py_ssize_t i
 
@@ -233,26 +233,29 @@ cdef object compute_factors(ModulatorWorkspace ws) :
 
     elif ws.cvalues.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
-        phi += 0.5 * PI
+        phi += 90
         K12 = ws.K12.data
         K21 = ws.K21.data
 
     elif ws.sim.is_modal:
         if ws.cvalues.mod_type == ModulatorType.yaw:
-            ws.amps[:] = midx
+            ws.amps[:] = jn(ws.orders, midx)
+            phi += 90
             w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qx)
             w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qx)
             K12 = w2 * ws.K_yaw_sig.data @ ws.K12.data
             K21 = w1 * ws.K_yaw_sig.data @ ws.K21.data
 
         elif ws.cvalues.mod_type == ModulatorType.pitch:
-            ws.amps[:] = midx
+            ws.amps[:] = jn(ws.orders, midx)
+            phi += 90
             w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qy)
             w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qy)
             K12 = w2 * ws.K_pitch_sig.data @ ws.K12.data
             K21 = w1 * ws.K_pitch_sig.data @ ws.K21.data
 
-    np.exp(1j * phi * ws.orders, out=ws.phases)
+    for i in range(ws.N_orders):
+        ws.phases[i] = cosdg(phi * ws.orders[i]) + 1j * sindg(phi * ws.orders[i])
 
     if ws.cvalues.positive_only:
         ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps_view[0])
