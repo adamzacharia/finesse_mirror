@@ -116,7 +116,6 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
 
         self.nr1 = refractive_index(owner.p1)
         self.nr2 = refractive_index(owner.p2)
-
         self.cvalues = self.values
         self.mcc = self.carrier.connections
 
@@ -136,8 +135,10 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             )
             self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_settings.homs_view)
             self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_settings.homs_view)
-        else:
-            self.K_yaw_sig = self.K_pitch_sig = None
+            self.P1i_id = sim.trace_node_index[owner.p1.i]
+            self.P1o_id = sim.trace_node_index[owner.p1.o]
+            self.P2i_id = sim.trace_node_index[owner.p2.i]
+            self.P2o_id = sim.trace_node_index[owner.p2.o]
 
         order = int(owner.order.eval())
         self.N_orders = 2 * order + 1
@@ -222,30 +223,34 @@ cdef object compute_factors(ModulatorWorkspace ws) :
         double midx = ws.cvalues.midx
         Py_ssize_t i
 
+    K12 = K21 = 1
+
     if ws.cvalues.mod_type == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
         K12 = ws.K12.data
         K21 = ws.K21.data
+
     elif ws.cvalues.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
         K12 = ws.K12.data
         K21 = ws.K21.data
-    elif ws.cvalues.mod_type == ModulatorType.yaw:
-        ws.amps[:] = midx
-        w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qx)
-        w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qx)
-        K12 = w2 * ws.K_yaw_sig.data @ ws.K12.data
-        K21 = w1 * ws.K_yaw_sig.data @ ws.K21.data
-    elif ws.cvalues.mod_type == ModulatorType.pitch:
-        ws.amps[:] = midx
-        w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qy)
-        w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qy)
-        K12 = w2 * ws.K_pitch_sig.data @ ws.K12.data
-        K21 = w1 * ws.K_pitch_sig.data @ ws.K21.data
-    else:
-        raise ValueError()
+
+    elif ws.sim.is_modal:
+        if ws.cvalues.mod_type == ModulatorType.yaw:
+            ws.amps[:] = midx
+            w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qx)
+            w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qx)
+            K12 = w2 * ws.K_yaw_sig.data @ ws.K12.data
+            K21 = w1 * ws.K_yaw_sig.data @ ws.K21.data
+
+        elif ws.cvalues.mod_type == ModulatorType.pitch:
+            ws.amps[:] = midx
+            w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qy)
+            w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qy)
+            K12 = w2 * ws.K_pitch_sig.data @ ws.K12.data
+            K21 = w1 * ws.K_pitch_sig.data @ ws.K21.data
 
     np.exp(1j * phi * ws.orders, out=ws.phases)
 

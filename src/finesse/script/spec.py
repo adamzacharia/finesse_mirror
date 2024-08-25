@@ -435,6 +435,8 @@ class KatSpec:
         # Modulator types.
         "am",
         "pm",
+        "yaw",
+        "pitch",
         # Filter types.
         "lowpass",
         "highpass",

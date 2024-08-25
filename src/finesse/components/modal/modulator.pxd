@@ -85,6 +85,11 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         double nr1
         double nr2
 
+        Py_ssize_t P1i_id
+        Py_ssize_t P1o_id
+        Py_ssize_t P2i_id
+        Py_ssize_t P2o_id
+
     cdef readonly:
         dict carrier_frequency_couplings
         dict signal_frequency_couplings

@@ -93,3 +93,15 @@ def test_carrier_signal_coupling():
     assert np.allclose(sol["am9"], fmod(-1) * sol["ic"])
     assert np.allclose(sol["am9l"], fmod(-1) * sol["icl"])
     assert np.allclose(sol["am9u"], fmod(-1) * sol["icu"])
+
+
+def test_yaw_modulator():
+    base = finesse.Model()
+    base.parse(
+        """
+        l L0 P=1
+        mod EOM1 f=9M midx=0.1 order=1 mod_type=xm
+        """
+    )
+
+    base.run()
