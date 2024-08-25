@@ -100,7 +100,19 @@ def test_yaw_modulator():
     base.parse(
         """
         l L0 P=1
-        mod EOM1 f=9M midx=0.1 order=1 mod_type=xm
+        mod EOM1 f=9M midx=0.1 order=1 mod_type=yaw
+        """
+    )
+
+    base.run()
+
+
+def test_pitch_modulator():
+    base = finesse.Model()
+    base.parse(
+        """
+        l L0 P=1
+        mod EOM1 f=9M midx=0.1 order=1 mod_type=pitch
         """
     )
 

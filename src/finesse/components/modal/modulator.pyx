@@ -223,6 +223,7 @@ cdef object compute_factors(ModulatorWorkspace ws) :
         Py_ssize_t i
         bint shape_modulation
 
+    # Scattering matrix for shape modulation
     mod_K12 = mod_K21 = 1
 
     if ws.cvalues.mod_type == ModulatorType.am:
