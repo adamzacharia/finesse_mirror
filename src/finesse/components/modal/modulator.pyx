@@ -2,11 +2,13 @@
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.math cimport radians
+from finesse.cymath.gaussbeam cimport bp_beamsize
 from finesse.simulations.simulation cimport BaseSimulation
 from finesse.simulations.sparse.solver cimport SparseSolver
 from finesse.frequency cimport frequency_info_t
 from finesse.utilities import refractive_index
 from finesse.cymath.cmatrix cimport SubCCSView
+from finesse.knm.matrix cimport make_unscaled_X_scatter_knm_matrix, make_unscaled_Y_scatter_knm_matrix
 from libc.stdlib cimport calloc, free
 from libc.string cimport memset
 from numpy cimport ndarray
@@ -132,6 +134,10 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             self.set_knm_info(
                 "P2i_P1o", abcd_x=abcd_unity, abcd_y=abcd_unity, nr_from=self.nr2, nr_to=self.nr1, is_transmission=True
             )
+            self.K_yaw_sig = make_unscaled_X_scatter_knm_matrix(sim.model_settings.homs_view)
+            self.K_pitch_sig = make_unscaled_Y_scatter_knm_matrix(sim.model_settings.homs_view)
+        else:
+            self.K_yaw_sig = self.K_pitch_sig = None
 
         order = int(owner.order.eval())
         self.N_orders = 2 * order + 1
@@ -219,9 +225,27 @@ cdef object compute_factors(ModulatorWorkspace ws) :
     if ws.cvalues.mod_type == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
+        K12 = ws.K12.data
+        K21 = ws.K21.data
     elif ws.cvalues.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
+        K12 = ws.K12.data
+        K21 = ws.K21.data
+    elif ws.cvalues.mod_type == ModulatorType.yaw:
+        ws.amps[:] = midx
+        w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qx)
+        w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qx)
+        K12 = w2 * ws.K_yaw_sig.data @ ws.K12.data
+        K21 = w1 * ws.K_yaw_sig.data @ ws.K21.data
+    elif ws.cvalues.mod_type == ModulatorType.pitch:
+        ws.amps[:] = midx
+        w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qy)
+        w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qy)
+        K12 = w2 * ws.K_pitch_sig.data @ ws.K12.data
+        K21 = w1 * ws.K_pitch_sig.data @ ws.K21.data
+    else:
+        raise ValueError()
 
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
@@ -247,6 +271,7 @@ cdef void fill_optical_2_optical(
 
     assert(cpl_orders)
     assert(conn)
+
     compute_factors(ws)
 
     for i in range(N_cpl_orders):

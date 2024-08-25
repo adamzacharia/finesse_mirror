@@ -9,7 +9,9 @@ pm = Phase modulation
 cpdef enum ModulatorType:
     am
     pm
-    # TODO ddb need to add in alignment and mode-matching modulator
+    yaw
+    pitch
+    # TODO ddb need to add in mode-matching modulator form v2
 
 
 """Enum for the beamsplitter plane of incidence.

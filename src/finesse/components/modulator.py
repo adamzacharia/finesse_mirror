@@ -1,4 +1,5 @@
 """Optical components performing modulation of beams."""
+
 import logging
 import finesse
 import numpy as np
@@ -56,9 +57,12 @@ class Modulator(Connector, FrequencyGenerator):
         amplitude modulation. Defaults to 1.
 
     mod_type : str, optional
-        Modulation type, either 'am' (:ref:`amplitude
-        modulation<amp_mod>`) or 'pm' (:ref:`phase
-        modulation<phase_mod>`). Defaults to 'pm'.
+        Modulation type:
+        -  'am' (:ref:`amplitude modulation<amp_mod>`)
+        -  'pm' (:ref:`phase modulation<phase_mod>`)
+        -  'xm' (:ref:`alignment modulation<alignment_mod>`)
+        -  'ym' (:ref:`alignment modulation<alignment_mod>`)
+        Defaults to 'pm'.
 
     phase : float, optional
         Relative phase of modulation (in degrees). Defaults to 0.0.
@@ -260,3 +264,6 @@ class Modulator(Connector, FrequencyGenerator):
                     self.midx.is_changing or self.phase.is_changing,
                 )
         return ws
+
+
+# %%

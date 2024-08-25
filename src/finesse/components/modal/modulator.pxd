@@ -75,6 +75,8 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
         KnmMatrix K12
         KnmMatrix K21
 
+        KnmMatrix K_yaw_sig, K_pitch_sig
+
         # Arrays of scattering losses for each mode coupling
         double[::1] K12_loss
         double[::1] K21_loss
