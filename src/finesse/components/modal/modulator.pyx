@@ -113,7 +113,6 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             ModulatorSignalConnections(sim.signal) if sim.signal else None,
             ModulatorValues()
         )
-
         self.nr1 = refractive_index(owner.p1)
         self.nr2 = refractive_index(owner.p2)
         self.cvalues = self.values
@@ -222,37 +221,36 @@ cdef object compute_factors(ModulatorWorkspace ws) :
         double phi = ws.cvalues.phase
         double midx = ws.cvalues.midx
         Py_ssize_t i
+        bint shape_modulation
 
-    K12 = K21 = 1
+    mod_K12 = mod_K21 = 1
 
     if ws.cvalues.mod_type == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
-        K12 = ws.K12.data
-        K21 = ws.K21.data
-
+        shape_modulation = False
     elif ws.cvalues.mod_type == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 90
-        K12 = ws.K12.data
-        K21 = ws.K21.data
-
+        shape_modulation = False
     elif ws.sim.is_modal:
         if ws.cvalues.mod_type == ModulatorType.yaw:
             ws.amps[:] = jn(ws.orders, midx)
             phi += 90
             w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qx)
             w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qx)
-            K12 = w2 * ws.K_yaw_sig.data @ ws.K12.data
-            K21 = w1 * ws.K_yaw_sig.data @ ws.K21.data
+            mod_K12 = w2 * ws.K_yaw_sig.data
+            mod_K21 = w1 * ws.K_yaw_sig.data
+            shape_modulation = True
 
         elif ws.cvalues.mod_type == ModulatorType.pitch:
             ws.amps[:] = jn(ws.orders, midx)
             phi += 90
             w1 = bp_beamsize(&ws.sim.trace[ws.P1o_id].qy)
             w2 = bp_beamsize(&ws.sim.trace[ws.P2o_id].qy)
-            K12 = w2 * ws.K_pitch_sig.data @ ws.K12.data
-            K21 = w1 * ws.K_pitch_sig.data @ ws.K21.data
+            mod_K12 = w2 * ws.K_pitch_sig.data
+            mod_K21 = w1 * ws.K_pitch_sig.data
+            shape_modulation = True
 
     for i in range(ws.N_orders):
         ws.phases[i] = cosdg(phi * ws.orders[i]) + 1j * sindg(phi * ws.orders[i])
@@ -263,10 +261,13 @@ cdef object compute_factors(ModulatorWorkspace ws) :
         for i in range(-ws.cvalues.order, 0):
             ws.amps[ws.N_orders + i] = 0.0
 
-    # TODO ddb can use a faster outer product here probably
-    np.multiply.outer(ws.amps * ws.phases, ws.K12.data, out=ws.factors_12)
-    np.multiply.outer(ws.amps * ws.phases, ws.K21.data, out=ws.factors_21)
-
+    for i in range(ws.N_orders):
+        if not shape_modulation or ws.orders[i] == 0:
+            ws.factors_12[i] = ws.amps[i] * ws.phases[i] * ws.K12.data
+            ws.factors_21[i] = ws.amps[i] * ws.phases[i] * ws.K21.data
+        else:
+            ws.factors_12[i] = ws.amps[i] * ws.phases[i] * (mod_K12 @ ws.K12.data)
+            ws.factors_21[i] = ws.amps[i] * ws.phases[i] * (mod_K21 @ ws.K21.data)
 
 cdef void fill_optical_2_optical(
     ModulatorWorkspace ws,
