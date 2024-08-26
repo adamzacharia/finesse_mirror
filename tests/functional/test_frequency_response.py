@@ -9,15 +9,10 @@ from finesse.analysis.actions import (
     FrequencyResponse3,
     FrequencyResponse4,
 )
-from finesse.components import (
-    Squeezer,
-    Beamsplitter,
-    Laser,
-    ReadoutDC,
-)
+from finesse.components import Squeezer, Beamsplitter, Laser, ReadoutDC, Pendulum
 import finesse.components as fc
 import finesse.analysis.actions as fa
-from finesse.analysis.actions.lti import UnsuspendedMirrorWarning
+from finesse.analysis.actions.lti import UnsuspendedOpticWarning
 
 
 @pytest.fixture
@@ -441,19 +436,33 @@ def test_laser_siggen_equals_frequency_response_2(type):
     assert np.allclose(H[1].conj(), out["lo"], atol=1e-14)
 
 
-def test_unsuspended_mirror_warning():
+@pytest.fixture
+def unsuspended_optic_model():
     m = Model()
 
     m.parse(
         """
             l l1 P=1
-            m m1 R=0.01 T=0.99 phi=10
+            m m1 R=0.01 T=0.99
             m m2 R=0.99 T=0.01
             link(l1, m1, m2)
             ReadoutDC trans m2.p2.o output_detectors=true
             fsig(1)
             """
     )
-    f = np.geomspace(1e0, 1e5, 10)
-    with pytest.warns(UnsuspendedMirrorWarning):
-        m.run(FrequencyResponse(f, m.m2.mech.z, m.trans.DC))
+    return m, np.geomspace(1e0, 1e5, 10)
+
+
+def test_unsuspended_optic_warning(unsuspended_optic_model):
+    m, f = unsuspended_optic_model
+    with pytest.warns(UnsuspendedOpticWarning):
+        m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
+
+
+@pytest.mark.filterwarnings(
+    f"error::{UnsuspendedOpticWarning.__module__}.{UnsuspendedOpticWarning.__name__}"
+)
+def test_unsuspend_optic_warning_no_false_positives(unsuspended_optic_model):
+    m, f = unsuspended_optic_model
+    m.add(Pendulum("pend", m.m2.mech, mass=5, fz=10))
+    m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))

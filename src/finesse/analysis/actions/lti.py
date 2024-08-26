@@ -7,7 +7,7 @@ from finesse.analysis.runners import (
     run_fsig_sweep4,
 )
 from finesse.solutions import BaseSolution
-from finesse.components import DegreeOfFreedom, Mirror, Pendulum, FreeMass
+from finesse.components import DegreeOfFreedom, Mirror, Pendulum, FreeMass, Beamsplitter
 from finesse.analysis.actions.base import Action, names_to_nodes
 import numpy as np
 import logging
@@ -23,8 +23,9 @@ from typing import List, Tuple
 LOGGER = logging.getLogger(__name__)
 
 
-class UnsuspendedMirrorWarning(UserWarning):
-    """Warns the user of using an unsuspended mirror in a FrequencyResponse."""
+class UnsuspendedOpticWarning(UserWarning):
+    """Warns the user of using an unsuspended optic while driving F_z in a
+    FrequencyResponse."""
 
 
 class FrequencyResponseSolution(BaseSolution):
@@ -406,17 +407,22 @@ class FrequencyResponse(Action):
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
-    def _warn_unsuspended_mirrors(self, node: Node) -> None:
-        if not isinstance(node.component, Mirror):
+    def _warn_unsuspended_optic(self, node: Node) -> None:
+        # This function warn users who try to drive an optic with a force that does not
+        # have mechanics (Pendulum, Freemass) attached to it, to avoid them being
+        # confused that their transfer function is zero everywhere
+        if node.name != "F_z":
+            return
+        if not isinstance(node.component, (Mirror, Beamsplitter)):
             return
         for pend in node.component._model.get_elements_of_type(Pendulum, FreeMass):
-            print(pend.connected_to)
-            if pend.connected_to is node or pend.connected_to is node.port:
+            if pend.connected_to in (node, node.component, node.port):
                 return
         warnings.warn(
-            f"Using {self.__class__.__name__} action on unsuspended mirror"
-            f" {node.component}, consider adding a Pendulum or FreeMass",
-            UnsuspendedMirrorWarning,
+            f"Using {self.__class__.__name__} action to drive F_z on an "
+            f"unsuspended mirror/beamsplitter {node.component}, consider adding a "
+            "Pendulum or FreeMass",
+            UnsuspendedOpticWarning,
             stacklevel=1,
         )
 
@@ -441,7 +447,7 @@ class FrequencyResponse(Action):
                     input_scaling[i] /= state.sim.model_settings.x_scale
 
                 input_node_indices[i] = state.sim.signal.node_id(node)
-            self._warn_unsuspended_mirrors(node)
+            self._warn_unsuspended_optic(node)
 
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
@@ -456,7 +462,7 @@ class FrequencyResponse(Action):
                     output_scaling[i] *= state.sim.model_settings.x_scale
 
                 output_node_indices[i] = state.sim.signal.node_id(node)
-            self._warn_unsuspended_mirrors(node)
+            self._warn_unsuspended_optic(node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f
