@@ -37,6 +37,11 @@ class UnsuspendedOpticWarning(UserWarning):
     FrequencyResponse."""
 
 
+class InfiniteMassWarning(UserWarning):
+    """Warns the user of using an optic with infinite mass while driving F_z in a
+    FrequencyResponse."""
+
+
 class FrequencyResponseSolution(BaseSolution):
     """A solution from running a :class:`FrequencyResponse` action on a model. This
     solution contains the frequency vector and potentially multiple input and output
@@ -439,6 +444,13 @@ class FrequencyResponse(Action):
             return
         for pend in node.component._model.get_elements_of_type(Pendulum, FreeMass):
             if pend.connected_to in (node, node.component, node.port):
+                if pend.mass == np.inf:
+                    warnings.warn(
+                        f"Using {self.__class__.__name__} action to drive F_z on an "
+                        f"optic {pend} with infinite mass",
+                        InfiniteMassWarning,
+                        stacklevel=1,
+                    )
                 return
         warnings.warn(
             f"Using {self.__class__.__name__} action to drive F_z on an "
