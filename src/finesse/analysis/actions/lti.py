@@ -1,5 +1,7 @@
 """Collection of Actions that deal linear time invariant (LTI) modelling tasks."""
 
+from __future__ import annotations
+
 from finesse.analysis.runners import (
     run_fsig_sweep,
     run_fsig_sweep2,
@@ -7,7 +9,14 @@ from finesse.analysis.runners import (
     run_fsig_sweep4,
 )
 from finesse.solutions import BaseSolution
-from finesse.components import DegreeOfFreedom, Mirror, Pendulum, FreeMass, Beamsplitter
+from finesse.components import (
+    DegreeOfFreedom,
+    Mirror,
+    Pendulum,
+    FreeMass,
+    Beamsplitter,
+    Port,
+)
 from finesse.analysis.actions.base import Action, names_to_nodes
 import numpy as np
 import logging
@@ -18,7 +27,7 @@ from finesse.components.node import NodeType, Node
 from finesse.exceptions import FinesseException
 import collections.abc
 from finesse.utilities.misc import deprecation_warning
-from typing import List, Tuple
+from typing import List, Tuple, Iterable
 
 LOGGER = logging.getLogger(__name__)
 
@@ -324,7 +333,7 @@ class FrequencyResponse(Action):
     solving for multiple RHS input vectors.
 
     This action does not alter the model state. This action will ignore any currently
-    definied signal generator elements in the model.
+    defined signal generator elements in the model.
 
     Produces an output transfer matrix from each input node to some readout output.
     The shape of the output matrix is:
@@ -339,9 +348,9 @@ class FrequencyResponse(Action):
     ----------
     f : array, double
         Frequencies to compute the transfer functions over
-    inputs : iterable[str or Element]
+    inputs : Iterable[str  |  DegreeOfFreedom  |  Port  |  Node]
         Mechanical or electrical node to inject signal at
-    outputs : iterable[str or Element]
+    outputs : Iterable[str  |  DegreeOfFreedom  |  Port  |  Node]
         Mechanical or electrical nodes to measure output at
     open_loop : bool, optional
         Computes open loop transfer functions if the system has closed
@@ -372,7 +381,13 @@ class FrequencyResponse(Action):
     """
 
     def __init__(
-        self, f, inputs, outputs, *, open_loop=False, name="frequency_response"
+        self,
+        f: np.ndarray,
+        inputs: Iterable[str | DegreeOfFreedom | Port | Node],
+        outputs: Iterable[str | DegreeOfFreedom | Port | Node],
+        *,
+        open_loop: bool = False,
+        name: str = "frequency_response",
     ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
@@ -400,8 +415,15 @@ class FrequencyResponse(Action):
                     return x.AC.o.full_name
             elif isinstance(x, (str, np.str_)):
                 return x
-            else:  # Try and get full_name
+            elif isinstance(x, (Port, Node)):  # Try and get full_name
                 return x.full_name
+            else:
+                raise TypeError(
+                    f"{self.__class__.__name__} requires mechanical nodes as "
+                    f"{'inputs' if input else 'outputs'}, or strings representing "
+                    "mechanical nodes or Ports containing a mechanical node. "
+                    f"Received {x}"
+                )
 
         self.inputs = list(process(i, True) for i in inputs)
         self.outputs = list(process(o, False) for o in outputs)
