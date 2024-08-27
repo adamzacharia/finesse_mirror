@@ -38,6 +38,8 @@ a radially quadratic term and a circular aperture.
     from finesse.utilities.maps import circular_aperture
     import matplotlib.pyplot as plt
 
+    finesse.init_plotting()
+
     # Always worth using a different x/y size to ensure you plot the
     # correct variable later and do not transpose anything by accident
     x = np.linspace(-0.1, 0.1, 100)
