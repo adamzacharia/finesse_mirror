@@ -38,3 +38,13 @@ def test_specific_parameter_help(component_type, args, params):
     for param in params:
         attr = getattr(component, param)
         assert attr.__doc__ != type(attr).__doc__
+
+
+def test_autogen_name_parameter_full_name():
+    import finesse
+
+    model = finesse.Model()
+    model.parse("m m1")
+    model.parse("m m2")
+    model.add(finesse.components.Space(None, model.m1.p1, model.m2.p1))
+    assert model.m1.p1.space.L.full_name == "m1_p1__m2_p1.L"
