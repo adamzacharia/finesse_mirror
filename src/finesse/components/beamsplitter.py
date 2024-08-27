@@ -448,18 +448,8 @@ class Beamsplitter(Surface):
         alpha2_rad = np.arcsin(sin_alpha2_rad)
         return np.degrees(alpha2_rad)
 
-    def _plane_of_incidence(self, direction):
-        assert direction in ["x", "y"]
-        if self.plane == PlaneOfIncidence.xz:
-            return direction
-        elif self.plane == PlaneOfIncidence.yz:
-            return "x" if direction == "y" else "y"
-        else:
-            raise ValueError(
-                f"PlaneOfIncidence must be one of {tuple(_ for _ in PlaneOfIncidence.__members__.keys())}"
-            )
-
     def __symbolise_ABCD(self, from_node, to_node, direction):
+        assert direction in ["x", "y"]
         if direction == "x":
             Rc = self.Rcx.ref
         else:
@@ -476,39 +466,60 @@ class Beamsplitter(Surface):
         nro = refractive_index(to_node, symbolic=True)
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
+            if self.plane == PlaneOfIncidence.xz:
+                if direction == "x":
+                    ABCD = abcd.beamsplitter_refl_t
+                else:
+                    ABCD = abcd.beamsplitter_refl_s
+
+            elif self.plane == PlaneOfIncidence.yz:
+                if direction == "x":
+                    ABCD = abcd.beamsplitter_refl_s
+                else:
+                    ABCD = abcd.beamsplitter_refl_t
+            else:
+                raise ValueError()
+
             # reflection
             if from_node.port is self.p3 or from_node.port is self.p4:
-                M_sym = abcd.beamsplitter_refl(
+                M_sym = ABCD(
                     -Rc,
                     alpha2,
-                    nr1=nri,
-                    nr2=nro,
-                    direction=self._plane_of_incidence(direction),
+                    nr=nri,
                 )
             else:
-                M_sym = abcd.beamsplitter_refl(
+                M_sym = ABCD(
                     Rc,
                     alpha1,
-                    nr1=nri,
-                    nr2=nro,
-                    direction=self._plane_of_incidence(direction),
+                    nr=nri,
                 )
+
         else:  # transmission
+            if self.plane == PlaneOfIncidence.xz:
+                if direction == "x":
+                    ABCD = abcd.beamsplitter_trans_t
+                else:
+                    ABCD = abcd.beamsplitter_trans_s
+
+            elif self.plane == PlaneOfIncidence.yz:
+                if direction == "x":
+                    ABCD = abcd.beamsplitter_trans_s
+                else:
+                    ABCD = abcd.beamsplitter_trans_t
+
             if from_node.port is self.p3 or from_node.port is self.p4:
-                M_sym = abcd.beamsplitter_trans(
+                M_sym = ABCD(
                     -Rc,
                     alpha2,
                     nr1=nri,
                     nr2=nro,
-                    direction=self._plane_of_incidence(direction),
                 )
             else:
-                M_sym = abcd.beamsplitter_trans(
+                M_sym = ABCD(
                     Rc,
                     alpha1,
                     nr1=nri,
                     nr2=nro,
-                    direction=self._plane_of_incidence(direction),
                 )
 
         key = (from_node, to_node, direction)

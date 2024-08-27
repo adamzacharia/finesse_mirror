@@ -165,19 +165,19 @@ def test_plane_of_incidence(model):
     # check that the transmissions correctly swap the planes with unequal RoCs
     assert np.allclose(
         bs_xz2.ABCD(1, 3, "x"),
-        abcd.beamsplitter_trans(Rcx, aoi, 1, nr, "x"),
+        abcd.beamsplitter_trans_t(Rcx, aoi, 1, nr),
     )
     assert np.allclose(
         bs_xz2.ABCD(1, 3, "y"),
-        abcd.beamsplitter_trans(Rcy, aoi, 1, nr, "y"),
+        abcd.beamsplitter_trans_s(Rcy, aoi, 1, nr),
     )
     assert np.allclose(
         bs_yz2.ABCD(1, 3, "x"),
-        abcd.beamsplitter_trans(Rcx, aoi, 1, nr, "y"),
+        abcd.beamsplitter_trans_s(Rcx, aoi, 1, nr),
     )
     assert np.allclose(
         bs_yz2.ABCD(1, 3, "y"),
-        abcd.beamsplitter_trans(Rcy, aoi, 1, nr, "x"),
+        abcd.beamsplitter_trans_t(Rcy, aoi, 1, nr),
     )
 
 

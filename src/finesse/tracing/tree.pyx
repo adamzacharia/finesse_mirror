@@ -782,7 +782,7 @@ cdef class TraceTree:
         cdef TraceTree t = self
         while t is not None:
             if abcdx != NULL:
-                c_abcd_multiply(abcdx, t.c_left_abcd_x, out=abcdx, m2_refl_transform=t.is_left_surf_refl)
+                c_abcd_multiply(abcdx, t.c_left_abcd_x, out=abcdx)
             if abcdy != NULL:
                 c_abcd_multiply(abcdy, t.c_left_abcd_y, out=abcdy)
 

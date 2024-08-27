@@ -40,7 +40,6 @@ cpdef np.ndarray[double, ndim=2] compute_numeric_abcd(TraceTree last_branch, uni
         if is_x_plane:
             abcd_multiply(
                 M_view, t.left_abcd_x, out=M_view,
-                m2_refl_transform=t.is_left_surf_refl,
             )
         else:
             abcd_multiply(
