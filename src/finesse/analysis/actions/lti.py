@@ -12,8 +12,6 @@ from finesse.solutions import BaseSolution
 from finesse.components import (
     DegreeOfFreedom,
     Mirror,
-    Pendulum,
-    FreeMass,
     Beamsplitter,
     Port,
 )
@@ -32,14 +30,8 @@ from typing import List, Tuple, Iterable
 LOGGER = logging.getLogger(__name__)
 
 
-class UnsuspendedOpticWarning(UserWarning):
-    """Warns the user of using an unsuspended optic while driving F_z in a
-    FrequencyResponse."""
-
-
-class InfiniteMassWarning(UserWarning):
-    """Warns the user of using an optic with infinite mass while driving F_z in a
-    FrequencyResponse."""
+class UncoupledNodeWarning(UserWarning):
+    """Warns the user of driving an uncoupled F_z node in a FrequencyResponse."""
 
 
 class FrequencyResponseSolution(BaseSolution):
@@ -434,7 +426,7 @@ class FrequencyResponse(Action):
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
-    def _warn_unsuspended_optic(self, node: Node) -> None:
+    def _chech_fz_z_coupling(self, node: Node) -> None:
         # This function warn users who try to drive an optic with a force that does not
         # have mechanics (Pendulum, Freemass) attached to it, to avoid them being
         # confused that their transfer function is zero everywhere
@@ -442,21 +434,15 @@ class FrequencyResponse(Action):
             return
         if not isinstance(node.component, (Mirror, Beamsplitter)):
             return
-        for pend in node.component._model.get_elements_of_type(Pendulum, FreeMass):
-            if pend.connected_to in (node, node.component, node.port):
-                if pend.mass == np.inf:
-                    warnings.warn(
-                        f"Using {self.__class__.__name__} action to drive F_z on an "
-                        f"optic {pend} with infinite mass",
-                        InfiniteMassWarning,
-                        stacklevel=1,
-                    )
-                return
+        component = node.component
+        if node._model.is_node_coupled(
+            node, [n for n in component.mech.nodes if n is not Node]
+        ):
+            return
         warnings.warn(
-            f"Using {self.__class__.__name__} action to drive F_z on an "
-            f"unsuspended mirror/beamsplitter {node.component}, consider adding a "
-            "Pendulum or FreeMass",
-            UnsuspendedOpticWarning,
+            f"Using {self.__class__.__name__} action to drive the F_z node of a "
+            "Mirror/Beamsplitter, which is not coupled to any other mechanical node",
+            UncoupledNodeWarning,
             stacklevel=1,
         )
 
@@ -481,7 +467,7 @@ class FrequencyResponse(Action):
                     input_scaling[i] /= state.sim.model_settings.x_scale
 
                 input_node_indices[i] = state.sim.signal.node_id(node)
-            self._warn_unsuspended_optic(node)
+            self._chech_fz_z_coupling(node)
 
         for i, node in enumerate(
             names_to_nodes(state.model, self.outputs, default_hints=("output",))
@@ -496,7 +482,7 @@ class FrequencyResponse(Action):
                     output_scaling[i] *= state.sim.model_settings.x_scale
 
                 output_node_indices[i] = state.sim.signal.node_id(node)
-            self._warn_unsuspended_optic(node)
+            self._chech_fz_z_coupling(node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f

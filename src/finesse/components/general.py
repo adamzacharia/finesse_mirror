@@ -620,16 +620,25 @@ class Connector(ModelElement):
                 interaction_type
             )
 
-    def is_valid_coupling(self, from_node, to_node):
+    def is_valid_coupling(self, from_node, to_node, check_enabled=False):
         """Flags whether the provided node coupling exists at this connector."""
-        return (from_node.full_name, to_node.full_name) in self.__connections.values()
+        for connection_id, node_pair in self.__connections.items():
+            if (from_node.full_name, to_node.full_name) == node_pair:
+                if check_enabled and (
+                    check_func := self.__enabled_checks.get(connection_id, False)
+                ):
+                    return check_func()
+                return True
+        return False
 
-    def check_coupling(self, from_node, to_node):
+    def check_coupling(self, from_node, to_node, check_enabled=False):
         """Checks that a coupling exists between `from_node` -> `to_node` and raises a
         ``ValueError`` if not."""
-        fname, tname = from_node.full_name, to_node.full_name
-        if (fname, tname) not in self.__connections.values():
-            raise NoCouplingError(f"No coupling exists between {fname} -> {tname}")
+        if not self.is_valid_coupling(from_node, to_node, check_enabled):
+            raise NoCouplingError(
+                "No coupling exists between "
+                f"{from_node.full_name} -> {from_node.full_name}"
+            )
 
     def _parse_from_to_nodes(self, from_node, to_node):
         if isinstance(from_node, numbers.Integral):

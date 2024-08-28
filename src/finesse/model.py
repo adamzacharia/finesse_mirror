@@ -16,6 +16,7 @@ from functools import wraps
 from typing import Any
 import warnings
 
+
 import numpy as np
 import networkx as nx
 from deprecated import deprecated
@@ -683,6 +684,34 @@ class Model(Freezable):
             for _, attr in self.__network.nodes(data=True)
             if attr["weakref"]().type in node_types
         ]
+
+    def is_node_coupled(self, node: Node, target_nodes: list[Node]) -> bool:
+        """Checks whether ``node`` has any type of coupling to any of the nodes in
+        ``target_nodes``
+
+        Parameters
+        ----------
+        node : Node
+            Node to check whether it is coupled
+        target_nodes : list[Node]
+            List of nodes to check if ``node`` is coupled to
+
+        Returns
+        -------
+        bool
+            Whether any coupling was found
+        """
+        if isinstance(target_nodes, Node):
+            target_nodes = [target_nodes]
+
+        # Need to check all connectors since mechanical connectors duplicate nodes
+        # without updating the `component` attribute
+        connectors: tuple[Connector] = self.get_elements_of_type(Connector)
+        for connector in connectors:
+            for target_node in target_nodes:
+                if connector.is_valid_coupling(node, target_node, check_enabled=True):
+                    return True
+        return False
 
     @property
     def optical_nodes(self):
