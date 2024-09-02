@@ -1047,6 +1047,8 @@ class Model(Freezable):
             - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
             - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
 
+        See also :ref:`_phase_configurations`
+
         This can be used to change the computation of light field phases in the
         Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
         any more for the TEM00 mode because of the Gouy phase. Furthermore, the coupling
