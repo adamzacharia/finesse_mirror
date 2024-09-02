@@ -2698,6 +2698,14 @@ class Model(Freezable):
             else:
                 self.connect(*objs, *details, verbose=verbose)
 
+    def get_open_ports(self):
+        """Return all optical ports that are not connected to a space."""
+        open_ports = {}
+        for node in self.optical_nodes:
+            if node.space is None:  # Not connected to anything = open port
+                open_ports[node.port] = None
+        return tuple(open_ports.keys())
+
     def get_elements_connected_to(self, element):
         """Returns a set of elements that `element` is connected to.
 
