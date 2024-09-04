@@ -1,4 +1,6 @@
 from finesse.tracing.tree cimport TraceTree, DependencyType
+from finesse.utilities.collections cimport OrderedSet
+
 
 cdef class tree_container:
     cdef:
@@ -6,7 +8,7 @@ cdef class tree_container:
         Py_ssize_t size
 
         # All the optical nodes covered by all the trees
-        set node_coverage
+        OrderedSet node_coverage
 
     cdef clear(self)
     cdef append(self, TraceTree tree)
@@ -39,7 +41,7 @@ cdef class TraceForest:
     cdef int _add_beamsplitter_branch_trees(self) except -1
     cdef int _add_backwards_nonsymm_trees(self) except -1
 
-    cpdef set find_untraversed_nodes(self)
+    cpdef OrderedSet find_untraversed_nodes(self)
 
     ### Searching and attributes ###
 

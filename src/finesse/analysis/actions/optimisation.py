@@ -10,6 +10,7 @@ from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
 # from finesse.components.readout import ReadoutDetectorOutput
 from finesse.utilities.misc import is_iterable
+from finesse.utilities import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -172,7 +173,7 @@ class Optimize(Action):
         if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = OrderedSet(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
         if not isinstance(self.detector, str):
