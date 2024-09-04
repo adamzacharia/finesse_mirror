@@ -6,7 +6,7 @@ import pytest
 @pytest.mark.parametrize(
     "script,zero_k00,zero_tem00_gouy",
     (
-        ("", True, True),
+        ("", False, True),
         ("true", True, True),
         ("false", False, True),
         ("true, true", True, True),

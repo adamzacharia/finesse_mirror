@@ -7,26 +7,33 @@ Phase configuration settings
 .. warning::
 
     Use the `phase 0` or `phase 2` option, which can be set with
-    `model.phase_config(zero_k00=False, zero_tem00_gouy=False)` or
-    `model.phase_config(zero_k00=False, zero_tem00_gouy=True)`, for physically correct
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=False)`` or
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=True)``, for physically correct
     results.
 
-The phase command can be used to switch on/off some simplifications with respect
-to the phase of the light field to aid in simulating systems more easily.
-This was an option in previous versions of |Finesse| and was known as the `phase`
-command. It was a bitflag setting to switch between two options for controlling the
-phase settings that made it easier to run simple calculations quickly without
-having to set up a sensing and control scheme - which was laborious in previous
-versions of |Finesse|. With the new actions available in |Finesse| 3 you can more easily
-put optical systems at sensible operating points, therefore these phase options
-are less useful as files are not tuned by hand to be at a chosen operating point.
+.. note::
+
+    Since version 3.0a28 the default phase setting is now
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=True)``.
+
+The phase command can be used to switch on/off some simplifications when dealing
+with the phase of the light field. This is to aid in simulating systems more
+easily.
+
+In previous versions of |Finesse| this was known as the `phase` command.
+It was a bitflag setting that switched two options for running simple
+simulations quickly without having to set up a sensing and control scheme -
+which was laborious in previous versions of |Finesse|. With the new actions
+available in |Finesse| 3 you can more easily put optical systems at sensible
+operating points, therefore these phase options are less useful as files are not
+tuned by hand to be at a particular operating point.
 
 These options were referred to in previous versions of |Finesse| as:
 
-- phase 0: No simplification. This means for example that the Gouy phase of a
+- ``phase 0``: No simplification. This means for example that the Gouy phase of a
   TEM00 is not zero and thus a space of arbitrary length is in general not
   resonant to the carrier field
-- phase 1: The phase of coupling coefficients is shifted such that the phase of
+- ``phase 1``: The phase of coupling coefficients is shifted such that the phase of
   k00 is 0. The phases of all coupling coefficients knm for one field coupling,
   for example, a reflection at one side of a mirror, are changed by the same
   amount. To some effect that resembles the movement of the optical surface.
@@ -34,12 +41,12 @@ These options were referred to in previous versions of |Finesse| as:
   the surface (e.g. two reflections and two transmissions), this does not
   describe a physically realistic situation. In fact, it might invalidate energy
   conservation or produce other weird effects.
-- phase 2: The phase accumulated in a ``space`` component is adjusted such that the
+- ``phase 2``: The phase accumulated in a ``space`` component is adjusted such that the
   phase of TEM00 set to 0. This simply removes the effect from the Gouy phase on
   the ``resonance`` of the space components, i.e. the length of a space is made to
   no longer be an integer multiple of the wavelength in order to produce the
   desired effect of ``resonance`` for the TEM00 mode.
-- phase 3: Both of the above (1+2)
+- ``phase 3``: Both of the above (1+2)
 
 In |Finesse| 3 these are now set using the
 :meth:`finesse.model.Model.phase_config`.
@@ -50,8 +57,8 @@ This accepts keyword arguments which are easier to remember than the bitflag inp
 - ``phase 1 == zero_k00=True, zero_tem00_gouy=False``
 - ``phase 0 == zero_k00=False, zero_tem00_gouy=False``
 
-Users performing complex simulations should ensure they do not use
-`zero_k00=True`. This will mean that the numerical value for tuning optic positions
+Users performing complex simulations should ensure they only use
+`zero_k00=False`. This will mean that the numerical value for tuning optic positions
 for obvious operating points will not apply. For example, resonating a
 Fabry-Perot cavity for HG00 with ``phase 3`` will use mirrors with ``phi=0``,
 this is not likely to be the case with ``phase 2`` or ``phase 0``. In such cases,

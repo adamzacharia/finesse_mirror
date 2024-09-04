@@ -1391,13 +1391,12 @@ def ex_lock_actions():
             scale_factor=1,
         )
     )
-    print()
     print("Results of dragging locks:")
     kat.run(
         DragLocks(
             method="newton",
             parameters=["NE.Rcx"],
-            stop_points=[1.8],
+            stop_points=[1],
             relative=True,
             max_iterations=100,
         )

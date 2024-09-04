@@ -325,15 +325,6 @@ def graphviz_draw(
     The svg format sometimes crops the image too hard, which results in clipped
     nodes or edges, if that happens increase the |pad| graph_attr or use the
     |png| format.
-
-    Examples
-    --------
-    .. code-block::
-
-        import finesse.ligo
-        import finesse.plotting
-        kat = finesse.ligo.make_aligo()
-        finesse.plotting.graph.graphviz_draw(kat)
     """
     from ..env import has_pygraphviz
 

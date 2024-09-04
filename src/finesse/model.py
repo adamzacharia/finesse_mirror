@@ -237,7 +237,7 @@ class Model(Freezable):
         # Higher order mode related attributes.
         self._settings.homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self._settings.is_modal = False
-        self._settings.phase_config.zero_k00 = True
+        self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
         self._settings.phase_config.v2_transmission_phase = True
 
@@ -1040,7 +1040,7 @@ class Model(Freezable):
             raise ValueError(f"Value is not valid {value}")
 
     @locked_when_built
-    def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
+    def phase_config(self, zero_k00=False, zero_tem00_gouy=True):
         """Coupling coefficient and Gouy phase scaling:
 
             - phase_level 3 == zero_k00=True, zero_tem00_gouy=True
