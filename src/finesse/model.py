@@ -239,7 +239,7 @@ class Model(Freezable):
         self._settings.is_modal = False
         self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
-        self._settings.phase_config.v2_transmission_phase = True
+        self._settings.phase_config.v2_transmission_phase = False
 
         # Constants.
         config_consts = config_instance()["constants"]
