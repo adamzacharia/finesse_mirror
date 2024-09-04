@@ -2,4 +2,4 @@ test-windows:
   image: mcr.microsoft.com/windows/server:ltsc2022
   tags:
     - nikhef-windows
-  script: ./non-existing
+  script: echo 'hello'
