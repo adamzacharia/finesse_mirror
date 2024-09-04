@@ -3,6 +3,7 @@ import pytest
 import finesse
 from finesse.components import Mirror
 from finesse.exceptions import ModelClassAttributeError, ModelMissingAttributeError
+from finesse.utilities.collections import OrderedSet
 
 
 @pytest.fixture
@@ -109,7 +110,7 @@ def test_reduce_model_path_class_attr(model):
 
 
 def test_get_namespace_paths_empty(model):
-    assert model._get_namespace_paths() == set()
+    assert model._get_namespace_paths() == OrderedSet()
 
 
 def test_get_namespace_paths_with_elements(model):

@@ -15,6 +15,7 @@ from .random import Change
 from .sensing import SensingMatrixDC, SensingMatrixSolution
 from ...simulations.sparse.simulation import SparseMatrixSimulation
 from tqdm.auto import tqdm
+from finesse.utilities import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -278,7 +279,7 @@ class RunLocks(Action):
             next(
                 filter(
                     lambda x: x.oinfo.name == lock.error_signal.name,
-                    set(
+                    OrderedSet(
                         # workspaces can be in both lists
                         (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
                     ),
