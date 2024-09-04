@@ -1,4 +1,5 @@
 test-windows:
+  image: mcr.microsoft.com/windows:ltsc2019
   tags:
     - nikhef-windows
   script: ./non-existing
