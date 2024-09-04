@@ -1,6 +1,3 @@
-stages:
-  - test-windows
-
 test-windows:
   tags:
     - nikhef-windows
