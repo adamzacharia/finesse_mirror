@@ -1,26 +1,63 @@
 .. include:: /defs.hrst
-.. _beamsplitter:
+.. _beamsplitter_phase:
 
-***********************
-Mirror and beamsplitter
-***********************
 
-As from Fresnel equations, passive optical components, such as mirrors, beam splitters and lenses, can be described as flat thin layers linearly coupling with the incident light. When light impinges on that surface, both reflection and refraction of the light may occur. A coupling coefficient is the ratio of the reflected, or transmitted, light to the incident light. These ratios are generally complex, describing not only the relative amplitudes but also the phase shifts at the interface.
+Mirror and beamsplitter phase relationships
+*******************************************
 
-We define a mirror as the contact plane between two media. We derive the coupling coefficients under normal incidence. To do that, we calculate the phase jump for the transmitted and reflected beam. Finally, we obtain the phase for the transmitted beam as a function pf the position of the mirror.
-We repeat this study for a beam splitter, which is similar to a mirror except for an inclination angle.
+As from Fresnel equations, passive optical components, such as mirrors,
+beamsplitters and lenses, can be described as flat thin layers linearly coupling
+with the incident light. When light impinges on that surface, both reflection
+and refraction of the light may occur. A coupling coefficient is the ratio of
+the reflected, or transmitted, light to the incident light. These ratios are
+generally complex, describing not only the relative amplitudes but also the
+phase shifts at the interface.
 
+We define a mirror as the contact plane between two media. We derive the
+coupling coefficients under normal incidence. To do that, we calculate the phase
+jump for the transmitted and reflected beam. Finally, we obtain the phase for
+the transmitted beam as a function pf the position of the mirror.  We repeat
+this for a beamsplitter, which is similar to a mirror except for an angle of
+incidence.
+
+The phase relationship used is important to conserve energy. A variety exist in
+literature, the two most common are either a symmetric or anti-symmetric
+relationship between the two sides of the optic. Many theory papers use the
+anti-symmetric case which has no phase accumlated on transmission and one of the
+sides accquiring a 180 degree phase shift. The other symmetric case is where
+neither reflection accumulates any phase, but the transmission from either side
+has a 90 degree shift, or a factor of complex :math:`i`.
+
+Both should be physically consistent, the differences will often be in the
+detunings you need to use in a model to place an interferometer at the correct
+operating point. In more complicated scenarios however this phase relationship
+must be expanded. Below also highlights the relationship between an arbitrary
+reflecting surface with a refractive index and an angle of incidence difference
+on each side. The problem is no longer symmetric and must be treated more
+carefully. By default |Finesse| will use the below relationships when it sees
+such cases. This should be taken into account if you are doing analytic
+comparisons.
+
+.. note::
+
+    You can revert back to |Finesse| v2 behaviour by changing the model settings.
+    This can be changed using `self._settings.phase_config.v2_transmission_phase = False`.
 
 Mirror
 ######
 
-The coupling of light field amplitudes with a mirror under normal incidence can be described as follows: there are two coherent input fields, :math:`a_{1}` impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two output fields leave the mirror, :math:`b_{1}` and :math:`b_{2}`.
+The coupling of light field amplitudes with a mirror under normal incidence can
+be described as follows: there are two coherent input fields, :math:`a_{1}`
+impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two
+output fields leave the mirror, :math:`b_{1}` and :math:`b_{2}`.
 
 .. _fig_flat_surface:
 .. figure:: images/flat_surface.*
    :align: center
 
-   Schematic for two coherent beams falling on the front and back surface of a mirror, :math:`a_{1}` and :math:`a_{2}`,  along with the outcoming beams reflected off either surface, :math:`b_{1}` and :math:`b_{2}`.
+   Schematic for two coherent beams falling on the front and back surface of a
+   mirror, :math:`a_{1}` and :math:`a_{2}`,  along with the outcoming beams
+   reflected off either surface, :math:`b_{1}` and :math:`b_{2}`.
 
 The following linear equations can be used to describe the coupling:
 
@@ -42,14 +79,21 @@ The following linear equations can be used to describe the coupling:
 Tuning
 ******
 
-We define the *tuning* :math:`\phi_{0}` of a surface as the change in the mirror position expressed in radiants (with respect to the reference plane). A tuning of :math:`\phi_{0}=2\pi` translates the mirror by one vacuum wavelength (default wavelength set in |Finesse|): :math:`x=\lambda_{0}`. The direction of the change is defined to be in the direction of the normal vector on the front surface.
+We define the *tuning* :math:`\phi_{0}` of a surface as the change in the mirror
+position expressed in radiants (with respect to the reference plane). A tuning
+of :math:`\phi_{0}=2\pi` translates the mirror by one vacuum wavelength (default
+wavelength set in |Finesse|): :math:`x=\lambda_{0}`. The direction of the change
+is defined to be in the direction of the normal vector on the front surface.
 
-With the mirror position given in meters :math:`x`, then the corresponding tuning computes as follows:
+With the mirror position given in meters :math:`x`, then the corresponding
+tuning computes as follows:
 
 .. math::
     \phi_{0} = k_{0} x = \frac{2\pi}{\lambda_{0}} x = \frac{\omega_{0}}{c} x
 
-A certain displacement results in different changes in the optical path for light fields with different frequencies. To take that into account, :math:`\phi` can be generalised as follows:
+A certain displacement results in different changes in the optical path for
+light fields with different frequencies. To take that into account, :math:`\phi`
+can be generalised as follows:
 
 .. math::
     \phi = \phi_{0} \frac{\omega}{\omega_{0}}
@@ -58,7 +102,8 @@ A certain displacement results in different changes in the optical path for ligh
 .. figure:: images/flat_surface_tuning.*
    :align: center
 
-   Tuning of a mirror under normal incidence. The solid line is the reference untuned mirror, the dashed one is tuned mirror.
+   Tuning of a mirror under normal incidence. The solid line is the reference
+   untuned mirror, the dashed one is tuned mirror.
 
 **********
 
@@ -69,8 +114,13 @@ We define the light-mirror coupling coefficients as:
     M_{22} = r e^{i\varphi_{22}(\phi)}\\
     M_{12} = M_{21} = t e^{i\varphi_{12}(\phi)} = t e^{i\varphi_{21}(\phi)}
 
-where :math:`r` is the amplitude reflectance of the mirror, :math:`t` the mirror transmittance and :math:`\varphi_{ij}(\phi)` the phase jump at the surface for the impinging light, which depends on the surface tuning. We assume  :math:`\varphi_{12}(\phi)` to be equal to :math:`\varphi_{21}(\phi)` not to introduce a preferred direction of propagation.
-For a loss-less surface we can compute conditions for :math:`\varphi_{ij}(\phi)` from energy conservation:
+where :math:`r` is the amplitude reflectance of the mirror, :math:`t` the mirror
+transmittance and :math:`\varphi_{ij}(\phi)` the phase jump at the surface for
+the impinging light, which depends on the surface tuning. We assume
+:math:`\varphi_{12}(\phi)` to be equal to :math:`\varphi_{21}(\phi)` not to
+introduce a preferred direction of propagation.
+For a loss-less surface we can compute conditions for :math:`\varphi_{ij}(\phi)`
+from energy conservation:
 
 .. math::
     |b_1|^{2} + |b_2|^{2} = a_1^{2} + a_2^{2}
@@ -99,7 +149,9 @@ where :math:`N` is an integer. After some simple algebraic steps, we obtain:
 .. math::
     \varphi_{12} = (2N+1)\frac{\pi}{2} + \frac{(\varphi_{11}+\varphi_{22})}{2}
 
-We arbitrarily set :math:`N=0` and we will follow this convention throughout this modeling. In general, the conditions for :math:`\varphi_{ij}(\phi)` are given by the following equation:
+We arbitrarily set :math:`N=0` and we will follow this convention throughout
+this modeling. In general, the conditions for :math:`\varphi_{ij}(\phi)` are
+given by the following equation:
 
 .. math::
     \varphi_{12}(\phi) = \frac{\pi}{2} + \frac{(\varphi_{11}(\phi)+\varphi_{22}(\phi))}{2}
@@ -108,7 +160,10 @@ We arbitrarily set :math:`N=0` and we will follow this convention throughout thi
 Phase jumps in the untuned case
 *******************************
 
-At the reference position of the mirror, we arbitrarily set :math:`\varphi_{11}(0)=\varphi_{22}(0)=0` and we will follow this convention for the rest of the modeling. The phase gain for a beam transmitted through the mirror at the reference position is:
+At the reference position of the mirror, we arbitrarily set
+:math:`\varphi_{11}(0)=\varphi_{22}(0)=0` and we will follow this convention for
+the rest of the modeling. The phase gain for a beam transmitted through the
+mirror at the reference position is:
 
 .. math::
     \varphi_{12}(0) = \varphi_{21}(0) = \frac{\pi}{2}
@@ -117,23 +172,27 @@ At the reference position of the mirror, we arbitrarily set :math:`\varphi_{11}(
 Phase jumps in the tuned case
 *****************************
 
-As the mirror is tuned, the phase of a beam reflected off the surface :math:`\varphi_{ii}(\phi)` is given as:
+As the mirror is tuned, the phase of a beam reflected off the surface
+:math:`\varphi_{ii}(\phi)` is given as:
 
 .. math::
     \varphi_{11}(\phi) = 2n_{1}\phi\\
     \varphi_{22}(\phi) = -2n_{2}\phi
 
-where :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media on either side of the surface.
-Substituting :math:`\varphi_{11}(\phi)` and :math:`\varphi_{22}(\phi)`: in the equation for :math:`\varphi_{ij}(\phi)`, we obtain :math:`\varphi_{21}(\phi)`:
+where :math:`n_{1}` and :math:`n_{2}` are the indices of refraction of the media
+on either side of the surface. Substituting :math:`\varphi_{11}(\phi)` and
+:math:`\varphi_{22}(\phi)`: in the  equation for :math:`\varphi_{ij}(\phi)`, we
+obtain :math:`\varphi_{21}(\phi)`:
 
 .. math::
     \varphi_{12}(\phi) = \varphi_{21}(\phi) = \frac{\pi}{2} + (n_{1}-n_{2})\phi
 
 
-Beam splitter
-#############
+Beamsplitter
+############
 
-A beam splitter is similar to a mirror except for the extra parameter :math:`\alpha` which indicates the tilt angle relative to the incoming beams.
+A beamsplitter is similar to a mirror except for the extra parameter
+:math:`\alpha` which indicates the tilt angle relative to the incoming beams.
 
 Reflection
 **********
@@ -142,7 +201,7 @@ Reflection
 .. figure:: images/flat_surface_tilted_Refl.*
    :align: center
 
-   Schematic for the beam reflected off a beam splitter in the reference (solid lines) and tuned case (dashed lines).
+   Schematic for the beam reflected off a beamsplitter in the reference (solid lines) and tuned case (dashed lines).
 
 Referring to the figure above, we define the following geometrical paths as:
 
@@ -157,7 +216,7 @@ where :math:`\beta` is the refraction angle given by the Snell's law:
 .. math::
     n_{1}\sin(\alpha) = n_{2}\sin(\beta)
 
-The phase change for a beam reflected on one side of a beam splitter is:
+The phase change for a beam reflected on one side of a beamsplitter is:
 
 .. math::
     \left(\frac{\omega}{\omega_{0}}k_{0}\right)\, n_{1}|a + b| = 2 n_{1}\phi \cos{\alpha}\\[10pt]
@@ -169,7 +228,7 @@ As for a beam reflected on the other side, the phase change is:
 
 **********
 
-As was done for the mirror, we model the beam splitter-light coupling via linear coefficients :math:`M_{ij}`:
+As was done for the mirror, we model the beamsplitter-light coupling via linear coefficients :math:`M_{ij}`:
 
 .. math::
     M_{11} = r e^{i\varphi_{11}(\phi)}\\
@@ -181,13 +240,14 @@ The conditions for :math:`\varphi_{ij}(\phi)` are given by:
 .. math::
     \varphi_{12}(\phi) = \frac{\pi}{2} + \frac{(\varphi_{11}(\phi)+\varphi_{22}(\phi))}{2}
 
-The phase change for a beam reflected off either side of the beam splitter is given as:
+The phase change for a beam reflected off either side of the beamsplitter is given as:
 
 .. math::
     \varphi_{11}(\phi) = 2n_{1}\phi\cos\alpha\\
     \varphi_{22}(\phi) = -2n_{2}\phi\cos\beta
 
-Substituting :math:`\varphi_{11}(\phi)` and :math:`\varphi_{22}(\phi)`: in the equation for :math:`\varphi_{ij}(\phi)`, we obtain :math:`\varphi_{21}(\phi)`:
+Substituting :math:`\varphi_{11}(\phi)` and :math:`\varphi_{22}(\phi)`: in the
+equation for :math:`\varphi_{ij}(\phi)`, we obtain :math:`\varphi_{21}(\phi)`:
 
 .. math::
     \varphi_{12}(\phi) = \varphi_{21}(\phi) = \frac{\pi}{2} + (n_{1}\cos\alpha-n_{2}\cos\beta)\phi
