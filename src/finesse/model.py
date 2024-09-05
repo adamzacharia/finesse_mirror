@@ -519,7 +519,7 @@ class Model(Freezable):
 
     @property
     def parameters(self):
-        "Returns any parameters added to this model, see also `.all_parameters`."
+        "Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."
         return tuple(self.__model_parameters.values())
 
     @property
@@ -1048,7 +1048,7 @@ class Model(Freezable):
             - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
             - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
 
-        See also :ref:`_phase_configurations`
+        See also :ref:`phase_configurations`
 
         This can be used to change the computation of light field phases in the
         Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
