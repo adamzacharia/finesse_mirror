@@ -43,6 +43,7 @@ dependencies:
   - psutil
   - cython >= 0.29.36
 # Docs dependencies
+  - setuptools >= 45
   - sphinx < 6
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
