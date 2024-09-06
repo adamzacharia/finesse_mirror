@@ -843,7 +843,7 @@ class Model(Freezable):
               unpack to two integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "off",
-              "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+              "even", "odd", "x" or "y".
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
