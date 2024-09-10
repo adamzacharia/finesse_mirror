@@ -68,6 +68,7 @@ from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
+from finesse.utilities.collections import OrderedSet
 
 
 def locked_when_built(func):
@@ -219,10 +220,10 @@ class Model(Freezable):
         self.__locks = OrderedDict()
         self.__dofs = OrderedDict()
         self.__lock_model_change = False
-        self.__not_removable = set()
+        self.__not_removable = OrderedSet()
 
         # Frequency storage.
-        self.__frequencies = set()
+        self.__frequencies = OrderedSet()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
@@ -237,9 +238,9 @@ class Model(Freezable):
         # Higher order mode related attributes.
         self._settings.homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self._settings.is_modal = False
-        self._settings.phase_config.zero_k00 = True
+        self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
-        self._settings.phase_config.v2_transmission_phase = True
+        self._settings.phase_config.v2_transmission_phase = False
 
         # Constants.
         config_consts = config_instance()["constants"]
@@ -519,7 +520,7 @@ class Model(Freezable):
 
     @property
     def parameters(self):
-        "Returns any parameters added to this model, see also `.all_parameters`."
+        "Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."
         return tuple(self.__model_parameters.values())
 
     @property
@@ -871,7 +872,7 @@ class Model(Freezable):
               unpack to two integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "off",
-              "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+              "even", "odd", "x" or "y".
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
@@ -1068,13 +1069,15 @@ class Model(Freezable):
             raise ValueError(f"Value is not valid {value}")
 
     @locked_when_built
-    def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
+    def phase_config(self, zero_k00=False, zero_tem00_gouy=True):
         """Coupling coefficient and Gouy phase scaling:
 
             - phase_level 3 == zero_k00=True, zero_tem00_gouy=True
             - phase_level 2 == zero_k00=False, zero_tem00_gouy=True
             - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
             - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
+
+        See also :ref:`phase_configurations`
 
         This can be used to change the computation of light field phases in the
         Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
@@ -1945,16 +1948,16 @@ class Model(Freezable):
                         )
                 resolved_attrs.append(attr_name)
 
-    def _get_namespace_paths(self) -> set[str]:
+    def _get_namespace_paths(self) -> OrderedSet[str]:
         # namespaces are not really documented, but every ModelElement has a
         # '_namespaces' attribute. This is (by convention) a tuple of strings
         # starting with a '.', like '(".", ".spaces"). This tells the Model class
         # to save the ModelElement under these namespaces, creating "Freezable"
         # objects as parents where necessary.
-        namespace_paths: set[str] = set()
+        namespace_paths: OrderedSet[str] = OrderedSet()
         for element in self.__elements.values():
             assert isinstance(element, ModelElement)
-            namespace_paths |= set(element._namespace)
+            namespace_paths |= OrderedSet(element._namespace)
         if "." in namespace_paths:
             namespace_paths.remove(".")
         return namespace_paths
@@ -2725,6 +2728,14 @@ class Model(Freezable):
             else:
                 self.connect(*objs, *details, verbose=verbose)
 
+    def get_open_ports(self):
+        """Return all optical ports that are not connected to a space."""
+        open_ports = {}
+        for node in self.optical_nodes:
+            if node.space is None:  # Not connected to anything = open port
+                open_ports[node.port] = None
+        return tuple(open_ports.keys())
+
     def get_elements_connected_to(self, element):
         """Returns a set of elements that `element` is connected to.
 
@@ -2744,7 +2755,7 @@ class Model(Freezable):
                     edges.append(edge)
 
         # spaces and wires connecting this element to something
-        connected_to = set()
+        connected_to = OrderedSet()
         for _ in edges:
             connected_to.add(_[2]["owner"]())
         return connected_to
@@ -3077,8 +3088,8 @@ class Model(Freezable):
             on the edge can be retreived directly from the model network. Also returned is
             a dictionary of elements and which parameter is changing
         """
-        changing_elements = defaultdict(set)
-        changing_edges = set()
+        changing_elements = defaultdict(OrderedSet)
+        changing_edges = OrderedSet()
 
         for _ in self.network.edges():
             owner = self.network.edges[_]["owner"]
@@ -3306,7 +3317,7 @@ class Model(Freezable):
         tuple of nodes
         """
 
-        active = set()
+        active = OrderedSet()
         for node in self.signal_nodes:
             # can be some signal gen input
             # or this node might be used as some output
@@ -4433,7 +4444,7 @@ class Model(Freezable):
 
         # Ensure only gausses and *stable* cavities get passed to trace forest planting
         order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
-        unstable_cavities = set(all_cavities).difference(stable_cavities)
+        unstable_cavities = OrderedSet(all_cavities).difference(stable_cavities)
         if unstable_cavities:
             warn(
                 f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "

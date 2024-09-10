@@ -74,17 +74,8 @@ class Space(Connector):
         User-defined gouy phase to override the calculated value.
     """
 
-    def __init__(
-        self,
-        name,
-        portA,
-        portB,
-        L=0.0,
-        nr=1.0,
-        user_gouy_x=None,
-        user_gouy_y=None,
-    ):
-        given_name = name
+    def __new__(cls, name, portA, portB, *args, **kwargs):
+        # Override None name with auto https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/251
         if (portA is None) != (portB is None):
             warn(
                 "Can't construct a space with only one port connected; ignoring ports."
@@ -107,6 +98,7 @@ class Space(Connector):
                 raise ValueError("Port A and B are not part of the same model")
 
         if name is None:
+            auto_generated = True
             if portA is not None and portB is not None:
                 compA = portA.component.name
                 compB = portB.component.name
@@ -116,17 +108,41 @@ class Space(Connector):
                     "Cannot create an unconnected space without providing a name"
                 )
 
-        super().__init__(name)
+            instance = super(Space, cls).__new__(
+                cls, name, portA, portB, *args, **kwargs
+            )
+            instance._auto_generated = auto_generated
+            instance._auto_generated_name = name
+        else:
+            instance = super(Space, cls).__new__(
+                cls, name, portA, portB, *args, **kwargs
+            )
+            instance._auto_generated = False
+            instance._auto_generated_name = None
+
+        return instance
+
+    def __init__(
+        self,
+        name,
+        portA,
+        portB,
+        L=0.0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
+    ):
+        if self._auto_generated:
+            super().__init__(self._auto_generated_name)
+            self._namespace = (".spaces",)
+        else:
+            super().__init__(name)
+            # Also put into main namespace if it has a specific name
+            self._namespace = (".", ".spaces")
 
         self.__portA = portA
         self.__portB = portB
         self._add_to_model_namespace = True
-
-        if given_name is None:
-            self._namespace = (".spaces",)
-        else:
-            # Also put into main namespace if it has a specific name
-            self._namespace = (".", ".spaces")
 
         self.L = L
         self.nr = nr

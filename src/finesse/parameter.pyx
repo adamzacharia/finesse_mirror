@@ -192,6 +192,11 @@ cdef class Parameter:
         self.__disable_state_type_change = False
 
         if self.__owner_type != Model:
+            if owner.name is None:
+                raise ValueError("Owner name should not be None")
+            if parameter_info.name is None:
+                raise ValueError("Parameter name should not be None")
+
             self.__full_name = f"{owner.name}.{parameter_info.name}"
             self.__validator = ModelElement._validators[self.__owner_type][self.name]
         else:

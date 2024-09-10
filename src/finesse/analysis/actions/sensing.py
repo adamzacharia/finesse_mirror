@@ -18,6 +18,7 @@ from ...simulations.sparse.simulation import SparseMatrixSimulation
 from . import elements_to_name
 from .base import Action
 from .lti import FrequencyResponse
+from finesse.utilities import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -651,7 +652,7 @@ class CheckLinearity(Action):
             # else:
             # xlim = self.xlim # Not used
 
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = OrderedSet(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 
@@ -817,7 +818,7 @@ class GetErrorSignals(Action):
         else:
             locks = tuple(state.model.elements[lock] for lock in self.locks)
 
-        out_wss = set(  # workspaces can be in both lists so combine them
+        out_wss = OrderedSet(  # workspaces can be in both lists so combine them
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 

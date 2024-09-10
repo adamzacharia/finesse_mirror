@@ -47,8 +47,13 @@ This can be avoided by only using the accumulated Gouy phase formula for simple 
 Parity transformations on reflection
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Mirrors have an additional level of complexity when compared to lenses since they also flip the beam left to right on reflection.
-If we consider a perfectly reflective flat mirror then the reflected and incident electric field are related by the following coordinate transformation
+Mirrors have an additional level of complexity when compared to lenses since
+they also appear to flip the beam left to right on reflection. In practice this
+is due to the mirror rotating the coordinate system of the incident beam 180 degrees
+in the incidence plane.
+
+If we consider a perfectly reflective flat mirror then the reflected and
+incident electric field are related by the following coordinate transformation
 
 .. math::
     \begin{aligned}
@@ -108,3 +113,16 @@ So now if we calculate the accumulated Gouy phase using :eq:`eq_accum_gouy` we g
     \end{aligned}
 
 which produces a minus sign difference between odd and even modes as desired.
+
+
+ABCD definitions in |Finesse|: extra minus sign
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This parity sign is important to include. Because of this the |Finesse| includes
+the parity sign in the ABCD definitions directly. This means you can take the
+ABCD matrices defined in :py:mod:`finesse.tracing.abcd` and work with them
+directly and get the correct results.
+
+Due to this, the tangential `_t` reflection ABCD methods in
+:py:mod:`finesse.tracing.abcd` will include an extra minus sign compared to
+canonical ABCDs you might see in textbooks or webpages elsewhere.

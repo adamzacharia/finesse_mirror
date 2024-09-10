@@ -453,6 +453,7 @@ def get_ext_modules() -> Sequence[Extension]:
         Path("solutions/base.pyx"): default_ext_args,
         Path("solutions/array.pyx"): default_ext_args,
         Path("utilities/cyomp.pyx"): {**default_ext_args, **open_mp_args},
+        Path("utilities/collections.pyx"): default_ext_args,
     }
 
     exts = []

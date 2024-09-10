@@ -10,7 +10,7 @@ from .. import components
 from ..env import warn
 from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
-from ..utilities import check_name, is_iterable
+from ..utilities import check_name, is_iterable, OrderedSet
 from ..symbols import Constant
 
 LOGGER = logging.getLogger(__name__)
@@ -223,7 +223,7 @@ class Port(Freezable):
                     "spaces which should not happen"
                 )
         else:
-            attached_to = set()
+            attached_to = OrderedSet()
             for n in self.nodes:
                 for c in n.connections:
                     attached_to.add(c)

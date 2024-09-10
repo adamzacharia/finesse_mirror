@@ -73,6 +73,7 @@ test = [
     "cython >= 0.29.36",
 ]
 docs = [
+    "setuptools >= 45",
     "sphinx < 6",
     "sphinx_rtd_theme",
     "sphinxcontrib-bibtex",

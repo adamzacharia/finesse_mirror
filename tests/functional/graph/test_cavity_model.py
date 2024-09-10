@@ -22,6 +22,9 @@ def model():
     pd Q m2.p1.o
     """
     )
+    # Need to use old school phase relationship as the symbolics doesn't use
+    # that yet
+    model._settings.phase_config.v2_transmission_phase = True
     model.m2.phi.is_tunable = True
     return model
 

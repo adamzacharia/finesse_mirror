@@ -21,7 +21,13 @@ def abcd_mirror_t(nr1, nr2, rc):
     return np.array([[1.0, 0.0], [(nr2 - nr1) / rc, 1.0]])
 
 
-def abcd_mirror_r(nr1, rc):
+def abcd_mirror_rt(nr1, rc):
+    """ABCD matrix for mirror reflection."""
+    # -1 for coordinate system flip
+    return -1 * np.array([[1.0, 0.0], [-2 * nr1 / rc, 1.0]])
+
+
+def abcd_mirror_rs(nr1, rc):
     """ABCD matrix for mirror reflection."""
     return np.array([[1.0, 0.0], [-2 * nr1 / rc, 1.0]])
 
@@ -49,7 +55,8 @@ def abcd_beamsplitter_ts(nr1, nr2, alpha1, alpha2, rc):
 
 def abcd_beamsplitter_rt(nr1, alpha1, rc):
     """ABCD matrix for beam splitter tangential reflection."""
-    return np.array([[1.0, 0.0], [-2 * nr1 / (rc * np.cos(alpha1)), 1.0]])
+    # -1 for coordinate system flip
+    return -1 * np.array([[1.0, 0.0], [-2 * nr1 / (rc * np.cos(alpha1)), 1.0]])
 
 
 def abcd_beamsplitter_rs(nr1, alpha1, rc):
@@ -164,30 +171,32 @@ def test_mirror_abcd_transmission_no_spaces():
     assert np.allclose(result_neg_roc, target_neg_roc)
 
 
-def test_mirror_abcd_reflection_no_spaces():
+@pytest.mark.parametrize("xy,abcd", [("x", abcd_mirror_rt), ("y", abcd_mirror_rs)])
+def test_mirror_abcd_reflection_no_spaces(xy, abcd):
     """Test mirror ABCD matrix on reflection with no attached spaces."""
     # radius of curvature = 7.7m, nr1 = nr2 = 1.0
     RoC = 7.7
     mirror = Mirror("M", Rc=RoC)
-    result = mirror.ABCD(mirror.p1.i, mirror.p1.o)
-    target = abcd_mirror_r(1.0, RoC)
+    result = mirror.ABCD(mirror.p1.i, mirror.p1.o, direction=xy)
+    target = abcd(1.0, RoC)
     assert np.allclose(result, target)
 
     # check reversed propagation
-    result_refl_reversed = mirror.ABCD(mirror.p2.i, mirror.p2.o)
-    target_refl_reversed = abcd_mirror_r(1.0, -RoC)
+    result_refl_reversed = mirror.ABCD(mirror.p2.i, mirror.p2.o, direction=xy)
+    target_refl_reversed = abcd(1.0, -RoC)
     assert np.allclose(result_refl_reversed, target_refl_reversed)
 
     # radius of curvature = -5.5m, nr1 = nr2 = 1.0
     RoC = -5.5
     mirror.Rc = RoC
-    result_neg_roc = mirror.ABCD(mirror.p1.i, mirror.p1.o)
-    target_neg_roc = abcd_mirror_r(1.0, RoC)
+    result_neg_roc = mirror.ABCD(mirror.p1.i, mirror.p1.o, direction=xy)
+    target_neg_roc = abcd(1.0, RoC)
     assert np.allclose(result_neg_roc, target_neg_roc)
 
 
 def test_mirror_abcd_transmission_space_nr_unity_at_port1(model):
-    """Test mirror ABCD matrix on transmission with attached space (nr = 1) at first port."""
+    """Test mirror ABCD matrix on transmission with attached space (nr = 1) at first
+    port."""
     # radius of curvature = 3.4m, nr1 = nr2 = 1.0
     RoC = 3.4
     model.chain(Nothing("NULL"), 1, Mirror("M", Rc=RoC))
@@ -215,29 +224,31 @@ def test_mirror_abcd_transmission_space_nr_nonunity_at_port1(model):
 
 
 def test_mirror_abcd_reflection_space_nr_unity_at_port1(model):
-    """Test mirror ABCD matrix on reflection with attached space (nr = 1) at first port."""
+    """Test mirror ABCD matrix on reflection with attached space (nr = 1) at first
+    port."""
     # radius of curvature = 4.2m, nr1 = nr2 = 1.0
     RoC = 4.2
     model.chain(Nothing("NULL"), 1, Mirror("M", Rc=RoC))
-    result = model.M.ABCD(model.M.p1.i, model.M.p1.o)
-    target = abcd_mirror_r(1.0, RoC)
+    result = model.M.ABCD(model.M.p1.i, model.M.p1.o, direction="x")
+    target = abcd_mirror_rt(1.0, RoC)
     assert np.allclose(result, target)
 
 
-def test_mirror_abcd_reflection_space_nr_nonunity_at_port1(model):
+@pytest.mark.parametrize("xy,abcd", [("x", abcd_mirror_rt), ("y", abcd_mirror_rs)])
+def test_mirror_abcd_reflection_space_nr_nonunity_at_port1(model, xy, abcd):
     """Test mirror ABCD matrix on reflection with attached space (nr != 1) at first
     port."""
     # radius of curvature = -14.7m, nr1 = 1.3, nr2 = 1.0
     RoC = -14.7
     nr1 = 1.3
     model.chain(Nothing("NULL"), {"L": 1, "nr": nr1}, Mirror("M", Rc=RoC))
-    result = model.M.ABCD(model.M.p1.i, model.M.p1.o)
-    target = abcd_mirror_r(nr1, RoC)
+    result = model.M.ABCD(model.M.p1.i, model.M.p1.o, direction=xy)
+    target = abcd(nr1, RoC)
     assert np.allclose(result, target)
 
     # Check reversed propagation.
-    result_refl_reversed = model.M.ABCD(model.M.p2.i, model.M.p2.o)
-    target_refl_reversed = abcd_mirror_r(1.0, -RoC)
+    result_refl_reversed = model.M.ABCD(model.M.p2.i, model.M.p2.o, direction=xy)
+    target_refl_reversed = abcd(1.0, -RoC)
     assert np.allclose(result_refl_reversed, target_refl_reversed)
 
 
@@ -264,7 +275,8 @@ def test_mirror_abcd_transmission_spaces_nr_nonunity(model):
     assert np.allclose(result_trns_reversed, target_trns_reversed)
 
 
-def test_mirror_abcd_reflection_spaces_nr_nonunity(model):
+@pytest.mark.parametrize("xy,abcd", [("x", abcd_mirror_rt), ("y", abcd_mirror_rs)])
+def test_mirror_abcd_reflection_spaces_nr_nonunity(model, xy, abcd):
     """Test mirror ABCD matrix on reflection - attached spaces at both ports with (nr!=1)."""
     # radius of curvature = -0.51m, nr1 = 1.11, nr2 = 1.55
     RoC = -0.51
@@ -277,13 +289,13 @@ def test_mirror_abcd_reflection_spaces_nr_nonunity(model):
         {"L": 1, "nr": nr2},
         Nothing("NULL2"),
     )
-    result = model.M.ABCD(model.M.p1.i, model.M.p1.o)
-    target = abcd_mirror_r(nr1, RoC)
+    result = model.M.ABCD(model.M.p1.i, model.M.p1.o, direction=xy)
+    target = abcd(nr1, RoC)
     assert np.allclose(result, target)
 
     # Check reversed propagation.
-    result_refl_reversed = model.M.ABCD(model.M.p2.i, model.M.p2.o)
-    target_refl_reversed = abcd_mirror_r(nr2, -RoC)
+    result_refl_reversed = model.M.ABCD(model.M.p2.i, model.M.p2.o, direction=xy)
+    target_refl_reversed = abcd(nr2, -RoC)
     assert np.allclose(result_refl_reversed, target_refl_reversed)
 
 
@@ -467,7 +479,7 @@ def test_bs_abcd_reflection_sagittal_spaces(model):
     assert np.allclose(result, target)
 
     # check reversed propagation
-    result_trns_reversed = model.BS.ABCD(model.BS.p2.i, model.BS.p1.o)
+    result_trns_reversed = model.BS.ABCD(model.BS.p2.i, model.BS.p1.o, direction="y")
     target_trns_reversed = abcd_beamsplitter_rs(nr2, 0.0, RoC)
     assert np.allclose(result_trns_reversed, target_trns_reversed)
 

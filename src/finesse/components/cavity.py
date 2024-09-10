@@ -18,7 +18,7 @@ from ..constants import values as constants
 from ..parameter import info_parameter
 from ..gaussian import BeamParam
 from ..utilities.components import refractive_index
-
+from ..utilities import OrderedSet
 from .trace_dependency import TraceDependency
 
 
@@ -193,7 +193,7 @@ class Cavity(TraceDependency):
         if self.path is None:
             return False
 
-        unique_spaces = set(self.path.spaces)
+        unique_spaces = OrderedSet(self.path.spaces)
         # cavity is Fabry-Perot if there's only one space in the path
         return len(unique_spaces) == 1
 
@@ -1156,7 +1156,7 @@ class Cavity(TraceDependency):
         nodes = self.path.nodes
         # From node is always first node of cavity path
         fn = nodes[0]
-        traversed_ports = set()
+        traversed_ports = OrderedSet()
         tn = None
         for node in nodes:  # traverse all the nodes
             # If port has already been encountered, stop

@@ -4,6 +4,7 @@ from finesse.tracing.forest cimport TraceForest
 from finesse.simulations.base cimport ModelSettings, NodeBeamParam, SimConfigData
 from finesse.frequency cimport frequency_info_t, FrequencyContainer, Frequency
 from cpython.ref cimport PyObject
+from finesse.utilities.collections cimport OrderedSet
 
 from .basesolver cimport BaseSolver
 
@@ -43,8 +44,8 @@ cdef class BaseSimulation:
         readonly FrequencyContainer carrier_frequencies_to_use
 
         readonly unicode name
-        readonly set changing_parameters
-        readonly set tunable_parameters
+        readonly OrderedSet changing_parameters
+        readonly OrderedSet tunable_parameters
         readonly object model
         readonly bint is_modal
 
@@ -70,8 +71,8 @@ cdef class BaseSimulation:
         # determined from trace_forest via tree intersection searching
         readonly tuple changing_mismatch_couplings
         # Optical node id pairs (in, out) where mismatch is happening
-        readonly set changing_mismatch_edges
-        readonly set nodes_with_changing_q # Nodes that will potentially have a changing q
+        readonly OrderedSet changing_mismatch_edges
+        readonly OrderedSet nodes_with_changing_q # Nodes that will potentially have a changing q
         # A dict of {<tuple of newly unstable cavities> : <contingent TraceForest>}
         # required for when a scan results in a geometrically changing cavity becoming
         # unstable -> invalidating self.trace_forest temporarily for that data point

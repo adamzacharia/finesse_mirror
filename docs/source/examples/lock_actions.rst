@@ -128,12 +128,15 @@ either the `proportional` method or the more advanced `newton` method
 
 .. jupyter-execute::
 
-    kat.run(RunLocks(method="newton",
-					 display_progress=False,
-					 max_iterations=100,
-					 optimize_phase=True,
-					 scale_factor=1))
-    print()
+    kat.run(
+		RunLocks(
+			method="newton",
+			display_progress=False,
+			max_iterations=100,
+			optimize_phase=True,
+			scale_factor=1,
+		)
+	)
 
 Use :class:`.DragLocks` to gradually introduce a substantial defect in your
 model, which you might not be able to lock to immediately.
@@ -141,11 +144,15 @@ model, which you might not be able to lock to immediately.
 .. jupyter-execute::
 
     print("Results of dragging locks:")
-    kat.run(DragLocks(method="newton",
-					  parameters=["NE.Rcx"],
-					  stop_points=[1.8],
-				      relative=True,
-					  max_iterations=100))
+    kat.run(
+		DragLocks(
+			method="newton",
+			parameters=["NE.Rcx"],
+			stop_points=[1],
+			relative=True,
+			max_iterations=100,
+		)
+	)
 
 :jupyter-download-script:`Click to download example as python script <lock_actions>`
 

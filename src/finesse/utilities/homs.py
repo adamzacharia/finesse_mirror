@@ -23,7 +23,7 @@ def make_modes(select=None, maxtem=None):
         - An iterable of mode indices, where each element in the iterable
           must unpack to two integer convertible values.
         - A string identifying the type of modes to include, must be
-          one of "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+          one of "even", "odd", "x" or "y".
 
     maxtem : int, optional; default: None
         Optional maximum mode order, applicable only for when `select` is
@@ -91,8 +91,6 @@ def make_modes(select=None, maxtem=None):
         switch = {
             "even": _make_even_modes,
             "odd": _make_odd_modes,
-            "tangential": _make_tangential_modes,
-            "sagittal": _make_sagittal_modes,
             "x": _make_tangential_modes,
             "y": _make_sagittal_modes,
         }
@@ -103,8 +101,8 @@ def make_modes(select=None, maxtem=None):
 
     - "even" for generating even modes up to the given maxtem,
     - "odd" for generating odd modes up to the given maxtem,
-    - "tangential" or "x" for generating tangential modes up to maxtem,
-    - or "sagittal" or "y" for generating sagittal modes up to maxtem.
+    - "x" for generating tangential modes up to maxtem,
+    - "y" for generating sagittal modes up to maxtem.
             """
             raise ValueError(msg.strip())
 

@@ -211,7 +211,7 @@ class MaskedDetector(Detector, ABC):
               integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "even", "odd",
-              "tangential" (or "x") or "sagittal" (or "y").
+              "x" or "y".
 
             By default this is None, such that, for example, this method can be used to select a
             mask of all modes up to a given `maxtem`.

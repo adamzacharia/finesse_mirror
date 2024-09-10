@@ -47,8 +47,8 @@ class Wire(Connector):
         input.
     """
 
-    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
-        given_name = name
+    def __new__(cls, name, nodeA, nodeB, *args, **kwargs):
+        # Override None name with auto https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/251
         if (nodeA is None) != (nodeB is None):
             warn(
                 "Cannot construct a wire with only one port connected; ignoring ports."
@@ -72,6 +72,7 @@ class Wire(Connector):
             )
 
         if name is None:
+            auto_generated = True
             if nodeA is not None and nodeB is not None:
                 compA = nodeA.component.name
                 compB = nodeB.component.name
@@ -81,16 +82,31 @@ class Wire(Connector):
                     "Cannot create an unconnected wire without " "providing a name"
                 )
 
-        super().__init__(name)
-        self.delay = delay
-        self.gain = gain
+            instance = super(Wire, cls).__new__(
+                cls, name, nodeA, nodeB, *args, **kwargs
+            )
+            instance._auto_generated = auto_generated
+            instance._auto_generated_name = name
+        else:
+            instance = super(Wire, cls).__new__(
+                cls, name, nodeA, nodeB, *args, **kwargs
+            )
+            instance._auto_generated = False
+            instance._auto_generated_name = None
 
-        if given_name is None:
+        return instance
+
+    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
+        if self._auto_generated:
+            super().__init__(self._auto_generated_name)
             self._namespace = (".wires",)
         else:
+            super().__init__(name)
             # Also put into main namespace if it has a specific name
             self._namespace = (".", ".wires")
 
+        self.delay = delay
+        self.gain = gain
         self.__nodeA = None
         self.__nodeB = None
 
