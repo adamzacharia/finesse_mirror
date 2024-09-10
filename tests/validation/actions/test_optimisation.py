@@ -27,7 +27,7 @@ def test_minimize_basic_nelder_mead():
         """
     l l1 P=1
     pd P l1.p1.o
-    minimize(P, l1.P, xatol=1e-6)
+    minimize(P, l1.P, xatol=1e-6, adaptive=True)
     """
     )
     sol = model.run()
@@ -75,7 +75,7 @@ def test_minimize_RF_readout_phase():
     mod mod1 f=10M midx=0.1 mod_type=am
     link(l1, mod1)
     pd1 RF mod1.p2.o 10M 0
-    minimize(RF, RF.phase, xatol=1e-6)
+    minimize(RF, RF.phase, xatol=1e-6, adaptive=True)
     """
     )
     sol = model.run()
@@ -91,7 +91,7 @@ def test_maximize_RF_readout_phase():
     mod mod1 f=10M midx=0.1 mod_type=am
     link(l1, mod1)
     pd1 RF mod1.p2.o 10M 0
-    maximize(RF, RF.phase, xatol=1e-6)
+    maximize(RF, RF.phase, xatol=1e-6, adaptive=True)
     """
     )
     sol = model.run()
@@ -111,7 +111,7 @@ def test_maximize_multiple_targets():
     link(l1, m1, m2, m3)
     pd P m3.p1.i
 
-    maximize(P, [m1.phi, m3.phi], xatol=1e-7)
+    maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
     """
     )
     sol = model.run()
@@ -192,9 +192,9 @@ def test_optimise_squeezing_modematch():
         modes(maxtem=4)
         """
     )
+    kat.run("minimize(sqzd_noise, l1.phase)")
     sol0 = kat.run()
     opt = kat.run("minimize(sqzd_noise, [lens1.f, lens2.f])")
-    kat.run("minimize(sqzd_noise, l1.phase)")
     sol1 = kat.run()
     assert opt.x[0] != 1
     assert opt.x[1] != 1
