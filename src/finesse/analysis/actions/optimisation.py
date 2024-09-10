@@ -350,8 +350,9 @@ class Maximize(Optimize):
         link(l1, m1, m2, m3)
         pd P m3.p1.i
 
-        maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
+        maximize(P, [m1.phi, m3.phi], xatol=1e-7)
         ''')
+        sol = model.run()
         print(sol.result)
     """
     )
