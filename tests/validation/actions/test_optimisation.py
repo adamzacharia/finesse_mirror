@@ -192,9 +192,9 @@ def test_optimise_squeezing_modematch():
         modes(maxtem=4)
         """
     )
-    kat.run("minimize(sqzd_noise, l1.phase)")
     sol0 = kat.run()
     opt = kat.run("minimize(sqzd_noise, [lens1.f, lens2.f])")
+    kat.run("minimize(sqzd_noise, l1.phase)")
     sol1 = kat.run()
     assert opt.x[0] != 1
     assert opt.x[1] != 1
