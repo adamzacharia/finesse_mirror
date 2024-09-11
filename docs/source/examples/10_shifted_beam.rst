@@ -171,9 +171,9 @@ measured with the :kat:element:`ccd`:
 .. jupyter-execute::
 
     f,ax = plt.subplots(ncols=1, figsize=(5, 5))
-    pxy_extent = (kat1.ccd2.xdata.min(), kat1.ccd2.xdata.max(),
-		  kat1.ccd2.ydata.min(), kat1.ccd2.ydata.max())
-    ax.imshow(out1['S600']['ccd2'].T, aspect='auto', extent = pxy_extent)
+    ax.pcolormesh(kat1.ccd2.xdata, kat1.ccd2.ydata, out1['S600']['ccd2'].T,
+                  rasterized=True)
+    ax.set_axisbelow(False)
     ax.set_xlabel("x/w0")
     ax.set_ylabel("y/w0");
 

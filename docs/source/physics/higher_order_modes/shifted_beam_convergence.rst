@@ -137,18 +137,18 @@ We plot both results below:
 
     ax[0].set_title(f"Effect maxtem on total power (distance {s3})")
     for sim in range(len(out1a)):
-	ax[0].plot(out1a[sim].x[0], out1a[sim]['pd1'],
-		   maxtem_styles[sim], label=f"maxtem {maxtem_vals[sim]}")
+        ax[0].plot(out1a[sim].x[0], out1a[sim]['pd1'],
+                   maxtem_styles[sim], label=f"maxtem {maxtem_vals[sim]}")
 
     ax[1].set_title(f"Effect distance on total power (maxtem {maxtem})")
     for sim in range(len(out1b)):
-	ax[1].plot(out1b[sim].x[0], out1b[sim]['pd1'],
-		   s3_styles[sim], label=f"{s3_vals[sim]} meter")
+        ax[1].plot(out1b[sim].x[0], out1b[sim]['pd1'],
+                   s3_styles[sim], label=f"{s3_vals[sim]} meter")
 
     for i in 0,1:
-	ax[i].set_xlabel("xbeta (radian)")
-	ax[i].set_ylabel("power (Watt)")
-	ax[i].legend(loc="lower left")
+        ax[i].set_xlabel("xbeta (radian)")
+        ax[i].set_ylabel("power (Watt)")
+        ax[i].legend(loc="lower left")
 
 From the left figure, it is clear that we can simulate larger and larger
 :math:`\beta` if we include more and more higher order modes in the simulation,
@@ -205,15 +205,16 @@ reference to the other (see :ref:`expressions`).
     # Plot the full and zoom results
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
     for (i, name) in ([0, 'full'], [1, 'zoom']):
-	pxy_extent = (out2[name].x[0].min(), out2[name].x[0].max(),
-		      out2[name].x[1].max(), out2[name].x[1].min())
-	p = ax[i].imshow(out2[name]['pd1'].T, aspect='auto', extent = pxy_extent)
-	plt.colorbar(p, ax = ax[i])
-	ax[i].contour(out2[name]['pd1'].T, colors='white', extent = pxy_extent)
-	ax[i].set_xlabel("xbeta (radian)")
-	ax[i].set_ylabel("z0 (w.r.t. laser)")
-	ax[i].set_title("total power (W)")
-	ax[i].ticklabel_format(style='sci', scilimits=(0,0))
+        p = ax[i].pcolormesh(out2[name].x[0], out2[name].x[1],
+                             out2[name]['pd1'].T, rasterized=True)
+        plt.colorbar(p, ax = ax[i])
+        ax[i].contour(out2[name].x[0], out2[name].x[1],
+                      out2[name]['pd1'].T, colors='white')
+        ax[i].set_axisbelow(False)
+        ax[i].set_xlabel("xbeta (radian)")
+        ax[i].set_ylabel("z0 (w.r.t. laser)")
+        ax[i].set_title("total power (W)")
+        ax[i].ticklabel_format(style='sci', scilimits=(0,0))
 
 The left plot shows the full range from the laser till the detector, the right
 plot the close-up range around the beamsplitters. We see that the optimal
@@ -279,20 +280,19 @@ And we plot the results
     # Plot results for both waist sizes
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
     for (i, name, w0val) in ([0, 'a', w0a], [1, 'b', w0b]):
-	pxy_extent = (out3[name].x[0].min(), out3[name].x[0].max(),
-		      out3[name].x[1].min(), out3[name].x[1].max())
-	p = ax[i].imshow(out3[name]['pd1'].T, aspect='auto', extent = pxy_extent)
-	plt.colorbar(p, ax = ax[i])
-	ax[i].contour(out3[name]['pd1'].T, colors='white', extent = pxy_extent)
-	ax[i].set_xlabel("xbeta (radian)")
-	ax[i].set_ylabel("length s2 (meter)")
-	ax[i].set_title(f"w0={w0val}mm, total power (W)")
-	ax[i].ticklabel_format(axis='y', style='plain', scilimits=(0,0))
+        p = ax[i].pcolormesh(out3[name].x[0], out3[name].x[1],
+                             out3[name]['pd1'].T, rasterized=True)
+        plt.colorbar(p, ax = ax[i])
+        ax[i].contour(out3[name].x[0], out3[name].x[1],
+                      out3[name]['pd1'].T, colors='white')
+        ax[i].set_axisbelow(False)
+        ax[i].set_xlabel("xbeta (radian)")
+        ax[i].set_ylabel("length s2 (meter)")
+        ax[i].set_title(f"w0={w0val}mm, total power (W)")
+        ax[i].ticklabel_format(axis='y', style='plain', scilimits=(0,0))
     # Also add rescaled contours from 'a' to 'b'
-    pxy_extent_scaled = (out3['a'].x[0].min()/1.2,   out3['a'].x[0].max()/1.2,
-			 out3['a'].x[1].min()*1.2**2,out3['a'].x[1].max()*1.2**2)
-    ax[1].contour(out3['a']['pd1'].T, colors='green', linestyles='dotted',
-		  extent = pxy_extent_scaled);
+    ax[1].contour(out3['a'].x[0]/1.2, out3['a'].x[1]*1.2**2,
+                  out3['a']['pd1'].T, colors='green', linestyles='dotted');
 
 Looking first at the left picture, we see that the usable range of :math:`\beta`
 roughly remains constant till a distance of about 200-300 meter and then quickly
@@ -374,11 +374,10 @@ and plot the result
 .. jupyter-execute::
 
     f,ax = plt.subplots()
-    pxy_extent = (out4.x[0].min(), out4.x[0].max(),
-		  out4.x[1].min(), out4.x[1].max())
-    p = ax.imshow(out4['pd1'].T, aspect='auto', extent = pxy_extent)
+    p = ax.pcolormesh(out4.x[0], out4.x[1], out4['pd1'].T, rasterized=True)
     plt.colorbar(p, ax = ax)
-    ax.contour(out4['pd1'].T, colors='white', extent = pxy_extent)
+    ax.contour(out4.x[0], out4.x[1], out4['pd1'].T, colors='white')
+    ax.set_axisbelow(False)
     ax.set_xlabel("Delta/w0")
     ax.set_ylabel("length s2 (meter)")
     ax.set_title(f"w0={w0a}mm, total power (W)")

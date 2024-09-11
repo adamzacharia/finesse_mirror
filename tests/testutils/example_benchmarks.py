@@ -713,13 +713,10 @@ def ex_10_shifted_beam():
         ax[i].set_xlabel("x/w0")
         ax[i].set_ylabel("intensity")
     f, ax = plt.subplots(ncols=1, figsize=(5, 5))
-    pxy_extent = (
-        kat1.ccd2.xdata.min(),
-        kat1.ccd2.xdata.max(),
-        kat1.ccd2.ydata.min(),
-        kat1.ccd2.ydata.max(),
+    ax.pcolormesh(
+        kat1.ccd2.xdata, kat1.ccd2.ydata, out1["S600"]["ccd2"].T, rasterized=True
     )
-    ax.imshow(out1["S600"]["ccd2"].T, aspect="auto", extent=pxy_extent)
+    ax.set_axisbelow(False)
     ax.set_xlabel("x/w0")
     ax.set_ylabel("y/w0")
     # Plotting range for x: [peak-dx...peak+dx]

@@ -268,10 +268,12 @@ indicates that the locking exceeded the maximum number of iterations.
 .. jupyter-execute::
 
     fig, axs = plt.subplots(1,2)
-    im1 = axs[0].imshow(np.log10(iter_list[0]), extent=[-1*CARM_limit,CARM_limit,-1*DARM_limit,DARM_limit],
-                        aspect=CARM_limit/DARM_limit, vmin=0, vmax=2)
-    im1 = axs[1].imshow(np.log10(iter_list[1]), extent=[-1*CARM_limit,CARM_limit,-1*DARM_limit,DARM_limit],
-                        aspect=CARM_limit/DARM_limit, vmin=0, vmax=2)
+    im1 = axs[0].pcolormesh(CARM_values, DARM_values, np.log10(iter_list[0]),
+                            vmin=0, vmax=2, rasterized=True)
+    im1 = axs[1].pcolormesh(CARM_values, DARM_values, np.log10(iter_list[1]),
+                            vmin=0, vmax=2, rasterized=True)
+    axs[0].set_aspect(CARM_limit/DARM_limit)
+    axs[1].set_aspect(CARM_limit/DARM_limit)
     axs[0].set_xlabel("CARM Deviation (deg)", fontsize=10)
     axs[1].set_xlabel("CARM Deviation (deg)", fontsize=10)
     axs[0].set_ylabel("DARM Deviation (deg)", fontsize=10)
