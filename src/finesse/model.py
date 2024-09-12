@@ -613,6 +613,29 @@ class Model(Freezable):
         """
         return self.__network
 
+    def get_network_without_disabled_edges(self) -> nx.DiGraph:
+        new_network = copy.deepcopy(self.network)
+        for disabled_edge in self.disabled_edges:
+            new_network.remove_edge(*disabled_edge)
+        return new_network
+
+    @property
+    def disabled_edges(self) -> tuple[tuple[str, str]]:
+        return tuple(
+            connector._registered_connections[connection_id]
+            for connector in self.get_elements_of_type(Connector)
+            for (
+                connection_id,
+                enabled_check,
+            ) in connector._enabled_checks.items()
+            if not enabled_check()
+        )
+
+    def are_nodes_connected(self, source: Node | str, target: Node | str) -> bool:
+        source = source.full_name if isinstance(source, Node) else source
+        target = target.full_name if isinstance(target, Node) else target
+        return nx.has_path(self.get_network_without_disabled_edges(), source, target)
+
     @property
     def optical_network(self):
         """A read-only view of the directed graph object stored by :attr:`Model.network`
