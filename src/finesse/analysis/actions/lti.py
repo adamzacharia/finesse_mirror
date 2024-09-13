@@ -11,8 +11,6 @@ from finesse.analysis.runners import (
 from finesse.solutions import BaseSolution
 from finesse.components import (
     DegreeOfFreedom,
-    Mirror,
-    Beamsplitter,
     Port,
 )
 from finesse.analysis.actions.base import Action, names_to_nodes
@@ -30,8 +28,8 @@ from typing import List, Tuple, Iterable
 LOGGER = logging.getLogger(__name__)
 
 
-class UncoupledNodeWarning(UserWarning):
-    """Warns the user of driving an uncoupled F_z node in a FrequencyResponse."""
+class NoPathWarning(UserWarning):
+    pass
 
 
 class FrequencyResponseSolution(BaseSolution):
@@ -426,25 +424,24 @@ class FrequencyResponse(Action):
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
 
-    def _chech_fz_z_coupling(self, node: Node) -> None:
-        # This function warn users who try to drive an optic with a force that does not
-        # have mechanics (Pendulum, Freemass) attached to it, to avoid them being
-        # confused that their transfer function is zero everywhere
-        if node.name != "F_z":
-            return
-        if not isinstance(node.component, (Mirror, Beamsplitter)):
-            return
-        component = node.component
-        if node._model.is_node_coupled(
-            node, [n for n in component.mech.nodes if n is not Node]
-        ):
-            return
-        warnings.warn(
-            f"Using {self.__class__.__name__} action to drive the F_z node of a "
-            "Mirror/Beamsplitter, which is not coupled to any other mechanical node",
-            UncoupledNodeWarning,
-            stacklevel=1,
-        )
+    def _check_node_coupling(self, input_node: Node, output_node: Node) -> None:
+        # Nodes not being connected might lead to confusion later on, as the
+        # transfer function will be all zero
+        if not input_node._model.nodes_coupled(input_node, output_node):
+            msg = (
+                f"Input node {input_node} and output node {output_node} passed to "
+                f"{self.__class__.__name__} are not coupled."
+            )
+            if len(input_node._model.disabled_edges):
+                msg += (
+                    "Possibly due to disabled edges: "
+                    f"{input_node._model.disabled_edges}"
+                )
+            warnings.warn(
+                msg,
+                NoPathWarning,
+                stacklevel=1,
+            )
 
     def _do(self, state, fsig_independant_outputs=None, fsig_dependant_outputs=None):
         input_node_indices = np.zeros(len(self.inputs), dtype=np.dtype("long"))
@@ -454,9 +451,12 @@ class FrequencyResponse(Action):
         input_scaling = np.ones(len(self.inputs), dtype=float)
         output_scaling = np.ones(len(self.outputs), dtype=float)
 
-        for i, node in enumerate(
-            names_to_nodes(state.model, self.inputs, default_hints=("input",))
-        ):
+        input_nodes = names_to_nodes(state.model, self.inputs, default_hints=("input",))
+        output_nodes = names_to_nodes(
+            state.model, self.outputs, default_hints=("output",)
+        )
+
+        for i, node in enumerate(input_nodes):
             if node.type is NodeType.OPTICAL:
                 raise FinesseException(
                     f"Optical nodes ({node}) cannot be used with the FrequencyResponse action"
@@ -467,11 +467,8 @@ class FrequencyResponse(Action):
                     input_scaling[i] /= state.sim.model_settings.x_scale
 
                 input_node_indices[i] = state.sim.signal.node_id(node)
-            self._chech_fz_z_coupling(node)
 
-        for i, node in enumerate(
-            names_to_nodes(state.model, self.outputs, default_hints=("output",))
-        ):
+        for i, node in enumerate(output_nodes):
             if node.type is NodeType.OPTICAL:
                 raise FinesseException(
                     f"Optical nodes ({node}) cannot be used with the FrequencyResponse action"
@@ -482,7 +479,10 @@ class FrequencyResponse(Action):
                     output_scaling[i] *= state.sim.model_settings.x_scale
 
                 output_node_indices[i] = state.sim.signal.node_id(node)
-            self._chech_fz_z_coupling(node)
+
+        for input_node in input_nodes:
+            for output_node in output_nodes:
+                self._check_node_coupling(input_node, output_node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f

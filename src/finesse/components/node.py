@@ -1,10 +1,13 @@
 """Objects for connecting and registering connections between components."""
 
+from __future__ import annotations
+
 import enum
 import logging
 import weakref
 from collections import OrderedDict
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 from .. import components
 from ..env import warn
@@ -12,6 +15,10 @@ from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable, OrderedSet
 from ..symbols import Constant
+
+if TYPE_CHECKING:
+    from finesse import Model
+    from finesse.components.general import ModelElement
 
 LOGGER = logging.getLogger(__name__)
 
@@ -188,7 +195,7 @@ class Port(Freezable):
         return self.component._model
 
     @property
-    def component(self):
+    def component(self) -> ModelElement:
         """The component which has ownership of this port.
 
         :`getter`: Returns the component that this port belongs to (read-only).
@@ -408,7 +415,7 @@ class Node:
         return self.__direction
 
     @property
-    def port(self):
+    def port(self) -> Port:
         """:class:`.Port` this node is attached to.
 
         :`getter`: Returns the port of this node (read-only).
@@ -435,11 +442,11 @@ class Node:
         self.__tag_name = tag
 
     @property
-    def _model(self):
+    def _model(self) -> Model:
         return self.component._model
 
     @property
-    def component(self):
+    def component(self) -> ModelElement:
         """The component which has ownership of this node.
 
         :`getter`: Returns the component that this node belongs to (read-only).

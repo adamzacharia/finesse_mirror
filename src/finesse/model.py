@@ -614,13 +614,35 @@ class Model(Freezable):
         return self.__network
 
     def get_network_without_disabled_edges(self) -> nx.DiGraph:
+        """Returns a deepcopy of the network with disabled edges removed. Currently only
+        the :class:`.finesse.components.mechanical.FreeMass` and
+        :class:`.finesse.components.mechanical.Pendulum` can create dynamically disabled
+        couplings due to infinite masses or moments of inertia.
+
+        Returns
+        -------
+        nx.DiGraph
+            Deepcopy of the network with disabled edges removed
+        """
         new_network = copy.deepcopy(self.network)
+        # not using 'remove_edges_from' since that will not raise an error if one of the
+        # edges is not present in the network
         for disabled_edge in self.disabled_edges:
             new_network.remove_edge(*disabled_edge)
         return new_network
 
     @property
     def disabled_edges(self) -> tuple[tuple[str, str]]:
+        """Returns edges in the network that are currently disabled. Currently only the
+        :class:`.finesse.components.mechanical.FreeMass` and
+        :class:`.finesse.components.mechanical.Pendulum` can create dynamically disabled
+        couplings due to infinite masses or moments of inertia.
+
+        Returns
+        -------
+        tuple[tuple[str, str]]
+            Tuple of edges in the graph that are currently disabled
+        """
         return tuple(
             connector._registered_connections[connection_id]
             for connector in self.get_elements_of_type(Connector)
@@ -631,7 +653,25 @@ class Model(Freezable):
             if not enabled_check()
         )
 
-    def are_nodes_connected(self, source: Node | str, target: Node | str) -> bool:
+    def nodes_coupled(self, source: Node | str, target: Node | str) -> bool:
+        """Returns whether two nodes in the network are coupled, e.g. whether a signal
+        injected in the source node will influence the value in the target node.
+
+        Checks whether the nodes are connected in a version of the graph where disabled
+        edges are removed.
+
+        Parameters
+        ----------
+        source : Node | str
+            Source node to check
+        target : Node | str
+            Target node to check
+
+        Returns
+        -------
+        bool
+            Whether there is a coupling between source and target node
+        """
         source = source.full_name if isinstance(source, Node) else source
         target = target.full_name if isinstance(target, Node) else target
         return nx.has_path(self.get_network_without_disabled_edges(), source, target)
@@ -708,34 +748,6 @@ class Model(Freezable):
             for _, attr in self.__network.nodes(data=True)
             if attr["weakref"]().type in node_types
         ]
-
-    def is_node_coupled(self, node: Node, target_nodes: list[Node]) -> bool:
-        """Checks whether ``node`` has any type of coupling to any of the nodes in
-        ``target_nodes``
-
-        Parameters
-        ----------
-        node : Node
-            Node to check whether it is coupled
-        target_nodes : list[Node]
-            List of nodes to check if ``node`` is coupled to
-
-        Returns
-        -------
-        bool
-            Whether any coupling was found
-        """
-        if isinstance(target_nodes, Node):
-            target_nodes = [target_nodes]
-
-        # Need to check all connectors since mechanical connectors duplicate nodes
-        # without updating the `component` attribute
-        connectors: tuple[Connector] = self.get_elements_of_type(Connector)
-        for connector in connectors:
-            for target_node in target_nodes:
-                if connector.is_valid_coupling(node, target_node, check_enabled=True):
-                    return True
-        return False
 
     @property
     def optical_nodes(self):
