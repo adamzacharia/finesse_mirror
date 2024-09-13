@@ -1,4 +1,4 @@
-## What does this MR do and why?
+# What does this MR do and why?
 
 __
 
@@ -39,13 +39,13 @@ _Show differences in numerical output, improved error messages, exceptions no lo
 
 ### %{target_branch} behaviour
 
-
 ## MR acceptance checklist
 
 This checklist encourages us to confirm any changes have been analyzed to reduce risks in quality, performance, reliability, security, and maintainability.
 
 * [ ] Includes tests for added/modified code
 * [ ] Added or modified the documentation if relevant
+* [ ] Updated the changelog
 * [ ] Docstrings added/modified for new/modified functions
 * [ ] Committer/reviewer has ran the documentation stage when ready to merge
 

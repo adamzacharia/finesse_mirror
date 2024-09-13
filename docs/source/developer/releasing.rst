@@ -6,8 +6,13 @@ Releasing finesse
 -----------------
 
 |Finesse| is released on two channels, `pypi <https://pypi.org/project/finesse/>`_ and
-`conda-forge <https://anaconda.org/conda-forge/finesse>`_. Since the conda-forge release
-is based on the pypi release, we will describe the PyPi release first.
+`conda-forge <https://anaconda.org/conda-forge/finesse>`_.
+
+Before releasing, you should always make sure the :ref:`changelog<updating_changelog>`
+ is up to date!
+
+Since the conda-forge release is based on the pypi release, we will describe the PyPi
+release first.
 
 PyPi
 ****

@@ -19,3 +19,4 @@ package manager.
     pypi
     conda
     source/index.rst
+    updating
