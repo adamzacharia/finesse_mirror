@@ -352,6 +352,15 @@ class FrequencyResponse(Action):
     name : str, optional
         Solution name
 
+    Warnings
+    --------
+
+    Driving an optic from the ``F_z``, ``F_pitch`` or``F_yaw`` node will produce an
+    all-zero response if the optic does not have a susceptibility defined. If you
+    are connecting a :class:`.finesse.components.mechanical.FreeMass` or
+    a :class:`.finesse.components.mechanical.Pendulum`, the response might still be
+    zero if the mass or moment of inertia is left to the default infinite value.
+
     Examples
     --------
     Here we measure a set of transfer functions from DARM and CARM
