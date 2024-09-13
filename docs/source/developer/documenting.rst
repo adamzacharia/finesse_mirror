@@ -80,6 +80,25 @@ intended in cross-references.
     <https://www.sphinx-doc.org/en/master/usage/restructuredtext/roles.html#role-ref>`_
     for more information.
 
+.. _updating_changelog:
+
+Updating the Changelog
+======================
+
+In principle every change made to |Finesse|, that is relevant to finesse should be
+documented in the :ref:`changelog`. Only internal changes only relevant to the
+developers can be left out. We follow the format from
+`keepachangelog <https://keepachangelog.com/en/1.0.0/>`_. Special care should be taken
+to document changes that are not backwards compatible (i.e. will break existing code)
+and changes that will quietly change the scientific output of existing code.
+
+The changelog should always have a section on top titled 'Next Release', which should be
+replaced with the actual version when :ref:`releasing`. It is encouraged to write a
+small summary of the changes, highlighting the most important ones so users don't have
+to scroll through all items to see if something is relevant. If possible, the changelog
+should refer to actual documentation pages, but it can include small code snippets or
+comparison plots highlighting the different output between the new and old version.
+
 Comments and todo items
 =======================
 

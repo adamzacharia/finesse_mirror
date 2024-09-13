@@ -41,6 +41,11 @@
     appendix.rst
 
 .. toctree::
+    :maxdepth: 3
+
+    CHANGELOG.rst
+
+.. toctree::
     :maxdepth: 1
     :name: sec-back
 
