@@ -28,6 +28,10 @@ the issues, to see if there are any entries that are relevant to your code. See
    settings to be more physically correct, so we advise everyone to use this new
    version.
 
+Fixed
+=====
+- Fixed issue #659 - missing ``sol = model.run()`` in documentation for Maximise action
+
 Added
 =====
 
