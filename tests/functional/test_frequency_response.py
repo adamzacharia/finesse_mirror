@@ -12,7 +12,7 @@ from finesse.analysis.actions import (
 from finesse.components import Squeezer, Beamsplitter, Laser, ReadoutDC, Pendulum
 import finesse.components as fc
 import finesse.analysis.actions as fa
-from finesse.analysis.actions.lti import UnsuspendedOpticWarning, InfiniteMassWarning
+from finesse.analysis.actions.lti import UncoupledNodesWarning
 
 
 @pytest.fixture
@@ -455,20 +455,19 @@ def unsuspended_optic_model():
 
 def test_unsuspended_optic_warning(unsuspended_optic_model):
     m, f = unsuspended_optic_model
-    with pytest.warns(UnsuspendedOpticWarning):
+    with pytest.warns(UncoupledNodesWarning):
         m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
 
 
 def test_infinite_mass_warning(unsuspended_optic_model):
     m, f = unsuspended_optic_model
     m.add(Pendulum("pend", m.m2.mech))
-    with pytest.warns(InfiniteMassWarning):
+    with pytest.warns(UncoupledNodesWarning):
         m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
 
 
 @pytest.mark.filterwarnings(
-    f"error::{UnsuspendedOpticWarning.__module__}.{UnsuspendedOpticWarning.__name__}",
-    f"error::{InfiniteMassWarning.__module__}.{InfiniteMassWarning.__name__}",
+    f"error::{UncoupledNodesWarning.__module__}.{UncoupledNodesWarning.__name__}",
 )
 def test_unsuspend_optic_warning_no_false_positives(unsuspended_optic_model):
     m, f = unsuspended_optic_model

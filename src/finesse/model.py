@@ -624,7 +624,7 @@ class Model(Freezable):
         nx.DiGraph
             Deepcopy of the network with disabled edges removed
         """
-        new_network = deepcopy(self.network)
+        new_network = nx.DiGraph(deepcopy(self.network))
         # not using 'remove_edges_from' since that will not raise an error if one of the
         # edges is not present in the network
         for disabled_edge in self.disabled_edges:

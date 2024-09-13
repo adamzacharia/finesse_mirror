@@ -28,7 +28,7 @@ from typing import List, Tuple, Iterable
 LOGGER = logging.getLogger(__name__)
 
 
-class NoPathWarning(UserWarning):
+class UncoupledNodesWarning(UserWarning):
     pass
 
 
@@ -439,7 +439,7 @@ class FrequencyResponse(Action):
                 )
             warnings.warn(
                 msg,
-                NoPathWarning,
+                UncoupledNodesWarning,
                 stacklevel=1,
             )
 
