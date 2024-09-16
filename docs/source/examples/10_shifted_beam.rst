@@ -131,21 +131,21 @@ respectively.
     kat1 = finesse.Model()
     kat1.parse(basescript)
 
-    script1 = f"""
+    script1 = """
     # Set a 1-D CCD at n1, measure around peak at 0.8 at 600 and 1000m
     ccdline ccd1 node=n1.p1.i xlim=[0.5,1.0] npts=200
     # Also put a full 2-D CCD at the same position
     ccd ccd2 node=n1.p1.i xlim=[-3,3] ylim=[-3,3] npts=200
-
-    series(
-	noxaxis(name="S600"),
-	change(s3.L={s3b}),
-	noxaxis(name="S1000")
-    )
     """
 
     kat1.parse(script1)
-    out1 = kat1.run()
+    out1 = kat1.run(f"""
+    series(
+        noxaxis(name="S600"),
+        change(s3.L={s3b}),
+        noxaxis(name="S1000")
+    )
+    """)
 
 We have also added a :kat:element:`ccd` of which we will use the output
 below to plot the 2-dimensional beam cross section.
@@ -201,18 +201,17 @@ that is larger by about :math:`27.1^\circ`.
     kat2 = finesse.Model()
     kat2.parse(basescript)
 
-    script2 = f"""
+    kat2.parse(f"""
     fline fl1 node=n1.p1.i xlim=[{Delta}-{dx},{Delta}+{dx}] npts=200
     fline fl2 node=n1.p1.i xlim=[-{dx},{dx}] npts=40
-
-    series(
-        noxaxis(name='full'),
-        change(bs1.xbeta=0),
-        noxaxis(name='ref')
-    )
-    """
-    kat2.parse(script2)
-    out2 = kat2.run()
+    """)
+    out2 = kat2.run("""
+        series(
+            noxaxis(name='full'),
+            change(bs1.xbeta=0),
+            noxaxis(name='ref')
+        )
+    """)
 
 We expect the phase for the shifted beam to satisfy
 
@@ -252,14 +251,9 @@ experimental setup <basic_setup>`)
     kat3 = finesse.Model()
     kat3.parse(basescript)
 
-    script3 = """
     # Note: important to specify n,m
-    amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0
-    xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)
-    """
-
-    kat3.parse(script3)
-    out3 = kat3.run()
+    kat3.parse("amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0")
+    out3 = kat3.run("xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)")
 
 and plot the result together with the expected behaviour Eq. :eq:`eq_ex10_dphi`.
 Note that we now have to grab the horizontal data from the :class:`.ArraySolution`

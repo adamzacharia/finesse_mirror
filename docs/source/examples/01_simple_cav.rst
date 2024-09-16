@@ -60,7 +60,6 @@ code:
         pd trns m2.p2.o
 
         # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
-        xaxis(m1.phi, lin, -180, 180, 400)
         """
     )
 
@@ -83,7 +82,7 @@ To run this model and plot the outputs from the power-detectors we can simply wr
 
 .. jupyter-execute::
 
-    out = kat.run()
+    out = kat.run("xaxis(m1.phi, lin, -180, 180, 400)")
     out.plot(logy=True);
 
 The call to :meth:`~.Model.run` causes the :class:`~.Xaxis` we defined before to run on

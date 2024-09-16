@@ -75,11 +75,10 @@ from a mirror whilst tilting the mirror in the x-direction.
     fpx refl_px ITM.p1.o
 
     modes(maxtem=2)
-    xaxis(ITM.xbeta, lin, 0, 100u, 100)
     """
     )
 
-    out = model.run()
+    out = model.run("xaxis(ITM.xbeta, lin, 0, 100u, 100)")
     out.plot();
 
 Note that, as implied in the code above, the constructor for :class:`.FieldPixel` uses
@@ -111,7 +110,7 @@ x-axis of a beam image, in terms of the intensity, is computed and plotted using
     """
     )
 
-    out = model.run()
+    out = model.run("noxaxis()")
     out.plot();
 
 A single value can be specified for x, y when either of these is the scanning axis -
@@ -137,7 +136,7 @@ of the intensity with a :class:`.CCD` detector.
     ccd refl_im ITM.p1.o xlim=1 ylim=1 npts=80
     """)
 
-    out = model.run()
+    out = model.run("noxaxis()")
     out.plot();
 
 
@@ -185,11 +184,10 @@ mirror detuning, to produce a mode scan animation.
     ccd trns ETM.p2.o xlim=2.5 ylim=2.5 npts=80
 
     modes(maxtem=2)
-    xaxis(ITM.phi, lin, 0, 180, 60)
     """
     )
 
-    out = model.run()
+    out = model.run("xaxis(ITM.phi, lin, 0, 180, 60)")
     figures, animations = out.plot(cmap="hot")
 
 .. jupyter-execute::

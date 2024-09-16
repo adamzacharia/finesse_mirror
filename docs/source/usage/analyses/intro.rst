@@ -93,8 +93,7 @@ that will store it in the model.
 
 .. jupyter-execute::
 
-    model.parse("noxaxis()")
-    sol = model.run()
+    sol = model.run("noxaxis()")
     print(model.analysis)
     print(sol)
     print(sol['P'])

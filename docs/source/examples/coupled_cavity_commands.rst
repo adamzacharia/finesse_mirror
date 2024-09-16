@@ -157,9 +157,9 @@ we can use some optimizers to maximize the arm powers
     # parameters you want to vary. This model is naturally astigmatic though due
     # to the off-axis telescope.
     opt_sol = _model.run("maximize(Parm, [ITMYlens.f, PRM.Rcx, PRM.Rcy, PRM.phi, ETMY.phi])")
-    print("HOMs Parm =       ", _model.run()['Parm'])
+    print("HOMs Parm =       ", _model.run("noxaxis()")['Parm'])
     _model.modes("off")
-    print("Plane-wave Parm = ", _model.run()['Parm'])
+    print("Plane-wave Parm = ", _model.run("noxaxis()")['Parm'])
 
     # the plane-wave and HOM powers should be nearly identical, a sign that there
     # is no mode-mismatch. If so, we then update the original model to use these
