@@ -31,6 +31,8 @@ the issues, to see if there are any entries that are relevant to your code. See
 Added
 =====
 
+- Add missing docs for many katscript :ref:`analyses` and :ref:`elements` (incl.
+  new group Mechanical Elements), fix many broken links
 - Extra documentation on :ref:`phase_configurations`
 - New method: :meth:`finesse.model.Model.get_open_ports`
 - New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places

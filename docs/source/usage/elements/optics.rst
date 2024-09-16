@@ -75,3 +75,17 @@ Optical Bandpass
         from finesse.utilities.misc import doc_element_parameter_table
         from finesse.components import OpticalBandpassFilter
         doc_element_parameter_table(OpticalBandpassFilter)
+
+Frequency Loss
+**************
+.. kat:element:: floss
+
+    Parameters
+    ----------
+
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import FrequencyLoss
+        doc_element_parameter_table(FrequencyLoss)

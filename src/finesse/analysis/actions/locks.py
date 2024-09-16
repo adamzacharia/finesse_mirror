@@ -21,7 +21,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class RunLocksSolution(BaseSolution):
-    """Solution from applying the :class:`RunLocks` action.
+    """Solution from applying the :class:`.RunLocks` action.
 
     Attributes
     ----------
@@ -170,7 +170,7 @@ class RunLocks(Action):
         iterations are reached. Recommended to be false
         unless repeatedly testing locking.
 
-    pre_step : :class:`Action`
+    pre_step : :class:`.Action`
         Action to apply on each step of the lock
 
     show_progress_bar : boolean
@@ -209,7 +209,7 @@ class RunLocks(Action):
         self.optimize_phase = optimize_phase
         if optimize_phase is not None:
             finesse.utilities.misc.deprecation_warning(
-                "DragLocks: `optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action before this one instead.",
+                "DragLocks: `optimize_phase` is deprecated, consider using the :class:`.OptimiseRFReadoutPhaseDC` action before this one instead.",
                 "3.0.0",
             )
         self.d_dof_phase = d_dof_phase
@@ -636,7 +636,7 @@ class DragLocks(Action):
 
         if never_optimize_phase is not None:
             finesse.utilities.misc.deprecation_warning(
-                "DragLocks: `never_optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action before this one instead.",
+                "DragLocks: `never_optimize_phase` is deprecated, consider using the :class:`.OptimiseRFReadoutPhaseDC` action before this one instead.",
                 "3.0.0",
             )
 
@@ -656,7 +656,7 @@ class DragLocks(Action):
                     if self.display_progress:
                         print(
                             "\t" * recursion_num
-                            + f"Step {step_ind:2d} of {len(steps)-1}: ",
+                            + f"Step {step_ind:2d} of {len(steps) - 1}: ",
                             end="",
                         )
                     sol = state.apply(
@@ -762,7 +762,7 @@ class DragLocks(Action):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class SetLockGains(Action):
     """An action that computes the optimal lock gains using the sensing matrix found
-    with :class:`SensingMatrixDC`. This action computes the error signal gradient for
+    with :class:`.SensingMatrixDC`. This action computes the error signal gradient for
     each lock with respect to its drive and sets the gain as `-gain_scale/sensing`.
 
     Parameters
@@ -782,7 +782,7 @@ class SetLockGains(Action):
         steps.
 
     optimize_phase : bool, optional,
-        Deprecated feature: Use :class:`OptimiseRFReadoutPhaseDC` instead
+        Deprecated feature: Use :class:`.OptimiseRFReadoutPhaseDC` instead
 
     name : str
         Name of the action.
@@ -804,7 +804,7 @@ class SetLockGains(Action):
         self.optimize_phase = optimize_phase
         if optimize_phase is not None:
             finesse.utilities.misc.deprecation_warning(
-                "SetLockGains: `optimize_phase` is deprecated, consider using the :class:`OptimiseRFReadoutPhaseDC` action instead.",
+                "SetLockGains: `optimize_phase` is deprecated, consider using the :class:`.OptimiseRFReadoutPhaseDC` action instead.",
                 "3.0.0",
             )
 

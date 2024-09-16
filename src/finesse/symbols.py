@@ -928,6 +928,7 @@ class Symbol(abc.ABC):
         Examples
         --------
         To select all `Constant`s and `Variable`s from an expression `y`:
+
         >>> y.all(lambda a: isinstance(a, (Constant, Variable)))
         """
         if memo is None:
