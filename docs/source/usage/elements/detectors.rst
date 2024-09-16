@@ -20,6 +20,8 @@ Detectors
 
 .. kat:element:: fcam
 
+.. kat:element:: field_detector
+
 .. kat:element:: fline
 
 .. kat:element:: fpx
@@ -28,9 +30,13 @@ Detectors
 
 .. kat:element:: knmd
 
+.. kat:element:: mathd
+
 .. kat:element:: mmd
 
 .. kat:element:: motion_detector
+
+.. kat:element:: optimal_q_detector
 
 .. kat:element:: power_detector_dc
 

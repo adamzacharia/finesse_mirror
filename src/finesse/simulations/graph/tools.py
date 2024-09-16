@@ -310,7 +310,7 @@ class ModelOperatorPicture:
         )
 
     def solve(
-        self, node_index: (int or str), source_nodes: Iterable[int or str]
+        self, node_index: int or str, source_nodes: Iterable[int or str]
     ) -> finesse.symbols.Symbol:
         """Computes a symbolic solutions for a given node within the graph. This does
         not solve for the actual values of the symbols, linear operatores will be left
@@ -330,7 +330,8 @@ class ModelOperatorPicture:
 
         Examples
         --------
-        Plot network but shade out sink nodes
+        Plot network but shade out sink nodes:
+
         >>> import finesse
         >>> from finesse.simulations.graph.tools import ModelOperatorPicture
         >>> model = finesse.script.parse('''
@@ -345,7 +346,8 @@ class ModelOperatorPicture:
         >>> op = ModelOperatorPicture(model, True,True)
         >>> op.graph.plot(alpha_nodes=op.graph.sink_nodes());
 
-        Or just ignore sink nodes all together
+        Or just ignore sink nodes all together:
+
         >>> op.graph.plot(ignore_nodes=[1, 2, 3]);
         """
         if isinstance(node_index, str):

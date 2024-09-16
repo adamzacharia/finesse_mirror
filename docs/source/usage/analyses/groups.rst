@@ -15,3 +15,11 @@ Groups
     :See Also:
 
         :kat:analysis:`series`
+
+.. kat:analysis:: for
+
+    :See Also:
+
+        :kat:analysis:`series`
+
+	:kat:analysis:`change`
