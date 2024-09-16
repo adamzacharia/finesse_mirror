@@ -89,6 +89,8 @@ Removed
 Fixed
 =====
 
+- Single solution outputs can be seleceted by their name now, so you do not need
+  to add extra actions or put them in series unnecessarily.
 - Clarified the docstrings for the :class:`finesse.components.cavity.Cavity` class its
   :meth:`finesse.components.cavity.Cavity.path` method.
 - The shape of DCFieldsSolution is reverted to ``[nodes, frequencies, HOMs]``, as
