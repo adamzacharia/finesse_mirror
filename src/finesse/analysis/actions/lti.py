@@ -351,6 +351,9 @@ class FrequencyResponse(Action):
         Computes open loop transfer functions if the system has closed
     name : str, optional
         Solution name
+    check_coupling: bool, optional
+        Check whether input and output nodes are coupled and produce a warning if they
+        are not. Defaults to ``False``
 
     Warnings
     --------
@@ -360,6 +363,8 @@ class FrequencyResponse(Action):
     are connecting a :class:`.finesse.components.mechanical.FreeMass` or
     a :class:`.finesse.components.mechanical.Pendulum`, the response might still be
     zero if the mass or moment of inertia is left to the default infinite value.
+
+    Passing ``check_coupling=True`` will produce a warning in such cases.
 
     Examples
     --------
@@ -392,6 +397,7 @@ class FrequencyResponse(Action):
         *,
         open_loop: bool = False,
         name: str = "frequency_response",
+        check_coupling: bool = False,
     ):
         super().__init__(name)
         inputs = np.atleast_1d(inputs)
@@ -432,6 +438,7 @@ class FrequencyResponse(Action):
         self.inputs = list(process(i, True) for i in inputs)
         self.outputs = list(process(o, False) for o in outputs)
         self.open_loop = open_loop
+        self.check_coupling = check_coupling
 
     def _check_node_coupling(self, input_node: Node, output_node: Node) -> None:
         # Nodes not being connected might lead to confusion later on, as the
@@ -489,9 +496,12 @@ class FrequencyResponse(Action):
 
                 output_node_indices[i] = state.sim.signal.node_id(node)
 
-        for input_node in input_nodes:
-            for output_node in output_nodes:
-                self._check_node_coupling(input_node, output_node)
+        # TODO should be included in beginner-warnings when implementing
+        # https://gitlab.com/ifosim/finesse/finesse3/-/issues/415
+        if self.check_coupling:
+            for input_node in input_nodes:
+                for output_node in output_nodes:
+                    self._check_node_coupling(input_node, output_node)
 
         sol = FrequencyResponseSolution(self.name)
         sol.f = self.f

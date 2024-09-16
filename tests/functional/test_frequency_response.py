@@ -456,14 +456,14 @@ def unsuspended_optic_model():
 def test_unsuspended_optic_warning(unsuspended_optic_model):
     m, f = unsuspended_optic_model
     with pytest.warns(UncoupledNodesWarning):
-        m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
+        m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC, check_coupling=True))
 
 
 def test_infinite_mass_warning(unsuspended_optic_model):
     m, f = unsuspended_optic_model
     m.add(Pendulum("pend", m.m2.mech))
     with pytest.warns(UncoupledNodesWarning):
-        m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
+        m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC, check_coupling=True))
 
 
 @pytest.mark.filterwarnings(
@@ -472,4 +472,12 @@ def test_infinite_mass_warning(unsuspended_optic_model):
 def test_unsuspend_optic_warning_no_false_positives(unsuspended_optic_model):
     m, f = unsuspended_optic_model
     m.add(Pendulum("pend", m.m2.mech, mass=5, fz=10))
+    m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
+
+
+@pytest.mark.filterwarnings(
+    f"error::{UncoupledNodesWarning.__module__}.{UncoupledNodesWarning.__name__}",
+)
+def test_no_uncoupled_nodewarnin_by_default(unsuspended_optic_model):
+    m, f = unsuspended_optic_model
     m.run(FrequencyResponse(f, m.m2.mech.F_z, m.trans.DC))
