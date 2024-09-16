@@ -58,14 +58,13 @@ array (or singular in this case) output node.
 
 .. jupyter-execute::
 
-    model.parse("""
-    frequency_response(
-        geomspace(100, 100k, 100),       # frequency vector
-        [current_drive.p1.i, l1.amp.i],  # injection nodes
-        REFL.DC.o                        # output nodes
-    )
+    sol = model.run("""
+        frequency_response(
+            geomspace(100, 100k, 100),       # frequency vector
+            [current_drive.p1.i, l1.amp.i],  # injection nodes
+            REFL.DC.o                        # output nodes
+        )
     """)
-    sol = model.run()
     # sol.plot() defaults to .plot_inputs
     sol.plot_inputs();
 

@@ -87,10 +87,9 @@ a horizontal and vertical split photoiode.
 
     modes(maxtem=1)
     gauss g1 bs1.p2.o w0=1m z=0
-    xaxis(bs1.xbeta, lin, -10u, 10u, 10)
     """)
 
-    out = model.run()
+    out = model.run("xaxis(bs1.xbeta, lin, -10u, 10u, 10)")
     out.plot();
 
 
@@ -132,7 +131,6 @@ matches this with different number of mode orders used.
 
     modes(maxtem=10)
     gauss g1 bs1.p2.o w0=1m z=0
-    xaxis(bs1.xbeta, lin, -0.5m, 0.5m, 100)
     """)
 
 Lastly, we run and plot the outputs:
@@ -146,7 +144,7 @@ Lastly, we run and plot the outputs:
     # loop over each maximum order and run the simulation
     for maxtem in maxtems:
         model.modes(maxtem=maxtem)
-        out = model.run()
+        out = model.run("xaxis(bs1.xbeta, lin, -0.5m, 0.5m, 100)")
         delta_x = out.x1*D
         plt.plot(delta_x/model.n1.p1.i.qx.w, out['qpdx'], label=f'maxtem = {maxtem}')
 

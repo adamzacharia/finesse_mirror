@@ -249,10 +249,9 @@ class ZPKFilter(Filter):
     ... ad RC ZPK_RC.p2.o f=fsig
     ...
     ... fsig(1)
-    ... xaxis(fsig, log, 0.1, 10k, 1000)
     ... \"\"\")
 
-    >>> sol = model.run()
+    >>> sol = model.run("xaxis(fsig, log, 0.1, 10k, 1000)")
     >>> sol.plot(log=True)
     """
 

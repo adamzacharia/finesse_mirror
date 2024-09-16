@@ -49,9 +49,6 @@ The |Finesse| model
 
         # Generate amplitude modulation at the laser
         sgen sig l1.amp
-
-        # Sweep the frequency of the amplitude modulation
-        xaxis(fsig.f, log, 1, 100, 400)
         """
     )
 
@@ -68,7 +65,8 @@ Output plots
 
 .. jupyter-execute::
 
-    out = kat.run()
+    # Sweep the frequency of the amplitude modulation
+    out = kat.run("xaxis(fsig.f, log, 1, 100, 400)")
     out.plot(log=True);
 
 Upon reflection by the mirror the photons reverse their momentum. This momentum transfer

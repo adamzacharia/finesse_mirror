@@ -315,9 +315,8 @@ class Minimize(Optimize):
         model.parse('''
         l l1 P=1
         pd P l1.p1.o
-        minimize(P, l1.P)
         ''')
-        sol = model.run()
+        sol = model.run("minimize(P, l1.P)")
         print(sol.result)
     """
     )
@@ -349,10 +348,8 @@ class Maximize(Optimize):
         m m3 R=1 T=0 phi=-20
         link(l1, m1, m2, m3)
         pd P m3.p1.i
-
-        maximize(P, [m1.phi, m3.phi], xatol=1e-7)
         ''')
-        sol = model.run()
+        sol = model.run("maximize(P, [m1.phi, m3.phi], xatol=1e-7)")
         print(sol.result)
     """
     )

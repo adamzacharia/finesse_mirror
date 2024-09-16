@@ -1259,25 +1259,25 @@ class Model(Freezable):
         Temporarily change the tracing order::
 
             with model.sim_trace_config_manager(order=["cavXARM", "gaussBS", "cavYARM"]):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Disable certain dependencies in a context::
 
             with model.sim_trace_config_manager(disable="cavIMC"):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Switch off re-tracing and enable only two specific trace dependencies::
 
             with model.sim_trace_config_manager(
                 retrace=False, enable_only=["cavXARM", "cavYARM"]
             ):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Use asymmetric tracing and mask all data points where any unstable cavity
         is encountered::
 
             with model.sim_trace_config_manager(symmetric=False, unstable_handling="mask"):
-                out = model.run()
+                out = model.run("noxaxis()")
         """
         diff = set(kwargs) - set(self.sim_trace_config)
         if diff:
@@ -3128,10 +3128,8 @@ class Model(Freezable):
         >>> model.parse('''
         ... l l1
         ... pd P l1.p1.o
-        ... # Analysis
-        ... for(l1.P, [0, 1, 2, 3], print(l1.P))
         ... ''')
-        >>> model.run()
+        >>> model.run("for(l1.P, [0, 1, 2, 3], print(l1.P))")
 
         Or you can run a separate analysis:
 

@@ -43,9 +43,6 @@ The |Finesse| model
         ad bessel1 eom1.p2.o f=40k
         ad bessel2 eom1.p2.o f=80k
         ad bessel3 eom1.p2.o f=120k
-
-        # Sweep the modulation index of the modulator from 0 to 10
-        xaxis(eom1.midx, lin, 0, 10, 300)
         """
     )
 
@@ -62,7 +59,7 @@ Output plots
 
 .. jupyter-execute::
 
-    out = kat.run()
+    out = kat.run("xaxis(eom1.midx, lin, 0, 10, 300)")
     out.plot();
 
 Phase modulation (with up to five higher harmonics) is applied to a laser beam and

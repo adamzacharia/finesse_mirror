@@ -102,12 +102,11 @@ total energy as a function :math:`\beta` for 4 different values of ``maxtem``:
     # Define the model and set sweep parameter to xbeta
     kat1 = finesse.Model()
     kat1.parse(basescript)
-    kat1.parse("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)")
 
     out1a = []
     for maxtem_val in maxtem_vals:
         kat1.modes(maxtem=maxtem_val)
-        out1a.append(kat1.run())
+        out1a.append(kat1.run("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)"))
 
 In order to verify that the convergence is independent of the position of the
 photodiode, i.e. to verify that the (diverging) gaussian beam emerging from the
@@ -127,7 +126,7 @@ and 1000 meter:
     out1b = []
     for s3_val in s3_vals:
         kat1.spaces.s3.L = s3_val
-        out1b.append(kat1.run())
+        out1b.append(kat1.run("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)"))
 
 We plot both results below:
 
@@ -194,13 +193,12 @@ reference to the other (see :ref:`expressions`).
     kat2.g1.zy = kat2.g1.zx.ref
 
     # vary beta and z0
-    kat2.parse(f"""
-    series(
-        x2axis(bs1.xbeta, lin, 1e-5, 4e-5, 40, g1.zx, lin, 0, -2000, 60, name="full"),
-        x2axis(bs1.xbeta, lin, 1e-5, 4e-5, 40, g1.zx, lin, -600, -1600, 60, name="zoom")
-    )
+    out2 = kat2.run(f"""
+        series(
+            x2axis(bs1.xbeta, lin, 1e-5, 4e-5, 40, g1.zx, lin, 0, -2000, 60, name="full"),
+            x2axis(bs1.xbeta, lin, 1e-5, 4e-5, 40, g1.zx, lin, -600, -1600, 60, name="zoom")
+        )
     """)
-    out2 = kat2.run()
 
     # Plot the full and zoom results
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
@@ -262,15 +260,14 @@ both :math:`w_0` and :math:`z_0` are changing simultaneusly (see
     kat3.g1.zy = kat3.g1.zx.ref
 
     # run both subsimulations using series()
-    kat3.parse(f"""
-    series(
-        change(g1.w0x={w0a}e-03),
-        x2axis(bs1.xbeta, lin, {beta_a[0]}, {beta_a[1]}, 40, s2.L, lin, 0, {La}, 60, name="a"),
-        change(g1.w0x={w0b}e-03),
-        x2axis(bs1.xbeta, lin, {beta_b[0]}, {beta_b[1]}, 40, s2.L, lin, 0, {Lb}, 60, name="b")
-    )
+    out3 = kat3.run(f"""
+        series(
+            change(g1.w0x={w0a}e-03),
+            x2axis(bs1.xbeta, lin, {beta_a[0]}, {beta_a[1]}, 40, s2.L, lin, 0, {La}, 60, name="a"),
+            change(g1.w0x={w0b}e-03),
+            x2axis(bs1.xbeta, lin, {beta_b[0]}, {beta_b[1]}, 40, s2.L, lin, 0, {Lb}, 60, name="b")
+        )
     """)
-    out3 = kat3.run()
 
 And we plot the results
 
@@ -364,10 +361,7 @@ of the above simulation, but it is easier to do a simulation using
     kat4.bs1.xbeta = 0.5*np.arcsin(w0*kat4.Delta.ref/kat4.spaces.s2.L.ref)
 
     # Run actual simulation
-    kat4.parse(f"""
-    x2axis(Delta, lin, 0.0, 4.0, 40, s2.L, lin, 0, 1500, 60)
-    """)
-    out4 = kat4.run()
+    out4 = kat4.run(f"x2axis(Delta, lin, 0.0, 4.0, 40, s2.L, lin, 0, 1500, 60)")
 
 and plot the result
 
