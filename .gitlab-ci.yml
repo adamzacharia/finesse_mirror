@@ -3,14 +3,13 @@ stages:
 
 windows:
   stage: test-windows
-  image: mcr.microsoft.com/powershell:latest
+  image: miron-image-test:3.12
   tags:
     - nikhef-windows
   script:
-  - write-host "While it is true that I default to PowerShell, running cmd is easy..."
-  - set-content $env:public\inline.cmd -Value @'
-  - echo "This script is an inline script in .gitlab-ci.yml"
-  - echo "Running in project %CI_PROJECT_NAME% with results at %CI_JOB_URL% (%CI_JOB_URL%)."
-  - echo "CMD / Windows version"
-  - ver
-  - echo "This artifact file was created by a CMD script" > myartifactfile.txt
+  - dir
+  - ls
+  - mamba env update --file=environment-win.yml
+  - pip install .
+  - python -c "import finesse"
+  - pytest --benchmark-skip tests
