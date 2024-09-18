@@ -74,7 +74,7 @@ Changed
          space, beamsplitter_refl_s, beamsplitter_refl_t,
       )
 - Changes the examples in the documentation to indicate that parsing an action in
-  KatScript an calling ``model.run()`` without any arguments is not recommended.
+  KatScript and calling ``model.run()`` without any arguments is not recommended.
 
 
 Deprecated
@@ -91,6 +91,8 @@ Removed
 Fixed
 =====
 
+- Single solution outputs can be seleceted by their name now, so you do not need
+  to add extra actions or put them in series unnecessarily.
 - Clarified the docstrings for the :class:`finesse.components.cavity.Cavity` class its
   :meth:`finesse.components.cavity.Cavity.path` method.
 - The shape of DCFieldsSolution is reverted to ``[nodes, frequencies, HOMs]``, as

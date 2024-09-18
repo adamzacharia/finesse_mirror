@@ -59,6 +59,7 @@ Output plots
 
 .. jupyter-execute::
 
+    # Sweep the modulation index of the modulator from 0 to 10
     out = kat.run("xaxis(eom1.midx, lin, 0, 10, 300)")
     out.plot();
 

@@ -53,6 +53,7 @@ same as that used in :ref:`example10`.
 
     import matplotlib.pyplot as plt
     import finesse
+    from finesse.analysis.actions import Xaxis
     finesse.configure(plotting=True)
 
     power = 1.5  # default laser power in Watt
@@ -89,9 +90,10 @@ same as that used in :ref:`example10`.
 Tilt angle dependency for various maxtem
 """"""""""""""""""""""""""""""""""""""""
 
-We add an appropriate :kat:analysis:`xaxis` action to the model to measure the
-total energy as a function :math:`\beta` for 4 different values of ``maxtem``:
-3, 5, 7 and 9 (set using the :kat:command:`modes` command)
+We run an appropriate action :kat:analysis:`xaxis` / :class:`.Xaxis`
+for the model to measure the total energy as a function :math:`\beta` for 4
+different values of ``maxtem``: 3, 5, 7 and 9 (set using the
+:kat:command:`modes` / :meth:`.Model.modes` method)
 
 .. jupyter-execute::
 
@@ -106,7 +108,7 @@ total energy as a function :math:`\beta` for 4 different values of ``maxtem``:
     out1a = []
     for maxtem_val in maxtem_vals:
         kat1.modes(maxtem=maxtem_val)
-        out1a.append(kat1.run("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)"))
+        out1a.append(kat1.run(Xaxis(kat1.bs1.xbeta, "lin", 0, 4e-5, 40)))
 
 In order to verify that the convergence is independent of the position of the
 photodiode, i.e. to verify that the (diverging) gaussian beam emerging from the
@@ -126,7 +128,7 @@ and 1000 meter:
     out1b = []
     for s3_val in s3_vals:
         kat1.spaces.s3.L = s3_val
-        out1b.append(kat1.run("xaxis(bs1.xbeta, lin, 0, 4e-5, 40)"))
+        out1b.append(kat1.run(Xaxis(kat1.bs1.xbeta, "lin", 0, 4e-5, 40)))
 
 We plot both results below:
 

@@ -24,9 +24,9 @@ def ex_01_simple_cav():
         pd refl m1.p1.o
         pd circ m2.p1.i
         pd trns m2.p2.o
-        # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
         """
     )
+    # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
     out = kat.run("xaxis(m1.phi, lin, -180, 180, 400)")
     out.plot(logy=True)
     # Add some curvatures to our mirrors.
@@ -457,6 +457,7 @@ def ex_05_modulation():
         ad bessel3 eom1.p2.o f=120k
         """
     )
+    # Sweep the modulation index of the modulator from 0 to 10
     out = kat.run("xaxis(eom1.midx, lin, 0, 10, 300)")
     out.plot()
 
@@ -682,20 +683,21 @@ def ex_10_shifted_beam():
     s3b = 1000
     kat1 = finesse.Model()
     kat1.parse(basescript)
-    script1 = """
+    kat1.parse(
+        """
     # Set a 1-D CCD at n1, measure around peak at 0.8 at 600 and 1000m
     ccdline ccd1 node=n1.p1.i xlim=[0.5,1.0] npts=200
     # Also put a full 2-D CCD at the same position
     ccd ccd2 node=n1.p1.i xlim=[-3,3] ylim=[-3,3] npts=200
     """
-    kat1.parse(script1)
+    )
     out1 = kat1.run(
         f"""
-    series(
-        noxaxis(name="S600"),
-        change(s3.L={s3b}),
-        noxaxis(name="S1000")
-    )
+        series(
+            noxaxis(name="S600"),
+            change(s3.L={s3b}),
+            noxaxis(name="S1000")
+        )
     """
     )
     # Plot the results
