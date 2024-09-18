@@ -240,6 +240,7 @@ class Model(Freezable):
         self._settings.is_modal = False
         self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
+        # whether to use the Finesse2 phase conventions on transmission
         self._settings.phase_config.v2_transmission_phase = False
 
         # Constants.
@@ -1052,16 +1053,21 @@ class Model(Freezable):
         See also :ref:`phase_configurations`
 
         This can be used to change the computation of light field phases in the
-        Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
-        any more for the TEM00 mode because of the Gouy phase. Furthermore, the coupling
-        coefficients k_nmnm contribute to the phase when there is a mode mismatch. For
-        correct analysis these effects have to be taken into account. On the other hand,
-        these extra phase offsets make it very difficult to set a resonance condition or
-        operating point intuitively. In most cases another phase offset can be added to
-        all modes so that the phase of the TEM00 becomes zero. With this method these
-        phase offsets can be set for the propagation through free space, for the
-        coupling coefficients, or both. Regardless of setting, the phases for all higher
-        modes are changed accordingly such that the relative phases remain correct.
+        Hermite-Gauss mode. In general, in the presence of higher order modes,
+        the "macroscopic length" of a space is no longer an integer number of
+        wavelengths for the TEM00 mode because of the Gouy phase.
+        Furthermore, the coupling coefficients :math:`k_{nmnm}`
+        contribute to the phase when there is a mode mismatch.
+        For correct analysis these effects have to be taken into account. On the
+        other hand, these extra phase offsets make it very difficult to set a
+        resonance condition or operating point intuitively. In most cases
+        another phase offset can be added to all modes so that the phase of the
+        TEM00 becomes zero.
+
+        This method allows setting these phase offsets for the propagation
+        through free space, for the coupling coefficients, or both. Regardless
+        of the setting, the phases for all higher modes are changed accordingly
+        such that the relative phases remain correct.
 
         Parameters
         ----------
