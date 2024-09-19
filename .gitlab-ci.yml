@@ -4,15 +4,14 @@ stages:
 windows:
   stage: test-windows
   image:
-    name: miron-image-test:3.12
+    name: miron-miniforge:3.12
     pull_policy: if-not-present # use local image
   tags:
     - nikhef-windows
   script:
-  - dir
-  - ls
+  - conda create -n finesse3_12 python=3.12
   - conda activate finesse3_12
-  - mamba env update --file=environment-win.yml
+  - conda env update --file=environment-win.yml
   - pip install .
   - python -c "import finesse"
   - pytest --benchmark-skip tests
