@@ -78,6 +78,7 @@ Added
 -  New method: :meth:`finesse.model.Model.get_open_ports`
 -  New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places
    where ordering of results/components is relevant
+-  Distance-based filtering for visualizing subgraphs of the model graph, see :re:`model_visualization`
 
 Changed
 =======
@@ -110,9 +111,6 @@ Changed
 
 -  Changes the examples in the documentation to indicate that parsing an action in
    KatScript and calling ``model.run()`` without any arguments is not recommended.
-
-Deprecated
-==========
 
 Removed
 =======
