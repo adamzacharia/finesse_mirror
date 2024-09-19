@@ -16,50 +16,84 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
+*****************************************************
+ `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
+*****************************************************
 
-**************
- Next Release
-**************
+This release includes two changes to default way of handling phases in |Finesse|,
+which are listed below. The effect of these changes is subtle, and described in
+detail in :ref:`phase_configurations` and :ref:`beamsplitter_phase`.
 
 .. warning::
 
-   This release includes a few changes to default way of handling phases in |Finesse|,
-   which might change the outcomes of previous simulations. We believe the new phase
-   settings to be more physically correct, so we advise everyone to use this new
-   version.
+   If your simulations produce different results after updating to this release, it is
+   likely that your previous results were incorrect, since the old default can break
+   power conservation in certain setups.
+
+You can switch between the two settings using :meth:`finesse.model.Model.phase_config`
+
+.. code:: ipython3
+
+   # new default
+   model.phase_config(True, True)
+   # old default
+   model.phase_config(False, True)
+
+You can use this to check if your results are impacted by this change.
+
+The changes have been tested with both the finesse-ligo_ and finesse-virgo_ packages,
+so if you are using these you will probably not be affected.
+
+If you have any questions, do not hestitate to contact us via the `matrix channel
+<https://matrix.to/#/#finesse:matrix.org>`_.
+
+.. _finesse-ligo: https://finesse.docs.ligo.org/finesse-ligo/index.html
+.. _finesse-virgo: https://git.ligo.org/finesse/finesse-virgo
+
+
+Breaking Changes
+================
+
+-  The default value for ``zero_k00`` :meth:`finesse.model.Model.phase_config` has been
+   changed to ``False``. See :ref:`phase_configurations` for more information and an
+   example of how the old default can break power conservation in the simulation Any
+   simulation running with higher order modes and a cavity could be affected by this
+   change and users using :class:`finesse.knm.maps.Map` should make sure they use
+   optimizers for locking.
+
+-  The phase relationship on transmission has been changed to a new default. It will be
+   identical to the previous relationship for most cases, but will prevent power
+   conservation issues in more complicated setups. You can set the
+   ``_settings.phase_config.v2_transmission_phase`` to ``True`` if you want to revert
+   to the old (Finesse 2) behavior, but the new behavior is likely more physically
+   correct. See :ref:`beamsplitter_phase` for more details.
+
 
 Added
 =====
 
-- Add missing docs for many katscript :ref:`analyses` and :ref:`elements` (incl.
-  new group Mechanical Elements), fix many broken links
-- Extra documentation on :ref:`phase_configurations`
-- New method: :meth:`finesse.model.Model.get_open_ports`
-- New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places
-  where ordering of results/components is relevant
+-  Add missing docs for many katscript :ref:`analyses` and :ref:`elements` (incl. new
+   group Mechanical Elements), fix many broken links
+-  Extra documentation on :ref:`phase_configurations`
+-  New method: :meth:`finesse.model.Model.get_open_ports`
+-  New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places
+   where ordering of results/components is relevant
 
 Changed
 =======
 
-- The phase relationship on transmission has been changed to a new default. It will be
-  identical to the previous relationship for most cases, but will prevent power
-  conservation issues in more complicated setups. You can set the
-  ``_settings.phase_config.v2_transmission_phase`` to ``False`` if you want to revert to
-  the old (Finesse 2) behavior, but the new behavior is likely more physically correct.
-  See :ref:`beamsplitter_phase` for more details.
-- The default value for ``zero_k00`` :meth:`finesse.model.Model.phase_config` has been
-  changed to ``False``. Users using :class:`finesse.knm.maps.Map` should make sure they
-  use optimizers for locking. See :ref:`phase_configurations` for more information.
-- :meth:`finesse.model.Model.get_elements_of_type` now returns a tuple instead of a
-  generator, and accepts element names as strings as well as python classes as
-  arguments:
-- Added an option ``full_output`` to :func:`finesse.gaussian.optimise_HG00_q_scipy` to
-  return the optimized array of HG modes alongside the fit result. This replaces the
-  previous ``return_fit_result`` argument.
-- Include parity flip on reflection in Mirror and Beamsplitter ABCD methods. See also
-  the new ``_s`` and ``_t`` suffixes in methods in :mod:`finesse.tracing.abcd` and the
-  :issue:`123`. For backward
-  compatible code, use something like:
+
+-  :meth:`finesse.model.Model.get_elements_of_type` now returns a tuple instead of a
+   generator, and accepts element names as strings as well as python classes as
+   arguments:
+
+-  Added an option ``full_output`` to :func:`finesse.gaussian.optimise_HG00_q_scipy` to
+   return the optimized array of HG modes alongside the fit result. This replaces the
+   previous ``return_fit_result`` argument.
+
+-  Include parity flip on reflection in Mirror and Beamsplitter ABCD methods. See also
+   the new ``_s`` and ``_t`` suffixes in methods in :mod:`finesse.tracing.abcd` and the
+   :issue:`123`. For backward compatible code, use something like:
 
 .. code:: ipython3
 
@@ -73,9 +107,9 @@ Changed
       and sagittal planes from 3.0a28 from finesse.tracing.abcd import (
          space, beamsplitter_refl_s, beamsplitter_refl_t,
       )
-- Changes the examples in the documentation to indicate that parsing an action in
-  KatScript and calling ``model.run()`` without any arguments is not recommended.
 
+-  Changes the examples in the documentation to indicate that parsing an action in
+   KatScript and calling ``model.run()`` without any arguments is not recommended.
 
 Deprecated
 ==========
@@ -83,29 +117,30 @@ Deprecated
 Removed
 =======
 
-- The ``'sagittal'`` and ``'tangential'`` synonyms for ``'y'`` and ``'x'`` for the
-  :kat:command:`modes` command have been removed, since they can cause confusion with
-  the new ``plane`` option for :class:`finesse.components.beamsplitter.Beamsplitter` and
-  :class:`finesse.components.mirror.Mirror`
+-  The ``'sagittal'`` and ``'tangential'`` synonyms for ``'y'`` and ``'x'`` for the
+   :kat:command:`modes` command have been removed, since they can cause confusion with
+   the new ``plane`` option for :class:`finesse.components.beamsplitter.Beamsplitter`
+   and :class:`finesse.components.mirror.Mirror`
 
 Fixed
 =====
 
-- Single solution outputs can be seleceted by their name now, so you do not need
-  to add extra actions or put them in series unnecessarily.
-- Clarified the docstrings for the :class:`finesse.components.cavity.Cavity` class its
-  :meth:`finesse.components.cavity.Cavity.path` method.
-- The shape of DCFieldsSolution is reverted to ``[nodes, frequencies, HOMs]``, as
-  described in :class:`finesse.analysis.actions.dc.DCFieldsSolutions`
-- When removing a :ref:`readouts` component, remove the associated output detectors as
-  well (note that removing components from a model is unreliable in general)
-- Parameters of autogenerated spaces and wires not generating a correct ``full_name``
-  attribute.
-- Fixed issue :issue:`659` - missing ``sol = model.run()`` in documentation for Maximise action
+-  Single solution outputs can be seleceted by their name now, so you do not need to add
+   extra actions or put them in series unnecessarily.
+-  Clarified the docstrings for the :class:`finesse.components.cavity.Cavity` class its
+   :meth:`finesse.components.cavity.Cavity.path` method.
+-  The shape of DCFieldsSolution is reverted to ``[nodes, frequencies, HOMs]``, as
+   described in :class:`finesse.analysis.actions.dc.DCFieldsSolutions`
+-  When removing a :ref:`readouts` component, remove the associated output detectors as
+   well (note that removing components from a model is unreliable in general)
+-  Parameters of autogenerated spaces and wires not generating a correct ``full_name``
+   attribute.
+-  Fixed issue :issue:`659` - missing ``sol = model.run()`` in documentation for Maximise
+   action
 
-********
+*****************************************************
  `3.0a27 <https://finesse.ifosim.org/docs/3.0a27/>`_
-********
+*****************************************************
 
 -  Allow detectors and ports to be visualized with component_tree method. See an example
    in the
@@ -124,9 +159,9 @@ Fixed
 
 -  Fix broken cli test overwriting user config
 
-********
+*****************************************************
  `3.0a26 <https://finesse.ifosim.org/docs/3.0a26/>`_
-********
+*****************************************************
 
 -  Fixed inadvertently adding cython as a runtime dependency in 3.0a25
 -  Added documentation on defining manual beam parameters
@@ -134,9 +169,9 @@ Fixed
 -  Better error message for degree of freedom illegal self referencing
 -  Generate conda files automatically from pyproject.toml
 
-********
+*****************************************************
  `3.0a24 <https://finesse.ifosim.org/docs/3.0a24/>`_
-********
+*****************************************************
 
 New features
 ============
@@ -164,9 +199,9 @@ Other
 -  Fix/641 ignore hidden folders during pyx files compilation checks:
    https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/221
 
-********
+*****************************************************
  `3.0a23 <https://finesse.ifosim.org/docs/3.0a23/>`_
-********
+*****************************************************
 
 -  Fix memory leak issue during model building
 -  Changing the 'disabled' argument of the Lock component to 'enabled' to avoid double
@@ -180,9 +215,9 @@ Other
 -  Evaluate symbolic references in the component info tables
 -  allows overlap_contour to work with (qx,qy) input
 
-********
+*****************************************************
  `3.0a22 <https://finesse.ifosim.org/docs/3.0a22/>`_
-********
+*****************************************************
 
 -  phase_config now locked when the model is built
 -  Symbol.lambdify was added to change Finesse symbolic expressions into a Python
@@ -192,15 +227,15 @@ Other
 -  Locks now throw an explicit exception LostLock when it fails
 -  Added Matplotlib helper function that plots arrows along a line at several points
 
-********
+*****************************************************
  `3.0a21 <https://finesse.ifosim.org/docs/3.0a21/>`_
-********
+*****************************************************
 
 Adds support for Python 3.12
 
-********
+*****************************************************
  `3.0a20 <https://finesse.ifosim.org/docs/3.0a20/>`_
-********
+*****************************************************
 
 -  Python 3.8 support dropped:
    https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/172
@@ -232,18 +267,17 @@ Adds support for Python 3.12
    node and frequency:
    https://gitlab.com/ifosim/finesse/finesse3/-/commit/b2cf34acae38d53a6dbf51906875f89e4589fee0
 
-********
+*****************************************************
  `3.0a19 <https://finesse.ifosim.org/docs/3.0a19/>`_
-********
+*****************************************************
 
 -  Requiring Matploblib < 3.8 until fixes are made for plotting routines
-
 -  Parameters that are external controlled, such as those set by a DegreeOfFreedom will
    explicitly shown the symbolic reference now as opposed to hiding it. See #571
 
-********
+*****************************************************
  `3.0a18 <https://finesse.ifosim.org/docs/3.0a18/>`_
-********
+*****************************************************
 
 -  Fixed FieldDetector not conjugating lower sideband
 
@@ -277,16 +311,17 @@ Adds support for Python 3.12
 
 -  Fixed Hello-Vinet function `substrate_thermal_expansion_depth` #567
 
-********
+*****************************************************
  `3.0a17 <https://finesse.ifosim.org/docs/3.0a17/>`_
-********
+*****************************************************
 
 -  Fixing block diagram generation for signal paths
 
 -  DOF has simpler interface for specifying just a DC actuation instead of using
    LocalDegreesOfFreedom
-      -  This also allows user to specify their own AC connections to the DOF.AC.i and
-         DOF.AC.o as they see fit
+
+-  This also allows user to specify their own AC connections to the DOF.AC.i and
+   DOF.AC.o as they see fit
 
 -  Reworking signal node and port connections and attached_to attributes so they work
 
@@ -294,79 +329,79 @@ Adds support for Python 3.12
    isn't needed anymore. Wires also have a gain now for simply rescaling inputs before
    summing with multiple other signal nodes
 
-********
+*****************************************************
  `3.0a15 <https://finesse.ifosim.org/docs/3.0a15/>`_
-********
+*****************************************************
 
 Adding additional features for degrees of freedom to allow for better/easier modelling
 of ASC and other more complex effects. LocalDegreesOfFreedom replaces DOFDefinition,
 which now has separate AC input and output nodes. Also tested against Sidles-Sigg theory
 and no internal code changes were needed.
 
-********
+*****************************************************
  `3.0a14 <https://finesse.ifosim.org/docs/3.0a14/>`_
-********
+*****************************************************
 
 Same as a13 but redoing conda dist for source
 
-********
+*****************************************************
  `3.0a12 <https://finesse.ifosim.org/docs/3.0a12/>`_
-********
+*****************************************************
 
 Pinning to less than Cython 3
 
-********
+*****************************************************
  `3.0a11 <https://finesse.ifosim.org/docs/3.0a11/>`_
-********
+*****************************************************
 
 Packaging/CI for windows still problematic, switching to conda instead of mamba due to
 404 package errors
 
-********
+*****************************************************
  `3.0a10 <https://finesse.ifosim.org/docs/3.0a10/>`_
-********
+*****************************************************
 
 Attempt at fixing bad windows tag processing
 
-*******
+***************************************************
  `3.0a9 <https://finesse.ifosim.org/docs/3.0a9/>`_
-*******
+***************************************************
 
 New alpha update
 
-*******
+***************************************************
  `3.0a8 <https://finesse.ifosim.org/docs/3.0a8/>`_
-*******
+***************************************************
 
 Bad pypi source pushed for a7
 
-*******
+***************************************************
  `3.0a7 <https://finesse.ifosim.org/docs/3.0a7/>`_
-*******
+***************************************************
 
 Some recent fixes that improves memory allocation errors/checking and some usability
 errors.
 
-*******
+***************************************************
  `3.0a6 <https://finesse.ifosim.org/docs/3.0a6/>`_
-*******
+***************************************************
 
 Alpha 6 release
 
-*******
+***************************************************
  `3.0a5 <https://finesse.ifosim.org/docs/3.0a5/>`_
-*******
+***************************************************
 
 alpha 5, testing pypi deploy pipeline
 
-*******
+***************************************************
  `3.0a4 <https://finesse.ifosim.org/docs/3.0a4/>`_
-*******
+***************************************************
 
 alpha 4
 
-*******
+***************************************************
  `3.0a3 <https://finesse.ifosim.org/docs/3.0a3/>`_
-*******
+***************************************************
 
 Primarily fixes for Windows
