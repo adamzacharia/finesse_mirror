@@ -10,8 +10,10 @@ windows:
     - nikhef-windows
   script:
   - conda create -n finesse3_12 python=3.12 -y -v
-  - conda activate finesse3_12
-  - conda env update --file=environment-win.yml
+  # - conda activate finesse3_12
+  - conda env update -n finesse3_12 --file=environment-win.yml -y -v
+  - conda init
+  - refreshenv
   - pip install .
   - python -c "import finesse"
   - pytest --benchmark-skip tests
