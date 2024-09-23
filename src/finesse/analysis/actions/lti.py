@@ -22,7 +22,7 @@ LOGGER = logging.getLogger(__name__)
 
 
 class FrequencyResponseSolution(BaseSolution):
-    """A solution from running a :class:`FrequencyResponse` action on a model. This
+    """A solution from running a :class:`.FrequencyResponse` action on a model. This
     solution contains the frequency vector and potentially multiple input and output
     transfer function matrix.
 
@@ -49,7 +49,7 @@ class FrequencyResponseSolution(BaseSolution):
     Examples
     --------
     Note that the name indexing below is only available when used with the
-    :class:`FrequencyResponse` action, the other frequency-response actions
+    :class:`.FrequencyResponse` action, the other frequency-response actions
     must be accessed using the `out` attribute.
 
     Results from a `FrequencyResponseSolution` can be retrieved in two ways, first
@@ -67,15 +67,18 @@ class FrequencyResponseSolution(BaseSolution):
 
     The following will work to select single transfer functions between some input
     and output by name:
+
     >>> sol["D", "A"] # Select A -> D
     >>> sol["D", "C"] # Select C -> D
     >>> sol["F", "C"] # Select C -> F
 
     Transfer function matrices can be extracted by providing multiple
+
     >>> sol["F", ("C", "A")]
     >>> sol[("F", "G"), ("C", "A")]
 
     Slicing can also be used:
+
     >>> sol["D", :]   # Select all inputs to "D"
     >>> sol["D", ::2] # Select every other input to "D"
     >>> sol[:, "B"]   # Select "B" to all outputs
@@ -324,9 +327,9 @@ class FrequencyResponse(Action):
 
     [frequencies, inputs, outputs]
 
-    To inject into optical nodes please see :class:`FrequencyResponse2` and
-    :class:`FrequencyResponse3`. To readout optical nodes please see
-    :class:`FrequencyResponse3` and :class:`FrequencyResponse4`.
+    To inject into optical nodes please see :class:`.FrequencyResponse2` and
+    :class:`.FrequencyResponse3`. To readout optical nodes please see
+    :class:`.FrequencyResponse3` and :class:`.FrequencyResponse4`.
 
     Parameters
     ----------
@@ -480,8 +483,8 @@ class FrequencyResponse(Action):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyResponse2(Action):
     """Computes the frequency response of a signal injected at an optical port at a
-    particular optical frequency. This differs from :class:`FrequencyResponse` in the
-    way the inputs and outputs are prescribed. For :class:`FrequencyResponse2` you
+    particular optical frequency. This differs from :class:`.FrequencyResponse` in the
+    way the inputs and outputs are prescribed. For :class:`.FrequencyResponse2` you
     specify optical input nodes and a signal output node.
 
     This action does not alter the model state. This action will ignore any currently
@@ -497,9 +500,9 @@ class FrequencyResponse2(Action):
     This is because FINESSE is internally solving for the conjugate of the lower sideband
     to linearise non-linear optical effects.
 
-    To inject into mechanical and electrical nodes please see :class:`FrequencyResponse`
-    and :class:`FrequencyResponse4`. To readout optical nodes please see
-    :class:`FrequencyResponse3` and :class:`FrequencyResponse4`.
+    To inject into mechanical and electrical nodes please see :class:`.FrequencyResponse`
+    and :class:`.FrequencyResponse4`. To readout optical nodes please see
+    :class:`.FrequencyResponse3` and :class:`.FrequencyResponse4`.
 
     Parameters
     ----------
@@ -688,8 +691,8 @@ class FrequencyResponse2(Action):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FrequencyResponse3(Action):
     """Computes the frequency response of a signal injected at an optical port at a
-    particular optical frequency. This differs from :class:`FrequencyResponse` in the
-    way the inputs and outputs are prescribed. For :class:`FrequencyResponse3` you
+    particular optical frequency. This differs from :class:`.FrequencyResponse` in the
+    way the inputs and outputs are prescribed. For :class:`.FrequencyResponse3` you
     specify optical input nodes and optical output nodes.
 
     This action does not alter the model state. This action will ignore any currently
@@ -706,9 +709,9 @@ class FrequencyResponse3(Action):
     This is because FINESSE is internally solving for the conjugate of the lower sideband
     to linearise non-linear optical effects.
 
-    To inject into mechanical and electrical nodes please see :class:`FrequencyResponse`
-    and :class:`FrequencyResponse4`. To readout mechanical and electrical nodes
-    please see :class:`FrequencyResponse` and :class:`FrequencyResponse2`.
+    To inject into mechanical and electrical nodes please see :class:`.FrequencyResponse`
+    and :class:`.FrequencyResponse4`. To readout mechanical and electrical nodes
+    please see :class:`.FrequencyResponse` and :class:`.FrequencyResponse2`.
 
     Parameters
     ----------
@@ -904,9 +907,9 @@ class FrequencyResponse3(Action):
 
 class FrequencyResponse4(Action):
     """Computes the frequency response of a signal injected at an electrical or
-    mechanical port. This differs from :class:`FrequencyResponse` in the way the inputs
-    and outputs are prescribed. For :class:`FrequencyResponse4` you specify signal input
-    nodes and optical output nodes.
+    mechanical port. This differs from :class:`.FrequencyResponse` in the way the inputs
+    and outputs are prescribed. For :class:`.FrequencyResponse4` you specify signal
+    input nodes and optical output nodes.
 
     This action does not alter the model state. This action will ignore any currently
     defined signal generator elements in the model.
@@ -922,9 +925,9 @@ class FrequencyResponse4(Action):
     This is because FINESSE is internally solving for the conjugate of the lower sideband
     to linearise non-linear optical effects.
 
-    To inject into optical nodes please see :class:`FrequencyResponse2` and
-    :class:`FrequencyResponse3`. To readout mechanical and electrical nodes
-    please see :class:`FrequencyResponse` and :class:`FrequencyResponse2`.
+    To inject into optical nodes please see :class:`.FrequencyResponse2` and
+    :class:`.FrequencyResponse3`. To readout mechanical and electrical nodes
+    please see :class:`.FrequencyResponse` and :class:`.FrequencyResponse2`.
 
     Parameters
     ----------

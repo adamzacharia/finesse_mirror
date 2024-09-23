@@ -63,10 +63,12 @@ from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
 from .utilities.tables import NumberTable
+from finesse.utilities.network_filter import NetworkType
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
+from finesse.utilities.collections import OrderedSet
 
 
 def locked_when_built(func):
@@ -147,6 +149,7 @@ class Event(list):
     call to each item in the list in ascending order by index.
 
     Example Usage:
+
     >>> def f(x):
     ...     print 'f(%s)' % x
     >>> def g(x):
@@ -218,10 +221,10 @@ class Model(Freezable):
         self.__locks = OrderedDict()
         self.__dofs = OrderedDict()
         self.__lock_model_change = False
-        self.__not_removable = set()
+        self.__not_removable = OrderedSet()
 
         # Frequency storage.
-        self.__frequencies = set()
+        self.__frequencies = OrderedSet()
         self.__frequency_change_callbacks = []
         self.__freq_map = None
         self._frequency_generators = []
@@ -236,9 +239,10 @@ class Model(Freezable):
         # Higher order mode related attributes.
         self._settings.homs = np.zeros(1, dtype=(np.intc, 2))  # [(0, 0)]
         self._settings.is_modal = False
-        self._settings.phase_config.zero_k00 = True
+        self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
-        self._settings.phase_config.v2_transmission_phase = True
+        # whether to use the Finesse2 phase conventions on transmission
+        self._settings.phase_config.v2_transmission_phase = False
 
         # Constants.
         config_consts = config_instance()["constants"]
@@ -518,7 +522,7 @@ class Model(Freezable):
 
     @property
     def parameters(self):
-        "Returns any parameters added to this model, see also `.all_parameters`."
+        "Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."
         return tuple(self.__model_parameters.values())
 
     @property
@@ -587,7 +591,7 @@ class Model(Freezable):
     @property
     def readouts(self):
         """Returns all readouts in the model."""
-        return tuple(self.get_elements_of_type(_Readout))
+        return self.get_elements_of_type(_Readout)
 
     @property
     def elements(self):
@@ -677,7 +681,7 @@ class Model(Freezable):
 
         return c_net
 
-    def __nodes_of(self, *node_types):
+    def __nodes_of(self, *node_types) -> list[Node]:
         return [
             attr["weakref"]()
             for _, attr in self.__network.nodes(data=True)
@@ -685,7 +689,7 @@ class Model(Freezable):
         ]
 
     @property
-    def optical_nodes(self):
+    def optical_nodes(self) -> list[Node]:
         """The optical nodes stored in the model.
 
         :`getter`: Returns a list of all the optical nodes in the model (read-only).
@@ -693,7 +697,7 @@ class Model(Freezable):
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def signal_nodes(self):
+    def signal_nodes(self) -> list[Node]:
         """The signal nodes stored in the model.
 
         :`getter`: Returns a list of all the signal nodes in the model (read-only).
@@ -842,7 +846,7 @@ class Model(Freezable):
               unpack to two integer convertible values.
 
             - A string identifying the type of modes to include, must be one of "off",
-              "even", "odd", "tangential" (or "x") or "sagittal" (or "y").
+              "even", "odd", "x" or "y".
 
         maxtem : int, optional; default: None
             Optional maximum mode order.
@@ -1039,7 +1043,7 @@ class Model(Freezable):
             raise ValueError(f"Value is not valid {value}")
 
     @locked_when_built
-    def phase_config(self, zero_k00=True, zero_tem00_gouy=True):
+    def phase_config(self, zero_k00=False, zero_tem00_gouy=True):
         """Coupling coefficient and Gouy phase scaling:
 
             - phase_level 3 == zero_k00=True, zero_tem00_gouy=True
@@ -1047,17 +1051,24 @@ class Model(Freezable):
             - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
             - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
 
+        See also :ref:`phase_configurations`
+
         This can be used to change the computation of light field phases in the
-        Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
-        any more for the TEM00 mode because of the Gouy phase. Furthermore, the coupling
-        coefficients k_nmnm contribute to the phase when there is a mode mismatch. For
-        correct analysis these effects have to be taken into account. On the other hand,
-        these extra phase offsets make it very difficult to set a resonance condition or
-        operating point intuitively. In most cases another phase offset can be added to
-        all modes so that the phase of the TEM00 becomes zero. With this method these
-        phase offsets can be set for the propagation through free space, for the
-        coupling coefficients, or both. Regardless of setting, the phases for all higher
-        modes are changed accordingly such that the relative phases remain correct.
+        Hermite-Gauss mode. In general, in the presence of higher order modes,
+        the "macroscopic length" of a space is no longer an integer number of
+        wavelengths for the TEM00 mode because of the Gouy phase.
+        Furthermore, the coupling coefficients :math:`k_{nmnm}`
+        contribute to the phase when there is a mode mismatch.
+        For correct analysis these effects have to be taken into account. On the
+        other hand, these extra phase offsets make it very difficult to set a
+        resonance condition or operating point intuitively. In most cases
+        another phase offset can be added to all modes so that the phase of the
+        TEM00 becomes zero.
+
+        This method allows setting these phase offsets for the propagation
+        through free space, for the coupling coefficients, or both. Regardless
+        of the setting, the phases for all higher modes are changed accordingly
+        such that the relative phases remain correct.
 
         Parameters
         ----------
@@ -1255,25 +1266,25 @@ class Model(Freezable):
         Temporarily change the tracing order::
 
             with model.sim_trace_config_manager(order=["cavXARM", "gaussBS", "cavYARM"]):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Disable certain dependencies in a context::
 
             with model.sim_trace_config_manager(disable="cavIMC"):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Switch off re-tracing and enable only two specific trace dependencies::
 
             with model.sim_trace_config_manager(
                 retrace=False, enable_only=["cavXARM", "cavYARM"]
             ):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Use asymmetric tracing and mask all data points where any unstable cavity
         is encountered::
 
             with model.sim_trace_config_manager(symmetric=False, unstable_handling="mask"):
-                out = model.run()
+                out = model.run("noxaxis()")
         """
         diff = set(kwargs) - set(self.sim_trace_config)
         if diff:
@@ -1916,16 +1927,16 @@ class Model(Freezable):
                         )
                 resolved_attrs.append(attr_name)
 
-    def _get_namespace_paths(self) -> set[str]:
+    def _get_namespace_paths(self) -> OrderedSet[str]:
         # namespaces are not really documented, but every ModelElement has a
         # '_namespaces' attribute. This is (by convention) a tuple of strings
         # starting with a '.', like '(".", ".spaces"). This tells the Model class
         # to save the ModelElement under these namespaces, creating "Freezable"
         # objects as parents where necessary.
-        namespace_paths: set[str] = set()
+        namespace_paths: OrderedSet[str] = OrderedSet()
         for element in self.__elements.values():
             assert isinstance(element, ModelElement)
-            namespace_paths |= set(element._namespace)
+            namespace_paths |= OrderedSet(element._namespace)
         if "." in namespace_paths:
             namespace_paths.remove(".")
         return namespace_paths
@@ -1986,7 +1997,7 @@ class Model(Freezable):
             )
 
         if obj._unique_element:
-            if len(tuple(self.get_elements_of_type(type(obj)))) > 0:
+            if len(self.get_elements_of_type(type(obj))) > 0:
                 raise FinesseException(
                     f"An element with type {type(obj)} has already been added to the model"
                 )
@@ -2696,6 +2707,14 @@ class Model(Freezable):
             else:
                 self.connect(*objs, *details, verbose=verbose)
 
+    def get_open_ports(self):
+        """Return all optical ports that are not connected to a space."""
+        open_ports = {}
+        for node in self.optical_nodes:
+            if node.space is None:  # Not connected to anything = open port
+                open_ports[node.port] = None
+        return tuple(open_ports.keys())
+
     def get_elements_connected_to(self, element):
         """Returns a set of elements that `element` is connected to.
 
@@ -2715,7 +2734,7 @@ class Model(Freezable):
                     edges.append(edge)
 
         # spaces and wires connecting this element to something
-        connected_to = set()
+        connected_to = OrderedSet()
         for _ in edges:
             connected_to.add(_[2]["owner"]())
         return connected_to
@@ -2939,7 +2958,9 @@ class Model(Freezable):
     def disconnect(self, A, B):
         """Disconnects two elements `A` and `B`."""
 
-    def get_network(self, network_type="full"):
+    def get_network(
+        self, network_type: str | NetworkType = NetworkType.FULL, add_edge_info=False
+    ) -> nx.Graph:
         """Get specified network.
 
         Parameters
@@ -2958,16 +2979,9 @@ class Model(Freezable):
         ValueError
             If the specified network_type is unknown.
         """
-        ncmp = network_type.casefold()
-
-        if ncmp == "full":
-            return self.network
-        elif ncmp == "components":
-            return self.to_component_network()
-        elif ncmp == "optical":
-            return self.optical_network
-
-        raise ValueError(f"Unrecognised network type: '{network_type}'.")
+        if isinstance(network_type, str):
+            network_type = NetworkType(network_type.casefold())
+        return network_type.get_network(self, add_edge_info)
 
     def display_signal_blockdiagram(self, *nodes, **kwargs):
         """Displays a block diagram of the signal paths in this model. It will only
@@ -2987,24 +3001,64 @@ class Model(Freezable):
         display_loops_blockdiag(self, *nodes, **kwargs)
 
     def plot_graph(
-        self, network_type="components", layout="neato", graphviz=True, **kwargs
+        self,
+        layout: str = "neato",
+        graphviz=True,
+        network_type: str | NetworkType = NetworkType.COMPONENT,
+        root: str | ModelElement | Node | None = None,
+        show_detectors: bool = False,
+        radius: int | None = None,
+        directed: bool = False,
+        **kwargs,
     ):
-        """Plot the node network.
+        """Plot the node network. See also :ref:`model_visualization`
 
         Parameters
         ----------
-        network_type : str
-            What type of network to show: components, optical, full
-        layout : str
+        layout : str, optional
             The networkx plotting layout engine, see NetworkX manual for more details.
             Choose from:
                 circular, fruchterman_reingold, kamada_kawai, multipartite,
                 planar, random, shell, spectral, spiral, spring, neato, dot,
                 fdp, sfdp, or circo
-        **kwargs
-            Keywords supported by :func:`.plot_nx_graph`.
+        graphviz : bool, optional
+            Whether to use the graphviz library for better node layouts
+            (needs optional dependency), by default True
+        network_type : str | NetworkType, optional
+            Which network to plot, can be one of 'optical', 'component', 'full',
+            by default NetworkType.COMPONENT
+        root : str | ModelElement | Node | None, optional
+            In combination with ``radius``, the root node of the graph to use for
+            distance based filtering, by default ``None``. When ``network_type`` is
+            ``components``, ``None`` will default to the first
+            :class:`.finesse.components.laser.Laser` found in the model.
+        show_detectors : bool, optional
+            Whether to add detectors to the graph, by default False
+        radius : int >= 1 | None, optional
+            Must be used in combination with ``root``, only include nodes of the network
+            that are ``radius`` or less edges away from the root node, by default None,
+            meaning that no nodes are filtered out.
+        directed : bool, optional
+            Whether to use directed distance-based filtering, by default False. If set
+            to True, will only include outgoing edges from the root node. See also
+            the ``undirected`` argument of :func:`networkx.generators.ego.ego_graph`
+
+        Notes
+        -----
+
+        Uses :func:`networkx.generators.ego.ego_graph` for the distance-based filtering.
         """
         from .plotting import plot_graph
+
+        if (
+            NetworkType(network_type) is not NetworkType.COMPONENT
+            and root is None
+            and radius is not None
+        ):
+            raise ValueError(
+                "Need to specify a root if `network_type` is not "
+                f"'{NetworkType.COMPONENT}' and `radius` is not None"
+            )
 
         if graphviz and not has_pygraphviz():
             warnings.warn(
@@ -3022,8 +3076,16 @@ class Model(Freezable):
             )
             layout = "spring"
 
+        network_filter = NetworkType(network_type).filter_class(
+            model=self,
+            root=root,
+            radius=radius,
+            undirected=not directed,
+            add_detectors=show_detectors,
+        )
+
         return plot_graph(
-            self.get_network(network_type), layout=layout, graphviz=graphviz, **kwargs
+            network_filter.run(), layout=layout, graphviz=graphviz, **kwargs
         )
 
     def __toggle_param_locks(self, state):
@@ -3048,8 +3110,8 @@ class Model(Freezable):
             on the edge can be retreived directly from the model network. Also returned is
             a dictionary of elements and which parameter is changing
         """
-        changing_elements = defaultdict(set)
-        changing_edges = set()
+        changing_elements = defaultdict(OrderedSet)
+        changing_edges = OrderedSet()
 
         for _ in self.network.edges():
             owner = self.network.edges[_]["owner"]
@@ -3109,18 +3171,18 @@ class Model(Freezable):
 
         Examples
         --------
-        Run a model with the analysis specified in the original KatScript
+        Run a model with the analysis specified in the original KatScript:
+
         >>> import finesse
         >>> model = finesse.Model()
         >>> model.parse('''
         ... l l1
         ... pd P l1.p1.o
-        ... # Analysis
-        ... for(l1.P, [0, 1, 2, 3], print(l1.P))
         ... ''')
-        >>> model.run()
+        >>> model.run("for(l1.P, [0, 1, 2, 3], print(l1.P))")
 
-        Or you can run a separate analysis
+        Or you can run a separate analysis:
+
         >>> model.run("noxaxis()")
         """
         from .analysis.actions import Noxaxis, Action
@@ -3219,7 +3281,9 @@ class Model(Freezable):
         else:
             raise FinesseException(f"Cannot get an element using the input {value}")
 
-    def get_elements_of_type(self, *element_type):
+    def get_elements_of_type(
+        self, *element_type: type | str
+    ) -> tuple[ModelElement, ...]:
         """Extracts elements of a specific type from this model.
 
         Parameters
@@ -3229,19 +3293,30 @@ class Model(Freezable):
 
         Returns
         -------
-        generator
+        tuple
             The filtered results.
 
         Examples
         --------
         >>> IFO.get_elements_of_type(finesse.components.Mirror)
-        <filter object at 0x7fa34da6a080>
-        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror))
         (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
-        >>> tuple(IFO.get_elements_of_type(finesse.components.Mirror, finesse.components.Beamsplitter))
+        >>> tuple(IFO.get_elements_of_type("Mirror"))
+        (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>)
+        >>> IFO.get_elements_of_type(finesse.components.Mirror, finesse.components.Beamsplitter))
         (<'m2' @ 0x7ff81a50b6a0 (Mirror)>, <'m1' @ 0x7ff81a50be48 (Mirror)>, <'bs1' @ 0x7ff81a50bf33 (Beamsplitter)>)
         """
-        return filter(lambda x: isinstance(x, element_type), self.elements.values())
+        # circular import
+        from finesse.script import KATSPEC
+
+        element_types = []
+        for el_type in element_type:
+            if isinstance(el_type, str):
+                element_types.append(KATSPEC.get_element_class(el_type))
+            elif isinstance(el_type, type):
+                element_types.append(el_type)
+        return tuple(
+            el for el in self.elements.values() if isinstance(el, tuple(element_types))
+        )
 
     def get_active_signal_nodes(self):
         """Returns the electrical and mechanical nodes that are active in a model, i.e.
@@ -3264,7 +3339,7 @@ class Model(Freezable):
         tuple of nodes
         """
 
-        active = set()
+        active = OrderedSet()
         for node in self.signal_nodes:
             # can be some signal gen input
             # or this node might be used as some output
@@ -3591,19 +3666,40 @@ class Model(Freezable):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def component_tree(self, root=None, show_detectors=False, show_ports=False):
+    def component_tree(
+        self,
+        root: ModelElement | str | None = None,
+        network_type: str | NetworkType = NetworkType.COMPONENT,
+        show_detectors: bool = False,
+        show_ports: bool = False,
+        radius: int | None = None,
+        directed: bool = False,
+    ) -> TreeNode:
         """Retrieves a tree containing the network representing the components connected
-        to the specified root.
+        to the specified root. See also :ref:`model_visualization`.
 
         Parameters
         ----------
-        root : :class:`.ModelElement`
-            The component to use as the root of the tree.
+        root : str | ModelElement | Node | None, optional
+            Root element/node to start drawing the tree from. Is also used in
+            combination with ``radius``, for distance based filtering, by default
+            ``None``. When ``network_type`` is ``components``, ``None`` will default to
+            the first :class:`.finesse.components.laser.Laser` found in the model.
+        network_type : str | NetworkType, optional
+            Which network to plot, can be one of 'optical', 'component', 'full',
+            by default NetworkType.COMPONENT
         show_detectors : bool, optional
-            Whether to show detectors in the tree. Defaults to False
+            Whether to add detectors to the graph, by default False
         show_ports : bool, optional
-            Whether to show the ports that components and detectors are connected to.
-            Defaults to False.
+            Whether to show by which ports components are connected, by default False
+        radius : int >= 1 | None, optional
+            Must be used in combination with ``root``, only include nodes of the network
+            that are ``radius`` or less edges away from the root node, by default None,
+            meaning that no nodes are filtered out.
+        directed : bool, optional
+            Whether to use directed distance-based filtering, by default False. If set
+            to True, will only include outgoing edges from the root node. See also
+            the ``undirected`` argument of :func:`networkx.generators.ego.ego_graph`
 
         Returns
         -------
@@ -3614,29 +3710,26 @@ class Model(Freezable):
         ------
         ValueError
             If the specified root is not a model element.
-        """
-        from finesse.components import Laser
 
-        if root is None:
-            for root in self.components:
-                if isinstance(root, Laser):
-                    break
-        else:
-            if root not in self.components:
-                raise ValueError("Specified root is not a component.")
-        network = self.to_component_network(add_edge_info=show_ports)
-        if show_detectors:
-            for node in self.optical_nodes + self.signal_nodes:
-                for detector in node.used_in_detector_output:
-                    if detector.name in network.nodes:
-                        continue
-                    comp_name = node.component.name
-                    edge_info = {}
-                    if show_ports:
-                        edge_info = {comp_name: f"{comp_name}.{node.port_name}"}
-                    network.add_node(detector.name, **edge_info)
-                    network.add_edge(comp_name, detector.name)
-        return TreeNode.from_network(network, root.name)
+        Notes
+        -----
+
+        Uses :func:`networkx.generators.ego.ego_graph` for the distance-based filtering.
+        """
+        if NetworkType(network_type) is not NetworkType.COMPONENT and root is None:
+            raise ValueError(
+                "Need to specify a root if `network_type` is not "
+                f"'{NetworkType.COMPONENT}'"
+            )
+        network_filter = NetworkType(network_type).filter_class(
+            model=self,
+            root=root,
+            radius=radius,
+            undirected=not directed,
+            add_edge_info=show_ports,
+            add_detectors=show_detectors,
+        )
+        return TreeNode.from_network(network_filter.run(), network_filter.root_str)
 
     # Method name is a little mis-leading here but anyway...
     def _update_symbolic_abcds(self):
@@ -4391,7 +4484,7 @@ class Model(Freezable):
 
         # Ensure only gausses and *stable* cavities get passed to trace forest planting
         order = list(filter(lambda x: x in stable_cavities or x in gausses, order))
-        unstable_cavities = set(all_cavities).difference(stable_cavities)
+        unstable_cavities = OrderedSet(all_cavities).difference(stable_cavities)
         if unstable_cavities:
             warn(
                 f"The cavities {[uc.name for uc in unstable_cavities]} are unstable "

@@ -6,6 +6,7 @@ Higher-order spatial modes
 .. toctree::
     :maxdepth: 1
 
+    phase_configurations
     bp_transformation
     cavity_eigenmode
     beam_tracing

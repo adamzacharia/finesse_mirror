@@ -49,8 +49,7 @@ cpdef complex_t inv_transform_q(
 cdef void c_abcd_multiply(
     const double* m1,
     const double* m2,
-    double* out,
-    bint m2_refl_transform=False
+    double* out
 ) noexcept nogil:
     cdef:
         double A1 = m1[0]
@@ -63,12 +62,6 @@ cdef void c_abcd_multiply(
         double C2 = m2[2]
         double D2 = m2[3]
 
-    if m2_refl_transform:
-        A2 *= -1.0
-        B2 *= -1.0
-        C2 *= -1.0
-        D2 *= -1.0
-
     out[0] = A1 * A2 + B1 * C2
     out[1] = A1 * B2 + B1 * D2
     out[2] = C1 * A2 + D1 * C2
@@ -78,7 +71,6 @@ cdef void abcd_multiply(
     const double[:, ::1] m1,
     const double[:, ::1] m2,
     double[:, ::1] out,
-    bint m2_refl_transform=False
 ) noexcept nogil:
     cdef:
         double A1 = m1[0][0]
@@ -91,12 +83,6 @@ cdef void abcd_multiply(
         double C2 = m2[1][0]
         double D2 = m2[1][1]
 
-    if m2_refl_transform:
-        A2 *= -1.0
-        B2 *= -1.0
-        C2 *= -1.0
-        D2 *= -1.0
-
     out[0][0] = A1 * A2 + B1 * C2
     out[0][1] = A1 * B2 + B1 * D2
     out[1][0] = C1 * A2 + D1 * C2
@@ -106,7 +92,6 @@ cpdef void sym_abcd_multiply(
     object[:, ::1] m1,
     object[:, ::1] m2,
     object[:, ::1] out,
-    bint m2_refl_transform=False
 ) noexcept:
     cdef:
         object A1 = m1[0][0]
@@ -118,12 +103,6 @@ cpdef void sym_abcd_multiply(
         object B2 = m2[0][1]
         object C2 = m2[1][0]
         object D2 = m2[1][1]
-
-    if m2_refl_transform:
-        A2 *= -1.0
-        B2 *= -1.0
-        C2 *= -1.0
-        D2 *= -1.0
 
     out[0][0] = A1 * A2 + B1 * C2
     out[0][1] = A1 * B2 + B1 * D2

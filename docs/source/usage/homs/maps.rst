@@ -38,6 +38,8 @@ a radially quadratic term and a circular aperture.
     from finesse.utilities.maps import circular_aperture
     import matplotlib.pyplot as plt
 
+    finesse.init_plotting()
+
     # Always worth using a different x/y size to ensure you plot the
     # correct variable later and do not transpose anything by accident
     x = np.linspace(-0.1, 0.1, 100)
@@ -131,22 +133,22 @@ that the beam has been focused - higher peak intensity and smaller spot size.
 
     model = finesse.script.parse(
         """
-                                l l
-                                lens L f=inf
-                                nothing n1
-                                link(l, L, 10, n1)
+        l l
+        lens L f=inf
+        nothing n1
+        link(l, L, 10, n1)
 
-                                gauss g1 l.p1.o w0=1e-2 z=0
+        gauss g1 l.p1.o w0=1e-2 z=0
 
-                                ccdline beam n1.p1.i 100 xlim=[-3, 3]
-                                modes(even, maxtem=8)
-                                pd P n1.p1.i
-                                """
+        ccdline beam n1.p1.i 100 xlim=[-3, 3]
+        modes(even, maxtem=8)
+        pd P n1.p1.i
+        """
     )
-    out = model.run()
+    out = model.run("noxaxis()")
     plt.plot(model.beam.xdata, out["beam"])
     model.L.OPD_map = my_map
-    out = model.run()
+    out = model.run("noxaxis()")
     plt.plot(model.beam.xdata, out["beam"])
     plt.xlabel("x/w0")
     plt.ylabel("Intensity [Wm^-2]")

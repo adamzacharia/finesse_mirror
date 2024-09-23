@@ -264,7 +264,7 @@ cdef class TraceTree:
             unicode nbr_name
             dict nbrsdict
 
-            set excl = set()
+            OrderedSet excl = OrderedSet()
 
             bint is_dependency_changing = dependency.is_changing
 
@@ -272,7 +272,7 @@ cdef class TraceTree:
             new_root = TraceTree.initialise(pre_node, dependency, &is_dependency_changing)
 
         if exclude is not None:
-            excl = set(exclude)
+            excl = OrderedSet(exclude)
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
         tree = nx.bfs_tree(model.optical_network, node.full_name)
@@ -508,7 +508,7 @@ cdef class TraceTree:
 
     ### Tree searching ###
 
-    cdef _get_all_nodes(self, set nodes) :
+    cdef _get_all_nodes(self, OrderedSet nodes) :
         nodes.add(self.node)
 
         if self.left is not None:
@@ -517,7 +517,7 @@ cdef class TraceTree:
         if self.right is not None:
             self.right._get_all_nodes(nodes)
 
-    cpdef set get_all_nodes(self) :
+    cpdef OrderedSet get_all_nodes(self) :
         """Retrieve a set consisting of all the :class:`.OpticalNode` objects
         covered by this tree.
 
@@ -526,7 +526,7 @@ cdef class TraceTree:
         nodes : set
             A set of all the optical nodes in the tree.
         """
-        cdef set nodes = set()
+        cdef OrderedSet nodes = OrderedSet()
         self._get_all_nodes(nodes)
         return nodes
 
@@ -782,7 +782,7 @@ cdef class TraceTree:
         cdef TraceTree t = self
         while t is not None:
             if abcdx != NULL:
-                c_abcd_multiply(abcdx, t.c_left_abcd_x, out=abcdx, m2_refl_transform=t.is_left_surf_refl)
+                c_abcd_multiply(abcdx, t.c_left_abcd_x, out=abcdx)
             if abcdy != NULL:
                 c_abcd_multiply(abcdy, t.c_left_abcd_y, out=abcdy)
 

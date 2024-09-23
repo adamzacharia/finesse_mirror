@@ -15,7 +15,6 @@ import numpy as np
 from collections.abc import Callable
 
 from ..components import Cavity
-from ..components.general import InteractionType
 from ..gaussian import BeamParam
 from ..paths import OpticalPath
 from ..env import warn
@@ -106,17 +105,17 @@ def compute_abcd(
 
     fn = path.nodes[0]
     tn = path.nodes[-1]
-    comp1 = fn.component
-    comp2 = tn.component
-    # Workaround for ABCD at single connector, reverting minus sign applied
-    # due to co-ordinate system transformation on reflection
-    if (
-        comp1 is comp2
-        and direction == "x"
-        and comp1.is_valid_coupling(fn, tn)
-        and comp1.interaction_type(fn, tn) == InteractionType.REFLECTION
-    ):
-        M *= -1
+    # comp1 = fn.component
+    # comp2 = tn.component
+    # # Workaround for ABCD at single connector, reverting minus sign applied
+    # # due to co-ordinate system transformation on reflection
+    # if (
+    #     comp1 is comp2
+    #     and direction == "x"
+    #     and comp1.is_valid_coupling(fn, tn)
+    #     and comp1.interaction_type(fn, tn) == InteractionType.REFLECTION
+    # ):
+    #     M *= -1
 
     if solution_name is None:
         solution_name = f"ABCD_{fn.full_name}_{tn.full_name}_{direction}"

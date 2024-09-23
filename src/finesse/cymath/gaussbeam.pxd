@@ -109,21 +109,18 @@ cdef void c_abcd_multiply(
     const double* m1,
     const double* m2,
     double* out,
-    bint m2_refl_transform=?
 ) noexcept nogil
 
 cdef void abcd_multiply(
     const double[:, ::1] m1,
     const double[:, ::1] m2,
     double[:, ::1] out,
-    bint m2_refl_transform=?
 ) noexcept nogil
 
 cpdef void sym_abcd_multiply(
     object[:, ::1] m1,
     object[:, ::1] m2,
     object[:, ::1] out,
-    bint m2_refl_transform=?
 ) noexcept
 
 cpdef bint is_abcd_changing(object[:, ::1] M) noexcept

@@ -69,11 +69,9 @@ and then inject a mode-mismatch at the first surface of the input mirror.
     # only care about even modes as we're just looking
     # at mismatches, so select even modes up to order 4
     modes(even, 4)
-
-    xaxis(ETM.phi, lin, -180, 180, 500)
     """)
 
-    out_matched = model.run()
+    out_matched = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
     out_matched.plot(logy=True);
 
 The above plot shows the cavity scan with no mismatches present - as there is just a
@@ -84,7 +82,7 @@ create a mismatch of 10% in :math:`w_0` and -8% in :math:`z` at ITM:
 
     mm_gauss = model.create_mismatch(model.ITM.p1.i, w0_mm=10, z_mm=-8)
 
-    out_mismatched = model.run()
+    out_mismatched = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
     out_mismatched.plot(logy=True);
 
 From this plot we can see that we now get scattering into the 02 and 04 modes as we

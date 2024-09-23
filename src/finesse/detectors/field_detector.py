@@ -103,7 +103,7 @@ class FieldDetector(Detector):
         modes(maxtem=1)
         fd fd1 m1.p1.o 0
     ''')
-    >>> out = model.run()
+    >>> out = model.run('noxaxis()')
     >>> print(out['fd1'])
     array([
         0.99999998+0.00000000e+00j,

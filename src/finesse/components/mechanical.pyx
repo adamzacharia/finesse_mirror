@@ -393,19 +393,19 @@ class SuspensionZPK(Connector):
 
     Examples
     --------
-        import matplotlib.pyplot as plt
-        import finesse
-        from finesse.components.mechanical import SuspensionZPK
-
-        model = finesse.Model()
-        model.fsig.f = 1
-        model.parse("m m1 R=1 T=0")
-        zpk_plant = {}
-        # F_z to z (longitudinal force to displacement)
-        zpk_plant['z', 'F_z'] = ([], [10], 1)
-        model.add(SuspensionZPK('sus', model.m1.mech, zpk_plant))
-        out = model.run("frequency_response(geomspace(1m, 100, 100), m1.mech.F_z, m1.mech.z)")
-        plt.loglog(out.f, abs(out['m1.mech.F_z', 'm1.mech.z']))
+    >>> import matplotlib.pyplot as plt
+    >>> import finesse
+    >>> from finesse.components.mechanical import SuspensionZPK
+    >>>
+    >>> model = finesse.Model()
+    >>> model.fsig.f = 1
+    >>> model.parse("m m1 R=1 T=0")
+    >>> zpk_plant = {}
+    >>> # F_z to z (longitudinal force to displacement)
+    >>> zpk_plant['z', 'F_z'] = ([], [10], 1)
+    >>> model.add(SuspensionZPK('sus', model.m1.mech, zpk_plant))
+    >>> out = model.run("frequency_response(geomspace(1m, 100, 100), m1.mech.F_z, m1.mech.z)")
+    >>> plt.loglog(out.f, abs(out['m1.mech.F_z', 'm1.mech.z']))
     """
 
     def __init__(self, name, connected_to, zpk_plant):

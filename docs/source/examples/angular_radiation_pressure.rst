@@ -27,7 +27,7 @@ we will use the Python API rather than KatScript as a demonstration.
     import finesse
     import finesse.components as fc
     import finesse.detectors as det
-    from finesse.analysis.actions import FrequencyResponse
+    from finesse.analysis.actions import FrequencyResponse, Noxaxis
 
     finesse.init_plotting()
 
@@ -145,7 +145,7 @@ exciting the HARD and SOFT mode inputs to their outputs.
     sol = model.run(freq_resp)
     # Alsp compute a single data point of the detectors to compute the power
     # circulating in the cavity
-    out = model.run()
+    out = model.run(Noxaxis())
     print(sol.out.shape)
 
 The output of the frequqency response analysis is a (2000, 2, 2) array, as we have

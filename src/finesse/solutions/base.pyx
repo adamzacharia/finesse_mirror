@@ -50,14 +50,15 @@ class SolutionSet(Set):
     >>> model.parse('''
     ... l l1 P=1
     ... pd P l1.p1.o
+    ... ''')
+    >>>
+    >>> sol = model.run('''
     ... xaxis(l1.P, lin, 0, 1, 2,
     ...     pre_step=series(
     ...         minimize(P, l1.P)
     ...     )
     ... )
     ... ''')
-    >>>
-    >>> sol = model.run()
     >>> print(sol)
     - Solution Tree
     ● xaxis - ArraySolution

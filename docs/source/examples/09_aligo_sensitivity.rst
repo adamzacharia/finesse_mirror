@@ -98,8 +98,6 @@ The |Finesse| model
         # separately by uncommenting these two lines.
         # qnoised noise srm.p2.o
         # pd1 signal srm.p2.o f=fsig
-
-        xaxis(darmx.f, log, 5, 5k, 100)
         """
     )
 
@@ -114,7 +112,7 @@ Output plots
 
 .. jupyter-execute::
 
-    out = kat.run()
+    out = kat.run("xaxis(darmx.f, log, 5, 5k, 100)")
     out.plot(log=True, separate=False);
 
 The model is loosely based on the Advanced LIGO design file, so we expect to see peak

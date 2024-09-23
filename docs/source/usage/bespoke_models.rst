@@ -28,9 +28,7 @@ LIGO Livingston Observatory.
 
 Importing `finesse-ligo`
 ************************
-If it is installed, `finesse-ligo` can either be imported with :mod:`.finesse.ligo`,
-or it can be imported directly with `import finesse_ligo`. Both cases should import the
-same code::
+If it is installed, `finesse-ligo` can be imported using `import finesse_ligo`::
 
     import finesse
     import finesse_ligo

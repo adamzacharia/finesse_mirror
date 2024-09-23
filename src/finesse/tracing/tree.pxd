@@ -1,3 +1,5 @@
+from finesse.utilities.collections cimport OrderedSet
+
 cdef enum DependencyType:
     CAVITY,
     GAUSS,
@@ -92,8 +94,8 @@ cdef class TraceTree:
 
     ### Tree searching ###
 
-    cdef _get_all_nodes(self, set nodes)
-    cpdef set get_all_nodes(self)
+    cdef _get_all_nodes(self, OrderedSet nodes)
+    cpdef OrderedSet get_all_nodes(self)
 
     cpdef bint contains(self, object o) noexcept
     cdef bint _contains_tree(self, TraceTree tree) noexcept

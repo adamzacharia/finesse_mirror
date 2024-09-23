@@ -1,3 +1,6 @@
+from finesse.utilities.collections cimport OrderedSet
+from finesse.utilities.collections import OrderedSet
+
 cdef class GouyFuncWrapper:
     """
     Helper class for wrapping a C fill function that
@@ -86,7 +89,7 @@ cdef class ABCDWorkspace(ElementWorkspace):
         """
         pass
 
-    cpdef flag_changing_beam_parameters(self, set changing_edges):
+    cpdef flag_changing_beam_parameters(self, OrderedSet changing_edges):
         """
         Flags changing beam parameters for the workspace.
         Workspaces that inherit from this must then check the edges it is dealing with

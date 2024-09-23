@@ -295,21 +295,31 @@ class Mirror(Surface):
             return Constant(1)
 
     def __symbolise_ABCD(self, from_node, to_node, direction):
-        if direction == "x":
-            Rc = self.Rcx.ref
-        else:
-            Rc = self.Rcy.ref
 
         if self.interaction_type(from_node, to_node) == InteractionType.REFLECTION:
             # reflection
             nr = refractive_index(from_node, symbolic=True)
-            if from_node.port is self.p1:
-                M_sym = abcd.mirror_refl(Rc, nr=nr)
+            if direction == "x":
+                Rc = self.Rcx.ref
+                ABCD = abcd.mirror_refl_t
             else:
-                M_sym = abcd.mirror_refl(-Rc, nr=nr)
+                Rc = self.Rcy.ref
+                ABCD = abcd.mirror_refl_s
+
+            # Opposite side of mirror looks inversely curved
+            if from_node.port is self.p1:
+                M_sym = ABCD(Rc, nr=nr)
+            else:
+                M_sym = ABCD(-Rc, nr=nr)
+
         else:  # transmission
             nr1 = self.refractive_index_1
             nr2 = self.refractive_index_2
+            if direction == "x":
+                Rc = self.Rcx.ref
+            else:
+                Rc = self.Rcy.ref
+
             if from_node.port is self.p1:
                 M_sym = abcd.mirror_trans(Rc, nr1=nr1, nr2=nr2)
             else:

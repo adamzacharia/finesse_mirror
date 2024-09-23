@@ -1,5 +1,6 @@
 from finesse.detectors.general import Detector
 from finesse.detectors.workspace import DetectorWorkspace
+from finesse.utilities import OrderedSet
 
 
 class MathDetectorWorkspace(DetectorWorkspace):
@@ -21,7 +22,7 @@ class MathDetectorWorkspace(DetectorWorkspace):
                 and isinstance(a.value, (Detector, ReadoutDetectorOutput))
             )
         ]
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = OrderedSet(  # workspaces can be in both lists
             (*sim.readout_workspaces, *sim.detector_workspaces)
         )
         # find the workspaces for the detectors

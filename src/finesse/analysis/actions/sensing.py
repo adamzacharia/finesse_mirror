@@ -18,6 +18,7 @@ from ...simulations.sparse.simulation import SparseMatrixSimulation
 from . import elements_to_name
 from .base import Action
 from .lti import FrequencyResponse
+from finesse.utilities import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -28,7 +29,7 @@ def get_readout_workspace(readouts, output, readout_workspaces):
     Parameters
     ----------
     readouts : iterable
-        :class:`ReadoutRF` elements
+        :class:`.ReadoutRF` elements
     output : str
         Quadrature output to try and select, 'I', 'Q', 'DC'
     readout_workspaces : dict
@@ -43,19 +44,20 @@ class OptimiseRFReadoutPhaseDCSolution(BaseSolution):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class OptimiseRFReadoutPhaseDC(Action):
-    """This optimises the demodulation phase of ReadoutRF elements relative to some
-    DegreeOfFreedom or driven Parameter in the model. The phases are optimised by
-    calculating the DC response of the readouts. This Action changes the state of the
-    model by varying the readout demodulation phases. If no arguments are given it will
-    try to automatically optimise any lock element in the model that is using an RF
-    readout with respect to the lock feedback parameter.
+    """This optimises the demodulation phase of :class:`.ReadoutRF` elements relative to
+    some :class:`.DegreeOfFreedom` or driven :class:`.Parameter` in the model. The
+    phases are optimised by calculating the DC response of the readouts. This
+    :class:`.Action` changes the state of the model by varying the readout demodulation
+    phases. If no arguments are given it will try to automatically optimise any lock
+    element in the model that is using an RF readout with respect to the lock feedback
+    parameter.
 
     Parameters
     ----------
     args
-        Pairs of DegreesOfFreedom or Parameter and ReadoutRF elements, or pairs
-        of their names. If none are provided OptimiseRFReadoutPhaseDC will
-        automatically search for :class:`Lock` elements which have :class:`ReadoutRF`
+        Pairs of :class:`.DegreeOfFreedom` or :class:`.Parameter` and :class:`.ReadoutRF` elements, or pairs
+        of their names. If none are provided `OptimiseRFReadoutPhaseDC` will
+        automatically search for :class:`.Lock` elements which have :class:`.ReadoutRF`
         error signal and optimise them.
     d_dof : float, optional
         A small offset applied to the DOFs to compute the gradients of the error
@@ -65,6 +67,7 @@ class OptimiseRFReadoutPhaseDC(Action):
     --------
     Take a typicaly Pound-Drever-Hall lock of a cavity. Here is some KatScript
     to setup such a model:
+
     >>> import finesse
     >>> from finesse.analysis.actions import OptimiseRFReadoutPhaseDC
     >>>
@@ -82,6 +85,7 @@ class OptimiseRFReadoutPhaseDC(Action):
     We have defined a `lock` above using the I quadrature RF demodulation and
     feeding back to the `m2` mirror position. We can optimise this demodulation
     phase by running. Here we manually provied which drives and readouts to use:
+
     >>> sol = model.run(OptimiseRFReadoutPhaseDC("m2.phi", 'PD_I'))
     >>> print(sol.phases)
     {'PD': 181.3535303754581}
@@ -90,6 +94,7 @@ class OptimiseRFReadoutPhaseDC(Action):
 
     Alternatively, `PD_Q` could also be optimised for above. You can also just
     optimise all locks that are using RF readouts by providing no arguments:
+
     >>> sol = model.run(OptimiseRFReadoutPhaseDC())
     >>> print(sol.phases)
     {'PD': 181.3535303754581}
@@ -651,7 +656,7 @@ class CheckLinearity(Action):
             # else:
             # xlim = self.xlim # Not used
 
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = OrderedSet(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 
@@ -817,7 +822,7 @@ class GetErrorSignals(Action):
         else:
             locks = tuple(state.model.elements[lock] for lock in self.locks)
 
-        out_wss = set(  # workspaces can be in both lists so combine them
+        out_wss = OrderedSet(  # workspaces can be in both lists so combine them
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
 
