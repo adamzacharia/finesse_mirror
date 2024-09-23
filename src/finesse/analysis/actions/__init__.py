@@ -1,9 +1,9 @@
 elements_to_name = lambda x: tuple([_ if type(_) is str else _.name for _ in x])
 
 from .base import Action
-from .series import Series, For
+from .series import Series, For, TupleSweep
 from .parallel import Parallel
-from .sweep import Sweep, TupleSweep
+from .sweep import Sweep
 from .beam import ABCD, BeamTrace, PropagateAstigmaticBeam, PropagateBeam
 from .axes import Noxaxis, Xaxis, X2axis, X3axis
 from .random import (

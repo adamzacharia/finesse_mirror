@@ -2,9 +2,11 @@
 
 import logging
 
+import numpy as np
 from tqdm.auto import tqdm
 
 import finesse.config
+from finesse import Parameter
 from finesse.solutions import BaseSolution
 
 from .base import Action, convert_str_to_parameter
@@ -113,6 +115,46 @@ class ForSolution(BaseSolution):
     [0, 1, 2, 3]
     """
 
+    def __init__(self, name: str, idcs: np.ndarray):
+        """Holds the output of a TupleSweep. For now inefficiently holds a child
+        solution for every single data point. Accessing a detector will concatenate all
+        values into a single array.
+
+        Parameters
+        ----------
+        name : str
+            Name of the solution
+        idcs : np.ndarray
+            Range of indices spanning the length of the TupleSweep arrays
+        """
+        super().__init__(name=name)
+        self.idcs = idcs
+        self._cache: dict[str, np.ndarray] = {}
+
+    @property
+    def detectors(self) -> tuple[str]:
+        assert all(
+            child.detectors == self.children[0].detectors for child in self.children
+        )
+        return self.children[0].detectors
+
+    def __getitem__(self, key):
+        # this is probably inefficient and will break if you add data to the solution
+        # after the TupleSweep is complete
+        if isinstance(key, str) and key in self.detectors:
+            if key not in self._cache:
+                self._cache[key] = np.empty_like(self.idcs, dtype=np.float64)
+                for i in self.idcs:
+                    self._cache[key][i] = self.children[i][key]
+            return self._cache[key]
+        else:
+            return super().__getitem__(key)
+
+    def plot(self, *args, **kwargs):
+        raise NotImplementedError(
+            "For now use manual plotting by accessing detector data directly"
+        )
+
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class For(Action):
@@ -150,18 +192,42 @@ class For(Action):
         Actions to run for each parameter value.
     """
 
+    # TODO type hint
     def __init__(self, param, values, *actions):
         super().__init__("for", True)
-        self.param = param
-        self.values = values
+        self.param: tuple[str | Parameter, ...] = self._to_tuple(param)
+        self.values: tuple[np.ndarray, ...] = self._to_tuple(values)
+        if len(self.param) != len(self.values):
+            raise ValueError("Number of parameters is not equal to number of arrays!")
+        for arr in self.values:
+            if len(arr) != len(self.values[0]):
+                raise ValueError("Arrays are not of equal length!")
+        self.n_values = len(self.values[0])
         self.actions = actions
+
+    def _to_tuple(self, arg) -> tuple:
+        if isinstance(arg, (str, Parameter)):
+            return (arg,)
+        elif self._is_iterable(arg) and not self._is_iterable(arg[0]):
+            return (arg,)
+        else:
+            return tuple(arg)
+
+    def _is_iterable(self, arg) -> bool:
+        try:
+            iter(arg)
+            return True
+        except TypeError:
+            return False
 
     def _do(self, state):
         rq = self.get_requests(state.model)
-        for_param = convert_str_to_parameter(state.model, self.param)
+        converted_params = tuple(
+            convert_str_to_parameter(state.model, par) for par in self.param
+        )
         params = tuple(
             [
-                for_param,
+                *converted_params,
                 *(
                     convert_str_to_parameter(state.model, _)
                     for _ in rq["changing_parameters"]
@@ -171,7 +237,7 @@ class For(Action):
         if state.sim is None:
             state.build_model(params, rq["input_nodes"], rq["output_nodes"])
 
-        first = ForSolution(self.name)
+        first = ForSolution(self.name, idcs=np.arange(self.n_values))
         first.parameter = self.param
         first.values = self.values
 
@@ -182,7 +248,9 @@ class For(Action):
             leave=False,
         )
 
-        for for_param.value in self.values:  # noqa: B007
+        for i in range(self.n_values):
+            for param, array in zip(converted_params, self.values):
+                param.value = array[i]
             state.sim.update_all_parameter_values()
             for action in pbar:
                 pbar.set_description_str(self.name)
@@ -199,6 +267,46 @@ class For(Action):
         return first
 
     def _requests(self, model, memo, first=True):
-        memo["changing_parameters"].append(self.param)
+        memo["changing_parameters"].extend(self.param)
         for action in self.actions:
             action._requests(model, memo, False)
+
+
+class TupleSweep(For):
+
+    def __init__(
+        self,
+        params: tuple[str | Parameter, ...],
+        arrays: tuple[np.ndarray, ...],
+    ):
+        """Sweep over multiple parameters, changing all of them every step of the sweep.
+
+        Examples
+        --------
+
+        >>> model.run(
+                TupleSweep(
+                    ('l1.P', 'm1.T'),
+                    (np.array([1, 2, 3]), np.array([0.2, 0.4, 0.6]))
+                    )
+                )
+
+        Will sweep in three steps:
+
+            - l1.P = 1, m1.T = 0.2
+            - l1.P = 2, m1.T = 0.4
+            - l1.P = 3, m1.T = 0.6
+
+        Parameters
+        ----------
+        params : tuple[str | Parameter]
+            Model parameters to sweep over.
+        arrays : tuple[np.ndarray]
+            Tuple of arrays containing sweep values. Needs 1 array per parameter and all
+            arrays should be the same length.
+        """
+        # prevent circular import
+        from finesse.analysis.actions import Noxaxis
+
+        self.noaxis = Noxaxis()
+        super().__init__(params, arrays, Noxaxis())
