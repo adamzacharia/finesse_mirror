@@ -35,9 +35,9 @@ You can switch between the two settings using :meth:`finesse.model.Model.phase_c
 .. code:: ipython3
 
    # new default
-   model.phase_config(True, True)
-   # old default
    model.phase_config(False, True)
+   # old default
+   model.phase_config(True, True)
 
 You can use this to check if your results are impacted by this change.
 
