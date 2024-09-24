@@ -195,8 +195,8 @@ class For(Action):
     # TODO type hint
     def __init__(self, param, values, *actions):
         super().__init__("for", True)
-        self.param: tuple[str | Parameter, ...] = self._to_tuple(param)
-        self.values: tuple[np.ndarray, ...] = self._to_tuple(values)
+        self.param: tuple[str | Parameter, ...] = self._param_to_tuple(param)
+        self.values: tuple[np.ndarray, ...] = self._values_to_tuple(values)
         if len(self.param) != len(self.values):
             raise ValueError("Number of parameters is not equal to number of arrays!")
         for arr in self.values:
@@ -205,13 +205,23 @@ class For(Action):
         self.n_values = len(self.values[0])
         self.actions = actions
 
-    def _to_tuple(self, arg) -> tuple:
+    def _param_to_tuple(self, arg) -> tuple:
         if isinstance(arg, (str, Parameter)):
-            return (arg,)
-        elif self._is_iterable(arg) and not self._is_iterable(arg[0]):
             return (arg,)
         else:
             return tuple(arg)
+
+    def _values_to_tuple(self, arg) -> tuple:
+        # TODO use numpy atleast2D?
+        if self._is_iterable(arg):
+            # nested iterable
+            if self._is_iterable(arg[0]):
+                return tuple(arg)
+            # single list of values, assume only 1 parameter was past
+            else:
+                return (arg,)
+        else:
+            raise ValueError(f"Could not convert {arg} to tuple!")
 
     def _is_iterable(self, arg) -> bool:
         try:

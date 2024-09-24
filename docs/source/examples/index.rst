@@ -26,3 +26,4 @@ using |Finesse|.
     frequency_dependant_squeezing
     coupled_cavity_commands
     inference_on_RoC
+    scanning_with_laser_noise
