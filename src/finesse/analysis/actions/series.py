@@ -6,7 +6,7 @@ import numpy as np
 from tqdm.auto import tqdm
 
 import finesse.config
-from finesse import Parameter
+from finesse.parameter import Parameter, ParameterRef
 from finesse.solutions import BaseSolution
 
 from .base import Action, convert_str_to_parameter
@@ -158,9 +158,10 @@ class ForSolution(BaseSolution):
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class For(Action):
-    """An action changes a parameter value and runs a set of actions for each value in
-    the array. Essentially the same as `Series` combined with `Change`. The parameter
-    value is not reset to its original value once this action has finished.
+    """An action that changes a parameter value or a group of parameters and runs a set
+    of actions for each value in the array. Essentially the same as `Series` combined
+    with `Change`. The parameter value(s) is not reset to its original value once this
+    action has finished.
 
     Generates a :class:`.ForSolution` output when run.
 
@@ -174,20 +175,25 @@ class For(Action):
     ... l l1
     ... pd P l1.p1.o
     ... ''')
-    >>> sol = model.run('for(l1.P, [0, 1, 2, 3], print(l1.P))')
-    0.0 W
-    1.0 W
-    2.0 W
-    3.0 W
+    >>> sol = model.run(For(model.l1.P, [0, 1, 2, 3], Printer(model.l1.P)))
+    0.0
+    1.0
+    2.0
+    3.0
     >>> print(sol.values)
-    [0, 1, 2, 3]
+    ([0, 1, 2, 3],)
+    >>> sol = model.run(For(["l1.P", "l1.f"], [[0, 1], [10, 20]], Printer("l1.P", "l1.f")))
+    0.0 10.0
+    1.0 20.0
+    >>> print(sol.values)
+    ([0, 1, 2], [10, 20, 30])
 
     Parameters
     ----------
-    param : str|Parameter
-        Parameter to change in the model
-    values : array_like
-        Array of values to use for the parameter
+    param : str | Parameter | tuple[str | Parameter | ParameterRef, ...]
+        Parameter(s) to change in the model
+    values : array_like | tuple[np.ndarray, ...]
+        Array(s) of values to use for the parameter
     *actions : tuple(Action)
         Actions to run for each parameter value.
     """
@@ -206,7 +212,7 @@ class For(Action):
         self.actions = actions
 
     def _param_to_tuple(self, arg) -> tuple:
-        if isinstance(arg, (str, Parameter)):
+        if isinstance(arg, (str, Parameter, ParameterRef)):
             return (arg,)
         else:
             return tuple(arg)
@@ -286,7 +292,7 @@ class TupleSweep(For):
 
     def __init__(
         self,
-        params: tuple[str | Parameter, ...],
+        params: tuple[str | Parameter | ParameterRef, ...],
         arrays: tuple[np.ndarray, ...],
     ):
         """Sweep over multiple parameters, changing all of them every step of the sweep.
@@ -309,9 +315,9 @@ class TupleSweep(For):
 
         Parameters
         ----------
-        params : tuple[str | Parameter]
+        params : tuple[str | Parameter | ParameterRef]
             Model parameters to sweep over.
-        arrays : tuple[np.ndarray]
+        arrays : tuple[np.ndarray, ...]
             Tuple of arrays containing sweep values. Needs 1 array per parameter and all
             arrays should be the same length.
         """

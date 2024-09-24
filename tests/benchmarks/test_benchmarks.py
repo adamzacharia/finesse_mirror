@@ -21,6 +21,7 @@ from testutils.example_benchmarks import (
     ex_coupled_cavity_commands,
     ex_frequency_dependant_squeezing,
     ex_lock_actions,
+    ex_scanning_with_laser_noise,
 )
 
 from scripts import examples_to_script
@@ -126,3 +127,7 @@ def test_frequency_dependant_squeezing(benchmark):
 
 def test_lock_actions(benchmark):
     benchmark(ex_lock_actions)
+
+
+def test_ex_scanning_with_laser_noise(benchmark):
+    benchmark(ex_scanning_with_laser_noise)
