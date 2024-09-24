@@ -17,6 +17,22 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 *****************************************************
+ `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
+*****************************************************
+
+Changed
+=======
+
+- :ref:`.finesse.analysis.actions.series.For` can now handling changing multiple
+   parameters at the same time.
+
+Added
+=====
+
+- Added a new action :ref:`.finesse.analysis.actions.series.TupleSweep` that sweeps
+  over a tuple of parameters. See :ref:`noisy_scanning` for an example usage.
+
+*****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
 *****************************************************
 
