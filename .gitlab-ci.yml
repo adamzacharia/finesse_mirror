@@ -9,16 +9,9 @@ windows:
   tags:
     - nikhef-windows
   script:
-    - |
-      write-host "While it is true that I default to PowerShell, running cmd is easy..."
-      set-content $env:public\inline.cmd -Value @'
-      C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate.bat finesse3_12
-      mamba env list
-      mamba env update --file=environment-win.yml -y -vv
-      python -c "import finesse"
-      pytest --benchmark-skip tests
-      set
-      '@
-
-      CMD.EXE /C $env:public\inline.cmd
-      exit $LASTEXITCODE
+  - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate finesse3_12
+  - mamba env list
+  - mamba env update --file=environment-win.yml -y -vv
+  - pip install .
+  - python -c "import finesse"
+  - pytest --benchmark-skip tests
