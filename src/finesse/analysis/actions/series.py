@@ -290,6 +290,7 @@ class For(Action):
             action._requests(model, memo, False)
 
 
+# IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class TupleSweep(For):
 
     def __init__(

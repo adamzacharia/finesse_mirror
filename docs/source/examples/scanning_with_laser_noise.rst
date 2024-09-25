@@ -5,7 +5,8 @@
 Scanning with a noisy laser
 ---------------------------
 
-|Finesse| normally assumes the laser to be a perfect source, but in this example we show how to scan over the laser frequency while injecting some amplitude and frequency noise.
+|Finesse| normally assumes the laser to be a perfect source, but in this example we show
+how to scan over the laser frequency while injecting some amplitude and frequency noise.
 
 To start, we define a simple cavity based on :ref:`simple_example`.
 
@@ -47,7 +48,8 @@ To start, we define a simple cavity based on :ref:`simple_example`.
         """
     )
 
-Firstly, we will do a normal frequency scan, using :ref:`.finesse.analysis.actions.axes.Xaxis`:
+Firstly, we will do a normal frequency scan, using
+:class:`.finesse.analysis.actions.axes.Xaxis`:
 
 .. jupyter-execute::
 
@@ -59,14 +61,17 @@ Firstly, we will do a normal frequency scan, using :ref:`.finesse.analysis.actio
     perfect_scan = kat.run(Xaxis(kat.L0.f, "lin", start_scan, end_scan, N))
     perfect_scan.plot("trns", logy=True);
 
-The previous scan assumes a perfect laser. Let's redo the analysis but with a laser with a frequency and amplitude noise.
+The previous scan assumes a perfect laser. Let's redo the analysis but with a laser with
+a frequency and amplitude noise.
 
-We start by generating two noisy arrays for the laser power and frequency, by adding some normally distributed random noise.
+We start by generating two noisy arrays for the laser power and frequency, by adding
+some normally distributed random noise.
 
 .. jupyter-execute::
 
     noisy_power = kat.L0.P + np.random.normal(scale=0.1, size=N)
-    noisy_f = np.linspace(start_scan, end_scan, N) + np.random.normal(scale=500_000, size=N)
+    noisy_f = np.linspace(start_scan, end_scan, N) + np.random.normal(
+        scale=500_000, size=N)
 
     plt.plot(np.arange(N), noisy_power);
     plt.xlabel("Scan step")
@@ -79,15 +84,21 @@ We start by generating two noisy arrays for the laser power and frequency, by ad
     plt.title("Noisy linear frequency ramp")
     plt.show();
 
-Then, we use the :ref:`.finesse.analysis.actions.series.TupleSweep` action to run a sweep where we modify a tuple of parameters at every step of the sweep. This is a modified :ref:`.finesse.analysis.actions.series.For` action that executes a :ref:`.finesse.analysis.actions..axes.Noxaxis` at every step.
+Then, we use the :class:`.finesse.analysis.actions.series.TupleSweep` action to run a
+sweep where we modify a tuple of parameters at every step of the sweep. This is a
+modified :class:`.finesse.analysis.actions.series.For` action that executes a
+:class:`.finesse.analysis.actions.axes.Noxaxis` at every step.
 
 .. note::
 
-    You could achieve similar results by creating a :ref:`.finesse.components.Variable`, and setting the laser frequency and amplitude to that variable with the appropriate scaling and sweeping over the variable.
+    You could achieve similar results by creating a
+    :class:`.finesse.components.Variable`, and setting the laser frequency and amplitude
+    to that variable with the appropriate scaling and sweeping over the variable.
 
 .. warning::
 
-    The :ref:`.finesse.analysis.actions.series.TupleSweep` action is currently not as performant as a normal Xaxis.
+    The :class:`.finesse.analysis.actions.series.TupleSweep` action is currently not as
+    performant as a normal Xaxis.
 
 .. jupyter-execute::
 
