@@ -17,6 +17,13 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 *****************************************************
+ `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
+*****************************************************
+
+-  Use a more numerically stable method for calculating the frequency response of zpk
+   filters which is more robust with filters with a large number of roots.
+
+*****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
 *****************************************************
 

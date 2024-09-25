@@ -305,17 +305,9 @@ class ZPKFilter(Filter):
         H : array_like
             Complex valued filter output
         """
-        import scipy.signal as signal
+        from ..utilities import zpk_fresp
 
-        return (
-            float(self.gain)
-            * signal.freqs_zpk(
-                np.array(self.z, dtype=complex),
-                np.array(self.p, dtype=complex),
-                float(self.k),
-                2 * np.pi * f,
-            )[1]
-        )
+        return float(self.gain) * zpk_fresp(self.z, self.p, self.k, 2 * np.pi * f)
 
 
 @float_parameter("gain", "Gain")

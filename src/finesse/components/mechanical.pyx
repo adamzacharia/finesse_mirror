@@ -12,6 +12,7 @@ from ..components import Connector, NodeType, NodeDirection
 from ..parameter import float_parameter
 from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
+from ..utilities import zpk_fresp
 
 from libc.stdlib cimport free, calloc
 
@@ -445,10 +446,10 @@ class SuspensionZPK(Connector):
             return None
 
     def fill(self, ws):
-        s = 2j* np.pi * ws.sim.model_settings.fsig
+        w = 2 * np.pi * ws.sim.model_settings.fsig
 
         for i, (z, p, k) in enumerate(ws.zpks):
-            H = k * np.prod(s - z)/np.prod(s - p)
+            H = zpk_fresp(z, p, k, w)
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, i, 0, 0,
             ) as mat:

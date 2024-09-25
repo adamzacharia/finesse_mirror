@@ -1,5 +1,8 @@
 import numpy as np
+import scipy.signal as sig
+
 import finesse
+from finesse.utilities import zpk_fresp
 
 
 def test_zpk_filter():
@@ -42,4 +45,23 @@ def test_zpk_filter():
     model.ZPK_RC.z = [-1 / (model.R.ref * model.C.ref)]
     model.ZPK_RC.p = [-1 / (model.R.ref * model.C.ref)]
     sol = model.run()
-    assert np.allclose(abs(sol["lpf"]), 1)
+    np.testing.assert_allclose(abs(sol["lpf"]), 1)
+
+
+def test_zpk_fresp():
+    """Tests the finesse zpk frequency response function evaluated on a simple zpk
+    filter multiplied by a large number of zeros and divided by the same number of
+    identical poles.
+
+    This is tested against the scipy evaluation of the simple filter which cannot handle
+    the large number of roots.
+    """
+    npts = 1000
+    z0 = -np.array([0, 1 + 1j, 1 - 1j])
+    p0 = -np.array([5 + 1j, 5 - 1j, 30, 15 + 2j, 15 - 2j])
+    zs = np.concatenate((z0, np.ones(npts) * 5))
+    ps = np.concatenate((p0, np.ones(npts) * 5))
+    w = 2 * np.pi * np.geomspace(0.1, 100, 100)
+    tf1 = zpk_fresp(zs, ps, 8, w)
+    tf2 = sig.freqs_zpk(z0, p0, 8, w)[1]
+    np.testing.assert_allclose(tf1, tf2)
