@@ -9,6 +9,8 @@ windows:
   tags:
     - nikhef-windows
   script:
+  - cmd.exe
+  - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate.bat finesse3_12
   - mamba env update --file=environment-win.yml -y -vv
   - pip install .
   - python -c "import finesse"
