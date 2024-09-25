@@ -11,7 +11,7 @@ windows:
   script:
   - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate finesse3_12
   - mamba env list
-  - mamba env update --file=environment-win.yml -y -vv
+  - mamba env update --file=environment-win.yml -vv
   - pip install .
   - python -c "import finesse"
   - pytest --benchmark-skip tests
