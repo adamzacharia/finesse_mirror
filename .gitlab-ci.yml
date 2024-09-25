@@ -9,9 +9,7 @@ windows:
   tags:
     - nikhef-windows
   script:
-  - mamba env update -n finesse3_12 --file=environment-win.yml -y -vv
-  - conda init
-  - refreshenv
+  - mamba env update --file=environment-win.yml -y -vv
   - pip install .
   - python -c "import finesse"
   - pytest --benchmark-skip tests
