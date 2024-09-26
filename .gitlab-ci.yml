@@ -22,7 +22,7 @@ windows:
   - mamba env update -n finesse3_12 --file=environment-win.yml -vv
   - "[Environment]::ProcessorCount"
   - python -c "import os; os.cpu_count()"
-  # user install necessary?
+  # user install  necessary?
   - python -m pip install --no-build-isolation --no-deps --user -vvv .
   - python -c "import finesse"
   - python -m pytest --benchmark-skip tests
