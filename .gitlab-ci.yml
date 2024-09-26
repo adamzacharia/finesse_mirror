@@ -9,6 +9,8 @@ windows:
   tags:
     - nikhef-windows
   script:
+  - ls
+  - git --version
   - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate finesse3_12
   - mamba env list
   - mamba env update -n finesse3_12 --file=environment-win.yml -vv
