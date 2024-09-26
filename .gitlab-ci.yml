@@ -11,6 +11,8 @@ windows:
   script:
   # check if we are administrator?
   - '[bool](([System.Security.Principal.WindowsIdentity]::GetCurrent()).groups -match "S-1-5-32-544")'
+  # which user are we?
+  - "$Env:UserName"
   - ls
   - git --version
   - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate finesse3_12
