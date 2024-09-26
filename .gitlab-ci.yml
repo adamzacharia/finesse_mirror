@@ -19,7 +19,6 @@ windows:
   - python -c "import sys; print(sys.executable)"
   - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_12\;' + $env:Path
   - python -c "import sys; print(sys.executable)"
-  - mamba env list
   - mamba env update -n finesse3_12 --file=environment-win.yml -vv
   - "[Environment]::ProcessorCount"
   - python -c "import os; os.cpu_count()"
