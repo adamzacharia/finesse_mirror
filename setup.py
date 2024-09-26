@@ -25,7 +25,8 @@ from setuptools import setup
 ROOT = Path(__file__).parent.absolute()
 FINESSE_DIR = ROOT / "src" / "finesse"
 SYS_NAME = platform.system()
-NUM_JOBS = int(os.getenv("CPU_COUNT", os.cpu_count()))
+# temporarily, should somehow be limited in the docker runner
+NUM_JOBS = 8  # int(os.getenv("CPU_COUNT", os.cpu_count()))
 CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
 
 OPT_STR_LIST = Optional[Union[Sequence[str], str]]
