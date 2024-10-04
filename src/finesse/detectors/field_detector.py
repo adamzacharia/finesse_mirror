@@ -4,12 +4,10 @@ import logging
 
 import numpy as np
 
-from finesse.env import warn
 from finesse.components.node import Node, NodeType
 from finesse.detectors.general import Detector
 from finesse.parameter import float_parameter
 from finesse.detectors.workspace import DetectorWorkspace
-from finesse.warnings import FinesseWarning
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,12 +40,12 @@ class FDWorkspace(DetectorWorkspace):
 
         if len(fs) == 0:
             raise Exception(
-                f"Error in amplitude detector {owner.name}:\n"
+                f"Error in field detector {owner.name}:\n"
                 f"    Could not find a frequency bin at {owner.f}"
             )
         elif len(fs) > 1:
             raise Exception(
-                f"Error in amplitude detector {owner.name}:\n"
+                f"Error in field detector {owner.name}:\n"
                 f"    Found multiple frequency bins at {owner.f}"
             )
 
@@ -61,22 +59,20 @@ class FDWorkspace(DetectorWorkspace):
 
     @staticmethod
     def __output(ws):
-        if ws.sim.is_modal:
-            z = np.asarray(ws.mtx.node_field_vector(ws.node_idx, ws.fidx)) / np.sqrt(2)
+        z = np.asarray(ws.mtx.node_field_vector(ws.node_idx, ws.fidx)) / np.sqrt(2)
 
-            if ws.lower_audio:
-                return z.conj()
-            else:
-                return z
+        if ws.lower_audio:
+            return z.conj()
         else:
-            return np.nan
+            return z
 
 
 @float_parameter("f", "Frequency", units="Hz")
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class FieldDetector(Detector):
     """Outputs an array of the higher order modes amplitudes at a particular node and
-    frequency. The mode ordering is given by `Model.homs`.
+    frequency. The mode ordering is given by `Model.homs`. Plane wave models will output
+    a single element array.
 
     This detector can only be used on optical nodes.
 
@@ -119,11 +115,7 @@ class FieldDetector(Detector):
         self.f = f
 
     def _get_workspace(self, sim):
-        if not sim.is_modal:
-            warn(
-                f"FieldDetector {self} needs higher order modes to be enabled.",
-                FinesseWarning,
-            )
-        # Need to update the shape of this output depending on how many HOMs there are
+        # Need to update the shape of this output depending on how many HOMs
+        # there are, 1 if plane wave
         self._update_dtype_shape((sim.model_settings.num_HOMs,))
         return FDWorkspace(self, sim)

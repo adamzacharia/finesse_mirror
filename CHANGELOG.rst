@@ -22,6 +22,7 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 -  Use a more numerically stable method for calculating the frequency response of zpk
    filters which is more robust with filters with a large number of roots.
+-  FieldDetectors now work with planewave models and no longer throw a warning
 
 *****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
