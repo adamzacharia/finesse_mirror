@@ -25,14 +25,15 @@ Changed
 
 - :ref:`.finesse.analysis.actions.series.For` can now handling changing multiple
    parameters at the same time.
+- Use a more numerically stable method for calculating the frequency response of zpk
+  filters which is more robust with filters with a large number of roots.
 
 Added
 =====
 
 - Added a new action :ref:`.finesse.analysis.actions.series.TupleSweep` that sweeps
   over a tuple of parameters. See :ref:`noisy_scanning` for an example usage.
-- Use a more numerically stable method for calculating the frequency response of zpk
-  filters which is more robust with filters with a large number of roots.
+- FieldDetectors now work with planewave models and no longer throw a warning
 
 *****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
