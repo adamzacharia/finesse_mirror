@@ -48,8 +48,6 @@ The |Finesse| model
         # we want to measure the longitudinal motion signal of both mirrors
         xd Mend_z Mend.mech.z
         xd Min_z Min.mech.z
-
-        xaxis(fsig.f, log, 0.1, 1k, 300)
         """
     )
 
@@ -58,7 +56,7 @@ Output plots
 
 .. jupyter-execute::
 
-    out = kat.run()
+    out = kat.run("xaxis(fsig.f, log, 0.1, 1k, 300)")
     out.plot(log=True);
 
 The plot shows the magnitude and phase of both mirrors' motion. An unexpected result,

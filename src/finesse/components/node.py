@@ -19,6 +19,7 @@ from ..symbols import Constant
 if TYPE_CHECKING:
     from finesse import Model
     from finesse.components.general import ModelElement
+    from finesse.detectors import Detector
 
 LOGGER = logging.getLogger(__name__)
 
@@ -330,7 +331,7 @@ class Node:
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
         self.__connection = None
-        self.used_in_detector_output = []
+        self.used_in_detector_output: list[Detector] = []
         self.has_signal_injection = False
 
     def __deepcopy__(self, memo):

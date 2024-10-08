@@ -10,9 +10,29 @@ def test_component_tree_contains_network_nodes(network_model_michelson):
 
     for start in (model.L0, model.BS, model.IMX, model.IMY, model.EMX, model.EMY):
         tree = model.component_tree(start)
+        assert tree.parent is None
+        assert tree.name == start.name
         assert set([child.name for child in tree.get_all_children()]).issubset(
             set(network.nodes)
         )
+
+
+@pytest.mark.parametrize(
+    "root, radius, expected",
+    (
+        ("L0", 1, {"BS"}),
+        ("L0", 2, {"BS", "IMX", "IMY"}),
+        ("L0", 3, {"BS", "IMX", "IMY", "EMX", "EMY"}),
+        ("BS", 1, {"L0", "IMX", "IMY"}),
+    ),
+)
+def test_component_tree_radius(network_model_michelson, root, radius, expected):
+    """Test that all branches of the tree contain network nodes, regardless of starting
+    node."""
+    model, network = network_model_michelson
+
+    tree = model.component_tree(root=root, radius=radius)
+    assert set([child.name for child in tree.get_all_children()]) == expected
 
 
 def test_component_tree_flattens_cyclic_network(network_model_sagnac):
@@ -25,7 +45,7 @@ def test_component_tree_flattens_cyclic_network(network_model_sagnac):
     model, _ = network_model_sagnac
 
     for start in (model.L0, model.BS, model.M1, model.M2, model.M3):
-        tree = model.component_tree(start)
+        tree = model.component_tree(root=start)
         assert len(tree.get_all_children()) + 1 == len(model.components)
 
 

@@ -13,3 +13,8 @@ Space
 Nothing
 *******
 .. kat:element:: nothing
+
+
+Wire
+*******
+.. kat:element:: wire

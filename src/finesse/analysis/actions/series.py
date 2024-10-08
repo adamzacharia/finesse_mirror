@@ -1,4 +1,5 @@
 """Serial Action."""
+
 import logging
 
 from tqdm.auto import tqdm
@@ -13,7 +14,7 @@ LOGGER = logging.getLogger(__name__)
 
 class SeriesSolution(BaseSolution):
     """SeriesSolution is a solution object that contains the results from running the
-    requested actions by a :class:`Series`. You can see what solutions are contained by
+    requested actions by a :class:`.Series`. You can see what solutions are contained by
     printing this object or by inspecting the `SeriesSolution.children` attribute.
 
     Attributes
@@ -29,7 +30,7 @@ class Series(Action):
 
     Parameters
     ----------
-    actions : :class:`Action`
+    actions : :class:`.Action`
         A collection of Actions to run in series
     flatten : bool
         When True, each action will be stored in the top level of the solution
@@ -95,7 +96,8 @@ class ForSolution(BaseSolution):
 
     Examples
     --------
-    A simple example printing some a varied laser power output.
+    A simple example printing some a varied laser power output:
+
     >>> import finesse
     >>> model = finesse.Model()
     >>> model.parse('''
@@ -118,11 +120,12 @@ class For(Action):
     the array. Essentially the same as `Series` combined with `Change`. The parameter
     value is not reset to its original value once this action has finished.
 
-    Generates a :class:`ForSolution` output when run.
+    Generates a :class:`.ForSolution` output when run.
 
     Examples
     --------
     A simple example printing some a varied laser power output.
+
     >>> import finesse
     >>> model = finesse.Model()
     >>> model.parse('''

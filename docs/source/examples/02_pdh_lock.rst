@@ -72,8 +72,8 @@ the resonance peaks for the sidebands created by the EOM.
 
 .. jupyter-execute::
 
-    model.parse("xaxis(m2.phi, lin, -100, 100, 400)")
-    model.run().plot();
+    sol = model.run("xaxis(m2.phi, lin, -100, 100, 400)")
+    sol.plot();
 
 We can see that a demodulation phase of 18 degrees produces a reasonable error signal.
 
@@ -97,8 +97,7 @@ phases and computing the gradient of the error signal, as shown below.
         model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=eo1.f phase={phase:.0f}")
 
     # Sweep the mirror tuning across 3 points: ±1° and 0.
-    model.parse("xaxis(m2.phi, lin, -1, 1, 2)")
-    out = model.run()
+    out = model.run("xaxis(m2.phi, lin, -1, 1, 2)")
 
     # Calculate the gradient of the error signal.
     grad = []
@@ -137,9 +136,9 @@ it will not do this.
     model.parse("""
     power_detector_demod_1 pdh node=m1.p1.o f=eo1.f phase=9
     lock lock_length pdh m1.phi -10 1e-8
-    xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())
     """)
-    model.run().plot();
+    sol = model.run("xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())")
+    sol.plot();
 
 As you can see, the position of M1 is now controlled to maintain the cavity resonance.
 
@@ -203,8 +202,7 @@ argument of the differentiated value.
 .. jupyter-execute::
 
     eps = 1e-9 # finite difference step size for gradient calculation
-    model.parse(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
-    sol = model.run()
+    sol = model.run(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
     # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
     # to get the optimial demodulation phase
@@ -224,9 +222,8 @@ quadrature signals and plot the error signal.
     model.parse(f"""
     pd1 pdh_I m1.p1.o f=eo1.f phase={opt_demod}
     pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod + 90}
-    xaxis(m1.phi, lin, -50, 50, 200)
     """)
-    sol = model.run()
+    sol = model.run("xaxis(m1.phi, lin, -50, 50, 200)")
     sol.plot('pdh_I', 'pdh_Q');
 
 :jupyter-download-script:`Click to download example as python script <02_pdh_lock>`

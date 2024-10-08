@@ -17,7 +17,7 @@ optical defects are present in the cavity. In such cases the usual Hermite-Gauss
 modal basis no longer describes the system and each higher order mode can experience
 different losses.
 
-|Finesse| contains tools to analyse such effects. One of these is the ``eigenmode``
+|Finesse| contains tools to analyse such effects. One of these is the :kat:analysis:`eigenmodes`
 analysis. This analysis calculates the round trip matrix operator in the
 Hermite-Gaussian basis and performs an eigen-decomposition on it to determine the
 eigenvalues and eigenvectors. The eigenvalues provide information about the relative
@@ -57,7 +57,7 @@ We start with a simple optical cavity based on an Advanced LIGO arm cavity:
 We have included HG modes up to order 2 and also a field detector to output the HG mode
 content within the arm.
 
-The :kat:analysis:`eigenmode` analysis is simple to call as shown below. For this
+The :kat:analysis:`eigenmodes` analysis is simple to call as shown below. For this
 simulation we are running multiple eigenmode analyses at the frequency of the carrier
 and those of two radio-frequency sidebands. Lastly we perform a typical cavity scan
 using :kat:analysis:`xaxis`.

@@ -58,9 +58,6 @@ code:
         pd refl m1.p1.o
         pd circ m2.p1.i
         pd trns m2.p2.o
-
-        # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
-        xaxis(m1.phi, lin, -180, 180, 400)
         """
     )
 
@@ -71,11 +68,6 @@ the syntax used). This creates a model of a Fabry-Perot cavity with a length of 
 and nerly equal reflectivities on both the input mirror and end mirror. The input laser power
 is set to 1 W.
 
-The last line isn't part of the model, but defines an :class:`~.Action` that will
-operate on the model. In this case it is an :class:`~.Xaxis`, which sweeps some
-parameter of the model between two limits. For more details on actions and analyses, see
-the :ref:`analyses introduction<analyses_introduction>`.
-
 Plotting the outputs
 ********************
 
@@ -83,14 +75,19 @@ To run this model and plot the outputs from the power-detectors we can simply wr
 
 .. jupyter-execute::
 
-    out = kat.run()
+    # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
+    out = kat.run("xaxis(m1.phi, lin, -180, 180, 400)")
     out.plot(logy=True);
 
-The call to :meth:`~.Model.run` causes the :class:`~.Xaxis` we defined before to run on
-the model. This returns an :class:`~.solutions.array.ArraySolution`, containing the
+The call to :meth:`~.Model.run` is passed an :class:`~.Action` that will operate on the model.
+In this case it is an :class:`~.Xaxis`, which sweeps some parameter of the model
+between two limits. This returns an :class:`~.solutions.array.ArraySolution`, containing the
 output of each detector at each point on the axis. We then plot the detector outputs,
 via :meth:`~.solutions.array.ArraySolution.plot`. The ``logy`` flag tells the plotting
 routines to use a log-scale on the y-axis of any produced figures.
+
+For more details on actions and analyses, see the
+:ref:`analyses introduction<analyses_introduction>`.
 
 Plotting the beam profile
 *************************

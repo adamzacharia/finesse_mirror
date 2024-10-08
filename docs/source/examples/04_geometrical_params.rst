@@ -179,21 +179,19 @@ using the above relations, from our :kat:element:`amplitude_detector` and
 .. jupyter-execute::
 
     def run_simulation(mirror, theta_low, theta_high, npoints):
-        kat.parse(
-            f"""
-            # Actions
-            xaxis(
-                parameter=M{mirror:.0f}.xbeta,
-                mode=lin,
-                start={theta_low},
-                stop={theta_high},
-                steps={npoints},
-                pre_step=none,
-                post_step=none
+        return process_sim(
+            kat.run(f"""
+                xaxis(
+                    parameter=M{mirror:.0f}.xbeta,
+                    mode=lin,
+                    start={theta_low},
+                    stop={theta_high},
+                    steps={npoints},
+                    pre_step=none,
+                    post_step=none
+                )
+                """)
             )
-            """
-        )
-        return process_sim(kat.run())
 
     def process_sim(out):
         # Comparison
@@ -343,19 +341,6 @@ model. We can see the effect of this by reducing the mirror reflectivity.
 
     kat.M2.xbeta = theta_high
     kat.M1.xbeta = 0
-    kat.parse(
-        f"""
-        # Actions
-        xaxis(
-            parameter=M1.T,
-            mode=log,
-            start=1e-7,
-            stop=1,
-            steps={npoints},
-            pre_step=none,
-            post_step=none)
-        """
-    )
 
     (
         intermodal_phase_1,
@@ -365,7 +350,18 @@ model. We can see the effect of this by reducing the mirror reflectivity.
         dtheta_1,
         dtheta_2,
         xaxis
-     ) = process_sim(kat.run())
+     ) = process_sim(
+        kat.run(f"""
+            xaxis(
+                parameter=M1.T,
+                mode=log,
+                start=1e-7,
+                stop=1,
+                steps={npoints},
+                pre_step=none,
+                post_step=none)
+            """)
+        )
 
     delta_x1, delta_x2, delta_theta = geometric(2, 0, kat.M2.xbeta, npoints)
 
