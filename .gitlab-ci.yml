@@ -70,7 +70,6 @@ linting:
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" # only run from gitlab.com not git.ligo.org
   script:
-    - yum install jq -y
     - az extension add --upgrade -n azure-devops
     - az devops configure --defaults organization=https://dev.azure.com/a1223695 project=finesse
     - echo ${CI_COMMIT_REF_NAME}
