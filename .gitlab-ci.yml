@@ -486,20 +486,22 @@ test/trigger-benchmark-commit:
 # Docs stage #
 ##############
 
-docs/html:
+.docs-common:
   stage: docs
   rules:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
     - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
-
-  tags: [ saas-linux-medium-amd64 ]
   needs:
     - build/manylinux/x86_64/py312 # NOTE use latest stable python
-  image: python:3.12 # NOTE use latest stable python
+  tags: [ saas-linux-medium-amd64 ]
   before_script:
     - apt update
+    # pip install graphviz builds (and installs) wheel for pygraphviz which requires gcc
+    - apt install -y gcc
+    # sphinx (docs/source/conf.py) needs git to get versions
+    - apt install -y git
     - apt install -y graphviz graphviz-dev
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
@@ -508,6 +510,10 @@ docs/html:
     # `Unable to find kernel (exception: No such kernel named python3)`
     - pip install ipykernel
     - ipython kernel install --name=python3 --user
+
+docs/html:
+  extends: .docs-common
+  image: python:3.12 # NOTE use latest stable python
   script:
     - cd docs
     - make html
@@ -526,30 +532,13 @@ docs/html:
 # updated to the latest Python release, requiring the `needs` below to be periodically
 # updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
-  stage: docs
-  rules:
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master")
-  needs:
-    # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
-    # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
-    - build/manylinux/x86_64/py312
+  extends: .docs-common
+  # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
+  # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
   image: sphinxdoc/sphinx-latexpdf
-  allow_failure: true  # Don't force people to fix LaTeX errors that fail the pipeline.
   before_script:
-    - apt update
+    - !reference [.docs-common, before_script]
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
-    - apt install -y graphviz graphviz-dev
-    # pip install graphviz builds (and installs) wheel for pygraphviz which requires gcc
-    - apt install -y gcc
-    # sphinx (docs/source/conf.py) needs git to get versions
-    - apt install -y git
-    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
-    # Unknown why but python3 kernel doesn't seemed to be installed after some
-    # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
-    # `Unable to find kernel (exception: No such kernel named python3)`
-    - pip install ipykernel
-    - ipython kernel install --name=python3 --user
   script:
     - cd docs
     - make latexpdf
