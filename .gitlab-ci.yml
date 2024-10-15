@@ -1,7 +1,17 @@
 stages:
   - test-windows
 
+.conda:cache:
+
 windows:
+  variables:
+    # package cache directory
+    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - .cache/conda/pkgs/*.tar.bz2
+      - .cache/conda/pkgs/*.conda
   stage: test-windows
   image:
     name: finesse3_12
