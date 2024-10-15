@@ -403,9 +403,8 @@ test/igwnconda-linux/x86_64/py310:
     # https://computing.docs.ligo.org/conda/environments/igwn/
     # needs to match needs above
     - curl -o igwn.yaml https://computing.docs.ligo.org/conda/environments/linux-64/igwn-py310.yaml
-    # see https://git.ligo.org/computing/conda/-/issues/72#note_1107328
-    - sed -i -e 's/- _x86_64-microarch-level=4=2_skylake_avx512//' igwn.yaml
-    - mamba env create -n finesse --file igwn.yaml
+    # https://computing.docs.ligo.org/conda/environments/igwn-py310-testing/#:~:text=CONDA_OVERRIDE_ARCHSPEC
+    - CONDA_OVERRIDE_ARCHSPEC="haswell" mamba env create -n finesse --file igwn.yaml
     - conda activate finesse
     - python3 -V
     # Install finesse from the wheelhouse with test dependencies
