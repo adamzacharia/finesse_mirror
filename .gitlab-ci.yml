@@ -1,8 +1,6 @@
 stages:
   - test-windows
 
-.conda:cache:
-
 .windows_base:
   cache:
     key: "${CI_JOB_NAME}"
