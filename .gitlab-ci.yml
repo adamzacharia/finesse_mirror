@@ -4,7 +4,7 @@ stages:
 windows:
   stage: test-windows
   image:
-    name: miron-miniforge:3.12
+    name: finesse3_12
     pull_policy: if-not-present # use local image
   tags:
     - nikhef-windows
