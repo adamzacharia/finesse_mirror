@@ -14,15 +14,15 @@ stages:
   tags:
     - nikhef-windows
   script:
-  # "activate" the conda environment
-  - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
-  - python -c "import sys; print(sys.executable)"
-  - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
-  # Seems to only work as editable install
-  - python -m pip install --no-build-isolation --no-deps -vv -e .
-  - python -c "import finesse"
-  # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 0 --benchmark-skip tests
+    # "activate" the conda environment
+    - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
+    - python -c "import sys; print(sys.executable)"
+    - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
+    # Seems to only work as editable install
+    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - python -c "import finesse"
+    # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
+    - python -m pytest -n 0 --benchmark-skip tests
 
 windows-39:
   extends: .windows_base
