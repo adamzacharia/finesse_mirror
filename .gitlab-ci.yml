@@ -9,20 +9,16 @@ windows:
   tags:
     - nikhef-windows
   script:
+  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_12\;' + $env:Path
   # check if we are administrator?
-  - '[bool](([System.Security.Principal.WindowsIdentity]::GetCurrent()).groups -match "S-1-5-32-544")'
-  # which user are we?
-  - "$Env:UserName"
+  # - '[bool](([System.Security.Principal.WindowsIdentity]::GetCurrent()).groups -match "S-1-5-32-544")'
+  # # which user are we?
+  # - "$Env:UserName"
   - ls
   - git --version
-  - C:\Users\ContainerAdministrator\AppData\Local\miniforge3\Scripts\activate finesse3_12
-  - python -c "import sys; print(sys.executable)"
-  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_12\;' + $env:Path
   - python -c "import sys; print(sys.executable)"
   - mamba env update -n finesse3_12 --file=environment-win.yml -vvv
-  - "[Environment]::ProcessorCount"
-  - python -c "import os; os.cpu_count()"
   # user install  necessary?
-  - python -m pip install --no-build-isolation --no-deps --user -vvv .
+  - python -m pip install --no-build-isolation --no-deps -vvv -e .
   - python -c "import finesse"
   - python -m pytest --benchmark-skip tests
