@@ -13,6 +13,13 @@ stages:
     pull_policy: if-not-present # use local image
   tags:
     - nikhef-windows
+
+windows-39:
+  extends: .windows_base
+  variables:
+    # package cache directory
+    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+    PYMINOR: "9"
   script:
     # "activate" the conda environment
     - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
@@ -24,19 +31,22 @@ stages:
     # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
     - python -m pytest -n 0 --benchmark-skip tests
 
-windows-39:
-  extends: .windows_base
-  variables:
-    # package cache directory
-    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
-    PYMINOR: "9"
-
 windows-310:
   extends: .windows_base
   variables:
     # package cache directory
     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
     PYMINOR: "10"
+  script:
+    # "activate" the conda environment
+    - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
+    - python -c "import sys; print(sys.executable)"
+    - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
+    # Seems to only work as editable install
+    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - python -c "import finesse"
+    # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
+    - python -m pytest -n 0 --benchmark-skip tests
 
 windows-311:
   extends: .windows_base
@@ -44,6 +54,16 @@ windows-311:
     # package cache directory
     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
     PYMINOR: "11"
+  script:
+    # "activate" the conda environment
+    - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
+    - python -c "import sys; print(sys.executable)"
+    - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
+    # Seems to only work as editable install
+    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - python -c "import finesse"
+    # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
+    - python -m pytest -n 0 --benchmark-skip tests
 
 windows-312:
   extends: .windows_base
@@ -51,3 +71,13 @@ windows-312:
     # package cache directory
     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
     PYMINOR: "12"
+  script:
+    # "activate" the conda environment
+    - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
+    - python -c "import sys; print(sys.executable)"
+    - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
+    # Seems to only work as editable install
+    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - python -c "import finesse"
+    # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
+    - python -m pytest -n 0 --benchmark-skip tests
