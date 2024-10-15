@@ -9,15 +9,15 @@ stages:
       - .cache/conda/pkgs/*.conda
   stage: test-windows
   image:
-    name: finesse3_$(PYMINOR)
+    name: finesse3_${PYMINOR}
     pull_policy: if-not-present # use local image
   tags:
     - nikhef-windows
   script:
   # "activate" the conda environment
-  - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_$(PYMINOR)\;" + $env:Path
+  - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_${PYMINOR}\;" + $env:Path
   - python -c "import sys; print(sys.executable)"
-  - mamba env update -n "finesse3_$(PYMINOR)"" --file=environment-win.yml -vv
+  - mamba env update -n "finesse3_${PYMINOR}"" --file=environment-win.yml -vv
   # Seems to only work as editable install
   - python -m pip install --no-build-isolation --no-deps -vv -e .
   - python -c "import finesse"
