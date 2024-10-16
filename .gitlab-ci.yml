@@ -18,11 +18,11 @@ stages:
     - python -c "import finesse"
     # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
     - python -m pytest -n 0 --benchmark-skip tests
-  cache:
-    key: "${CI_JOB_NAME}"
-    paths:
-      - .cache/conda/pkgs/*.tar.bz2
-      - .cache/conda/pkgs/*.conda
+  # cache:
+  #   key: "${CI_JOB_NAME}"
+  #   paths:
+  #     - .cache/conda/pkgs/*.tar.bz2
+  #     - .cache/conda/pkgs/*.conda
 
 windows-39:
   extends: .windows_base
