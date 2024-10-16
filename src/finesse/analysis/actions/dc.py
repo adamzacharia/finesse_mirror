@@ -2,6 +2,7 @@ import numpy as np
 
 from ...solutions import BaseSolution
 from .base import Action
+from ...components.node import OpticalNode
 
 
 class DCFieldsSolutions(BaseSolution):
@@ -35,6 +36,9 @@ class DCFieldsSolutions(BaseSolution):
     Select all the frequencies and modes at two nodes:
     >>> sol[('l1.p1.i', 'l1.p1.o')]
 
+    The same nodes can be selected directly with the OpticalNodes:
+    >>> sol[(model.l1.p1.i, model.l1.p1.o)]
+
     Select all the HG02 modes at every node and frequency
     >>> sol[:, :, sol.homs.index([0, 2]))]
 
@@ -52,7 +56,15 @@ class DCFieldsSolutions(BaseSolution):
     fields = None
 
     def selector(self, key):
-        if isinstance(key, (str, int, slice, np.ndarray)):
+        def node_name(key):
+            if isinstance(key, str):
+                return key
+            elif isinstance(key, OpticalNode):
+                return key.full_name
+            else:
+                raise TypeError("key should be a string or optical node")
+
+        if isinstance(key, (str, int, slice, np.ndarray, OpticalNode)):
             # specifying a single node or a slice of multiple nodes
             key = [key]
         elif isinstance(key, tuple):
@@ -60,7 +72,7 @@ class DCFieldsSolutions(BaseSolution):
             # specifying multiple dimensions
             assert len(key) > 1
             if len(key) in [2, 3]:
-                if isinstance(key[1], str):
+                if isinstance(key[1], (str, OpticalNode)):
                     # specifying multiple nodes
                     key = [key]
                 else:
@@ -75,7 +87,7 @@ class DCFieldsSolutions(BaseSolution):
                 "Multiple nodes should be specified by tuples, slices, or ndarrays."
             )
         if not isinstance(key[0], (slice, int, np.ndarray)):
-            nodes = np.atleast_1d(key[0])
+            nodes = np.array([node_name(n) for n in np.atleast_1d(key[0])])
             for i in nodes:
                 if i not in self.nodes:
                     raise KeyError(f"`{i}` is not in the solution nodes")
