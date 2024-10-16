@@ -87,7 +87,6 @@ def fp_cavity_model():
     return IFO
 
 
-@pytest.mark.skip(reason="Seems to fail on the windows server, not sure why")
 @check_figures_equal(extensions=("png",))
 @pytest.mark.parametrize(
     "change",
@@ -128,7 +127,6 @@ def test_scan_single_param__one_subplot(
     assert figures[detectors.PowerDetector] is fig_test
 
 
-@pytest.mark.skip(reason="Seems to fail on the windows server, not sure why")
 @check_figures_equal(extensions=("png",))
 @pytest.mark.parametrize(
     "change",

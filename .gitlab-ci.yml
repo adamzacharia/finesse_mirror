@@ -42,3 +42,16 @@ windows_311:
   - python -c "import finesse"
   # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
   - python -m pytest -n 0 --benchmark-skip tests
+
+check-cache:
+  stage: test-windows
+  image:
+    name: finesse3_11
+    pull_policy: if-not-present # use local image
+  tags:
+    - nikhef-windows
+  script:
+  - dir
+  - dir C:\
+  - tree /f
+  - tree /f C:\
