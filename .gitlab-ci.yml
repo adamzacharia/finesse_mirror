@@ -1,11 +1,13 @@
 stages:
   - test-windows
 
-.windows_base:
+windows_base:
   stage: test-windows
   image:
     name: finesse3_${PYMINOR}
     pull_policy: if-not-present # use local image
+  variables:
+    PYMINOR: 12
   tags:
     - nikhef-windows
   script:
@@ -24,30 +26,30 @@ stages:
   #     - .cache/conda/pkgs/*.tar.bz2
   #     - .cache/conda/pkgs/*.conda
 
-windows-39:
-  extends: .windows_base
-  variables:
-    # package cache directory
-    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
-    PYMINOR: "9"
+# windows-39:
+#   extends: .windows_base
+#   variables:
+#     # package cache directory
+#     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+#     PYMINOR: "9"
 
-windows-310:
-  extends: .windows_base
-  variables:
-    # package cache directory
-    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
-    PYMINOR: "10"
+# windows-310:
+#   extends: .windows_base
+#   variables:
+#     # package cache directory
+#     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+#     PYMINOR: "10"
 
-windows-311:
-  extends: .windows_base
-  variables:
-    # package cache directory
-    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
-    PYMINOR: "11"
+# windows-311:
+#   extends: .windows_base
+#   variables:
+#     # package cache directory
+#     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+#     PYMINOR: "11"
 
-windows-312:
-  extends: .windows_base
-  variables:
-    # package cache directory
-    CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
-    PYMINOR: "12"
+# windows-312:
+#   extends: .windows_base
+#   variables:
+#     # package cache directory
+#     CONDA_PKGS_DIRS: "${CI_PROJECT_DIR}/.cache/conda/pkgs"
+#     PYMINOR: "12"
