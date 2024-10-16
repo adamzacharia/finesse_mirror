@@ -15,8 +15,6 @@ windows_312:
   - mamba env update -n finesse3_12 --file=environment-win.yml -vv
   # debug matplotlib
   - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - $env:MPLBACKEND="agg"
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
   - python -c "from matplotlib import pyplot as plt;plt.figure()"
   # Seems to only work as editable install
   - python -m pip install --no-build-isolation --no-deps -vv -e .
@@ -35,11 +33,8 @@ windows_311:
   # "activate" the conda environment
   - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_11\;' + $env:Path
   - python -c "import sys; print(sys.executable)"
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
   - mamba env update -n finesse3_11 --file=environment-win.yml -vv
   # debug matplotlib
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - $env:MPLBACKEND="agg"
   - python -c "import matplotlib; print(matplotlib.get_backend())"
   - python -c "from matplotlib import pyplot as plt;plt.figure()"
   # Seems to only work as editable install
