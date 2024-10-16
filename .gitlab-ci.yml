@@ -48,10 +48,11 @@ check-cache:
   image:
     name: finesse3_11
     pull_policy: if-not-present # use local image
+  cache:
+    paths:
+      - miron.txt
   tags:
     - nikhef-windows
   script:
-  - dir
-  - dir C:\
-  - tree /f
-  - tree /f C:\
+  - echo 'hello' >> miron.txt
+  - cat miron.txt
