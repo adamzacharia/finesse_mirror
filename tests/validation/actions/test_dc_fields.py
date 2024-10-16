@@ -4,7 +4,7 @@ import numpy as np
 
 
 @pytest.fixture
-def solution():
+def model_solution():
     model = finesse.Model()
     model.parse(
         """
@@ -19,29 +19,35 @@ def solution():
     )
     model.l2.tem(0, 0, 0)
     model.l2.tem(0, 2, 1)
-    return model.run("dc_fields()")
+    return model, model.run("dc_fields()")
 
 
-def test_get_node_name(solution):
+def test_get_node_name(model_solution):
+    model, solution = model_solution
     _ = solution[("l1.p1.i", "l1.p1.o"), :, :]
     with pytest.raises(KeyError):
         _ = solution["l1.p1."]
     with pytest.raises(TypeError):
         _ = solution(["l1.p1.i", "l1.p1.o"])
+    with pytest.raises(TypeError):
+        _ = solution([model.l1.p1.i, model.l1.p1.o])
 
 
-def test_values(solution):
+def test_values(model_solution):
+    model, solution = model_solution
     # all nodes in 0Hz not in 00 == 0
-    assert np.allclose(solution[:, 0, 1:], 0)
-    assert np.allclose(solution[("l1.p1.o", "m1.p1.i"), 0, 0], 1)
+    np.testing.assert_allclose(solution[:, 0, 1:], 0)
+    np.testing.assert_allclose(solution[("l1.p1.o", "m1.p1.i"), 0, 0], 1)
+    np.testing.assert_allclose(solution[(model.l1.p1.o, model.m1.p1.i), 0, 0], 1)
     # all nodes in 10MHz not in 02 == 0
     index = np.array([_ == [0, 2] for _ in solution.homs])
-    assert np.allclose(solution[:, 1, ~index], 0)
-    assert np.allclose(solution[("l2.p1.o", "m1.p2.i"), 1, index], 1)
+    np.testing.assert_allclose(solution[:, 1, ~index], 0)
+    np.testing.assert_allclose(solution[("l2.p1.o", "m1.p2.i"), 1, index], 1)
+    np.testing.assert_allclose(solution[(model.l2.p1.o, model.m1.p2.i), 1, index], 1)
 
 
-def test_shapes(solution):
-    sol = solution
+def test_shapes(model_solution):
+    model, sol = model_solution
     n_nodes = len(sol.nodes)
     n_freqs = 2
     n_homs = 6
@@ -56,3 +62,10 @@ def test_shapes(solution):
     assert sol[np.array([1, 3, 5, 7])].shape == (4, n_freqs, n_homs)
     idx = np.array([node.split(".")[-1] == "o" for node in sol.nodes])
     assert sol[idx].shape == (np.count_nonzero(idx), n_freqs, n_homs)
+
+
+def test_node_string_section_equivalent(model_solution):
+    model, sol = model_solution
+    assert np.all(sol[model.l2.p1.i] == sol["l2.p1.i"])
+    assert np.all(sol[model.l2.p1.i, :, 0] == sol["l2.p1.i", :, 0])
+    assert np.all(sol[(model.l2.p1.i, model.m1.p1.o)] == sol[("l2.p1.i", "m1.p1.o")])
