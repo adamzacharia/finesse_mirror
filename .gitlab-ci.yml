@@ -57,5 +57,5 @@ check-cache:
   tags:
     - nikhef-windows
   script:
-  - echo 'hello' >> miron.txt
-  - cat miron.txt
+  - dir
+  - cat C:\miron_cache\miron.txt
