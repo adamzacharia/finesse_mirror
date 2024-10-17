@@ -32,7 +32,7 @@ windows_312:
   - python -m pip install --no-build-isolation --no-deps -vv -e .
   - python -c "import finesse"
   # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 0 --benchmark-skip tests
+  - python -m pytest -n 4 --benchmark-skip tests
 
 windows_311:
   extends: .common
@@ -51,7 +51,7 @@ windows_311:
   - python -m pip install --no-build-isolation --no-deps -vv -e .
   - python -c "import finesse"
   # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 0 --benchmark-skip tests
+  - python -m pytest -n 4 --benchmark-skip tests
 
 # check-cache:
 
