@@ -22,85 +22,34 @@ stages:
     - $env:CCACHE_NOHASHDIR=1
     # TODO maybe set BASEDIR?
     - ccache -p
+  script:
+    # "activate" the conda environment
+    - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_$env:PYMINOR\;" + $env:Path
+    - python -c "import sys; print(sys.executable)"
+    - mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv
+    # Seems to only work as editable install
+    - ccache -sv
+    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - ccache -sv
+    - python -c "import finesse"
+    - python -m pytest -n 4 --benchmark-skip tests
 
 windows_312:
   extends: .common
   variables:
     PYMINOR: 12
-  tags:
-    - nikhef-windows
-  script:
-  # "activate" the conda environment
-  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_12\;' + $env:Path
-  - python -c "import sys; print(sys.executable)"
-  - mamba env update -n finesse3_12 --file=environment-win.yml -vv
-  # debug matplotlib
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - python -c "from matplotlib import pyplot as plt;plt.figure()"
-  # Seems to only work as editable install
-  - ccache -s
-  - python -m pip install --no-build-isolation --no-deps -vv -e .
-  - ccache -s
-  - python -c "import finesse"
-  # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 4 --benchmark-skip tests
 
 windows_311:
   extends: .common
   variables:
     PYMINOR: 11
-  script:
-  # "activate" the conda environment
-  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_11\;' + $env:Path
-  - python -c "import sys; print(sys.executable)"
-  - mamba env update -n finesse3_11 --file=environment-win.yml -vv
-  # debug matplotlib
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - python -c "from matplotlib import pyplot as plt;plt.figure()"
-  # Seems to only work as editable install
-  - ccache -s
-  - python -m pip install --no-build-isolation --no-deps -vv -e .
-  - ccache -s
-  - python -c "import finesse"
-  # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 4 --benchmark-skip tests
 
 windows_310:
   extends: .common
   variables:
     PYMINOR: 10
-  script:
-  # "activate" the conda environment
-  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_10\;' + $env:Path
-  - python -c "import sys; print(sys.executable)"
-  - mamba env update -n finesse3_10 --file=environment-win.yml -vv
-  # debug matplotlib
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - python -c "from matplotlib import pyplot as plt;plt.figure()"
-  # Seems to only work as editable install
-  - ccache -s
-  - python -m pip install --no-build-isolation --no-deps -vv -e .
-  - ccache -s
-  - python -c "import finesse"
-  # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 4 --benchmark-skip tests
 
 windows_39:
   extends: .common
   variables:
-    PYMINOR: 12
-  script:
-  # "activate" the conda environment
-  - $env:Path = 'C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_9\;' + $env:Path
-  - python -c "import sys; print(sys.executable)"
-  - mamba env update -n finesse3_9 --file=environment-win.yml -vv
-  # debug matplotlib
-  - python -c "import matplotlib; print(matplotlib.get_backend())"
-  - python -c "from matplotlib import pyplot as plt;plt.figure()"
-  # Seems to only work as editable install
-  - ccache -s
-  - python -m pip install --no-build-isolation --no-deps -vv -e .
-  - ccache -s
-  - python -c "import finesse"
-  # for now don't run tests in parallel, breaks one a particular test (still have to figure out which)
-  - python -m pytest -n 4 --benchmark-skip tests
+    PYMINOR: 9
