@@ -26,8 +26,13 @@ stages:
     # "activate" the conda environment
     - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_$env:PYMINOR\;" + $env:Path
     - python -c "import sys; print(sys.executable)"
-    - conda config --set default_threads 1 --set fetch_threads 1 --set repodata_threads 1
-    - conda config --show
+    - conda --help
+    - echo Hello1
+    - conda config -vvv --show
+    - echo Hello2
+    - conda config -vvv --set default_threads 1 --set fetch_threads 1 --set repodata_threads 1
+    - echo Hello3
+    - conda config -vvv --show
     - mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv
     # Seems to only work as editable install
     - ccache -sv
