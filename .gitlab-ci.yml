@@ -1,8 +1,69 @@
+## GitLab CI configuration.
+#
+# Available runners: https://computing.docs.ligo.org/guide/gitlab-ci/
+#
+# Some general advice:
+#
+#   - The idea here is to build and test Finesse on a minimal subset of common
+#     platforms. A good strategy is typically to test the earliest and latest supported
+#     Python release across the various platforms and distribution channels.
+#   - Documentation should be built using the earliest supported Python release.
+#   - Documentation for the syntax here can be found at
+#     https://docs.gitlab.com/ee/ci/yaml/gitlab_ci_yaml.html.
+#   - IGWN CI templates are used here for convenience. More information can be found at
+#     https://computing.docs.ligo.org/gitlab-ci-templates/.
+
+# Include IGWN computing templates. These set up common testing environments such as
+# conda. Use a fixed git commit for forward compatibility. This can be periodically
+# changed to pull in later enhancements to the templates.
+include:
+  - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/conda.yml'  # 2022-01-27
+  - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/macports.yml'  # 2022-01-27
+
+# https://docs.gitlab.com/ee/ci/jobs/job_control.html#avoid-duplicate-pipelines
+workflow:
+  rules:
+    # This variable is used in downstream pipelines to reference the correct pipeline to download artifacts from
+    # https://docs.gitlab.com/ee/ci/pipelines/downstream_pipelines.html?tab=Multi-project+pipeline#fetch-artifacts-from-an-upstream-merge-request-pipeline
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+      variables:
+        PROJECT_PREFIX: "ifosim/finesse"
+        INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+      variables:
+        PROJECT_PREFIX: "ifosim/finesse"
+        INCOMING_REF: $CI_COMMIT_REF_NAME
+
 stages:
-  - test-windows
+  - lint
+  - build
+  - windows
+  - macos
+  - test
+  - docs
+  - deploy
+
+##########################
+# Linting #
+##########################
+
+linting:
+  stage: lint
+  image: python:3.11-slim
+  before_script:
+    - pip install tox
+  script:
+    - tox -e py311-lint
+
+##########################
+# Build and test Windows #
+##########################
+
+# Runs in on the nikhef windows server
+# see https://gitlab.com/ifosim/finesse/windows_docker for details
 
 .common:
-  stage: test-windows
+  stage: windows
   tags:
     - nikhef-windows
   image:
@@ -38,3 +99,484 @@ windows_312:
   extends: .common
   variables:
     PYMINOR: 12
+
+###############
+# Build stage #
+###############
+
+.configure_ccache:
+  before_script:
+    - yum install -y ccache
+    - mkdir /ccache_symlinks
+    - ln -s `which ccache` /ccache_symlinks/gcc
+    - ln -s `which ccache` /ccache_symlinks/cc
+    - ln -s `which ccache` /ccache_symlinks/g++
+    - ln -s `which ccache` /ccache_symlinks/c++
+    - export CCACHE_DIR=.ccache
+    - export CCACHE_NOHASHDIR=1
+    - export CCACHE_BASEDIR=/builds
+    - export CCACHE_MAXSIZE=1G
+    - ccache -p
+
+.template/build/manylinux: &template-build-manylinux
+  stage: build
+  needs:
+    - linting
+  image: quay.io/pypa/manylinux2014_x86_64
+  extends: .configure_ccache
+  script:
+    - yum install -y suitesparse-devel
+    # necessary to get the correct version string
+    - git fetch --tags --prune --unshallow
+    # debug statements
+    - git tag
+    - git branch
+    - ${PYBIN}/python -V
+    # we can not use an isolated build with ccache because it always places the build dependencies in
+    # a randomly named directory, causing the includes not caching
+    - ${PYBIN}/python scripts/extract_extra_requirements.py pyproject.toml inplacebuild > requirements-build.txt
+    - ${PYBIN}/pip install -r requirements-build.txt
+    - ccache -s
+    # only update the path here so ccache is only used for finesse and we don't clutter the cache
+    - export PATH=/ccache_symlinks:$PATH
+    - ${PYBIN}/pip wheel . --no-deps -w wheelhouse --no-build-isolation
+    - ccache -s
+    - cat src/finesse/version.py
+    - auditwheel repair wheelhouse/*.whl
+  artifacts:
+    paths:
+      - wheelhouse
+  cache:
+    paths:
+      - .ccache
+    key: ccache-compilation-cache-${PY_VERSION}
+    policy: pull-push
+    when: on_success
+
+# Various many Linux flavours based on manylinux2014_x86_64
+build/manylinux/x86_64/py39:
+  <<: *template-build-manylinux
+  variables:
+    PYBIN: /opt/python/cp39-cp39/bin
+    PY_VERSION: py39
+
+build/manylinux/x86_64/py310:
+  <<: *template-build-manylinux
+  variables:
+    PYBIN: /opt/python/cp310-cp310/bin
+    PY_VERSION: py310
+
+build/manylinux/x86_64/py311:
+  <<: *template-build-manylinux
+  variables:
+    PYBIN: /opt/python/cp311-cp311/bin
+    PY_VERSION: py311
+
+build/manylinux/x86_64/py312:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp312-cp312/bin
+    PY_VERSION: py312
+
+# Check the Conda development environment builds on Linux, since it's a common way to
+# develop Finesse (no tests get run).
+build/conda-linux/x86_64/py312: # NOTE use latest stable python
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  stage: build
+  extends:
+    - .conda:base
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    - git fetch --tags
+    # Set up the environment.
+    - mamba create -n finesse python=3.12 # NOTE use latest stable python
+    - conda activate finesse
+    - mamba env update -f environment.yml
+    - python --version
+    - make install-conda
+  script:
+    # Simply check it can be imported.
+    - python -c "import finesse"
+
+# A build with special flags set on Cython extensions to enable debugging.
+build/linux-debug/x86_64/py312: # NOTE use latest stable python
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  stage: build
+  image: python:3.12 # NOTE use latest stable python
+  needs: []
+  before_script:
+    - git fetch --tags
+    - apt update
+    - apt install -y libsuitesparse-dev
+    # Install editable mode so in-place pyx files are picked up by coverage.
+    - pip3 install -e .
+  script:
+    # Make a platform-specific wheel (with Cython coverage support)
+    - CYTHON_COVERAGE=1 CYTHON_DEBUG=1 pip3 wheel . --no-deps -w wheelhouse
+  artifacts:
+    paths:
+      - wheelhouse
+
+##########################
+# Build and test MacOS   #
+##########################
+
+.macos_saas_runners:
+  tags:
+    - saas-macos-medium-m1
+  variables:
+    HOMEBREW_NO_AUTO_UPDATE: 1
+  image: macos-13-xcode-14
+  before_script:
+    - echo "started by ${GITLAB_USER_NAME}"
+    - echo "Using SHELL=${$SHELL}"
+
+.template/macos/osx: &template-macos
+  stage: macos
+  needs:
+    - linting
+  extends:
+    - .macos_saas_runners
+  before_script:
+    - brew install mambaforge
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/conda.sh
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
+    - git fetch --tags
+    - git tag
+    - git describe
+    - mamba create -n finesse python=${PYBIN}
+    - mamba activate finesse
+    - mamba env update -f environment.yml
+    - mamba install delocate
+    - python --version
+  script:
+    # Hack to try and fix codesigning issues (137 SIGKILL), see issue #460
+    - python ./scripts/osx_fix_so.py
+    - export FINESSE3_DISABLE_OPENMP=1 # see $450
+    # Do an in-tree build here to prevent PyPI packages clobbering conda-forge ones.
+    - pip wheel . --no-deps --no-build-isolation -w wheelhouse
+    - delocate-listdeps wheelhouse/*.whl
+    - delocate-wheel -vv wheelhouse/*.whl
+    - pip install wheelhouse/*.whl
+    - pytest --durations=20 tests
+  artifacts:
+    paths:
+      - wheelhouse
+
+macos/conda-osx/arm64/py312:
+  <<: *template-macos
+  variables:
+    PYBIN: "3.12"
+
+macos/conda-osx/arm64/py311:
+  <<: *template-macos
+  variables:
+    PYBIN: "3.11"
+
+macos/conda-osx/arm64/py310:
+  <<: *template-macos
+  variables:
+    PYBIN: "3.10"
+
+macos/conda-osx/arm64/py39:
+  <<: *template-macos
+  variables:
+    PYBIN: "3.9"
+
+##############
+# Test stage #
+##############
+
+.template/test/linux-debian: &template-test-linux-debian
+  stage: test
+  tags:
+    - saas-linux-medium-amd64
+  before_script:
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
+  script:
+    - python3 -V
+    - python3 -m pytest --durations=20 tests
+    - python3 -V
+    # test if any child processes left dangling
+    - ps
+    - top -bn1
+
+test/linux-debian/x86_64/py310:
+  needs:
+    - build/manylinux/x86_64/py310
+  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
+  <<: *template-test-linux-debian
+
+test/linux-debian/x86_64/py311:
+  needs:
+    - build/manylinux/x86_64/py311
+  image: python:3.11
+  <<: *template-test-linux-debian
+
+test/linux-debian/x86_64/py312:
+  needs:
+    - build/manylinux/x86_64/py312
+  image: python:3.12
+  <<: *template-test-linux-debian
+
+# Test coverage report generation. The report is used to show coverage details in merge
+# request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
+test/coverage:
+  stage: test
+  rules:
+    - if: $CI_SERVER_HOST == "git.ligo.org"
+  needs:
+    - build/linux-debug/x86_64/py312 # NOTE use latest stable python
+  image: python:3.12 # NOTE use latest stable python
+  before_script:
+    - apt update
+    - apt install -y libsuitesparse-dev
+    # Dependencies for running the tests.
+    - pip3 install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
+    # Install coverage extras. The pinned coverage version is due to a Cython
+    # incompatibility with newer versions: https://github.com/cython/cython/issues/3515.
+    - pip3 install pytest-cov pycobertura coverage[toml]==4.5.4
+  script:
+    # Run all tests and generate Cobertura XML formatted coverage report.
+    - pytest --cov=finesse --cov-config=pyproject.toml --cov-report=xml tests
+    # Generate human readable coverage report.
+    - pycobertura show coverage.xml  # Necessary so the GitLab CI regex picks up the total.
+  coverage: '/^TOTAL\s+.*\s+(\d+\.?\d*)%/'  # Regex to allow GitLab to extract and display coverage.
+  artifacts:
+    when: always
+    reports:
+      # Displays coverage in MR diffs.
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+    # paths:
+    #   - debug
+
+
+test/igwnconda-linux/x86_64/py310:
+  stage: test
+  # Use bigger image
+  tags: [ saas-linux-medium-amd64 ]
+  allow_failure: true  # Allow failure for now in case of package errors from igwn
+  needs:
+    - build/manylinux/x86_64/py310 # needs to match igwn yaml below
+  extends:
+    - .conda:base
+  before_script:
+    # Run the `before_script` from the template.
+    - !reference [".conda:base", before_script]
+    - apt update
+    - apt install -y curl
+    # Set up the environment.
+    # For now use the default py310 igwn env, see
+    # https://computing.docs.ligo.org/conda/environments/igwn/
+    # needs to match needs above
+    - curl -o igwn.yaml https://computing.docs.ligo.org/conda/environments/linux-64/igwn-py310.yaml
+    # https://computing.docs.ligo.org/conda/environments/igwn-py310-testing/#:~:text=CONDA_OVERRIDE_ARCHSPEC
+    - CONDA_OVERRIDE_ARCHSPEC="haswell" mamba env create -n finesse --file igwn.yaml
+    - conda activate finesse
+    - python3 -V
+    # Install finesse from the wheelhouse with test dependencies
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
+    # quick check that we can run finesse
+    - python3 -c 'import finesse;print(finesse.__version__)'
+  script:
+    - python3 -V
+    - python3 -m pytest --durations=20 tests
+    # test if any child processes left dangling
+    - ps
+    - top -bn1
+
+
+.test/external_packages:
+  stage: test
+  image: python:3.12 # NOTE use latest stable python
+  needs:
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  before_script:
+    - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
+  script:
+    # Note: this uses the default ('main') branch of the external repos
+    - git clone ${PROJECT_URL} external
+    - cd external
+    - python3 -m pip install .
+    - pytest --durations=20 tests
+
+test/finesse-ligo:
+  extends: .test/external_packages
+  variables:
+    PROJECT_URL: https://git.ligo.org/finesse/finesse-ligo.git
+
+test/finesse-virgo:
+  extends: .test/external_packages
+  variables:
+    PROJECT_URL: https://gitlab.com/ifosim/finesse/finesse-virgo.git
+
+# Run test suite in random order. This can help to identify problems associated with
+# memory leaks, dangling references, etc. that often occur with the use of singleton
+# patterns as used in Finesse.
+test/random-order:
+  needs:
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  image: python:3.12 # NOTE use latest stable python
+  <<: *template-test-linux-debian
+  allow_failure: true  # This job is mainly for observation only.
+  script:
+    - pytest --durations=20 tests --random-order
+
+test/performance:
+  stage: test
+  needs:
+      - build/manylinux/x86_64/py312
+  image: python:3.12 # NOTE use latest stable python
+  allow_failure: true  # This job is mainly for observation only.
+  before_script:
+    - !reference [.template/test/linux-debian, before_script]
+  script:
+    - pytest -n 0 --benchmark-enable --benchmark-only --benchmark-autosave tests
+  artifacts:
+    when: on_success
+    paths:
+      - .benchmarks
+
+# save benchmark results in the finesse3-benchmark repo
+test/trigger-benchmark-commit:
+  stage: test
+  needs:
+    - test/performance
+  trigger:
+    project: ${PROJECT_PREFIX}/finesse3-benchmark
+    branch: main
+    strategy: depend
+
+
+##############
+# Docs stage #
+##############
+
+.docs-common:
+  stage: docs
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+      when: manual
+      allow_failure: false
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+  needs:
+    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+  tags: [ saas-linux-medium-amd64 ]
+  before_script:
+    - apt update
+    # pip install graphviz builds (and installs) wheel for pygraphviz which requires gcc
+    - apt install -y gcc
+    # sphinx (docs/source/conf.py) needs git to get versions
+    - apt install -y git
+    - apt install -y graphviz graphviz-dev
+    # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
+    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
+    # Unknown why but python3 kernel doesn't seemed to be installed after some
+    # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
+    # `Unable to find kernel (exception: No such kernel named python3)`
+    - pip install ipykernel
+    - ipython kernel install --name=python3 --user
+
+docs/html:
+  extends: .docs-common
+  image: python:3.12 # NOTE use latest stable python
+  script:
+    - cd docs
+    - make html
+    - cd ..
+  # Temporary, see #270
+  after_script:
+    - mkdir sphinxlogs
+    - mv /tmp/sphinx-*.log sphinxlogs
+  artifacts:
+    when: always
+    paths:
+      - docs/build/html
+      - sphinxlogs  # Temporary, see #270
+
+# NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
+# updated to the latest Python release, requiring the `needs` below to be periodically
+# updated to point to the job that produces the wheel for the latest release as well.
+docs/pdf:
+  extends: .docs-common
+  # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
+  # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
+  image: sphinxdoc/sphinx-latexpdf
+  before_script:
+    - !reference [.docs-common, before_script]
+    - apt install -y texlive-latex-base librsvg2-bin  # See #234.
+  script:
+    - cd docs
+    - make latexpdf
+    - cd ..
+  artifacts:
+    when: always
+    paths:
+      - docs/build/latex/Finesse3.*
+
+################
+# Deploy stage #
+################
+
+# Publish the documentation only for changes to the develop branch, and only when all
+# tests pass.
+#
+# Useful reading:
+#   https://git.ligo.org/lscsoft/example-ci-project/wikis/automatically-produce-documentation
+#   https://wiki.ligo.org/viewauth/DASWG/GitLigoOrg#Accessing_GitLab_Pages
+# pages:
+#   rules:
+#     - if: $CI_SERVER_HOST == "git.ligo.org" && $CI_COMMIT_BRANCH == "develop"
+#   stage: deploy
+#   needs:
+#     - job: docs/html
+#   script:
+#     - mv docs/build/html public
+#   artifacts:
+#     paths:
+#       - public
+
+pypi:
+  stage: deploy
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_TAG
+  image: python:latest # Needs some image with gcc
+  needs: [
+    build/manylinux/x86_64/py39,
+    build/manylinux/x86_64/py310,
+    build/manylinux/x86_64/py311,
+    build/manylinux/x86_64/py312,
+    macos/conda-osx/arm64/py39,
+    macos/conda-osx/arm64/py310,
+    macos/conda-osx/arm64/py311,
+    macos/conda-osx/arm64/py312,
+    test/finesse-ligo,
+    test/finesse-virgo,
+    test/linux-debian/x86_64/py310,
+    test/linux-debian/x86_64/py311,
+    test/linux-debian/x86_64/py312,
+    docs/html,
+  ]
+  before_script:
+    - git fetch --tags
+    # Needs this for making the source, unfortunately
+    - apt update
+    - apt install -y libsuitesparse-dev
+  script:
+    - echo $CI_COMMIT_TAG
+    - echo $CI_COMMIT_BRANCH
+    - echo $CI_PROJECT_PATH
+    - python -V
+    - python -m pip install --upgrade build twine
+    - ls wheelhouse
+    - python -m build . --sdist
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD dist/*
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*manylinux*.whl
+    - python -m twine upload -u=$TWINE_USERNAME -p=$TWINE_PASSWORD wheelhouse/*macos*.whl
