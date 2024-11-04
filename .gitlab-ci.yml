@@ -7,7 +7,7 @@ stages:
     - nikhef-windows
   variables:
     CACHE_DIR: "C:\\cache\\$CI_JOB_NAME"
-    CONDA_PKGS_DIRS: "$CACHE_DIR\\conda_pkgs"
+    # CONDA_PKGS_DIRS: "$CACHE_DIR\\conda_pkgs"
   image:
     name: finesse3_$PYMINOR
     pull_policy: if-not-present # use local image
@@ -15,7 +15,7 @@ stages:
     # Conda Caching
     # -Force does not override, but does not error when the folder already exists
     - New-Item -ItemType Directory -Force -Path $env:CACHE_DIR
-    - New-Item -ItemType Directory -Force -Path $env:CONDA_PKGS_DIRS
+    # - New-Item -ItemType Directory -Force -Path $env:CONDA_PKGS_DIRS
     # ccache compiler caching
     - $env:Path = 'C:\ccache_symlinks\;' + $env:Path
     - $env:CCACHE_DIR="$env:CACHE_DIR\ccache"
@@ -27,19 +27,13 @@ stages:
     - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_$env:PYMINOR\;" + $env:Path
     - python -c "import sys; print(sys.executable)"
     - conda --help
-    - echo Hello1
-    - conda config -vvv --show
-    - echo Hello2
-    - conda config -vvv --set default_threads 1 --set fetch_threads 1 --set repodata_threads 1
-    - echo Hello3
-    - conda config -vvv --show
-    - mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv
+    - Measure-Command {mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv | Out-Default}
     # Seems to only work as editable install
     - ccache -sv
-    - python -m pip install --no-build-isolation --no-deps -vv -e .
+    - Measure-Command {python -m pip install --no-build-isolation --no-deps -vv -e . | Out-Default}
     - ccache -sv
     - python -c "import finesse"
-    - python -m pytest -n 4 --benchmark-skip tests
+    - Measure-Command {python -m pytest -n 4 --benchmark-skip tests | Out-Default}
 
 windows_312:
   extends: .common
