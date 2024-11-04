@@ -5,52 +5,36 @@ stages:
   stage: test-windows
   tags:
     - nikhef-windows
-  variables:
-    CACHE_DIR: "C:\\cache\\$CI_JOB_NAME"
-    CONDA_PKGS_DIRS: "$CACHE_DIR\\conda_pkgs"
   image:
     name: finesse3_$PYMINOR
     pull_policy: if-not-present # use local image
-  before_script:
-    # Conda Caching
-    # -Force does not override, but does not error when the folder already exists
-    - New-Item -ItemType Directory -Force -Path $env:CACHE_DIR
-    - New-Item -ItemType Directory -Force -Path $env:CONDA_PKGS_DIRS
-    # ccache compiler caching
-    - $env:Path = 'C:\ccache_symlinks\;' + $env:Path
-    - $env:CCACHE_DIR="$env:CACHE_DIR\ccache"
-    - $env:CCACHE_NOHASHDIR=1
-    # TODO maybe set BASEDIR?
-    - ccache -p
   script:
     # "activate" the conda environment
     - $env:Path = "C:\Users\ContainerAdministrator\AppData\Local\miniforge3\envs\finesse3_$env:PYMINOR\;" + $env:Path
+    # make sure we are using the correct python executable
     - python -c "import sys; print(sys.executable)"
-    - conda --help
     - Measure-Command {mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv | Out-Default}
     # Seems to only work as editable install
-    - ccache -sv
     - Measure-Command {python -m pip install --no-build-isolation --no-deps -vv -e . | Out-Default}
-    - ccache -sv
     - python -c "import finesse"
     - Measure-Command {python -m pytest -n 4 --benchmark-skip tests | Out-Default}
 
-windows_312:
+windows_39:
   extends: .common
   variables:
-    PYMINOR: 12
-
-windows_311:
-  extends: .common
-  variables:
-    PYMINOR: 11
+    PYMINOR: 9
 
 windows_310:
   extends: .common
   variables:
     PYMINOR: 10
 
-windows_39:
+windows_311:
   extends: .common
   variables:
-    PYMINOR: 9
+    PYMINOR: 11
+
+windows_312:
+  extends: .common
+  variables:
+    PYMINOR: 12
