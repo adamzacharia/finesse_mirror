@@ -41,6 +41,7 @@ from finesse.knm.maps cimport (
     update_map_data_in_workspace
 )
 from finesse.knm.integrators cimport c_riemann_optimised, c_outer_conj_product_2, update_U_xy_array
+from finesse.utilities.collections cimport OrderedSet
 
 
 LOGGER = logging.getLogger(__name__)
@@ -393,7 +394,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
 
     cpdef flag_changing_beam_parameters(
         KnmConnectorWorkspace self,
-        set changing_mismatch_edges
+        OrderedSet changing_mismatch_edges
     ):
         """Iterate through all optical connections and checks/flag which optical
         connections need to having their scattering matrices recalculated. This

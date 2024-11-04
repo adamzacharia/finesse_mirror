@@ -15,6 +15,7 @@ from finesse.symbols import Constant
 from finesse.exceptions import BeamTraceException
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.warnings import CavityUnstableWarning
+from finesse.utilities.collections import OrderedSet
 from finesse.utilities.cyomp cimport determine_nthreads_even
 from finesse.parameter cimport Parameter
 
@@ -90,10 +91,10 @@ cdef class BaseSimulation:
             )
             self.model.fsig.f.value = 1
 
-        self.changing_parameters = set(
+        self.changing_parameters = OrderedSet(
             p for el in self.model.elements.values() for p in el.parameters if p.is_changing
         )
-        self.tunable_parameters = set(
+        self.tunable_parameters = OrderedSet(
             p for p in self.changing_parameters if p.is_tunable
         )
         self.compute_signals = self.model.fsig.f.value is not None
@@ -731,7 +732,7 @@ cdef class BaseSimulation:
             self.initial_trace_sol = self.model.beam_trace(**self.model.sim_initial_trace_args)
             model_trace_forest = self.model.trace_forest
             self.nodes_with_changing_q = model_trace_forest.get_nodes_with_changing_q()
-            self.changing_mismatch_edges = set()
+            self.changing_mismatch_edges = OrderedSet()
 
             LOGGER.info(
                 "Nodes with changing q during simulation:\n    %s",

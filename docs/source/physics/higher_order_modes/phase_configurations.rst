@@ -6,57 +6,63 @@ Phase configuration settings
 
 .. warning::
 
-    Use the `phase 0` or `phase 2` option, which can be set with
-    `model.phase_config(zero_k00=False, zero_tem00_gouy=False)` or
-    `model.phase_config(zero_k00=False, zero_tem00_gouy=True)`, for physically correct
-    results.
+    For physically correct results use the `phase 0` or `phase 2` options,
+    which can be set with
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=False)`` and
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=True)`` respectively.
 
-The phase command can be used to switch on/off some simplifications with respect
-to the phase of the light field to aid in simulating systems more easily.
-This was an option in previous versions of |Finesse| and was known as the `phase`
-command. It was a bitflag setting to switch between two options for controlling the
-phase settings that made it easier to run simple calculations quickly without
-having to set up a sensing and control scheme - which was laborious in previous
-versions of |Finesse|. With the new actions available in |Finesse| 3 you can more easily
-put optical systems at sensible operating points, therefore these phase options
-are less useful as files are not tuned by hand to be at a chosen operating point.
+.. note::
+
+    Since version 3.0a28 the default phase setting is now
+    ``model.phase_config(zero_k00=False, zero_tem00_gouy=True)``.
+
+The :meth:`finesse.model.Model.phase_config` method can be used to switch on/off some simplifications when
+dealing with the phase of the light field. This is to aid in simulating systems
+more easily.
+
+In previous versions of |Finesse| this was done using the `phase` command.
+It was a bitflag setting that switched two options for running simple
+simulations quickly without having to set up a sensing and control scheme -
+which was laborious in previous versions of |Finesse|. With the new actions
+available in |Finesse| 3 you can more easily put optical systems at sensible
+operating points, therefore these phase options are less useful as models are not
+tuned by hand to be at a particular operating point.
 
 These options were referred to in previous versions of |Finesse| as:
 
-- phase 0: No simplification. This means for example that the Gouy phase of a
+- ``phase 0``: No simplification. This means for example that the Gouy phase of a
   TEM00 is not zero and thus a space of arbitrary length is in general not
-  resonant to the carrier field
-- phase 1: The phase of coupling coefficients is shifted such that the phase of
+  resonant to the carrier field.
+- ``phase 1``: The phase of coupling coefficients is shifted such that the phase of
   k00 is 0. The phases of all coupling coefficients knm for one field coupling,
-  for example, a reflection at one side of a mirror, are changed by the same
+  for example a reflection at one side of a mirror, are changed by the same
   amount. To some effect that resembles the movement of the optical surface.
   However, since this is independently applied to all coupling coefficients of
-  the surface (e.g. two reflections and two transmissions), this does not
+  the surface (i.e. two reflections and two transmissions), this does not
   describe a physically realistic situation. In fact, it might invalidate energy
   conservation or produce other weird effects.
-- phase 2: The phase accumulated in a ``space`` component is adjusted such that the
-  phase of TEM00 set to 0. This simply removes the effect from the Gouy phase on
-  the ``resonance`` of the space components, i.e. the length of a space is made to
-  no longer be an integer multiple of the wavelength in order to produce the
-  desired effect of ``resonance`` for the TEM00 mode.
-- phase 3: Both of the above (1+2)
+- ``phase 2``: The phase accumulated in a ``space`` component is adjusted such that the
+  phase of TEM00 is 0 (irrespective of the value of the Gouy phase). Effectively
+  the "macroscopic length" of a space is no longer an integer multiple of the
+  wavelength.
+- ``phase 3``: Both of the above (phase 1 and phase 2)
 
 In |Finesse| 3 these are now set using the
-:meth:`finesse.model.Model.phase_config`.
-This accepts keyword arguments which are easier to remember than the bitflag input:
+:meth:`finesse.model.Model.phase_config` method, accepting keyword arguments
+which are easier to remember than the bitflag input:
 
 - ``phase 3 == zero_k00=True, zero_tem00_gouy=True``
 - ``phase 2 == zero_k00=False, zero_tem00_gouy=True``
 - ``phase 1 == zero_k00=True, zero_tem00_gouy=False``
 - ``phase 0 == zero_k00=False, zero_tem00_gouy=False``
 
-Users performing complex simulations should ensure they do not use
-`zero_k00=True`. This will mean that the numerical value for tuning optic positions
-for obvious operating points will not apply. For example, resonating a
-Fabry-Perot cavity for HG00 with ``phase 3`` will use mirrors with ``phi=0``,
-this is not likely to be the case with ``phase 2`` or ``phase 0``. In such cases,
-always ensure you use some locking routine or optimiser to find the correct
-operating point.
+Users performing complex simulations should ensure they only use
+`zero_k00=False`. However, this will mean that values used to tune optic
+positions for common operating points will differ from what one would expect
+naively. For example, resonating a Fabry-Perot cavity for HG00 with ``phase 3``
+will use mirrors with ``phi=0``, however this is likely not the case with
+``phase 2`` or ``phase 0`` where it becomes necessary to always ensure you use
+some locking routine or optimiser to find the correct operating point.
 
 
 Removing the TEM00 Gouy phase: `phase 2`
@@ -64,9 +70,9 @@ Removing the TEM00 Gouy phase: `phase 2`
 
 Removing the Gouy phase using the `zero_tem00_gouy=True` does not have a
 detrimental effect on the accuracy of the simulations. Using this flag will
-ensure that the HG00 mode when propagating along a space will accumulate no Gouy
-phase, physically this is like every space is tuned microscopically to remove
-this. The following example shows how the resonance condition of a cavity is
+ensure that the HG00 mode, when propagating along a space, will accumulate no Gouy
+phase. Physically this is like every space is tuned microscopically to remove
+the Gouy phase. The following example shows how the resonance condition of a cavity is
 shifted when the Gouy phase is not zeroed.
 
 .. jupyter-execute::

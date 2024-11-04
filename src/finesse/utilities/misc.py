@@ -329,3 +329,27 @@ def deprecation_warning(msg, until_version):
         raise DeprecationWarning(msg)
     else:
         warn(msg, DeprecationWarning, stacklevel=4)
+
+
+def inheritors(klass: type) -> set[type]:
+    """Returns all classes that inherit from ``klass``
+
+    Parameters
+    ----------
+    klass : type
+        Class to get inheritors from
+
+    Returns
+    -------
+    set[type]
+        set of classes that are a subclass of ``klass``
+    """
+    subclasses = set()
+    work = [klass]
+    while work:
+        parent = work.pop()
+        for child in parent.__subclasses__():
+            if child not in subclasses:
+                subclasses.add(child)
+                work.append(child)
+    return subclasses

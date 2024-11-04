@@ -20,6 +20,7 @@ from collections import defaultdict
 from finesse import constants
 from finesse.exceptions import FinesseException
 from finesse.utilities import is_iterable
+from finesse.utilities import OrderedSet
 import finesse.cymath.ufuncs as ufuncs
 
 LOGGER = logging.getLogger(__name__)
@@ -905,7 +906,7 @@ class Symbol(abc.ABC):
         Parameters are symbols whose values are attached to a model
         """
         if memo is None:
-            memo = set()
+            memo = OrderedSet()
 
         if hasattr(self, "op"):
             for _ in self.args:
@@ -927,10 +928,11 @@ class Symbol(abc.ABC):
         Examples
         --------
         To select all `Constant`s and `Variable`s from an expression `y`:
+
         >>> y.all(lambda a: isinstance(a, (Constant, Variable)))
         """
         if memo is None:
-            memo = set()
+            memo = OrderedSet()
 
         if hasattr(self, "op"):
             for _ in self.args:

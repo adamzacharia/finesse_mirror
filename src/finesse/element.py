@@ -8,6 +8,7 @@ from .utilities.tables import Table
 from .freeze import canFreeze
 
 from collections import defaultdict, ChainMap
+from finesse.utilities.collections import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -340,7 +341,7 @@ class ModelElement:
         `self._params_changing` and the dict `self._params_evald`."""
         # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
         # the order defined, we must reverse self.parameters
-        self._params_changing = set(
+        self._params_changing = OrderedSet(
             p for p in reversed(self.parameters) if p.is_changing
         )
         try:
@@ -371,7 +372,7 @@ class ModelElement:
         -------
         params : dict(str:float)
             Dictionary of parameter values
-        params_changing : set(str)
+        params_changing : OrderedSet(str)
             A set of parameter names which are changing.
         """
         # Now we know which are evaluable so no need for repeated checks

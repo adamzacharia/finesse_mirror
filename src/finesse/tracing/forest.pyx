@@ -20,6 +20,8 @@ import numbers
 
 from finesse.exceptions import BeamTraceException, TotalReflectionError, NoCouplingError
 from finesse.utilities import refractive_index
+from finesse.utilities.collections cimport OrderedSet
+from finesse.utilities.collections import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +37,7 @@ cdef class tree_container:
     def __init__(self, list trees=None):
         self.trees = []
         self.size = 0
-        self.node_coverage = set()
+        self.node_coverage = OrderedSet()
 
         # Support for creating a tree_container from pre-existing list of trees
         if trees:
@@ -168,7 +170,7 @@ cdef class TraceForest:
         self._handle_overlapping_cavities()
         LOGGER.debug("TraceForest after overlapping cavities handled: %s", self)
 
-        cdef set internal_cav_nodes = self.forest.node_coverage.copy()
+        cdef OrderedSet internal_cav_nodes = self.forest.node_coverage.copy()
         cdef list gauss_nodes = []
         # Iterate through all dependencies by tracing order
         # and generate their associated trees
@@ -234,7 +236,7 @@ cdef class TraceForest:
                 self._add_backwards_nonsymm_trees()
             LOGGER.debug("TraceForest after backwards asymmetric trees added: %s", self)
 
-        cdef set diff = self.find_untraversed_nodes()
+        cdef OrderedSet diff = self.find_untraversed_nodes()
         if len(diff):
             raise BeamTraceException(
                 "Bug encountered! The following optical nodes are missing from the "
@@ -250,8 +252,8 @@ cdef class TraceForest:
             Py_ssize_t i, j
             TraceTree tree1, tree2
 
-            set tree1_nodes
-            set trees_to_remove = set()
+            OrderedSet tree1_nodes
+            OrderedSet trees_to_remove = OrderedSet()
 
         for i in range(self.forest.size):
             tree1 = self.forest[i]
@@ -291,7 +293,7 @@ cdef class TraceForest:
             Py_ssize_t i, j
             TraceTree tree1, tree2
 
-            set tree1_nodes
+            OrderedSet tree1_nodes
             list overlaps = []
 
         # Gather all the overlapping cavity combinations
@@ -359,7 +361,7 @@ cdef class TraceForest:
             Py_ssize_t tree_idx
             TraceTree tree, new_tree, found, fp, fpp
             TraceTree rm_tree, tmp_tree
-            set trees_to_remove = set()
+            OrderedSet trees_to_remove = OrderedSet()
 
         # Find branches in trees already planted that contain the gauss node
         # or its opposite direction
@@ -431,7 +433,7 @@ cdef class TraceForest:
                 gauss_node.opposite,
                 gauss,
                 self.symmetric,
-                exclude=self.forest.node_coverage - set([gauss_node]),
+                exclude=self.forest.node_coverage - OrderedSet([gauss_node]),
             )
 
             if (
@@ -445,7 +447,7 @@ cdef class TraceForest:
     cdef int _add_beamsplitter_branch_trees(self) except -1:
         cdef:
             double node_nr, pre_node_nr
-            set diff = self.find_untraversed_nodes()
+            OrderedSet diff = self.find_untraversed_nodes()
             dict branch_start_nodes = {}
 
         from finesse.components.general import InteractionType
@@ -580,13 +582,13 @@ cdef class TraceForest:
 
             self.forest.append(ttr)
 
-    cpdef set find_untraversed_nodes(self) :
+    cpdef OrderedSet find_untraversed_nodes(self) :
         """Finds all the optical nodes in the model which are not
         covered by the trace forest."""
         cdef:
-            set nodes_traversed = self.forest.node_coverage
-            set nominal_diff = set(self.model.optical_nodes).difference(nodes_traversed)
-            set real_diff = set()
+            OrderedSet nodes_traversed = self.forest.node_coverage
+            OrderedSet nominal_diff = OrderedSet(self.model.optical_nodes).difference(nodes_traversed)
+            OrderedSet real_diff = OrderedSet()
 
         if not self.symmetric:
             return nominal_diff
@@ -823,8 +825,8 @@ cdef class TraceForest:
                 changing_trees.extend(tree.get_broadest_changing_subtrees())
 
         cdef Py_ssize_t Nchanging_nominal = len(changing_trees)
-        cdef set roots = set() # Parents of changing trees
-        cdef set trees_to_remove = set()
+        cdef OrderedSet roots = OrderedSet() # Parents of changing trees
+        cdef OrderedSet trees_to_remove = OrderedSet()
         for tree_idx in range(Nchanging_nominal):
             tree = changing_trees[tree_idx]
             # Now set each changing tree to the parent tree so that
@@ -948,7 +950,7 @@ cdef class TraceForest:
                     if is_abcd_changing(refl_abcd_sym_x) or is_abcd_changing(refl_abcd_sym_y):
                         refls.append((node1, node2))
 
-        return intersect_couplings + tuple(set(refls))
+        return intersect_couplings + tuple(OrderedSet(refls))
 
 
     cpdef tuple find_intersection_couplings(self, TraceForest other=None) :
@@ -1025,7 +1027,7 @@ cdef class TraceForest:
                         except:
                             pass
 
-        return tuple(set(couplings))
+        return tuple(OrderedSet(couplings))
 
     cpdef tuple get_mirror_reflection_couplings(
         self,
@@ -1059,7 +1061,7 @@ cdef class TraceForest:
             skip_dependencies = []
 
         # Gather the nodes which are part of any cavity cycle
-        cdef set internal_cav_nodes = set()
+        cdef OrderedSet internal_cav_nodes = OrderedSet()
         for tree in self.get_internal_cavity_trees():
             internal_cav_nodes.update(tree.get_all_nodes())
 
@@ -1084,7 +1086,7 @@ cdef class TraceForest:
             else:
                 couplings.extend(tree.get_mirror_reflection_couplings())
 
-        return tuple(set(couplings))
+        return tuple(OrderedSet(couplings))
 
     def get_nodes_with_changing_q(self):
         """For a given TraceForest this method will determine which optical nodes in a
@@ -1102,7 +1104,7 @@ cdef class TraceForest:
             during a simulation.
         """
         model = self.model
-        q_changing_nodes = set()
+        q_changing_nodes = OrderedSet()
         # 1) Get changing geometric parameters
         changing_geometric = [p for el in model.elements.values() for p in el.parameters if p.is_geometric and p.is_changing]
         # 2) Get elements with changing geometric parameters
@@ -1123,15 +1125,15 @@ cdef class TraceForest:
             output_trees = tuple(model.trace_forest.find_tree_from_node(n) for n in output_nodes)
             if len(output_trees) > 0:
                 # Merge all the nodes into one unique set
-                q_changing_nodes = set.union(*(t.get_all_nodes() for t in output_trees))
+                q_changing_nodes = OrderedSet.union(*(t.get_all_nodes() for t in output_trees))
         else:
             # otherwise get all the nodes in each of the cavities being affected
-            q_changing_nodes = set.union(*(tree.get_all_nodes() for tree in chain.from_iterable(model.trace_forest.trees_of_dependency(c) for c in affected_cavities)))
+            q_changing_nodes = OrderedSet.union(*(tree.get_all_nodes() for tree in chain.from_iterable(model.trace_forest.trees_of_dependency(c) for c in affected_cavities)))
 
         if model.trace_forest.symmetric and len(q_changing_nodes) > 0:
             # If it's symmetric tracing we need to make
             # sure pairs of nodes are marked
-            q_changing_nodes = set.union(q_changing_nodes, {n.opposite for n in q_changing_nodes})
+            q_changing_nodes = OrderedSet.union(q_changing_nodes, {n.opposite for n in q_changing_nodes})
 
         return q_changing_nodes
 

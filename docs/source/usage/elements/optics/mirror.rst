@@ -3,6 +3,12 @@ Mirror
 
 .. kat:element:: mirror
 
+    Phase relationship
+    ******************
+    See :ref:`Mirror and beamsplitter phase relationships <beamsplitter_phase>`
+    for more details on the phase relationship to ensure energy conservation
+    that is used in |Finesse|.
+
     Parameters
     **********
 

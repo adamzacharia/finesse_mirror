@@ -31,7 +31,7 @@ Creating a basic version of this interferometer.
 
     import finesse
     import matplotlib.pyplot as plt
-    from finesse.analysis.actions import Xaxis, Minimize
+    from finesse.analysis.actions import Xaxis, Minimize, Noxaxis
 
     finesse.init_plotting()
 
@@ -96,7 +96,7 @@ interferometer.
     out = dof_model.run(
         Minimize(dof_model.out, dof_model.MICH.DC, xatol=1e-15, fatol=1e-15)
     )
-    dof_model.run()['out']
+    dof_model.run(Noxaxis())['out']
 
 Inspecting the mirror tunings, we can see that they are :ref:`referencing <_symbolics>`
 the ``MICH.DC`` degree of freedom.

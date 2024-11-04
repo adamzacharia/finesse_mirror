@@ -10,6 +10,7 @@ from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
 # from finesse.components.readout import ReadoutDetectorOutput
 from finesse.utilities.misc import is_iterable
+from finesse.utilities import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -172,7 +173,7 @@ class Optimize(Action):
         if not isinstance(state.sim, SparseMatrixSimulation):
             raise NotImplementedError()
 
-        out_wss = set(  # workspaces can be in both lists
+        out_wss = OrderedSet(  # workspaces can be in both lists
             (*state.sim.readout_workspaces, *state.sim.detector_workspaces)
         )
         if not isinstance(self.detector, str):
@@ -314,9 +315,8 @@ class Minimize(Optimize):
         model.parse('''
         l l1 P=1
         pd P l1.p1.o
-        minimize(P, l1.P)
         ''')
-        sol = model.run()
+        sol = model.run("minimize(P, l1.P)")
         print(sol.result)
     """
     )
@@ -348,9 +348,8 @@ class Maximize(Optimize):
         m m3 R=1 T=0 phi=-20
         link(l1, m1, m2, m3)
         pd P m3.p1.i
-
-        maximize(P, [m1.phi, m3.phi], xatol=1e-7, adaptive=True)
         ''')
+        sol = model.run("maximize(P, [m1.phi, m3.phi], xatol=1e-7)")
         print(sol.result)
     """
     )

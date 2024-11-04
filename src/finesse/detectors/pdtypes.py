@@ -9,6 +9,7 @@ Builtin pdtypes:
 Use the function `construct_segment_beat_matrix` to convert these dictionary definitions
 into a dense or sparse CSR matrix for using in calculations.
 """
+
 import numpy as np
 import numbers
 from finesse.cymath.sparsemath import CSRMatrix
@@ -66,12 +67,11 @@ def construct_segment_beat_matrix(
     ... nothing n1
     ... link(l1, bs1, 10, n1)
     ... fd E n1.p1.i f=0
-    ... xaxis(bs1.xbeta, lin, 0, 1e-6, 4)
     ... gauss g1 l1.p1.o w=1m Rc=inf
     ... modes(maxtem=3)
     ... ''')
     >>> # Run the model and extract the matrix of mode amplitudes
-    >>> sol = model.run()
+    >>> sol = model.run("xaxis(bs1.xbeta, lin, 0, 1e-6, 4)")
     >>> E = sol['E']
     >>> # Get the beat matrix for a quadrant photodiode
     >>> M = finesse.detectors.pdtypes.construct_segment_beat_matrix(

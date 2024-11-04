@@ -24,6 +24,8 @@ from .misc import (
     graphviz_layouts,
 )
 from .units import SI, SI_LABEL, SI_VALUE
+from .collections import OrderedSet
+from .control import zpk_fresp
 
 __all__ = (
     "refractive_index",
@@ -49,4 +51,6 @@ __all__ = (
     "SI",
     "SI_LABEL",
     "SI_VALUE",
+    "OrderedSet",
+    "zpk_fresp",
 )

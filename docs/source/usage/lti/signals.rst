@@ -82,7 +82,7 @@ of the optical fields.
     pd P_DC l1.p1.i          # a power detector looking at the DC power
     pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
     """)
-    sol = model.run()
+    sol = model.run("noxaxis()")
     sol['P_DC'], sol['P_AC']
 
 We see that we measure 1W of DC power, and 0W of AC fluctuations. To inject a signal we
@@ -105,7 +105,7 @@ the laser amplitude:
     pd P_DC l1.p1.i          # a power detector looking at the DC power
     pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
     """)
-    sol = model.run()
+    sol = model.run("noxaxis()")
     sol['P_DC'], sol['P_AC']
 
 Now we see that the DC state is not affected, signals do not change carrier fields or
@@ -123,7 +123,7 @@ was not a perfect reflector we see we get a small transfer function
 .. jupyter-execute::
 
     model.m1.set_RTL(R=0.5, T=0.5)
-    sol = model.run()
+    sol = model.run("noxaxis()")
     sol['P_AC']
 
 This phase component is from the time delay taken by injecting the signal at the laser
@@ -134,7 +134,7 @@ see we accumulate more delay
 
     model.m1.set_RTL(R=1, T=0)
     model.spaces.s1.L = 10e6
-    sol = model.run()
+    sol = model.run("noxaxis()")
     sol['P_AC']
 
 The process described above is the same for any model, no matter how complicated. If you
@@ -149,7 +149,7 @@ frequency.
 .. jupyter-execute::
 
     model.parse("xaxis(fsig, log, 1, 100, 1000)")
-    sol = model.run()
+    sol = model.run("noxaxis()")
     sol.plot('P_AC');
 
 We can also apply some electronic filters to shape our inputs if required. For example,
@@ -175,8 +175,6 @@ the input to that instead.
 
     pd P_DC l1.p1.i          # a power detector looking at the DC power
     pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
-
-    xaxis(fsig, log, 100, 100k, 100)
     """)
-    sol = model.run()
+    sol = model.run("xaxis(fsig, log, 100, 100k, 100)")
     sol.plot('P_AC', logx=True, logy=True);

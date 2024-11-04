@@ -12,6 +12,7 @@ from ..components import Connector, NodeType, NodeDirection
 from ..parameter import float_parameter
 from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
+from ..utilities import zpk_fresp
 
 from libc.stdlib cimport free, calloc
 
@@ -393,19 +394,19 @@ class SuspensionZPK(Connector):
 
     Examples
     --------
-        import matplotlib.pyplot as plt
-        import finesse
-        from finesse.components.mechanical import SuspensionZPK
-
-        model = finesse.Model()
-        model.fsig.f = 1
-        model.parse("m m1 R=1 T=0")
-        zpk_plant = {}
-        # F_z to z (longitudinal force to displacement)
-        zpk_plant['z', 'F_z'] = ([], [10], 1)
-        model.add(SuspensionZPK('sus', model.m1.mech, zpk_plant))
-        out = model.run("frequency_response(geomspace(1m, 100, 100), m1.mech.F_z, m1.mech.z)")
-        plt.loglog(out.f, abs(out['m1.mech.F_z', 'm1.mech.z']))
+    >>> import matplotlib.pyplot as plt
+    >>> import finesse
+    >>> from finesse.components.mechanical import SuspensionZPK
+    >>>
+    >>> model = finesse.Model()
+    >>> model.fsig.f = 1
+    >>> model.parse("m m1 R=1 T=0")
+    >>> zpk_plant = {}
+    >>> # F_z to z (longitudinal force to displacement)
+    >>> zpk_plant['z', 'F_z'] = ([], [10], 1)
+    >>> model.add(SuspensionZPK('sus', model.m1.mech, zpk_plant))
+    >>> out = model.run("frequency_response(geomspace(1m, 100, 100), m1.mech.F_z, m1.mech.z)")
+    >>> plt.loglog(out.f, abs(out['m1.mech.F_z', 'm1.mech.z']))
     """
 
     def __init__(self, name, connected_to, zpk_plant):
@@ -445,10 +446,10 @@ class SuspensionZPK(Connector):
             return None
 
     def fill(self, ws):
-        s = 2j* np.pi * ws.sim.model_settings.fsig
+        w = 2 * np.pi * ws.sim.model_settings.fsig
 
         for i, (z, p, k) in enumerate(ws.zpks):
-            H = k * np.prod(s - z)/np.prod(s - p)
+            H = zpk_fresp(z, p, k, w)
             with ws.sim.signal.component_edge_fill3(
                 ws.owner_id, i, 0, 0,
             ) as mat:
