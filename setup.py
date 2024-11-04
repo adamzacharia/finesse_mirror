@@ -22,11 +22,18 @@ from Cython.Build import build_ext, cythonize
 from Cython.Distutils import Extension
 from setuptools import setup
 
+
+def get_cpu_count() -> int:
+    cpu_count = int(os.getenv("CPU_COUNT", default=os.cpu_count()))
+    if cpu_count > 63 and SYS_NAME == "Windows":
+        warnings.warn("Windows systems can not handle more than 63 python threads")
+    return cpu_count
+
+
 ROOT = Path(__file__).parent.absolute()
 FINESSE_DIR = ROOT / "src" / "finesse"
 SYS_NAME = platform.system()
-# temporarily, should somehow be limited in the docker runner
-NUM_JOBS = 8  # int(os.getenv("CPU_COUNT", os.cpu_count()))
+NUM_JOBS = get_cpu_count()
 CYTHON_DEBUG = bool(os.environ.get("CYTHON_DEBUG", False))
 
 OPT_STR_LIST = Optional[Union[Sequence[str], str]]

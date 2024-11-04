@@ -75,6 +75,8 @@ linting:
     # make sure we are using the correct python executable
     - python -c "import sys; print(sys.executable)"
     - Measure-Command {mamba env update -n "finesse3_$env:PYMINOR" --file=environment-win.yml -vv | Out-Default}
+    # setup.py reads out this variable to determine number of threads, will break if higher than 63
+    - echo $env:CPU_COUNT
     # Seems to only work as editable install
     - Measure-Command {python -m pip install --no-build-isolation --no-deps -vv -e . | Out-Default}
     - python -c "import finesse"
