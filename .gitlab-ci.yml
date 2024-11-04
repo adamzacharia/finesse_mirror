@@ -66,6 +66,8 @@ linting:
   stage: windows
   tags:
     - nikhef-windows
+  needs:
+    - linting
   image:
     name: finesse3_$PYMINOR
     pull_policy: if-not-present # use local image
