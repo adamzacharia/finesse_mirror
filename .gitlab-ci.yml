@@ -33,6 +33,14 @@ workflow:
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_COMMIT_REF_NAME
+    - if: $CI_SERVER_HOST == "gitlab.nikhef.nl" && $CI_PIPELINE_SOURCE == 'merge_request_event'
+      variables:
+        PROJECT_PREFIX: "finesse"
+        INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
+    - if: $CI_SERVER_HOST == "gitlab.nikhef.nl" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+      variables:
+        PROJECT_PREFIX: "finesse"
+        INCOMING_REF: $CI_COMMIT_REF_NAME
 
 stages:
   - lint
