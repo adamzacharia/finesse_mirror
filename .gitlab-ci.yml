@@ -514,8 +514,12 @@ test/trigger-benchmark-commit:
     # sphinx (docs/source/conf.py) needs git to get versions
     - apt install -y git
     - apt install -y graphviz graphviz-dev
+    # Update pip
+    - pip install --upgrade pip
+    - python -V
+    - file $(echo wheelhouse/finesse-*manylinux*.whl)
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
-    - pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
+    - pip -vvv install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
     # Unknown why but python3 kernel doesn't seemed to be installed after some
     # package update? Fixes errors started happening around Aug 2, 2023 5:36pm ACST:
     # `Unable to find kernel (exception: No such kernel named python3)`
