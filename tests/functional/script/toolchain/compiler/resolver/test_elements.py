@@ -43,8 +43,8 @@ def spec(
         ),
         pytest.param(
             "fakke_element myelement 1 a=2",
-            "\nline 1: unknown element 'fakke_element'\n"
-            "\nDid you mean 'fake_element'?\n"
+            "\nline 1: unknown element 'fakke_element'."
+            " Did you mean 'fake_element'?\n"
             "-->1: fakke_element myelement 1 a=2\n"
             "      ^^^^^^^^^^^^^",
             id="element suggestion",
@@ -58,8 +58,8 @@ def spec(
         ),
         pytest.param(
             "fakke_command(1, a=2)",
-            "\nline 1: unknown function 'fakke_command'\n"
-            "\nDid you mean 'fake_command'?\n"
+            "\nline 1: unknown function 'fakke_command'."
+            " Did you mean 'fake_command'?\n"
             "-->1: fakke_command(1, a=2)\n"
             "      ^^^^^^^^^^^^^",
             id="function suggestion",
@@ -89,8 +89,8 @@ def spec(
                 )
                 """
             ),
-            "\nline 3: unknown function 'fakke_command'\n"
-            "\nDid you mean 'fake_command'?\n"
+            "\nline 3: unknown function 'fakke_command'."
+            " Did you mean 'fake_command'?\n"
             "   2:     1,\n"
             "-->3:     fakke_command(1, a=2)\n"
             "          ^^^^^^^^^^^^^\n"

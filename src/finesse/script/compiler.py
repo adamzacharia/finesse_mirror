@@ -122,7 +122,7 @@ def _get_unknown_token_message(
         msg = str(prefix)
     if suggestions := get_close_matches(token_name, options):
         suggestions_text = option_list(suggestions, quotechar="'", sort=True)
-        msg += f"\n\nDid you mean {suggestions_text}?"
+        msg += f". Did you mean {suggestions_text}?"
     return msg
 
 
@@ -1096,17 +1096,19 @@ class KatDirectiveBuildError(KatDirectiveError):
             # since the suggestions will always contain all other single-character
             # options (which is not very helpful)
             if len(item.key.raw_value) > 1:
-                possible_kwargs = [
-                    k
-                    for k, v in adapter.setter.arguments().items()
-                    if v.kind in [ArgumentType.ANY, ArgumentType.KEYWORD_ONLY]
-                ]
-                msg = _get_unknown_token_message(
-                    token_type="",
-                    token_name=item.key.raw_value,
-                    options=possible_kwargs,
-                    prefix=msg,
-                )
+                # Python 3.13 automatically adds suggestions for unexpected keywords
+                if "Did you mean" not in msg:
+                    possible_kwargs = [
+                        k
+                        for k, v in adapter.setter.arguments().items()
+                        if v.kind in [ArgumentType.ANY, ArgumentType.KEYWORD_ONLY]
+                    ]
+                    msg = _get_unknown_token_message(
+                        token_type="",
+                        token_name=item.key.raw_value,
+                        options=possible_kwargs,
+                        prefix=msg,
+                    )
         elif matches := re.search(
             r"missing (\d+) required positional arguments?:", msg
         ):
