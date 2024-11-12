@@ -27,11 +27,10 @@ endif
 ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/438
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/463
-# TODO remove hardcoding of 32, but breaks on windows when larger than 63
-	BUILD_CMD = python setup.py build_ext -j 32 --inplace --compiler=msvc
+	BUILD_CMD = python setup.py build_ext --inplace --compiler=msvc
 	CONDA_YML = environment-win.yml
 else
-	BUILD_CMD = python setup.py build_ext -j $(NUM_THREADS) --inplace
+	BUILD_CMD = python setup.py build_ext --inplace
 	CONDA_YML = environment.yml
 endif
 
