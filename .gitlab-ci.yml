@@ -62,8 +62,11 @@ linting:
 # Runs in on the nikhef windows server
 # see https://gitlab.com/ifosim/finesse/windows_docker for details
 
-.common:
+.common-windows:
   stage: windows
+  # nikhef server not reachable from git.ligo.org
+  rules:
+    - if: $CI_SERVER_HOST == "gitlab.com"
   tags:
     - nikhef-windows
   needs:
@@ -85,22 +88,22 @@ linting:
     - Measure-Command {python -m pytest -n 4 --benchmark-skip tests | Out-Default}
 
 windows_39:
-  extends: .common
+  extends: ..common-windows
   variables:
     PYMINOR: 9
 
 windows_310:
-  extends: .common
+  extends: .common-windows
   variables:
     PYMINOR: 10
 
 windows_311:
-  extends: .common
+  extends: .common-windows
   variables:
     PYMINOR: 11
 
 windows_312:
-  extends: .common
+  extends: .common-windows
   variables:
     PYMINOR: 12
 
