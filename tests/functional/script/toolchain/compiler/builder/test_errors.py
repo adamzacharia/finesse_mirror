@@ -632,8 +632,8 @@ def test_duplicate_arguments(compiler, script, error):
     (
         pytest.param(
             "fake_element_with_kwargs_suggestions name aapple=1",
-            "\nline 1: 'fake_element_with_kwargs_suggestions' got an unexpected keyword argument 'aapple'\n"
-            "\nDid you mean 'apple'?\n"
+            "\nline 1: 'fake_element_with_kwargs_suggestions' got an unexpected keyword argument 'aapple'."
+            " Did you mean 'apple'?\n"
             "-->1: fake_element_with_kwargs_suggestions name aapple=1\n"
             "                                                ^^^^^^\n"
             "Syntax: fake_element_with_kwargs_suggestions name apple=none banana=none",
@@ -650,5 +650,14 @@ def test_duplicate_arguments(compiler, script, error):
     ),
 )
 def test_suggestions(compiler, script, error):
-    with pytest.raises(KatScriptError, match=escape_full(error)):
+    # with pytest.raises(KatScriptError, match=escape_full(error)):
+    try:
         compiler.compile(script)
+    except KatScriptError as e:
+        result = str(e)
+    print(error)
+    print("###########################")
+    print(result)
+    assert error == result
+    # for c1, c2 in zip(error, result):
+    #     print(repr(c1), repr(c2), c1 == c2)
