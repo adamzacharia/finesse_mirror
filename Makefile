@@ -24,6 +24,7 @@ endif
 # `pyproject.toml` are present in the local environment, which seems to allow version.py
 # to get rebuilt.
 
+# Note that for both BUILD_CMD, the number of cores used is determined in setup.py
 ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/438
 # See https://gitlab.com/ifosim/finesse/finesse3/-/issues/463
