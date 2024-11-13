@@ -1,5 +1,8 @@
 """Graph plotting."""
 
+from __future__ import annotations
+
+import logging
 from collections import defaultdict
 import matplotlib.pyplot as plt
 import networkx as nx
@@ -12,12 +15,23 @@ from matplotlib.patches import BoxStyle, ArrowStyle
 import warnings
 import tempfile
 import webbrowser
+import pathlib
+from typing import Literal
+
+from IPython.display import display
+
+plot_format = Literal["png", "svg"]
+
+LOGGER = logging.getLogger(__name__)
 
 
 def plot_graph(
     network,
     layout,
     graphviz=False,
+    path=None,
+    show=True,
+    format: plot_format = "svg",
     **kwargs,
 ):
     from ..env import has_pygraphviz
@@ -26,10 +40,21 @@ def plot_graph(
         raise ModuleNotFoundError(
             "The graphviz option requires pygraphviz and graphviz to be installed"
         )
+    if format not in ("svg", "png"):
+        raise ValueError(f"Format must be 'svg' or 'png', received {repr(format)}")
     if graphviz:
-        return graphviz_draw(network=network, layout=layout, **kwargs)
+        return graphviz_draw(
+            network=network,
+            layout=layout,
+            path=path,
+            show=show,
+            format=format,
+            **kwargs,
+        )
     else:
-        return plot_nx_graph(network, layout, **kwargs)
+        return plot_nx_graph(
+            network, layout, path=path, show=show, format=format, **kwargs
+        )
 
 
 def plot_nx_graph(
@@ -44,6 +69,9 @@ def plot_nx_graph(
     attr_font_size=6,
     edge_font_size=6,
     bounding_ellipses=True,
+    format: plot_format = "svg",
+    path: pathlib.Path | None = None,
+    show=True,
     **kwargs,
 ):
     """Plot graph with NetworkX.
@@ -87,6 +115,15 @@ def plot_nx_graph(
         ellipse (similar to graphviz neato layout). This guarantees the label is
         readable, but the arrow direction might not always be clear and might not
         combine well with `node_color_key`. Defaults to `True`.
+
+    path : Path or None
+        Save the resulting image to the given path. Defaults to None, which saves in
+        a temporary file that is displayed if 'show' is set to True.
+
+    show : bool, optional
+        Whether to show the resulting image. In Jupyter environments, shows the plot
+        inline, otherwise opens a webbrowser for svgs and PIL for pngs. Defaults to
+        True.
 
     Other Parameters
     ----------------
@@ -240,8 +277,11 @@ def plot_nx_graph(
             edge_labels=edge_labels,
             font_size=edge_font_size,
         )
-
-    plt.show()
+    if show:
+        plt.show()
+    if path:
+        plt.savefig(pathlib.Path(path).with_suffix(f".{format}"))
+    return plt.gcf()
 
 
 def plot_graphviz(network, layout):
@@ -291,10 +331,12 @@ def graphviz_draw(
     edge_len=1.0,
     size=(13, 7),
     pad=(0.0, 0.0),
-    format="svg",
+    format: plot_format = "svg",
     maxiter=500,
     layout="neato",
     mode="sgd",
+    path=None,
+    show=True,
 ):
     """This should get merged with plot_graphviz at some point.
 
@@ -319,6 +361,16 @@ def graphviz_draw(
     ratio : float
         Post processing step to stretch the graph. Used for stretching horizontally
         to compoensate for wider nodes to fit node labels.
+
+    path : Path or None
+        Save the resulting image to the given path. Defaults to None, which saves in
+        a temporary file that is displayed if 'show' is set to True.
+
+    show : bool, optional
+        Whether to show the resulting image. In Jupyter environments, shows the plot
+        inline, otherwise opens a webbrowser for svgs and PIL for pngs. Defaults to
+        True.
+
 
     Notes
     -----
@@ -362,29 +414,39 @@ def graphviz_draw(
         A.node_attr["style"] = "filled"
         A.node_attr["label"] = " "
 
+    suffix = f".{format}"
+    if path is None:
+        path = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+        fullpath = path.name
+    else:
+        path = pathlib.Path(path).absolute().with_suffix(suffix)
+        fullpath = path
+
     if _in_ipython():
-        byt = A.draw(format=format, prog=layout)
+        A.draw(path=path, format=format, prog=layout)
+        with open(fullpath, "rb") as f:
+            byt = f.read()
         from IPython.display import Image, SVG
 
-        if format == "svg":
-            out = SVG(byt)
-        elif format in ["png"]:
-            out = Image(byt)
-        else:
-            raise ValueError(f"unknown {format}")
-    else:
-        path = tempfile.NamedTemporaryFile(suffix=f".{format}", delete=False)
-        byt = A.draw(path=path, format=None, prog=layout)
-        if format == "svg":
-            webbrowser.open(f"file://{path.name}")
-        else:
-            from PIL import Image
+        if show:
+            if format == "svg":
+                display(SVG(byt))
+            else:
+                display(Image(byt))
 
-            path.close()
-            Image.open(path.name).show()
-        out = byt
-    # TODO add option to write to file
-    return out
+    else:
+        A.draw(path=path, format=format, prog=layout)
+        LOGGER.debug(f"Network graph written to {path}")
+
+        if show:
+            if format == "svg":
+                webbrowser.open(f"file://{fullpath}")
+            else:
+                from PIL import Image
+
+                if isinstance(path, tempfile._TemporaryFileWrapper):
+                    path.close()
+                Image.open(path.name).show()
 
 
 def graphviz_draw_beam_trace(
@@ -397,7 +459,7 @@ def graphviz_draw_beam_trace(
     edge_len=1.0,
     size=(13, 7),
     pad=(0.5, 0.5),
-    format="svg",
+    format: plot_format = "svg",
     maxiter=500,
     layout="neato",
     mode="sgd",
