@@ -117,6 +117,9 @@ class DCFields(Action):
 
     def _do(self, state):
         sol = DCFieldsSolutions(self.name)
+        # do the DC solve again just in case a parameter has changed and another
+        # action hasn't done so already
+        state.sim.run_carrier()
         sol.homs = state.model.homs.tolist()
         sol.nodes = tuple(state.sim.carrier.nodes.keys())
         sol.frequencies = np.array(
