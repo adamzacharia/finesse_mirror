@@ -20,6 +20,13 @@ the issues, to see if there are any entries that are relevant to your code. See
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
 *****************************************************
 
+Added
+=====
+- Added a ``show`` and ``path`` argument to :meth:`finesse.model.Model.plot_graph` to
+  control whether to show the plot and whether to save it to disk.
+
+Changed
+=======
 -  Use a more numerically stable method for calculating the frequency response of zpk
    filters which is more robust with filters with a large number of roots.
 -  FieldDetectors now work with planewave models and no longer throw a warning

@@ -15,6 +15,7 @@ from contextlib import contextmanager
 from functools import wraps
 from typing import Any
 import warnings
+from pathlib import Path
 
 import numpy as np
 import networkx as nx
@@ -68,6 +69,7 @@ from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
+from .plotting.graph import plot_format
 from finesse.utilities.collections import OrderedSet
 
 
@@ -3009,6 +3011,9 @@ class Model(Freezable):
         show_detectors: bool = False,
         radius: int | None = None,
         directed: bool = False,
+        path: Path | None = None,
+        show: bool = True,
+        format: plot_format = "svg",
         **kwargs,
     ):
         """Plot the node network. See also :ref:`model_visualization`
@@ -3042,12 +3047,20 @@ class Model(Freezable):
             Whether to use directed distance-based filtering, by default False. If set
             to True, will only include outgoing edges from the root node. See also
             the ``undirected`` argument of :func:`networkx.generators.ego.ego_graph`
+        path : Path | None, optional
+            Save the resulting image to the given path. Defaults to None, which saves in
+            a temporary file that is displayed if 'show' is set to True.
+        show : bool, optional
+            Whether to show the resulting image. In Jupyter environments, shows the plot
+            inline, otherwise opens a webbrowser for svgs and PIL for pngs. Defaults to
+            True.
 
         Notes
         -----
 
         Uses :func:`networkx.generators.ego.ego_graph` for the distance-based filtering.
         """
+
         from .plotting import plot_graph
 
         if (
@@ -3085,7 +3098,13 @@ class Model(Freezable):
         )
 
         return plot_graph(
-            network_filter.run(), layout=layout, graphviz=graphviz, **kwargs
+            network_filter.run(),
+            layout=layout,
+            graphviz=graphviz,
+            path=path,
+            show=show,
+            format=format,
+            **kwargs,
         )
 
     def __toggle_param_locks(self, state):
