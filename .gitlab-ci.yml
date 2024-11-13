@@ -186,9 +186,16 @@ build/manylinux/x86_64/py312:
     PYBIN: /opt/python/cp312-cp312/bin
     PY_VERSION: py312
 
+build/manylinux/x86_64/py313:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp313-cp313/bin
+    PY_VERSION: py313
+
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
-build/conda-linux/x86_64/py312: # NOTE use latest stable python
+build/conda-linux/x86_64/py313: # NOTE use latest stable python
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
@@ -209,11 +216,11 @@ build/conda-linux/x86_64/py312: # NOTE use latest stable python
     - python -c "import finesse"
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux-debug/x86_64/py312: # NOTE use latest stable python
+build/linux-debug/x86_64/py313: # NOTE use latest stable python
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  image: python:3.12 # NOTE use latest stable python
+  image: python:3.13 # NOTE use latest stable python
   needs: []
   before_script:
     - git fetch --tags
@@ -331,6 +338,12 @@ test/linux-debian/x86_64/py312:
   image: python:3.12
   <<: *template-test-linux-debian
 
+test/linux-debian/x86_64/py313:
+  needs:
+    - build/manylinux/x86_64/py313
+  image: python:3.13
+  <<: *template-test-linux-debian
+
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/user/project/merge_requests/test_coverage_visualization.html.
 test/coverage:
@@ -338,8 +351,8 @@ test/coverage:
   rules:
     - if: $CI_SERVER_HOST == "git.ligo.org"
   needs:
-    - build/linux-debug/x86_64/py312 # NOTE use latest stable python
-  image: python:3.12 # NOTE use latest stable python
+    - build/linux-debug/x86_64/py313 # NOTE use latest stable python
+  image: python:3.13 # NOTE use latest stable python
   before_script:
     - apt update
     - apt install -y libsuitesparse-dev
@@ -402,9 +415,9 @@ test/igwnconda-linux/x86_64/py310:
 
 .test/external_packages:
   stage: test
-  image: python:3.12 # NOTE use latest stable python
+  image: python:3.13 # NOTE use latest stable python
   needs:
-    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+    - build/manylinux/x86_64/py313 # NOTE use latest stable python
   before_script:
     - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
@@ -429,8 +442,8 @@ test/finesse-virgo:
 # patterns as used in Finesse.
 test/random-order:
   needs:
-    - build/manylinux/x86_64/py312 # NOTE use latest stable python
-  image: python:3.12 # NOTE use latest stable python
+    - build/manylinux/x86_64/py313 # NOTE use latest stable python
+  image: python:3.13 # NOTE use latest stable python
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
@@ -439,8 +452,8 @@ test/random-order:
 test/performance:
   stage: test
   needs:
-      - build/manylinux/x86_64/py312
-  image: python:3.12 # NOTE use latest stable python
+      - build/manylinux/x86_64/py313 # NOTE use latest stable python
+  image: python:3.13 # NOTE use latest stable python
   allow_failure: true  # This job is mainly for observation only.
   before_script:
     - !reference [.template/test/linux-debian, before_script]
@@ -474,7 +487,9 @@ test/trigger-benchmark-commit:
       allow_failure: false
     - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
   needs:
-    - build/manylinux/x86_64/py312 # NOTE use latest stable python
+    # NOTE old sphinx can not handle 3.13 yet, see #667
+    # Keep in sync with 'image' in 'docs/pdf'
+    - build/manylinux/x86_64/py312
   tags: [ saas-linux-medium-amd64 ]
   before_script:
     - apt update
@@ -493,7 +508,7 @@ test/trigger-benchmark-commit:
 
 docs/html:
   extends: .docs-common
-  image: python:3.12 # NOTE use latest stable python
+  image: python:3.12 # keep in sync with 'needs' defined in .docs-common
   script:
     - cd docs
     - make html
@@ -508,14 +523,14 @@ docs/html:
       - docs/build/html
       - sphinxlogs  # Temporary, see #270
 
-# NOTE: the Sphinx docker image used here itself uses python:slim, which is periodically
-# updated to the latest Python release, requiring the `needs` below to be periodically
-# updated to point to the job that produces the wheel for the latest release as well.
 docs/pdf:
   extends: .docs-common
-  # NOTE use python version from latest sphinxdoc/sphinx-latexpdf image,
-  # see https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
-  image: sphinxdoc/sphinx-latexpdf
+  # NOTE pinning the docker image tag because of #667, old sphinx does not work with
+  # python 3.13. The 'latest' tag uses 'python:slim', which is updated to latest python
+  # versions periodically
+  # https://gitlab.com/ifosim/finesse/finesse3/-/issues/667
+  # https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
+  image: sphinxdoc/sphinx-latexpdf:8.0.2
   before_script:
     - !reference [.docs-common, before_script]
     - apt install -y texlive-latex-base librsvg2-bin  # See #234.
