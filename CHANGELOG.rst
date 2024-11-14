@@ -23,13 +23,13 @@ the issues, to see if there are any entries that are relevant to your code. See
 Fixed
 =====
 
-- Fixed broken :class:`finesse.components.isolator.Isolator` component
 - Fixed a critical bug in :class:`finesse.analysis.actions.dc.DCFields` where the fields
   were not always recalculated after parameter changes.
+- Fixed broken :class:`finesse.components.isolator.Isolator` component, which caused a13
+  segfault in included in a model that was being run.
 
 Added
 =====
-
 
 - Added a new utility function :func:`finesse.utilities.bug_report.bug_report` to make
   it easier to report issues by automatically collecting relevant information. See
@@ -42,7 +42,7 @@ Changed
 
 -  Use a more numerically stable method for calculating the frequency response of zpk
    filters which is more robust with filters with a large number of roots.
--  FieldDetectors now work with planewave models and no longer throw a warning
+-  FieldDetectors now work with planewave models and no longer throw a warning.
 
 *****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
