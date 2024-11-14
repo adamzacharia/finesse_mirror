@@ -20,15 +20,16 @@ the issues, to see if there are any entries that are relevant to your code. See
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
 *****************************************************
 
-
 Fixed
 =====
 
+- Fixed broken :class:`finesse.components.isolator.Isolator` component
 - Fixed a critical bug in :class:`finesse.analysis.actions.dc.DCFields` where the fields
   were not always recalculated after parameter changes.
 
 Added
 =====
+
 
 - Added a new utility function :func:`finesse.utilities.bug_report.bug_report` to make
   it easier to report issues by automatically collecting relevant information. See
