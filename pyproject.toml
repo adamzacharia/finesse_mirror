@@ -51,7 +51,7 @@ dependencies = [
     "h5py >= 3.0", # for numpy 2 >= 3.11"
     "deprecated >= 1.2",
     "pyspellchecker >= 0.6",
-    "quantiphy >= 2.15",
+"quantiphy >= 2.15",
 ]
 
 
@@ -71,6 +71,8 @@ test = [
     "pyyaml",
     "psutil",
     "cython >= 0.29.36",
+    "nbformat",
+    "nbconvert"
 ]
 docs = [
     "setuptools >= 45",
