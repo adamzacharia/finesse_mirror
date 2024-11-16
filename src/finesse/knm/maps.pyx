@@ -248,7 +248,7 @@ cdef class Map:
         disp = np.asarray(self.opd)
         return rms(x, y, disp, spot_size)
 
-    def remove_piston(self, spot_size: float):
+    def remove_piston(self, spot_size: float|None):
         """
         Removes any piston term from the optical path difference data. This corresponds
         to removing a constant term averaged over the spotsize.
@@ -261,7 +261,7 @@ cdef class Map:
 
         Parameters
         ----------
-        spot_size : float, optional
+        spot_size : float or None
             spot size to use for weighting. If `None` then a full area average
             is done.
 
