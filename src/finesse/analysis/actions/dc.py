@@ -96,7 +96,7 @@ class DCFieldsSolutions(BaseSolution):
         return tuple(key)
 
     def __getitem__(self, key):
-        if self.name == key:
+        if isinstance(key, str) and self.name == key:
             return self
         else:
             return self.fields[self.selector(key)]
