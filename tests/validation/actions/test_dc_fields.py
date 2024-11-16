@@ -20,7 +20,13 @@ def model_solution():
     )
     model.l2.tem(0, 0, 0)
     model.l2.tem(0, 2, 1)
-    return model, model.run("dc_fields()")
+    return model, model.run("dc_fields(name='DC')")
+
+
+def test_solution_name(model_solution):
+    assert (
+        model_solution[1]["DC"] is model_solution[1]
+    ), "Didn't return the solution itself"
 
 
 def test_get_node_name(model_solution):

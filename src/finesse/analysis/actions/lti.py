@@ -174,7 +174,9 @@ class FrequencyResponseSolution(BaseSolution):
             return result
 
     def __getitem__(self, key, *, reversed=False):
-        if (
+        if key == self.name:
+            return self
+        elif (
             isinstance(key, (str, bytes))
             or not isinstance(key, collections.abc.Iterable)
             or len(key) != 2
