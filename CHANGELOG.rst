@@ -28,6 +28,11 @@ Fixed
 - Fixed #666: DCFieldsSolution and FrequencyResponseSolution cannot select
   themselves by name
 
+Changed
+=======
+
+- Drop support for Python 3.9 due to various packages no longer supporting it
+
 
 *****************************************************
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
