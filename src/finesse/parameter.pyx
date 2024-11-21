@@ -167,7 +167,7 @@ cdef class Parameter:
             if p.name == self.name:
                 return textwrap.dedent(f"""{p.name} : {p.type}{bkp}{bkp.join(p.desc)}""")
 
-    def __init__(self, parameter_info, owner):
+    def __init__(self, parameter_info, owner, validator=None):
         from finesse.element import ModelElement
         from finesse.model import Model
 
@@ -198,7 +198,7 @@ cdef class Parameter:
                 raise ValueError("Parameter name should not be None")
 
             self.__full_name = f"{owner.name}.{parameter_info.name}"
-            self.__validator = ModelElement._validators[self.__owner_type][self.name]
+            self.__validator = validator
         else:
             # Model parameters don't have a full name as they are global
             self.__full_name = parameter_info.name
@@ -732,11 +732,11 @@ cdef class GeometricParameter(Parameter):
     the ABCD matrix elements are updated in a much more efficient way via the connector
     workspaces.
     """
-    def __init__(self, parameter_info, owner):
+    def __init__(self, parameter_info, owner, validator=None):
         if not isinstance(owner, finesse.element.ModelElement):
             raise ValueError(f"owner of a geometric parmameter must be a ModelElement, not `{repr(owner)}`")
 
-        super().__init__(parameter_info, owner)
+        super().__init__(parameter_info, owner, validator)
         self.is_geometric = True
         self.is_nr = self.name == "nr"
 

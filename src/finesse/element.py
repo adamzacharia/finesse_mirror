@@ -54,10 +54,11 @@ class ModelElement:
         # in the class and instantiate an object to represent them
         # for this instance of the object
         for pinfo in instance._param_dict[cls]:
+            validator = ModelElement._validators[cls][pinfo.name]
             if pinfo.is_geometric:
-                p = GeometricParameter(pinfo, instance)
+                p = GeometricParameter(pinfo, instance, validator)
             else:
-                p = Parameter(pinfo, instance)
+                p = Parameter(pinfo, instance, validator)
             setattr(instance, f"__param_{pinfo.name}", p)
             instance._params.append(p)
 
@@ -229,6 +230,63 @@ class ModelElement:
         ]
 
         return Table(table, headerrow=True, headercolumn=False)
+
+    def add_parameter(
+        self,
+        name,
+        value,
+        *,
+        description=None,
+        dtype=float,
+        units="",
+        is_geometric=False,
+        changeable_during_simulation=True,
+        validator=None,
+    ):
+        """Adds a new parameter to this component beyond the standard ones.
+
+        Parameters
+        ----------
+        name : str
+            Name of the parameter
+        value : numeric | symbolic
+            The initial value of the parameter, this can be a simple numeric value or some
+            FINESSE symbolic
+        desription : str, optional
+            A descriptive text of what this parameter is
+        dtype : str, optional
+            The datatype, typically float, int, bool
+        units : str, optional
+            Units of the parameter for display purposes
+        is_geometric : bool, optional
+            Whether this parameter is being used to recompute what the ABCD state
+            of the model is. This should only be true if this is directly used to
+            set what the ABCD matrices are. If you are just using a reference of this
+            for another geometric parameter this does not have to be True.
+        changeable_during_simulation : bool, optional
+            Whether this parameter is allowed to be changed during the simulation
+        """
+        from finesse.parameter import Parameter, ParameterInfo
+
+        pinfo = ParameterInfo(
+            name,
+            description,
+            dtype,
+            dtype,
+            units,
+            is_geometric,
+            changeable_during_simulation,
+        )
+
+        p = Parameter(pinfo, self)
+        self._params.append(p)
+        p.value = value
+
+        self._unfreeze()
+        setattr(self, name, p)
+        self._freeze()
+
+        return p
 
     @property
     def parameters(self):

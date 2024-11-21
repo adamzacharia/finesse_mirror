@@ -472,8 +472,6 @@ class Model(Freezable):
             for another geometric parameter this does not have to be True.
         changeable_during_simulation : bool, optional
             Whether this parameter is allowed to be changed during the simulation
-        add_to_model_namespace : bool, optional
-            Whether to add this to the main model namespace or not
 
         Examples
         --------
