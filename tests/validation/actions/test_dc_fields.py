@@ -1,6 +1,7 @@
 import pytest
 import finesse
 import numpy as np
+import finesse.analysis.actions as fa
 
 
 @pytest.fixture
@@ -19,7 +20,13 @@ def model_solution():
     )
     model.l2.tem(0, 0, 0)
     model.l2.tem(0, 2, 1)
-    return model, model.run("dc_fields()")
+    return model, model.run("dc_fields(name='DC')")
+
+
+def test_solution_name(model_solution):
+    assert (
+        model_solution[1]["DC"] is model_solution[1]
+    ), "Didn't return the solution itself"
 
 
 def test_get_node_name(model_solution):
@@ -69,3 +76,16 @@ def test_node_string_section_equivalent(model_solution):
     assert np.all(sol[model.l2.p1.i] == sol["l2.p1.i"])
     assert np.all(sol[model.l2.p1.i, :, 0] == sol["l2.p1.i", :, 0])
     assert np.all(sol[(model.l2.p1.i, model.m1.p1.o)] == sol[("l2.p1.i", "m1.p1.o")])
+
+
+def test_change_param(model_solution):
+    model, _ = model_solution
+    Pnew = 100
+    act0 = fa.Change({"l1.P": Pnew})
+    act1 = fa.DCFields(name="DC")
+    with model.temporary_parameters():
+        model.l1.P = Pnew
+        sol1 = model.run(act1)
+    with model.temporary_parameters():
+        sol2 = model.run(fa.Series(act0, act1))
+    np.testing.assert_allclose(sol1.fields, sol2.fields)

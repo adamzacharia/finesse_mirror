@@ -18,7 +18,7 @@ dynamic = ["version"]
 license = { file = "LICENSE.md" }
 description = "Simulation tool for modelling laser interferometers"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Topic :: Scientific/Engineering :: Physics",
@@ -30,7 +30,6 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -51,7 +50,7 @@ dependencies = [
     "h5py >= 3.0", # for numpy 2 >= 3.11"
     "deprecated >= 1.2",
     "pyspellchecker >= 0.6",
-    "quantiphy >= 2.15",
+"quantiphy >= 2.15",
 ]
 
 
@@ -71,6 +70,8 @@ test = [
     "pyyaml",
     "psutil",
     "cython >= 0.29.36",
+    "nbformat",
+    "nbconvert"
 ]
 docs = [
     "setuptools >= 45",

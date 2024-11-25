@@ -17,19 +17,50 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 *****************************************************
+   Next Version
+*****************************************************
+
+Fixed
+=====
+
+- Fixed #669: remove_piston() accepts spot_size only with type float and not
+  np.float
+- Fixed #666: DCFieldsSolution and FrequencyResponseSolution cannot select
+  themselves by name
+
+Changed
+=======
+
+- Drop support for Python 3.9 due to various packages no longer supporting it
+
+
+*****************************************************
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
 *****************************************************
 
+Fixed
+=====
+
+- Fixed a critical bug in :class:`finesse.analysis.actions.dc.DCFields` where the fields
+  were not always recalculated after parameter changes.
+- Fixed broken :class:`finesse.components.isolator.Isolator` component, which caused a13
+  segfault in included in a model that was being run.
+
 Added
 =====
+
+- Added a new utility function :func:`finesse.utilities.bug_report.bug_report` to make
+  it easier to report issues by automatically collecting relevant information. See
+  :ref:`reporting_issues` for an example.
 - Added a ``show`` and ``path`` argument to :meth:`finesse.model.Model.plot_graph` to
   control whether to show the plot and whether to save it to disk.
 
 Changed
 =======
+
 -  Use a more numerically stable method for calculating the frequency response of zpk
    filters which is more robust with filters with a large number of roots.
--  FieldDetectors now work with planewave models and no longer throw a warning
+-  FieldDetectors now work with planewave models and no longer throw a warning.
 
 *****************************************************
  `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_

@@ -183,7 +183,7 @@ cdef class BaseSolution(ParameterChangingTreeNode):
                     return self[key[0]][key[1:]]
         except IndexError as ex:
             # One last try if its us
-            if self.name == key:
+            if isinstance(key, str) and self.name == key:
                 return self
             raise FinesseException(f"Could not find an output `{key}` in the solution object {repr(self)}")
 
