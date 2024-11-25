@@ -18,7 +18,7 @@ cimport cython
 
 from cpython.ref cimport PyObject
 
-ctypedef (double*, double*, double*) ptr_tuple_3
+ctypedef (double*, double*, double*, double*) ptr_tuple_4
 
 cdef extern from "constants.h":
     long double PI
@@ -54,8 +54,8 @@ cdef class LaserConnections:
 
 cdef class LaserValues(BaseCValues):
     def __init__(self):
-        cdef ptr_tuple_3 ptr = (&self.P, &self.phase, &self.f)
-        cdef tuple params = ("P", "phase", "f")
+        cdef ptr_tuple_4 ptr = (&self.P, &self.phase, &self.f, &self.signals_only)
+        cdef tuple params = ("P", "phase", "f", "signals_only")
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
@@ -129,7 +129,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
         complex_t Ein = laser_scalar(ws)
         Py_ssize_t i
 
-    if ws.cvalues.signals_only:
+    if ws.cvalues.signals_only != 0:
         return
 
     if not ws.sim.is_modal:

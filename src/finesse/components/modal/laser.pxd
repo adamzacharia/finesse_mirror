@@ -55,7 +55,7 @@ cdef class LaserValues(BaseCValues):
         double P
         double phase
         double f
-        bint signals_only
+        double signals_only
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
