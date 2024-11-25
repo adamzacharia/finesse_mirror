@@ -18,8 +18,6 @@ cimport cython
 
 from cpython.ref cimport PyObject
 
-ctypedef (double*, double*, double*, double*) ptr_tuple_4
-
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
@@ -53,10 +51,28 @@ cdef class LaserConnections:
 
 
 cdef class LaserValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_4 ptr = (&self.P, &self.phase, &self.f, &self.signals_only)
-        cdef tuple params = ("P", "phase", "f", "signals_only")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, laser):
+        cdef Py_ssize_t i
+        super().__init__(laser)
+
+        assert len(self.params) >= 4, "LaserValues should have at least four parameters"
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "P":
+                self.P = self.ptr[i]
+            elif self.params[i] == "phase":
+                self.phase = self.ptr[i]
+            elif self.params[i] == "f":
+                self.f = self.ptr[i]
+            elif self.params[i] == "signals_only":
+                self.signals_only = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {laser}")
+
+        assert self.P is not NULL, "P must be set"
+        assert self.phase is not NULL, "phase must be set"
+        assert self.f is not NULL, "f must be set"
+        assert self.signals_only is not NULL, "signals_only must be set"
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):
@@ -66,7 +82,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
                 sim,
                 None,
                 LaserConnections(sim.signal) if sim.signal else None,
-                LaserValues()
+                LaserValues(owner)
                 )
         self.cvalues = self.values
         self.lc = self.signal.connections if sim.signal else None
@@ -81,7 +97,7 @@ cdef class LaserWorkspace(ConnectorWorkspace):
 
 cdef complex_t laser_scalar(LaserWorkspace ws) noexcept:
     """Scalar value for laser output"""
-    return sqrt(2 * ws.cvalues.P / ws.sim.model_settings.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase))
+    return sqrt(2 * ws.cvalues.P[0] / ws.sim.model_settings.EPSILON0_C) * cexp(1.0j * radians(ws.cvalues.phase[0]))
 
 
 cdef void fill_hom_vector(complex_t E, LaserWorkspace ws) noexcept:
@@ -129,7 +145,7 @@ cdef object c_laser_carrier_fill_rhs(ConnectorWorkspace cws) :
         complex_t Ein = laser_scalar(ws)
         Py_ssize_t i
 
-    if ws.cvalues.signals_only != 0:
+    if ws.cvalues.signals_only[0] != 0:
         return
 
     if not ws.sim.is_modal:

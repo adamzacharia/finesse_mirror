@@ -12,10 +12,10 @@ from finesse.simulations.simulation cimport BaseSimulation
 from finesse.simulations.homsolver cimport HOMSolver
 
 from cpython.ref cimport PyObject
+
 from finesse.cymath.complex cimport DenseZVector
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
 
 cdef extern from "constants.h":
     long double PI
@@ -27,10 +27,44 @@ LOGGER = logging.getLogger(__name__)
 
 
 cdef class MirrorValues(BaseCValues):
-    def __init__(MirrorValues self):
-        cdef ptr_tuple_9 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.misaligned)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","misaligned")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(MirrorValues self, object mirror):
+        cdef Py_ssize_t i
+        super().__init__(mirror)
+
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "R":
+                self.R = self.ptr[i]
+            elif self.params[i] == "T":
+                self.T = self.ptr[i]
+            elif self.params[i] == "L":
+                self.L = self.ptr[i]
+            elif self.params[i] == "phi":
+                self.phi = self.ptr[i]
+            elif self.params[i] == "Rcx":
+                self.Rcx = self.ptr[i]
+            elif self.params[i] == "Rcy":
+                self.Rcy = self.ptr[i]
+            elif self.params[i] == "xbeta":
+                self.xbeta = self.ptr[i]
+            elif self.params[i] == "ybeta":
+                self.ybeta = self.ptr[i]
+            elif self.params[i] == "misaligned":
+                self.misaligned = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {mirror}")
+
+        assert self.R is not NULL, "R must be set"
+        assert self.T is not NULL, "T must be set"
+        assert self.L is not NULL, "L must be set"
+        assert self.phi is not NULL, "phi must be set"
+        assert self.Rcx is not NULL, "Rcx must be set"
+        assert self.Rcy is not NULL, "Rcy must be set"
+        assert self.xbeta is not NULL, "xbeta must be set"
+        assert self.ybeta is not NULL, "ybeta must be set"
+        assert self.misaligned is not NULL, "misaligned must be set"
 
 
 cdef class MirrorOpticalConnections:
@@ -108,10 +142,10 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
             sim,
             MirrorOpticalConnections(owner, sim.carrier),
             MirrorSignalConnections(owner, sim.signal) if sim.signal else None,
-            MirrorValues()
+            MirrorValues(owner)
         )
         # Casting python objects to known types for faster access
-        self.mv = self.values
+        self.cvalues = self.values
         self.mcc = self.carrier.connections
         if sim.signal:
             self.mcs = self.signal.connections
@@ -214,7 +248,7 @@ cdef inline void mirror_fill_optical_2_optical(
         double t,
         double phi_0
     ) noexcept:
-    if ws.mv.misaligned >= 1:
+    if ws.cvalues.misaligned[0] >= 1:
         r = 0
 
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
@@ -318,9 +352,9 @@ cdef object c_mirror_carrier_fill(ConnectorWorkspace cws) :
     """
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
-        double t = sqrt(ws.mv.T)
-        double r = sqrt(ws.mv.R)
-        double phi = radians(ws.mv.phi)
+        double t = sqrt(ws.cvalues.T[0])
+        double r = sqrt(ws.cvalues.R[0])
+        double phi = radians(ws.cvalues.phi[0])
         Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcc.opt_conn_ptrs
         frequency_info_t *frequencies
@@ -336,9 +370,9 @@ mirror_signal_opt_fill = FillFuncWrapper.make_from_ptr(c_mirror_signal_opt_fill)
 cdef object c_mirror_signal_opt_fill(ConnectorWorkspace cws) :
     cdef:
         MirrorWorkspace ws = <MirrorWorkspace>cws
-        double t = sqrt(ws.mv.T)
-        double r = sqrt(ws.mv.R)
-        double phi = radians(ws.mv.phi)
+        double t = sqrt(ws.cvalues.T[0])
+        double r = sqrt(ws.cvalues.R[0])
+        double phi = radians(ws.cvalues.phi[0])
         Py_ssize_t i, size
         mirror_optical_connections *conn = &ws.mcs.opt_conn_ptrs
         frequency_info_t *frequencies
@@ -358,7 +392,7 @@ cdef object c_mirror_signal_mech_fill(ConnectorWorkspace cws) :
         MirrorWorkspace ws = <MirrorWorkspace>cws
         HOMSolver carrier = ws.sim.carrier
         HOMSolver signal = ws.sim.signal
-        double phi = radians(ws.mv.phi)
+        double phi = radians(ws.cvalues.phi[0])
         Py_ssize_t i, size
         mirror_optical_connections *car_conn = &ws.mcc.opt_conn_ptrs
         mirror_signal_connections *sconn = &ws.mcs.sig_conn_ptrs
@@ -724,7 +758,7 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws) :
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
-        qn_internal_loss = ws.mv.L
+        qn_internal_loss = ws.cvalues.L[0]
         if not ws.sim.is_modal:
             (<SubCCSView>noises[0][freq.index]).fill_za(factor * qn_internal_loss)
             (<SubCCSView>noises[1][freq.index]).fill_za(factor * qn_internal_loss)
@@ -732,14 +766,14 @@ cdef object c_mirror_fill_qnoise(ConnectorWorkspace cws) :
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.mv.R * ws.oconn_info[0].loss[j]
-                ws.total_losses[j] += ws.mv.T * ws.oconn_info[3].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[0].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[3].loss[j]
 
             (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.mv.R * ws.oconn_info[1].loss[j]
-                ws.total_losses[j] += ws.mv.T * ws.oconn_info[2].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[1].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[2].loss[j]
 
             (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)

@@ -33,9 +33,9 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
     cpdef update_beats(self)
 
 cdef class PD1Values(BaseCValues):
-    cdef public:
-        double f
-        double phase
+    cdef:
+        double* f
+        double* phase
 
 cdef object c_pd1_AC_output(DetectorWorkspace dws)
 
@@ -57,10 +57,10 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
         CSRMatrix K # segmentation scatter matrix
 
 cdef class PD2Values(BaseCValues):
-    cdef public:
-        double f1
-        double phase1
-        double f2
-        double phase2
+    cdef:
+        double* f1
+        double* phase1
+        double* f2
+        double* phase2
 
 cdef object c_pd2_AC_output(DetectorWorkspace dws)

@@ -1,5 +1,4 @@
 from libc.stdlib cimport free, calloc
-from libc.string cimport memcpy
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 
 from finesse.parameter cimport (
@@ -16,58 +15,25 @@ class ElementValues:
 
 cdef class BaseCValues:
     """Base class that elements should use for storing their parameter
-    values. This contains a generic method for storing a pointers to the
-    double parameter values, which is intialised using `setup()`.
+    values.
 
     Each Parameter of an element should result in a double. This won't handle
-    any other types of data.
+    any other types of data - yet.
     """
-    def __cinit__(self):
-        self.ptr = NULL
-        self.N = 0
-
-    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start) :
-        """Allocates the memory needed to store double values for the requested parameters.
-
-        Examples
-        --------
-        An array of pointers to the double variables where each parameter should be copied across
-        to.
-
-        ctypedef (double*, double*) ptr_tuple_2 # data type of double points
-
-        cdef class OpticalBandpassValues(BaseCValues):
-            def __init__(self):
-                cdef ptr_tuple_2 ptr = (&self.fc, &self.bandwidth) # array of ptrs to store parameter values at
-                cdef tuple params = ("fc", "bandwidth") # names that match up in order with pointers
-                self.setup(params, sizeof(ptr), <double**>&ptr) # call setup
-
-        Parameters
-        ----------
-        params : tuple
-            Tuple of Parameter names (case-sensitive) that an element has and needs to be stored in C values
-        data_size : unsigned long
-            number of double* pointers (or number of parameters)
-        data_start : double**
-            Pointer to array of double pointers where each parameter value should be stored
-        """
-        if self.ptr != NULL:
-            raise ValueError("Memory already allocated")
-        if data_start == NULL:
-            raise ValueError("data_start == NULL")
-
-        self.params = params
-        self.N = data_size//sizeof(double)
-
-        if len(self.params) != self.N:
-            raise ValueError("Tuple of parameters and length of double pointers does not match")
-
+    def __cinit__(self, object owner):
+        self.params = tuple(p.name for p in owner.parameters)
+        self.N = len(self.params)
         self.ptr = <double**> calloc(self.N, sizeof(double*))
 
-        if not self.ptr:
-            raise MemoryError()
+    def __init__(self, object owner):
+        cdef Py_ssize_t i
+        cdef Parameter parameter
 
-        memcpy(self.ptr, data_start, data_size)
+        for i, parameter in enumerate(owner.parameters):
+            self.ptr[i] = <double*> &parameter.__cvalue
+
+            if self.ptr[i] == NULL:
+                raise ValueError(f"Could not get pointer for {self.params[i]} in {owner}")
 
     def __dealloc__(self):
         if self.ptr != NULL:
@@ -91,9 +57,81 @@ cdef class BaseCValues:
 
         idx = self.params.index(name)
         if self.ptr[idx] == NULL:
-            raise ValueError(f"Pointer to {name} double is NULL")
+            raise ValueError(f"Pointer to {name} is NULL")
 
         ptr[0] = self.ptr[idx]
+
+    def __getattr__(self, unicode name):
+        """Retrieve the value of the attribute specified by `name`.
+        The aim here is to get the value of a parameter from the
+        underlying pointers, if nothing is found in usual python
+        methods.
+
+        Parameters
+        ----------
+        name : str
+            The name of the attribute to retrieve.
+
+        Returns
+        -------
+        value
+            The value of the attribute.
+
+        Raises
+        ------
+        ValueError
+            If the value storage pointers are not set.
+            If the parameter `name` is not found in `self.params`.
+            If the index of the parameter is out of range.
+            If the pointer to the parameter is NULL.
+        """
+        if self.ptr == NULL:
+            raise ValueError("Value storage pointers not set")
+
+        idx = self.params.index(name)
+        if idx == -1:
+            raise ValueError(f"Parameter {name} not found in {self.params}")
+        if idx >= self.N:
+            raise ValueError(f"Index {idx} out of range for {self.params}")
+
+        if self.ptr[idx] == NULL:
+            raise ValueError(f"Pointer to {name} is NULL")
+        return self.ptr[idx][0]
+
+    def __setattr__(self, unicode name, value):
+        """Set the attribute of the object, the underlying pointer to
+        the value is updated. This will only be invoked if the attribute
+        wasn't found using the usual python methods.
+
+        Parameters
+        ----------
+        name : str
+            The name of the attribute to set.
+        value : any
+            The value to set the attribute to.
+
+        Raises
+        ------
+        ValueError
+            If the value storage pointers are not set.
+            If the parameter name is not found in the params list.
+            If the index of the parameter is out of range.
+            If the pointer to the parameter is NULL.
+        """
+        if self.ptr == NULL:
+            raise ValueError("Value storage pointers not set")
+
+        if name not in self.params:
+            raise ValueError(f"Parameter '{name}' not found in {self.params} in {self}")
+
+        idx = self.params.index(name)
+        if idx >= self.N:
+            raise ValueError(f"Index {idx} out of range for {self.params}")
+
+        if self.ptr[idx] == NULL:
+            raise ValueError(f"Pointer to {name} is NULL")
+
+        self.ptr[idx][0] = float(value)
 
 
 cdef class ElementWorkspace:

@@ -13,9 +13,9 @@ cimport numpy as np
 
 
 cdef class OpticalBandpassValues(BaseCValues):
-    cdef public:
-        double fc
-        double bandwidth
+    cdef:
+        double* fc
+        double* bandwidth
 
 
 cdef struct optical_bandpass_connections:

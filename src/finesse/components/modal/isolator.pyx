@@ -6,19 +6,26 @@ from cpython.ref cimport PyObject
 
 import logging
 
-ctypedef (double*, ) ptr_tuple_1
-
 
 LOGGER = logging.getLogger(__name__)
 
 # TODO (sjr) make c_isolator_fill function?
 
 cdef class IsolatorValues(BaseCValues):
-    def __init__(IsolatorValues self):
-        cdef ptr_tuple_1 ptr = (&self.S, )
-        cdef tuple params = ("S", )
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(IsolatorValues self, object isolator):
+        cdef Py_ssize_t i
+        super().__init__(isolator)
 
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "S":
+                self.S = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {isolator}")
+
+        assert self.S is not NULL, "S must be set"
 
 cdef class IsolatorConnections:
     def __cinit__(self, SparseSolver mtx):
@@ -41,7 +48,7 @@ cdef class IsolatorWorkspace(KnmConnectorWorkspace):
             sim,
             IsolatorConnections(sim.carrier),
             signal_connections,
-            IsolatorValues()
+            IsolatorValues(owner)
         )
         self.P1i_id = sim.trace_node_index[owner.p1.i]
         self.P1o_id = sim.trace_node_index[owner.p1.o]

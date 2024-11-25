@@ -36,10 +36,10 @@ cdef class SqueezerNoiseSources:
 
 
 cdef class SqueezerValues(BaseCValues):
-    cdef public:
-        double db
-        double angle
-        double f
+    cdef:
+        double* db
+        double* angle
+        double* f
 
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
@@ -47,7 +47,7 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
         Py_ssize_t fsrc_car_idx
         Py_ssize_t fcar_sig_sb_idx[2]
         Py_ssize_t node_id
-        SqueezerValues v
+        SqueezerValues cvalues
         SqueezerNoiseSources ns
         complex_t[:, ::1] qn_coeffs
         complex_t[::1] qn_coeffs_diag

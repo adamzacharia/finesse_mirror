@@ -66,13 +66,15 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
 
 
 cdef class SpaceValues(BaseCValues):
-    cdef public:
-        double L
-        double nr
+    cdef:
+        double* L
+        double* nr
 
         # Holds user and bt gouy values
-        double user_gouy_x
-        double user_gouy_y
+        double* user_gouy_x
+        double* user_gouy_y
+
+    cdef public:
         double computed_gouy_x
         double computed_gouy_y
 
@@ -97,7 +99,7 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
     cdef:
         SpaceOpticalConnections sco
         SpaceSignalConnections scs
-        SpaceValues sv
+        SpaceValues cvalues
 
         # Only element B of ABCD matrix can change, store pointer
         # to compiled changing expression for this element here

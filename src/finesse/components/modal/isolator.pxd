@@ -10,8 +10,8 @@ from cpython.ref cimport PyObject
 
 
 cdef class IsolatorValues(BaseCValues):
-    cdef public:
-        double S
+    cdef:
+        double* S
 
 
 cdef struct isolator_connections:

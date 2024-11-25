@@ -181,18 +181,18 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
 
 
 cdef class BeamsplitterValues(BaseCValues):
-    cdef public:
-        double R
-        double T
-        double L
-        double phi
-        double Rcx
-        double Rcy
-        double xbeta
-        double ybeta
-        double alpha
-        double plane
-        double misaligned
+    cdef:
+        double* R
+        double* T
+        double* L
+        double* phi
+        double* Rcx
+        double* Rcy
+        double* xbeta
+        double* ybeta
+        double* alpha
+        double* plane
+        double* misaligned
 
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):

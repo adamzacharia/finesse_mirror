@@ -18,7 +18,6 @@ from libc.stdlib cimport free, calloc
 
 import logging
 
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 cdef extern from "constants.h":
     long double PI
@@ -143,10 +142,51 @@ cdef class BeamsplitterSignalConnections(BeamsplitterOpticalConnections):
 
 
 cdef class BeamsplitterValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_11 ptr = (&self.R, &self.T, &self.L, &self.phi, &self.Rcx, &self.Rcy, &self.xbeta, &self.ybeta, &self.alpha, &self.plane, &self.misaligned)
-        cdef tuple params = ("R","T","L","phi","Rcx","Rcy","xbeta","ybeta","alpha","plane","misaligned")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, object beamsplitter):
+        cdef Py_ssize_t i
+        super().__init__(beamsplitter)
+
+        for i in range(len(self.params)):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "R":
+                self.R = self.ptr[i]
+            elif self.params[i] == "T":
+                self.T = self.ptr[i]
+            elif self.params[i] == "L":
+                self.L = self.ptr[i]
+            elif self.params[i] == "phi":
+                self.phi = self.ptr[i]
+            elif self.params[i] == "Rcx":
+                self.Rcx = self.ptr[i]
+            elif self.params[i] == "Rcy":
+                self.Rcy = self.ptr[i]
+            elif self.params[i] == "xbeta":
+                self.xbeta = self.ptr[i]
+            elif self.params[i] == "ybeta":
+                self.ybeta = self.ptr[i]
+            elif self.params[i] == "alpha":
+                self.alpha = self.ptr[i]
+            elif self.params[i] == "plane":
+                self.plane = self.ptr[i]
+            elif self.params[i] == "misaligned":
+                self.misaligned = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {beamsplitter}")
+
+        assert self.R is not NULL, "R not defined"
+        assert self.T is not NULL, "T not defined"
+        assert self.L is not NULL, "L not defined"
+        assert self.phi is not NULL, "phi not defined"
+        assert self.Rcx is not NULL, "Rcx not defined"
+        assert self.Rcy is not NULL, "Rcy not defined"
+        assert self.xbeta is not NULL, "xbeta not defined"
+        assert self.ybeta is not NULL, "ybeta not defined"
+        assert self.alpha is not NULL, "alpha not defined"
+        assert self.plane is not NULL, "plane not defined"
+        assert self.misaligned is not NULL, "misaligned not defined"
+
 
 
 cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
@@ -158,7 +198,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
             sim,
             BeamsplitterOpticalConnections(owner, sim.carrier),
             BeamsplitterSignalConnections(owner, sim.signal) if sim.signal else None,
-            BeamsplitterValues()
+            BeamsplitterValues(owner)
         )
         # Store direct type cast for C access
         self.boc = self.carrier.connections
@@ -340,7 +380,7 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         double phi_0,
         double alpha
     ) noexcept:
-    if ws.cvalues.misaligned >= 1:
+    if ws.cvalues.misaligned[0] != 0:
         r = 0
 
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
@@ -457,10 +497,10 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
         HOMSolver carrier = ws.sim.carrier
-        double r = sqrt(ws.cvalues.R)
-        double t = sqrt(ws.cvalues.T)
-        double phi = DEG2RAD * ws.cvalues.phi
-        double alpha = DEG2RAD * ws.cvalues.alpha
+        double r = sqrt(ws.cvalues.R[0])
+        double t = sqrt(ws.cvalues.T[0])
+        double phi = DEG2RAD * ws.cvalues.phi[0]
+        double alpha = DEG2RAD * ws.cvalues.alpha[0]
 
         Py_ssize_t _i, size
         frequency_info_t *frequencies
@@ -480,10 +520,10 @@ cdef object c_beamsplitter_signal_fill(ConnectorWorkspace cws) :
     cdef:
         BeamsplitterWorkspace ws = <BeamsplitterWorkspace>cws
         HOMSolver carrier = ws.sim.carrier
-        double r = sqrt(ws.cvalues.R)
-        double t = sqrt(ws.cvalues.T)
-        double phi = DEG2RAD * ws.cvalues.phi
-        double alpha = DEG2RAD * ws.cvalues.alpha
+        double r = sqrt(ws.cvalues.R[0])
+        double t = sqrt(ws.cvalues.T[0])
+        double phi = DEG2RAD * ws.cvalues.phi[0]
+        double alpha = DEG2RAD * ws.cvalues.alpha[0]
         Py_ssize_t _i, size
 
         frequency_info_t *frequencies
@@ -1060,7 +1100,7 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws) :
     for i in range(ws.sim.signal.optical_frequencies.size):
         freq = &(ws.sim.signal.optical_frequencies.frequency_info[i])
         factor = 0.5 * (1 + freq.f_car[0] / ws.sim.model_settings.f0)
-        qn_internal_loss = ws.cvalues.L
+        qn_internal_loss = ws.cvalues.L[0]
         if not ws.sim.is_modal:
             (<SubCCSView>noises[0][freq.index]).fill_za(factor * qn_internal_loss)
             (<SubCCSView>noises[1][freq.index]).fill_za(factor * qn_internal_loss)
@@ -1070,24 +1110,24 @@ cdef object c_beamsplitter_fill_qnoise(ConnectorWorkspace cws) :
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[1].loss[j]
-                ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[6].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[1].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[6].loss[j]
             (<SubCCSView>noises[0][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[0].loss[j]
-                ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[7].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[0].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[7].loss[j]
             (<SubCCSView>noises[1][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[3].loss[j]
-                ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[4].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[3].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[4].loss[j]
             (<SubCCSView>noises[2][freq.index]).fill_za_dv(factor, ws.total_losses)
             ws.total_losses[:] = 0
             for j in range(ws.sim.signal.nhoms):
                 ws.total_losses[j] += qn_internal_loss
-                ws.total_losses[j] += ws.cvalues.R * ws.oconn_info[2].loss[j]
-                ws.total_losses[j] += ws.cvalues.T * ws.oconn_info[5].loss[j]
+                ws.total_losses[j] += ws.cvalues.R[0] * ws.oconn_info[2].loss[j]
+                ws.total_losses[j] += ws.cvalues.T[0] * ws.oconn_info[5].loss[j]
             (<SubCCSView>noises[3][freq.index]).fill_za_dv(factor, ws.total_losses)

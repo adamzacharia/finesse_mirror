@@ -11,18 +11,25 @@ from cpython.ref cimport PyObject
 
 import logging
 
-ctypedef (double*, ) ptr_tuple_1
-
 
 LOGGER = logging.getLogger(__name__)
 
 
 cdef class LensValues(BaseCValues):
-    def __init__(LensValues self):
-        cdef ptr_tuple_1 ptr = (&self.f, )
-        cdef tuple params = ("f", )
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(LensValues self, lens):
+        cdef Py_ssize_t i
+        super().__init__(lens)
 
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "f":
+                self.f = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {lens}")
+
+        assert self.f is not NULL, "f must be set"
 
 cdef class LensConnections:
     def __cinit__(self, BaseSimulation sim):
@@ -40,7 +47,7 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
             sim,
             LensConnections(sim),
             None,
-            LensValues()
+            LensValues(owner)
         )
         self.lc = self.carrier.connections
         self.lv = self.values

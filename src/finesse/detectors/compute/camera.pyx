@@ -61,7 +61,6 @@ from finesse.cymath.homs cimport (
 from finesse.utilities.cyomp cimport determine_nthreads_even
 from finesse.simulations.sparse.solver cimport SparseSolver
 
-ctypedef (double*,) ptr_tuple_1
 
 cdef extern from "constants.h":
     double INV_ROOT2
@@ -171,14 +170,21 @@ cdef class CCDLineWorkspace(CameraWorkspace):
 ### Field / complex camera type workspaces ###
 
 cdef class ComplexCameraValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_1 ptr = (&self.f, )
-        cdef tuple params = ("f", )
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, obj):
+        cdef Py_ssize_t i
+        super().__init__(obj)
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "f":
+                self.f = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
+
+        assert self.f is not NULL, "f must be set"
 
 cdef class ComplexCameraWorkspace(CameraWorkspace):
     def __init__(self, owner, sim):
-        super().__init__(owner, sim, ComplexCameraValues())
+        super().__init__(owner, sim, ComplexCameraValues(owner))
         self.v = <ComplexCameraValues>self.values
 
 cdef class FieldCameraWorkspace(ComplexCameraWorkspace):
@@ -209,7 +215,7 @@ cdef complex_t field_beam_pixel(ComplexCameraWorkspace cws, double x, double y) 
 
     for freq_idx in range(Nfreqs):
         freq = &cws.sim.carrier.optical_frequencies.frequency_info[freq_idx]
-        if float_eq(freq.f, cws.v.f):
+        if float_eq(freq.f, cws.v.f[0]):
             at = COMPLEX_0
             for k in range(Nfields):
                 field_idx = cws.unmasked_mode_indices[k]

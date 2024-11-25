@@ -26,17 +26,6 @@ cimport finesse.constants
 
 from libc.stdlib cimport calloc, realloc, free
 
-ctypedef (double*,) ptr_tuple_1
-ctypedef (double*, double*) ptr_tuple_2
-ctypedef (double*, double*, double*) ptr_tuple_3
-ctypedef (double*, double*, double*, double*) ptr_tuple_4
-ctypedef (double*, double*, double*, double*, double*) ptr_tuple_5
-ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
-ctypedef (double*, double*, double*, double*, double*, double*, double*) ptr_tuple_7
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_8
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_9
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_10
-ctypedef (double*, double*, double*, double*, double*, double*, double*, double*, double*, double*, double*) ptr_tuple_11
 
 IF UNAME_SYSNAME == "Windows":
     cdef extern from "<math.h>":
@@ -345,10 +334,20 @@ cdef c_pd0_DC_output_masked(DetectorWorkspace dws) :
 ### PD1 workspace & output funcs ###
 
 cdef class PD1Values(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
-        cdef tuple params = ("f", "phase")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, obj):
+        cdef Py_ssize_t i
+        super().__init__(obj)
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "f":
+                self.f = self.ptr[i]
+            elif self.params[i] == "phase":
+                self.phase = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
+
+        assert self.f is not NULL, "f must be set"
+        assert self.phase is not NULL, "phase must be set"
 
 
 cdef class PD1Workspace(MaskedDetectorWorkspace):
@@ -367,9 +366,9 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
                     f"Powerdetector {self} is demodulating at the signal frequency, but fsig is set to None"
                 )
         if self.is_audio_mixing:
-            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_signal=True, needs_carrier=True)
+            super().__init__(owner, sim, PD1Values(owner), oinfo=oinfo, needs_signal=True, needs_carrier=True)
         else:
-            super().__init__(owner, sim, PD1Values(), oinfo=oinfo, needs_carrier=True)
+            super().__init__(owner, sim, PD1Values(owner), oinfo=oinfo, needs_carrier=True)
         self.cvalues = <PD1Values>self.values
         self.is_f_changing = frequency.is_changing
         self.is_phase_changing = phase.is_changing if phase is not None else False
@@ -430,7 +429,7 @@ cdef class PD1Workspace(MaskedDetectorWorkspace):
             f1 = &carrier.optical_frequencies.frequency_info[i]
             for j in range(Nf):
                 f2 = &carrier.optical_frequencies.frequency_info[j]
-                if abs((f1.f - f2.f) - self.cvalues.f) < 1e-14:
+                if abs((f1.f - f2.f) - self.cvalues.f[0]) < 1e-14:
                     beats.append((
                         (self.dc_node_id, f1.index),
                         (self.dc_node_id, f2.index),
@@ -516,7 +515,7 @@ cdef object c_pd1_AC_output(DetectorWorkspace dws) :
         Py_ssize_t Nf = carrier.optical_frequencies.size
         Py_ssize_t Nc = 0
         Py_ssize_t Ns = 0
-        double demod_phase = (ws.phase_offset + ws.cvalues.phase) * finesse.constants._DEG2RAD
+        double demod_phase = (ws.phase_offset + ws.cvalues.phase[0]) * finesse.constants._DEG2RAD
     ws.Aij = 0
     if ws.is_segmented:
         for F in range(Nf):
@@ -584,7 +583,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws) :
         complex_t tmp, z
         complex_t* E1
         complex_t* E2
-        double demod_phase = (ws.phase_offset + ws.cvalues.phase) * finesse.constants._DEG2RAD
+        double demod_phase = (ws.phase_offset + ws.cvalues.phase[0]) * finesse.constants._DEG2RAD
 
     ws.Aij = 0
 
@@ -612,7 +611,7 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws) :
             f1 = &carrier.optical_frequencies.frequency_info[i]
             for j in range(carrier.optical_frequencies.size):
                 f2 = &carrier.optical_frequencies.frequency_info[j]
-                if float_eq(f1.f - f2.f, ws.cvalues.f):
+                if float_eq(f1.f - f2.f, ws.cvalues.f[0]):
                     if ws.is_segmented:
                         # get indicies pointing to start of particular frequency
                         i = carrier.field_fast(ws.dc_node_id, f1.index, 0)
@@ -646,10 +645,29 @@ cdef object c_pd1_DC_output(DetectorWorkspace dws) :
 
 
 cdef class PD2Values(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_4 ptr = (&self.f1, &self.phase1, &self.f2, &self.phase2)
-        cdef tuple params = ("f1", "phase1", "f2", "phase2")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, obj):
+        cdef Py_ssize_t i
+        super().__init__(obj)
+
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "f1":
+                self.f1 = self.ptr[i]
+            elif self.params[i] == "f2":
+                self.f2 = self.ptr[i]
+            elif self.params[i] == "phase1":
+                self.phase1 = self.ptr[i]
+            elif self.params[i] == "phase2":
+                self.phase2 = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
+
+        assert self.f1 is not NULL, "f1 must be set"
+        assert self.f2 is not NULL, "f2 must be set"
+        assert self.phase1 is not NULL, "phase1 must be set"
+        assert self.phase2 is not NULL, "phase2 must be set"
 
 
 cdef class PD2Workspace(MaskedDetectorWorkspace):
@@ -665,9 +683,9 @@ cdef class PD2Workspace(MaskedDetectorWorkspace):
             self.is_audio_mixing = check_is_fsig(sim.model, f2)
 
         if self.is_audio_mixing:
-            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True, needs_signal=True)
+            super().__init__(owner, sim, PD2Values(owner), oinfo=oinfo, needs_carrier=True, needs_signal=True)
         else:
-            super().__init__(owner, sim, PD2Values(), oinfo=oinfo, needs_carrier=True)
+            super().__init__(owner, sim, PD2Values(owner), oinfo=oinfo, needs_carrier=True)
 
         self.cvalues = <PD2Values>self.values
         self.homs = sim.model_settings.homs_view
@@ -718,8 +736,8 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws) :
         Py_ssize_t i, j, k
         Py_ssize_t m # mode index
         complex_t tmp, phs
-        double f_plus = ws.cvalues.f1 + ws.cvalues.f2
-        double f_minus = ws.cvalues.f2 - ws.cvalues.f1
+        double f_plus = ws.cvalues.f1[0] + ws.cvalues.f2[0]
+        double f_minus = ws.cvalues.f2[0] - ws.cvalues.f1[0]
         Py_ssize_t Nf = carrier.optical_frequencies.size
         int N = ws.sim.model_settings.num_HOMs
 
@@ -748,14 +766,14 @@ cdef object c_pd2_DC_output(DetectorWorkspace dws) :
                         ws.z2 += (carrier.get_out_fast(ws.dc_node_id, f1.index, m) *
                             conj(carrier.get_out_fast(ws.dc_node_id, f2.index, m)))
 
-    if ws.cvalues.phase1:
-        phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase1[0] != 0:
+        phs = cexp(-1j * ws.cvalues.phase1[0] * finesse.constants._DEG2RAD)
         tmp = ws.z1 * phs + ws.z2 * conj(phs)
     else:
         tmp = ws.z1 + ws.z2
 
-    if ws.cvalues.phase2:
-        tmp *= cexp(-1j * ws.cvalues.phase2 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase2[0] != 0:
+        tmp *= cexp(-1j * ws.cvalues.phase2[0] * finesse.constants._DEG2RAD)
 
     # Factor 1/2 from demod gain
     # And a mystery factor of two to match up with v2
@@ -783,7 +801,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws) :
 
     ws.z1 = 0
     ws.z2 = 0
-    phs = cexp(-1j * ws.cvalues.phase1 * finesse.constants._DEG2RAD)
+    phs = cexp(-1j * ws.cvalues.phase1[0] * finesse.constants._DEG2RAD)
 
     # Here we loop over each of the carrier beats and apply the relevant signal sideband
     # beats. This should be the equivalent code in readout elements but they fill the maxtrix
@@ -793,7 +811,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws) :
         for j in range(Nf):
             f2 = &carrier.optical_frequencies.frequency_info[j]
             df = f1.f - f2.f
-            if float_eq(df, -ws.cvalues.f1):
+            if float_eq(df, -ws.cvalues.f1[0]):
                 # negative beats get negative demod phase
                 if ws.is_segmented:
                     # Compute E(carrier)^T @ K @ E(lower)^*
@@ -819,7 +837,7 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws) :
                         car2 = carrier.get_out_fast(ws.dc_node_id, f2.index, m)
                         ws.z2 += signal.get_out_fast(ws.ac_node_id, f1.audio_upper_index, m) * conj(car2)
 
-            if float_eq(df, ws.cvalues.f1):
+            if float_eq(df, ws.cvalues.f1[0]):
                 # positive beats get positive demod phase
                 if ws.is_segmented:
                     # Compute E(carrier)^T @ K @ E(lower)^*
@@ -848,8 +866,8 @@ cdef object c_pd2_AC_output(DetectorWorkspace dws) :
     # 1/2 from cos(X)*cos(Y) = 1/2(cos(X+Y)+cos(X-Y)) expansion
     tmp = (ws.z1 * phs + ws.z2 * conj(phs)) * 0.5
 
-    if ws.cvalues.phase2:
-       tmp *= cexp(-1j * ws.cvalues.phase2 * finesse.constants._DEG2RAD)
+    if ws.cvalues.phase2[0]:
+       tmp *= cexp(-1j * ws.cvalues.phase2[0] * finesse.constants._DEG2RAD)
 
     # Factor of two because of signal scaling
     if ws.output_real:

@@ -17,8 +17,6 @@ from scipy.special import jn
 
 import logging
 
-ctypedef (double*, double*, double*) ptr_tuple_3
-
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
@@ -29,10 +27,35 @@ LOGGER = logging.getLogger(__name__)
 cdef double[:,::1] abcd_unity = np.eye(2, dtype=float)
 
 cdef class ModulatorValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_3 ptr = (&self.f, &self.midx, &self.phase)
-        cdef tuple params = ("f", "midx", "phase")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, modulator):
+        cdef Py_ssize_t i
+        super().__init__(modulator)
+
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "f":
+                self.f = self.ptr[i]
+            elif self.params[i] == "midx":
+                self.midx = self.ptr[i]
+            elif self.params[i] == "phase":
+                self.phase = self.ptr[i]
+            elif self.params[i] == "mod_type":
+                self.mod_type = self.ptr[i]
+            elif self.params[i] == "order":
+                self.order = self.ptr[i]
+            elif self.params[i] == "positive_only":
+                self.positive_only = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {modulator}")
+
+        assert self.f is not NULL, "f must be set"
+        assert self.midx is not NULL, "midx must be set"
+        assert self.phase is not NULL, "phase must be set"
+        assert self.mod_type is not NULL, "mod_type must be set"
+        assert self.order is not NULL, "order must be set"
+        assert self.positive_only is not NULL, "positive_only must be set"
 
 
 cdef class ModulatorOpticalConnections:
@@ -50,7 +73,7 @@ cdef class ModulatorOpticalConnections:
 
 cdef class ModulatorSignalConnections:
     """Contains C accessible references to submatrices for
-    optical connections for this element.
+    optical connections for this eleme  nt.
     """
     def __cinit__(self, SparseSolver mtx):
         cdef int Nf = mtx.optical_frequencies.size
@@ -109,7 +132,7 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             sim,
             ModulatorOpticalConnections(sim.carrier),
             ModulatorSignalConnections(sim.signal) if sim.signal else None,
-            ModulatorValues()
+            ModulatorValues(owner)
         )
 
         self.nr1 = refractive_index(owner.p1)
@@ -212,23 +235,25 @@ cdef object compute_factors(ModulatorWorkspace ws) :
     This function still needs optimising, plenty of Python calls still
     """
     cdef:
-        double phi = radians(ws.cvalues.phase)
-        double midx = ws.cvalues.midx
+        double phi = radians(ws.cvalues.phase[0])
+        double midx = ws.cvalues.midx[0]
         Py_ssize_t i
 
-    if ws.cvalues.mod_type == ModulatorType.am:
+    if int(ws.cvalues.mod_type[0]) == ModulatorType.am:
         ws.amps[:] = 0.25 * midx
         ws.amps[0] = 1.0 - 0.5 * midx
-    elif ws.cvalues.mod_type == ModulatorType.pm:
+    elif int(ws.cvalues.mod_type[0]) == ModulatorType.pm:
         ws.amps[:] = jn(ws.orders, midx)
         phi += 0.5 * PI
+    else:
+        raise ValueError("Unknown modulator type")
 
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
-    if ws.cvalues.positive_only:
+    if ws.cvalues.positive_only[0] != 0:
         ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps_view[0])
 
-        for i in range(-ws.cvalues.order, 0):
+        for i in range(-int(ws.cvalues.order[0]), 0):
             ws.amps[ws.N_orders + i] = 0.0
 
     # TODO ddb can use a faster outer product here probably
@@ -293,7 +318,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
     """Fills the phase noise to output optical field coupling for a phase modulator
     """
     cdef:
-        double midx = ws.cvalues.midx
+        double midx = ws.cvalues.midx[0]
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
         frequency_info_t *f
@@ -344,7 +369,7 @@ cdef object fill_phase_mod_amp_2_optical_signals(
         \\delta \\left(\\left(\\frac{m J_{k - 1}\\left(m\\right)}{4} - \\frac{m J_{k + 1}\\left(m\\right)}{4}\\right) e^{i \\Omega t} + \\left(\\frac{m J_{k - 1}\\left(m\\right)}{4} - \\frac{m J_{k + 1}\\left(m\\right)}{4}\\right) e^{- i \\Omega t}\\right) + J_{k}\\left(m\\right)
     """
     cdef:
-        double midx = ws.cvalues.midx
+        double midx = ws.cvalues.midx[0]
         modulator_coupling_order* mco = NULL
         Py_ssize_t i = 0
         double J_m1, J, J_p1

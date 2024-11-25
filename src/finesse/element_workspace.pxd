@@ -15,7 +15,6 @@ cdef class BaseCValues:
         double **ptr
         tuple params
 
-    cdef setup(self, tuple params, Py_ssize_t data_size, double** data_start)
     cdef get_param_ptr(self, unicode name, double**ptr)
 
 

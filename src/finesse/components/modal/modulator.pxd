@@ -21,13 +21,13 @@ cdef struct modulator_coupling_order:
 
 
 cdef class ModulatorValues(BaseCValues):
-    cdef public:
-        double f
-        double midx
-        double phase
-        int mod_type
-        int order
-        bint positive_only
+    cdef:
+        double* f
+        double* midx
+        double* phase
+        double* mod_type # should be int
+        double* order # should be int
+        double* positive_only # should be bool
 
 cdef struct modulator_optical_connections:
     # Couples frequencies

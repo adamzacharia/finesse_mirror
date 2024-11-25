@@ -26,34 +26,67 @@ cdef extern from "constants.h":
     long double H_PLANCK
     double ROOT2
 
-ctypedef (double*, double*) ptr_tuple_2
-ctypedef (double*, double*, double*, double*) ptr_tuple_4
-ctypedef (double*, double*, double*, double*, double*, double*) ptr_tuple_6
 
 # The names of these f, f1,f2,f3 etc. have to match the model parameters
 # defined by the owner. Which is a bit annoying.
 
 cdef class QND1Values(BaseCValues):
-    cdef public:
-        double f, phase
+    cdef:
+        double* f
+        double* phase
 
-    def __init__(self):
-        cdef ptr_tuple_2 ptr = (&self.f, &self.phase)
-        cdef tuple params = ("f", "phase")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, obj):
+        cdef Py_ssize_t i
+        super().__init__(obj)
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "f":
+                self.f = self.ptr[i]
+            elif self.params[i] == "phase":
+                self.phase = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
+
+        assert self.f is not NULL, "f must be set"
+        assert self.phase is not NULL, "phase must be set"
+
 
 cdef class QNDNValues(BaseCValues):
-    cdef public:
-        double f1, phase1
-        double f2, phase2
-        double f3, phase3
+    cdef:
+        double* f1
+        double* phase1
+        double* f2
+        double* phase2
+        double* f3
+        double* phase3
 
-    def __init__(self):
-        cdef ptr_tuple_6 ptr = (
-                &self.f1, &self.phase1, &self.f2, &self.phase2, &self.f3, &self.phase3
-                )
-        cdef tuple params = ("f1", "phase1", "f2", "phase2", "f3", "phase3")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, obj):
+        cdef Py_ssize_t i
+        super().__init__(obj)
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "f1":
+                self.f1 = self.ptr[i]
+            elif self.params[i] == "phase1":
+                self.phase1 = self.ptr[i]
+            elif self.params[i] == "f2":
+                self.f2 = self.ptr[i]
+            elif self.params[i] == "phase2":
+                self.phase2 = self.ptr[i]
+            elif self.params[i] == "f3":
+                self.f3 = self.ptr[i]
+            elif self.params[i] == "phase3":
+                self.phase3 = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
+
+        assert self.f1 is not NULL, "f1 must be set"
+        assert self.phase1 is not NULL, "phase1 must be set"
+        assert self.f2 is not NULL, "f2 must be set"
+        assert self.phase2 is not NULL, "phase2 must be set"
+        assert self.f3 is not NULL, "f3 must be set"
+        assert self.phase3 is not NULL, "phase3 must be set"
+
 
 cdef class QND0Workspace(DetectorWorkspace):
     cdef:
@@ -214,9 +247,9 @@ cdef class QNDNWorkspace(DetectorWorkspace):
         self.carrier_demods = carrier_demods
         num_carrier_demod = len(carrier_demods)
         if num_carrier_demod == 1:
-            _values = QND1Values()
+            _values = QND1Values(owner)
         else:
-            _values = QNDNValues()
+            _values = QNDNValues(owner)
         super().__init__(owner, sim, _values, needs_noise=True)
         self.cvalues = <QNDNValues>self.values
 
@@ -277,14 +310,14 @@ cdef class QNDNWorkspace(DetectorWorkspace):
             double freq
             HOMSolver signal = self.sim.signal
 
-        self.freqs[0] = self.cvalues.f1
-        self.phases[0] = self.cvalues.phase1
+        self.freqs[0] = self.cvalues.f1[0]
+        self.phases[0] = self.cvalues.phase1[0]
         if self.num_demod > 2:
-            self.freqs[1] = self.cvalues.f2
-            self.phases[1] = self.cvalues.phase2
+            self.freqs[1] = self.cvalues.f2[0]
+            self.phases[1] = self.cvalues.phase2[0]
         if self.num_demod > 3:
-            self.freqs[2] = self.cvalues.f3
-            self.phases[2] = self.cvalues.phase3
+            self.freqs[2] = self.cvalues.f3[0]
+            self.phases[2] = self.cvalues.phase3[0]
         self.freqs[self.num_demod - 1] = self.sim.model_settings.fsig
         self.phases[self.num_demod - 1] = 0  # fsig demod doesn't affect result, so assume 0
 
@@ -451,10 +484,10 @@ cdef object c_qndN_output(DetectorWorkspace self) :
 
     if ws.nsr:
         if ws.num_demod == 2:
-            (<PD2Workspace>ws.pd_ws).cvalues.f1 = ws.cvalues.f1
-            (<PD2Workspace>ws.pd_ws).cvalues.phase1 = ws.cvalues.phase1
-            (<PD2Workspace>ws.pd_ws).cvalues.f2 = 0
-            (<PD2Workspace>ws.pd_ws).cvalues.phase2 = 0
+            (<PD2Workspace>ws.pd_ws).cvalues.f1[0] = ws.cvalues.f1[0]
+            (<PD2Workspace>ws.pd_ws).cvalues.phase1[0] = ws.cvalues.phase1[0]
+            (<PD2Workspace>ws.pd_ws).cvalues.f2[0] = 0
+            (<PD2Workspace>ws.pd_ws).cvalues.phase2[0] = 0
         else:
             raise ValueError(f"Can't calculate NSR for {ws.num_demod-1} RF demodulations")
         pdo = c_pd2_AC_output(ws.pd_ws)
@@ -628,9 +661,9 @@ cdef class QShotNWorkspace(DetectorWorkspace):
         self.carrier_demods = carrier_demods
         num_carrier_demod = len(carrier_demods)
         if num_carrier_demod == 1:
-            _values = QND1Values()
+            _values = QND1Values(owner)
         else:
-            _values = QNDNValues()
+            _values = QNDNValues(owner)
         super().__init__(owner, sim, _values, oinfo=output_info, needs_noise=True)
         self.cvalues = <QNDNValues>self.values
 
@@ -675,14 +708,14 @@ cdef class QShotNWorkspace(DetectorWorkspace):
             frequency_info_t f
             double freq
 
-        self.freqs[0] = self.cvalues.f1
-        self.phases[0] = self.cvalues.phase1
+        self.freqs[0] = self.cvalues.f1[0]
+        self.phases[0] = self.cvalues.phase1[0]
         if self.num_demod > 2:
-            self.freqs[1] = self.cvalues.f2
-            self.phases[1] = self.cvalues.phase2
+            self.freqs[1] = self.cvalues.f2[0]
+            self.phases[1] = self.cvalues.phase2[0]
         if self.num_demod > 3:
-            self.freqs[2] = self.cvalues.f3
-            self.phases[2] = self.cvalues.phase3
+            self.freqs[2] = self.cvalues.f3[0]
+            self.phases[2] = self.cvalues.phase3[0]
         self.freqs[self.num_demod - 1] = self.sim.model_settings.fsig
         self.phases[self.num_demod - 1] = 0  # fsig demod doesn't affect result, so assume 0
 
@@ -766,10 +799,10 @@ cdef object c_qshotN_output(DetectorWorkspace self) :
 
     if ws.nsr:
         if ws.num_demod == 2:
-            (<PD2Workspace>ws.pd_ws).cvalues.f1 = ws.cvalues.f1
-            (<PD2Workspace>ws.pd_ws).cvalues.phase1 = ws.cvalues.phase1
-            (<PD2Workspace>ws.pd_ws).cvalues.f2 = 0
-            (<PD2Workspace>ws.pd_ws).cvalues.phase2 = 0
+            (<PD2Workspace>ws.pd_ws).cvalues.f1[0] = ws.cvalues.f1[0]
+            (<PD2Workspace>ws.pd_ws).cvalues.phase1[0] = ws.cvalues.phase1[0]
+            (<PD2Workspace>ws.pd_ws).cvalues.f2[0] = 0
+            (<PD2Workspace>ws.pd_ws).cvalues.phase2[0] = 0
         else:
             raise ValueError(f"Can't calculate NSR for {ws.num_demod-1} RF demodulations")
         pdo = c_pd2_AC_output(ws.pd_ws)

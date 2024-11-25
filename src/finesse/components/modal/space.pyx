@@ -23,9 +23,6 @@ cdef extern from "math.h":
     double cos(double)
 
 
-ctypedef (double*, double*, double*, double*) ptr_tuple_4
-
-
 cdef extern from "constants.h":
     long double PI
     double C_LIGHT
@@ -66,10 +63,29 @@ cdef class SpaceSignalConnections(SpaceOpticalConnections):
 
 
 cdef class SpaceValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_4 ptr = (&self.L, &self.nr, &self.user_gouy_x, &self.user_gouy_y)
-        cdef tuple params = ("L","nr","user_gouy_x","user_gouy_y") #
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, space):
+        cdef Py_ssize_t i
+        super().__init__(space)
+
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "L":
+                self.L = self.ptr[i]
+            elif self.params[i] == "nr":
+                self.nr = self.ptr[i]
+            elif self.params[i] == "user_gouy_x":
+                self.user_gouy_x = self.ptr[i]
+            elif self.params[i] == "user_gouy_y":
+                self.user_gouy_y = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {space}")
+
+        assert self.L is not NULL, "L must be set"
+        assert self.nr is not NULL, "nr must be set"
+        assert self.user_gouy_x is not NULL, "user_gouy_x must be set"
+        assert self.user_gouy_y is not NULL, "user_gouy_y must be set"
 
 
 cdef class SpaceWorkspace(ConnectorWorkspace):
@@ -81,14 +97,14 @@ cdef class SpaceWorkspace(ConnectorWorkspace):
             owner, sim,
             SpaceOpticalConnections(carrier),
             SpaceSignalConnections(signal) if signal is not None else None,
-            SpaceValues()
+            SpaceValues(owner)
         )
 
         # Here we cast connections and values to a non-specific object
         # so the fill functions don't have to and cython can optimise better
         self.sco = self.carrier.connections
         self.scs = self.signal.connections if signal is not None else None
-        self.sv = self.values
+        self.cvalues = self.values
 
         self.P1i_id = sim.trace_node_index[owner.p1.i]
         self.P1o_id = sim.trace_node_index[owner.p1.o]
@@ -187,7 +203,7 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws) :
         HOMSolver carrier = ws.sim.carrier
         space_optical_connections *conns = <space_optical_connections*>&ws.sco.opt_ptrs
 
-        double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
+        double pre_factor = 2 * PI * ws.cvalues.nr[0] * ws.cvalues.L[0] / C_LIGHT
 
         double gouy_x
         double gouy_y
@@ -198,8 +214,8 @@ cdef object c_space_carrier_fill(ConnectorWorkspace cws) :
         frequency_info_t *freq
 
     # use user gouy phase if set
-    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
-    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
+    gouy_x = radians(ws.cvalues.user_gouy_x[0] if ws.use_user_gouy_x else ws.cvalues.computed_gouy_x)
+    gouy_y = radians(ws.cvalues.user_gouy_y[0] if ws.use_user_gouy_y else ws.cvalues.computed_gouy_y)
 
     frequencies = carrier.optical_frequencies.frequency_info
     size = carrier.optical_frequencies.size
@@ -264,7 +280,7 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws) :
         space_optical_connections *oconns = <space_optical_connections*>&ws.scs.opt_ptrs
         space_signal_connections *sconns = <space_signal_connections*>&ws.scs.sig_ptrs
 
-        double pre_factor = 2 * PI * ws.sv.nr * ws.sv.L / C_LIGHT
+        double pre_factor = 2 * PI * ws.cvalues.nr[0] * ws.cvalues.L[0] / C_LIGHT
 
         double gouy_x
         double gouy_y
@@ -274,8 +290,8 @@ cdef object c_space_signal_fill(ConnectorWorkspace cws) :
         frequency_info_t *frequencies
 
     # use user gouy phase if set
-    gouy_x = radians(ws.sv.user_gouy_x if ws.use_user_gouy_x else ws.sv.computed_gouy_x)
-    gouy_y = radians(ws.sv.user_gouy_y if ws.use_user_gouy_y else ws.sv.computed_gouy_y)
+    gouy_x = radians(ws.cvalues.user_gouy_x[0] if ws.use_user_gouy_x else ws.cvalues.computed_gouy_x)
+    gouy_y = radians(ws.cvalues.user_gouy_y[0] if ws.use_user_gouy_y else ws.cvalues.computed_gouy_y)
 
     frequencies = signal.optical_frequencies.frequency_info
     size = signal.optical_frequencies.size
@@ -411,8 +427,8 @@ cdef void strain_signal_fill(
     # fields, but this is really just a scaling of w0
     w_0 = 2 * PI * (ws.sim.model_settings.f0 + freq.f_car[0])
     # 1/2 factor from Eq.7
-    m_g = - 0.5 * w_0/w_g * sin(w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
-    phi_sb = - w_g * ws.sv.L * ws.sv.nr / 2 / C_LIGHT # Eq.15
+    m_g = - 0.5 * w_0/w_g * sin(w_g * ws.cvalues.L[0] * ws.cvalues.nr[0] / 2 / C_LIGHT) # GW signal per strain [1/h] Eq.14
+    phi_sb = - w_g * ws.cvalues.L[0] * ws.cvalues.nr[0] / 2 / C_LIGHT # Eq.15
     # audio order here takes care of minus sign options in Eq.17
     z = 1j*m_g * cexp(1j * phi_sb * freq.audio_order) # i factor from pi/2 in Eq.17
     # Carrier phase term in Eq.17 is included already using the out
@@ -453,7 +469,7 @@ cdef int c_set_gouy_phase(ABCDWorkspace cws) except -1:
         const NodeBeamParam* q_p1o = &ws.sim.trace[ws.P1i_id]
         const NodeBeamParam* q_p2i = &ws.sim.trace[ws.P2o_id]
 
-        double nr = ws.sv.nr
+        double nr = ws.cvalues.nr[0]
 
         complex_t qx_p1o_propagated
         complex_t qy_p1o_propagated
@@ -495,10 +511,10 @@ cdef int c_set_gouy_phase(ABCDWorkspace cws) except -1:
         )
 
     # set workspace values
-    ws.sv.computed_gouy_x = degrees(
+    ws.cvalues.computed_gouy_x = degrees(
         fabs(bp_gouy(&q_p2i.qx) - bp_gouy(&q_p1o.qx))
     )
-    ws.sv.computed_gouy_y = degrees(
+    ws.cvalues.computed_gouy_y = degrees(
         fabs(bp_gouy(&q_p2i.qy) - bp_gouy(&q_p1o.qy))
     )
 

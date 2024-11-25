@@ -1,17 +1,28 @@
 from finesse.simulations.simulation cimport BaseSimulation
 from finesse.simulations.sparse.solver cimport SparseSolver
 
-
 import numpy as np
 cimport numpy as np
 
-ctypedef (double*, double*) ptr_tuple_2
 
 cdef class OpticalBandpassValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_2 ptr = (&self.fc, &self.bandwidth)
-        cdef tuple params = ("fc", "bandwidth")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, opticalbandpass):
+        cdef Py_ssize_t i
+        super().__init__(opticalbandpass)
+
+        for i, parameter in enumerate(self.params):
+            # This has to be done manually as we can't reflectively get the
+            # pointer to "R" using the parameter name string, i.e. there is
+            # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
+            if self.params[i] == "fc":
+                self.fc = self.ptr[i]
+            elif self.params[i] == "bandwidth":
+                self.bandwidth = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {opticalbandpass}")
+
+        assert self.fc is not NULL, "fc must be set"
+        assert self.bandwidth is not NULL, "bandwidth must be set"
 
 
 cdef class OpticalBandpassConnections:
@@ -35,7 +46,7 @@ cdef class OpticalBandpassWorkspace(KnmConnectorWorkspace):
             sim,
             OpticalBandpassConnections(owner, sim.carrier),
             OpticalBandpassConnections(owner, sim.signal) if sim.signal else None,
-            OpticalBandpassValues()
+            OpticalBandpassValues(owner)
         )
         # Casting python objects to known types for faster access
         self.cvalues = self.values
@@ -58,14 +69,14 @@ cdef void fill_optical_matrix(
         SparseSolver matrix,
         optical_bandpass_connections *connections
     ) noexcept:
-    cdef double B = 2*np.pi*ws.cvalues.bandwidth
+    cdef double B = 2*np.pi*ws.cvalues.bandwidth[0]
     cdef complex_t H
     cdef frequency_info_t *frequencies = matrix.optical_frequencies.frequency_info
     cdef Py_ssize_t i
     cdef complex_t[:, ::1] M = ws.K12.data @ ws.M
 
     for i in range(matrix.optical_frequencies.size):
-        H = 1 / (1 + 1j*(2*np.pi*abs(frequencies[i].f-ws.cvalues.fc))/B)
+        H = 1 / (1 + 1j*(2*np.pi*abs(frequencies[i].f-ws.cvalues.fc[0]))/B)
         if connections.P1i_P2o:
             (<SubCCSView>connections.P1i_P2o[frequencies[i].index]).fill_negative_za_zm(
                 H, M

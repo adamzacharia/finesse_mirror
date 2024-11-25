@@ -51,11 +51,11 @@ cdef class LaserConnections:
         laser_connections ptrs
 
 cdef class LaserValues(BaseCValues):
-    cdef public:
-        double P
-        double phase
-        double f
-        double signals_only
+    cdef:
+        double* P
+        double* phase
+        double* f
+        double* signals_only
 
 
 cdef class LaserWorkspace(ConnectorWorkspace):

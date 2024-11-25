@@ -58,8 +58,8 @@ cdef class CCDPixelWorkspace(CameraWorkspace):
 ### Field / complex camera type workspaces ###
 
 cdef class ComplexCameraValues(BaseCValues):
-    cdef public:
-        double f
+    cdef:
+        double* f
 
 cdef class ComplexCameraWorkspace(CameraWorkspace):
     cdef:

@@ -21,16 +21,16 @@ import numpy as np
 cimport numpy as np
 
 cdef class MirrorValues(BaseCValues):
-    cdef public:
-        double R
-        double T
-        double L
-        double phi
-        double Rcx
-        double Rcy
-        double xbeta
-        double ybeta
-        double misaligned
+    cdef:
+        double* R
+        double* T
+        double* L
+        double* phi
+        double* Rcx
+        double* Rcy
+        double* xbeta
+        double* ybeta
+        double* misaligned
 
 cdef struct PyObject1DArray:
     PyObject** ptr
@@ -159,7 +159,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         double[:, ::1] abcd_p2p1_x
         double[:, ::1] abcd_p2p1_y
     cdef:
-        MirrorValues mv
+        MirrorValues cvalues
         MirrorOpticalConnections mcc
         MirrorSignalConnections mcs
         bint z_signal_enabled, yaw_signal_enabled, pitch_signal_enabled

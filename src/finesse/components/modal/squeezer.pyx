@@ -8,7 +8,6 @@ from finesse.simulations.sparse.solver cimport SparseSolver
 import numpy as np
 cimport numpy as np
 
-ctypedef (double*, double*, double*) ptr_tuple_3
 
 cdef extern from "constants.h":
     long double PI
@@ -38,10 +37,23 @@ cdef class SqueezerNoiseSources:
 
 
 cdef class SqueezerValues(BaseCValues):
-    def __init__(self):
-        cdef ptr_tuple_3 ptr = (&self.db, &self.angle, &self.f)
-        cdef tuple params = ("db","angle","f")
-        self.setup(params, sizeof(ptr), <double**>&ptr)
+    def __init__(self, squeezer):
+        cdef Py_ssize_t i
+        super().__init__(squeezer)
+
+        for i, parameter in enumerate(self.params):
+            if self.params[i] == "db":
+                self.db = self.ptr[i]
+            elif self.params[i] == "angle":
+                self.angle = self.ptr[i]
+            elif self.params[i] == "f":
+                self.f = self.ptr[i]
+            else:
+                raise ValueError(f"Unknown parameter {self.params[i]} in {squeezer}")
+
+        assert self.db is not NULL, "db must be set"
+        assert self.angle is not NULL, "angle must be set"
+        assert self.f is not NULL, "f must be set"
 
 
 cdef class SqueezerWorkspace(ConnectorWorkspace):
@@ -51,10 +63,10 @@ cdef class SqueezerWorkspace(ConnectorWorkspace):
             sim,
             None,
             SqueezerConnections(sim.signal) if sim.signal else None,
-            values=SqueezerValues(),
+            values=SqueezerValues(owner),
             noise_sources=SqueezerNoiseSources(sim.signal) if sim.signal else None
         )
-        self.v = self.values
+        self.cvalues = self.values
         self.conns = self.signal.connections if sim.signal else None
         self.ns = self.signal.noise_sources if sim.signal else None
         self.qn_coeffs = np.zeros((sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
@@ -78,8 +90,8 @@ cdef object c_squeezer_fill_qnoise(ConnectorWorkspace cws) :
 
         # Laser quantum noise injection
         complex_t n = ws.sim.model_settings.UNIT_VACUUM / 2
-        complex_t phs = crotate(1, 2 * radians(ws.v.angle))
-        double r = ws.v.db * DB2R
+        complex_t phs = crotate(1, 2 * radians(ws.cvalues.angle[0]))
+        double r = ws.cvalues.db[0] * DB2R
         complex_t qn
         squeezer_noise_sources noises = ws.ns.ptrs
         frequency_info_t *ifreq
@@ -143,7 +155,7 @@ cdef object c_squeezer_fill_signal(ConnectorWorkspace cws) :
     cdef:
         SqueezerWorkspace ws = <SqueezerWorkspace>cws
         squeezer_connections conns = <squeezer_connections>ws.conns.ptrs
-        complex_t factor = crotate(np.sqrt(2), radians(ws.v.angle))
+        complex_t factor = crotate(np.sqrt(2), radians(ws.cvalues.angle[0]))
         frequency_info_t *f = NULL
 
     # TODO ddb - these are all assuming a single electronic frequency here, hence first 0 index

@@ -19,8 +19,8 @@ from cpython.ref cimport PyObject
 
 
 cdef class LensValues(BaseCValues):
-    cdef public:
-        double f
+    cdef:
+        double* f
 
 
 cdef struct lens_connections:
