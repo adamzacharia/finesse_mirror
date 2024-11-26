@@ -4,6 +4,7 @@ from libc.string cimport memcpy
 import numpy as np
 cimport numpy as np
 import cython
+import types
 
 from .integrators import (
     outer_conj_product,
@@ -144,6 +145,11 @@ cdef class Map:
             self.opd = np.zeros((y.size, x.size), dtype=float)
             self.has_opd_function = True
             self._opd_function = opd
+
+            if isinstance(opd, types.MethodType):
+                self.opd_function_is_method = True
+            else:
+                self.opd_function_is_method = False
         else:
             if auto_remove_tilts or auto_remove_curvatures or auto_remove_astigmatism:
                 raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `map.remove_*` instead.")
@@ -162,6 +168,11 @@ cdef class Map:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
             self.has_amplitude_function = True
             self._amplitude_function = amplitude
+
+            if isinstance(amplitude, types.MethodType):
+                self.amplitude_function_is_method = True
+            else:
+                self.amplitude_function_is_method = False
         else:
             self.has_amplitude_function = False
             self.amplitude = amplitude.copy()
@@ -201,7 +212,10 @@ cdef class Map:
         # a callable function, which may or may not be changing, we do
         # not know currently
         if self.has_opd_function:
-            self.opd[:, :] = self._opd_function(self, model)
+            if self.opd_function_is_method:
+                self.opd[:, :] = self._opd_function(model)
+            else:
+                self.opd[:, :] = self._opd_function(self, model)
             # if we have a callable for the opd, we need to remove
             # any curvature and tilt as required, as a new map might have been
             # generated.
@@ -214,7 +228,10 @@ cdef class Map:
                 self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
-            self.amplitude[:, :] = self._amplitude_function(self, model)
+            if self.amplitude_function_is_method:
+                self.amplitude[:, :] = self._amplitude_function(model)
+            else:
+                self.amplitude[:, :] = self._amplitude_function(self, model)
 
     @property
     def OPD_function(self):
