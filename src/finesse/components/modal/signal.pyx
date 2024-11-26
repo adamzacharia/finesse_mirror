@@ -22,8 +22,6 @@ cdef class SignalGeneratorValues(BaseCValues):
                 self.amplitude = self.ptr[i]
             elif self.params[i] == "phase":
                 self.phase = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {siggen}")
 
         assert self.amplitude is not NULL, "amplitude must be set"
         assert self.phase is not NULL, "phase must be set"

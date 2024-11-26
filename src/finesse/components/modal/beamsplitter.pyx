@@ -172,8 +172,6 @@ cdef class BeamsplitterValues(BaseCValues):
                 self.plane = self.ptr[i]
             elif self.params[i] == "misaligned":
                 self.misaligned = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {beamsplitter}")
 
         assert self.R is not NULL, "R not defined"
         assert self.T is not NULL, "T not defined"

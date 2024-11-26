@@ -79,8 +79,6 @@ cdef class SpaceValues(BaseCValues):
                 self.user_gouy_x = self.ptr[i]
             elif self.params[i] == "user_gouy_y":
                 self.user_gouy_y = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {space}")
 
         assert self.L is not NULL, "L must be set"
         assert self.nr is not NULL, "nr must be set"

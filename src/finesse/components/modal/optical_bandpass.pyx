@@ -18,8 +18,6 @@ cdef class OpticalBandpassValues(BaseCValues):
                 self.fc = self.ptr[i]
             elif self.params[i] == "bandwidth":
                 self.bandwidth = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {opticalbandpass}")
 
         assert self.fc is not NULL, "fc must be set"
         assert self.bandwidth is not NULL, "bandwidth must be set"

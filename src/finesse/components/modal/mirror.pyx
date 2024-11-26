@@ -53,8 +53,6 @@ cdef class MirrorValues(BaseCValues):
                 self.ybeta = self.ptr[i]
             elif self.params[i] == "misaligned":
                 self.misaligned = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {mirror}")
 
         assert self.R is not NULL, "R must be set"
         assert self.T is not NULL, "T must be set"

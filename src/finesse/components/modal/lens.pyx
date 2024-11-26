@@ -26,8 +26,6 @@ cdef class LensValues(BaseCValues):
             # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
             if self.params[i] == "f":
                 self.f = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {lens}")
 
         assert self.f is not NULL, "f must be set"
 

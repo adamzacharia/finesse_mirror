@@ -44,8 +44,6 @@ cdef class QND1Values(BaseCValues):
                 self.f = self.ptr[i]
             elif self.params[i] == "phase":
                 self.phase = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
 
         assert self.f is not NULL, "f must be set"
         assert self.phase is not NULL, "phase must be set"
@@ -77,8 +75,6 @@ cdef class QNDNValues(BaseCValues):
                 self.f3 = self.ptr[i]
             elif self.params[i] == "phase3":
                 self.phase3 = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
 
         assert self.f1 is not NULL, "f1 must be set"
         assert self.phase1 is not NULL, "phase1 must be set"

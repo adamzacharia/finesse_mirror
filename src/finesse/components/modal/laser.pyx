@@ -66,8 +66,6 @@ cdef class LaserValues(BaseCValues):
                 self.f = self.ptr[i]
             elif self.params[i] == "signals_only":
                 self.signals_only = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {laser}")
 
         assert self.P is not NULL, "P must be set"
         assert self.phase is not NULL, "phase must be set"

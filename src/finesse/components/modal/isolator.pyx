@@ -22,8 +22,6 @@ cdef class IsolatorValues(BaseCValues):
             # no equivalent to getattr(mirror, "R") for a pointer in C/Cython
             if self.params[i] == "S":
                 self.S = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {isolator}")
 
         assert self.S is not NULL, "S must be set"
 

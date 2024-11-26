@@ -177,8 +177,6 @@ cdef class ComplexCameraValues(BaseCValues):
         for i, parameter in enumerate(self.params):
             if self.params[i] == "f":
                 self.f = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {obj}")
 
         assert self.f is not NULL, "f must be set"
 

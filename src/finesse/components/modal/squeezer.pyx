@@ -48,8 +48,6 @@ cdef class SqueezerValues(BaseCValues):
                 self.angle = self.ptr[i]
             elif self.params[i] == "f":
                 self.f = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {squeezer}")
 
         assert self.db is not NULL, "db must be set"
         assert self.angle is not NULL, "angle must be set"

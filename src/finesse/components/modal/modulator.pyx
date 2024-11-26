@@ -47,8 +47,6 @@ cdef class ModulatorValues(BaseCValues):
                 self.order = self.ptr[i]
             elif self.params[i] == "positive_only":
                 self.positive_only = self.ptr[i]
-            else:
-                raise ValueError(f"Unknown parameter {self.params[i]} in {modulator}")
 
         assert self.f is not NULL, "f must be set"
         assert self.midx is not NULL, "midx must be set"

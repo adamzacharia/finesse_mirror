@@ -268,6 +268,11 @@ class ModelElement:
         """
         from finesse.parameter import Parameter, ParameterInfo
 
+        if hasattr(self, name):
+            raise ValueError(
+                f"Something with the name '{name}' already exists in {self}"
+            )
+
         pinfo = ParameterInfo(
             name,
             description,
