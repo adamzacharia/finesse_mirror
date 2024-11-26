@@ -32,7 +32,29 @@ Changed
 =======
 
 - Drop support for Python 3.9 due to various packages no longer supporting it
+- Allows a superclass of finesse.knm.Map to be used as a base class for custom
+  maps. This allows for more flexibility in defining custom maps that define
+  their own aperture and surface functions. The following example demonstrates:
 
+.. code:: ipython3
+
+   class CustomMap(Map):
+      def __init__(self):
+         x = ...
+         y = ...
+         super().__init__(
+            self,
+            x,
+            y,
+            opd=self.surface,
+            amplitude=self.aperture,
+         )
+
+      def aperture(self, model=None):
+         return ...
+
+      def surface(self, model=None):
+         return ...
 
 *****************************************************
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_

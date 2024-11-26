@@ -10,6 +10,39 @@ from finesse.knm.tools import make_bayerhelms_matrix
 import pytest
 
 
+def test_custom_map():
+    """Really just testing that these class methods get called without error."""
+
+    class CustomMap(Map):
+        def __init__(self):
+            x = np.linspace(-5e-2, 5e-2, num=200)
+            y = np.linspace(-5e-2, 5e-2, num=201)
+
+            super().__init__(
+                x,
+                y,
+                opd=self.surface,
+                amplitude=self.aperture,
+            )
+
+        def aperture(self, model=None):
+            return np.ones_like(self.R)
+
+        def surface(self, model=None):
+            return np.zeros_like(self.R)
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    m m1 L=40e-6 T=0.014 Rc=-1945
+    """
+    )
+
+    model.m1.surface_map = CustomMap()
+    model.run()
+
+
 def test_changing_map():
     """Tests that changing maps just run, not comparing any outputs at the moment."""
     model = finesse.Model()
@@ -105,9 +138,7 @@ def test_remove_astigmatism():
     x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
-        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(
-            -model.tilt * 0.033
-        )
+        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(-model.tilt * 0.033)
 
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
@@ -181,7 +212,7 @@ def test_remove_curvatures():
 
 
 def test_reverse_gouy():
-    """curved beam reflected from a flat tilted mirror, check that BH and maps calculate
+    """Curved beam reflected from a flat tilted mirror, check that BH and maps calculate
     same output with reverse gouy."""
     model = finesse.Model()
     model.parse(
