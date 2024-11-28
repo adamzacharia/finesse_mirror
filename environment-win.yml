@@ -76,5 +76,6 @@ dependencies:
     - sphinxcontrib-katex
     - sphinxcontrib-svg2pdfconverter
     - reslate
+    - standard-imghdr
 # Test
     - pytest-random-order
