@@ -1,5 +1,5 @@
 [build-system]
-# See https://finesse.ifosim.org/docs/develop/finesse3/developer/codeguide/requirements.html.
+# See https://finesse.ifosim.org/docs/develop/developer/codeguide/requirements.html
 requires = [
     "setuptools >= 45",
     "setuptools_scm >= 8.0.3",
@@ -84,6 +84,7 @@ docs = [
     "sphinxcontrib-katex",
     "sphinxcontrib-svg2pdfconverter",
     "reslate",
+    "standard-imghdr", # NB workaround for sphinx < 6.2.0 and python >= 3.13
 ]
 lint = [
     "black",
@@ -144,7 +145,7 @@ addopts = "--import-mode=importlib --benchmark-disable -n auto --dist loadfile"
 max-line-length = 88
 
 [tool.coverage.run]
-plugins = "Cython.Coverage"
+plugins = ["Cython.Coverage"]
 
 [tool.black]
 force-exclude = "parser.py"
@@ -154,7 +155,12 @@ no-pycodestyle = true
 
 # consumed by scripts/generate_environment_files.py to generate conda environment files
 [tool.generate_conda_yml]
-pip_only.docs = ["sphinxcontrib-katex","sphinxcontrib-svg2pdfconverter", "reslate"]
+pip_only.docs = [
+    "sphinxcontrib-katex",
+    "sphinxcontrib-svg2pdfconverter",
+    "reslate",
+    "standard-imghdr" # NB workaround for sphinx < 6.2.0 and python >= 3.13
+]
 pip_only.test = ["pytest-random-order"]
 system_deps = ["make", "c-compiler", "suitesparse", "pip"]
 system_deps_win = ["m2-base", "m2w64-make", "suitesparse", "libpython", "pip"]
