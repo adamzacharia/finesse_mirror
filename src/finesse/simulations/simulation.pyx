@@ -94,6 +94,9 @@ cdef class BaseSimulation:
         self.changing_parameters = OrderedSet(
             p for el in self.model.elements.values() for p in el.parameters if p.is_changing
         )
+        self.changing_map_parameters = OrderedSet(
+            p for p in self.changing_parameters if p.map_dependency
+        )
         self.tunable_parameters = OrderedSet(
             p for p in self.changing_parameters if p.is_tunable
         )

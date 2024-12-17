@@ -45,6 +45,7 @@ cdef class BaseSimulation:
 
         readonly unicode name
         readonly OrderedSet changing_parameters
+        readonly OrderedSet changing_map_parameters
         readonly OrderedSet tunable_parameters
         readonly object model
         readonly bint is_modal
@@ -55,6 +56,7 @@ cdef class BaseSimulation:
         public dict workspace_name_map
         public list workspaces
         public list variable_workspaces
+        public OrderedSet map_changing_workspaces
         readonly list gouy_phase_workspaces
 
         ### Tracing stuff ###

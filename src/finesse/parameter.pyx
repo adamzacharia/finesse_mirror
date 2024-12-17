@@ -37,7 +37,8 @@ ParameterInfo = namedtuple(
         "dtype_cast",
         "units",
         "is_geometric",
-        "changeable_during_simulation"
+        "changeable_during_simulation",
+        "map_dependency",
     )
 )
 
@@ -178,6 +179,7 @@ cdef class Parameter:
         self.__datatype = parameter_info.dtype
         self.__datatype_cast = parameter_info.dtype_cast
         self.__description = parameter_info.description
+        self.__map_dependency = parameter_info.map_dependency
         self.__owner = weakref.ref(owner)
         self.__owner_type = type(owner)
         self.__changeable_during_simulation = parameter_info.changeable_during_simulation
@@ -217,6 +219,7 @@ cdef class Parameter:
         new.__datatype_cast = self.__datatype_cast
         new.__full_name = self.__full_name
         new.__description = self.__description
+        new.__map_dependency = self.__map_dependency
         new._locked = self._locked
         new.__external_setters = deepcopy(self.__external_setters, memo)
         new.__is_tunable = self.__is_tunable
@@ -368,6 +371,12 @@ cdef class Parameter:
     @property
     def description(self):
         return self.__description
+
+    @property
+    def map_dependency(self):
+        """If True then this parameter is a dependency of a map and when changed
+        required maps being updated."""
+        return self.__map_dependency
 
     @property
     def ref(self):
@@ -877,7 +886,7 @@ class parameterproperty(property):
 
 def float_parameter(
     name, description, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, changeable_during_simulation=True
+    is_default=False, is_geometric=False, changeable_during_simulation=True, map_dependency=False
 ):
     """A parameter of an element whose value is decribed by a 64-bit floating point
     number."""
@@ -885,26 +894,27 @@ def float_parameter(
         name, description, float, float,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
-        changeable_during_simulation=changeable_during_simulation
+        changeable_during_simulation=changeable_during_simulation,
+        map_dependency=map_dependency
     )
 
 
 def int_parameter(
     name, description, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, changeable_during_simulation=True
+    is_default=False, is_geometric=False, changeable_during_simulation=True, map_dependency=False
 ):
     """A parameter of an element whose value is decribed by a 64-bit integer number."""
     return model_parameter(
         name, description, int, int,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
-        changeable_during_simulation=changeable_during_simulation
+        changeable_during_simulation=changeable_during_simulation, map_dependency=map_dependency
     )
 
 
 def enum_parameter(
     name, description, enum, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, changeable_during_simulation=True
+    is_default=False, is_geometric=False, changeable_during_simulation=True, map_dependency=False
 ):
     """A parameter of an element whose value is decribed by a Enum definition.
 
@@ -939,26 +949,26 @@ def enum_parameter(
         name, description, int, enum_cast,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
-        changeable_during_simulation=changeable_during_simulation
+        changeable_during_simulation=changeable_during_simulation, map_dependency=map_dependency
     )
 
 
 def bool_parameter(
     name, description, units=None, validate=None, setter=None,
-    is_default=False, is_geometric=False, changeable_during_simulation=True
+    is_default=False, is_geometric=False, changeable_during_simulation=True, map_dependency=False
 ):
     """A parameter of an element whose value is decribed by a True or False value."""
     return model_parameter(
         name, description, bool, bool,
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
-        changeable_during_simulation=changeable_during_simulation
+        changeable_during_simulation=changeable_during_simulation, map_dependency=map_dependency
     )
 
 
 cdef object model_parameter(
     str name, str description, type _type, object _type_cast, str units, str validate, str setter,
-    bint is_default, bint is_geometric, bint changeable_during_simulation
+    bint is_default, bint is_geometric, bint changeable_during_simulation, bint map_dependency,
 ) :
     """Decorator to register a model parameter with a double datatype field in the
     class.
@@ -1001,7 +1011,7 @@ cdef object model_parameter(
         )
         cls._param_dict[cls].append(
             ParameterInfo(
-                name, description, _type, _type_cast, units, is_geometric, changeable_during_simulation
+                name, description, _type, _type_cast, units, is_geometric, changeable_during_simulation, map_dependency,
             )
         )
         cls._validators[cls][name] = vld

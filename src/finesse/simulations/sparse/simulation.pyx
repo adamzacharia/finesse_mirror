@@ -9,6 +9,8 @@ from finesse.components.modal.workspace cimport KnmConnectorWorkspace
 from finesse.components.workspace cimport ConnectorCallbacks
 from finesse.components.workspace cimport ConnectorWorkspace, ConnectorMatrixSimulationInfo
 from finesse.cymath.cmatrix cimport KLUMatrix
+from finesse.components.modal.workspace cimport KnmInfo
+from finesse.utilities.collections import OrderedSet
 
 LOGGER = logging.getLogger(__name__)
 
@@ -52,6 +54,10 @@ cdef class SparseMatrixSimulation(BaseSimulation):
         )
 
     def setup_build(self):
+        cdef:
+            KnmInfo *info
+            KnmConnectorWorkspace knm_ws
+
         if self.compute_signals:
             self.initialise_noise_matrices()
 
@@ -72,8 +78,15 @@ cdef class SparseMatrixSimulation(BaseSimulation):
                 # knm workspaces here and store the connector workspace
                 # in to_scatter_matrix_compute for future use
                 if isinstance(ws, (KnmConnectorWorkspace)):
-                    (<KnmConnectorWorkspace> ws).initialise_knm_workspaces()
-                    self.to_scatter_matrix_compute.append(ws)
+                    knm_ws = (<KnmConnectorWorkspace> ws)
+                    knm_ws.initialise_knm_workspaces()
+                    self.to_scatter_matrix_compute.append(knm_ws)
+
+                    for i in range(knm_ws.N_opt_conns):
+                        info = &knm_ws.oconn_info[i]
+                        if info.use_map and info.map_ws.map_is_changing:
+                            self.map_changing_workspaces.add(ws)
+
             self.compute_knm_matrices()
             self.set_gouy_phases()
             # ... then determine which beam parameters will be changing
@@ -102,6 +115,10 @@ cdef class SparseMatrixSimulation(BaseSimulation):
 
     cpdef compute_knm_matrices(self):
         cdef KnmConnectorWorkspace ws
+
+        for ws in self.map_changing_workspaces:
+            ws.update_map_data()
+
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
@@ -119,6 +136,7 @@ cdef class SparseMatrixSimulation(BaseSimulation):
         self.workspaces = []
         self.cavity_workspaces = {}
         self.to_scatter_matrix_compute = []
+        self.map_changing_workspaces = OrderedSet()
         self.gouy_phase_workspaces = []
 
         if self.is_modal and self.trace == NULL:

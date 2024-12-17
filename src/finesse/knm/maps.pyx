@@ -914,8 +914,9 @@ cdef set_knm_map_workspace(
     Must call free_knm_map_workspace once finished to
     decrease reference count to _map.
     """
-    assert(ws != NULL)
-    assert(_map is not None)
+    assert ws != NULL
+    assert _map is not None
+
     # Need to set as writeable to make a memoryview of array
     # not really a problem as this is just to stop the user
     # messing around with the values after they have been set
