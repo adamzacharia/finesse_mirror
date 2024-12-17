@@ -91,6 +91,7 @@ cdef class BaseSimulation:
             )
             self.model.fsig.f.value = 1
 
+        self.recent_parameters_changed = OrderedSet()
         self.changing_parameters = OrderedSet(
             (p for p in self.model.all_parameters if p.is_changing)
         )
@@ -577,6 +578,9 @@ cdef class BaseSimulation:
 
         return True
 
+    def reset_changing_parameter_flags(self):
+        self.recent_parameters_changed.clear()
+
     cpdef run_carrier(self) :
         """Runs the carrier matrix solver for the current state of the model.
         This will update all the C based structs with the current model state so
@@ -606,6 +610,8 @@ cdef class BaseSimulation:
                 return False
 
         self.carrier.run()
+        # Keep track if any parameter values get changed until the next carrier run
+        self.reset_changing_parameter_flags()
 
         return True
 

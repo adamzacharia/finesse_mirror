@@ -44,6 +44,7 @@ cdef class BaseSimulation:
         readonly FrequencyContainer carrier_frequencies_to_use
 
         readonly unicode name
+        readonly OrderedSet recent_parameters_changed # which parameters have changed since the last carrier run
         readonly OrderedSet changing_parameters
         readonly OrderedSet tunable_parameters
         readonly object model

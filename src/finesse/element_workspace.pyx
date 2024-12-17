@@ -201,7 +201,10 @@ cdef class ElementWorkspace:
         """Updates the `self.values` container which holds the latest values
         of this elements parameters.
         """
-        cdef unicode p
+        cdef:
+            Parameter param
+            unicode p
+            double new_value
 
         if self.first or not self.is_c_values:
             # First go just fill everything.
@@ -221,17 +224,27 @@ cdef class ElementWorkspace:
                 if self.chprm_target[i] == NULL or self.chprm[i] == NULL:
                     raise MemoryError()
 
-                if (<Parameter>self.chprm[i]).state == ParameterState.Numeric:
-                    self.chprm_target[i][0] = (<Parameter>self.chprm[i]).__cvalue
-                elif (<Parameter>self.chprm[i]).state == ParameterState.NONE:
-                    self.chprm_target[i][0] = 0 # maybe should be NaN?
-                elif (<Parameter>self.chprm[i]).state == ParameterState.Symbolic:
-                    self.chprm_target[i][0] = cy_expr_eval(self.chprm_expr[i])
+                param = (<Parameter>self.chprm[i])
+
+                if param.state == ParameterState.Numeric:
+                    new_value = param.__cvalue
+                elif param.state == ParameterState.NONE:
+                    new_value = 0 # maybe should be NaN?
+                elif param.state == ParameterState.Symbolic:
+                    new_value = cy_expr_eval(self.chprm_expr[i])
                     # Make sure __cvalue of symbolic parameters get updated too so that
                     # anything that relies on address of this uses correct value
-                    (<Parameter>self.chprm[i]).__cvalue = self.chprm_target[i][0]
+                    param.__cvalue = new_value
                 else:
                     raise ValueError("Parameter state was unexpected")
+
+                if new_value != self.chprm_target[i][0]:
+                    # Has the value actually changed? As we can have nested
+                    # actions some parameters may not be changing all the time
+                    # which can allow us to optimise some parts of the simulation
+                    self.sim.recent_parameters_changed.add(param)
+
+                self.chprm_target[i][0] = new_value
 
     def __dealloc__(self):
         errors = []
