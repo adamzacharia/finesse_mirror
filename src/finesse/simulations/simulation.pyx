@@ -12,7 +12,7 @@ from finesse.cymath.math cimport float_eq
 from finesse.cymath.complex cimport conj
 from finesse.cymath.gaussbeam cimport beam_param, transform_q, inv_transform_q
 from finesse.symbols import Constant
-from finesse.exceptions import BeamTraceException
+from finesse.exceptions import BeamTraceException, NotChangeableDuringSimulation
 from finesse.components.modal.cavity cimport CavityWorkspace
 from finesse.warnings import CavityUnstableWarning
 from finesse.utilities.collections import OrderedSet
@@ -94,6 +94,13 @@ cdef class BaseSimulation:
         self.changing_parameters = OrderedSet(
             p for el in self.model.elements.values() for p in el.parameters if p.is_changing
         )
+
+        for p in self.changing_parameters:
+            if not p.changeable_during_simulation:
+                raise NotChangeableDuringSimulation(
+                    f"Parameter {p} cannot be changed during a simulation. Loop over this parameter changed with a Python for loop instead."
+                )
+
         self.tunable_parameters = OrderedSet(
             p for p in self.changing_parameters if p.is_tunable
         )

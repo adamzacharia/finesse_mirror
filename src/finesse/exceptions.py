@@ -316,3 +316,8 @@ class LostLock(FinesseException):
     can then be used to diagnose the issue, `plot_error_signals` and `plot_control_signals`
     are useful for this to see which error signals are causing an issue.
     """
+
+
+class NotChangeableDuringSimulation(FinesseException):
+    """Thrown when a parameter is attempted to be changed during a simulation but is
+    marked as not changeable during a simulation."""

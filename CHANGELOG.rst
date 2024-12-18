@@ -56,6 +56,12 @@ Changed
       def surface(self, model=None):
          return ...
 
+- NotChangeableDuringSimulation now raised when trying to change a parameter
+  that is not changeable during a simulation. This also fixes a bug where these
+  changes are circumvented by using symbolics. Parameters that are not
+  changeable during a simulation are flagged because some internal logic has not
+  been implement yet to handle these changes.
+
 *****************************************************
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
 *****************************************************

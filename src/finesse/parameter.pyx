@@ -19,7 +19,7 @@ from .exceptions import (
 from .env import warn
 from .symbols import PYFUNCTION_MAP, Symbol, Resolving, Function
 from .utilities import is_iterable
-from .exceptions import FinesseException, ExternallyControlledException
+from .exceptions import FinesseException, ExternallyControlledException, NotChangeableDuringSimulation
 
 LOGGER = logging.getLogger(__name__)
 
@@ -399,7 +399,7 @@ cdef class Parameter:
     @is_tunable.setter
     def is_tunable(self, bint value):
         if not self.changeable_during_simulation:
-            raise FinesseException(f"The parameter {self.full_name} cannot be changed during a simulation")
+            raise NotChangeableDuringSimulation(f"The parameter {self.full_name} cannot be changed during a simulation")
         if self._locked:
             raise ParameterLocked()
         if self.is_externally_controlled:
