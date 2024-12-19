@@ -186,6 +186,7 @@ cdef class Parameter:
         self.__update_state()
         self.__eval_string = False
         self.is_geometric = False
+        self.change_count = 0
 
         self.__resolving = False
         self.__disable_state_type_change = False
@@ -225,7 +226,7 @@ cdef class Parameter:
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
         new.__disable_state_type_change = self.__disable_state_type_change
-
+        new.change_count = self.change_count
         # TODO: (jwp) temporary solution, see above.
         new.is_geometric = self.is_geometric
 
@@ -519,6 +520,7 @@ cdef class Parameter:
     def _reset_cvalue(self):
         """Resets the C-level value, to be used in clean-up stage of an action."""
         self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
+        self.change_count += 1
 
     cdef _set_value(self, value) :
         from finesse.element import ModelElement
@@ -570,6 +572,7 @@ cdef class Parameter:
                 pass
 
         self.__update_state()
+        self.change_count += 1
 
     @value.setter
     def value(self, value):
@@ -590,6 +593,7 @@ cdef class Parameter:
             self.__value = self.__validator(self.owner, value)
 
         self.__cvalue = value
+        self.change_count += 1
         return 0
 
     def _set(self, value):

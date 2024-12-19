@@ -1,6 +1,7 @@
 import logging
 
 from libc.stdlib cimport free, calloc
+from collections import defaultdict
 
 cimport cython
 
@@ -43,6 +44,7 @@ cdef class BaseSimulation:
         self.needs_reflag_changing_q = False
         self.simulation_options = simulation_options
         self.workspace_name_map = {}
+        self.changing_maps = {}
 
     def __dealloc__(self):
         if self.trace:
@@ -91,7 +93,8 @@ cdef class BaseSimulation:
             )
             self.model.fsig.f.value = 1
 
-        self.recent_parameters_changed = OrderedSet()
+        self.recently_changed_parameters = OrderedSet()
+        self.previous_parameter_change_count = defaultdict(int)
         self.changing_parameters = OrderedSet(
             (p for p in self.model.all_parameters if p.is_changing)
         )
@@ -579,7 +582,7 @@ cdef class BaseSimulation:
         return True
 
     def reset_changing_parameter_flags(self):
-        self.recent_parameters_changed.clear()
+        self.recently_changed_parameters.clear()
 
     cpdef run_carrier(self) :
         """Runs the carrier matrix solver for the current state of the model.
@@ -601,6 +604,11 @@ cdef class BaseSimulation:
         # ddb - this just updates everything, even things that are not changing as
         # it acts on all the workspaces, probably not the best idea
         self.update_all_parameter_values()
+
+        for parameter in self.changing_parameters:
+            if parameter.change_count != self.previous_parameter_change_count[parameter]:
+                self.recently_changed_parameters.add(parameter)
+                self.previous_parameter_change_count[parameter] = parameter.change_count
 
         # Update HOM stuff
         if self.is_modal:

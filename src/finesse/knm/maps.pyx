@@ -26,6 +26,8 @@ from ..cymath.gaussbeam cimport bp_beamsize
 from cpython.ref cimport Py_XINCREF, Py_XDECREF
 from libc.stdlib cimport free, calloc
 from finesse.exceptions import FinesseException
+from finesse.utilities.collections import OrderedSet
+
 
 cdef class Map:
     """A `Map` is an object that stores an optical path difference (OPD) and
@@ -112,6 +114,13 @@ cdef class Map:
         map OPD into to. This is only updated when the :meth:`remove_curvatures`
         is called. This can happen at the user request or automatically if
         `auto_remove_curvatures` or `auto_remove_astigmatism` are `True`.
+
+    Attributes
+    ----------
+    parameter_dependencies : :class:`OrderedSet`
+        A set of all the parameters that this map depends on. This is used to
+        automatically update the map data when any of these parameters change
+        during a simulation.
     """
     def __init__(
         self, np.ndarray[double, ndim=1] x,
@@ -124,6 +133,7 @@ cdef class Map:
         is_focusing_element=False,
         put_focal_length=None
     ):
+        self.parameter_dependencies = OrderedSet()
         self.x = x.copy()
         self.y = y.copy()
         self.X, self.Y = np.meshgrid(x, y)
@@ -954,7 +964,7 @@ cdef set_knm_map_workspace(
 
     ws.map_obj = <PyObject*>_map
     ws.is_focusing_element = _map.is_focusing_element
-    ws.new_map_data = True
+    ws.new_map_data = True  # set flag to recompute maps
     Py_XINCREF(ws.map_obj)
     ws.phase_factor = phase_factor
     ws.k = k

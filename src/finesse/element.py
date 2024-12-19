@@ -337,7 +337,13 @@ class ModelElement:
     def _setup_changing_params(self):
         """For any parameter that has been set to be changing during a simulation this
         method will store them and their evaluated values in the set
-        `self._params_changing` and the dict `self._params_evald`."""
+        `self._params_changing` and the dict `self._params_evald`.
+
+        Returns
+        -------
+        bool
+            True if there are any changing parameters, False otherwise.
+        """
         # N.B. Decorators are evaluated from inside - out, so to make the order returned here match
         # the order defined, we must reverse self.parameters
         self._params_changing = OrderedSet(
@@ -352,6 +358,8 @@ class ModelElement:
         except ArithmeticError as ex:
             ex.args = (f"Error evaluating {p}: {str(ex)}",)
             raise ex
+
+        return len(self._params_changing) > 0
 
     def _clear_changing_params(self):
         """Sets the set `self._params_changing` and the dict `self._params_evald` to

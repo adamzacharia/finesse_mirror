@@ -1,7 +1,7 @@
 # cython: profile=False
 import logging
 
-from finesse.detectors.general import NoiseDetector
+from finesse.detectors.general import NoiseDetector, Detector
 from finesse.components.general import NoiseType
 from finesse.simulations.simulation cimport BaseSimulation
 from finesse.simulations.sparse.solver cimport SparseSolver
@@ -84,6 +84,12 @@ cdef class SparseMatrixSimulation(BaseSimulation):
             # re-computed on subsequent calls to their respective functions
             self._determine_changing_beam_params()
 
+            # Check if there are any changing maps that need to be kept track of
+            for ws in self.to_scatter_matrix_compute:
+                changing_maps = ws.has_changing_map(self.changing_parameters)
+                if len(changing_maps) > 0:
+                    self.changing_maps.update(changing_maps)
+
         self.carrier.initialise(self)
         self.carrier.assign_operators(self.workspaces)
         self.carrier.construct()
@@ -105,6 +111,23 @@ cdef class SparseMatrixSimulation(BaseSimulation):
 
     cpdef compute_knm_matrices(self):
         cdef KnmConnectorWorkspace ws
+
+        # For maps that are depending on changing parameters during the
+        # simulation we check if the parameter has changed recently then if so
+        # we update the map data, as this is a costly operation.
+        for _map, data in self.changing_maps.items():
+            parameters = data["parameters"]
+            ws = data["ws"]
+
+            update_map = False
+            for param in parameters:
+                if param in self.recently_changed_parameters:
+                    update_map = True
+                    break
+
+            if update_map:
+                ws.update_map_data()
+
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()
@@ -131,15 +154,27 @@ cdef class SparseMatrixSimulation(BaseSimulation):
         # tell the element that we have now built the model and it
         # should do some initialisations for running simulations
         for el in self.model.elements.values():
+            if isinstance(el, Detector):
+                # These get handled separately in setup_output_workspaces as
+                # they can rely on connecting up with other compoent workspaces
+                continue
+
             el._setup_changing_params()
 
-            if isinstance(el, Connector):
+            if hasattr(el, "_get_workspace"):
                 ws = el._get_workspace(self)
-                if ws is None:
-                    continue
+            else:
+                ws = None
 
-                self.workspaces.append(ws) # store all workspaces here
-                self.workspace_name_map[el.name] = ws
+            if ws is None:
+                # if has_changing_parameters:
+                #     raise Exception("Element has changing parameters but does not return a workspace")
+                continue # Skip this element as not returning any workspace to do things with
+
+            self.workspace_name_map[el.name] = ws
+
+            if isinstance(el, Connector):
+                self.workspaces.append(ws)
 
                 if isinstance(ws, ConnectorWorkspace):
                     # Determine if we should be adding this workspace to any
@@ -190,8 +225,8 @@ cdef class SparseMatrixSimulation(BaseSimulation):
                     # to do with this simulation
                     raise Exception("Unexpected workspace type")
             elif isinstance(el, Cavity):
-                self.cavity_workspaces[el] = el._get_workspace(self)
-                self.workspace_name_map[el.name] = self.cavity_workspaces[el]
+                self.cavity_workspaces[el] = ws
+
 
         # Compile cy_exprs for changing symbolics, these are stored
         # in ElementWorkspace.chprm_expr which is used for fast evaluating
@@ -216,7 +251,6 @@ cdef class SparseMatrixSimulation(BaseSimulation):
         #print("carrier to_refill", len(self.carrier.workspaces.to_refill))
         #print("signal to_refill", len(self.signal.workspaces.to_refill))
         #print("to_rhs_refill", self.to_rhs_refill)
-
 
     cpdef initialise_noise_matrices(self) :
         from finesse.detectors.general import NoiseDetector

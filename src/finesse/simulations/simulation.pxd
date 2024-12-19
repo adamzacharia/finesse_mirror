@@ -43,8 +43,10 @@ cdef class BaseSimulation:
         readonly dict signal_frequencies_to_use
         readonly FrequencyContainer carrier_frequencies_to_use
 
+        readonly dict changing_maps  # key:value - Map:parameters
         readonly unicode name
-        readonly OrderedSet recent_parameters_changed # which parameters have changed since the last carrier run
+        readonly OrderedSet recently_changed_parameters # which parameters have changed since the last carrier run
+        readonly object previous_parameter_change_count
         readonly OrderedSet changing_parameters
         readonly OrderedSet tunable_parameters
         readonly object model
@@ -55,8 +57,8 @@ cdef class BaseSimulation:
 
         public dict workspace_name_map
         public list workspaces
-        public list variable_workspaces
         readonly list gouy_phase_workspaces
+        public list connector_workspaces # All Connector object workspaces
 
         ### Tracing stuff ###
         public dict cavity_workspaces

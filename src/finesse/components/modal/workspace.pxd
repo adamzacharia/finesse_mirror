@@ -7,6 +7,8 @@ from cpython.ref cimport PyObject
 from finesse.parameter cimport Parameter
 import numpy as np
 cimport numpy as np
+from finesse.utilities.collections cimport OrderedSet
+
 
 cdef struct KnmInfo:
     PyObject *ptr_owner
@@ -69,6 +71,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         list __knm_matrices # store references to KnmMatrices used
 
     cdef initialise_knm_workspaces(KnmConnectorWorkspace self)
+    cpdef dict has_changing_map(KnmConnectorWorkspace self, OrderedSet changing_parameters)
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) noexcept
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self) noexcept
     cdef void compute_knm_losses(KnmConnectorWorkspace self) noexcept nogil

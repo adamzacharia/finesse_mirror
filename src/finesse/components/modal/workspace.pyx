@@ -379,6 +379,20 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 info.map_mtx = &knm.mtx
                 self.__knm_matrices.append(knm) # keep a reference so doesn't get cleaned up
 
+    cpdef dict has_changing_map(KnmConnectorWorkspace self, OrderedSet changing_parameters):
+        cdef Map _map
+        changing_maps = dict()
+
+        for i in range(self.N_opt_conns):
+            info = &self.oconn_info[i]
+            if info.use_map and info.map_ws.map_is_changing:
+                _map = (<Map> info.map_ws.map_obj)
+                # Compare sets to find the intersection of changing parameters
+                parameters = _map.parameter_dependencies & changing_parameters
+                if len(parameters):
+                    changing_maps[_map] = {"ws": self, "parameters": parameters}
+
+        return changing_maps
 
     cpdef update_map_data(KnmConnectorWorkspace self):
         cdef:
@@ -445,6 +459,27 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                     LOGGER.debug(f"{self.owner.name}.K{info.from_port_idx+1}{info.to_port_idx+1} is changing")
 
     cdef void update_changing_knm_workspaces(KnmConnectorWorkspace self) noexcept:
+        """Update all all mode scattering matrices for optical connections that are changing.
+
+        Parameters
+        ----------
+        self : KnmConnectorWorkspace
+            Workspace being updated
+
+        Notes
+        -----
+        This function iterates over the optical connections and updates the Knm workspaces
+        based on the changing parameters. It handles both mode mismatch and alignment changes
+        for the x and y components.
+
+        The function performs the following steps:
+        1. For each optical connection, retrieve the relevant `NodeBeamParam` and `KnmInfo`.
+        2. Check if the Knm workspace for the x component is changing:
+            - If a map is used and it is a focusing element, use the mode projection.
+            - Otherwise, transform the mode using the ABCD matrix.
+            - Recompute the Knm workspace mismatch or alignment based on the presence of `beta_x`.
+        3. Repeat the above steps for the y component.
+        """
         cdef:
             NodeBeamParam *q_from
             NodeBeamParam *q_to
@@ -494,6 +529,23 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
     @cython.wraparound(False)
     @cython.initializedcheck(False)
     cdef void compute_scattering_matrices(KnmConnectorWorkspace self) noexcept:
+        """Computes the scattering matrices for all optical connections in this
+        KnmConnectorWorkspace object.
+
+        Parameters
+        ----------
+        self : KnmConnectorWorkspace
+            Workspace being updated
+
+        Notes
+        -----
+        This function performs several steps to compute the scattering matrices:
+        1. Iterate over the optical connections and check if updates are needed.
+        2. If using BH (Bayer-Helms) method, update the BH matrix if necessary.
+        3. If using map method, update the map workspace and recalculate the scattering coefficients.
+        4. If any updates were made, combine the BH and map matrices if both are used.
+        5. Apply phase adjustments and parity operations if required.
+        """
         cdef:
             KnmInfo *info = NULL
             Py_ssize_t i = 0

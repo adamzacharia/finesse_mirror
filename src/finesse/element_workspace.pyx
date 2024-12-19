@@ -241,8 +241,9 @@ cdef class ElementWorkspace:
                 if new_value != self.chprm_target[i][0]:
                     # Has the value actually changed? As we can have nested
                     # actions some parameters may not be changing all the time
-                    # which can allow us to optimise some parts of the simulation
-                    self.sim.recent_parameters_changed.add(param)
+                    # which can allow us to optimise some parts of the
+                    # simulation
+                    self.sim.recently_changed_parameters.add(param)
 
                 self.chprm_target[i][0] = new_value
 

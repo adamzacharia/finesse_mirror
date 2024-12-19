@@ -191,7 +191,6 @@ cdef class CPDetectorModeWorkspace(DetectorWorkspace):
         super().__init__(owner, sim, needs_modal_update=True)
 
         self.detecting = owner.detecting
-
         cdef CavityWorkspace cav_ws = self.sim.cavity_workspaces[owner.cavity]
         cdef Py_ssize_t n_id = self.sim.trace_node_index[owner.cavity.source]
         # Set the q ptr to cav_ws eigenmode of relevant plane

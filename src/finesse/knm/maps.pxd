@@ -5,6 +5,7 @@ from finesse.cymath.complex cimport complex_t
 from finesse.cymath.complex cimport DenseZVector, DenseZMatrix
 from finesse.simulations.base cimport NodeBeamParam
 from cpython.ref cimport PyObject
+from finesse.utilities.collections cimport OrderedSet
 
 
 cdef class Map:
@@ -16,6 +17,7 @@ cdef class Map:
         np.ndarray R
         np.ndarray opd # meters
         np.ndarray amplitude # 0 - 1
+        OrderedSet parameter_dependencies
 
     cdef:
         object put_focal_length
