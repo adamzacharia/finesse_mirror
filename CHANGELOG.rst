@@ -69,6 +69,14 @@ Changes
   through other dependencies and leads to the doc build complaining that python3 doesn't
   exist.
 
+Fixed
+=====
+- Operator action was returning operators that were not updated for the current
+  parameter values. This was only an issue if parameters were varied without
+  running any simulation. Extracting operators without running something like a
+  Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
+  
+
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
 ***************************************************
