@@ -169,7 +169,10 @@ class BaseLens(Connector, ABC):
         refill = (
             sim.is_component_in_mismatch_couplings(self)
             or len(is_changing)
-            or any(p.is_changing for p in self.surface_map.parameter_dependencies)
+            or (
+                self.OPD_map is not None
+                and any(p.is_changing for p in self.OPD_map.parameter_dependencies)
+            )
         )
 
         ws = ws_type(self, sim)
