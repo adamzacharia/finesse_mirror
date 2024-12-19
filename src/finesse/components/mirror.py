@@ -500,6 +500,7 @@ class Mirror(Surface):
                 or self in sim.trace_forest
                 or sim.carrier.any_frequencies_changing
                 or len(is_changing)
+                or any(p.is_changing for p in self.surface_map.parameter_dependencies)
             )
             ws = MirrorWorkspace(self, sim)
             # This assumes that nr1/nr2 cannot change during a simulation

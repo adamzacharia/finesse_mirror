@@ -812,6 +812,7 @@ class Beamsplitter(Surface):
             or self in sim.trace_forest
             or sim.carrier.any_frequencies_changing
             or (len(is_changing) and is_changing.issubset(self.__changing_check))
+            or any(p.is_changing for p in self.surface_map.parameter_dependencies)
         )
 
         ws = BeamsplitterWorkspace(self, sim)

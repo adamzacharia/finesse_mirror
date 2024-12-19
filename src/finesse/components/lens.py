@@ -166,7 +166,11 @@ class BaseLens(Connector, ABC):
         from finesse.components.modal.lens import lens_fill_qnoise
 
         _, is_changing = self._eval_parameters()
-        refill = sim.is_component_in_mismatch_couplings(self) or len(is_changing)
+        refill = (
+            sim.is_component_in_mismatch_couplings(self)
+            or len(is_changing)
+            or any(p.is_changing for p in self.surface_map.parameter_dependencies)
+        )
 
         ws = ws_type(self, sim)
         # This assumes that nr1/nr2 cannot change during a simulation
