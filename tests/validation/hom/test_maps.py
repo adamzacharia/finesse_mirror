@@ -422,7 +422,7 @@ def test_hello_vinet_distortion_element_usage():
     import finesse.detectors as fd
     import finesse.element
     from finesse.materials import FusedSilica
-    from finesse.components.thermal_maps import HelloVinetDistortions
+    from finesse.components.thermal_effects import HelloVinetDistortions
 
     model = finesse.Model()
     model.modes("even", maxtem=10)

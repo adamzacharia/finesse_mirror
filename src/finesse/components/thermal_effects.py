@@ -154,7 +154,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         AssertionError
             If the provided model is not the same as `self._model`.
         """
-        assert model is self._model
+        assert model is not None and model is self._model
         aperture = np.ones_like(self._R)
         aperture[self._R > float(self.coating_radius)] = 0
         return aperture
@@ -178,7 +178,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         AssertionError
             If the provided model is not the same as the internal model.
         """
-        assert model is self._model
+        assert model is not None and model is self._model
         U_s_coat = hv.surface_deformation_coating_heating_HG00(
             self._x,
             self.physical_radius,
@@ -186,10 +186,11 @@ class HelloVinetDistortions(finesse.element.ModelElement):
             self.HR_port.i.qx.w,
             self.material,
         )
+        # TODO: need to check which minus sign is used here depending on the port
         return float(self.HR_absorbed_power) * np.interp(
             self._R,
             self._x,
-            U_s_coat,
+            -U_s_coat,
             left=0,
             right=0,
         )
