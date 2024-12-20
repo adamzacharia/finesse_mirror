@@ -412,3 +412,68 @@ def test_lens_remove_curvature_put_into_lens():
     model.L1.OPD_map.remove_curvatures(1e-3)
     assert abs(1 - model.run()["P1"]) < 1e-14
     assert abs(1 - model.run()["P2"]) < 1e-14
+
+
+def test_hello_vinet_distortion_element_usage():
+    import numpy as np
+    import finesse
+    import finesse.analysis.actions as fa
+    import finesse.components as fc
+    import finesse.detectors as fd
+    import finesse.element
+    from finesse.materials import FusedSilica
+    from finesse.components.thermal_maps import HelloVinetDistortions
+
+    model = finesse.Model()
+    model.modes("even", maxtem=10)
+    LASER = model.add(fc.Laser("LASER", P=1))
+    ITM = model.add(fc.Mirror("ITM", R=0.99, L=0, Rc=1935))
+    ETM = model.add(fc.Mirror("ETM", R=1, L=0, Rc=2245))
+    model.link(LASER.p1, ITM.p2, ITM.p1, 4000, ETM.p1)
+    ARM = model.add(fc.Cavity("ARM", ITM.p1.o))
+
+    model.add(fd.PowerDetector("P_itm", ITM.p1.i))
+    model.add(fd.PowerDetector("P_etm", ETM.p1.i))
+
+    ITM_thermal = model.add(
+        HelloVinetDistortions("ITM_thermal", ITM.p1, FusedSilica, 0.163, 0.17, 0.2)
+    )
+    ETM_thermal = model.add(
+        HelloVinetDistortions("ETM_thermal", ETM.p1, FusedSilica, 0.163, 0.17, 0.2)
+    )
+
+    ITM.surface_map = ITM_thermal.HR_surface_map()
+    ETM.surface_map = ETM_thermal.HR_surface_map()
+    # ETM absorbs slightly less power than ITM due to the differences in coating
+    ETM_thermal.HR_absorbed_power = ITM_thermal.HR_absorbed_power.ref * 2 / 5
+
+    lock = fa.PseudoLockCavity(ARM, mode=[0, 0])
+    model.run(lock)  # lock the cavity in the model to the HG00
+
+    degrees = np.linspace(-20, 30, 101)
+    Pabs = np.linspace(0, 1, 7)
+
+    with model.temporary_parameters():
+        action = fa.Series(
+            lock,
+            fa.Sweep(ITM.phi, degrees, True, name="cavity_scans"),
+        )
+
+        sol = model.run(
+            fa.For(
+                ITM_thermal.HR_absorbed_power,
+                Pabs,
+                action,
+            )
+        )
+        sol_for_actions = sol["series", "cavity_scans"].solutions
+
+        sol_for_python = [
+            model.run(action)["cavity_scans"] for ITM_thermal.HR_absorbed_power in Pabs
+        ]
+
+    # All these should match depending on if you run the for loop in or out of the simulation
+    for i, (action, python) in enumerate(zip(sol_for_actions, sol_for_python)):
+        assert np.allclose(
+            action["P_itm"], python["cavity_scans"]["P_itm"], atol=1e-6
+        ), i

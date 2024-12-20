@@ -1,0 +1,195 @@
+import finesse
+import numpy as np
+import finesse.element
+import finesse.thermal.hello_vinet as hv
+from finesse.materials import Material
+from finesse.components.general import Port
+from finesse.parameter import float_parameter
+
+
+@float_parameter(
+    "coating_radius",
+    "Radius of the coating",
+    units="m",
+)
+@float_parameter(
+    "HR_absorbed_power",
+    "Power absorbed by the HR coating",
+    units="W",
+)
+@float_parameter(
+    "physical_radius",
+    "Radius of the coating",
+    units="m",
+    changeable_during_simulation=False,
+)
+@float_parameter(
+    "thickness",
+    "Physical thickness of the optic",
+    units="m",
+    changeable_during_simulation=False,
+)
+class HelloVinetDistortions(finesse.element.ModelElement):
+    """An element that represents a thermal distortion for a high-reflectivity (HR)
+    coating using the Hello-Vinet approximations. The element allows you to vary the
+    absorbed power and the coating radius during a simulation. Other parameters are
+    fixed during the simulation. The Hello-Vinet model is axisymmetric, so only even
+    order effects and modes are correctly supported using this map. This element
+    produces maps that can be used by other components in the model. Each map is a
+    functional map that depends on the parameters of this element.
+
+    Parameters
+    ----------
+    name : str
+        The name of the thermal map element.
+    HR_port : Port
+        The high-reflectivity port associated with the thermal map.
+    substrate_material : Material
+        The material of the substrate.
+    coating_radius : float
+        The radius of the coating.
+    physical_radius : float
+        The physical radius of the element.
+    thickness : float
+        The thickness of the element.
+    N_x : int, optional
+        The number of points in the x-direction (default is 200).
+    N_y : int, optional
+        The number of points in the y-direction (default is 201).
+
+    Attributes
+    ----------
+    material : :class:`finesse.material.Material`
+        The material of the substrate.
+    HR_port : Port
+        The high-reflectivity port associated with the thermal map.
+    component : Component
+        The component associated with the HR port.
+    thickness : float
+        The thickness of the element.
+    physical_radius : float
+        The physical radius of the element.
+    coating_radius : float
+        The radius of the coating.
+    HR_absorbed_power : float
+        The absorbed power at the high-reflectivity coating.
+    parameter_dependencies : set
+        The set of parameters that the map depends on.
+
+    Notes
+    -----
+    This element wraps up the lower level Hello-Vinet implementation in
+    finesse.thermal.hello_vinet as a Map object and provide model parameters as
+    an element that the user can more easily interact with.
+    """
+
+    def __init__(
+        self,
+        name: str,
+        HR_port: Port,
+        substrate_material: Material,
+        coating_radius: float,
+        physical_radius: float,
+        thickness: float,
+        *,
+        N_x=200,
+        N_y=201,
+    ):
+        finesse.element.ModelElement.__init__(self, name)
+        self.material = substrate_material
+        self.HR_port = HR_port
+        self.component = HR_port.component
+        self.thickness = thickness
+        self.physical_radius = physical_radius
+        self.coating_radius = coating_radius
+        self.HR_absorbed_power = 0
+
+        self._x = np.linspace(-physical_radius, +physical_radius, N_x)
+        self._y = np.linspace(-physical_radius, +physical_radius, N_y)
+        self._X, self._Y = np.meshgrid(self._x, self._y)
+        self._R = np.sqrt(self._X**2 + self._Y**2)
+
+    def _get_workspace(self, sim):
+        if np.any(sim.model.homs % 2):
+            raise ValueError("Only even modes are supported")
+        return None
+
+    def HR_surface_map(self):
+        """This method creates a high-reflectivity surface map using the
+        `finesse.knm.Map` class. The map is generated based on the x and y coordinates,
+        the surface data, and the aperture amplitude. Additionally, the map is set to
+        update when the parameters `HR_absorbed_power` and `coating_radius` change.
+
+        Returns
+        -------
+        finesse.knm.Map
+            The generated high-reflectivity surface map.
+        """
+        smap = finesse.knm.Map(
+            self._x,
+            self._y,
+            opd=self.HR_surface,
+            amplitude=self.aperture,
+        )
+        # Ensure that the map updates when the parameters change
+        smap.parameter_dependencies.add(self.HR_absorbed_power)
+        smap.parameter_dependencies.add(self.coating_radius)
+        return smap
+
+    def aperture(self, model=None):
+        """Generate an aperture mask based on the coating radius.
+
+        Parameters
+        ----------
+        model : optional
+            The model to be used. If provided, it must be the same as `self._model`.
+
+        Returns
+        -------
+        numpy.ndarray
+            A binary mask array where elements within the coating radius are 1, and elements outside are 0.
+
+        Raises
+        ------
+        AssertionError
+            If the provided model is not the same as `self._model`.
+        """
+        assert model is self._model
+        aperture = np.ones_like(self._R)
+        aperture[self._R > float(self.coating_radius)] = 0
+        return aperture
+
+    def HR_surface(self, model=None):
+        """Calculate the surface deformation due to coating heating on the HR (High
+        Reflective) surface.
+
+        Parameters
+        ----------
+        model : object, optional
+            The model object to be used for the calculation. If not provided, the default model is used.
+
+        Returns
+        -------
+        float
+            The interpolated surface deformation value based on the absorbed power on the HR surface.
+
+        Raises
+        ------
+        AssertionError
+            If the provided model is not the same as the internal model.
+        """
+        assert model is self._model
+        U_s_coat = hv.surface_deformation_coating_heating_HG00(
+            self._x,
+            self.physical_radius,
+            self.thickness,
+            self.HR_port.i.qx.w,
+            self.material,
+        )
+        return float(self.HR_absorbed_power) * np.interp(
+            self._R,
+            self._x,
+            U_s_coat,
+            left=0,
+            right=0,
+        )
