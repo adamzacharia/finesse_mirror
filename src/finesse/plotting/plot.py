@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import collections.abc
 import logging
 
@@ -789,8 +791,8 @@ class Plotter:
         return images
 
     @staticmethod
-    def _set_fig_at_detname(figures: dict, dets, fig):
-        if not hasattr(dets, "__getitem__"):
+    def _set_fig_at_detname(figures: dict, dets: collections.abc.Iterable | str, fig):
+        if isinstance(dets, str) or not isinstance(dets, collections.abc.Iterable):
             dets = [dets]
 
         figures.update(dict.fromkeys(dets, fig))
