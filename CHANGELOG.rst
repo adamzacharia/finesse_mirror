@@ -23,6 +23,8 @@ the issues, to see if there are any entries that are relevant to your code. See
 Fixed
 =====
 
+- Fixed #685: Figure dictionary return by ``solution.plot()`` method has correct strings
+  keys when single detector is present.
 - Fixed #669: remove_piston() accepts spot_size only with type float and not
   np.float
 - Fixed #666: DCFieldsSolution and FrequencyResponseSolution cannot select
