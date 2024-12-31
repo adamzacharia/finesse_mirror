@@ -5,6 +5,7 @@ import finesse.thermal.hello_vinet as hv
 from finesse.materials import Material
 from finesse.components.general import Port
 from finesse.parameter import float_parameter
+from finesse.utilities.maps import overlap_1D_curvature_coefficients
 
 
 @float_parameter(
@@ -28,6 +29,16 @@ from finesse.parameter import float_parameter
     "Physical thickness of the optic",
     units="m",
     changeable_during_simulation=False,
+)
+@float_parameter(
+    "Rcx",
+    "Radius of curvature (x)",
+    units="m",
+)
+@float_parameter(
+    "Rcy",
+    "Radius of curvature (y)",
+    units="m",
 )
 class HelloVinetDistortions(finesse.element.ModelElement):
     """An element that represents a thermal distortion for a high-reflectivity (HR)
@@ -108,6 +119,10 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)
         self._X, self._Y = np.meshgrid(self._x, self._y)
         self._R = np.sqrt(self._X**2 + self._Y**2)
+        self.Rcx = self.Rcy = np.inf
+
+        self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rcx.ref + 1e-15))
+        self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rcy.ref + 1e-15))
 
     def _get_workspace(self, sim):
         if np.any(sim.model.homs % 2):
@@ -147,7 +162,8 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         Returns
         -------
         numpy.ndarray
-            A binary mask array where elements within the coating radius are 1, and elements outside are 0.
+            A binary mask array where elements within the coating radius
+            are 1, and elements outside are 0.
 
         Raises
         ------
@@ -166,12 +182,14 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         Parameters
         ----------
         model : object, optional
-            The model object to be used for the calculation. If not provided, the default model is used.
+            The model object to be used for the calculation. If not
+            provided, the default model is used.
 
         Returns
         -------
         float
-            The interpolated surface deformation value based on the absorbed power on the HR surface.
+            The interpolated surface deformation value based on the
+            absorbed power on the HR surface.
 
         Raises
         ------
@@ -186,11 +204,22 @@ class HelloVinetDistortions(finesse.element.ModelElement):
             self.HR_port.i.qx.w,
             self.material,
         )
-        # TODO: need to check which minus sign is used here depending on the port
-        return float(self.HR_absorbed_power) * np.interp(
+        # TODO: need to check which minus sign is used here depending on the
+        # port being used
+        deformation = float(self.HR_absorbed_power) * -U_s_coat
+        a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
+        if a == 0:
+            self.Rcx = self.Rcy = np.inf
+        else:
+            self.Rcx = 1 / (2 * a)
+            self.Rcy = 1 / (2 * a)
+        # Remove the quadratic term from the deformation
+        deformation -= a * self._x**2
+
+        return np.interp(
             self._R,
             self._x,
-            -U_s_coat,
+            deformation,
             left=0,
             right=0,
         )

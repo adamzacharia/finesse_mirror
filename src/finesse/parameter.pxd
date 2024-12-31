@@ -43,4 +43,5 @@ cdef class Parameter:
 
 
 cdef class GeometricParameter(Parameter):
+    cdef bint __component_has_abcds
     cdef void update_abcd_matrices(self) noexcept

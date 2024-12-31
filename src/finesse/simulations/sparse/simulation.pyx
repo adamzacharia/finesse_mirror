@@ -112,22 +112,6 @@ cdef class SparseMatrixSimulation(BaseSimulation):
     cpdef compute_knm_matrices(self):
         cdef KnmConnectorWorkspace ws
 
-        # For maps that are depending on changing parameters during the
-        # simulation we check if the parameter has changed recently then if so
-        # we update the map data, as this is a costly operation.
-        for _map, data in self.changing_maps.items():
-            parameters = data["parameters"]
-            ws = data["ws"]
-
-            update_map = False
-            for param in parameters:
-                if param in self.recently_changed_parameters:
-                    update_map = True
-                    break
-
-            if update_map:
-                ws.update_map_data()
-
         for ws in self.to_scatter_matrix_compute:
             ws.update_changing_knm_workspaces()
             ws.compute_scattering_matrices()

@@ -741,6 +741,7 @@ cdef class GeometricParameter(Parameter):
         super().__init__(parameter_info, owner)
         self.is_geometric = True
         self.is_nr = self.name == "nr"
+        self.__component_has_abcds = hasattr(owner, "_abcd_matrices")
 
     def __deepcopy__(self, memo):
         new = GeometricParameter.__new__(GeometricParameter)
@@ -831,7 +832,8 @@ cdef class GeometricParameter(Parameter):
     @value.setter
     def value(self, value):
         Parameter._set_value(self, value)
-        self.update_abcd_matrices()
+        if self.__component_has_abcds:
+            self.update_abcd_matrices()
 
 
 class parameterproperty(property):

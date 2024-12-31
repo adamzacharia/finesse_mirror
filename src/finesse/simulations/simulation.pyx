@@ -214,6 +214,25 @@ cdef class BaseSimulation:
             True if the modal update was successful, or False if an unstable
             cavity combination prevented a beam trace from being performed.
         """
+        # For maps that are depending on changing parameters during the
+        # simulation we check if the parameter has changed recently then if so
+        # we update the map data, as this is a costly operation.
+        # This should be done before any beam tracing as the maps may need to
+        # update curvatures and focal lengths of elements when removing
+        # quadratic lensing terms.
+        for _map, data in self.changing_maps.items():
+            parameters = data["parameters"]
+            ws = data["ws"]
+
+            update_map = False
+            for param in parameters:
+                if param in self.recently_changed_parameters:
+                    update_map = True
+                    break
+
+            if update_map:
+                ws.update_map_data()
+
         # Evaluate changing properties of cavity workspaces
         self.update_cavities()
 
