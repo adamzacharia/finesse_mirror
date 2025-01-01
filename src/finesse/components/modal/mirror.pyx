@@ -182,7 +182,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 <double*>&self.abcd_p1p1_x[1][0], <double*>&self.abcd_p1p1_y[1][0],
                 <double*>&self.abcd_p2p2_x[1][0], <double*>&self.abcd_p2p2_y[1][0],
                 <double*>&self.abcd_p1p2_x[1][0], <double*>&self.abcd_p1p2_y[1][0],
-                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0]
+                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0],
             ]
 
         cdef Py_ssize_t i
@@ -197,7 +197,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
-    cpdef update_parameter_values(self) :
+    cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t i

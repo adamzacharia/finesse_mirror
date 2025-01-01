@@ -51,6 +51,9 @@ cdef void c_abcd_multiply(
     const double* m2,
     double* out
 ) noexcept nogil:
+    assert m1 != NULL
+    assert m2 != NULL
+    assert out != NULL
     cdef:
         double A1 = m1[0]
         double B1 = m1[1]

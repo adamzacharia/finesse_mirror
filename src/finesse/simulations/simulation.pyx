@@ -92,7 +92,7 @@ cdef class BaseSimulation:
             self.model.fsig.f.value = 1
 
         self.changing_parameters = OrderedSet(
-            p for el in self.model.elements.values() for p in el.parameters if p.is_changing
+            (p for p in self.model.all_parameters if p.is_changing)
         )
 
         for p in self.changing_parameters:
