@@ -47,6 +47,7 @@ from finesse.detectors.quantum_noise_detector import (
     GeneralQuantumNoiseDetector,
 )
 from .optimal_q import OptimalQ
+from .map_detector import MapOPDDetector, MapAmplitudeDetector
 
 __all__ = (
     "Detector",
@@ -85,4 +86,6 @@ __all__ = (
     "GeneralQuantumNoiseDetector",
     "OptimalQ",
     "MathDetector",
+    "MapOPDDetector",
+    "MapAmplitudeDetector",
 )
