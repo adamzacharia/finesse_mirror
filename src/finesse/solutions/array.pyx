@@ -290,7 +290,10 @@ cdef class ArraySolution(BaseSolution):
                 else:
                     return np.ma.masked_invalid(out)[()]
             else:
-                return out
+                if np.size(out) > 1:
+                    return out[:self.entries]
+                else:
+                    return out
 
         except (ValueError, IndexError, TypeError):
             # If no item for the given key can be found try the

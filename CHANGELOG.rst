@@ -79,6 +79,16 @@ Fixed
   detector workspaces use were not being updated correctly for the newly
   expanded data array.
 
+Changed
+=======
+- NotChangeableDuringSimulation now raised when trying to change a parameter
+  that is not changeable during a simulation. This also fixes a bug where these
+  changes are circumvented by using symbolics. Parameters that are not
+  changeable during a simulation are flagged because some internal logic has not
+  been implement yet to handle these changes.
+- ArraySolution now only returns elements in its data array that has been
+  filled, rather than the full allocated array.
+
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
 ***************************************************
