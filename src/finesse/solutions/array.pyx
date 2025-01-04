@@ -92,7 +92,6 @@ cdef class ArraySolution(BaseSolution):
     x : tuple(ndarray)
         Array of axes that have been scanned over
 
-
     shape : :class:`numpy.ndarray`
         The shape of the underlying data array. use a single integer for 1D
         outputs, N-dimensional outputs can be specified by using tuples, i.e.
@@ -268,6 +267,12 @@ cdef class ArraySolution(BaseSolution):
             Shape of new array to make
         """
         self._data = np.append(self._data, np.empty(shape, dtype=self.dtype))
+        self.shape = np.array(self._data).shape
+        # Update all flatiterators as we made references to them before
+        for i in range(self.num_workspaces):
+            dws = (<DetectorWorkspace?>self.workspaces[i])
+            oinfo = dws.oinfo
+            dws.flatiter = self._data[oinfo.name].flat
 
     def __getitem__(self, key):
         try:

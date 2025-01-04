@@ -75,7 +75,9 @@ Fixed
   parameter values. This was only an issue if parameters were varied without
   running any simulation. Extracting operators without running something like a
   Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
-  
+- ArraySolution.expand wasn't working correctly as the flat iterators that the
+  detector workspaces use were not being updated correctly for the newly
+  expanded data array.
 
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
