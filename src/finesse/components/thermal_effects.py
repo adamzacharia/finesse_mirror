@@ -63,6 +63,11 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         The physical radius of the element.
     thickness : float
         The thickness of the element.
+    remove_quadratic : bool
+        Remove the quadratic term from the deformation (default is True).
+    put_curvatures : bool
+        If True then take quadratic component of the deformation and set them to
+        the curvatures of this element (default is True).
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -102,6 +107,8 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         coating_radius: float,
         physical_radius: float,
         thickness: float,
+        remove_quadratic: bool = True,
+        put_curvatures: bool = True,
         *,
         N_x=200,
         N_y=201,
@@ -114,6 +121,8 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self.physical_radius = physical_radius
         self.coating_radius = coating_radius
         self.HR_absorbed_power = 0
+        self.remove_quadratic = remove_quadratic
+        self.put_curvatures = put_curvatures
 
         self._x = np.linspace(-physical_radius, +physical_radius, N_x)
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)
@@ -121,8 +130,8 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self._R = np.sqrt(self._X**2 + self._Y**2)
         self.Rcx = self.Rcy = np.inf
 
-        self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rcx.ref + 1e-15))
-        self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rcy.ref + 1e-15))
+        self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rcx.ref))
+        self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rcy.ref))
 
     def _get_workspace(self, sim):
         if np.any(sim.model.homs % 2):
@@ -208,13 +217,15 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         # port being used
         deformation = float(self.HR_absorbed_power) * -U_s_coat
         a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
-        if a == 0:
+        if a == 0 or not self.put_curvatures:
             self.Rcx = self.Rcy = np.inf
         else:
             self.Rcx = 1 / (2 * a)
             self.Rcy = 1 / (2 * a)
+
         # Remove the quadratic term from the deformation
-        deformation -= a * self._x**2
+        if self.remove_quadratic:
+            deformation -= a * self._x**2
 
         return np.interp(
             self._R,
