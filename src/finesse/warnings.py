@@ -27,3 +27,7 @@ class InvalidSweepVariableWarning(FinesseWarning):
 
 class UnreasonableComponentValueWarning(FinesseWarning):
     """A not-wrong-but-probably-unreasonable component value was set."""
+
+
+class LockLossWarning(FinesseWarning):
+    """Lock has been lost, results maybe invalid."""
