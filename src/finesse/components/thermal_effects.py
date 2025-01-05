@@ -1,5 +1,6 @@
 import finesse
 import numpy as np
+import finesse.components
 import finesse.element
 import finesse.thermal.hello_vinet as hv
 from finesse.materials import Material
@@ -31,13 +32,13 @@ from finesse.utilities.maps import overlap_1D_curvature_coefficients
     changeable_during_simulation=False,
 )
 @float_parameter(
-    "Rcx",
+    "Rc",
     "Radius of curvature (x)",
     units="m",
 )
 @float_parameter(
-    "Rcy",
-    "Radius of curvature (y)",
+    "f",
+    "Thermal lens focal length (m)",
     units="m",
 )
 class HelloVinetDistortions(finesse.element.ModelElement):
@@ -68,6 +69,9 @@ class HelloVinetDistortions(finesse.element.ModelElement):
     put_curvatures : bool
         If True then take quadratic component of the deformation and set them to
         the curvatures of this element (default is True).
+    put_focal_length : bool
+        If True then take quadratic component of the thermal lens and set them to
+        the focal length of this element (default is True).
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -79,6 +83,8 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         The material of the substrate.
     HR_port : Port
         The high-reflectivity port associated with the thermal map.
+    thermal_lens: finesse.components.Lens
+        The thermal lens object to add deformations to
     component : Component
         The component associated with the HR port.
     thickness : float
@@ -103,6 +109,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self,
         name: str,
         HR_port: Port,
+        lens: finesse.components.Lens,
         substrate_material: Material,
         coating_radius: float,
         physical_radius: float,
@@ -117,6 +124,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self.material = substrate_material
         self.HR_port = HR_port
         self.component = HR_port.component
+        self.lens = lens
         self.thickness = thickness
         self.physical_radius = physical_radius
         self.coating_radius = coating_radius
@@ -128,10 +136,16 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)
         self._X, self._Y = np.meshgrid(self._x, self._y)
         self._R = np.sqrt(self._X**2 + self._Y**2)
-        self.Rcx = self.Rcy = np.inf
+        self.Rc = np.inf
+        self.f = np.inf
 
-        self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rcx.ref))
-        self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rcy.ref))
+        self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rc.ref))
+        self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rc.ref))
+        self.component.surface_map = self.HR_surface_map()
+
+        if lens is not None:
+            self.lens.OPD_map = self.thermal_lens_map()
+            self.lens.f = 1 / (1 / self.lens.f + 1 / (self.f.ref))
 
     def _get_workspace(self, sim):
         if np.any(sim.model.homs % 2):
@@ -153,6 +167,28 @@ class HelloVinetDistortions(finesse.element.ModelElement):
             self._x,
             self._y,
             opd=self.HR_surface,
+            amplitude=self.aperture,
+        )
+        # Ensure that the map updates when the parameters change
+        smap.parameter_dependencies.add(self.HR_absorbed_power)
+        smap.parameter_dependencies.add(self.coating_radius)
+        return smap
+
+    def thermal_lens_map(self):
+        """This method creates a optical path difference map using the `finesse.knm.Map`
+        class. The map is generated based on the x and y coordinates, the surface data,
+        and the aperture amplitude. Additionally, the map is set to update when the
+        parameters `HR_absorbed_power` and `coating_radius` change.
+
+        Returns
+        -------
+        finesse.knm.Map
+            The generated thermal lens map.
+        """
+        smap = finesse.knm.Map(
+            self._x,
+            self._y,
+            opd=self.thermal_lens,
             amplitude=self.aperture,
         )
         # Ensure that the map updates when the parameters change
@@ -183,6 +219,34 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         aperture = np.ones_like(self._R)
         aperture[self._R > float(self.coating_radius)] = 0
         return aperture
+
+    def thermal_lens(self, model=None):
+        assert model is not None and model is self._model
+        W_coat, _ = hv.thermal_lenses_HG00(
+            self._x,
+            self.physical_radius,
+            self.thickness,
+            self.HR_port.i.qx.w,
+            self.material,
+        )
+        deformation = float(self.HR_absorbed_power) * W_coat
+        a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
+        if a == 0 or not self.put_curvatures:
+            self.f = np.inf
+        else:
+            self.f = 1 / (2 * a)
+
+        # Remove the quadratic term from the deformation
+        if self.remove_quadratic:
+            deformation -= a * self._x**2
+
+        return np.interp(
+            self._R,
+            self._x,
+            deformation,
+            left=0,
+            right=0,
+        )
 
     def HR_surface(self, model=None):
         """Calculate the surface deformation due to coating heating on the HR (High
@@ -218,10 +282,9 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         deformation = float(self.HR_absorbed_power) * -U_s_coat
         a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
         if a == 0 or not self.put_curvatures:
-            self.Rcx = self.Rcy = np.inf
+            self.Rc = np.inf
         else:
-            self.Rcx = 1 / (2 * a)
-            self.Rcy = 1 / (2 * a)
+            self.Rc = 1 / (2 * a)
 
         # Remove the quadratic term from the deformation
         if self.remove_quadratic:
