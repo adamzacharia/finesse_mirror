@@ -872,12 +872,12 @@ class parameterproperty(property):
 
     def __set__(self, obj, value):
         if self.flocked(obj):
-            raise ParameterLocked(f"{obj} is locked during this simulation")
+            raise ParameterLocked(f"{obj.name}.{self.full_name} is locked in this simulation so cannot be changed. Try setting `{obj.name}.{self.full_name}.is_tunable = True`.")
         else:
             self.fset(obj, value)
 
     def __delete__(self, obj):
-        raise AttributeError("can't delete parameter")
+        raise AttributeError(f"can't delete parameter {obj.name}.{self.full_name}")
 
     def getter(self, fget):
         return type(self)(fget, self.fset, self.fdel, self.__doc__)
@@ -1029,6 +1029,12 @@ cdef object model_parameter(
 
         p = parameterproperty(
             name,
+<<<<<<< HEAD
+=======
+            lambda x: getattr(x, f"__param_{name}"),
+            lambda x, v: getattr(x, f"__param_{name}")._set(v),
+            lambda x: getattr(x, f"__param_{name}").locked,
+>>>>>>> 295b6006 (Making parameter locked warning better)
             doc=doc
         )
         cls._param_dict[cls].append(
