@@ -36,3 +36,9 @@ cdef class ElementWorkspace:
 
     cpdef int compile_cy_exprs(self) except -1
     cpdef update_parameter_values(self)
+
+
+cdef class RelaxingWorkspace(ElementWorkspace):
+    cpdef bint converged(self)
+    cpdef update_step(self)
+    cpdef end_step(self)

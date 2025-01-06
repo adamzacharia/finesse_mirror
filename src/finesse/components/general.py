@@ -3,18 +3,19 @@ from."""
 
 from copy import copy
 from collections import OrderedDict
+
 import enum
 import logging
 import numbers
-
 import numpy as np
+from typing import Tuple
 
+from finesse.parameter import Parameter
 from finesse.components.node import NodeType, Port
 from finesse.exceptions import ComponentNotConnected, NoCouplingError
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -835,3 +836,17 @@ class Connector(ModelElement):
             return Ms
 
         return Mn
+
+
+class RelaxingElement(ModelElement):
+    """A base class for elements that require relaxing during the Relaxation action.
+
+    Methods
+    -------
+    relaxing_parameters() -> Tuple[Parameter]
+        Abstract method that must be implemented by subclasses to return the parameters
+        required for relaxation.
+    """
+
+    def relaxing_parameters(self) -> Tuple[Parameter]:
+        raise NotImplementedError("Subclasses must implement this method")

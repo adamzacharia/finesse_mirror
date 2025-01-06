@@ -38,6 +38,7 @@ from .temporary import Temporary, TemporaryParameters
 from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
 from .squeezing import AntiSqueezing
 from .dc import DCFields
+from .relaxation import Relaxation
 
 __all__ = (
     "Action",
@@ -87,4 +88,5 @@ __all__ = (
     "AntiSqueezing",
     "SetLockGains",
     "DCFields",
+    "Relaxation",
 )

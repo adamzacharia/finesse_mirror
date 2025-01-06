@@ -1,12 +1,75 @@
 import finesse
 import numpy as np
+
 import finesse.components
 import finesse.element
 import finesse.thermal.hello_vinet as hv
+
+from finesse.exceptions import FinesseException
 from finesse.materials import Material
 from finesse.components.general import Port
 from finesse.parameter import float_parameter
 from finesse.utilities.maps import overlap_1D_curvature_coefficients
+from finesse.simulations import BaseSimulation
+
+from finesse.components.general import RelaxingElement
+from finesse.element_workspace import RelaxingWorkspace
+
+
+class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
+    def __init__(self, owner, sim: BaseSimulation):
+        super().__init__(sim, owner)
+        # Get the field index that represents the beam that is being absorbed
+        self.input_field_index = sim.carrier.node_id(owner.HR_port.i)
+        self.delta_P = np.inf
+        self.previous_P = np.inf
+        self.current_P = 0
+        self.N_frequencies = self.sim.carrier.optical_frequencies.size
+        self.num_averages = 1
+        self.convergence_status = ""
+
+        if self.owner.coating_absorption.value is None:
+            raise FinesseException(f"coating_absorption must be set for {owner.name}")
+
+    def power(self):
+        P = 0
+        carrier = self.sim.carrier
+        for i in range(self.N_frequencies):
+            E = np.asarray(
+                carrier.node_field_vector(self.input_field_index, i)
+            ) / np.sqrt(2)
+            P += np.sum(E * E.conjugate())
+        return P
+
+    def status(self) -> str:
+        return self.convergence_status
+
+    def converged(self):
+        self.current_P = self.power()
+        target = self.current_P * float(self.owner.coating_absorption)
+        error = float(abs(self.owner.HR_absorbed_power - target) / target)
+        absorption_converged = error <= 0.01
+        power_converged = abs(self.delta_P) < 100
+        self.convergence_status = (
+            f"Absorption error: {error:.2g}, Power error: {abs(self.delta_P):.2g} W"
+        )
+        return absorption_converged and power_converged
+
+    def update_step(self):
+        n_avg = self.num_averages
+        new_value = self.current_P * float(self.owner.coating_absorption)
+        # the absorbed power is updated using an exponential smoothing to
+        # emulate a gradual increase in the absorbed power so that locks are
+        # dragged smoothly. This somewhat emulates the physical process of
+        # thermalisation in an optic.
+        # See https://en.wikipedia.org/wiki/Exponential_smoothing
+        self.owner.HR_absorbed_power = (
+            self.owner.HR_absorbed_power * (n_avg - 1) / n_avg + new_value / n_avg
+        )
+
+    def end_step(self):
+        self.delta_P_ITM = abs(self.current_P - self.previous_P_ITM)
+        self.previous_P_ITM = self.current_P
 
 
 @float_parameter(
@@ -18,6 +81,12 @@ from finesse.utilities.maps import overlap_1D_curvature_coefficients
     "HR_absorbed_power",
     "Power absorbed by the HR coating",
     units="W",
+)
+@float_parameter(
+    "coating_absorption",
+    "Fractional power absorbed by the coating",
+    units="fractional",
+    # validate=lambda x: 0 <= x <= 1, # TODO this should work
 )
 @float_parameter(
     "physical_radius",
@@ -41,7 +110,7 @@ from finesse.utilities.maps import overlap_1D_curvature_coefficients
     "Thermal lens focal length (m)",
     units="m",
 )
-class HelloVinetDistortions(finesse.element.ModelElement):
+class HelloVinetDistortions(RelaxingElement):
     """An element that represents a thermal distortion for a high-reflectivity (HR)
     coating using the Hello-Vinet approximations. The element allows you to vary the
     absorbed power and the coating radius during a simulation. Other parameters are
@@ -50,14 +119,24 @@ class HelloVinetDistortions(finesse.element.ModelElement):
     produces maps that can be used by other components in the model. Each map is a
     functional map that depends on the parameters of this element.
 
+    This element will alter the focal length of lenses and the radius of
+    curvature of mirror components it is targetted at. If you override these set
+    values you'll need to ensure you reinclude the curvature and focal length
+    parameters of this object.
+
     Parameters
     ----------
     name : str
         The name of the thermal map element.
     HR_port : Port
         The high-reflectivity port associated with the thermal map.
+    thermal_lens: finesse.components.Lens
+        The thermal lens object to add deformations to, can be None for no
+        thermal lensing
     substrate_material : Material
         The material of the substrate.
+    coating_absorption: float
+        Fraction of incident power absorbed by the coating
     coating_radius : float
         The radius of the coating.
     physical_radius : float
@@ -95,8 +174,6 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         The radius of the coating.
     HR_absorbed_power : float
         The absorbed power at the high-reflectivity coating.
-    parameter_dependencies : set
-        The set of parameters that the map depends on.
 
     Notes
     -----
@@ -111,6 +188,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         HR_port: Port,
         lens: finesse.components.Lens,
         substrate_material: Material,
+        coating_absorption: float,
         coating_radius: float,
         physical_radius: float,
         thickness: float,
@@ -129,6 +207,7 @@ class HelloVinetDistortions(finesse.element.ModelElement):
         self.physical_radius = physical_radius
         self.coating_radius = coating_radius
         self.HR_absorbed_power = 0
+        self.coating_absorption = coating_absorption
         self.remove_quadratic = remove_quadratic
         self.put_curvatures = put_curvatures
 
@@ -147,10 +226,13 @@ class HelloVinetDistortions(finesse.element.ModelElement):
             self.lens.OPD_map = self.thermal_lens_map()
             self.lens.f = 1 / (1 / self.lens.f + 1 / (self.f.ref))
 
+    def relaxing_parameters(self):
+        return (self.HR_absorbed_power, self.Rc, self.f)
+
     def _get_workspace(self, sim):
         if np.any(sim.model.homs % 2):
             raise ValueError("Only even modes are supported")
-        return None
+        return HelloVinetDistortionsWorkspace(self, sim)
 
     def HR_surface_map(self):
         """This method creates a high-reflectivity surface map using the

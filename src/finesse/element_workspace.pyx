@@ -279,3 +279,34 @@ cdef class ElementWorkspace:
             )
         except:
             return super().__repr__()
+
+
+cdef class RelaxingWorkspace(ElementWorkspace):
+    """
+    RelaxingWorkspace is an abstract base class that represents a
+    workspace for relaxation processes.
+
+    This class inherits from ElementWorkspace and ABC (Abstract Base Class) and
+    defines the following abstract methods:
+    - converged: Check if the relaxation process has converged.
+    - update_step: Update the state of the model before the next solution is found
+    - end_step: Finalizes the update of the relaxation process, to process at
+                  the end of a step
+
+    Methods
+    -------
+    converged() -> bool
+        Abstract method to check if the relaxation process has converged.
+    update_step()
+        Abstract method to update the state of the relaxation process.
+    end_step()
+        Abstract method to finalize the this step of the relaxation process.
+    """
+    cpdef bint converged(self):
+        raise NotImplementedError()
+
+    cpdef update_step(self):
+        raise NotImplementedError()
+
+    cpdef end_step(self):
+        raise NotImplementedError()
