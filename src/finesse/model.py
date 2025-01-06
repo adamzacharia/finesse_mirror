@@ -3164,7 +3164,7 @@ class Model(Freezable):
             **kwargs,
         )
 
-    def __toggle_param_locks(self, state):
+    def _toggle_param_locks(self, state):
         """Togglin."""
         LOGGER.info(f"Toggle parameter lock to {state}")
         for k in self.__elements:
@@ -3209,7 +3209,7 @@ class Model(Freezable):
         # Need to make a new view too otherwise we miss new additions to the graph
         self.__opt_net_view = make_optical_network_view(self)
 
-        self.__toggle_param_locks(False)
+        self._toggle_param_locks(False)
         self.__is_built = False
         self._on_unbuild()  # fire event
 
@@ -3523,7 +3523,6 @@ class Model(Freezable):
 
         nx.freeze(self.network)
         self.__is_built = True
-        self.__toggle_param_locks(True)
 
         if simulation_type is None:
             from finesse.simulations.sparse.simulation import SparseMatrixSimulation

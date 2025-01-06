@@ -139,6 +139,8 @@ cdef class BaseSimulation:
             raise RuntimeError("No carrier simulation was made")
 
         self.setup_output_workspaces()
+        # Lock all the changing parameters so they can't be changed during the simulation
+        self.model._toggle_param_locks(True)
 
     def unbuild(self):
         if self.carrier is not None:
