@@ -88,6 +88,8 @@ Changed
   been implement yet to handle these changes.
 - ArraySolution now only returns elements in its data array that has been
   filled, rather than the full allocated array.
+- ParameterLocked error is now more userfriendly and suggests how to fix it by
+  setting the parameter `is_tunable=True`.
 
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_

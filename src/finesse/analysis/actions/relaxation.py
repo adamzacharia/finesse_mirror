@@ -88,9 +88,7 @@ class Relaxation(Action):
         return sol
 
     def _requests(self, model, memo, first=True):
-        print("Relaxation requests")
         for element in model.elements.values():
-            print(element)
             if isinstance(element, RelaxingElement):
                 memo["changing_parameters"].extend(element.relaxing_parameters())
 

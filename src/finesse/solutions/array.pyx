@@ -290,7 +290,10 @@ cdef class ArraySolution(BaseSolution):
                 else:
                     return np.ma.masked_invalid(out)[()]
             else:
-                if np.size(out) > 1:
+                # Only limit output by number of entries if it is an array
+                # and we're dealing with an array solution that has a shape
+                # which isn't a single set of outputs
+                if np.size(out) > 1 and np.size(self.shape) > 0:
                     return out[:self.entries]
                 else:
                     return out
