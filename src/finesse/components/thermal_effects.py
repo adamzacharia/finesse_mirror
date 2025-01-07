@@ -27,6 +27,8 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         self.N_frequencies = self.sim.carrier.optical_frequencies.size
         self.num_averages = 1
         self.convergence_status = ""
+        self.absorption_convergence = float(self.owner.absorption_convergence)
+        self.power_convergence = float(self.owner.power_convergence)
 
         if self.owner.coating_absorption.value is None:
             raise FinesseException(f"coating_absorption must be set for {owner.name}")
@@ -39,17 +41,17 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
                 carrier.node_field_vector(self.input_field_index, i)
             ) / np.sqrt(2)
             P += np.sum(E * E.conjugate())
-        return P
+        return P.real
 
     def status(self) -> str:
         return self.convergence_status
 
     def converged(self):
-        self.current_P = self.power()
+        self.current_P = float(self.power())
         target = self.current_P * float(self.owner.coating_absorption)
-        error = float(abs(self.owner.HR_absorbed_power - target) / target)
-        absorption_converged = error <= 0.01
-        power_converged = abs(self.delta_P) < 100
+        error = abs(float(self.owner.HR_absorbed_power) - target) / abs(target)
+        absorption_converged = error <= self.absorption_convergence
+        power_converged = abs(self.delta_P) < self.power_convergence
         self.convergence_status = (
             f"Absorption error: {error:.2g}, Power error: {abs(self.delta_P):.2g} W"
         )
@@ -63,13 +65,13 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         # dragged smoothly. This somewhat emulates the physical process of
         # thermalisation in an optic.
         # See https://en.wikipedia.org/wiki/Exponential_smoothing
-        self.owner.HR_absorbed_power = (
-            self.owner.HR_absorbed_power * (n_avg - 1) / n_avg + new_value / n_avg
-        )
+        alpha = 1 / n_avg
+        previous_value = float(self.owner.HR_absorbed_power)
+        self.owner.HR_absorbed_power = previous_value * (1 - alpha) + new_value * alpha
 
     def end_step(self):
-        self.delta_P_ITM = abs(self.current_P - self.previous_P_ITM)
-        self.previous_P_ITM = self.current_P
+        self.delta_P = abs(self.current_P - self.previous_P)
+        self.previous_P = self.current_P
 
 
 @float_parameter(
@@ -151,6 +153,9 @@ class HelloVinetDistortions(RelaxingElement):
     put_focal_length : bool
         If True then take quadratic component of the thermal lens and set them to
         the focal length of this element (default is True).
+    absorption_convergence : float, optional
+        The fractional error in the absorbed power that is considered converged
+        (default 0.05)
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -194,6 +199,8 @@ class HelloVinetDistortions(RelaxingElement):
         thickness: float,
         remove_quadratic: bool = True,
         put_curvatures: bool = True,
+        absorption_convergence: float = 0.05,
+        power_convergence: float = 1000,
         *,
         N_x=200,
         N_y=201,
@@ -210,6 +217,8 @@ class HelloVinetDistortions(RelaxingElement):
         self.coating_absorption = coating_absorption
         self.remove_quadratic = remove_quadratic
         self.put_curvatures = put_curvatures
+        self.absorption_convergence = absorption_convergence
+        self.power_convergence = power_convergence
 
         self._x = np.linspace(-physical_radius, +physical_radius, N_x)
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)

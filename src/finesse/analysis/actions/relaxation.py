@@ -30,7 +30,9 @@ class Relaxation(Action):
         self,
         lock_action: Action,
         other_analysis: Action = None,
+        *,
         max_iterations: int = 300,
+        n_averages: int = 20,
         name="thermal_relaxation",
     ):
         super().__init__(name)
@@ -42,6 +44,7 @@ class Relaxation(Action):
         self.lock_action = lock_action
         self.other_analysis = other_analysis
         self.max_iterations = max_iterations
+        self.n_averages = n_averages
 
     def _do(self, state) -> RelaxationSolution:
         sol = RelaxationSolution(self.name)
@@ -59,9 +62,14 @@ class Relaxation(Action):
         if relaxing_workspaces == []:
             raise ValueError("No relaxing workspaces found in the model")
 
+        for ws in relaxing_workspaces:
+            ws.num_averages = self.n_averages
+
+        sol.outputs.update(sol.iterations, False)
+
         while True:
             converged = [ws.converged() for ws in relaxing_workspaces]
-            print(converged)
+
             if all(converged) or sol.iterations > self.max_iterations:
                 break
             else:
@@ -78,13 +86,15 @@ class Relaxation(Action):
                 if lock_sol:
                     sol.add(lock_sol)
 
+                sol.outputs.update(sol.iterations, False)
+
+                for ws in relaxing_workspaces:
+                    ws.end_step()
+
                 if self.other_analysis:
                     other_sol = state.apply(self.other_analysis)
                     if other_sol:
                         sol.add(other_sol)
-
-                for ws in relaxing_workspaces:
-                    ws.end_step()
         return sol
 
     def _requests(self, model, memo, first=True):
