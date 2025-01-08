@@ -17,6 +17,50 @@ from finesse.element_workspace import RelaxingWorkspace
 
 
 class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
+    """A workspace for handling thermal distortions using the Hello-Vinet model.
+
+    Parameters
+    ----------
+    owner : object
+        The owner of this workspace, typically a component in the simulation.
+    sim : BaseSimulation
+        The simulation instance this workspace is part of.
+
+    Attributes
+    ----------
+    input_field_index : int
+        The index of the input field representing the beam being absorbed.
+    delta_P : float
+        The change in power between steps.
+    previous_P : float
+        The power from the previous step.
+    current_P : float
+        The current power.
+    N_frequencies : int
+        The number of optical frequencies in the simulation.
+    num_averages : int
+        The number of averages for smoothing.
+    convergence_status : str
+        The status of the convergence process.
+    absorption_convergence : float
+        The convergence threshold for absorption.
+    power_convergence : float
+        The convergence threshold for power.
+
+    Methods
+    -------
+    power()
+        Calculate the power of the input field.
+    status() -> str
+        Get the current convergence status.
+    converged() -> bool
+        Check if the workspace has converged.
+    update_step()
+        Update the absorbed power using exponential smoothing.
+    end_step()
+        Finalize the step by updating the power change.
+    """
+
     def __init__(self, owner, sim: BaseSimulation):
         super().__init__(sim, owner)
         # Get the field index that represents the beam that is being absorbed
@@ -126,6 +170,10 @@ class HelloVinetDistortions(RelaxingElement):
     values you'll need to ensure you reinclude the curvature and focal length
     parameters of this object.
 
+    This element is a RelaxingElement and can be used with the Relaxation action
+    to converge to a true steady state solution for Hello-Vinet based thermal
+    defects.
+
     Parameters
     ----------
     name : str
@@ -199,6 +247,7 @@ class HelloVinetDistortions(RelaxingElement):
         thickness: float,
         remove_quadratic: bool = True,
         put_curvatures: bool = True,
+        put_focal_length: bool = True,
         absorption_convergence: float = 0.05,
         power_convergence: float = 1000,
         *,
@@ -217,6 +266,7 @@ class HelloVinetDistortions(RelaxingElement):
         self.coating_absorption = coating_absorption
         self.remove_quadratic = remove_quadratic
         self.put_curvatures = put_curvatures
+        self.put_focal_length = put_focal_length
         self.absorption_convergence = absorption_convergence
         self.power_convergence = power_convergence
 
@@ -322,7 +372,7 @@ class HelloVinetDistortions(RelaxingElement):
         )
         deformation = float(self.HR_absorbed_power) * W_coat
         a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
-        if a == 0 or not self.put_curvatures:
+        if a == 0 or not self.put_focal_length:
             self.f = np.inf
         else:
             self.f = 1 / (2 * a)

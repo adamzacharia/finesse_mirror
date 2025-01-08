@@ -839,7 +839,10 @@ class Connector(ModelElement):
 
 
 class RelaxingElement(ModelElement):
-    """A base class for elements that require relaxing during the Relaxation action.
+    """A base class for elements that require relaxing during the Relaxation action. A
+    relaxing element should also return a :class:`RelaxingWorkspace` object when
+    requested by the simulation. The workspace defines the convergence criteria whilst
+    relaxing the parameters returned by :meth:`relaxing_parameters`.
 
     Methods
     -------

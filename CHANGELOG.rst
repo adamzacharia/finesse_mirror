@@ -79,6 +79,22 @@ Fixed
   detector workspaces use were not being updated correctly for the newly
   expanded data array.
 
+Added
+=====
+
+- Added new Relaxation action that performs an iterative method to find the
+  steady-state solution of a model that relies on non-linear behaviours, such as
+  thermal deformations. This new action relaxes specific elements that provide a
+  convergence and update interface.
+- Added HelloVinetDistortions which wrap the new relaxation features for finding
+  steady state solutions for models with thermal deformations. The
+  HelloVinetDistortions element provides parameters to control the thermal state
+  of an optic and automatically applies the maps and sets the curvature and
+  focal length of mirrors and lenses.
+- Added new detectors MapOPDDetector and MapAmplitudeDetector for extracting out
+  the state of the map and storing it in the ArraySolution outputs for easy
+  access.
+
 Changed
 =======
 - NotChangeableDuringSimulation now raised when trying to change a parameter

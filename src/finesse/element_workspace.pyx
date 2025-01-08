@@ -288,6 +288,7 @@ cdef class RelaxingWorkspace(ElementWorkspace):
 
     This class inherits from ElementWorkspace and ABC (Abstract Base Class) and
     defines the following abstract methods:
+    - status: Get the status of the relaxation process for the user
     - converged: Check if the relaxation process has converged.
     - update_step: Update the state of the model before the next solution is found
     - end_step: Finalizes the update of the relaxation process, to process at
@@ -295,6 +296,9 @@ cdef class RelaxingWorkspace(ElementWorkspace):
 
     Methods
     -------
+    status() -> str
+        Abstract method to get the status of the relaxation process to
+        show to the user regarding how close the convergence is.
     converged() -> bool
         Abstract method to check if the relaxation process has converged.
     update_step()
@@ -302,6 +306,9 @@ cdef class RelaxingWorkspace(ElementWorkspace):
     end_step()
         Abstract method to finalize the this step of the relaxation process.
     """
+    cpdef str status(self):
+        raise NotImplementedError()
+
     cpdef bint converged(self):
         raise NotImplementedError()
 

@@ -26,14 +26,60 @@ class RelaxationSolution(BaseSolution):
 
 
 class Relaxation(Action):
+    """Performs an iterative method to relax the model into a converged state. This
+    relaxation method wraps solving carrier simulations and iteratively updating
+    elements that implement the :class:`RelaxingElement` interface. Each of these
+    elements compute if the model has converged to a particular state and if not
+    performs some update. An example of this is finding a converged steady state for
+    thermal defects in a model. This process is not dissimilar to a process known as a
+    lock-drag, where deformations are gradually increased until a desired state is
+    reached. The relaxation method is more general put relies on performing some lock
+    action at each step of the process. A additional "other" action can also be
+    performed at each step to monitor or calculate additional information.
+
+    This action returns a :class:`RelaxationSolution` object that contains the
+    outputs of all detectors in the mode. These detector outputs can be
+    calculated at each step or just the final step of the relaxation process.
+    Outputing at each step allows the user to monitor the convergence and
+    potential issues that may arise.
+
+    Parameters
+    ----------
+    lock_action : Action
+        The action to lock the system during each step of the relaxation
+    other_analysis : Action, optional
+        An additional analysis action to be performed during relaxation.
+    max_iterations : int, optional
+        The maximum number of iterations for the relaxation process (default is 300).
+    name : str, optional
+        The name of the relaxation action (default is "thermal_relaxation").
+    output_all_steps : bool, optional
+        If True, the outputs of all detectors are calculated at each step of the
+        relaxation process. If False, the outputs are only calculated at the final
+        step (default is False)
+
+    Raises
+    ------
+    ValueError
+        If `lock_action` is not an instance of `Action`.
+        If `other_analysis` is provided and is not an instance of `Action`.
+
+    Methods
+    -------
+    _do(state)
+        Perform the relaxation process on the given state.
+    _requests(model, memo, first=True)
+        Generate requests for the model elements that are involved in the relaxation process.
+    """
+
     def __init__(
         self,
         lock_action: Action,
         other_analysis: Action = None,
         *,
         max_iterations: int = 300,
-        n_averages: int = 20,
-        name="thermal_relaxation",
+        output_all_steps: bool = False,
+        name="relaxation",
     ):
         super().__init__(name)
         if not isinstance(lock_action, Action):
@@ -44,7 +90,7 @@ class Relaxation(Action):
         self.lock_action = lock_action
         self.other_analysis = other_analysis
         self.max_iterations = max_iterations
-        self.n_averages = n_averages
+        self.output_all_steps = output_all_steps
 
     def _do(self, state) -> RelaxationSolution:
         sol = RelaxationSolution(self.name)
@@ -61,9 +107,6 @@ class Relaxation(Action):
 
         if relaxing_workspaces == []:
             raise ValueError("No relaxing workspaces found in the model")
-
-        for ws in relaxing_workspaces:
-            ws.num_averages = self.n_averages
 
         sol.outputs.update(sol.iterations, False)
 
@@ -86,7 +129,8 @@ class Relaxation(Action):
                 if lock_sol:
                     sol.add(lock_sol)
 
-                sol.outputs.update(sol.iterations, False)
+                if self.output_all_steps:
+                    sol.outputs.update(sol.iterations, False)
 
                 for ws in relaxing_workspaces:
                     ws.end_step()
@@ -95,6 +139,10 @@ class Relaxation(Action):
                     other_sol = state.apply(self.other_analysis)
                     if other_sol:
                         sol.add(other_sol)
+
+        if not self.output_all_steps:
+            sol.outputs.update(0, False)
+
         return sol
 
     def _requests(self, model, memo, first=True):
