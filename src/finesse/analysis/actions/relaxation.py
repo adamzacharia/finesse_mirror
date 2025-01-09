@@ -2,6 +2,7 @@ from finesse.solutions import BaseSolution, ArraySolution
 from finesse.element_workspace import RelaxingWorkspace
 from finesse.components.general import RelaxingElement
 from .base import Action
+from finesse.utilities.text import rewrite_lines
 
 
 class RelaxationSolution(BaseSolution):
@@ -57,6 +58,9 @@ class Relaxation(Action):
         If True, the outputs of all detectors are calculated at each step of the
         relaxation process. If False, the outputs are only calculated at the final
         step (default is False)
+    show_progress : bool, optional
+        If True, the progress of the relaxation process is printed to the console
+        (default is True).
 
     Raises
     ------
@@ -79,6 +83,7 @@ class Relaxation(Action):
         *,
         max_iterations: int = 300,
         output_all_steps: bool = False,
+        show_progress: bool = True,
         name="relaxation",
     ):
         super().__init__(name)
@@ -91,10 +96,18 @@ class Relaxation(Action):
         self.other_analysis = other_analysis
         self.max_iterations = max_iterations
         self.output_all_steps = output_all_steps
+        self.show_progress = show_progress
 
     def _do(self, state) -> RelaxationSolution:
         sol = RelaxationSolution(self.name)
-        sol.outputs = ArraySolution("results", None, (self.max_iterations,), (), ())
+        # only store the
+        if self.output_all_steps:
+            sol.outputs = ArraySolution(
+                "results", None, (self.max_iterations + 1,), (), ()
+            )
+        else:
+            sol.outputs = ArraySolution("results", None, (1,), (), ())
+
         sol.outputs.enable_update(state.sim.detector_workspaces)
         sol.lock_loss = False
         sol.iterations = 0
@@ -108,23 +121,27 @@ class Relaxation(Action):
         if relaxing_workspaces == []:
             raise ValueError("No relaxing workspaces found in the model")
 
-        sol.outputs.update(sol.iterations, False)
+        if self.output_all_steps:
+            # Save current state
+            sol.outputs.update(sol.iterations, False)
 
         while True:
             converged = [ws.converged() for ws in relaxing_workspaces]
 
-            if all(converged) or sol.iterations > self.max_iterations:
+            if all(converged) or sol.iterations >= self.max_iterations:
                 break
             else:
                 sol.iterations += 1
                 for ws in relaxing_workspaces:
                     ws.update_step()
 
-                print(
-                    sol.iterations,
-                    " ".join(ws.status() for ws in relaxing_workspaces),
-                    end="\r",
-                )
+                if self.show_progress:
+                    rewrite_lines(
+                        [f"Relaxation step {sol.iterations}"]
+                        + [ws.status() for ws in relaxing_workspaces],
+                        sol.iterations > 1,
+                    )
+
                 lock_sol = state.apply(self.lock_action)
                 if lock_sol:
                     sol.add(lock_sol)

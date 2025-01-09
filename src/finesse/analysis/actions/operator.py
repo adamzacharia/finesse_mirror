@@ -1,13 +1,21 @@
 """Operator based Actions to extract operators and perform operator based analyes, such
 as calculating eigenmodes."""
 
+import numpy as np
+
 from more_itertools import pairwise
 from scipy.sparse import diags
-import numpy as np
+from scipy.spatial.distance import cdist
+from scipy.optimize import linear_sum_assignment
+
+from collections import defaultdict
 
 from ...components import Cavity
 from ...solutions import BaseSolution
 from .base import Action
+
+from typing import List, Tuple
+from pykalman import KalmanFilter
 
 
 class EigenmodesSolution(BaseSolution):
@@ -58,6 +66,32 @@ class EigenmodesSolution(BaseSolution):
         if remove_planewave_loss:
             loss = loss - self.cavity_planewave_loss
         return idx, loss
+
+    def estimate_orders(self):
+        """A naive estimation of the order of each eigenmodes in this system.
+
+        This method calculates the orders by summing the higher-order modes (homs) along axis 1.
+        It then creates a mapping of each order to the indices where they occur, based on the
+        maximum absolute value of the eigenvectors. It is only likely to work in
+        very weakly deformed optical cavities. It is only useful for identifying
+        the order of modes. See :meth:`track_complex_eigenvalues` for a more
+        robust way to track how initial undistorted modes evolve.
+
+        Returns
+        -------
+        order_map : defaultdict
+            A defaultdict where the keys are the orders and the values are lists of indices
+            corresponding to each order.
+        order_estimate : array_like
+            An estimate of the order of each eigenmode based on the maximum absolute value of the
+            eigenvectors.
+        """
+        orders = self.homs.sum(1)
+        order_map = defaultdict(list)
+        order_estimate = orders[abs(self.eigvectors).argmax(0)]
+        for i, o in enumerate(order_estimate):
+            order_map[o].append(i)
+        return order_map, order_estimate
 
     def plot_roundtrip_loss(self, remove_planewave_loss=False, ax=None, **kwargs):
         """Plots the roundtrip loss of the cavity for each eigenmode.
@@ -414,3 +448,127 @@ class Operator(Action):
                 sol.operator = M.view @ (-sol.operator)
 
         return sol
+
+
+def track_complex_eigenvalues(
+    solutions: List[EigenmodesSolution],
+) -> Tuple[np.ndarray, dict]:
+    """This returns an ordered list of eigenvalues over a set of
+    :class:`EigenmodeSolutions` solutions, typically from some relaxation or time-
+    dependent analysis. The eigendecomposition method does not return ordered eigen-
+    values or -vectors making it hard to track the evolution of particular modes. This
+    method uses a combination of a Kalmann filter for predictive tracking and the
+    Hungarian algorithm for optimal assignment of which eigenvalue in one solutions is
+    matched to which in the next. The Kalmann filter provides a level of momentum that
+    helps to avoid jumping when eigenvalues cross over. The Hungarian algorithm is used
+    to optimise the cost function of distance between the previous and next eigenvalues
+    using Mahalanobis distance as a cost metric.
+
+    Parameters
+    ----------
+    solutions : List[EigenmodeSolutions]
+        A list of EigenmodeSolutions objects containing the roundtrip matrices.
+
+    Returns
+    -------
+    eigenvalues_time_reordered : np.ndarray
+        The reordered eigenvalues over time.
+    order_map : dict
+        A mapping of the initial order of eigenvalues.
+
+    Notes
+    -----
+    https://arxiv.org/pdf/2003.12091 a image tracking solution that describes a
+    combination of the Kalman filter and the Hungarian algorithm to track objects.
+    """
+
+    matrices = np.array([eig.roundtrip_matrix for eig in solutions])
+    # qs = np.array([eig.q for eig in solutions])
+    # homs = np.array([eig.homs for eig in solutions])
+
+    matrix_size = matrices.shape[1]
+    assert matrices.shape[1] == matrices.shape[2]
+
+    # Compute eigenvalues for each matrix
+    eigen_decomposition_time = [np.linalg.eig(matrix) for matrix in matrices]
+
+    eigenvalues_time = np.array([eigval for eigval, _ in eigen_decomposition_time])
+    # eigenvectors_time = np.array([eigvec for _, eigvec in eigen_decomposition_time])
+
+    # Initialize Kalman Filters
+    num_eigenvalues = matrix_size
+    # num_times = eigenvalues_time.shape[0]
+    initial_eigenvalues = eigenvalues_time[0]
+    kalman_filters = [
+        KalmanFilter(
+            # As we're using low noise data the transition_covariance needs to
+            # be very high to get a good tracking, otherwise it drifts alot when
+            # the eigenvalues are close together
+            transition_covariance=1e6 * np.eye(4),
+            transition_matrices=np.eye(4),
+            initial_state_mean=[eig.real, eig.imag, 0, 0],
+            n_dim_obs=2,
+        )
+        for eig in initial_eigenvalues
+    ]
+
+    # Initialize state means and covariances
+    initial_covariance = np.eye(4)
+    state_means = [kf.initial_state_mean for kf in kalman_filters]
+    state_covariances = [initial_covariance for _ in kalman_filters]
+
+    positions = []
+    tracked_indexes = []
+    cost_matrix = np.zeros((num_eigenvalues, num_eigenvalues))
+    alpha = 0.99  # use a weak exponential filter to smooth the cost matrix to help stop jumping between modes
+
+    # Tracking loop
+    for eigenvalues in eigenvalues_time:
+        # Convert eigenvalues to 2D array of [real, imag]
+        observations = np.array([[eig.real, eig.imag] for eig in eigenvalues])
+
+        # Predict states for each Kalman filter
+        predicted_states = []
+        for kf, mean, cov in zip(kalman_filters, state_means, state_covariances):
+            mean, cov = kf.filter_update(mean, cov)
+            predicted_states.append(mean[:2])  # Use [real, imag]
+
+        # Convert predicted states to numpy array for distance calculation
+        predicted_states = np.array(predicted_states)
+
+        # Compute cost matrix
+        new_cost_matrix = cdist(
+            predicted_states,
+            observations,
+            metric="mahalanobis",
+        )
+
+        cost_matrix = cost_matrix * (1 - alpha) + new_cost_matrix * alpha
+
+        # Solve for optimal assignment
+        row_indices, col_indices = linear_sum_assignment(cost_matrix)
+        tracked_indexes.append(col_indices)
+
+        # Update Kalman filters based on assignments
+        for row, col in zip(row_indices, col_indices):
+            matched_obs = observations[col]
+            state_means[row], state_covariances[row] = kalman_filters[
+                row
+            ].filter_update(
+                state_means[row],
+                state_covariances[row],
+                observation=matched_obs,
+            )
+
+        positions.append(np.array(state_means)[:, :2])
+
+    tracked_indexes = np.array(tracked_indexes)
+    positions = np.array(positions)
+
+    order_map, _ = solutions[0].estimate_orders()
+    # Reorder each column in values and vectors using the indexing in tracked_indexes
+    eigenvalues_time_reordered = eigenvalues_time[
+        np.arange(len(tracked_indexes))[:, None], tracked_indexes
+    ]
+
+    return eigenvalues_time_reordered, order_map

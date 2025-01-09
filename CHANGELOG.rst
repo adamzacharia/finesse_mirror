@@ -94,6 +94,14 @@ Added
 - Added new detectors MapOPDDetector and MapAmplitudeDetector for extracting out
   the state of the map and storing it in the ArraySolution outputs for easy
   access.
+- New dependencies on pykalman and colorama packages. Colorama provides a
+  cross platform interface for doing multi-line terminal writing.
+- finesse.analysis.actions.operator.track_complex_eigenvalues has been added for
+  tracking the evolution of compelx-valued cavity eigenvalues generated from
+  roundtrip operators. This allows easier analysis of modal evolutions in
+  cavities.
+- EigenmodesSolution.estimate_orders added to give an approximate estimate of the
+  the order of each eigenmode
 
 Changed
 =======

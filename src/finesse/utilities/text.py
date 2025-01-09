@@ -4,6 +4,43 @@ from __future__ import annotations
 from collections.abc import Iterable
 import spellchecker
 from quantiphy import Quantity as _Quantity
+from colorama import init, Cursor
+from IPython.display import clear_output
+from finesse.env import is_interactive as is_jupyter
+from typing import List
+
+init()  # Initialize Colorama for Windows (ignored on other platforms)
+
+
+def rewrite_lines(lines: List[str], clear: bool = True):
+    """Rewrite lines in a Jupyter notebook or terminal.
+
+    This function takes a list of strings and writes them to the output,
+    either in a Jupyter notebook or a terminal. In a Jupyter notebook, it uses
+    `clear_output` to clear the output before writing new lines. In a terminal,
+    it uses ANSI escape codes to move the cursor up and clear lines before writing
+    new lines.
+
+    Parameters
+    ----------
+    lines : list of str
+        A list of strings representing lines to be written.
+    clear : bool, optional
+        Clear the output before writing new lines. Defaults to `True`.
+    """
+    if is_jupyter():
+        # Jupyter: Use clear_output
+        if clear:
+            clear_output(wait=True)
+        for line in lines:
+            print(line)
+    else:
+        # Terminal: Use ANSI escape codes
+        if clear:
+            for _ in range(len(lines)):
+                print(Cursor.UP() + "\033[K", end="")
+        for line in lines:
+            print(line)
 
 
 def ngettext(n, fsingle, fplural, sub=True):

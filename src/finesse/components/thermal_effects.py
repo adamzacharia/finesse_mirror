@@ -9,7 +9,10 @@ from finesse.exceptions import FinesseException
 from finesse.materials import Material
 from finesse.components.general import Port
 from finesse.parameter import float_parameter
-from finesse.utilities.maps import overlap_1D_curvature_coefficients
+from finesse.utilities.maps import (
+    overlap_1D_curvature_coefficients,
+    overlap_1D_piston_coefficient,
+)
 from finesse.simulations import BaseSimulation
 
 from finesse.components.general import RelaxingElement
@@ -69,7 +72,7 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         self.previous_P = np.inf
         self.current_P = 0
         self.N_frequencies = self.sim.carrier.optical_frequencies.size
-        self.num_averages = 1
+        self.num_averages = int(self.owner.smoothing_steps)
         self.convergence_status = ""
         self.absorption_convergence = float(self.owner.absorption_convergence)
         self.power_convergence = float(self.owner.power_convergence)
@@ -96,9 +99,8 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         error = abs(float(self.owner.HR_absorbed_power) - target) / abs(target)
         absorption_converged = error <= self.absorption_convergence
         power_converged = abs(self.delta_P) < self.power_convergence
-        self.convergence_status = (
-            f"Absorption error: {error:.2g}, Power error: {abs(self.delta_P):.2g} W"
-        )
+
+        self.convergence_status = f"{self.owner.name}: Step differences: absorption={error*100:3.1f} < {self.absorption_convergence*100}% power={abs(self.delta_P):3.2g} < {self.power_convergence}W"
         return absorption_converged and power_converged
 
     def update_step(self):
@@ -174,6 +176,14 @@ class HelloVinetDistortions(RelaxingElement):
     to converge to a true steady state solution for Hello-Vinet based thermal
     defects.
 
+    The relaxation process here uses an exponential smoothing to emulate a
+    gradual thermalisation of the optic. This somewhat emulates the physical
+    system. The smoothing is controlled by the `smoothing_steps` parameter,
+    which is the number of steps that a step change will average to 63% of its
+    value. This should be low enough to allow the system to converge quickly but
+    high enough to allow the system to thermalise smoothly and locks to
+    correctly follow the state and fail.
+
     Parameters
     ----------
     name : str
@@ -202,8 +212,14 @@ class HelloVinetDistortions(RelaxingElement):
         If True then take quadratic component of the thermal lens and set them to
         the focal length of this element (default is True).
     absorption_convergence : float, optional
-        The fractional error in the absorbed power that is considered converged
-        (default 0.05)
+        The fractional error in the absorbed power being used vs the incident
+        power times the absorption that is considered converged (default 0.05,
+        i.e. 5% error)
+    power_convergence : float, optional
+        The power change between steps that is considered converged (default
+        1000).
+    smoothing_steps : int, optional
+        Number of steps to exponentially smooth the absorbed power over (default 10
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -250,6 +266,7 @@ class HelloVinetDistortions(RelaxingElement):
         put_focal_length: bool = True,
         absorption_convergence: float = 0.05,
         power_convergence: float = 1000,
+        smoothing_steps: int = 10,
         *,
         N_x=200,
         N_y=201,
@@ -269,6 +286,7 @@ class HelloVinetDistortions(RelaxingElement):
         self.put_focal_length = put_focal_length
         self.absorption_convergence = absorption_convergence
         self.power_convergence = power_convergence
+        self.smoothing_steps = smoothing_steps
 
         self._x = np.linspace(-physical_radius, +physical_radius, N_x)
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)
@@ -371,15 +389,19 @@ class HelloVinetDistortions(RelaxingElement):
             self.material,
         )
         deformation = float(self.HR_absorbed_power) * W_coat
-        a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
-        if a == 0 or not self.put_focal_length:
-            self.f = np.inf
-        else:
-            self.f = 1 / (2 * a)
-
-        # Remove the quadratic term from the deformation
         if self.remove_quadratic:
+            a = overlap_1D_curvature_coefficients(
+                self._x, deformation, self.HR_port.i.qx.w
+            )
+            if a == 0 or not self.put_focal_length:
+                self.f = np.inf
+            else:
+                self.f = 1 / (2 * a)
+            # Remove the quadratic term from the deformation
             deformation -= a * self._x**2
+
+        c = overlap_1D_piston_coefficient(self._x, deformation, self.HR_port.i.qx.w)
+        deformation -= c
 
         return np.interp(
             self._R,
@@ -421,15 +443,21 @@ class HelloVinetDistortions(RelaxingElement):
         # TODO: need to check which minus sign is used here depending on the
         # port being used
         deformation = float(self.HR_absorbed_power) * -U_s_coat
-        a = overlap_1D_curvature_coefficients(self._x, deformation, self.HR_port.i.qx.w)
-        if a == 0 or not self.put_curvatures:
-            self.Rc = np.inf
-        else:
-            self.Rc = 1 / (2 * a)
+        if self.remove_quadratic:
+            a = overlap_1D_curvature_coefficients(
+                self._x, deformation, self.HR_port.i.qx.w
+            )
+            if a == 0 or not self.put_curvatures:
+                self.Rc = np.inf
+            else:
+                self.Rc = 1 / (2 * a)
 
         # Remove the quadratic term from the deformation
         if self.remove_quadratic:
             deformation -= a * self._x**2
+
+        c = overlap_1D_piston_coefficient(self._x, deformation, self.HR_port.i.qx.w)
+        deformation -= c
 
         return np.interp(
             self._R,
