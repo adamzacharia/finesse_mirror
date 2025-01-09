@@ -1,4 +1,5 @@
 """Collection of tools for computing different maps."""
+
 import numpy as np
 from scipy.special import erf
 
@@ -23,7 +24,7 @@ def make_coordinates(N, a):
 
     x = y = np.linspace(-a, a, N)
     X, Y = np.meshgrid(x, y)
-    R = np.sqrt(X ** 2 + Y ** 2)
+    R = np.sqrt(X**2 + Y**2)
     return x, y, X, Y, R
 
 
@@ -80,8 +81,8 @@ def surface_point_absorber(
     """
     dx = xs[1] - xs[0]
     dy = ys[1] - ys[0]
-    r = np.sqrt(np.add.outer(ys ** 2, xs ** 2))
-    c0 = -1 / 2 - np.log((h ** 2 + np.sqrt(w ** 2 + h ** 2)) / w)
+    r = np.sqrt(np.add.outer(ys**2, xs**2))
+    c0 = -1 / 2 - np.log((h**2 + np.sqrt(w**2 + h**2)) / w)
     out = np.zeros_like(r)
     # most of the time the absorber is very small, much smaller than
     # the discretisation of the map, so we can simplify this calculation
@@ -89,9 +90,9 @@ def surface_point_absorber(
         b1 = np.abs(r) <= w
         b2 = np.abs(r) > w
         out[b1] = -1 / 2 * (r[b1] / w) ** 2
-        out[b2] = c0 + np.log((h ** 2 + np.sqrt(r[b2] ** 2 + h ** 2)) / r[b2])
+        out[b2] = c0 + np.log((h**2 + np.sqrt(r[b2] ** 2 + h**2)) / r[b2])
     else:
-        out = c0 + np.log((h ** 2 + np.sqrt(r ** 2 + h ** 2)) / r)
+        out = c0 + np.log((h**2 + np.sqrt(r**2 + h**2)) / r)
 
     if zero_min:
         out -= np.min(out)
@@ -202,13 +203,41 @@ def overlap_curvature_coefficients(x, y, z, weight_spot: float):
     Hn = ((2 * x / weight_spot) ** 2 - 2) * Wx
     Hm = ((2 * y / weight_spot) ** 2 - 2) * Wy
     # Compute the overlap integrals
-    k20 = np.dot((z @ Hn), Wy) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
-    k02 = np.dot((z @ Wx), Hm) * dx / (np.sqrt(np.pi) * 2 ** 3) * dy / (np.sqrt(np.pi))
+    k20 = np.dot((z @ Hn), Wy) * dx / (np.sqrt(np.pi) * 2**3) * dy / (np.sqrt(np.pi))
+    k02 = np.dot((z @ Wx), Hm) * dx / (np.sqrt(np.pi) * 2**3) * dy / (np.sqrt(np.pi))
     return (
         # convert back to normal x units in displacement map
         4 * k20 / weight_spot / weight_spot,
         4 * k02 / weight_spot / weight_spot,
     )
+
+
+def overlap_1D_piston_coefficient(x, z, weight_spot: float):
+    """Computes the amount of weighted piston term there is in some 1D data like a
+    surface map. This is computed by evaluating a weighted Hermite polynomial overlap
+    integral in an efficient manner.
+
+    Parameters
+    ----------
+    x, y : array_like
+        1D Array of x and y describing the 2D plane of `z`
+    z : array_like
+        2D optical path depth [metres]
+    weight_spot : float
+        Beam spot size to weight over
+
+    Returns
+    -------
+    piston : float
+        amount of piston term
+    """
+    dx = (x[1] - x[0]) / weight_spot
+
+    Wx = np.exp(-((x / weight_spot) ** 2))
+
+    k00 = (z @ Wx) * dx / (np.sqrt(np.pi) * 2)
+
+    return 2 * k00
 
 
 def overlap_1D_curvature_coefficients(x, z, weight_spot: float):
@@ -338,7 +367,7 @@ def rms(x, y, z, weight_spot: float, xo: float = 0, yo: float = 0):
     dy = y[1] - y[0]
     Wx = np.exp(-(((x - xo) / weight_spot) ** 2))
     Wy = np.exp(-(((y - yo) / weight_spot) ** 2))
-    scaling = np.sqrt(2 / np.pi / weight_spot ** 2)
+    scaling = np.sqrt(2 / np.pi / weight_spot**2)
     deltaW = z
     deltaWbar = ((deltaW @ Wx) @ Wy) * dx * dy * scaling
     return np.sqrt((((deltaW - deltaWbar) ** 2 @ Wx) @ Wy) * dx * dy * scaling)
@@ -404,7 +433,7 @@ class BinaryReader:
         return unpacked
 
     def seek(self, offset, refPos=0):
-        """offset in bytes and refPos gives reference position, where 0 means origin of
+        """Offset in bytes and refPos gives reference position, where 0 means origin of
         the file, 1 uses current position and 2 uses the end of the file."""
         self.file.seek(offset, refPos)
 
