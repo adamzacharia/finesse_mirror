@@ -22,6 +22,10 @@ import warnings
 import sys
 import traceback
 
+import finesse
+import importlib.resources
+from pathlib import Path
+
 import sphinxcontrib.katex as katex
 
 # -- Project information -----------------------------------------------------
@@ -121,6 +125,10 @@ if tags.has("htmlfast"):
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
+# mkolk: necessary to recognize the cython api source pages as cython code
+# means some small code blocks in rst and docstrings need to explicitly state 'python'
+# as the language
+highlight_language = "guess"
 
 # If true, figures, tables and code-blocks are automatically numbered
 # if they have a caption. The numref role is enabled. Obeyed so far
@@ -175,9 +183,47 @@ def skip(app, what, name, obj, skip, options):
     return skip
 
 
+# viewcode_find_source gets called multiple times per module
+viewcode_cache = {}
+
+
+# https://www.sphinx-doc.org/en/master/usage/extensions/viewcode.html#event-viewcode-find-source
+# includes cython source files in the docs as well
+def viewcode_find_source(app, modname: str):
+    base_path = Path(
+        str(importlib.resources.files(finesse) / "/".join(modname.split(".")[1:]))
+    )
+    # TODO cython files have other extensions on linux
+    py_path = base_path.with_suffix(".py")
+    cy_path = base_path.with_suffix(".pyx")
+    if py_path.exists():
+        return None
+    if not cy_path.exists():
+        return None
+    if cy_path in viewcode_cache:
+        return viewcode_cache[cy_path]
+    source = cy_path.read_text()
+    tags = {}
+    for i, line in enumerate(source.splitlines()):
+        line_no = i + 1
+        line = line.strip()
+        # mkolk: could not get function/method definitions to work
+        if line.startswith("cdef class "):
+            line = line.replace("cdef class ", "")
+            for char in "(:":
+                if char in line:
+                    class_name = line[: line.index(char)].strip()
+
+            # End line number does not really matter
+            tags[class_name] = ("class", line_no, line_no + 10)
+    viewcode_cache[cy_path] = source, tags
+    return source, tags
+
+
 def setup(app):
     app.add_css_file("theme_overrides.css")
     app.connect("autodoc-skip-member", skip)
+    app.connect("viewcode-find-source", viewcode_find_source)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,

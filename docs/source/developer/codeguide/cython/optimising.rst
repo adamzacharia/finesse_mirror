@@ -18,7 +18,9 @@ adding tracebacks) when they are instantiated and returned from functions.
 
 To avoid requiring these tasks to be performed if they don't need to be, then one can
 (and should) explicitly type any variable and/or return type where possible. Types of
-variables can be declared inside function bodies::
+variables can be declared inside function bodies
+
+.. code-block:: cython
 
     cimport numpy as np # required for ndarray
     import numpy as np # for zeros function
@@ -41,14 +43,18 @@ variables can be declared inside function bodies::
 
 And as arguments to any function (*note: passing arrays in this way is generally not the
 preferred method for |Finesse| Cython code - typed memory views are preferred, see*
-:ref:`cython_memoryviews`)::
+:ref:`cython_memoryviews`)
+
+.. code-block:: cython
 
     cimport numpy as np
 
     def bar(int x, double y, np.ndarray[double, ndim=2] mat)
 
 And, finally, also as return types of ``cdef`` and ``cpdef`` functions (``def``
-*functions cannot have typed returns as they must always return* ``PyObject*``)::
+*functions cannot have typed returns as they must always return* ``PyObject*``)
+
+.. code-block:: cython
 
     cpdef double mean(np.ndarray[double, ndim=1] a):
         cdef:
@@ -88,34 +94,44 @@ For more information, and a full feature list, see the `Typed memoryview documen
 
 The most important aspects of memoryviews are summarised here:
 
-- Declare as::
+- Declare as
 
-    cdef Ty[:] view_1D = exporting_object
+    .. code-block:: cython
+
+        cdef Ty[:] view_1D = exporting_object
 
   for a one-dimensional memoryview on some array of the same type `Ty`.
 
-- For a higher-dimensional view use, e.g::
+- For a higher-dimensional view use, e.g
 
-    cdef Ty[:, :] view_2D = exporting_object
+    .. code-block:: cython
 
-- Pass a view as an argument with::
+        cdef Ty[:, :] view_2D = exporting_object
 
-    def do_array_operation(double[:] array_view):
-        ...
+- Pass a view as an argument with
+
+    .. code-block:: cython
+
+        def do_array_operation(double[:] array_view):
+            ...
 
 - All the arrays that we work with will have a contiguous C layout (the default memory
-  structure of NumPy arrays). This means we should declare memoryviews with the::
+  structure of NumPy arrays). This means we should declare memoryviews with the
 
-    cdef Ty[::1] contig_view = exporting_contig_object
+    .. code-block:: cython
+
+        cdef Ty[::1] contig_view = exporting_contig_object
 
   syntax - where this creates a 1D contiguous view on the memory buffer assigned to.
 
 - This, of course, works for higher dimensional arrays too (here the elements in the
   second-dimension are one element, `sizeof(double)`, apart in memory - which is true
-  for multi-dimensional C arrays)::
+  for multi-dimensional C arrays)
 
-    def operation_on_matrix(double[:, ::1] contig_matrix_view):
-        ...
+    .. code-block:: cython
+
+        def operation_on_matrix(double[:, ::1] contig_matrix_view):
+            ...
 
 Multi-threading
 ```````````````
@@ -127,7 +143,9 @@ Since we perform a lot of elementwise operations in |Finesse|, we can make use o
 feature of Cython to distribute the work among multiple threads.
 
 A simple example of using Cython parallelism is shown here, this silly example was
-chosen just to highlight which dependencies need to be declared `nogil`::
+chosen just to highlight which dependencies need to be declared `nogil`
+
+.. code-block:: cython
 
     cimport numpy as np
     import numpy as np
@@ -182,7 +200,9 @@ decorators to specific functions in |Finesse|, are listed here for convenience:
 - `initializedcheck = False`: disables checks on whether memory-views have been
   initialised on every access operation.
 
-To apply a directive to a body of code within a function::
+To apply a directive to a body of code within a function
+
+.. code-block:: cython
 
     cimport cython
 
@@ -197,7 +217,9 @@ To apply a directive to a body of code within a function::
                     double element = mat[i][j]
                     # ...
 
-Or to a function as a whole::
+Or to a function as a whole
+
+.. code-block:: cython
 
     cimport cython
 
@@ -212,7 +234,9 @@ Or to a function as a whole::
                 double element = mat[i][j]
                 # ...
 
-Or to an extension (`.pyx` file) in entirety::
+Or to an extension (`.pyx` file) in entirety
+
+.. code-block:: cython
 
     #cython: boundscheck=False
 
@@ -226,7 +250,9 @@ Or to an extension (`.pyx` file) in entirety::
                 double element = mat[i][j]
                 # ...
 
-And, finally, to all extensions (globally) via `setup.py`::
+And, finally, to all extensions (globally) via `setup.py`
+
+.. code-block:: cython
 
     # exts is a list of Cython Extension objects
     cythonize(exts,

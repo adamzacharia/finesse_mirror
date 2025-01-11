@@ -2161,7 +2161,9 @@ class BeamTraceSolution(BaseSolution):
 
     This class provides a dict-like interface to beam trace solution data. If
     ``trace`` is an instance of this class then one can access the beam parameters
-    at both planes of a node via::
+    at both planes of a node via
+
+    .. code-block:: python
 
         # Using the look-up key notation
         qx, qy = trace[node]
@@ -2169,7 +2171,9 @@ class BeamTraceSolution(BaseSolution):
         # Or the get method
         qx, qy = trace.get(node)
 
-    One can also access individual plane beam parameters with::
+    One can also access individual plane beam parameters with
+
+    .. code-block:: python
 
         # Tangential plane
         qx = trace[node].qx
@@ -2180,7 +2184,9 @@ class BeamTraceSolution(BaseSolution):
     A copy of the Python dictionary which stores all the underlying ``node : (qx, qy)``
     mappings can be obtained with the :attr:`.BeamTraceSolution.data` property.
 
-    To draw a forest representation of the trace solution data, one can simply do::
+    To draw a forest representation of the trace solution data, one can simply do
+
+    .. code-block:: python
 
         # Prints the forest of beam parameters
         print(trace)
@@ -2188,8 +2194,8 @@ class BeamTraceSolution(BaseSolution):
         # Stores the forest as a string
         trace_str = str(trace)
 
-    This forest will be ordered by the trace order used for the associated :meth:`.Model.beam_trace`
-    call which constructed this solution.
+    This forest will be ordered by the trace order used for the associated
+    :meth:`.Model.beam_trace` call which constructed this solution.
     """
 
     NodeData = typing.NamedTuple("NodeData", [("qx", BeamParam), ("qy", BeamParam)])

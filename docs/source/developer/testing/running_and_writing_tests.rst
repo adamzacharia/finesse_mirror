@@ -182,6 +182,8 @@ These are especially true when test inputs are multiline strings. Test IDs can b
 assigned to input parameters using `pytest.param()` and assigning the ``id`` argument to
 a descriptive string::
 
+.. code-block:: python
+
     @pytest.mark.parametrize(
         "input_a,input_b",
         (
@@ -209,7 +211,7 @@ Available markers can be listed with ``pytest --markers``
 
 Tests with a particular marker can be run or *not* run using e.g.:
 
-.. code-block:: console
+.. code-block:: bash
 
     # Run hypothesis tests.
     $ pytest -m hypothesis
