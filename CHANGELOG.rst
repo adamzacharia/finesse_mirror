@@ -102,6 +102,11 @@ Added
   cavities.
 - EigenmodesSolution.estimate_orders added to give an approximate estimate of the
   the order of each eigenmode
+- EigenmodesSolution now accepts a method argument that changes how the
+  eigenvalues and eigenvectors are calculated. The numpy.linalg.eig does not
+  perform well with larger more complex matrices, so the default method is now
+  set to do a Schur decomposition and then calculate the eigenvectors using a
+  QR to compute the null space of (A - λI).
 
 Changed
 =======
