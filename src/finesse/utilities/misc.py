@@ -7,6 +7,11 @@ from itertools import tee
 from contextlib import contextmanager, closing, nullcontext
 from functools import partial, reduce
 
+from scipy.spatial.distance import cdist
+from scipy.optimize import linear_sum_assignment
+
+from typing import Tuple
+
 import numpy as np
 
 
@@ -353,3 +358,118 @@ def inheritors(klass: type) -> set[type]:
                 subclasses.add(child)
                 work.append(child)
     return subclasses
+
+
+def track_particles(
+    frames: np.ndarray,
+    vectors: np.array = None,
+    *,
+    position_weight: float = 1.0,
+    velocity_weight: float = 0.5,
+    vector_weight: float = 0.5,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Track particles across a sequence of frames using a weighted combination of
+    position, velocity, and optional vector information.
+
+    Parameters
+    ----------
+    frames : np.ndarray
+        A 3D array of shape (num_frames, num_particles, num_dimensions)
+        containing the positions of particles in each frame.
+    vectors : np.array, optional
+        A 3D array of shape (num_frames, num_particles, vector_dimensions)
+        containing additional vector information for each particle.
+    position_weight : float, optional
+        Weight for the position cost in the cost matrix. Default is 1.0.
+    velocity_weight : float, optional
+        Weight for the velocity cost in the cost matrix. Default is 0.5.
+    vector_weight : float, optional
+        Weight for the vector cost in the cost matrix. Default is 0.5.
+
+    Returns
+    -------
+    tracked_positions : np.ndarray
+        A 3D array of shape (num_frames, num_particles, num_dimensions)
+        containing the tracked positions of particles.
+    indicies : np.ndarray
+        A 2D array of shape (num_frames, num_particles) containing the indices
+        of the tracked particles.
+
+    Notes
+    -----
+    The algorithm initializes the velocities of particles to zero and
+    iteratively updates their positions and velocities based on the weighted
+    combination of position, velocity, and optional vector information. The cost
+    matrix is computed using the Euclidean distance between predicted and
+    current positions, observed velocities, and vector information is weight by
+    1-dot(v1,v2).  The assignment problem is solved using the Hungarian
+    algorithm (linear_sum_assignment) to find the optimal assignment of
+    particles between frames.
+
+    This is implementation will not work with noisy data and will confuse points
+    if the steps are too large. Experimenting with the weightings may be
+    necessary if you see jumps in the tracking.
+
+    This implementation was originally written to track the evolution of
+    eigenmodes as eigenvalues and eigenvectors are not sorted in any particular
+    way.
+    """
+    num_particles, num_dimensions = frames[0].shape
+    velocities = np.zeros((num_particles, num_dimensions))  # Initialize velocities
+    tracked_positions = [frames[0]]
+    indicies = [np.arange(num_particles)]
+
+    if vectors is not None:
+        tracked_vectors = [vectors[0]]
+    else:
+        vector_weight = 0
+
+    for t in range(1, len(frames)):
+        prev_positions = tracked_positions[-1]
+        current_positions = frames[t]
+        if vectors is not None:
+            prev_vectors = tracked_vectors[-1]
+            current_vectors = vectors[t]
+
+        # Predict positions based on velocity
+        predicted_positions = prev_positions + velocities
+
+        # Compute cost matrix: weighted combination of position and velocity
+        position_cost = cdist(
+            predicted_positions, current_positions, metric="euclidean"
+        )
+
+        # Compute observed velocities
+        observed_velocities = current_positions - prev_positions
+        velocity_cost = cdist(velocities, observed_velocities, metric="euclidean")
+
+        cost_matrix = position_weight * position_cost + velocity_weight * velocity_cost
+
+        if vector_weight != 0:
+            # Compute vector-based cost, penalise large changes in information
+            # vector at each point
+            vector_cost = np.zeros((num_particles, num_particles))
+            for i in range(num_particles):
+                for j in range(num_particles):
+                    dot_product = np.dot(prev_vectors[i], current_vectors[j])
+                    vector_cost[i, j] = 1 - abs(dot_product)
+
+            cost_matrix += vector_weight * vector_cost
+
+        # Solve assignment problem
+        row_ind, col_ind = linear_sum_assignment(cost_matrix)
+        indicies.append(col_ind)
+
+        # Update tracked positions and velocities
+        updated_positions = np.zeros_like(prev_positions)
+        updated_positions[row_ind] = current_positions[col_ind]
+
+        updated_velocities = np.zeros_like(velocities)
+        updated_velocities[row_ind] = (
+            updated_positions[row_ind] - prev_positions[row_ind]
+        )
+
+        tracked_positions.append(updated_positions)
+        velocities = updated_velocities
+
+    return np.array(tracked_positions, dtype=float), np.array(indicies, dtype=int)

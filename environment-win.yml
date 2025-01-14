@@ -33,6 +33,7 @@ dependencies:
   - pathos
   - colorama >= 0.4
   - pykalman >= 0.9
+  
 # Test dependencies
   - pytest
   - pytest-benchmark

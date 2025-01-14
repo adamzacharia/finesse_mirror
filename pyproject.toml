@@ -55,7 +55,6 @@ dependencies = [
     "dill",
     "pathos",
     "colorama >= 0.4",
-    "pykalman >= 0.9",
 ]
 
 

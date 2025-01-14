@@ -5,8 +5,6 @@ import numpy as np
 
 from more_itertools import pairwise
 from scipy.sparse import diags
-from scipy.spatial.distance import cdist
-from scipy.optimize import linear_sum_assignment
 from scipy.linalg import schur, qr
 
 from collections import defaultdict
@@ -15,8 +13,8 @@ from ...components import Cavity
 from ...solutions import BaseSolution
 from .base import Action
 
-from typing import List, Tuple
-from pykalman import KalmanFilter
+from finesse.utilities.misc import track_particles
+from typing import Iterator
 
 
 class EigenmodesSolution(BaseSolution):
@@ -39,6 +37,10 @@ class EigenmodesSolution(BaseSolution):
         Array of HOMs used in the model at the time this was computed
     method : str
         Method used to compute the eigenvalues and eigenvectors
+    schur_Z : array
+        Schur decomposition Z unitary matrix if using schur method
+    schur_T : array
+        Schur decomposition T upper triangular matrix if using schur method
     """
 
     def loss(self, remove_planewave_loss=False):
@@ -338,14 +340,14 @@ class Eigenmodes(Action):
                     q, _ = qr(A - I * sol.eigvalues[j])
                     eigvectors.append(q[:, -1])
 
-                sol.eigvectors = np.array(eigvectors)
+                sol.eigvectors = np.array(eigvectors).T
             elif self.method.endswith("svd"):
                 eigvectors = []
                 for j in range(n):
                     _, _, vh = np.linalg.svd(A - I * sol.eigvalues[j])
                     eigvectors.append(vh[-1])
 
-                sol.eigvectors = np.array(eigvectors)
+                sol.eigvectors = np.array(eigvectors).T
         else:
             raise ValueError(f"Unknown method {self.method}")
 
@@ -496,126 +498,44 @@ class Operator(Action):
         return sol
 
 
-def track_complex_eigenvalues(
-    solutions: List[EigenmodesSolution],
-) -> Tuple[np.ndarray, dict, np.ndarray]:
-    """This returns an ordered list of eigenvalues over a set of
-    :class:`EigenmodeSolutions` solutions, typically from some relaxation or time-
-    dependent analysis. The eigendecomposition method does not return ordered eigen-
-    values or -vectors making it hard to track the evolution of particular modes. This
-    method uses a combination of a Kalmann filter for predictive tracking and the
-    Hungarian algorithm for optimal assignment of which eigenvalue in one solutions is
-    matched to which in the next. The Kalmann filter provides a level of momentum that
-    helps to avoid jumping when eigenvalues cross over. The Hungarian algorithm is used
-    to optimise the cost function of distance between the previous and next eigenvalues
-    using Mahalanobis distance as a cost metric. Large velocity changes are penalised
-    with the aim of reducing jumps between modes.
+def track_eigenvalues(solutions: Iterator[EigenmodesSolution]):
+    """Track and reorder set of :class:`EigenmodesSolution` that are varying. This
+    function is not gaurantted to work for all cases.
 
     Parameters
     ----------
-    solutions : List[EigenmodeSolutions]
-        A list of EigenmodeSolutions objects containing the roundtrip matrices.
+    solutions : Iterator[EigenmodesSolution]
+        An iterator of EigenmodesSolution objects containing eigenvalues and eigenvectors.
 
     Returns
     -------
-    eigenvalues_time_reordered : np.ndarray
-        The reordered eigenvalues over time.
-    order_map : dict
-        A mapping of the initial order of eigenvalues.
+    eigenvalues : np.ndarray
+        A 2D array of reordered eigenvalues with shape (N_time, N_eigenvalues).
 
     Notes
     -----
-    https://arxiv.org/pdf/2003.12091 a image tracking solution that describes a
-    combination of the Kalman filter and the Hungarian algorithm to track objects.
+    This function reorders the eigenvalues and eigenvectors at each time step to maintain
+    consistency in tracking the modes over time. The reordering is based on the positions
+    of the eigenvalues in the complex plane.
     """
-    # Compute eigenvalues for each matrix
-    eigenvalues_time = np.array([eig.eigvalues for eig in solutions])
-    eigenvectors_time = np.array([eig.eigvectors for eig in solutions])
-    initial_eigenvalues = eigenvalues_time[0]
+    positions = np.array(
+        [
+            eig.eigvalues.copy().view(float).reshape(*eig.eigvalues.shape, 2)
+            for eig in solutions
+        ]
+    )
+    eigenvalues = np.array([eig.eigvalues.copy() for eig in solutions])
+    N_time, N_eig = eigenvalues.shape
 
-    kalman_filters = [
-        KalmanFilter(
-            # As we're using low noise data the transition_covariance needs to
-            # be very high to get a good tracking, otherwise it drifts alot when
-            # the eigenvalues are close together
-            transition_covariance=1000 * np.eye(4),
-            transition_matrices=np.eye(4),
-            initial_state_mean=[eig.real, eig.imag, 0, 0],
-            n_dim_obs=2,
-        )
-        for eig in initial_eigenvalues
-    ]
+    positions, indicies = track_particles(positions)
+    eigenvalues_reordered = np.zeros_like(eigenvalues)
+    for i in range(N_time):
+        for j in range(N_eig):
+            eigenvalues_reordered[i, j] = eigenvalues[i, indicies[i, j]]
 
-    # Initialize state means and covariances
-    initial_covariance = np.eye(4)
-    state_means = [kf.initial_state_mean for kf in kalman_filters]
-    state_covariances = [initial_covariance for _ in kalman_filters]
-
-    positions = []
-    tracked_indexes = []
-
-    # Tracking loop
-    for t, eigenvalues in enumerate(eigenvalues_time):
-        # Convert eigenvalues to 2D array of [real, imag]
-        observations = np.array([[eig.real, eig.imag] for eig in eigenvalues])
-
-        # Predict states for each Kalman filter
-        predicted_states = []
-        for kf, mean, cov in zip(kalman_filters, state_means, state_covariances):
-            mean, cov = kf.filter_update(mean, cov)
-            predicted_states.append(mean[:2])  # Use [real, imag]
-
-        # Convert predicted states to numpy array for distance calculation
-        predicted_states = np.array(predicted_states)
-
-        distance_cost = cdist(
-            predicted_states,
-            observations,
-            metric="mahalanobis",
-        )
-
-        velocity_change_penalty = np.zeros_like(distance_cost)
-        for i, state in enumerate(state_means):
-            for j, obs in enumerate(observations):
-                # Compute observed velocity
-                observed_velocity = obs - state[:2]
-
-                # Compute velocity change
-                current_velocity = state[2:4]
-                velocity_change = np.linalg.norm(current_velocity - observed_velocity)
-
-                # Assign to penalty matrix
-                velocity_change_penalty[i, j] = velocity_change
-
-        # Solve for optimal assignment
-        cost_matrix = distance_cost + 100 * velocity_change_penalty
-        row_indices, col_indices = linear_sum_assignment(cost_matrix)
-        tracked_indexes.append(col_indices)
-
-        # Update Kalman filters based on assignments
-        for row, col in zip(row_indices, col_indices):
-            matched_obs = observations[col]
-            state_means[row], state_covariances[row] = kalman_filters[
-                row
-            ].filter_update(
-                state_means[row],
-                state_covariances[row],
-                observation=matched_obs,
-            )
-
-        positions.append(np.array(state_means)[:, :2])
-
-    tracked_indexes = np.array(tracked_indexes)
-    positions = np.array(positions)
-
-    order_map, _ = solutions[0].estimate_orders()
-    # Reorder each column in values and vectors using the indexing in tracked_indexes
-    eigenvalues_time_reordered = eigenvalues_time[
-        np.arange(len(tracked_indexes))[:, None], tracked_indexes
-    ]
-    # Update original solutions
-    for i, idx in enumerate(tracked_indexes):
-        solutions[i].eigvalues = eigenvalues_time[i, idx]
-        solutions[i].eigvectors = eigenvectors_time[i, :, idx]
-
-    return eigenvalues_time_reordered, order_map
+    return (
+        eigenvalues,
+        eigenvalues_reordered,
+        positions[:, :, 0] + 1j * positions[:, :, 1],
+        indicies,
+    )
