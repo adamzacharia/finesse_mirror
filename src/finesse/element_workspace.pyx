@@ -301,9 +301,9 @@ cdef class RelaxingWorkspace(ElementWorkspace):
         show to the user regarding how close the convergence is.
     converged() -> bool
         Abstract method to check if the relaxation process has converged.
-    update_step()
+    update_step(step:int)
         Abstract method to update the state of the relaxation process.
-    end_step()
+    end_step(step:int)
         Abstract method to finalize the this step of the relaxation process.
     """
     cpdef str status(self):
@@ -312,8 +312,8 @@ cdef class RelaxingWorkspace(ElementWorkspace):
     cpdef bint converged(self):
         raise NotImplementedError()
 
-    cpdef update_step(self):
+    cpdef update_step(self, int step):
         raise NotImplementedError()
 
-    cpdef end_step(self):
+    cpdef end_step(self, int step):
         raise NotImplementedError()

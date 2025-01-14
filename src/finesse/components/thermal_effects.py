@@ -58,9 +58,9 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         Get the current convergence status.
     converged() -> bool
         Check if the workspace has converged.
-    update_step()
+    update_step(step: int)
         Update the absorbed power using exponential smoothing.
-    end_step()
+    end_step(step: int)
         Finalize the step by updating the power change.
     """
 
@@ -103,7 +103,10 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         self.convergence_status = f"{self.owner.name}: Step differences: absorption={error*100:3.1f} < {self.absorption_convergence*100}% power={abs(self.delta_P):3.2g} < {self.power_convergence}W"
         return absorption_converged and power_converged
 
-    def update_step(self):
+    def update_step(self, step: int):
+        if step < self.owner.wait_steps:
+            return
+
         n_avg = self.num_averages
         new_value = self.current_P * float(self.owner.coating_absorption)
         # the absorbed power is updated using an exponential smoothing to
@@ -115,7 +118,7 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         previous_value = float(self.owner.HR_absorbed_power)
         self.owner.HR_absorbed_power = previous_value * (1 - alpha) + new_value * alpha
 
-    def end_step(self):
+    def end_step(self, step: int):
         self.delta_P = abs(self.current_P - self.previous_P)
         self.previous_P = self.current_P
 
@@ -219,7 +222,10 @@ class HelloVinetDistortions(RelaxingElement):
         The power change between steps that is considered converged (default
         1000).
     smoothing_steps : int, optional
-        Number of steps to exponentially smooth the absorbed power over (default 10
+        Number of steps to exponentially smooth the absorbed power over (default
+        10
+    wait_steps: int, optional
+        The number of steps to wait before starting the updating process during relaxation.
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -267,6 +273,8 @@ class HelloVinetDistortions(RelaxingElement):
         absorption_convergence: float = 0.05,
         power_convergence: float = 1000,
         smoothing_steps: int = 10,
+        wait_steps: int = 1,
+        fixed_spot_size: float = None,
         *,
         N_x=200,
         N_y=201,
@@ -287,6 +295,7 @@ class HelloVinetDistortions(RelaxingElement):
         self.absorption_convergence = absorption_convergence
         self.power_convergence = power_convergence
         self.smoothing_steps = smoothing_steps
+        self.wait_steps = wait_steps
 
         self._x = np.linspace(-physical_radius, +physical_radius, N_x)
         self._y = np.linspace(-physical_radius, +physical_radius, N_y)
@@ -294,7 +303,7 @@ class HelloVinetDistortions(RelaxingElement):
         self._R = np.sqrt(self._X**2 + self._Y**2)
         self.Rc = np.inf
         self.f = np.inf
-
+        self.fixed_spot_size = fixed_spot_size
         self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rc.ref))
         self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rc.ref))
         self.component.surface_map = self.HR_surface_map()
@@ -307,8 +316,8 @@ class HelloVinetDistortions(RelaxingElement):
         return (self.HR_absorbed_power, self.Rc, self.f)
 
     def _get_workspace(self, sim):
-        if np.any(sim.model.homs % 2):
-            raise ValueError("Only even modes are supported")
+        # if np.any(sim.model.homs % 2):
+        #     raise ValueError("Only even modes are supported")
         return HelloVinetDistortionsWorkspace(self, sim)
 
     def HR_surface_map(self):
@@ -379,13 +388,27 @@ class HelloVinetDistortions(RelaxingElement):
         aperture[self._R > float(self.coating_radius)] = 0
         return aperture
 
+    def update(self):
+        HR = self.HR_surface()
+        if self.lens is not None:
+            LENS = self.thermal_lens()
+        else:
+            LENS = None
+        return HR, LENS
+
     def thermal_lens(self, model=None):
-        assert model is not None and model is self._model
+        if model is not None:
+            assert model is self._model
+        if self.fixed_spot_size is None:
+            w = (self.HR_port.i.qx.w + self.HR_port.i.qy.w) / 2
+        else:
+            w = self.fixed_spot_size
+
         W_coat, _ = hv.thermal_lenses_HG00(
             self._x,
             self.physical_radius,
             self.thickness,
-            self.HR_port.i.qx.w,
+            w,
             self.material,
         )
         deformation = float(self.HR_absorbed_power) * W_coat
@@ -432,12 +455,18 @@ class HelloVinetDistortions(RelaxingElement):
         AssertionError
             If the provided model is not the same as the internal model.
         """
-        assert model is not None and model is self._model
+        if model is not None:
+            assert model is self._model
+        if self.fixed_spot_size is None:
+            w = (self.HR_port.i.qx.w + self.HR_port.i.qy.w) / 2
+        else:
+            w = self.fixed_spot_size
+
         U_s_coat = hv.surface_deformation_coating_heating_HG00(
             self._x,
             self.physical_radius,
             self.thickness,
-            self.HR_port.i.qx.w,
+            w,
             self.material,
         )
         # TODO: need to check which minus sign is used here depending on the

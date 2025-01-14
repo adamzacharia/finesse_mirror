@@ -51,7 +51,8 @@ class Relaxation(Action):
     other_analysis : Action, optional
         An additional analysis action to be performed during relaxation.
     max_iterations : int, optional
-        The maximum number of iterations for the relaxation process (default is 300).
+        The maximum number of iterations for the relaxation process (default is
+        300).
     name : str, optional
         The name of the relaxation action (default is "thermal_relaxation").
     output_all_steps : bool, optional
@@ -125,6 +126,11 @@ class Relaxation(Action):
             # Save current state
             sol.outputs.update(sol.iterations, False)
 
+        # Do intial lock for the system
+        lock_sol = state.apply(self.lock_action)
+        if lock_sol:
+            sol.add(lock_sol)
+
         while True:
             converged = [ws.converged() for ws in relaxing_workspaces]
 
@@ -133,7 +139,7 @@ class Relaxation(Action):
             else:
                 sol.iterations += 1
                 for ws in relaxing_workspaces:
-                    ws.update_step()
+                    ws.update_step(sol.iterations)
 
                 if self.show_progress:
                     rewrite_lines(
@@ -150,7 +156,7 @@ class Relaxation(Action):
                     sol.outputs.update(sol.iterations, False)
 
                 for ws in relaxing_workspaces:
-                    ws.end_step()
+                    ws.end_step(sol.iterations)
 
                 if self.other_analysis:
                     other_sol = state.apply(self.other_analysis)

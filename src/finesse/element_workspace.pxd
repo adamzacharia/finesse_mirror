@@ -41,5 +41,5 @@ cdef class ElementWorkspace:
 cdef class RelaxingWorkspace(ElementWorkspace):
     cpdef str status(self)
     cpdef bint converged(self)
-    cpdef update_step(self)
-    cpdef end_step(self)
+    cpdef update_step(self, int step)
+    cpdef end_step(self, int step)
