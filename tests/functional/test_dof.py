@@ -1,7 +1,12 @@
-# %%
 import finesse
+
+import finesse.components as fc
+import finesse.analysis.actions as fa
+import finesse.detectors as fd
+
 from finesse.analysis.actions import FrequencyResponse, For
 from finesse.components import LocalDegreeOfFreedom, DegreeOfFreedom
+
 import numpy as np
 import pytest
 
@@ -119,3 +124,62 @@ def test_external_set_error():
     )
     with pytest.raises(ExternallyControlledException):
         model.run("xaxis(l1.P, lin, 0, 1, 1)")
+
+
+def test_dof_direct_vs_indirect_DC_change():
+    # See issue https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+    model = finesse.Model()
+    model.add(fc.Mirror("m1", Rc=0.55))
+    model.add(fc.Mirror("m2", Rc=0.55))
+    model.connect(model.m1.p1, model.m2.p1, 1)
+    model.add(fc.Cavity("cav1", model.m2.p1.o))
+    model.add(fc.Laser("l1"))
+    model.connect(model.l1.p1, model.m1.p2)
+    model.add(fc.DegreeOfFreedom("dof_yaw", model.m2.dofs.yaw, +1))
+    model.add(fd.AmplitudeDetector("ad_00", model.m2.p1.o, f=0, n=0, m=0))
+    model.add(fd.AmplitudeDetector("ad_10", model.m2.p1.o, f=0, n=1, m=0))
+    model.modes(maxtem=1)
+
+    actions = fa.Series(fa.Noxaxis(), fa.DCFields())
+    delta = 1e-4  # make large enough that allclose easily sees a difference
+
+    with model.temporary_parameters():
+        model.m2.xbeta = delta
+        A = model.run(actions)
+
+    with model.temporary_parameters():
+        model.dof_yaw.DC = delta
+        B = model.run(actions)
+
+    # check that all fields everywhere are the same
+    assert np.allclose(*[A["dcfields"].fields, B["dcfields"].fields])
+    # Check that detectors are indeed updated correctly
+    assert np.allclose(*[A["noxaxis"]["ad_10"], B["noxaxis"]["ad_10"]])
+    assert np.allclose(*[A["noxaxis"]["ad_00"], B["noxaxis"]["ad_00"]])
+
+
+def test_dof_direct_vs_indirect_AC_drive():
+    # See issue https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+    model = finesse.Model()
+    model.add(fc.Mirror("m1", Rc=0.55))
+    model.add(fc.Mirror("m2", Rc=0.55))
+    model.connect(model.m1.p1, model.m2.p1, 1)
+    model.add(fc.Cavity("cav1", model.m2.p1.o))
+    model.add(fc.Laser("l1"))
+    model.connect(model.l1.p1, model.m1.p2)
+    model.add(fc.DegreeOfFreedom("dof_yaw", model.m2.dofs.yaw, +1))
+    model.add(fd.AmplitudeDetector("ad_10", model.m2.p1.o, f=model.fsig.ref, n=1, m=0))
+    model.modes(maxtem=1)
+    model.fsig.f = 1
+
+    actions = fa.Noxaxis()
+
+    modelA = model.deepcopy()
+    modelA.add(fc.SignalGenerator("siggen", modelA.m2.mech.yaw, 1, 1))
+    A = modelA.run(actions)
+
+    modelB = model.deepcopy()
+    modelB.add(fc.SignalGenerator("siggen", modelB.dof_yaw.AC.i, 1, 1))
+    B = modelB.run(actions)
+
+    assert np.allclose(A["ad_10"], B["ad_10"])
