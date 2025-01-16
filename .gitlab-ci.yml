@@ -435,7 +435,7 @@ test/igwnconda-linux/x86_64/py311:
     # tests/testutils/example_benchmarks.py since IGWN conda with 3.11 has an
     # older version of black which causes a mismatch otherwise.
     # Also skip test_lock_actions which currently (21/11/2024) fails on IGWN
-    # conda 3.11 
+    # conda 3.11
     - python3 -m pytest -k 'not test_benchmark_creation and not test_lock_actions' --durations=20 tests
     # test if any child processes left dangling
     - ps

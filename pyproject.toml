@@ -1,7 +1,8 @@
 [build-system]
 # See https://finesse.ifosim.org/docs/develop/developer/codeguide/requirements.html
 requires = [
-    "setuptools >= 45",
+    # https://gitlab.com/ifosim/finesse/finesse3/-/issues/693
+    "setuptools >= 45, <= 75.6.0",
     "setuptools_scm >= 8.0.3",
     "wheel",
     "numpy >= 1.20",  # building with numpy1 won't run with numpy2
@@ -74,7 +75,7 @@ test = [
     "nbconvert"
 ]
 docs = [
-    "setuptools >= 45",
+    "setuptools >= 45, <= 75.6.0",
     "sphinx < 6",
     "sphinx_rtd_theme",
     "sphinxcontrib-bibtex",
@@ -96,7 +97,7 @@ lint = [
     "cython-lint",
 ]
 inplacebuild = [
-    "setuptools >= 45",
+    "setuptools >= 45, <= 75.6.0",
     "setuptools_scm >= 8.0.3",
     "wheel",
     "numpy >= 1.20",  # building with numpy1 won't run with numpy2

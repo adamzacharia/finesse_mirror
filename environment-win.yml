@@ -46,7 +46,7 @@ dependencies:
   - nbformat
   - nbconvert
 # Docs dependencies
-  - setuptools >= 45
+  - setuptools >= 45, <= 75.6.0
   - sphinx < 6
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
@@ -62,7 +62,7 @@ dependencies:
   - doc8
   - cython-lint
 # Inplacebuild dependencies
-  - setuptools >= 45
+  - setuptools >= 45, <= 75.6.0
   - setuptools_scm >= 8.0.3
   - wheel
   - numpy >= 1.20
