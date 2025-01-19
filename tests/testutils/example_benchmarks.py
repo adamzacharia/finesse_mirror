@@ -864,9 +864,9 @@ def ex_angular_radiation_pressure():
         * (-(g_1 + g_2) - cmath.sqrt(4 + (g_1 - g_2) ** 2))
         / (1 - g_1 * g_2)
     )
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
     axs = finesse.plotting.bode(
-        sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs
+        sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs
     )
     axs[0].vlines(
         omega_0 / 2 / np.pi,
@@ -902,16 +902,16 @@ def ex_angular_radiation_pressure():
     axs[0].set_ylabel("Magnitude [dB - rad/Nm]")
     LASER.P = 100
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
-    finesse.plotting.bode(sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
+    finesse.plotting.bode(sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs)
     LASER.P = 1410 * 3 / 2  # get to roughly 600kW
     model.r = 1
     # Or alternatively you can replace the amplitudes directly with something like
     # HARD.amplitudes[:] = [-1, +1]
     # SOFT.amplitudes[:] = [+1, +1]
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
-    finesse.plotting.bode(sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
+    finesse.plotting.bode(sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs)
 
 
 def ex_cavity_eigenmodes():
@@ -1037,7 +1037,7 @@ def ex_coupled_cavity_commands():
     _model = model.deepcopy()
     _model.parse("cav cavYARM ETMY.p1.o")
     # nodes that will be defined by the ITM and ETM geometry
-    print(_model.cavYARM.path.nodes_only)
+    print(_model.cavYARM.path.nodes)
     _model = model.deepcopy()
     _model.parse("cav cavYARM ETMY.p1.o")
     # Maximize the arm power with respect to the PRM curvature and ITMY lens

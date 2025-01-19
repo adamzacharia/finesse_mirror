@@ -12,8 +12,8 @@ def test_changing_parameters(model):
     model.add(fc.Mirror("ITM", T=0.014, L=0))
     model.add(fc.FreeMass("ETM_sus", model.ETM.mech))
     model.add(fc.Pendulum("ITM_sus", model.ITM.mech))
+    model.fsig.f = F0_Hz = 2
 
-    F0_Hz = 2
     inertia = 10
     Q = 80
     F_Hz = 5
@@ -53,7 +53,7 @@ def test_SuspensionZPK(model):
     zpk_plant = {}
     zpk_plant["z", "F_z"] = (zs, ps, 1)
     zpk_plant["pitch", "F_z"] = ([0], ps, 8)
-
+    model.fsig.f = 1
     model.add(fc.Mirror("ETM", T=0, L=0))
     model.add(fc.SuspensionZPK("ETM_sus", model.ETM.mech, zpk_plant))
     sus = "ETM_sus"

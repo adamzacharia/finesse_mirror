@@ -35,7 +35,9 @@ Fixed
   np.float
 - Fixed #666: DCFieldsSolution and FrequencyResponseSolution cannot select
   themselves by name
-- Fixed #573: Symbolic changing division in lens focal length makes cavity unstable
+- Fixed #573: Symbolic changing division in lens focal length makes cavity
+  unstable
+- Fixed a collection of warnings in various tests
 
 Changed
 =======

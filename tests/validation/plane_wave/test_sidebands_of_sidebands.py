@@ -15,7 +15,7 @@ def test_sos_cancellation():
     mod EOM2 f=1M midx=0.01             # EOM2 : Omega_2 = 2 pi *1 MHz , m_2 = 0.01
     s S2 EOM2.p2 n0.p1
     nothing n0
-    pd1 PD n0.p1 6M 0                   # PD : omega_x = 2 pi *6 MHz
+    pd1 PD n0.p1.i 6M 0                 # PD : omega_x = 2 pi *6 MHz
     xaxis(EOM1.phase, lin, 0, 360, 100) # Tuning the modulation phase of EOM1
     """
     )

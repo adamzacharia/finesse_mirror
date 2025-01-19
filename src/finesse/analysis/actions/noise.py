@@ -31,8 +31,8 @@ class NoiseProjectionSolution(BaseSolution):
         rng = lower * total.min(), upper * total.max()
         noises_to_plot = np.any(self.out[output_node] > rng[0], 0)
         if any(noises_to_plot):
-            ax.loglog(self.f, self.out[output_node][:, noises_to_plot])
-            ax.loglog(self.f, total, c="k", ls="-.", lw=2)
+            ax.loglog(self.f, np.abs(self.out[output_node][:, noises_to_plot]))
+            ax.loglog(self.f, np.abs(total), c="k", ls="-.", lw=2)
             ax.legend((*np.array(self.noises)[noises_to_plot], "Total"))
             ax.set_ylim(*rng)
         else:
