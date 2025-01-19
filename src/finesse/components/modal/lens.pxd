@@ -23,6 +23,12 @@ cdef class LensValues(BaseCValues):
         double f
 
 
+cdef class AstigmaticLensValues(BaseCValues):
+    cdef public:
+        double fx
+        double fy
+
+
 cdef struct lens_connections:
     PyObject** P1i_P2o
     PyObject** P2i_P1o
@@ -39,7 +45,7 @@ cdef class LensConnections:
         lens_connections conn_ptrs
 
 
-cdef class LensWorkspace(KnmConnectorWorkspace):
+cdef class BaseLensWorkspace(KnmConnectorWorkspace):
     cdef public:
         # Complete scattering matrices for each propagation direction
         KnmMatrix K12
@@ -57,7 +63,6 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         double[:, ::1] abcd_x
         double[:, ::1] abcd_y
     cdef:
-        LensValues lv
         LensConnections lc
 
         # Indices (in sim._c_node_info and sim.trace) of nodes
@@ -70,3 +75,14 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         # to compiled changing expression for these elements here
         cy_expr* sym_abcd_Cx
         cy_expr* sym_abcd_Cy
+
+
+
+cdef class LensWorkspace(BaseLensWorkspace):
+    cdef:
+        LensValues lv
+
+
+cdef class AstigmaticLensWorkspace(BaseLensWorkspace):
+    cdef:
+        AstigmaticLensValues lv

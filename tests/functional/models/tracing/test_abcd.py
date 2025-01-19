@@ -2,7 +2,7 @@
 
 import pytest
 import numpy as np
-from finesse.components import Beamsplitter, Lens, Mirror, Nothing
+from finesse.components import Beamsplitter, Lens, Mirror, Nothing, AstigmaticLens
 from finesse.exceptions import TotalReflectionError, NoCouplingError
 
 
@@ -142,11 +142,53 @@ def test_lens_abcd_transmit():
     assert np.allclose(result_f2, target_f2)
 
 
+def test_astigmatic_lens_abcd_transmit():
+    """Test astigmatic lens ABCD matrix on transmission."""
+    # focal lengths fx = 10 m, fy = 15 m
+    fx = 10.0
+    fy = 15.0
+    lens = AstigmaticLens("astigmatic_lens", fx, fy)
+
+    # Test for x direction
+    result_x = lens.ABCD(lens.p1.i, lens.p2.o, direction="x")
+    target_x = abcd_lens(fx)
+    assert np.allclose(result_x, target_x)
+
+    # Test for y direction
+    result_y = lens.ABCD(lens.p1.i, lens.p2.o, direction="y")
+    target_y = abcd_lens(fy)
+    assert np.allclose(result_y, target_y)
+
+    # Check that reversing propagation direction yields same result for x direction
+    result_transmit_reversed_x = lens.ABCD(lens.p2.i, lens.p1.o, direction="x")
+    assert np.allclose(result_transmit_reversed_x, target_x)
+
+    # Check that reversing propagation direction yields same result for y direction
+    result_transmit_reversed_y = lens.ABCD(lens.p2.i, lens.p1.o, direction="y")
+    assert np.allclose(result_transmit_reversed_y, target_y)
+
+
 def test_lens_abcd_reflect():
     """Test lens ABCD matrix on reflection."""
     lens = Lens("lens", 1.0)
     with pytest.raises(NoCouplingError):
         lens.ABCD(lens.p1.i, lens.p1.o)
+
+
+def test_astigmatic_lens_abcd_reflect():
+    """Test astigmatic lens ABCD matrix on reflection."""
+    # focal lengths fx = 10 m, fy = 15 m
+    fx = 10.0
+    fy = 15.0
+    lens = AstigmaticLens("astigmatic_lens", fx, fy)
+
+    # Test for x direction
+    with pytest.raises(NoCouplingError):
+        lens.ABCD(lens.p1.i, lens.p1.o, direction="x")
+
+    # Test for y direction
+    with pytest.raises(NoCouplingError):
+        lens.ABCD(lens.p1.i, lens.p1.o, direction="y")
 
 
 def test_mirror_abcd_transmission_no_spaces():

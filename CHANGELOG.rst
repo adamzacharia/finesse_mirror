@@ -20,6 +20,12 @@ the issues, to see if there are any entries that are relevant to your code. See
    Next Version
 *****************************************************
 
+Added
+=====
+
+- AstigmaticLens element added with x and y focal length parameters. Works the
+  same a Lens and also has an OPD map attribute.
+
 Fixed
 =====
 
