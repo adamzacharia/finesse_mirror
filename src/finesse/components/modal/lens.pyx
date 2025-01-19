@@ -12,6 +12,7 @@ from cpython.ref cimport PyObject
 import logging
 
 ctypedef (double*, ) ptr_tuple_1
+ctypedef (double*, double*) ptr_tuple_2
 
 
 LOGGER = logging.getLogger(__name__)
@@ -24,6 +25,13 @@ cdef class LensValues(BaseCValues):
         self.setup(params, sizeof(ptr), <double**>&ptr)
 
 
+cdef class AstigmaticLensValues(BaseCValues):
+    def __init__(AstigmaticLensValues self):
+        cdef ptr_tuple_2 ptr = (&self.fx, &self.fy)
+        cdef tuple params = ("fx", "fy")
+        self.setup(params, sizeof(ptr), <double**>&ptr)
+
+
 cdef class LensConnections:
     def __cinit__(self, BaseSimulation sim):
         self.P1i_P2o = SubCCSView1DArray(sim.carrier.optical_frequencies.size)
@@ -33,17 +41,16 @@ cdef class LensConnections:
         self.conn_ptrs.P2i_P1o = <PyObject**>self.P2i_P1o.views
 
 
-cdef class LensWorkspace(KnmConnectorWorkspace):
-    def __init__(self, owner, BaseSimulation sim):
+cdef class BaseLensWorkspace(KnmConnectorWorkspace):
+    def __init__(self, owner, BaseSimulation sim, BaseCValues values):
         super().__init__(
             owner,
             sim,
             LensConnections(sim),
             None,
-            LensValues()
+            values,
         )
         self.lc = self.carrier.connections
-        self.lv = self.values
 
         self.P1i_id = sim.trace_node_index[owner.p1.i]
         self.P1o_id = sim.trace_node_index[owner.p1.o]
@@ -88,15 +95,29 @@ cdef class LensWorkspace(KnmConnectorWorkspace):
         if self.sym_abcd_Cy != NULL:
             self.abcd_y[1][0] = cy_expr_eval(self.sym_abcd_Cy)
 
+
+cdef class LensWorkspace(BaseLensWorkspace):
+    def __init__(self, owner, BaseSimulation sim):
+        self.lv = LensValues()
+        super().__init__(owner, sim, self.lv)
+
+
+cdef class AstigmaticLensWorkspace(BaseLensWorkspace):
+    def __init__(self, owner, BaseSimulation sim):
+        self.lv = AstigmaticLensValues()
+        super().__init__(owner, sim, self.lv)
+
+
+
 # TODO (sjr) make c_lens_fill function?
 
 lens_fill_qnoise = FillFuncWrapper.make_from_ptr(c_lens_fill_qnoise)
 cdef object c_lens_fill_qnoise(ConnectorWorkspace cws) :
     r"""
-    Fills the quantum noise input matrix elements corresponding to this `mirror`.
+    Fills the quantum noise input matrix elements corresponding to this `lens`.
     """
     cdef:
-        LensWorkspace ws = <LensWorkspace> cws
+        BaseLensWorkspace ws = <BaseLensWorkspace> cws
         PyObject ***noises = ws.output_noise.ptrs
         frequency_info_t *freq
 

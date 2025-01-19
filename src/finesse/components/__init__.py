@@ -18,7 +18,7 @@ from .directional_beamsplitter import DirectionalBeamsplitter
 from .optical_bandpass import OpticalBandpassFilter
 from .isolator import Isolator
 from .laser import Laser
-from .lens import Lens
+from .lens import Lens, AstigmaticLens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
@@ -57,6 +57,7 @@ __all__ = (
     "Isolator",
     "Laser",
     "Lens",
+    "AstigmaticLens",
     "Mirror",
     "Modulator",
     "Nothing",

@@ -515,6 +515,7 @@ class KatSpec:
         )
         self.register_element(make_element(components.Laser, "laser", short_name="l"))
         self.register_element(make_element(components.Lens, "lens"))
+        self.register_element(make_element(components.AstigmaticLens, "alens"))
         self.register_element(make_element(components.Mirror, "mirror", short_name="m"))
         self.register_element(make_element(components.FrequencyLoss, "floss"))
         self.register_element(
