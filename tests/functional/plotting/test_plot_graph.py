@@ -34,12 +34,7 @@ def test_filepath(
     if path:
         path = (tmp_path / "graph").with_suffix(f".{format}")
     simple_model.plot_graph(
-        root="L0",
-        path=path,
-        graphviz=graphviz,
-        format=format,
-        show=False,
-        layout="spring",
+        root="L0", path=path, graphviz=graphviz, format=format, show=False
     )
 
     if path:
