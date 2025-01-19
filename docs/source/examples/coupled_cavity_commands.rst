@@ -117,7 +117,7 @@ This can be done adding the command below:
     _model = model.deepcopy()
     _model.parse("cav cavYARM ETMY.p1.o")
     # nodes that will be defined by the ITM and ETM geometry
-    print(_model.cavYARM.path.nodes_only)
+    print(_model.cavYARM.path.nodes)
 
 All other nodes, not in the arm cavity, will be traced from the closest node listed
 above.
