@@ -25,6 +25,8 @@ Added
 
 - AstigmaticLens element added with x and y focal length parameters. Works the
   same a Lens and also has an OPD map attribute.
+- Added simple sinusoidal and Helical LG mode calculation functions to
+  finesse.cymath.laguerre module.
 
 Fixed
 =====

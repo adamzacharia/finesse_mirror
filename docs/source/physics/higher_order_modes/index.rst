@@ -15,3 +15,4 @@ Higher-order spatial modes
     segemented_photodiodes
     shifted_beam_calculation
     shifted_beam_convergence
+    laguerre
