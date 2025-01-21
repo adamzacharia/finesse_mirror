@@ -52,6 +52,7 @@ and the Helical modes:
 .. jupyter-execute::
 
     helical = True
+    fig, axes = plt.subplots(3, 3, figsize=(8, 8))
 
     for i, p in enumerate([0, 1, 2]):
         for j, l in enumerate([0, 1, 2]):
