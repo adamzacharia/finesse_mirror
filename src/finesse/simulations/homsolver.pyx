@@ -33,10 +33,20 @@ cdef class HOMSolver(BaseSolver):
         bint forced_refill,
         dict node_aliases,
         int num_optical_homs,
+        bint debug_mode = False,
     ):
         assert(num_optical_homs >= 1)
         self.nhoms = num_optical_homs
-        super().__init__(name, nodes, optical_frequencies, signal_frequencies, is_signal_matrix, forced_refill, node_aliases)
+        super().__init__(
+            name,
+            nodes,
+            optical_frequencies,
+            signal_frequencies,
+            is_signal_matrix,
+            forced_refill,
+            node_aliases,
+            debug_mode=debug_mode
+            )
 
         if is_signal_matrix:
             self._noise_matrices = dict()

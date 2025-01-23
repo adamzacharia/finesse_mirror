@@ -1,5 +1,7 @@
 .. include:: /defs.hrst
 
+.. _input_fields:
+
 Input fields or the 'right hand side' vector
 ********************************************
 

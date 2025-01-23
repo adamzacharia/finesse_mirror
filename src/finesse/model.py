@@ -3476,6 +3476,7 @@ class Model(Freezable):
             defaults = {
                 "carrier_solver": KLUSolver,
                 "signal_solver": KLUSolver,
+                "debug_mode": False,
             }
             if simulation_options is not None:
                 defaults.update(simulation_options)
