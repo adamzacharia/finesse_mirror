@@ -17,6 +17,15 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 ***************************************************
+`3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
+***************************************************
+
+Added
+=====
+
+- Wheels for linux/macos 3.13
+
+***************************************************
 `3.0a30 <https://finesse.ifosim.org/docs/3.0a30/>`_
 ***************************************************
 

@@ -600,14 +600,17 @@ pypi:
     build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
     build/manylinux/x86_64/py312,
+    build/manylinux/x86_64/py313,
     macos/conda-osx/arm64/py310,
     macos/conda-osx/arm64/py311,
     macos/conda-osx/arm64/py312,
+    macos/conda-osx/arm64/py313,
     test/finesse-ligo,
     test/finesse-virgo,
     test/linux-debian/x86_64/py310,
     test/linux-debian/x86_64/py311,
     test/linux-debian/x86_64/py312,
+    test/linux-debian/x86_64/py313,
     docs/html,
   ]
   before_script:
