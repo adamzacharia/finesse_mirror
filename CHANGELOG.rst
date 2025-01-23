@@ -27,6 +27,8 @@ Added
   same a Lens and also has an OPD map attribute.
 - Added simple sinusoidal and Helical LG mode calculation functions to
   finesse.cymath.laguerre module.
+- Added reverse_gouy amd flip_lr options to finesse.knm.Map.scatter_matrix to
+  allow for more flexibility in how the scatter matrix is computed.
 
 Fixed
 =====

@@ -581,8 +581,14 @@ cdef class Map:
         z *= self.amplitude
         return z
 
-    def scatter_matrix(self, q, k0, phase_scale, homs):
-        """Computes a modal scattering matrix for this map.
+    def scatter_matrix(self, q, k0, phase_scale, homs, reverse_gouy=False, flip_lr=False):
+        """Computes a modal scattering matrix for this map. Careful consideration should
+        be applied to reversing of the Gouy phase. By default this will compute the
+        scattering matrix with the Gouy phase included in each input and output field.
+        If this scattering matrix is to be used as an operator then the Gouy phase should
+        be removed. The map can also be flipped left-to-right, this allows the backwards
+        propagation to be computed assuming that the left-handed coordating of the beam
+        has been reflected so that the x and z axes are inverted.
 
         Parameters
         ----------
@@ -610,13 +616,28 @@ cdef class Map:
         homs : array_like
             A 2D array of (n,m) values for the Hermite-Gaussian modes to compute
             the scattering for. e.g [[0,0], [1,0], [4,2], ...].
+        reverse_gouy : bool, optional
+            If true, the gouy phase terms are removed from the scattering
+            coefficients.
+        flip_lr : bool, optional
+            If true, the x map data is flipped left to right before computing the
+            scattering. This can be used to compute the backwards propagating beam
+            through a map as the coordinate system is flipped.
 
         Returns
         -------
         A :class:`KnmMatrix` object with the HOM scattering terms.
         """
         homs = np.asarray(homs)
-        K = map_scattering_coefficients(q, np.max(homs.sum(1)), self.x.copy(), self.y.copy(), self.get_z(k0, phase_scale))
+        K = map_scattering_coefficients(
+            q,
+            np.max(homs.sum(1)),
+            self.x.copy(),
+            self.y.copy(),
+            self.get_z(k0, phase_scale),
+            reverse_gouy=reverse_gouy,
+            flip_lr=flip_lr,
+        )
         knm = scattering_coefficients_to_KnmMatrix(homs, K)
         return knm
 
@@ -627,7 +648,8 @@ def map_scattering_coefficients(
         double[::1] x,
         double[::1] y,
         complex[:,::1] Z,
-        bint reverse_gouy=False
+        bint reverse_gouy=False,
+        bint flip_lr=False,
     ):
     r"""
     Calculates the mode scattering coefficients up to some maximum mode order
@@ -650,22 +672,22 @@ def map_scattering_coefficients(
         - (qx, qy) : astigmatic input/output beam parameters
         - (q_ix, q_iy, q_ox, q_oy) : general case, each x/y input/out can be
         different
-
     max_order : int
         Maximum order of mode scattering to compute up to.
-
     x, y : array[double]
         1-dimensional arrays specifying the x and y uniformally sampled axis for
         the map
-
     Z : array[complex]
         2-dimensional array describing the complex abberation being applied to
         some input beam. The shape of this array should be Z[Ny, Nx], where Ny
         and Nx are the number of y and x samples respectively.
-
     reverse_gouy : bool, optional
         If true, the gouy phase terms are removed from the scattering
         coefficients
+    flip_lr : bool, optional
+        If true, the x map data is flipped left to right before computing the
+        scattering. This can be used to compute the backwards propagating beam
+        through a map as the coordinate system is flipped.
 
     Returns
     -------
@@ -767,6 +789,9 @@ def map_scattering_coefficients(
     else:
         outer_conj_product(Umi, Umm_)
         outer_conj_product(Uni, Unn_)
+
+    if flip_lr:
+        Z = Z[:, ::-1]
 
     compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
 
