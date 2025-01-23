@@ -34,6 +34,7 @@ cdef class SparseMatrixSimulation(BaseSimulation):
             self.model.force_refill,
             {},
             self.model_settings.num_HOMs,
+            debug_mode=self.simulation_options["debug_mode"]
         )
 
     def build_signal_solver(self, nodes, optical_frequencies, signal_frequencies):

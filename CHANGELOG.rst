@@ -23,12 +23,14 @@ the issues, to see if there are any entries that are relevant to your code. See
 Added
 =====
 
-- AstigmaticLens element added with x and y focal length parameters. Works the
-  same a Lens and also has an OPD map attribute.
+- :class:`finesse.components.lens.AstigmaticLens`` element added with x and y focal
+  length parameters. Works the same a Lens and also has an OPD map attribute.
 - Added simple sinusoidal and Helical LG mode calculation functions to
-  finesse.cymath.laguerre module.
-- Added reverse_gouy amd flip_lr options to finesse.knm.Map.scatter_matrix to
-  allow for more flexibility in how the scatter matrix is computed.
+  finesse.cymath.laguerre module, see :ref:`example <hom_laguerre>`
+- Added developer documentation :ref:`page <code_overview>` on the internal matrix
+  solver finesse.cymath.laguerre module.
+- Added reverse_gouy amd flip_lr options to :meth:`finesse.knm.map.Map.scatter_matrix`
+  to allow for more flexibility in how the scatter matrix is computed.
 
 Fixed
 =====
@@ -37,7 +39,8 @@ Fixed
   keys when single detector is present.
 - Fixed #669: remove_piston() accepts spot_size only with type float and not
   np.float
-- Fixed #666: DCFieldsSolution and FrequencyResponseSolution cannot select
+- Fixed #666: :class:`finesse.analysis.actions.dc.DCFieldsSolution` and
+  :class:`finesse.analysis.actions.lti.FrequencyResponseSolution`` cannot select
   themselves by name
 - Fixed #573: Symbolic changing division in lens focal length makes cavity
   unstable
@@ -47,8 +50,8 @@ Changed
 =======
 
 - Drop support for Python 3.9 due to various packages no longer supporting it
-- Allows a superclass of finesse.knm.Map to be used as a base class for custom
-  maps. This allows for more flexibility in defining custom maps that define
+- Allows a superclass of :class:`finesse.knm.maps.Map` to be used as a base class for
+  custom maps. This allows for more flexibility in defining custom maps that define
   their own aperture and surface functions. The following example demonstrates:
 
 .. code:: ipython3
@@ -71,11 +74,11 @@ Changed
       def surface(self, model=None):
          return ...
 
-- NotChangeableDuringSimulation now raised when trying to change a parameter
-  that is not changeable during a simulation. This also fixes a bug where these
-  changes are circumvented by using symbolics. Parameters that are not
-  changeable during a simulation are flagged because some internal logic has not
-  been implement yet to handle these changes.
+- :class:`finesse.exceptions.NotChangeableDuringSimulation`` now raised when trying to
+  change a parameter that is not changeable during a simulation. This also fixes a bug
+  where these changes are circumvented by using symbolics. Parameters that are not
+  changeable during a simulation are flagged because some internal logic has not been
+  implement yet to handle these changes.
 
 *****************************************************
  `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_

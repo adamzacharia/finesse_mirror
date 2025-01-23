@@ -44,6 +44,8 @@ comparisons.
     E.g. to use |Finesse| v2 phase convention on transmission, use
     `self._settings.phase_config.v2_transmission_phase = True`.
 
+.. _mirror_coupling:
+
 Mirror
 ######
 
