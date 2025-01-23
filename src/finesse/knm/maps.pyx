@@ -791,9 +791,9 @@ def map_scattering_coefficients(
         outer_conj_product(Uni, Unn_)
 
     if flip_lr:
-        Z = Z[:, ::-1]
-
-    compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
+        compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z[:,::-1].copy(), Unn_, Umm_, tmp, K)
+    else:
+        compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
 
     return np.transpose(K, (1, 2, 0, 3))   # change to (inx, outx, iny, outy)
 
