@@ -16,29 +16,31 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
-*****************************************************
-   Next Version
-*****************************************************
+***************************************************
+`3.0a30 <https://finesse.ifosim.org/docs/3.0a30/>`_
+***************************************************
 
 Added
 =====
 
-- :class:`finesse.components.lens.AstigmaticLens`` element added with x and y focal
-  length parameters. Works the same a Lens and also has an OPD map attribute.
+- :class:`finesse.components.lens.AstigmaticLens` element added with x and y focal
+  length parameters. Works the same as a :class:`finesse.components.lens.Lens` and also
+  has an OPD map attribute.
 - Added simple sinusoidal and Helical LG mode calculation functions to
-  finesse.cymath.laguerre module, see :ref:`example <hom_laguerre>`
+  :mod:`finesse.cymath.laguerre` module, see :ref:`example <hom_laguerre>`
 - Added developer documentation :ref:`page <code_overview>` on the internal matrix
-  solver finesse.cymath.laguerre module.
-- Added reverse_gouy amd flip_lr options to :meth:`finesse.knm.map.Map.scatter_matrix`
-  to allow for more flexibility in how the scatter matrix is computed.
+  solver.
+- Added ``reverse_gouy`` and ``flip_lr`` options to
+  :meth:`finesse.knm.map.Map.scatter_matrix` to allow for more flexibility in how the
+  scatter matrix is computed.
 
 Fixed
 =====
 
 - Fixed #685: Figure dictionary return by ``solution.plot()`` method has correct strings
   keys when single detector is present.
-- Fixed #669: remove_piston() accepts spot_size only with type float and not
-  np.float
+- Fixed #669: :meth:`finesse.knm.maps.Map.remove_piston`` accepts spot_size only with
+  type ``float`` and not ``np.float``
 - Fixed #666: :class:`finesse.analysis.actions.dc.DCFieldsSolution` and
   :class:`finesse.analysis.actions.lti.FrequencyResponseSolution`` cannot select
   themselves by name
