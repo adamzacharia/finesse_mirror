@@ -115,8 +115,16 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         # thermalisation in an optic.
         # See https://en.wikipedia.org/wiki/Exponential_smoothing
         alpha = 1 / n_avg
-        previous_value = float(self.owner.HR_absorbed_power)
-        self.owner.HR_absorbed_power = previous_value * (1 - alpha) + new_value * alpha
+        self.__previous_step_value = float(self.owner.HR_absorbed_power)
+        self.owner.HR_absorbed_power = (
+            self.__previous_step_value * (1 - alpha) + new_value * alpha
+        )
+
+    def on_failed_step(self):
+        # revert back to previous value
+        self.owner.HR_absorbed_power = self.__previous_step_value
+        n_avg = self.num_averages
+        self.alpha = (1 / n_avg) / 3
 
     def end_step(self, step: int):
         self.delta_P = abs(self.current_P - self.previous_P)

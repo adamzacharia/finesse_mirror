@@ -3,6 +3,7 @@ from finesse.element_workspace import RelaxingWorkspace
 from finesse.components.general import RelaxingElement
 from .base import Action
 from finesse.utilities.text import rewrite_lines
+from finesse.exceptions import LostLock
 
 
 class RelaxationSolution(BaseSolution):
@@ -19,6 +20,8 @@ class RelaxationSolution(BaseSolution):
         process.
     iterations : int
         Number of iterations performed in this relaxation process
+    failed_steps : int
+        Number of failed steps in the relaxation process, i.e. lost lock
     """
 
     outputs: ArraySolution = None
@@ -112,6 +115,7 @@ class Relaxation(Action):
         sol.outputs.enable_update(state.sim.detector_workspaces)
         sol.lock_loss = False
         sol.iterations = 0
+        sol.failed_steps = 0
 
         relaxing_workspaces = [
             ws
@@ -142,13 +146,30 @@ class Relaxation(Action):
                     ws.update_step(sol.iterations)
 
                 if self.show_progress:
+                    status = f"Relaxation step {sol.iterations}"
+                    if sol.failed_steps > 0:
+                        status += f"({sol.failed_steps} failed steps)"
+
                     rewrite_lines(
-                        [f"Relaxation step {sol.iterations}"]
-                        + [ws.status() for ws in relaxing_workspaces],
+                        [status] + [ws.status() for ws in relaxing_workspaces],
                         sol.iterations > 1,
                     )
 
-                lock_sol = state.apply(self.lock_action)
+                try:
+                    lock_sol = state.apply(self.lock_action)
+                except LostLock:
+                    sol.failed_steps += 1
+
+                    for ws in relaxing_workspaces:
+                        ws.on_failed_step(sol.iterations)
+
+                    # Skip all the other analyses and such and try the next
+                    # iteration
+                    if sol.failed_steps > 10:
+                        sol.lock_loss = True
+                        break
+                    continue
+
                 if lock_sol:
                     sol.add(lock_sol)
 
