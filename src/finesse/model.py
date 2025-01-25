@@ -1100,17 +1100,6 @@ class Model(Freezable):
         return tuple(self.__frequencies)
 
     @property
-    def source_frequencies(self):
-        """The source frequencies stored in the model as a :py:class:`dict` instance.
-
-        The frequencies are the keys, and the values are list of components that depend
-        on the given frequency.
-
-        :`getter`: Returns a dict of the model source frequencies (read-only).
-        """
-        return tuple(self.__source_frequencies.keys())
-
-    @property
     def components(self):
         """The components stored in the model as a tuple object.
 
