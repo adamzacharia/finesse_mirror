@@ -76,6 +76,7 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         self.convergence_status = ""
         self.absorption_convergence = float(self.owner.absorption_convergence)
         self.power_convergence = float(self.owner.power_convergence)
+        self.alpha = 1 / self.num_averages
 
         if self.owner.coating_absorption.value is None:
             raise FinesseException(f"coating_absorption must be set for {owner.name}")
@@ -107,24 +108,27 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         if step < self.owner.wait_steps:
             return
 
-        n_avg = self.num_averages
+        # n_avg = self.num_averages
         new_value = self.current_P * float(self.owner.coating_absorption)
         # the absorbed power is updated using an exponential smoothing to
         # emulate a gradual increase in the absorbed power so that locks are
         # dragged smoothly. This somewhat emulates the physical process of
         # thermalisation in an optic.
         # See https://en.wikipedia.org/wiki/Exponential_smoothing
-        alpha = 1 / n_avg
+        self.convergence_status += f"\n New updated alpha:{self.alpha}"
         self.__previous_step_value = float(self.owner.HR_absorbed_power)
         self.owner.HR_absorbed_power = (
-            self.__previous_step_value * (1 - alpha) + new_value * alpha
+            self.__previous_step_value * (1 - self.alpha) + new_value * self.alpha
         )
 
     def on_failed_step(self):
         # revert back to previous value
         self.owner.HR_absorbed_power = self.__previous_step_value
-        n_avg = self.num_averages
-        self.alpha = (1 / n_avg) / 3
+        # n_avg = self.num_averages
+        self.alpha = self.alpha / self.owner.reduction_factor
+
+    def on_sucess_step(self):
+        self.alpha = self.alpha * self.owner.growth_factor
 
     def end_step(self, step: int):
         self.delta_P = abs(self.current_P - self.previous_P)
@@ -275,6 +279,7 @@ class HelloVinetDistortions(RelaxingElement):
         coating_radius: float,
         physical_radius: float,
         thickness: float,
+        lens_radius: float = None,
         remove_quadratic: bool = True,
         put_curvatures: bool = True,
         put_focal_length: bool = True,
@@ -282,6 +287,8 @@ class HelloVinetDistortions(RelaxingElement):
         power_convergence: float = 1000,
         smoothing_steps: int = 10,
         wait_steps: int = 1,
+        growth_factor: float = 1.2,
+        reduction_factor: float = 3.0,
         fixed_spot_size: float = None,
         *,
         N_x=200,
@@ -295,6 +302,7 @@ class HelloVinetDistortions(RelaxingElement):
         self.thickness = thickness
         self.physical_radius = physical_radius
         self.coating_radius = coating_radius
+        self.lens_radius = lens_radius
         self.HR_absorbed_power = 0
         self.coating_absorption = coating_absorption
         self.remove_quadratic = remove_quadratic
@@ -303,6 +311,8 @@ class HelloVinetDistortions(RelaxingElement):
         self.absorption_convergence = absorption_convergence
         self.power_convergence = power_convergence
         self.smoothing_steps = smoothing_steps
+        self.growth_factor = growth_factor
+        self.reduction_factor = reduction_factor
         self.wait_steps = wait_steps
 
         self._x = np.linspace(-physical_radius, +physical_radius, N_x)
@@ -343,7 +353,7 @@ class HelloVinetDistortions(RelaxingElement):
             self._x,
             self._y,
             opd=self.HR_surface,
-            amplitude=self.aperture,
+            amplitude=self.HR_aperture,
         )
         # Ensure that the map updates when the parameters change
         smap.parameter_dependencies.add(self.HR_absorbed_power)
@@ -365,14 +375,14 @@ class HelloVinetDistortions(RelaxingElement):
             self._x,
             self._y,
             opd=self.thermal_lens,
-            amplitude=self.aperture,
+            amplitude=self.lens_aperture,
         )
         # Ensure that the map updates when the parameters change
         smap.parameter_dependencies.add(self.HR_absorbed_power)
         smap.parameter_dependencies.add(self.coating_radius)
         return smap
 
-    def aperture(self, model=None):
+    def HR_aperture(self, model=None):
         """Generate an aperture mask based on the coating radius.
 
         Parameters
@@ -394,6 +404,33 @@ class HelloVinetDistortions(RelaxingElement):
         assert model is not None and model is self._model
         aperture = np.ones_like(self._R)
         aperture[self._R > float(self.coating_radius)] = 0
+        return aperture
+
+    def lens_aperture(self, model=None):
+        """Generate an aperture mask based on the lens radius (constarined by ESD)
+
+        Parameters
+        ----------
+        model : optional
+            The model to be used. If provided, it must be the same as `self._model`.
+
+        Returns
+        -------
+        numpy.ndarray
+            A binary mask array where elements within the coating radius
+            are 1, and elements outside are 0.
+
+        Raises
+        ------
+        AssertionError
+            If the provided model is not the same as `self._model`.
+        """
+        assert model is not None and model is self._model
+        aperture = np.ones_like(self._R)
+        if self.lens_radius is not None:
+            aperture[self._R > float(self.lens_radius)] = 0
+        else:
+            aperture[self._R > float(self.coating_radius)] = 0
         return aperture
 
     def update(self):

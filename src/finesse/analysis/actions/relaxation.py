@@ -157,11 +157,14 @@ class Relaxation(Action):
 
                 try:
                     lock_sol = state.apply(self.lock_action)
+                    for ws in relaxing_workspaces:
+                        ws.on_sucess_step()
+
                 except LostLock:
                     sol.failed_steps += 1
 
                     for ws in relaxing_workspaces:
-                        ws.on_failed_step(sol.iterations)
+                        ws.on_failed_step()
 
                     # Skip all the other analyses and such and try the next
                     # iteration
