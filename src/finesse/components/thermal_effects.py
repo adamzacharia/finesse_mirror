@@ -3,6 +3,7 @@ import numpy as np
 
 import finesse.components
 import finesse.element
+import finesse.materials
 import finesse.thermal.hello_vinet as hv
 
 from finesse.exceptions import FinesseException
@@ -237,7 +238,18 @@ class HelloVinetDistortions(RelaxingElement):
         Number of steps to exponentially smooth the absorbed power over (default
         10
     wait_steps: int, optional
-        The number of steps to wait before starting the updating process during relaxation.
+        The number of steps to wait before starting the updating process during
+        relaxation.
+    growth_factor: float, optional
+        The factor to increase the smoothing factor by when the step is
+        successful
+    reduction_factor: float, optional
+        The factor to decrease the smoothing factor by when the step is
+        unsuccessful
+    fixed_spot_size: float, optional
+        The fixed spot size to use for the thermal lensing calculation. If not
+        provided, the average of the x and y spot sizes of the input field is
+        used.
     N_x : int, optional
         The number of points in the x-direction (default is 200).
     N_y : int, optional
@@ -274,11 +286,11 @@ class HelloVinetDistortions(RelaxingElement):
         name: str,
         HR_port: Port,
         lens: finesse.components.Lens,
-        substrate_material: Material,
-        coating_absorption: float,
-        coating_radius: float,
-        physical_radius: float,
-        thickness: float,
+        substrate_material: Material = finesse.materials.FusedSilica,
+        coating_absorption: float = 0.5e-6,
+        coating_radius: float = 0.16,
+        physical_radius: float = 0.17,
+        thickness: float = 0.2,
         lens_radius: float = None,
         remove_quadratic: bool = True,
         put_curvatures: bool = True,
