@@ -47,7 +47,7 @@ class Wire(Connector):
         input.
     """
 
-    def __new__(cls, name, nodeA, nodeB, *args, **kwargs):
+    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
         # Override None name with auto https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/251
         if (nodeA is None) != (nodeB is None):
             warn(
@@ -82,21 +82,12 @@ class Wire(Connector):
                     "Cannot create an unconnected wire without " "providing a name"
                 )
 
-            instance = super(Wire, cls).__new__(
-                cls, name, nodeA, nodeB, *args, **kwargs
-            )
-            instance._auto_generated = auto_generated
-            instance._auto_generated_name = name
+            self._auto_generated = auto_generated
+            self._auto_generated_name = name
         else:
-            instance = super(Wire, cls).__new__(
-                cls, name, nodeA, nodeB, *args, **kwargs
-            )
-            instance._auto_generated = False
-            instance._auto_generated_name = None
+            self._auto_generated = False
+            self._auto_generated_name = None
 
-        return instance
-
-    def __init__(self, name, nodeA, nodeB, delay=0, gain=1):
         if self._auto_generated:
             super().__init__(self._auto_generated_name)
             self._namespace = (".wires",)

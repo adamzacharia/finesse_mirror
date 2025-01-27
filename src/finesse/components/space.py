@@ -74,7 +74,16 @@ class Space(Connector):
         User-defined gouy phase to override the calculated value.
     """
 
-    def __new__(cls, name, portA, portB, *args, **kwargs):
+    def __init__(
+        self,
+        name,
+        portA,
+        portB,
+        L=0.0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
+    ):
         # Override None name with auto https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/251
         if (portA is None) != (portB is None):
             warn(
@@ -107,31 +116,12 @@ class Space(Connector):
                 raise ValueError(
                     "Cannot create an unconnected space without providing a name"
                 )
-
-            instance = super(Space, cls).__new__(
-                cls, name, portA, portB, *args, **kwargs
-            )
-            instance._auto_generated = auto_generated
-            instance._auto_generated_name = name
+            self._auto_generated = auto_generated
+            self._auto_generated_name = name
         else:
-            instance = super(Space, cls).__new__(
-                cls, name, portA, portB, *args, **kwargs
-            )
-            instance._auto_generated = False
-            instance._auto_generated_name = None
+            self._auto_generated = False
+            self._auto_generated_name = None
 
-        return instance
-
-    def __init__(
-        self,
-        name,
-        portA,
-        portB,
-        L=0.0,
-        nr=1.0,
-        user_gouy_x=None,
-        user_gouy_y=None,
-    ):
         if self._auto_generated:
             super().__init__(self._auto_generated_name)
             self._namespace = (".spaces",)

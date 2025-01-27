@@ -552,12 +552,12 @@ cdef class TraceForest:
                     # Just to re-iterate, here we get the ABCD matrix coupling from
                     # the left tree to the parent tree (opposite to usual) in order
                     # to use this matrix in the inverse ABCD law transformation
-                    ttr.set_left_abcd_x_memory(comp.ABCD(
-                        ttb.node, ttr.node, direction="x", copy=False, retboth=True,
-                    ))
-                    ttr.set_left_abcd_y_memory(comp.ABCD(
-                        ttb.node, ttr.node, direction="y", copy=False, retboth=True,
-                    ))
+                    ttr.set_left_abcd_x_memory(
+                        comp.ABCD, ttb.node, ttr.node, direction="x", copy=False, retboth=True
+                    )
+                    ttr.set_left_abcd_y_memory(
+                        comp.ABCD, ttb.node, ttr.node, direction="y", copy=False, retboth=True
+                    )
                 except TotalReflectionError:
                     raise
 
