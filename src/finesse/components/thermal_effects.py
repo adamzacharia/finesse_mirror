@@ -507,7 +507,7 @@ class HelloVinetDistortions(RelaxingElement):
             if a == 0 or not self.put_focal_length:
                 self.f = np.inf
             else:
-                self.f = 1 / (2 * a)
+                self.f = -1 / (2 * a)
             # Remove the quadratic term from the deformation
             deformation -= a * self._x**2
 
