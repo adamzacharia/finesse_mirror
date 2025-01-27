@@ -1027,12 +1027,6 @@ cdef object model_parameter(
 
         p = parameterproperty(
             name,
-<<<<<<< HEAD
-=======
-            lambda x: getattr(x, f"__param_{name}"),
-            lambda x, v: getattr(x, f"__param_{name}")._set(v),
-            lambda x: getattr(x, f"__param_{name}").locked,
->>>>>>> 295b6006 (Making parameter locked warning better)
             doc=doc
         )
         cls._param_dict[cls].append(
