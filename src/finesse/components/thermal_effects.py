@@ -17,6 +17,7 @@ from finesse.simulations import BaseSimulation
 
 from finesse.components.general import RelaxingElement
 from finesse.element_workspace import RelaxingWorkspace
+from scipy.interpolate import RegularGridInterpolator
 
 
 class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
@@ -115,7 +116,6 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         # dragged smoothly. This somewhat emulates the physical process of
         # thermalisation in an optic.
         # See https://en.wikipedia.org/wiki/Exponential_smoothing
-        self.convergence_status += f"\n New updated alpha:{self.alpha}"
         self.__previous_step_value = float(self.owner.HR_absorbed_power)
         self.owner.HR_absorbed_power = (
             self.__previous_step_value * (1 - self.alpha) + new_value * self.alpha
@@ -322,11 +322,14 @@ class HelloVinetDistortions(RelaxingElement):
         self.Rc = np.inf
         self.f = np.inf
         self.fixed_spot_size = fixed_spot_size
+        self.static = self.check_static(self.component)
+        self.coating_aperture = self.check_aperture(self.component)
         self.component.Rcx = 2 / (2 / self.component.Rcx + 2 / (self.Rc.ref))
         self.component.Rcy = 2 / (2 / self.component.Rcy + 2 / (self.Rc.ref))
         self.component.surface_map = self.HR_surface_map()
 
         if lens is not None:
+            self.lens_aperture = self.check_aperture(self.lens)
             self.lens.OPD_map = self.thermal_lens_map()
             self.lens.f = 1 / (1 / self.lens.f + 1 / (self.f.ref))
 
@@ -337,6 +340,40 @@ class HelloVinetDistortions(RelaxingElement):
         # if np.any(sim.model.homs % 2):
         #     raise ValueError("Only even modes are supported")
         return HelloVinetDistortionsWorkspace(self, sim)
+
+    def check_static(self, component):
+        if hasattr(component, "static"):
+            static_map = component.static
+            try:
+                xin = component.x
+                yin = component.y
+            except AttributeError:
+                print(f"{component.name} has no attribute x or y")
+                return None
+            # Interpolate static map
+            interp = RegularGridInterpolator(
+                (xin, yin), static_map, bounds_error=False, fill_value=0
+            )
+            return interp((self._X, self._Y))
+        else:
+            return None
+
+    def check_aperture(self, component):
+        if hasattr(component, "aperture"):
+            aperture = component.aperture
+            try:
+                xin = component.x
+                yin = component.y
+            except AttributeError:
+                print(f"{component.name} has no attribute x or y")
+                return None
+            # Interpolate saperture
+            interp = RegularGridInterpolator(
+                (xin, yin), aperture, bounds_error=False, fill_value=0
+            )
+            return interp((self._X, self._Y))
+        else:
+            return None
 
     def HR_surface_map(self):
         """This method creates a high-reflectivity surface map using the
@@ -402,8 +439,11 @@ class HelloVinetDistortions(RelaxingElement):
             If the provided model is not the same as `self._model`.
         """
         assert model is not None and model is self._model
-        aperture = np.ones_like(self._R)
-        aperture[self._R > float(self.coating_radius)] = 0
+        if self.coating_aperture is None:
+            aperture = np.ones_like(self._R)
+            aperture[self._R > float(self.coating_radius)] = 0
+        else:
+            aperture = self.coating_aperture
         return aperture
 
     def lens_aperture(self, model=None):
@@ -426,11 +466,14 @@ class HelloVinetDistortions(RelaxingElement):
             If the provided model is not the same as `self._model`.
         """
         assert model is not None and model is self._model
-        aperture = np.ones_like(self._R)
-        if self.lens_radius is not None:
-            aperture[self._R > float(self.lens_radius)] = 0
+        if self.lens_aperture is None:
+            aperture = np.ones_like(self._R)
+            if self.lens_radius is not None:
+                aperture[self._R > float(self.lens_radius)] = 0
+            else:
+                aperture[self._R > float(self.coating_radius)] = 0
         else:
-            aperture[self._R > float(self.coating_radius)] = 0
+            aperture = self.lens_aperture
         return aperture
 
     def update(self):
@@ -471,13 +514,15 @@ class HelloVinetDistortions(RelaxingElement):
         c = overlap_1D_piston_coefficient(self._x, deformation, self.HR_port.i.qx.w)
         deformation -= c
 
-        return np.interp(
+        opd = np.interp(
             self._R,
             self._x,
             deformation,
             left=0,
             right=0,
         )
+
+        return opd
 
     def HR_surface(self, model=None):
         """Calculate the surface deformation due to coating heating on the HR (High
@@ -514,6 +559,7 @@ class HelloVinetDistortions(RelaxingElement):
             w,
             self.material,
         )
+
         # TODO: need to check which minus sign is used here depending on the
         # port being used
         deformation = float(self.HR_absorbed_power) * -U_s_coat
@@ -532,11 +578,13 @@ class HelloVinetDistortions(RelaxingElement):
 
         c = overlap_1D_piston_coefficient(self._x, deformation, self.HR_port.i.qx.w)
         deformation -= c
-
-        return np.interp(
+        opd = np.interp(
             self._R,
             self._x,
             deformation,
             left=0,
             right=0,
         )
+        if self.static is not None:
+            opd += self.static
+        return opd
