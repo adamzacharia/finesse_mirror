@@ -16,7 +16,7 @@ from functools import wraps
 from typing import Any
 import warnings
 from pathlib import Path
-
+import dill
 import numpy as np
 import networkx as nx
 from deprecated import deprecated
@@ -71,6 +71,31 @@ from .simulations.base import ModelSettings
 from .parameter import Parameter
 from .plotting.graph import plot_format
 from finesse.utilities.collections import OrderedSet
+
+
+def load(path: Path):
+    """Load a model from a file. This uses the dill library to unpickle the model. This
+    is not gauraunteed to work across python versions or across diferrent platforms and
+    systems. It should only be used to load and save models within the same python
+    environment and not for long term storage.
+
+    Parameters
+    ----------
+    path : Path
+        The path to load the model from.
+
+    Returns
+    -------
+    Model
+        The loaded model.
+
+    Examples
+    --------
+    >>> model.save('mymodel.pkl')
+    >>> loaded_model = finesse.model.load('mymodel.pkl')
+    """
+    with open(path, "rb") as f:
+        return dill.load(f)
 
 
 def locked_when_built(func):
@@ -300,6 +325,41 @@ class Model(Freezable):
             raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
         else:
             super().__setattr__(name, value)
+
+    def save(self, path: Path):
+        """Save the model to a file. This uses the dill library to pickle the model
+        which will save all the model data and the current state.  This is not
+        gauraunteed to work across python versions or across diferrent platforms and
+        systems. It should only be used to load and save models within the same python
+        environment and not for long term storage. Files will be overwritten if they
+        already exist.
+
+        Parameters
+        ----------
+        path : Path
+            The path to save the model to. If no extension is given then a
+            `.pkl` will be added.
+
+        Returns
+        -------
+        path : Path
+            The path the model was saved to.
+
+
+        Examples
+        --------
+        >>> model.save('mymodel.pkl')
+        >>> loaded_model = finesse.model.load('mymodel.pkl')
+        """
+        if not isinstance(path, Path):
+            path = Path(path)
+        if not path.suffix:
+            path = path.with_suffix(".pkl")
+
+        with open(path, "wb") as f:
+            dill.dump(self, f)
+
+        return path
 
     def info(
         self,

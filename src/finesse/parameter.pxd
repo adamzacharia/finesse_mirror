@@ -19,7 +19,6 @@ cdef class Parameter:
         str __description
         bint __is_tunable
         object __weakref__
-        type __owner_type
         public object __owner
         public bint _locked
         dict __external_setters # If set the value of this parameter is being set by some other external element and should not be user settable

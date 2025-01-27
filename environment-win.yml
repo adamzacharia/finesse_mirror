@@ -29,6 +29,7 @@ dependencies:
   - deprecated >= 1.2
   - pyspellchecker >= 0.6
   - quantiphy >= 2.15
+  - dill
 # Test dependencies
   - pytest
   - pytest-benchmark

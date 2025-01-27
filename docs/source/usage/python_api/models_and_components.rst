@@ -31,7 +31,7 @@ also be accessed using the python :func:`help` method
     from finesse.components import Laser, Mirror, Space, Beamsplitter
     from finesse.detectors import PowerDetector
 
-    help(Laser)
+    # help(Laser) # would print the help for the Laser
 
 Adding components is done using :meth:`.finesse.model.Model.add`, which returns the
 component added.

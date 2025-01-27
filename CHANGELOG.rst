@@ -17,6 +17,17 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 ***************************************************
+`3.0a32 <https://finesse.ifosim.org/docs/3.0a31/>`_
+***************************************************
+
+Added
+=====
+
+- MR !289 allows model to be pickled for storing. Should only be used for short
+  term storage of a model, as it is not guaranteed to be compatible with future
+  versions or across different platforms or systems.
+
+***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
 ***************************************************
 

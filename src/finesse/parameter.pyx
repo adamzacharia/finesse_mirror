@@ -179,7 +179,6 @@ cdef class Parameter:
         self.__datatype_cast = parameter_info.dtype_cast
         self.__description = parameter_info.description
         self.__owner = weakref.ref(owner)
-        self.__owner_type = type(owner)
         self.__changeable_during_simulation = parameter_info.changeable_during_simulation
         self._locked = False
         self.__external_setters = {}
@@ -191,14 +190,14 @@ cdef class Parameter:
         self.__resolving = False
         self.__disable_state_type_change = False
 
-        if self.__owner_type != Model:
+        if type(owner) != Model:
             if owner.name is None:
                 raise ValueError("Owner name should not be None")
             if parameter_info.name is None:
                 raise ValueError("Parameter name should not be None")
 
             self.__full_name = f"{owner.name}.{parameter_info.name}"
-            self.__validator = ModelElement._validators[self.__owner_type][self.name]
+            self.__validator = ModelElement._validators[type(owner)][self.name]
         else:
             # Model parameters don't have a full name as they are global
             self.__full_name = parameter_info.name
@@ -223,7 +222,6 @@ cdef class Parameter:
         new.state = self.state
         new.__value = deepcopy(self.__value, memo)
         new.__cvalue = self.__cvalue
-        new.__owner_type = self.__owner_type
         new.__validator = self.__validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
         new.__disable_state_type_change = self.__disable_state_type_change
@@ -845,13 +843,20 @@ class parameterproperty(property):
     warning.
     """
 
-    def __init__(self, fget, fset, flocked, doc=None):
-        super().__init__(fget, fset, doc=doc)
+    def __fget(self, x):
+        return getattr(x, f"__param_{self.full_name}")
+
+    def __fset(self, x, v):
+        return getattr(x, f"__param_{self.full_name}")._set(v)
+
+    def __flocked(self, x):
+        getattr(x, f"__param_{self.full_name}").locked
+
+    def __init__(self, full_name, doc=None):
+        self.full_name = full_name
+        super().__init__(self.__fget, self.__fset, doc=doc)
         self.__doc__ = doc
-        self.fget.__doc__ = ":`getter`: " + doc
-        self.fset.__doc__ = ":`setter`: " + doc
-        self.flocked = flocked
-        self.flocked.__doc__ = "Parameter locking function for " + doc
+        self.flocked = self.__flocked
 
     def __get__(self, obj, objtype=None):
         if obj is None:
@@ -901,6 +906,30 @@ def int_parameter(
         changeable_during_simulation=changeable_during_simulation
     )
 
+class EnumCaster:
+    """Enums are irritating as they don't act like normal types. You need
+    to getitem to go from value to key. They also don't cast themselves
+    back to themselves as float(1.0) would.
+    """
+
+    def __init__(self, enum, validate):
+        self.enum = enum
+        self.validate = validate
+
+    def __call__(self, value):
+        if type(value) is self.enum:
+            return value
+        else:
+            try:
+                return self.enum[value]
+            except KeyError as e:
+                if self.validate:
+                    return value
+                else:
+                    raise ValueError(
+                        f"'{value}' is not a valid {self.enum} enum, valid options: "
+                        f"{self.enum.__members__.keys()}") from e
+
 
 def enum_parameter(
     name, description, enum, units=None, validate=None, setter=None,
@@ -918,25 +947,8 @@ def enum_parameter(
         if type(_.value) is not int:
             raise Exception(f"Value for item {repr(_)} in {enum} must be an integer")
 
-    # enums are irritating as they don't act like normal types. You need
-    # to getitem to go from value to key. They also don't cast themselves
-    # back to themselves as float(1.0) would.
-    def enum_cast(value):
-        if type(value) is enum:
-            return value
-        else:
-            try:
-                return enum[value]
-            except KeyError as e:
-                if validate:
-                    return value
-                else:
-                    raise ValueError(
-                        f"'{value}' is not a valid {enum} enum, valid options: "
-                        f"{enum.__members__.keys()}") from e
-
     return model_parameter(
-        name, description, int, enum_cast,
+        name, description, int, EnumCaster(enum, validate),
         units=units, validate=validate, setter=setter,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
@@ -956,6 +968,22 @@ def bool_parameter(
     )
 
 
+class Validator():
+    def __init__(self, validate):
+        self.validate = validate
+
+    def __call__(self, x, v):
+        return getattr(x, self.validate)(v)
+
+
+class Setter():
+    def __init__(self, setter):
+        self.setter = setter
+
+    def __call__(self, x):
+        return getattr(x, self.setter)
+
+
 cdef object model_parameter(
     str name, str description, type _type, object _type_cast, str units, str validate, str setter,
     bint is_default, bint is_geometric, bint changeable_during_simulation
@@ -971,14 +999,14 @@ cdef object model_parameter(
     if validate is None:
         vld = None
     else:
-        vld = lambda x, v: getattr(x, validate)(v)
+        vld = Validator(validate)
 
     # setter is the name of a method which will be the only method that can
     # be used to set the parameter (direct setting will be forbidden)
     if setter is None:
         st = None
     else:
-        st = lambda x: getattr(x, setter)
+        st = Setter(setter)
 
     def func(cls):
         doc = description # use short description if no doc can be found
@@ -994,9 +1022,7 @@ cdef object model_parameter(
             pass
 
         p = parameterproperty(
-            lambda x: getattr(x, f"__param_{name}"),
-            lambda x, v: getattr(x, f"__param_{name}")._set(v),
-            lambda x: getattr(x, f"__param_{name}").locked,
+            name,
             doc=doc
         )
         cls._param_dict[cls].append(

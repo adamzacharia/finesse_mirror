@@ -44,14 +44,21 @@ cdef class TraceTree:
 
         double nr
 
+        object left_abcd_x_target
+        object left_abcd_x_args
+        object left_abcd_x_kwargs
+        object left_abcd_y_target
+        object left_abcd_y_args
+        object left_abcd_y_kwargs
+        object right_abcd_x_target
+        object right_abcd_x_args
+        object right_abcd_x_kwargs
+        object right_abcd_y_target
+        object right_abcd_y_args
+        object right_abcd_y_kwargs
+
     cdef:
         DependencyType dep_type
-
-        # C pointers (1D contiguous arrays of size 4) to ABCD matrix values
-        double* c_left_abcd_x
-        double* c_left_abcd_y
-        double* c_right_abcd_x
-        double* c_right_abcd_y
 
         # Indices of the node (and opposite for symmetric tracing) to be
         # set and used by a BaseSimulation
@@ -83,12 +90,6 @@ cdef class TraceTree:
 
     cpdef TraceTree remove_left(self)
     cpdef TraceTree remove_right(self)
-
-    # Set memory views and C pointers to return of ABCD method calls
-    cdef void set_left_abcd_x_memory(self, tuple Ms) noexcept
-    cdef void set_left_abcd_y_memory(self, tuple Ms) noexcept
-    cdef void set_right_abcd_x_memory(self, tuple Ms) noexcept
-    cdef void set_right_abcd_y_memory(self, tuple Ms) noexcept
 
     cpdef trim_at_nodes(self, nodes, bint include_opposite=?)
 

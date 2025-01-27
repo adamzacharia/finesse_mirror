@@ -3,7 +3,7 @@ from copy import deepcopy
 from finesse import constants
 
 
-cdef rebuild_model_settings(d) :
+cpdef rebuild_model_settings(d) :
     """
     Rebuilds the model settings from a dictionary.
 
