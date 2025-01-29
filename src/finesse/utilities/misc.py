@@ -436,12 +436,18 @@ def track_particles(
 
         # Compute cost matrix: weighted combination of position and velocity
         position_cost = cdist(
-            predicted_positions, current_positions, metric="euclidean"
+            predicted_positions,
+            current_positions,
+            metric="euclidean",
         )
 
         # Compute observed velocities
         observed_velocities = current_positions - prev_positions
-        velocity_cost = cdist(velocities, observed_velocities, metric="euclidean")
+        velocity_cost = cdist(
+            velocities,
+            observed_velocities,
+            metric="euclidean",
+        )
 
         cost_matrix = position_weight * position_cost + velocity_weight * velocity_cost
 

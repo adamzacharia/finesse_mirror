@@ -498,7 +498,11 @@ class Operator(Action):
         return sol
 
 
-def track_eigenvalues(solutions: Iterator[EigenmodesSolution]):
+def track_eigenvalues(
+    solutions: Iterator[EigenmodesSolution],
+    position_weight=1,
+    velocity_weight=1,
+):
     """Track and reorder set of :class:`EigenmodesSolution` that are varying. This
     function is not gaurantted to work for all cases.
 
@@ -509,8 +513,12 @@ def track_eigenvalues(solutions: Iterator[EigenmodesSolution]):
 
     Returns
     -------
-    eigenvalues : np.ndarray
-        A 2D array of reordered eigenvalues with shape (N_time, N_eigenvalues).
+    eigenvalues_unsorted : array_like
+        Unsorted eigenvalues
+    eigenvalues_sorted : array_like
+        Sorted eigenvalues
+    indicies : array_like
+        Indicies of the sorted eigenvalues
 
     Notes
     -----
@@ -524,18 +532,21 @@ def track_eigenvalues(solutions: Iterator[EigenmodesSolution]):
             for eig in solutions
         ]
     )
-    eigenvalues = np.array([eig.eigvalues.copy() for eig in solutions])
-    N_time, N_eig = eigenvalues.shape
+    eigenvalues_unsorted = np.array([eig.eigvalues.copy() for eig in solutions])
+    N_time, N_eig = eigenvalues_unsorted.shape
 
-    positions, indicies = track_particles(positions)
-    eigenvalues_reordered = np.zeros_like(eigenvalues)
+    positions, indicies = track_particles(
+        positions,
+        position_weight=position_weight,
+        velocity_weight=velocity_weight,
+    )
+    eigenvalues_sorted = np.zeros_like(eigenvalues_unsorted)
     for i in range(N_time):
         for j in range(N_eig):
-            eigenvalues_reordered[i, j] = eigenvalues[i, indicies[i, j]]
+            eigenvalues_sorted[i, j] = eigenvalues_unsorted[i, indicies[i, j]]
 
     return (
-        eigenvalues,
-        eigenvalues_reordered,
-        positions[:, :, 0] + 1j * positions[:, :, 1],
+        eigenvalues_unsorted,
+        eigenvalues_sorted,
         indicies,
     )
