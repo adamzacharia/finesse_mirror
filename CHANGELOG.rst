@@ -17,7 +17,7 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 ***************************************************
-`3.0a32 <https://finesse.ifosim.org/docs/3.0a31/>`_
+`3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
 ***************************************************
 
 Added
