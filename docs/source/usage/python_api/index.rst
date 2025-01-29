@@ -12,5 +12,6 @@ Python Interface
     models_and_components
     model_element
     serialisation
+    parallel
     tables
     tracebacks

@@ -29,6 +29,7 @@ dependencies:
   - pyspellchecker >= 0.6
   - quantiphy >= 2.15
   - dill
+  - pathos
 # Test dependencies
   - pytest
   - pytest-benchmark
