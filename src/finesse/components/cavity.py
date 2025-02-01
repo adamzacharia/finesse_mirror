@@ -206,10 +206,10 @@ class Cavity(TraceDependency):
         This quantity is defined as,
 
         .. math::
-            \mathrm{FSR} = \frac{c}{2L},
+            \mathrm{FSR} = \frac{c}{L},
 
         where :math:`c` is the speed of light and :math:`L` is the
-        length of the cavity.
+        round trip optical path length of the cavity.
 
         :`getter`: Returns the cavity free-spectral-range (read-only).
         """
