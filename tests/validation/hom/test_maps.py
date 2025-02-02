@@ -65,7 +65,7 @@ def test_changing_map():
     R_ap = 0.4 / 2  # test mass radius
     x = y = np.linspace(-R_ap, R_ap, 400)
 
-    def pabs_map(_map, model):
+    def pabs_map(_map, model=None, sim=None):
         h = 200e-3
         w = 20e-6
         power_absorbed = 20e-3
@@ -103,7 +103,7 @@ def test_remove_tilts():
     R_ap = 0.4 / 2  # test mass radius
     x = y = np.linspace(-R_ap, R_ap, 100)
 
-    def tilt_map(_map, model):
+    def tilt_map(_map, model=None, sim=None):
         return _map.X * float(model.tilt) + _map.Y * float(-model.tilt * 0.033)
 
     # changing maps aren't picked up by refill checks
@@ -137,7 +137,7 @@ def test_remove_astigmatism():
     R_ap = 0.4 / 2  # test mass radius
     x = y = np.linspace(-R_ap, R_ap, 100)
 
-    def tilt_map(_map, model):
+    def tilt_map(_map, model=None, sim=None):
         return _map.X**2 * float(model.tilt) + _map.Y**2 * float(-model.tilt * 0.033)
 
     # changing maps aren't picked up by refill checks
@@ -197,7 +197,7 @@ def test_remove_curvatures():
     R_ap = 0.4 / 2  # test mass radius
     x = y = np.linspace(-R_ap, R_ap, 100)
 
-    def tilt_map(_map, model):
+    def tilt_map(_map, model=None, sim=None):
         return _map.X**2 * float(model.tilt) + _map.Y**2 * float(model.tilt)
 
     # changing maps aren't picked up by refill checks
@@ -436,10 +436,26 @@ def test_hello_vinet_distortion_element_usage():
     model.add(fd.PowerDetector("P_etm", ETM.p1.i))
 
     ITM_thermal = model.add(
-        HelloVinetDistortions("ITM_thermal", ITM.p1, FusedSilica, 0.163, 0.17, 0.2)
+        HelloVinetDistortions(
+            "ITM_thermal",
+            ITM.p1,
+            None,
+            substrate_material=FusedSilica,
+            coating_radius=0.163,
+            physical_radius=0.17,
+            thickness=0.2,
+        )
     )
     ETM_thermal = model.add(
-        HelloVinetDistortions("ETM_thermal", ETM.p1, FusedSilica, 0.163, 0.17, 0.2)
+        HelloVinetDistortions(
+            "ETM_thermal",
+            ETM.p1,
+            None,
+            substrate_material=FusedSilica,
+            coating_radius=0.163,
+            physical_radius=0.17,
+            thickness=0.2,
+        )
     )
 
     ITM.surface_map = ITM_thermal.HR_surface_map()

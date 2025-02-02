@@ -103,7 +103,7 @@ class HelloVinetDistortionsWorkspace(RelaxingWorkspace):
         absorption_converged = error <= self.absorption_convergence
         power_converged = abs(self.delta_P) < self.power_convergence
 
-        self.convergence_status = f"{self.owner.name}: Step differences: absorption={error*100:3.1f} < {self.absorption_convergence*100}% power={abs(self.delta_P):3.2g} < {self.power_convergence}W"
+        self.convergence_status = f"{self.owner.name}: Step differences: absorption={error*100:3.1f} > {self.absorption_convergence*100}% power={abs(self.delta_P):3.2g} > {self.power_convergence}W"
         return absorption_converged and power_converged
 
     def update_step(self, step: int):
@@ -273,6 +273,9 @@ class HelloVinetDistortions(RelaxingElement):
         The radius of the coating.
     HR_absorbed_power : float
         The absorbed power at the high-reflectivity coating.
+    static : finesse.knm.Map
+        The static surface map of the component, if None then no surface
+        deformation is applied
 
     Notes
     -----
@@ -379,7 +382,7 @@ class HelloVinetDistortions(RelaxingElement):
             except AttributeError:
                 print(f"{component.name} has no attribute x or y")
                 return None
-            # Interpolate saperture
+            # Interpolate aperture
             interp = RegularGridInterpolator(
                 (xin, yin), aperture, bounds_error=False, fill_value=0
             )
@@ -489,6 +492,13 @@ class HelloVinetDistortions(RelaxingElement):
         return aperture
 
     def update(self):
+        """Update the surface and thermal lens maps based on the current parameters.
+
+        Returns
+        -------
+        HR, lens : tuple(np.ndarray, np.ndarray)
+            A tuple containing the surface and thermal lens 2D data.
+        """
         HR = self.HR_surface()
         if self.lens is not None:
             LENS = self.thermal_lens()
@@ -496,7 +506,24 @@ class HelloVinetDistortions(RelaxingElement):
             LENS = None
         return HR, LENS
 
-    def thermal_lens(self, model=None):
+    def thermal_lens(self, model=None, sim=None):
+        """Calculate the optical path difference due to coating heating on the thermal.
+
+        Parameters
+        ----------
+        model : finesse.model.Model, optional
+            The model object to be used for the calculation. If not provided, the
+            default model is used.
+        sim : finesse.simulations.BaseSimulation, optional
+            The simulation object to be used for the calculation. If not
+            provided, this update is called outside of a simulation
+
+        Returns
+        -------
+        OPD : np.ndarray
+            The interpolated optical path difference value based on the absorbed power
+            on the HR surface.
+        """
         if model is not None:
             assert model is self._model
         if self.fixed_spot_size is None:
@@ -536,7 +563,7 @@ class HelloVinetDistortions(RelaxingElement):
 
         return opd
 
-    def HR_surface(self, model=None):
+    def HR_surface(self, model=None, sim=None):
         """Calculate the surface deformation due to coating heating on the HR (High
         Reflective) surface.
 
@@ -545,10 +572,13 @@ class HelloVinetDistortions(RelaxingElement):
         model : object, optional
             The model object to be used for the calculation. If not
             provided, the default model is used.
+        sim : finesse.simulations.BaseSimulation, optional
+            The simulation object to be used for the calculation. If not
+            provided, this update is called outside of a simulation.
 
         Returns
         -------
-        float
+        np.ndarray
             The interpolated surface deformation value based on the
             absorbed power on the HR surface.
 

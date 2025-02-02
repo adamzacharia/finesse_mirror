@@ -248,7 +248,7 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
         conn.bhelms_mtx_func = fast_compute_knm_matrix_bh
 
         if conn.use_map:
-            set_knm_map_workspace(model, &conn.map_ws, apply_map, self.sim.model_settings.k0, map_phase_factor)
+            set_knm_map_workspace(model, self.sim, &conn.map_ws, apply_map, self.sim.model_settings.k0, map_phase_factor)
             conn.map_fliplr = map_fliplr
 
         if beta_x is not None:

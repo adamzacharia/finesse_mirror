@@ -202,7 +202,7 @@ cdef class Map:
     def dy(self):
         return self.y[1] - self.y[0]
 
-    def update(self, model=None, weight_spot_size:float=None):
+    def update(self, model=None, weight_spot_size:float=None, sim_carrier=None):
         """
         If the optical path difference or ampltiude data for this map is defined by some
         callable function you will need to call this update method before
@@ -217,15 +217,19 @@ cdef class Map:
             Model to use for passing to any map functions.
         weight_spot_size : float
             Spot size to use for automatic weighting curvature and tilt removal
+        sim_carrier : :class:`finesse.simulation.BaseSimulation`, optional
+            Current simulation object for the carrier to use for updating the
+            map data, None if being updated outside of a simulation. Which the
+            map function should handle gracefully.
         """
         # Update the OPD and amplitudes if they are set by
         # a callable function, which may or may not be changing, we do
         # not know currently
         if self.has_opd_function:
             if self.opd_function_is_method:
-                self.opd[:, :] = self._opd_function(model)
+                self.opd[:, :] = self._opd_function(model=model, sim=sim_carrier)
             else:
-                self.opd[:, :] = self._opd_function(self, model)
+                self.opd[:, :] = self._opd_function(self, model=model, sim=sim_carrier)
             # if we have a callable for the opd, we need to remove
             # any curvature and tilt as required, as a new map might have been
             # generated.
@@ -926,7 +930,7 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws) :
     cdef Map _map = <Map>ws.map_obj
     # use average spot size
     cdef double spot_size = 0.5*(bp_beamsize(&ws.q_from.qx) + bp_beamsize(&ws.q_from.qy))
-    _map.update(<object>ws.model, spot_size)
+    _map.update(<object>ws.model, spot_size, <object>ws.sim)
     cdef complex[:, ::1] z = _map.get_z(
         ws.k, ws.phase_factor, <object>ws.model
     )
@@ -939,6 +943,7 @@ cdef update_map_data_in_workspace(knm_map_workspace *ws) :
 
 cdef set_knm_map_workspace(
     object model,
+    object sim,
     knm_map_workspace *ws,
     Map _map,
     double k,
@@ -976,6 +981,9 @@ cdef set_knm_map_workspace(
     ws.Ny = _map.y.size
     # need reference to model so later we can update changing maps
     ws.model = <PyObject*>model
+    Py_XINCREF(ws.model)
+    ws.sim = <PyObject*>sim
+    Py_XINCREF(ws.sim)
     # create empty array for storing data in
     cdef np.ndarray z = np.zeros((ws.Ny, ws.Nx), dtype=complex)
     cdef complex_t[:, ::1] _z = z
@@ -1081,6 +1089,8 @@ cdef init_knm_map_workspace(
 cdef free_knm_map_workspace(knm_map_workspace *ws) :
     Py_XDECREF(ws.map_obj)
     Py_XDECREF(ws.z_obj)
+    Py_XDECREF(ws.model)
+    Py_XDECREF(ws.sim)
     if ws.Un:
         free(ws.Un)
     if ws.Un_:

@@ -120,6 +120,9 @@ Changed
   filled, rather than the full allocated array.
 - ParameterLocked error is now more userfriendly and suggests how to fix it by
   setting the parameter `is_tunable=True`.
+- Map OPD methods now must accept a simulation keyword argument. This may be a
+  None value and the map function should handle this sensibly with a default
+  output of the map, such as all zeros.
 
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_

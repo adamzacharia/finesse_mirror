@@ -39,7 +39,8 @@ cdef struct knm_map_workspace:
     bint is_focusing_element # whether mode mismatch should be calculated in map integration
     PyObject *map_obj # object for reference counting
     PyObject *z_obj # object for reference counting
-    PyObject *model
+    PyObject *model  # Current model
+    PyObject *sim # Current simulation
     NodeBeamParam *q_from
     NodeBeamParam *q_to
     double k # wavenumber to use for phase conversion
@@ -66,7 +67,7 @@ cdef struct knm_map_workspace:
     unm_factor_store *unm_o_factor_ws
 
 
-cdef set_knm_map_workspace(object model, knm_map_workspace *ws, Map _map, double k, double phase_factor)
+cdef set_knm_map_workspace(object model, object sim, knm_map_workspace *ws, Map _map, double k, double phase_factor)
 cdef init_knm_map_workspace(
     knm_map_workspace *ws,
     int Nm,
