@@ -196,6 +196,7 @@ static const te_variable functions[] = {
     {"cosh", cosh,        TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"degrees", degrees,  TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"e", e,              TE_FUNCTION0 | TE_FLAG_PURE, 0},
+    {"erf", erf,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"exp", exp,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"fac", fac,          TE_FUNCTION1 | TE_FLAG_PURE, 0},
     {"floor", floor,      TE_FUNCTION1 | TE_FLAG_PURE, 0},

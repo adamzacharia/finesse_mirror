@@ -5,6 +5,7 @@ information on fused types.
 """
 cimport cython
 from scipy.special.cython_special cimport jv as _jv
+from scipy.special.cython_special cimport erf as _erf
 
 ctypedef fused numeric_or_object:
     float
@@ -33,6 +34,29 @@ cdef numeric_or_object jv(numeric_or_object v, numeric_or_object x):
     if numeric_or_object is object:
         # If we're applying to symbolic arguments then just return a symbolic function
         from finesse.symbols import FUNCTIONS
-        return FUNCTIONS['jv'](v, x)
+        return FUNCTIONS["jv"](v, x)
     else:
         return _jv(v, x)
+
+
+@cython.ufunc
+cdef numeric_or_object erf(numeric_or_object x):
+    """
+        Calculate the error function.
+
+        Parameters
+        ----------
+        x : numeric_or_object
+            argument to error function
+
+        Returns
+        -------
+        result : [double | float | object]
+            Value of the function
+        """
+    if numeric_or_object is object:
+        # If we're applying to symbolic arguments then just return a symbolic function
+        from finesse.symbols import FUNCTIONS
+        return FUNCTIONS["erf"](x)
+    else:
+        return _erf(x)

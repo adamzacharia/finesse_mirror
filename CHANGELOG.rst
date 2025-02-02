@@ -29,6 +29,12 @@ Fixed
   raising an exception.
 
 ***************************************************
+ Next Release
+***************************************************
+
+- Symbolic version of the standard error function `erf`
+
+***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
 ***************************************************
 
@@ -61,6 +67,7 @@ Added
   term storage of a model, as it is not guaranteed to be compatible with future
   versions or across different platforms or systems. See :ref:`serialisation_python`
 - Missing katscript documentation for :ref:`alens_katscript` component
+  versions or across different platforms or systems.
 
 Changes
 -------

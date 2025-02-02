@@ -23,6 +23,7 @@ from finesse.utilities import is_iterable
 from finesse.utilities import OrderedSet
 import finesse.cymath.ufuncs as ufuncs
 
+
 LOGGER = logging.getLogger(__name__)
 
 MAKE_LOP = lambda name, opfn: lambda self, other: Function(name, opfn, self, other)
@@ -503,6 +504,7 @@ PYFUNCTION_MAP = {
     "logspace": np.logspace,
     "geomspace": np.geomspace,
     "jv": ufuncs.jv,
+    "erf": ufuncs.erf,
 }
 
 
@@ -544,6 +546,7 @@ FUNCTIONS = {
         "geomspace", np.geomspace, float(a), float(b), int(c)
     ),
     "jv": lambda v, x: Function("jv", ufuncs.jv, v, x),
+    "erf": lambda x: Function("erf", ufuncs.erf, x),
 }
 
 

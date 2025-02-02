@@ -890,6 +890,22 @@ def test_jv_eval():
     assert f.eval() == jv(2, 1.23)
 
 
+def test_erf(a):
+    f = FUNCTIONS["erf"](a)
+    assert f.op == finesse.cymath.ufuncs.erf
+    assert f.args == [a]
+
+
+def test_erf_eval():
+    from scipy.special import erf
+
+    a = Variable("a")
+    f = FUNCTIONS["erf"](a)
+    assert f.eval() == FUNCTIONS["erf"](a)
+    f = FUNCTIONS["erf"](1.12)
+    assert f.eval() == erf(1.12)
+
+
 def test_single_paramref_lambda_eval():
     model = finesse.script.parse("l l1 P=pi")
     y = model.l1.P.ref
