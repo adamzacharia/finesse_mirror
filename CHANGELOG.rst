@@ -1,3 +1,4 @@
+.. include:: /defs.hrst
 .. _changelog:
 
 ###########
@@ -54,13 +55,11 @@ Fixed
 Added
 =====
 
-- :ref:`MR !288<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/288>`_ adds
-  ring heater thermal deformation calculations to the thermal module. See
-  :mod:`finesse.thermal.ring_heater` for more information.
-- :ref:`MR !289<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/289>`_
-  allows model to be pickled for storing. Should only be used for short term storage of
-  a model, as it is not guaranteed to be compatible with future versions or across
-  different platforms or systems. See :ref:`serialisation_python`
+- :mergerequest:`288` adds ring heater thermal deformation calculations to the thermal
+  module. See :mode:`finesse.thermal.ring_heater` for more information.
+- :mergerequest:`289` allows model to be pickled for storing. Should only be used for short
+  term storage of a model, as it is not guaranteed to be compatible with future
+  versions or across different platforms or systems. See :ref:`serialisation_python`
 - Missing katscript documentation for :ref:`alens_katscript` component
 
 Changes
@@ -75,9 +74,9 @@ Fixed
   parameter values. This was only an issue if parameters were varied without
   running any simulation. Extracting operators without running something like a
   Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
-- ArraySolution.expand wasn't working correctly as the flat iterators that the
-  detector workspaces use were not being updated correctly for the newly
-  expanded data array.
+- :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
+  the flat iterators that the detector workspaces use were not being updated
+  correctly for the newly expanded data array.
 
 Added
 =====
@@ -86,42 +85,44 @@ Added
   steady-state solution of a model that relies on non-linear behaviours, such as
   thermal deformations. This new action relaxes specific elements that provide a
   convergence and update interface.
-- Added HelloVinetDistortions which wrap the new relaxation features for finding
+- Added :class:`~finesse.components.thermal_effects.HelloVinetDistortions`
+  which wrap the new relaxation features for finding
   steady state solutions for models with thermal deformations. The
-  HelloVinetDistortions element provides parameters to control the thermal state
-  of an optic and automatically applies the maps and sets the curvature and
-  focal length of mirrors and lenses.
-- Added new detectors MapOPDDetector and MapAmplitudeDetector for extracting out
-  the state of the map and storing it in the ArraySolution outputs for easy
-  access.
-- New dependenciescolorama packages. Colorama provides a cross platform
+  :class:`~finesse.components.thermal_effects.HelloVinetDistortions` element
+  provides parameters to control the thermal state of an optic and automatically
+  applies the maps and sets the curvature and focal length of mirrors and lenses.
+- Added new detectors :class:`~finesse.detectors.map_detectors.MapOPDDetector`
+  and :class:`~finesse.detectors.map_detectors.MapAmplitudeDetector` for
+  extracting out the state of the map and storing it in the
+  :class:`~finesse.solutions.ArraySolution` outputs for easy access.
+- New dependencies colorama packages. Colorama provides a cross platform
   interface for doing multi-line terminal writing.
-- finesse.analysis.actions.operator.track_eigenmodes has been added for
+- :meth:`~finesse.analysis.actions.operator.track_eigenmodes` has been added for
   tracking the evolution of complex-valued cavity eigenvalues generated from
   roundtrip operators. This allows easier analysis of modal evolutions in
   cavities. A more generic finesse.utilities.misc.track_particles has also been
   added that tracks N-dimensional points.
-- EigenmodesSolution.estimate_orders added to give an approximate estimate of the
-  the order of each eigenmode
-- EigenmodesSolution now accepts a method argument that changes how the
-  eigenvalues and eigenvectors are calculated. The numpy.linalg.eig does not
-  perform well with larger more complex matrices, so the default method is now
-  set to do a Schur decomposition and then calculate the eigenvectors using a
-  QR to compute the null space of (A - λI).
+- :meth:`finesse.analysis.actions.operator.EigenmodesSolution.estimate_orders`
+  added to give an approximate estimate of the the order of each eigenmode
+- :class:`finesse.analysis.actions.operator.Eigenmodes` now accepts a method
+  argument that changes how the eigenvalues and eigenvectors are calculated. The
+  `numpy.linalg.eig` does not perform well with larger more complex matrices, so
+  the default method is now set to do a Schur decomposition and then calculate
+  the eigenvectors using a QR to compute the null space of (A - λI).
 
 Changed
 =======
-- NotChangeableDuringSimulation now raised when trying to change a parameter
-  that is not changeable during a simulation. This also fixes a bug where these
-  changes are circumvented by using symbolics. Parameters that are not
-  changeable during a simulation are flagged because some internal logic has not
-  been implement yet to handle these changes.
-- ArraySolution now only returns elements in its data array that has been
-  filled, rather than the full allocated array.
+- :class:`~finesse.exceptions.NotChangeableDuringSimulation` now raised when
+  trying to change a parameter that is not changeable during a simulation. This
+  also fixes a bug where these changes are circumvented by using symbolics.
+  Parameters that are not changeable during a simulation are flagged because
+  some internal logic has not been implement yet to handle these changes.
+- :class:`~finesse.solutions.ArraySolution` now only returns elements in its
+  data array that has been filled, rather than the full allocated array.
 - ParameterLocked error is now more userfriendly and suggests how to fix it by
   setting the parameter `is_tunable=True`.
 - Map OPD methods now must accept a simulation keyword argument. This may be a
-  None value and the map function should handle this sensibly with a default
+  `None` value and the map function should handle this sensibly with a default
   output of the map, such as all zeros.
 
 ***************************************************
@@ -140,8 +141,8 @@ Added
 Added
 =====
 
-- :class:`finesse.components.lens.AstigmaticLens` element added with x and y focal
-  length parameters. Works the same as a :class:`finesse.components.lens.Lens` and also
+- :class:`~finesse.components.lens.AstigmaticLens` element added with x and y focal
+  length parameters. Works the same as a :class:`~finesse.components.lens.Lens` and also
   has an OPD map attribute.
 - Added simple sinusoidal and Helical LG mode calculation functions to
   :mod:`finesse.cymath.laguerre` module, see :ref:`example <hom_laguerre>`
@@ -289,7 +290,7 @@ Added
 -  New method: :meth:`finesse.model.Model.get_open_ports`
 -  New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places
    where ordering of results/components is relevant
--  Distance-based filtering for visualizing subgraphs of the model graph, see :re:`model_visualization`
+-  Distance-based filtering for visualizing subgraphs of the model graph, see :ref:`model_visualization`
 
 Changed
 =======
