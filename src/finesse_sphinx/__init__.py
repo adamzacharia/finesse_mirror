@@ -55,6 +55,43 @@ def kat_syntax(adapter):
     return adapter.documenter.syntax(KATSPEC, adapter)
 
 
+class MergeRequestRole(ReferenceRole):
+    """Support for referencing merge requests in the Finesse source repository."""
+
+    def run(self):
+        # Add an index entry.
+        target_id = "index-%s" % self.env.new_serialno("index")
+        entries = [
+            ("single", f"Finesse merge requests; !{self.target}", target_id, "", None)
+        ]
+
+        index = addnodes.index(entries=entries)
+        target = nodes.target("", "", ids=[target_id])
+        self.inliner.document.note_explicit_target(target)
+
+        try:
+            refuri = self.build_uri()
+            reference = nodes.reference(
+                "", "", internal=False, refuri=refuri, classes=["finesse-merge-request"]
+            )
+            if self.has_explicit_title:
+                reference += nodes.strong(self.title, self.title)
+            else:
+                title = f"MR:{self.title}"
+                reference += nodes.strong(title, title)
+        except ValueError:
+            msg = self.inliner.reporter.error(
+                f"invalid Finesse merge request {self.target}", line=self.lineno
+            )
+            prb = self.inliner.problematic(self.rawtext, self.rawtext, msg)
+            return [prb], [msg]
+
+        return [index, target, reference], []
+
+    def build_uri(self):
+        return self.config.finesse_merge_request_uri % int(self.target)
+
+
 class IssueRole(ReferenceRole):
     """Support for referencing issues in the Finesse source repository.
 
@@ -490,6 +527,11 @@ def setup(app):
         "html",
     )
     app.add_config_value(
+        "finesse_merge_request_uri",
+        "https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/%d",
+        "html",
+    )
+    app.add_config_value(
         "finesse_source_root_uri",
         "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/%s",
         "html",
@@ -499,6 +541,7 @@ def setup(app):
         "https://gitlab.com/ifosim/finesse/finesse3/-/tree/master/src/finesse/%s",
         "html",
     )
+    app.add_role("mergerequest", MergeRequestRole())
     app.add_role("issue", IssueRole())
     app.add_role("source", SourceRole())
     app.add_domain(KatDomain)
