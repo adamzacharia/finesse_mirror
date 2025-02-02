@@ -853,3 +853,18 @@ class RelaxingElement(ModelElement):
 
     def relaxing_parameters(self) -> Tuple[Parameter]:
         raise NotImplementedError("Subclasses must implement this method")
+
+
+class TemporalQuasiStaticElement(ModelElement):
+    """A base class for elements that implements a temporal quasi-static approximation
+    to the behaviour of an element.
+
+    This is used in the approximation that some thermal or mechanical effects are slow
+    compared to the proapgation speed of light in the system. This allows the element to
+    use the current simulation state as a static approximation for the inputs to some
+    finite element or other analytic simulation.
+    """
+
+    def temporal_parameters(self) -> Tuple[Parameter]:
+        """Returns which parameters will be changed during the simulation."""
+        raise NotImplementedError("Subclasses must implement this method")
