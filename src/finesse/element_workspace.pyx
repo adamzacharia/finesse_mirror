@@ -324,3 +324,18 @@ cdef class RelaxingWorkspace(ElementWorkspace):
 
     cpdef end_step(self, int step):
         raise NotImplementedError()
+
+
+cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
+
+    cpdef str status(self):
+        raise NotImplementedError()
+
+    cpdef float time(self):
+        raise NotImplementedError()
+
+    cpdef initialise(self):
+        raise NotImplementedError()
+
+    cpdef step_forward(self):
+        raise NotImplementedError()

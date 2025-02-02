@@ -44,3 +44,10 @@ cdef class RelaxingWorkspace(ElementWorkspace):
     cpdef update_step(self, int step)
     cpdef on_failed_step(self, int step)
     cpdef end_step(self, int step)
+
+
+cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
+    cpdef str status(self)
+    cpdef float time(self)
+    cpdef initialise(self)
+    cpdef step_forward(self)
