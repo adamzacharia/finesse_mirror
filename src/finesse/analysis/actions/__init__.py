@@ -39,6 +39,7 @@ from .pseudolock import PseudoLockCavity, PseudoLockDRFPMI
 from .squeezing import AntiSqueezing
 from .dc import DCFields
 from .relaxation import Relaxation
+from .time import TimeQuasiStatic
 
 __all__ = (
     "Action",
@@ -89,4 +90,5 @@ __all__ = (
     "SetLockGains",
     "DCFields",
     "Relaxation",
+    "TimeQuasiStatic",
 )
