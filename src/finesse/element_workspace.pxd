@@ -49,5 +49,6 @@ cdef class RelaxingWorkspace(ElementWorkspace):
 cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
     cpdef str status(self)
     cpdef float time(self)
+    cpdef float set_time_step(self, float dt)
     cpdef initialise(self)
     cpdef step_forward(self)

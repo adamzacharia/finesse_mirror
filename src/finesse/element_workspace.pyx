@@ -334,6 +334,9 @@ cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
     cpdef float time(self):
         raise NotImplementedError()
 
+    cpdef float set_time_step(self, float dt):
+        raise NotImplementedError()
+
     cpdef initialise(self):
         raise NotImplementedError()
 
