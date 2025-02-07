@@ -82,7 +82,7 @@ class Relaxation(Action):
 
     def __init__(
         self,
-        lock_action: Action,
+        lock_action: Action = None,
         other_analysis: Action = None,
         *,
         max_iterations: int = 300,
@@ -91,7 +91,7 @@ class Relaxation(Action):
         name="relaxation",
     ):
         super().__init__(name)
-        if not isinstance(lock_action, Action):
+        if lock_action is not None and not isinstance(lock_action, Action):
             raise ValueError("lock_action must be an Action object")
         if other_analysis is not None and not isinstance(other_analysis, Action):
             raise ValueError("other_analysis must be an Action object")
@@ -131,9 +131,12 @@ class Relaxation(Action):
             sol.outputs.update(sol.iterations, False)
 
         # Do intial lock for the system
-        lock_sol = state.apply(self.lock_action)
-        if lock_sol:
-            sol.add(lock_sol)
+        if self.lock_action is not None:
+            lock_sol = state.apply(self.lock_action)
+            if lock_sol:
+                sol.add(lock_sol)
+        else:
+            state.sim.run_carrier()
 
         while True:
             converged = [ws.converged() for ws in relaxing_workspaces]
@@ -155,26 +158,30 @@ class Relaxation(Action):
                         sol.iterations > 1,
                     )
 
-                try:
-                    lock_sol = state.apply(self.lock_action)
-                    for ws in relaxing_workspaces:
-                        ws.on_sucess_step()
+                if self.lock_action is None:
+                    state.sim.run_carrier()
+                else:
+                    lock_sol = None
+                    try:
+                        lock_sol = state.apply(self.lock_action)
+                        for ws in relaxing_workspaces:
+                            ws.on_sucess_step()
 
-                except LostLock:
-                    sol.failed_steps += 1
+                    except LostLock:
+                        sol.failed_steps += 1
 
-                    for ws in relaxing_workspaces:
-                        ws.on_failed_step()
+                        for ws in relaxing_workspaces:
+                            ws.on_failed_step()
 
-                    # Skip all the other analyses and such and try the next
-                    # iteration
-                    if sol.failed_steps > 10:
-                        sol.lock_loss = True
-                        break
-                    continue
-
-                if lock_sol:
-                    sol.add(lock_sol)
+                        # Skip all the other analyses and such and try the next
+                        # iteration
+                        if sol.failed_steps > 10:
+                            sol.lock_loss = True
+                            break
+                        continue
+                    finally:
+                        if lock_sol:
+                            sol.add(lock_sol)
 
                 if self.output_all_steps:
                     sol.outputs.update(sol.iterations, False)
@@ -197,6 +204,7 @@ class Relaxation(Action):
             if isinstance(element, RelaxingElement):
                 memo["changing_parameters"].extend(element.relaxing_parameters())
 
-        self.lock_action._requests(model, memo)
+        if self.lock_action is not None:
+            self.lock_action._requests(model, memo)
         if self.other_analysis:
             self.other_analysis._requests(model, memo)

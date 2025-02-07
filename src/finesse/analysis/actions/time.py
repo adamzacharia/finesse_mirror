@@ -115,7 +115,7 @@ class TimeQuasiStatic(Action):
         ]
 
         if time_workspaces == []:
-            raise ValueError("No relaxing workspaces found in the model")
+            raise ValueError("No time domain workspaces/elements found in the model")
 
         for ws in time_workspaces:
             ws.initialise(sol.time_steps[0])
@@ -126,19 +126,15 @@ class TimeQuasiStatic(Action):
                     if sol.time_steps[i] != ws.time_step():
                         ws.set_time_step(sol.time_steps[i])
 
-            self.check_and_run_events(sol, state, T)
-
             if self.lock_action is not None:
                 lock_sol = state.apply(self.lock_action)
                 if lock_sol:
                     sol.add(lock_sol)
-            else:
-                state.sim.run_carrier()
 
-            if self.other_analysis:
-                other_sol = state.apply(self.other_analysis)
-                if other_sol:
-                    sol.add(other_sol)
+            self.check_and_run_events(sol, state, T)
+
+            if self.lock_action is None:
+                state.sim.run_carrier()
 
             if self.output_all_steps:
                 # Save current state
@@ -146,6 +142,11 @@ class TimeQuasiStatic(Action):
 
             for ws in time_workspaces:
                 ws.step_forward()
+
+            if self.other_analysis:
+                other_sol = state.apply(self.other_analysis)
+                if other_sol:
+                    sol.add(other_sol)
 
             if self.time_variable is not None:
                 self.time_variable.value = T
