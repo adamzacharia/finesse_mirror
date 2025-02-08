@@ -23,6 +23,8 @@ the issues, to see if there are any entries that are relevant to your code. See
 Added
 =====
 
+- MR !288 adds ring heater thermal deformation calculations to the thermal
+  module. See :mode:`finesse.thermal.ring_heater` for more information.
 - MR !289 allows model to be pickled for storing. Should only be used for short
   term storage of a model, as it is not guaranteed to be compatible with future
   versions or across different platforms or systems.
