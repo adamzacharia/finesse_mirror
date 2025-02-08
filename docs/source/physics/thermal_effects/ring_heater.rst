@@ -95,7 +95,7 @@ like test mass and ring heater setup.
     plt.legend()
     plt.xlabel("r [m]")
     plt.ylabel("Relative surface change [nm]")
-    plt.title("HR surface deformation of a ring heater")
+    plt.title("HR and AR surface deformation from a ring heater")
 
 
 Or just the HR surface change:
@@ -107,4 +107,4 @@ Or just the HR surface change:
     plt.plot(r, dz / 1e-9, label="z = 0")
     plt.xlabel("r [m]")
     plt.ylabel("Relative surface change [nm]")
-    plt.title("HR surface deformation of a ring heater")
+    plt.title("HR surface deformation from a ring heater")
