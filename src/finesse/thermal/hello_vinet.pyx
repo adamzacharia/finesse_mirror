@@ -157,11 +157,11 @@ def eval_p_n_s_numerical(result):
     I_r : ndarray
         Irradiance from fit
     """
-    r, _, p_n_s, _, Jn_k_ns_r_a, _ = result
+    r, _, _, p_n_s, _, Jn_k_ns_r_a, _ = result
     return 1 / (np.pi*r.max()**2) * (p_n_s * Jn_k_ns_r_a).sum(2).T.squeeze()
 
 
-def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
+def get_p_n_s_numerical(I, a, s_max, material, barrel_material = None, n_max=0, T_ext=293.15, root_accuracy=1e-6, newton_cotes_order=2):
     """Performs a Fourier-Bessel decomposition of some axisymmetric
     irradiance distribution.
 
@@ -176,6 +176,8 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
         Number of zeros in each Bessel expansion
     material : Material
         Mirror substrate material, see :py:mod:`finesse.materials`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     n_max : int, optional
         Number of bessel functions to expand with, typically 0
     T_ext : float, optional
@@ -189,8 +191,10 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
     -------
     r : ndarray
         Radial points [m]
-    chi : float
-        Reduced thermal constant
+    chi_edge : float
+        Reduced thermal constant for barrel surface
+    chi_face : float
+        Reduced thermal constant for end faces
     p_n_s : ndarray
         Fourier-Bessel coefficients
     eta_n_s : ndarray
@@ -250,24 +254,32 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
         Advanced Gravitational Wave Interferometric Detectors"
         Living Review 2009
     """
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge = material.emiss
+
     N = I.size
     r = np.linspace(0, a, N)
     ns = np.arange(n_max+1)
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi_edge = 4 * emiss_edge * 5.6710e-8 * T_ext**3 * a / material.kappa
+    chi_face = 4 * emiss_face * 5.6710e-8 * T_ext**3 * a / material.kappa
     dr = r[1]-r[0]
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
     W = composite_newton_cotes_weights(len(r), newton_cotes_order)
 
     Jn_k_ns_r_a = jv(ns[:,None,None], eta_n_s[:, :, None] * r[None, None, :] / a)
 
-    scaling = 2 * np.pi * eta_n_s**2 / ((chi**2 + eta_n_s**2 - ns[:,None])*jv(ns[:,None], eta_n_s)**2)
+    scaling = 2 * np.pi * eta_n_s**2 / ((chi_edge**2 + eta_n_s**2 - ns[:,None])*jv(ns[:,None], eta_n_s)**2)
     integrals = scaling * ((I * r * W)[None,None,:] * Jn_k_ns_r_a).sum(2) * dr
     # final transpose to put basis functions in shape [n, r, s]
     Jn_k_ns_r_a = Jn_k_ns_r_a.transpose((0, 2, 1))
 
     return (
         r,
-        chi,
+        chi_edge,
+        chi_face,
         integrals,
         eta_n_s,
         Jn_k_ns_r_a,
@@ -275,7 +287,7 @@ def get_p_n_s_numerical(I, a, s_max, material, n_max=0, T_ext=293.15, root_accur
     )
 
 
-def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=10, root_accuracy=1e-6):
+def substrate_temperatures_HG00(r, z, a, h, w, material, barrel_material=None, T_ext=293.15, n_max=0, s_max=10, root_accuracy=1e-6):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate
     from a HG00 beam.
@@ -295,6 +307,8 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, 
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -328,15 +342,20 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, 
     # Compute data for HG00 heating
     ns = np.arange(n_max+1)
     K = material.kappa
-    emissivity = material.emiss
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge = material.emiss
     material.dndT
-    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    chi_edge = 4 * emiss_edge * SIGMA_F * T_ext**3 * a / K
+    chi_face = 4 * emiss_face * SIGMA_F * T_ext**3 * a / K
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
     Jn_k_ns_r_a = jv(ns, (eta_n_s[ np.newaxis,:, :] * r[:, np.newaxis])/ a)
     eta_n_s_sq = eta_n_s**2
     z[:, np.newaxis, np.newaxis] * eta_n_s[np.newaxis,:,:] / a # Eq 3.18 shape = (z, n_max, s_max)
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
-    data = r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material
+    p_n_s = get_p_n_s(a, w, 0, 0, chi_edge, eta_n_s, eta_n_s_sq)
+    data = r, chi_edge, chi_face, p_n_s, eta_n_s, Jn_k_ns_r_a, material
     return substrate_temperatures(data, z, h)
 
 
@@ -377,7 +396,7 @@ def substrate_temperatures(data, z, h):
         Living Review 2009
     """
     # custom irradiance used
-    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    r, _, chi_face, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     n_max = eta_n_s.shape[0] - 1
     K = material.kappa
     a = r.max()
@@ -388,8 +407,8 @@ def substrate_temperatures(data, z, h):
     gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
-    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
-    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+    d1_n_s = eta_n_s * sinh_gamma + chi_face * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi_face * sinh_gamma # Eq 3.19
 
     cosh_d1 = np.cosh(eta_n_s_z_a)/d1_n_s
     sinh_d2 = np.sinh(eta_n_s_z_a)/d2_n_s
@@ -397,7 +416,7 @@ def substrate_temperatures(data, z, h):
     # Assumes that 1W is absorbed so needs to be scaled by user
     T_coat_n_s_z = 1 / (2*np.pi*K*a) * p_n_s * (cosh_d1 - sinh_d2) # Eq 3.20
     #                                                   ^ ± sets which face heating is on
-    T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s**2) * (1 - chi * cosh_d1) # Eq 3.25
+    T_bulk_n_s_z = p_n_s / (np.pi * K * eta_n_s**2) * (1 - chi_face * cosh_d1) # Eq 3.25
 
     return ( # Eq 3.12
         (T_coat_n_s_z * Jn_k_ns_r_a).sum(2),
@@ -405,7 +424,7 @@ def substrate_temperatures(data, z, h):
     )
 
 
-def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def thermal_lenses_HG00(r, a, h, w, material, barrel_material = None, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the substrate thermal lens per Watt of absorbed
     power in each of the coating and substrate from a HG00 beam.
 
@@ -421,6 +440,8 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -449,14 +470,19 @@ def thermal_lenses_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, r
     Currently only works for n_max == 0.
     """
     assert(n_max == 0)
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge = material.emiss
     K = material.kappa
-    emissivity = material.emiss
-    material.dndT
-    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    chi_edge = 4 * emiss_edge * SIGMA_F * T_ext**3 * a / K
+    chi_face = 4 * emiss_face * SIGMA_F * T_ext**3 * a / K
+
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
-    data = r, chi, p_n_s, eta_n_s, None, material
+    p_n_s = get_p_n_s(a, w, 0, 0, chi_edge, eta_n_s, eta_n_s_sq)
+    data = r, chi_edge, chi_face, p_n_s, eta_n_s, None, material
     return thermal_lenses(data, h)
 
 def thermal_lenses(data, h):
@@ -490,7 +516,7 @@ def thermal_lenses(data, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
+    r, _, chi_face, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
     a = r.max()
     n_max = eta_n_s.shape[0] - 1
     dndT = material.dndT
@@ -501,7 +527,7 @@ def thermal_lenses(data, h):
     gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
-    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    d1_n_s = eta_n_s * sinh_gamma + chi_face * cosh_gamma # Eq 3.19
 
     sinh_gamma_d1 = sinh_gamma/d1_n_s
     # no idea why k_n_s is used in the eqution in manuscript
@@ -511,12 +537,12 @@ def thermal_lenses(data, h):
     Z_coat = dndT / (np.pi * K) * (p_n_s / eta_n_s * sinh_gamma_d1 * Jn_k_ns_r_a).sum((0,2)) # Eq 3.41
     # Typo in 3.42 p_s should be p_n_s I assume
     # No h in here as we do 1W absorbed per substrate length
-    Z_bulk = dndT / (np.pi*K) * ((p_n_s / eta_n_s**2) * (1 - 2 * chi * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
+    Z_bulk = dndT / (np.pi*K) * ((p_n_s / eta_n_s**2) * (1 - 2 * chi_face * a / (eta_n_s*h) * sinh_gamma_d1) * Jn_k_ns_r_a).sum((0,2)) # Eq 3.42
 
     return Z_coat, Z_bulk
 
 
-def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, barrel_material=None, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a HG00 heating
@@ -537,6 +563,8 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -559,14 +587,18 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, T_ext=293.15
     Currently only works for n_max == 0.
     """
     assert(n_max == 0)
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge = material.emiss
     K = material.kappa
-    emissivity = material.emiss
-    material.dndT
-    chi = 4 * emissivity * SIGMA_F * T_ext**3 * a / K
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    chi_edge = 4 * emiss_edge * SIGMA_F * T_ext**3 * a / K
+    chi_face = 4 * emiss_face * SIGMA_F * T_ext**3 * a / K
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s**2
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
-    data = r, chi, p_n_s, eta_n_s, None, material
+    p_n_s = get_p_n_s(a, w, 0, 0, chi_edge, eta_n_s, eta_n_s_sq)
+    data = r, chi_edge, chi_face, p_n_s, eta_n_s, None, material
     return substrate_thermal_expansion_depth(data, z, h)
 
 
@@ -598,7 +630,7 @@ def substrate_thermal_expansion_depth(data, z, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, _, material = data
+    r, chi_edge, chi_face, p_n_s, eta_n_s, _, material = data
     a = r.max()
     n_max = eta_n_s.shape[0]-1
     assert(n_max == 0)
@@ -611,8 +643,8 @@ def substrate_thermal_expansion_depth(data, z, h):
     gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
-    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
-    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+    d1_n_s = eta_n_s * sinh_gamma + chi_face * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi_face * sinh_gamma # Eq 3.19
 
     sinh_gamma_d1 = sinh_gamma/d1_n_s
 
@@ -620,10 +652,10 @@ def substrate_thermal_expansion_depth(data, z, h):
     sinh_d1 = np.sinh(eta_n_s_z_a)/d1_n_s
     eta_n_s_r_a = r * eta_n_s / a # Eq 3.18 shape = (z, n_max, s_max)
 
-    omega_0 = material.alpha * material.E * chi /(np.pi*material.kappa*h)
+    omega_0 = material.alpha * material.E * chi_edge /(np.pi*material.kappa*h)
     omega_0 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**3) * sinh_gamma_d1).sum(1) # Eq 3.113
 
-    omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
+    omega_1 = -12*material.alpha * material.E * chi_edge *a/(np.pi*material.kappa*h**3)
     omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**4) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.117
     u_z = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
@@ -634,7 +666,7 @@ def substrate_thermal_expansion_depth(data, z, h):
     return u_z + du_z
 
 
-def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_coating_heating_HG00(r, a, h, w, material, barrel_material = None, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a HG00 heating
@@ -652,6 +684,8 @@ def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15,
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -674,10 +708,16 @@ def surface_deformation_coating_heating_HG00(r, a, h, w, material, T_ext=293.15,
     Currently only works for n_max == 0.
     """
     assert(n_max == 0)
-    chi = 4 * material.emiss * SIGMA_F * T_ext**3 * a / material.kappa
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s**2)
-    data = r, chi, p_n_s, eta_n_s, None, material
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge =  material.emiss
+    chi_edge = 4 * emiss_edge * SIGMA_F * T_ext**3 * a / material.kappa
+    chi_face= 4 * emiss_face * SIGMA_F * T_ext**3 * a / material.kappa
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
+    p_n_s = get_p_n_s(a, w, 0, 0, chi_edge, eta_n_s, eta_n_s**2)
+    data = r, chi_edge, chi_face, p_n_s, eta_n_s, None, material
     return surface_deformation_coating_heating(data, h)
 
 
@@ -709,7 +749,7 @@ def surface_deformation_coating_heating(data, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, _, material = data
+    r, chi_edge, chi_face, p_n_s, eta_n_s, _, material = data
     a = r.max()
     n_max = eta_n_s.shape[0]-1
     assert(n_max == 0)
@@ -717,15 +757,15 @@ def surface_deformation_coating_heating(data, h):
     gamma_n_s = eta_n_s * h / (2*a)
     sinh_gamma = np.sinh(gamma_n_s)
     cosh_gamma = np.cosh(gamma_n_s)
-    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
-    d2_n_s = eta_n_s * cosh_gamma + chi * sinh_gamma # Eq 3.19
+    d1_n_s = eta_n_s * sinh_gamma + chi_face * cosh_gamma # Eq 3.19
+    d2_n_s = eta_n_s * cosh_gamma + chi_face * sinh_gamma # Eq 3.19
 
     sinh_gamma_d1 = sinh_gamma/d1_n_s
     cosh_gamma_d2 = cosh_gamma/d2_n_s
 
     eta_n_s_r_a = r[:, None] * eta_n_s / a # Eq 3.18
 
-    omega_1 = -12*material.alpha * material.E * chi *a/(np.pi*material.kappa*h**3)
+    omega_1 = -12*material.alpha * material.E * chi_edge *a/(np.pi*material.kappa*h**3)
     omega_1 *= (p_n_s * jv(0, eta_n_s)/(eta_n_s**4) * (gamma_n_s * cosh_gamma - sinh_gamma)/d2_n_s).sum(1) # Eq 3.113
     # Eq 3.121
     u_s = material.alpha * (1+material.poisson) /(2 * np.pi * material.kappa)
@@ -737,7 +777,7 @@ def surface_deformation_coating_heating(data, h):
     return u_z + du_z
 
 
-def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
+def surface_deformation_substrate_heating_HG00(r, a, h, w, material, barrel_material = None, T_ext=293.15, n_max=0, s_max=20, root_accuracy=1e-6):
     """Computes the depth displacement change of the surface
     of an optic due to bulk absorption from a HG00 beam.
     Displacement returned is in units of m per absorbed Watts
@@ -759,6 +799,8 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.1
         spot size radius
     material : Material
         Mirror substrate material, see :py:mod:`finesse.material`
+    barrel_material : Material
+        Barrel cotaing material, see :py:mod:`finesse.material`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -782,11 +824,17 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, T_ext=293.1
     """
     assert(n_max == 0)
     # setup up broadcasting with numpy arrays
-    chi = 4 * material.emiss * 5.6710e-8 * T_ext**3 * a / material.kappa
-    eta_n_s = zeros_of_xjn_1_chi_jn(chi, n_max, s_max, root_accuracy)
+    if barrel_material:
+        emiss_face = material.emiss
+        emiss_edge = barrel_material.emiss
+    else:
+        emiss_face = emiss_edge =  material.emiss
+    chi_edge = 4 * emiss_edge * SIGMA_F * T_ext**3 * a / material.kappa
+    chi_face = 4 * emiss_face * SIGMA_F * T_ext**3 * a / material.kappa
+    eta_n_s = zeros_of_xjn_1_chi_jn(chi_edge, n_max, s_max, root_accuracy)
     eta_n_s_sq = eta_n_s * eta_n_s
-    p_n_s = get_p_n_s(a, w, 0, 0, chi, eta_n_s, eta_n_s_sq)
-    data = r, chi, p_n_s, eta_n_s, None, material
+    p_n_s = get_p_n_s(a, w, 0, 0, chi_edge, eta_n_s, eta_n_s_sq)
+    data = r, chi_edge, chi_face, p_n_s, eta_n_s, None, material
     return surface_deformation_substrate_heating(data, h)
 
 
@@ -819,7 +867,7 @@ def surface_deformation_substrate_heating(data, h):
 
     Currently only works for n_max == 0.
     """
-    r, chi, p_n_s, eta_n_s, _, material = data
+    r, _, chi_face, p_n_s, eta_n_s, _, material = data
     r = r[:, np.newaxis]
     a = r.max()
     n_max = eta_n_s.shape[0]-1
@@ -835,7 +883,7 @@ def surface_deformation_substrate_heating(data, h):
     cosh_gamma = np.cosh(gamma_n_s)
     Gamma_s = sinh_gamma * cosh_gamma + gamma_n_s # Eq. 3.146
 
-    d1_n_s = eta_n_s * sinh_gamma + chi * cosh_gamma # Eq 3.19
+    d1_n_s = eta_n_s * sinh_gamma + chi_face * cosh_gamma # Eq 3.19
     # Theta and du_z is just a simple scalar factor which adds piston. As we remove
     # piston we might as well not calculate it in the first place...
     # Eq. 3.160
@@ -846,7 +894,7 @@ def surface_deformation_substrate_heating(data, h):
     # du_z = 2*material.poisson / material.E * theta * z
     # First part of Eq. 3.165
     u_z = material.alpha * (1 + material.poisson) * a / (np.pi * material.kappa)
-    u_z *= (p_n_s/eta_n_s_cubed * sinh_gamma * (2*sinh_gamma/Gamma_s - chi/d1_n_s) * jv(0, eta_n_s_r_a)).sum(1)
+    u_z *= (p_n_s/eta_n_s_cubed * sinh_gamma * (2*sinh_gamma/Gamma_s - chi_face/d1_n_s) * jv(0, eta_n_s_r_a)).sum(1)
     u_z /= h # divide by mirror thickness to get 1W absorbed through entire substrate
     return u_z - u_z.max() # + du_z
 

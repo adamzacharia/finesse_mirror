@@ -56,4 +56,55 @@ by the mirror.
 Steady state Thermoelastic deformation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-:todo: Still have to develop this feature
+The note :cite:`T2500014` describes how to calculate the thermal deformation of
+surfaces due to an arbitrary ring heater profile around the barrel of a mirror.
+:meth:`~finesse.thermal.ring_heater.surface_deformation`,
+:meth:`~finesse.thermal.ring_heater.substrate_deformation_depth` implement this
+calculation. In the examples below we plot the results for an Advanced LIGO
+like test mass and ring heater setup.
+
+.. jupyter-execute::
+
+    import finesse
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import finesse.thermal.ring_heater as ring_heater
+    from finesse.materials import FusedSilica
+
+    finesse.init_plotting(fmts=["png"])
+
+    a = 0.17
+    b = 50e-3
+    c = 70e-3
+    h = 0.2
+    z = np.linspace(-h / 2, h / 2, 100)
+    material = FusedSilica
+    a = 170e-3  # radius of optic [m]
+    h = 0.2  # thickness of optic [m]
+
+    r = np.linspace(-a, a, 20)  # radial points along optic
+    z = np.array([-h / 2, +h / 2])  # depth points along optic
+
+    dz = ring_heater.substrate_deformation_depth(r, z, a, b, c, h, material)
+
+    AR = dz[0, :] - dz[0, :].min()
+    HR = dz[1, :] - dz[1, :].max()
+
+    plt.plot(r, AR / 1e-9, label="z = -h/2")
+    plt.plot(r, HR / 1e-9, label="z = +h/2")
+    plt.legend()
+    plt.xlabel("r [m]")
+    plt.ylabel("Relative surface change [nm]")
+    plt.title("HR surface deformation of a ring heater")
+
+
+Or just the HR surface change:
+
+.. jupyter-execute::
+
+    dz = ring_heater.surface_deformation(r, a, b, c, h, material)
+
+    plt.plot(r, dz / 1e-9, label="z = 0")
+    plt.xlabel("r [m]")
+    plt.ylabel("Relative surface change [nm]")
+    plt.title("HR surface deformation of a ring heater")
