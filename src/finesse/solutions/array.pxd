@@ -22,6 +22,7 @@ cdef class ArraySolution(BaseSolution):
         PyObject** workspaces
         Py_ssize_t num_workspaces
         bint enabled
+        readonly np.ndarray flatiters
 
     cpdef int update(self, int index, bint mask) except -1
     cpdef enable_update(self, detector_workspaces)

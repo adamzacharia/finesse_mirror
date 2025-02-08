@@ -209,11 +209,14 @@ cdef class ArraySolution(BaseSolution):
             if not self.workspaces:
                 raise MemoryError()
 
+            self.flatiters = np.empty(self.num_workspaces, dtype=object)
+
             for i in range(self.num_workspaces):
                 oinfo = detector_workspaces[i].oinfo
                 self.workspaces[i] = <PyObject*>detector_workspaces[i]
                 Py_XINCREF(self.workspaces[i])
-                (<DetectorWorkspace?>self.workspaces[i]).flatiter = self._data[oinfo.name].flat
+                self.flatiters[i] = self._data[oinfo.name].flat
+
         self.enabled = True
 
     def __getattr__(self, key):
@@ -292,7 +295,7 @@ cdef class ArraySolution(BaseSolution):
     @cython.boundscheck(False)
     @cython.initializedcheck(False)
     @cython.wraparound(False)
-    cpdef int update(self, int index, bint mask) except -1:
+    cpdef int update(self, int index, bint mask,) except -1:
         """
         Calling this will compute all detector outputs and add an entry to
         the outputs stored. Calling it multiple times without re-running
@@ -343,18 +346,18 @@ cdef class ArraySolution(BaseSolution):
                 block_f = (index + 1) * dws.block_size
 
                 if mask and not dws.ignore_sim_mask:
-                    dws.flatiter[block_i : block_f] = np.nan
+                    self.flatiters[i][block_i : block_f] = np.nan
                 else:
                     # TODO (sjr) This relies on get_output returning a ndarray currently,
                     #            it would be good to change this a bit so that a memoryview
                     #            is also accepted (and flattened automatically).
-                    dws.flatiter[block_i : block_f] = dws.get_output().flat[:]
+                    self.flatiters[i][block_i : block_f] = dws.get_output().flat[:]
 
             else:
                 if mask and not dws.ignore_sim_mask:
-                    dws.flatiter[index] = np.nan
+                    self.flatiters[i][index] = np.nan
                 else:
-                    dws.flatiter[index] = dws.get_output()
+                    self.flatiters[i][index] = dws.get_output()
 
         self._num += 1
         return self._num

@@ -20,6 +20,13 @@ the issues, to see if there are any entries that are relevant to your code. See
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
 ***************************************************
 
+Fixed
+=====
+- Nested ArraySolutions did not work correctly as ArraySolution memoryviews were
+  being held on a workspace basis. So running a Noxaxis in a Xaxis would
+  conflict which memoryview was being used.
+
+
 Added
 =====
 
