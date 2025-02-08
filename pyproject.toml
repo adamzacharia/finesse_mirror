@@ -77,6 +77,7 @@ test = [
     "nbconvert"
 ]
 docs = [
+    "ipykernel",
     "setuptools >= 45, <= 75.6.0",
     "sphinx < 6",
     "sphinx_rtd_theme",

@@ -32,27 +32,14 @@ If you want to use it in a script, you should catch the exception to report it:
 
     import finesse
 
-    if __name__ == "__main__":
-        try:
-            1 / 0
-        except Exception:
-            report = finesse.bug_report(file="bug_report.md")
-            print(report)
+    try:
+        1 / 0
+    except Exception:
+        report = finesse.bug_report(file="bug_report.md")
+        print(report)
 
 In an interactive notebook environment, you can call the function from a separate cell
-to grab the last exception:
-
-.. jupyter-execute::
-    :raises:
-
-    1/0
-
-.. jupyter-execute::
-
-    import finesse
-    report = finesse.bug_report(file="bug_report.md")
-    print(report)
-
+to grab the last exception and that will also work.
 It will return the report as a string and safe it to ``bug_report.md``.
 
 .. warning::

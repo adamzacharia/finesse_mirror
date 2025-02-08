@@ -27,6 +27,12 @@ Added
   term storage of a model, as it is not guaranteed to be compatible with future
   versions or across different platforms or systems.
 
+Changes
+-------
+- Added ipykernel as doc build dependency as that doesn't seem to get installed
+  now through other dependencies and leads to the doc build complaining that
+  python3 doesn't exist.
+
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
 ***************************************************
