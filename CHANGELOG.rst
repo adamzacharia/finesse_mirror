@@ -27,6 +27,13 @@ Fixed
   a default frequency value of ``f=0``.
 - Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
   raising an exception.
+- Operator action was returning operators that were not updated for the current
+  parameter values. This was only an issue if parameters were varied without
+  running any simulation. Extracting operators without running something like a
+  Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
+- :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
+  the flat iterators that the detector workspaces use were not being updated
+  correctly for the newly expanded data array.
 
 ***************************************************
  Next Release
@@ -71,23 +78,9 @@ Added
 
 Changes
 -------
-- Added ``ipykernel`` as doc build dependency as that doesn't seem to get installed now
-  through other dependencies and leads to the doc build complaining that python3 doesn't
-  exist.
-
-Fixed
-=====
-- Operator action was returning operators that were not updated for the current
-  parameter values. This was only an issue if parameters were varied without
-  running any simulation. Extracting operators without running something like a
-  Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
-- :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
-  the flat iterators that the detector workspaces use were not being updated
-  correctly for the newly expanded data array.
-
-Added
-=====
-
+- Added ipykernel as doc build dependency as that doesn't seem to get installed
+  now through other dependencies and leads to the doc build complaining that
+  python3 doesn't exist.
 - Added new Relaxation action that performs an iterative method to find the
   steady-state solution of a model that relies on non-linear behaviours, such as
   thermal deformations. This new action relaxes specific elements that provide a
@@ -117,8 +110,19 @@ Added
   the default method is now set to do a Schur decomposition and then calculate
   the eigenvectors using a QR to compute the null space of (A - λI).
 
+Fixed
+=====
+- Operator action was returning operators that were not updated for the current
+  parameter values. This was only an issue if parameters were varied without
+  running any simulation. Extracting operators without running something like a
+  Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
+- :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
+  the flat iterators that the detector workspaces use were not being updated
+  correctly for the newly expanded data array.
+
 Changed
 =======
+
 - :class:`~finesse.exceptions.NotChangeableDuringSimulation` now raised when
   trying to change a parameter that is not changeable during a simulation. This
   also fixes a bug where these changes are circumvented by using symbolics.
