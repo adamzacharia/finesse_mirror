@@ -1009,6 +1009,8 @@ cdef init_knm_map_workspace(
         Number of 1D modes to compute, essentially maxtem+1
     """
 
+    ws.last_change_count = 0
+
     if Nm <= 0:
         raise RuntimeError("Nm <= 0")
     ws.Nm = Nm

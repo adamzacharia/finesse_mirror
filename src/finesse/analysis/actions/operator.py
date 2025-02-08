@@ -413,9 +413,7 @@ class Operator(Action):
         key = id(self)
         f_idx = None
 
-        if len(state.sim.recently_changed_parameters) > 0:
-            # Then something has changed and we need to recompute any operators
-            state.sim.run_carrier()
+        state.sim.run_carrier()
 
         sol = OperatorSolution(self.name)
         # Try and get data already computed for this action

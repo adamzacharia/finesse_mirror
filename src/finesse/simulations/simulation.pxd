@@ -45,8 +45,8 @@ cdef class BaseSimulation:
 
         readonly dict changing_maps  # key:value - Map:parameters
         readonly unicode name
-        readonly OrderedSet recently_changed_parameters # which parameters have changed since the last carrier run
-        readonly object previous_parameter_change_count
+        readonly int parameter_change_count
+        readonly int last_parameter_change_count
         readonly OrderedSet changing_parameters
         readonly OrderedSet tunable_parameters
         readonly object model
@@ -97,7 +97,7 @@ cdef class BaseSimulation:
     cdef int set_gouy_phases(self) except -1
     cpdef modal_update(self)
 
-    cpdef run_carrier(self)
+    cpdef run_carrier(self, force=?)
     cpdef run_signal(self, solve_noises=?)
 
     cdef initialise_trace_forest(self, optical_nodes)

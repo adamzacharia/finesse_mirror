@@ -1,7 +1,6 @@
 import logging
 
 from libc.stdlib cimport free, calloc
-from collections import defaultdict
 
 cimport cython
 
@@ -93,8 +92,7 @@ cdef class BaseSimulation:
             )
             self.model.fsig.f.value = 1
 
-        self.recently_changed_parameters = OrderedSet()
-        self.previous_parameter_change_count = defaultdict(int)
+        self.parameter_change_count = 0  # updated by parameters themselves when they are changed
         self.changing_parameters = OrderedSet(
             (p for p in self.model.all_parameters if p.is_changing)
         )
@@ -222,18 +220,8 @@ cdef class BaseSimulation:
         # This should be done before any beam tracing as the maps may need to
         # update curvatures and focal lengths of elements when removing
         # quadratic lensing terms.
-        for _map, data in self.changing_maps.items():
-            parameters = data["parameters"]
-            ws = data["ws"]
-
-            update_map = False
-            for param in parameters:
-                if param in self.recently_changed_parameters:
-                    update_map = True
-                    break
-
-            if update_map:
-                ws.update_map_data()
+        for ws in self.changing_maps.values():
+            ws.update_map_data()
 
         # Evaluate changing properties of cavity workspaces
         self.update_cavities()
@@ -602,13 +590,17 @@ cdef class BaseSimulation:
 
         return True
 
-    def reset_changing_parameter_flags(self):
-        self.recently_changed_parameters.clear()
-
-    cpdef run_carrier(self) :
+    cpdef run_carrier(self, force=False):
         """Runs the carrier matrix solver for the current state of the model.
         This will update all the C based structs with the current model state so
         that filling and calculations can be performed.
+
+        Parameters
+        ----------
+        force : bool
+            If True, the carrier solver will be run even if no parameters have
+            changed since the last run. This is useful for ensuring that the
+            carrier solver is up-to-date before running the signal solver.
 
         Returns
         -------
@@ -626,21 +618,18 @@ cdef class BaseSimulation:
         # it acts on all the workspaces, probably not the best idea
         self.update_all_parameter_values()
 
-        for parameter in self.changing_parameters:
-            if parameter.change_count != self.previous_parameter_change_count[parameter]:
-                self.recently_changed_parameters.add(parameter)
-                self.previous_parameter_change_count[parameter] = parameter.change_count
-
         # Update HOM stuff
+        # DDB: this should be in the if statement below but as usual the beam
+        # tracing is awkward and a bunch of tests fail if it is
         if self.is_modal:
             # Immediately return if invalid beam trace region encountered
             # no need to go ahead and fill or solve as they won't be used
             if not self.modal_update():
                 return False
 
-        self.carrier.run()
-        # Keep track if any parameter values get changed until the next carrier run
-        self.reset_changing_parameter_flags()
+        if (self.parameter_change_count != self.last_parameter_change_count) or force:
+            self.carrier.run()
+            self.last_parameter_change_count = self.parameter_change_count
 
         return True
 

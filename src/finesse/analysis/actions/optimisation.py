@@ -222,7 +222,7 @@ class Optimize(Action):
                 if self.pre_step:
                     state.apply(self.pre_step)
                 if dws.needs_carrier or dws.needs_signal or dws.needs_noise:
-                    state.sim.run_carrier()
+                    state.sim.run_carrier(force=True)
                 if dws.needs_signal or dws.needs_noise:
                     state.sim.run_signal(dws.needs_noise)
 

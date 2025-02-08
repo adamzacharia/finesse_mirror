@@ -243,7 +243,7 @@ cdef class ElementWorkspace:
                     # actions some parameters may not be changing all the time
                     # which can allow us to optimise some parts of the
                     # simulation
-                    self.sim.recently_changed_parameters.add(param)
+                    self.sim.parameter_change_count += 1
 
                 self.chprm_target[i][0] = new_value
 

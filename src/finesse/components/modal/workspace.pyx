@@ -390,20 +390,34 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
                 # Compare sets to find the intersection of changing parameters
                 parameters = _map.parameter_dependencies & changing_parameters
                 if len(parameters):
-                    changing_maps[_map] = {"ws": self, "parameters": parameters}
+                    changing_maps[_map] = self
 
         return changing_maps
 
     cpdef update_map_data(KnmConnectorWorkspace self):
         cdef:
             KnmInfo *info
+            Map _map
+            Parameter p
+            int change_count = 0
+
         # not the most efficient way to loop over all possible
         # Knm connections and look for maps, but this doesn't
         # get called much...
         for i in range(self.N_opt_conns):
             info = &self.oconn_info[i]
+
             if info.use_map and info.map_ws.map_is_changing:
-                update_map_data_in_workspace(&info.map_ws)
+                _map = (<Map> info.map_ws.map_obj)
+                change_count = 0
+
+                for p in _map.parameter_dependencies:
+                    if p.is_changing:
+                        change_count += p.change_count
+
+                if change_count != info.map_ws.last_change_count:
+                    update_map_data_in_workspace(&info.map_ws)
+                    info.map_ws.last_change_count = change_count
 
 
     cpdef flag_changing_beam_parameters(

@@ -65,6 +65,7 @@ cdef struct knm_map_workspace:
     unm_factor_store *unm_i_factor_ws
     unm_workspace *uows # output workspace for Unm calculations
     unm_factor_store *unm_o_factor_ws
+    int last_change_count
 
 
 cdef set_knm_map_workspace(object model, object sim, knm_map_workspace *ws, Map _map, double k, double phase_factor)
