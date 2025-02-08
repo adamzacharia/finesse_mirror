@@ -340,5 +340,8 @@ cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
     cpdef initialise(self):
         raise NotImplementedError()
 
+    cpdef update_before_step(self):
+        raise NotImplementedError()
+
     cpdef step_forward(self):
         raise NotImplementedError()

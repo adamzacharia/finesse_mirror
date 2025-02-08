@@ -120,36 +120,45 @@ class TimeQuasiStatic(Action):
         for ws in time_workspaces:
             ws.initialise(sol.time_steps[0])
 
-        for i, T in enumerate(sol.time[:]):
-            if i != (len(sol.time) - 1):
-                for ws in time_workspaces:
-                    if sol.time_steps[i] != ws.time_step():
-                        ws.set_time_step(sol.time_steps[i])
+        # Do an an initial lock to get the system into a good state to start with
+        if self.lock_action is not None:
+            lock_sol = state.apply(self.lock_action)
+            if lock_sol:
+                sol.add(lock_sol)
 
+        for i, T in enumerate(sol.time[:]):
+            # At the start of each time step we need to update the time variable
+            if self.time_variable is not None:
+                self.time_variable.value = T
+            # Check if we need to run any events at this particular time
+            self.check_and_run_events(sol, state, T)
+            # Then update the carrier state for the time step
+            state.sim.run_carrier()
+
+            for ws in time_workspaces:
+                ws.update_before_step()
+
+            # Then update the carrier state for the time step
             if self.lock_action is not None:
                 lock_sol = state.apply(self.lock_action)
                 if lock_sol:
                     sol.add(lock_sol)
 
-            self.check_and_run_events(sol, state, T)
-
-            if self.lock_action is None:
-                state.sim.run_carrier()
-
             if self.output_all_steps:
                 # Save current state
                 sol.outputs.update(sol.iterations, False)
-
-            for ws in time_workspaces:
-                ws.step_forward()
 
             if self.other_analysis:
                 other_sol = state.apply(self.other_analysis)
                 if other_sol:
                     sol.add(other_sol)
 
-            if self.time_variable is not None:
-                self.time_variable.value = T
+            for ws in time_workspaces:
+                if i != (len(sol.time) - 1):
+                    if abs(sol.time_steps[i] - ws.time_step()) > 1e-9:
+                        ws.set_time_step(sol.time_steps[i])
+                ws.step_forward()
+
             sol.iterations += 1
 
             if self.show_progress:

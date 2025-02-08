@@ -51,4 +51,5 @@ cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
     cpdef float time(self)
     cpdef float set_time_step(self, float dt)
     cpdef initialise(self)
+    cpdef update_before_step(self)
     cpdef step_forward(self)
