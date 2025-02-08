@@ -519,7 +519,11 @@ cdef class Parameter:
 
     def _reset_cvalue(self):
         """Resets the C-level value, to be used in clean-up stage of an action."""
-        self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
+        x = self.eval()
+        try:
+            self.__cvalue =  self.__datatype_cast(x) # cast to correct datatype
+        except Exception as ex:
+            raise ValueError(f"Parameter {self.full_name} has an invalid value: {x}") from ex
         self.change_count += 1
 
     cdef _set_value(self, value) :
