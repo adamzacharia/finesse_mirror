@@ -212,7 +212,7 @@ class PseudoLockCavity(Action):
             # select mode with largest self.mode component
             # which is probably the best guess for making that
             # mode resonant
-            sol.v_idx = np.argmax(abs(sol.v[:, ws["hg_idx"]]))
+            sol.v_idx = np.argmax(abs(sol.v[ws["hg_idx"], :]))
         else:
             # select eigenmode which has the lowest loss, likely the fundamental
             # minimize -> roundtip loss = 1 - abs(sol.w)**2
