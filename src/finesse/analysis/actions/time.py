@@ -1,4 +1,5 @@
 import numpy as np
+from collections import defaultdict
 
 from finesse.solutions import BaseSolution, ArraySolution
 from finesse.analysis.actions import Action, AnalysisState
@@ -26,6 +27,9 @@ class TimeQuasiStaticSolution(BaseSolution):
         The number of failed steps during the solution process.
     t : np.ndarray, optional
         The time array for the solution.
+    states : list, optional
+        A list of states for each time component at times `t` that can be used
+        to represent the current state of an object.
     """
 
     outputs: ArraySolution = None
@@ -33,6 +37,7 @@ class TimeQuasiStaticSolution(BaseSolution):
     iterations: int = None
     failed_steps: int = None
     t: np.ndarray = None
+    states: dict[Iterable] = None
 
 
 class TimeQuasiStatic(Action):
@@ -249,6 +254,7 @@ class TimeQuasiStatic(Action):
         sol.lock_loss = False
         sol.iterations = 0
         sol.failed_steps = 0
+        sol.states = defaultdict(list)
         if self.time_variable is not None:
             self.time_variable.value = 0
 
@@ -280,6 +286,7 @@ class TimeQuasiStatic(Action):
             state.sim.run_carrier()
 
             for ws in time_workspaces:
+                sol.states[ws.owner.name].append(ws.get_state())
                 ws.update_before_step()
 
             # Then update the carrier state for the time step

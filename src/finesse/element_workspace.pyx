@@ -345,6 +345,8 @@ cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
         Updates the workspace before stepping forward.
     step_forward()
         Advances the workspace by one time step.
+    get_state()
+        Return the current time state of the element
     """
 
     cpdef str status(self):
@@ -363,4 +365,7 @@ cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
         raise NotImplementedError()
 
     cpdef step_forward(self):
+        raise NotImplementedError()
+
+    cpdef get_state(self):
         raise NotImplementedError()
