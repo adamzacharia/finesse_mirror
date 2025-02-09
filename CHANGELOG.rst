@@ -39,6 +39,12 @@ Fixed
  Next Release
 ***************************************************
 
+Fixed
+=====
+- Pseudo cavity lock was using incorrect index and locking to wrong modes
+
+Added
+=====
 - Symbolic version of the standard error function `erf`
 
 ***************************************************
