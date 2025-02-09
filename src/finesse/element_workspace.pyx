@@ -327,6 +327,25 @@ cdef class RelaxingWorkspace(ElementWorkspace):
 
 
 cdef class TemporalQuasiStaticWorkspace(ElementWorkspace):
+    """A class representing a temporal quasi-static workspace for elements. This
+    should be used in conjunction with the analyses in
+    :mod:`finesse.analysis.actions.time`.
+
+    Methods
+    -------
+    status() -> str
+        Returns the status of the workspace.
+    time() -> float
+        Returns the current time of the workspace.
+    set_time_step(dt: float) -> float
+        Sets the time step for the workspace.
+    initialise()
+        Initialises the workspace.
+    update_before_step()
+        Updates the workspace before stepping forward.
+    step_forward()
+        Advances the workspace by one time step.
+    """
 
     cpdef str status(self):
         raise NotImplementedError()

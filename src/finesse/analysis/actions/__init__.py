@@ -1,6 +1,6 @@
 elements_to_name = lambda x: tuple([_ if type(_) is str else _.name for _ in x])
 
-from .base import Action
+from .base import Action, AnalysisState
 from .series import Series, For
 from .parallel import Parallel
 from .sweep import Sweep
@@ -91,4 +91,5 @@ __all__ = (
     "DCFields",
     "Relaxation",
     "TimeQuasiStatic",
+    "AnalysisState",
 )
