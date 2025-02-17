@@ -32,12 +32,12 @@ class TimeQuasiStaticSolution(BaseSolution):
         to represent the current state of an object.
     """
 
-    outputs: ArraySolution = None
-    lock_loss: bool = None
-    iterations: int = None
-    failed_steps: int = None
-    t: np.ndarray = None
-    states: dict[Iterable] = None
+    outputs: ArraySolution | None = None
+    lock_loss: bool | None = None
+    iterations: int | None = None
+    failed_steps: int | None = None
+    t: np.ndarray | None = None
+    states: dict[Iterable] | None = None
 
 
 class TimeQuasiStatic(Action):
@@ -135,10 +135,10 @@ class TimeQuasiStatic(Action):
         self,
         *,
         times: Union[np.ndarray[Union[float, int]], Iterable[Union[float, int]]],
-        time_variable: Parameter = None,
-        lock_action: Action = None,
-        other_analysis: Action = None,
-        events: dict[float, Tuple[Action]] = None,
+        time_variable: Parameter | None = None,
+        lock_action: Action | None = None,
+        other_analysis: Action | None = None,
+        events: dict[float, Tuple[Action]] | None = None,
         output_all_steps: bool = True,
         show_progress: bool = False,
         name="time_quasi_static",
@@ -169,8 +169,8 @@ class TimeQuasiStatic(Action):
             for key in self.events.keys():
                 try:
                     event_keys.append(float(key))
-                except ValueError:
-                    raise ValueError(f"Event times must be floats not {key}")
+                except (ValueError, TypeError):
+                    raise ValueError(f"Event times must be floats not {type(key)}")
 
             for i in range(1, len(event_keys)):
                 if event_keys[i] <= event_keys[i - 1]:
@@ -196,8 +196,8 @@ class TimeQuasiStatic(Action):
         if self.events is not None and len(self.events) > 0:
             # Check the first event if the time is close enough then apply
             # the action to the state and pop it from the dictionary
-            if np.isclose(T, next(iter(self.events.keys())), atol=1e-9):
-                event_time = next(iter(self.events.keys()))
+            event_time = next(iter(self.events.keys()))
+            if np.isclose(T, event_time, atol=1e-9):
                 event = self.events.pop(event_time)
                 event_sol = state.apply(event)
                 if event_sol:
