@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import enum
 import inspect
+from io import StringIO
 import json
 import platform
 import re
@@ -16,7 +17,6 @@ except ImportError:
 import sys
 import traceback
 import warnings
-from io import StringIO
 from pathlib import Path
 from types import ModuleType
 
@@ -172,27 +172,18 @@ def wrap_block(code: str, lang: str = "python") -> str:
 
 
 def get_formatted_traceback() -> str:
-    source_type = get_source_type()
-    # ipython environment
-    if source_type == SourceType.INTERACTIVE:
+    if sys.version_info.minor < 12:
         try:
             io = StringIO()
             traceback.print_last(file=io)
             return io.getvalue()
         except ValueError:
-            return traceback.format_exc()
-    # interactive interpreter (from cmdline)
-    elif source_type == SourceType.REPL:
-        if exc := getattr(sys, "last_exc", False):
-            assert isinstance(exc, BaseException)
-            return "\n".join(traceback.format_exception(exc))
-        else:
-            return traceback.format_exc()
-    # python file
-    elif source_type in (SourceType.SCRIPT, SourceType.STDIN):
-        return traceback.format_exc()
+            pass
+    if exc := getattr(sys, "last_exc", False):
+        assert isinstance(exc, BaseException)
+        return "\n".join(traceback.format_exception(exc))
     else:
-        raise ValueError(f"Unknown source type {source_type}")
+        return traceback.format_exc()
 
 
 def get_formatted_argv() -> str:
@@ -210,7 +201,7 @@ def get_formatted_source() -> str:
 ### Source [{get_source_type()}]
 
 {"Showing last 20 lines" if get_source_type() == SourceType.REPL else ""}
-{wrap_block(source)}
+{source if get_source_type() == SourceType.INTERACTIVE else wrap_block(source)}
 """
     else:
         return ""

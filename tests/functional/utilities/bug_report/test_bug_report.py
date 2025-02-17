@@ -81,7 +81,6 @@ if __name__ == "__main__":
 
 # unnecessarily complicated to test on other platforms
 @pytest.mark.linux
-@pytest.mark.skip(reason="See issue 696")
 def test_ipython_notebook(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     report_path = tmp_path / REPORT_NAME
