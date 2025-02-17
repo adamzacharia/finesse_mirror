@@ -1,4 +1,5 @@
 """Optical components performing modulation of beams."""
+
 import logging
 import finesse
 import numpy as np
@@ -233,9 +234,18 @@ class Modulator(Connector, FrequencyGenerator):
         )
 
         ws = ModulatorWorkspace(self, sim)
+        changing = (
+            self.midx.is_changing
+            or self.phase.is_changing
+            or self.f.is_changing
+            or sim.is_component_in_mismatch_couplings(self)
+            or self in sim.trace_forest
+            or sim.carrier.any_frequencies_changing
+        )
 
         ws.carrier.add_fill_function(
-            modulator_carrier_fill, self.midx.is_changing or self.phase.is_changing
+            modulator_carrier_fill,
+            changing,
         )
 
         if sim.signal:

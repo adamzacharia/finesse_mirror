@@ -22,6 +22,9 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Fixed
 =====
+- :class:`~finesse.components.Modulator` and
+  :class:`~finesse.components.Nothing` were not correctly handling
+  mismatches changing during a simulation across their nodes which is now fixed.
 - Nested ArraySolutions did not work correctly as ArraySolution memoryviews were
   being held on a workspace basis. So running a Noxaxis in a Xaxis would
   conflict which memoryview was being used.

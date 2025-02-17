@@ -73,8 +73,13 @@ class Nothing(Connector):
     def _get_workspace(self, sim):
         ws = NothingWorkspace(self, sim)
         ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
-        ws.carrier.add_fill_function(self._fill_carrier, False)
-        ws.signal.add_fill_function(self._fill_signal, False)
+
+        changing = (  # change with mismatches
+            sim.is_component_in_mismatch_couplings(self) or self in sim.trace_forest
+        )
+
+        ws.carrier.add_fill_function(self._fill_carrier, changing)
+        ws.signal.add_fill_function(self._fill_signal, changing)
         return ws
 
     def _fill_optical_matrix(self, ws, matrix, connections):
