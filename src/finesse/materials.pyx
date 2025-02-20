@@ -74,7 +74,7 @@ cdef class Material(object):
         """The temperature materials properties are defined at [K]"""
         return self.values.T
 
-FusedSilica = Material(
+Vacuum = Material(
     0, # coefficient of linear expansion
     1,   # refractive Index
     0, # dn/dt
@@ -101,7 +101,7 @@ FusedSilica = Material(
 )
 
 Gold = Material(
-    14.13e-6,   # coefficient of linear 
+    14.13e-6,   # coefficient of linear
     0.258,      # refractive Index
     0,          # dn/dt
     315,        # Thermal Conductivity

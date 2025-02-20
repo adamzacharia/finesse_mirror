@@ -37,7 +37,7 @@ class TimeQuasiStaticSolution(BaseSolution):
     iterations: int | None = None
     failed_steps: int | None = None
     t: np.ndarray | None = None
-    states: dict[Iterable] | None = None
+    states: dict[float, Iterable] | None = None
 
 
 class TimeQuasiStatic(Action):
@@ -115,19 +115,14 @@ class TimeQuasiStatic(Action):
 
     Raises
     ------
-    ValueError
+    TypeError
         If `lock_action` is not an Action object.
-    ValueError
         If `other_analysis` is not an Action object.
-    ValueError
         If `times` is not a numpy array, list, or tuple.
-    ValueError
         If `times` array has zero length.
-    ValueError
         If `times` array contains non-float or non-integer values.
     ValueError
         If event times are not floats.
-    ValueError
         If event times are not monotonically increasing.
     """
 
@@ -145,15 +140,15 @@ class TimeQuasiStatic(Action):
     ):
         super().__init__(name)
         if lock_action is not None and not isinstance(lock_action, Action):
-            raise ValueError("lock_action must be an Action object")
+            raise TypeError("lock_action must be an Action object")
         if other_analysis is not None and not isinstance(other_analysis, Action):
-            raise ValueError("other_analysis must be an Action object")
+            raise TypeError("other_analysis must be an Action object")
         if not isinstance(times, (np.ndarray, list, tuple)):
-            raise ValueError("times must be a numpy array, list, or tuple")
+            raise TypeError("times must be a numpy array, list, or tuple")
         if len(times) == 0:
             raise ValueError("times array must have non-zero length")
         if not all(isinstance(t, (float, int)) for t in times):
-            raise ValueError("times array must contain only floats or integers")
+            raise TypeError("times array must contain only floats or integers")
 
         self.time_variable = time_variable
         self.input_times = times
@@ -256,7 +251,7 @@ class TimeQuasiStatic(Action):
         sol.failed_steps = 0
         sol.states = defaultdict(list)
         if self.time_variable is not None:
-            self.time_variable.value = 0
+            self.time_variable.value = time[0]
 
         time_workspaces = [
             ws

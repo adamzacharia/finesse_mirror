@@ -68,7 +68,7 @@ class Relaxation(Action):
 
     Raises
     ------
-    ValueError
+    TypeError
         If `lock_action` is not an instance of `Action`.
         If `other_analysis` is provided and is not an instance of `Action`.
 
@@ -92,9 +92,9 @@ class Relaxation(Action):
     ):
         super().__init__(name)
         if lock_action is not None and not isinstance(lock_action, Action):
-            raise ValueError("lock_action must be an Action object")
+            raise TypeError("lock_action must be an Action object")
         if other_analysis is not None and not isinstance(other_analysis, Action):
-            raise ValueError("other_analysis must be an Action object")
+            raise TypeError("other_analysis must be an Action object")
 
         self.lock_action = lock_action
         self.other_analysis = other_analysis
