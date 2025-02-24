@@ -100,7 +100,7 @@ the laser amplitude:
     m m1 R=1 T=0
 
     fsig(1) # model 1Hz oscillations
-    sgen sig l1.amp # inject a signal to modulate the laser amplitude
+    sgen sig l1.pwr # inject a signal to modulate the laser power
 
     pd P_DC l1.p1.i          # a power detector looking at the DC power
     pd1 P_AC l1.p1.i f=fsig # a power detector looking at the fsig frequency fluctuations|
