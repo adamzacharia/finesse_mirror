@@ -157,7 +157,10 @@ class TimeQuasiStatic(Action):
         self.output_all_steps = output_all_steps
         self.show_progress = show_progress
 
-        self.events = events.copy()
+        if events is not None:
+            self.events = events.copy()
+        else:
+            self.events = None
 
         if self.events is not None:
             event_keys = []
