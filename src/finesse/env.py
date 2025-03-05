@@ -6,10 +6,13 @@ import shutil
 import traceback
 import abc
 
+from packaging.version import Version
+
 try:
+    import IPython
     from IPython.core.ultratb import AutoFormattedTB
 except ImportError:
-    AutoFormattedTB = None
+    IPython = None
 
 from . import datastore
 
@@ -23,7 +26,7 @@ INDENT = " " * 4
 
 
 def traceback_handler_instance():
-    if AutoFormattedTB is None:
+    if IPython is None:
         return datastore.init_singleton(_TracebackHandler)
     else:
         return datastore.init_singleton(_TracebackHandlerInteractive)
@@ -164,10 +167,15 @@ class _TracebackHandlerBase(abc.ABC):
 class _TracebackHandlerInteractive(_TracebackHandlerBase):
     def __init__(self):
         super().__init__()
-        assert AutoFormattedTB
-        self.formatter = AutoFormattedTB(
-            mode="Context", color_scheme="Neutral", tb_offset=1
-        )
+        assert IPython
+
+        # color_theme has become theme_name in IPython 9
+        # https://ipython.readthedocs.io/en/9.0.0/config/details.html#terminal-colors
+        if Version(IPython.__version__) < Version("9.0.0"):
+            kwargs = {"color_scheme": "Neutral"}
+        else:
+            kwargs = {"theme_name": "neutral"}
+        self.formatter = AutoFormattedTB(mode="Context", tb_offset=1, **kwargs)
 
     def store_tb(self):
         super().store_tb()

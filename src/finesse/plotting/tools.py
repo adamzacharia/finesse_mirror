@@ -56,14 +56,14 @@ def init(mode="display", dpi=None, fmts=None):
 
     if _in_ipython():
         try:
-            from IPython.display import set_matplotlib_formats
+            from matplotlib_inline.backend_inline import set_matplotlib_formats
 
             ipy = get_ipython()
             try:
-                ipy.magic("matplotlib inline")
+                ipy.run_line_magic("matplotlib", "inline")
             except KeyError:
                 try:
-                    ipy.magic("matplotlib qt")
+                    ipy.run_line_magic("matplotlib", "qt")
                 except KeyError:
                     warn("Could not set matplotlib backend. Tried inline and Qt.")
             finally:
