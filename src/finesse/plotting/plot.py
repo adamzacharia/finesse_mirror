@@ -1473,7 +1473,7 @@ class Plotter:
             For example::
 
                 import finesse
-                finesse.plotting.init()
+                finesse.init_plotting()
 
                 model = finesse.parse(\"""
                 l L0 P=1
