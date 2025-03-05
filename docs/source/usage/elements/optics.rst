@@ -48,6 +48,21 @@ Lens
         doc_element_parameter_table(Lens)
 
 
+AstigmaticLens
+**************
+.. kat:element:: alens
+
+    Parameters
+    ----------
+
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import AstigmaticLens
+        doc_element_parameter_table(AstigmaticLens)
+
+
 Modulator
 *********
 .. kat:element:: modulator
