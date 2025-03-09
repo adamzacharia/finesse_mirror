@@ -1700,34 +1700,37 @@ cdef class SubCCSView2DArray:
 cdef class KLUMatrix(CCSMatrix):
     """An object representation of a CCS matrix with methods to factor
     and solve the matrix via KLU.
+
+    Parameters
+    ----------
+    name : unicode
+        The name of the matrix.
+    klu_ordering : int, optional
+        The ordering method to use in KLU, by default 0.
+    klu_scale : int, optional
+        The scaling method to use in KLU, by default 2.
+    klu_btf : int, optional
+        Whether to use BTF preordering in KLU, by default 1.
+    klu_maxwork : int, optional
+        The maximum amount of work to do in KLU, by default 0.
+    tol : float, optional
+        The tolerance to use in KLU for partial pivotting, by default 1e-3.
     """
-    def __cinit__(self, unicode name, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0):
-        """
-        Initializes the KLU matrix object.
 
-        Parameters
-        ----------
-        name : unicode
-            The name of the matrix.
-        klu_ordering : int, optional
-            The ordering method to use in KLU, by default 0.
-        klu_scale : int, optional
-            The scaling method to use in KLU, by default 2.
-        klu_btf : int, optional
-            Whether to use BTF preordering in KLU, by default 1.
-        klu_maxwork : int, optional
-            The maximum amount of work to do in KLU, by default 0.
-
-        """
+    def __cinit__(self, unicode name, *, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0, double tol=1e-3):
         self.Symbolic = NULL
         self.Numeric  = NULL
 
         klu_l_defaults(&self.Common)
 
+        self.Common.tol      = tol
         self.Common.ordering = klu_ordering
         self.Common.scale    = klu_scale
         self.Common.btf      = klu_btf
         self.Common.maxwork  = klu_maxwork
+
+    def __init__(self, name, *, klu_ordering=0, klu_scale=2, klu_btf=1, klu_maxwork=0, double tol=1e-3):
+        super().__init__(name)
 
     def __dealloc__(self):
         if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)

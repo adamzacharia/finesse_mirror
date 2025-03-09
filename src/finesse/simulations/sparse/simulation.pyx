@@ -34,7 +34,8 @@ cdef class SparseMatrixSimulation(BaseSimulation):
             self.model.force_refill,
             {},
             self.model_settings.num_HOMs,
-            debug_mode=self.simulation_options["debug_mode"]
+            debug_mode=self.simulation_options["debug_mode"],
+            matrix_kwargs=self.simulation_options.get("carrier_solver_kwargs", {})
         )
 
     def build_signal_solver(self, nodes, optical_frequencies, signal_frequencies):
@@ -50,6 +51,7 @@ cdef class SparseMatrixSimulation(BaseSimulation):
             self.model.force_refill,
             {},
             self.model_settings.num_HOMs,
+            matrix_kwargs=self.simulation_options.get("signal_solver_kwargs", {})
         )
 
     def setup_build(self):
