@@ -17,10 +17,33 @@ cdef extern from "klu.h":
     ctypedef long SuiteSparse_long
 
     ctypedef struct klu_l_symbolic:
-        pass
+        double symmetry, est_flops, lnz, unz
+        double *Lnz
+        SuiteSparse_long n, nz, nzoff, nblocks, maxblock, ordering, do_btf, structural_rank
+        SuiteSparse_long *P
+        SuiteSparse_long *Q
+        SuiteSparse_long *R
 
     ctypedef struct klu_l_numeric:
-        pass
+        SuiteSparse_long n, nblocks, lnz, unz, max_lnz_block, max_unz_block
+        SuiteSparse_long *Pnum
+        SuiteSparse_long *Pinv
+        SuiteSparse_long *Lip
+        SuiteSparse_long *Uip
+        SuiteSparse_long *Llen
+        SuiteSparse_long *Ulen
+        void **LUbx
+        size_t *LUsize
+        void *Udiag
+        double *Rs
+        size_t worksize
+        void *Work
+        void *Xwork
+        SuiteSparse_long *Iwork
+        SuiteSparse_long *Offp
+        SuiteSparse_long *Offi
+        void *Offx
+        SuiteSparse_long nzoff
 
     ctypedef struct klu_l_common:
         int ordering
@@ -28,6 +51,7 @@ cdef extern from "klu.h":
         int btf
         int maxwork
         int status
+        double tol
         double rcond
         double condest
         double rgrowth

@@ -38,8 +38,11 @@ cdef class SparseSolver(HOMSolver):
         dict node_aliases,
         int num_optical_homs,
         bint debug_mode = False,
+        dict matrix_kwargs=None,
     ):
-        self._M = matrix_type(name)
+        if matrix_kwargs is None:
+            matrix_kwargs = {}
+        self._M = matrix_type(name, **matrix_kwargs)
         self.out_view = None
 
         super().__init__(
