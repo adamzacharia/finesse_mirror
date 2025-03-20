@@ -18,7 +18,6 @@ import webbrowser
 import pathlib
 from typing import Literal
 
-from IPython.display import display
 
 plot_format = Literal["png", "svg"]
 
@@ -423,10 +422,11 @@ def graphviz_draw(
         fullpath = path
 
     if _in_ipython():
+        from IPython.display import display, Image, SVG
+
         A.draw(path=path, format=format, prog=layout)
         with open(fullpath, "rb") as f:
             byt = f.read()
-        from IPython.display import Image, SVG
 
         if show:
             if format == "svg":

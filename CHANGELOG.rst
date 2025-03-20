@@ -22,13 +22,23 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Fixed
 =====
-- :class:`~finesse.components.Modulator` and
-  :class:`~finesse.components.Nothing` were not correctly handling
-  mismatches changing during a simulation across their nodes which is now fixed.
+- :class:`~finesse.components.Modulator` and :class:`~finesse.components.Nothing` were
+  not correctly handling mismatches changing during a simulation across their nodes
+  which is now fixed.
+- Nested ArraySolutions did not work correctly as ArraySolution memoryviews were being
+  held on a workspace basis. So running a Noxaxis in a Xaxis would conflict which
+  memoryview was being used.
+- Fixed not having the `IPython` library installed preventing you from importing
+  |Finesse|
+- Fixed incompatibility with new major `IPython` release (9.0)
+- Fixed signal :ref:`modelling example <signal_example>` to use the `pwr` node instead
+  of the `amp` node on the laser
+- Fixed bug report functionality for python 3.13 (:ref:`reporting_issues`)
 - Nested ArraySolutions did not work correctly as ArraySolution memoryviews were
   being held on a workspace basis. So running a Noxaxis in a Xaxis would
   conflict which memoryview was being used.
-- Fixed carrier simulation not being ran when running an optimizer on a :class:`finesse.detectors.bpdetector.BeamPropertyDetector`
+- Fixed carrier simulation not being ran when running an optimizer on a
+  :class:`finesse.detectors.bpdetector.BeamPropertyDetector`
 
 
 Added
@@ -38,7 +48,8 @@ Added
   module. See :mode:`finesse.thermal.ring_heater` for more information.
 - MR !289 allows model to be pickled for storing. Should only be used for short
   term storage of a model, as it is not guaranteed to be compatible with future
-  versions or across different platforms or systems.
+  versions or across different platforms or systems. See :ref:`serialisation_python`
+- Missing katscript documentation for :ref:`alens_katscript` component
 
 Changes
 -------

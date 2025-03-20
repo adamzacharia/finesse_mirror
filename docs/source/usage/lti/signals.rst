@@ -90,6 +90,8 @@ need to use the ``signal_generator`` (``sgen`` for short) component and connect 
 some electrical or mechanical node. As we are measuring optical power we can modulate
 the laser amplitude:
 
+.. _signal_example:
+
 .. jupyter-execute::
     :emphasize-lines: 8
 
