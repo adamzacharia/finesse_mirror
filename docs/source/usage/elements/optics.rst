@@ -48,6 +48,8 @@ Lens
         doc_element_parameter_table(Lens)
 
 
+.. _alens_katscript:
+
 AstigmaticLens
 **************
 .. kat:element:: alens
