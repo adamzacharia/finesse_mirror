@@ -22,21 +22,20 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Fixed
 =====
-- :class:`~finesse.components.Modulator` and :class:`~finesse.components.Nothing` were
-  not correctly handling mismatches changing during a simulation across their nodes
-  which is now fixed.
-- Nested ArraySolutions did not work correctly as ArraySolution memoryviews were being
-  held on a workspace basis. So running a Noxaxis in a Xaxis would conflict which
-  memoryview was being used.
-- Fixed not having the `IPython` library installed preventing you from importing
+- :class:`finesse.components.modulator.Modulator` and
+  :class:`finesse.components.nothing.Nothing` were not correctly handling mismatches
+  changing during a simulation across their nodes which is now fixed.
+- Nested :class:`finesse.solutions.array.ArraySolution`s did not work correctly as
+  :class:`finesse.solutions.array.ArraySolution` memoryviews were being held on a
+  workspace basis. So running a :class:`finesse.analysis.actions.axes.Noxaxis`` in a
+  :class:`finesse.analysis.actions.axes.Xaxis` would conflict which memoryview was being
+  used.
+- Fixed not having the ``IPython`` library installed preventing you from importing
   |Finesse|
-- Fixed incompatibility with new major `IPython` release (9.0)
+- Fixed incompatibility with new major ``IPython`` release (9.0)
 - Fixed signal :ref:`modelling example <signal_example>` to use the `pwr` node instead
   of the `amp` node on the laser
 - Fixed bug report functionality for python 3.13 (:ref:`reporting_issues`)
-- Nested ArraySolutions did not work correctly as ArraySolution memoryviews were
-  being held on a workspace basis. So running a Noxaxis in a Xaxis would
-  conflict which memoryview was being used.
 - Fixed :meth:`finesse.model.Model.plot_graph` not working in a notebook environment
 - Fixed carrier simulation not being ran when running an optimizer on a
   :class:`finesse.detectors.bpdetector.BeamPropertyDetector`
@@ -44,18 +43,20 @@ Fixed
 Added
 =====
 
-- MR !288 adds ring heater thermal deformation calculations to the thermal
-  module. See :mode:`finesse.thermal.ring_heater` for more information.
-- MR !289 allows model to be pickled for storing. Should only be used for short
-  term storage of a model, as it is not guaranteed to be compatible with future
-  versions or across different platforms or systems. See :ref:`serialisation_python`
+- :ref:`MR !288<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/288>`_ adds
+  ring heater thermal deformation calculations to the thermal module. See
+  :mod:`finesse.thermal.ring_heater` for more information.
+- :ref:`MR !289<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/289>`_
+  allows model to be pickled for storing. Should only be used for short term storage of
+  a model, as it is not guaranteed to be compatible with future versions or across
+  different platforms or systems. See :ref:`serialisation_python`
 - Missing katscript documentation for :ref:`alens_katscript` component
 
 Changes
 -------
-- Added ipykernel as doc build dependency as that doesn't seem to get installed
-  now through other dependencies and leads to the doc build complaining that
-  python3 doesn't exist.
+- Added ``ipykernel`` as doc build dependency as that doesn't seem to get installed now
+  through other dependencies and leads to the doc build complaining that python3 doesn't
+  exist.
 
 ***************************************************
 `3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
