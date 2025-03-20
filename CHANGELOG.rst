@@ -37,9 +37,9 @@ Fixed
 - Nested ArraySolutions did not work correctly as ArraySolution memoryviews were
   being held on a workspace basis. So running a Noxaxis in a Xaxis would
   conflict which memoryview was being used.
+- Fixed :meth:`finesse.model.Model.plot_graph` not working in a notebook environment
 - Fixed carrier simulation not being ran when running an optimizer on a
   :class:`finesse.detectors.bpdetector.BeamPropertyDetector`
-
 
 Added
 =====

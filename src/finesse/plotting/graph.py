@@ -422,9 +422,9 @@ def graphviz_draw(
         fullpath = path
 
     if _in_ipython():
+        A.draw(path=fullpath, format=format, prog=layout)
         from IPython.display import display, Image, SVG
 
-        A.draw(path=path, format=format, prog=layout)
         with open(fullpath, "rb") as f:
             byt = f.read()
 
