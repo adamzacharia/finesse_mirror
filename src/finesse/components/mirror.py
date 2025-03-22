@@ -511,7 +511,7 @@ class Mirror(Surface):
             if sim.signal:
                 signal_refill = carrier_refill or (
                     sim.model.fsig.f.is_changing
-                    and not (self.phi.value == 0 and self.phi.is_changing)
+                    # and not (self.phi.value == 0 and self.phi.is_changing)
                 )
                 ws.signal.add_fill_function(mirror_signal_opt_fill, signal_refill)
 

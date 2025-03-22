@@ -325,7 +325,7 @@ def numpy_1_check() -> None:
 
 def get_ext_modules() -> Sequence[Extension]:
     conda_include, conda_lib = get_conda_paths()
-    cmatrix_args = {"libraries": "klu"}
+    cmatrix_args = {"libraries": ["klu", "superlu"]}
     compile_time_env = {"FINESSE3_DISABLE_OPENMP": 0}
 
     suitesparse_include = (conda_include, conda_include / "suitesparse")

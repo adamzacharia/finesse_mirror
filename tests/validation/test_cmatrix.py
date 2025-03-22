@@ -1,10 +1,22 @@
 from finesse.cymath.cmatrix import KLUMatrix
+
+# from finesse.cymath.superlu import SuperLUMatrix
 import numpy as np
 import pytest
 from scipy.sparse import random
 
 
-def test_fill_za_zmvc():
+@pytest.fixture(
+    params=(
+        KLUMatrix("M"),
+        # SuperLUMatrix("M"),
+    )
+)
+def M(request):
+    return request.param
+
+
+def test_fill_za_zmvc(M):
     M = KLUMatrix("M")
     M.declare_equations(3, 0, "a")
     M.declare_equations(3, 1, "b")

@@ -3,7 +3,12 @@ from libc.stdlib cimport calloc, free
 cimport cython
 from finesse.cymath cimport complex_t
 
-cdef extern from "superlu/slu_zdefs.h":
+cdef extern from "slu_dcomplex.h":
+    ctypedef struct doublecomplex:
+        double r
+        double i
+
+cdef extern from "slu_zdefs.h":
     ctypedef enum fact_t:
         DOFACT, SamePattern, SamePattern_SameRowPerm, FACTORED
 
@@ -49,6 +54,9 @@ cdef extern from "superlu/slu_zdefs.h":
         SLU_HEL,
         SLU_HEU
 
+    ctypedef struct GlobalLU_t:
+        pass
+
     void zgssv(
         superlu_options_t *options,
         SuperMatrix *A,
@@ -93,7 +101,7 @@ cdef extern from "superlu/slu_zdefs.h":
         int m,
         int n,
         int nnz,
-        complex_t *nzval,
+        doublecomplex *nzval,
         int *rowind,
         int *colptr,
         Stype_t stype,
@@ -105,13 +113,14 @@ cdef extern from "superlu/slu_zdefs.h":
         SuperMatrix *X,
         int m,
         int n,
-        complex_t *x,
+        doublecomplex *x,
         int ldx,
         Stype_t stype,
         Dtype_t dtype,
         Mtype_t mtype
     )
 
+cdef extern from "slu_util.h":
     void Destroy_CompCol_Matrix(SuperMatrix *A)
     void Destroy_SuperMatrix_Store(SuperMatrix *A)
     void Destroy_SuperNode_Matrix(SuperMatrix *A)
@@ -141,6 +150,7 @@ cdef class SuperLUMatrix(CCSMatrix):
         int lwork
         void *work
         int *etree
+        GlobalLU_t Glu
 
     def __init__(self, name, *, relax=0, panel_size=0):
         super().__init__(name)
@@ -168,6 +178,7 @@ cdef class SuperLUMatrix(CCSMatrix):
 
     cpdef factor(self) :
         cdef int n = self.num_eqs
+
         for i in range(self.nnz):
             self.row_idx_int[i] = self.row_idx[i]
         for i in range(n+1):
@@ -175,8 +186,12 @@ cdef class SuperLUMatrix(CCSMatrix):
 
         self.options.Fact = DOFACT;  # First factorization
 
-        zCreate_CompCol_Matrix(&self.A, n, n, self.nnz, self.values, self.row_idx_int, self.col_ptr_int, Stype_t.SLU_NC, Dtype_t.SLU_Z, Mtype_t.SLU_GE)
-        zCreate_Dense_Matrix(&self.B, n, self.num_rhs, self.rhs, n, Stype_t.SLU_DN, Dtype_t.SLU_Z, Mtype_t.SLU_GE)
+        # Need to some type casting here to get the correct pointers
+        # for the matrix values and rhs as the Cython types are not
+        # compatible with the SuperLU types, but the memory layout is
+        # the same (double re, double im)
+        zCreate_CompCol_Matrix(&self.A, n, n, self.nnz, <doublecomplex*>(<void*>self.values), self.row_idx_int, self.col_ptr_int, Stype_t.SLU_NC, Dtype_t.SLU_Z, Mtype_t.SLU_GE)
+        zCreate_Dense_Matrix(&self.B, n, self.num_rhs, <doublecomplex*>(<void*>self.rhs), n, Stype_t.SLU_DN, Dtype_t.SLU_Z, Mtype_t.SLU_GE)
 
         zgssv(&self.options, &self.A, self.perm_c, self.perm_r, &self.L, &self.U, &self.B, &self.stat, &self.info)
         if self.info != 0:
@@ -194,7 +209,22 @@ cdef class SuperLUMatrix(CCSMatrix):
             status code and its corresponding string.
         """
         self.options.Fact = SamePattern_SameRowPerm
-        zgstrf(&self.options, &self.A, self.relax, self.panel_size, self.etree , self.work , self.lwork , self.perm_c, self.perm_r, &self.L, &self.U, Glu, &self.stat, &self.info,)
+        zgstrf(
+            &self.options,
+            &self.A,
+            self.relax,
+            self.panel_size,
+            self.etree,
+            self.work,
+            self.lwork,
+            self.perm_c,
+            self.perm_r,
+            &self.L,
+            &self.U,
+            &self.Glu,
+            &self.stat,
+            &self.info,
+        )
 
         if self.info != 0:
             raise RuntimeError(f"Factorization failed with error code {self.info}\n", )
