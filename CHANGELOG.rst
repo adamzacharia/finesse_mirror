@@ -16,6 +16,15 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
+**************
+ Next Release
+**************
+
+Fixed
+=====
+- Fixed issue :issue:`699` by giving :class:`~finesse.components.readouts.ReadoutRF`
+  a default frequency value of `f=0`.
+
 ***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
 ***************************************************
