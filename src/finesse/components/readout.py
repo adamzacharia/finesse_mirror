@@ -261,7 +261,7 @@ class ReadoutRF(_Readout):
         name,
         optical_node=None,
         *,
-        f=None,
+        f=0,
         phase=0,
         output_detectors=False,
         pdtype=None,

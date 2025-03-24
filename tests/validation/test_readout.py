@@ -15,7 +15,7 @@ def test_rf_readout_vs_pd2_cavity_length(R, f, fsig, phase):
         f"""
     l l1
     mod mod1 f={f} midx=0.1 order=1 mod_type=pm
-    m m1 R={R} T={1-R}
+    m m1 R={R} T={1 - R}
     m m2 R=1 T=0
     link(l1, mod1, m1, 10, m2)
 
@@ -46,7 +46,7 @@ def test_rf_readout_vs_pd2_cavity_length_freq_sweep(R, f, phase):
         f"""
     l l1
     mod mod1 f={f} midx=0.1 order=1 mod_type=pm
-    m m1 R={R} T={1-R}
+    m m1 R={R} T={1 - R}
     m m2 R=1 T=0
     link(l1, mod1, m1, 10, m2)
 
@@ -85,7 +85,7 @@ def test_rf_readout_vs_pd2_cavity_length_tilt_single_element(R, f, phase):
         f"""
     l l1
     mod mod1 f={f} midx=0.1 order=1 mod_type=pm
-    m m1 R={R} T={1-R} Rc=-100
+    m m1 R={R} T={1 - R} Rc=-100
     m m2 R=1 T=0 Rc=100
     link(l1, mod1, m1, 10, m2)
     cav c m2.p1
@@ -178,7 +178,7 @@ def test_readout_rf_vs_pd1(R, f, phase, phi):
         f"""
     l l1
     mod mod1 f={f} midx=0.1 order=1 mod_type=pm
-    m m1 R={R} T={1-R}
+    m m1 R={R} T={1 - R}
     m m2 R=1 T=0 phi={phi}
     link(l1, mod1, m1, 10, m2)
 
@@ -193,3 +193,19 @@ def test_readout_rf_vs_pd1(R, f, phase, phi):
     pd1 = out["REFL9_X_I_pd1"]
     rout = out["REFL9_X_I"]
     assert np.allclose(pd1, rout)
+
+
+def test_readout_rf_default_f_with_fsig():
+    """Tests the ReadoutRF runs without f being set, since f=None will break an fsig
+    simulation."""
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    readout_rf test l1.p1.o
+    fsig(1)
+    """
+    )
+
+    model.run()
+    assert model.test.f.value is not None
