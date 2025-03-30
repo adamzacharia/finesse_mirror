@@ -280,8 +280,6 @@ class TimeQuasiStatic(Action):
                 self.time_variable.value = T
             # Check if we need to run any events at this particular time
             self.check_and_run_events(sol, state, T)
-            # Then update the carrier state for the time step
-            state.sim.run_carrier()
 
             for ws in time_workspaces:
                 sol.states[ws.owner.name].append(ws.get_state())
@@ -292,6 +290,9 @@ class TimeQuasiStatic(Action):
                 lock_sol = state.apply(self.lock_action)
                 if lock_sol:
                     sol.add(lock_sol)
+
+            # Then update the carrier state for the time step
+            state.sim.run_carrier()
 
             if self.output_all_steps:
                 # Save current state
