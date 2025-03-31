@@ -2739,6 +2739,14 @@ class Model(Freezable):
                     items.pop(0)
                     between.clear()
 
+            if len(between):
+                unhandled = ",".join(str(b) for b in between)
+                raise ValueError(
+                    f"Unhandled arguments: '{unhandled}'!"
+                    " Float arguments should be placed in between"
+                    " components/ports to connect."
+                )
+
         def get_component(obj):
             if isinstance(obj, ModelElement):
                 return obj
