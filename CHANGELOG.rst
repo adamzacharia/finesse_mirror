@@ -22,8 +22,10 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Fixed
 =====
-- Fixed issue :issue:`699` by giving :class:`~finesse.components.readouts.ReadoutRF`
-  a default frequency value of `f=0`.
+- Fixed issue :issue:`699` by giving :class:`finesse.components.readouts.ReadoutRF`
+  a default frequency value of ``f=0``.
+- Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
+  raising an exception.
 
 ***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
