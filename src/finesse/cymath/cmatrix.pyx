@@ -1759,8 +1759,8 @@ cdef class KLUMatrix(CCSMatrix):
         if self.Common.status != KLU_OK:
             # TODO refactor into common method?
             raise Exception(
-                "An error occurred in KLU during analysis: STATUS={} ({})\n{}".format(
-                    self.Common.status, status_string(self.Common.status), self.matrix_to_str()
+                "An error occurred in KLU during analysis: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
                     )
                 )
 
@@ -1772,8 +1772,8 @@ cdef class KLUMatrix(CCSMatrix):
 
         if self.Common.status != KLU_OK:
             raise Exception(
-                "An error occurred in KLU during factoring: STATUS={} ({})\n{}".format(
-                    self.Common.status, status_string(self.Common.status), self.matrix_to_str()
+                "An error occurred in KLU during factoring: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
                     )
                 )
 
@@ -1781,8 +1781,8 @@ cdef class KLUMatrix(CCSMatrix):
 
         if self.Common.status != KLU_OK:
             raise Exception(
-                "Sort failed: STATUS={} ({})\n{}".format(
-                    self.Common.status, status_string(self.Common.status), self.matrix_to_str()
+                "Sort failed: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
                     )
                 )
 
