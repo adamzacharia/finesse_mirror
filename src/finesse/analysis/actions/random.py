@@ -172,7 +172,10 @@ class Change(Action):
 
     def _requests(self, model, memo, first=True):
         for el in self.change_kwargs.keys():
-            p = convert_str_to_parameter(model, el)
+            if isinstance(el, str):
+                p = convert_str_to_parameter(model, el)
+            else:
+                p = el
             if isinstance(p, Parameter):
                 memo["changing_parameters"].append(el)
             else:
