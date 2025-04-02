@@ -2,6 +2,7 @@
 
 from ...parameter import Parameter
 from .base import Action, convert_str_to_parameter
+from finesse.exceptions import NoDefaultParameterError
 from finesse.solutions import BaseSolution
 
 import logging
@@ -173,14 +174,21 @@ class Change(Action):
     def _requests(self, model, memo, first=True):
         for el in self.change_kwargs.keys():
             if isinstance(el, str):
-                p = convert_str_to_parameter(model, el)
+                try:
+                    p = convert_str_to_parameter(model, el)
+                except (TypeError, NoDefaultParameterError) as e:
+                    raise ValueError(
+                        f"Passing a string to '{self.__class__.__name__}' must resolve "
+                        f"to a Parameter. You passed '{el}', which does not."
+                    ) from e
             else:
                 p = el
             if isinstance(p, Parameter):
                 memo["changing_parameters"].append(el)
             else:
                 raise TypeError(
-                    f"{el} is not a name of a Parameter or Component in the model"
+                    f"'{self.__class__.__name__}' only works for Parameter objects. "
+                    f"You passed '{el}' of type '{type(el)}'."
                 )
 
     def _do(self, state):

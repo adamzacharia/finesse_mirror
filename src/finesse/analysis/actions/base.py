@@ -8,16 +8,23 @@ import abc
 import logging
 import time
 from collections import defaultdict
+from typing import TYPE_CHECKING
 
 import finesse
 from finesse.solutions import BaseSolution
 from finesse.tree import TreeNode
 from finesse.utilities.components import names_to_nodes
+from finesse.exceptions import NoDefaultParameterError
+from finesse.element import ModelElement
+
+if TYPE_CHECKING:
+    from finesse import Model
+    from finesse.parameter import Parameter
 
 LOGGER = logging.getLogger(__name__)
 
 
-def convert_str_to_parameter(model, attr):
+def convert_str_to_parameter(model: Model, attr: str | Parameter) -> Parameter:
     """Converts names `component.parameter` or `component` to a parameter object. Will
     return default parameter when component name is given.
 
@@ -40,19 +47,26 @@ def convert_str_to_parameter(model, attr):
     else:
         obj = model.get(attr)
 
-        # If this attr string has no period in it, assume it is an element name
-        # and try and get it
-        if "." in attr:
+        if isinstance(obj, finesse.parameter.Parameter):
             return obj
-        else:
-            if isinstance(obj, finesse.parameter.Parameter):
-                return obj
-
+        elif isinstance(obj, ModelElement):
             if obj.default_parameter_name is None:
-                raise ValueError(
+                raise NoDefaultParameterError(
                     f"{repr(obj)} does not have a default parameter, please specify one to use"
                 )
-            return getattr(obj, obj.default_parameter_name)
+            par = getattr(obj, obj.default_parameter_name)
+            if isinstance(par, finesse.parameter.Parameter):
+                return par
+            else:
+                raise TypeError(
+                    f"Default parameter '{obj.default_parameter_name}' of '{obj}' is "
+                    f" not a parameter, but {type(par)}"
+                )
+        else:
+            raise TypeError(
+                f"'{attr}' does not resolve to a parameter of a component with a "
+                f"default parameter, but to '{obj}'"
+            )
 
 
 def request_dict_reduction(A, B):

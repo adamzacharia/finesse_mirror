@@ -321,3 +321,8 @@ class LostLock(FinesseException):
 class NotChangeableDuringSimulation(FinesseException):
     """Thrown when a parameter is attempted to be changed during a simulation but is
     marked as not changeable during a simulation."""
+
+
+class NoDefaultParameterError(FinesseException):
+    """Raised when trying to convert a string to a parameter, but the string actually
+    resolves to a component that has no default parameter."""
