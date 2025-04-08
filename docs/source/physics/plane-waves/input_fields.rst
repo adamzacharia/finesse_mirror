@@ -258,9 +258,7 @@ and thus the sideband amplitudes are:
    a_{\rm sb} ~ = r ~ \w_{\rm c}/\w_0 ~ a'_{\rm s} ~ E_0,
 
 with the factor :math:`\w_{\rm c}/\w_0` typically being close to one. The units of the
-computed transfer functions are 'output unit per radian'; which are neither common nor
-intuitive. The command ``scale meter`` converts the units into the more common 'Watts
-per meter' by applying the inverse scaling factor :math:`c/\w_0`.
+computed transfer functions are 'output unit per radian'.
 
 When a light field is reflected at the back surface of the mirror, the sideband
 amplitudes are computed accordingly. The same formulae as above can be applied with
