@@ -145,7 +145,7 @@ def stringify_graph_gml(graph):
     return graphbytes.read().decode("utf-8")
 
 
-def scale_si(number, units=None):
+def scale_si(number, units=None, micro="ascii", **kwargs):
     """Convert `number` to an SI-scaled string representation, with optional unit.
 
     Examples
@@ -154,8 +154,19 @@ def scale_si(number, units=None):
     '123.45u'
     >>> scale_si(370e-6, units="m")
     '370 um'
+    >>> scale_si(370e-6, units="m", micro="unicode")
+    '370 µm'
     """
-    return str(_Quantity(number, units=units))
+    if micro not in ["ascii", "unicode", "latex"]:
+        raise ValueError(f"Unrecognized micro option {micro}")
+    mu_map = {
+        "ascii": "u",
+        "unicode": "µ",
+        "latex": "\mu ",
+    }
+    quant = _Quantity(number, units=units)
+    quant.set_prefs(map_sf={"u": mu_map[micro]}, **kwargs)
+    return quant.render()
 
 
 def get_close_matches(

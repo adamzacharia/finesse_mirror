@@ -1191,199 +1191,336 @@ class PropagationSolution(BaseSolution):
         return self.plot("curvature", **kwargs)
 
     def plot(
-        self,
-        *args,
-        filename=None,
-        show=False,
-        ignore=None,
-        name_xoffsets=None,
-        name_yoffsets=None,
-        ylims=None,
-        npts=1000,
-        resolution="adaptive",
-        single_sided=True,
-        subs=None,
+            self,
+            z0=0,
+            annotate=True,
+            use_in=False,
+            reverse=False,
+            include=None,
+            ignore=None,
+            include_AR=False,
+            subs=None,
+            q_target=None,
+            target_kw={},
+            radius_scale=1,
+            radius_pref="",
+            defocus_scale=1,
+            defocus_pref="",
+            figsize=(6.4, 5.5),
     ):
-        """Plot any combination of the beam sizes, accumulated Gouy phases and / or
-        wavefront curvatures over the propagated path.
+        """Plot the beam profile
 
-        The expected, valid positional arguments are any combination of:
-            - "beamsize",
-            - "gouy",
-            - "curvature",
-
-        or "all" to plot all of the above.
-
-        If no positional args are given then the beamsize (first axis) and accumulated
-        Gouy phase (second axis) will be plotted by default.
-
-        The locations of each component will be marked on the figure, unless the
-        component is in `ignore` or the component has "AR" or "HR" in its name.
-
-        Parameters
-        ----------
-        filename : str or file-like, optional
-            Name of a file or existing file object to save the figure to.
-
-        show : bool, optional; default: True
-            Whether to show the figure.
-
-        ignore : component, sequence of, optional
-            A component or sequence of components to ignore when
-            making markers.
-
-        name_xoffsets : dict, optional
-            Dictionary of component names to x-axis offsets for shifting where the
-            component name text is placed. The offset value is interpreted in terms
-            of data co-ordinates.
-
-        name_yoffsets : dict, optional
-            Dictionary of component names to y-axis offsets for shifting where the
-            component name text is placed. The offset value is interpreted in terms
-            of data co-ordinates.
-
-        ylims : dict, optional
-            Dictionary of target names (i.e. "beamsize", "gouy" or "curvature") to
-            manual axis y-limits.
-
-        npts : int, optional; default: 1000
-            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
-
-        resolution : str, optional; default: "adaptive"
-            See equivalent argument in :meth:`.PropagationSolution.all_segments`.
-
-        single_sided : bool
-            If False the beamsize plot is a single positive line.
-
-        subs : dict, optional
-            A dictionary of model parameter to value substitutions
-            to pass to the ``eval`` methods of symbolic expressions.
-
-            If this solution object is not symbolic then this argument
-            is ignored.
-
-        Returns
-        -------
-        fig : Figure
-            Handle to the figure.
-
-        axs : axes
-            The axis handles.
+        Annotations are heavily inspired by Lee McCuller's wield.model package
         """
+        # maybe most of this annotation code could be made a helper function so
+        # that it can be reused for astigmatic plots
+        if reverse:
+            raise NotImplementedError()
+
+        from fnmatch import fnmatch
         import matplotlib.pyplot as plt
+        from matplotlib.text import OffsetFrom
+        from matplotlib.ticker import FuncFormatter
+        # from collections import OrderedDict
 
-        if not args:
-            args = ("beamsize", "gouy")
-        if "all" in args:
-            args = ("beamsize", "gouy", "curvature")
+        fig = plt.figure(figsize=figsize)
+        gs = fig.add_gridspec(3, 1, hspace=0.05)
+        ax0 = fig.add_subplot(gs[0])
+        ax1 = fig.add_subplot(gs[1], sharex=ax0)
+        ax2 = fig.add_subplot(gs[2], sharex=ax0)
 
-        valid_args = ("beamsize", "gouy", "curvature")
-        if any(arg not in valid_args for arg in args):
-            raise ValueError(
-                "Invalid target argument in args, expected any "
-                f"combination of {valid_args} or 'all'"
-            )
+        if use_in:
+            z_unit = 1 / 0.0254
+            raise NotImplementedError()
+        else:
+            z_unit = 1
 
-        if not self.symbolic and subs is not None:
-            warn(f"Ignoring {subs=} kwarg as PropagationSolution is non-symbolic.")
+        if not reverse:
+            z_reversed = None
+            z_map = lambda z: z_unit * (z - z0)
+        else:
+            z_reversed = None  # z_reversed = total_length
+            z_map = lambda z: (z_unit * (z_reversed - (z - z0)))
+            raise NotImplementedError()
 
-        N = len(args)
-        fig, axs = plt.subplots(N, 1, sharex=True)
-        if N == 1:
-            axs = [axs]
+        segments = self.all_segments()
+        next_color = ax0._get_lines.get_next_color()
+        for zz, segment in segments.values():
+            # if ax0.get_lines():
+            #     c = ax0.get_lines()[0].get_color()
+            # else:
+            #     c = None
+            ax0.plot(z_map(zz), segment["beamsize"], c=next_color)
+            ax1.plot(z_map(zz), segment["curvature"], c=next_color)
+            ax2.plot(z_map(zz), segment["gouy"], c=next_color)
 
-        maximums = {k: 0 for k in args}
-        minimums = {k: float("inf") for k in args}
-        data = self.all_segments(
-            *args, w_scale=1e3, npts=npts, resolution=resolution, subs=subs
-        )
-        for zs, segd in data.values():
-            for i, arg in enumerate(args):
-                y = segd[arg]
-                if arg == "beamsize":
-                    if single_sided:
-                        axs[i].plot(zs, y, color="r")
-                    else:
-                        axs[i].fill_between(zs, y, -y, color="r")
-                else:
-                    axs[i].plot(zs, y)
+        # can return here if plotting on an existing plot
 
-                maximums[arg] = max(maximums[arg], y.max())
-                minimums[arg] = min(minimums[arg], y.min())
+        # d_fr_start is the global distance from the start
+        # dz is the distance from the waist of the relevant space
 
+        def process_comp(node, annotate_comps):
+            comp = node.component
+            comp_type = comp.__class__.__name__
+            annotate_comps.append(dict(
+                name=comp.name,
+                comp_type=comp_type,
+                q=self.q(node),
+                d_fr_start=self.position(node),
+            ))
+            if comp_type in ["Mirror", "Beamsplitter"]:
+                annotate_comps[-1]["defocus"] = 2 / comp.Rcx
+            if comp_type == "Lens":
+                annotate_comps[-1]["defocus"] = 1 / comp.f
+
+        def process_space(node_i, node_o, annotate_comps):
+            # space = node_o.space
+            # this assertion won't be true if nodes have been ignored
+            # assert node_i.space == space
+            d_fr_start = self.position(node_o)
+            annotate_comps.append(dict(
+                # name=space.name,
+                name="",
+                comp_type="Space",
+                # dz=space.L.eval(),  # fixme: this will need better eval to accept subs
+                dz=self.position(node_o) - self.position(node_i),
+                # acc_gouy=self.acc_gouy(space),
+                acc_gouy=self.acc_gouy_up_to(node_o) - self.acc_gouy_up_to(node_i),
+                d_fr_start=d_fr_start,
+                zr=self.q(node_o).zr,
+            ))
+            # if this space has a waist, add its information
+            # FIXME: this might not find a waist if a node has been ignored
+            # could probably make a list of waists instead
+            if np.sign(self.q(node_i).S) != np.sign(self.q(node_o).S):
+                annotate_comps.insert(-1, dict(
+                    name="",
+                    comp_type="waist",
+                    d_fr_start=d_fr_start - self.q(node_o).z,
+                    w0=self.q(node_o).w0,
+                    zr=self.q(node_o).zr,
+                ))
+
+        # get information of the components and spaces needing to be annotated
+        # iterate through pairs of nodes, i.e. the endpoints of each space
+        # this is not the same as itertools.pairwise(anno_nodes)
+        if include is None:
+            include = []
+        if not is_iterable(include):
+            include = [include]
         if ignore is None:
             ignore = []
         if not is_iterable(ignore):
             ignore = [ignore]
+        include.append(self.start_node.component.name)
+        include.append(self.end_node.component.name)
+        if not include_AR:
+            ignore.append("*AR*")
 
-        if name_xoffsets is None:
-            name_xoffsets = {}
-        if name_yoffsets is None:
-            name_yoffsets = {}
+        def include_node(node):
+            for pattern in include:
+                if fnmatch(node.component.name, pattern):
+                    return True
+            for pattern in ignore:
+                if fnmatch(node.component.name, pattern):
+                    return False
+            return True
 
-        for node, info in self.node_info.items():
-            if node.is_input:
-                z = self._eval_z_for_display(info, subs=subs)
+        anno_nodes = iter([node for node in self.nodes if include_node(node)])
+        annotate_comps = []
+        for no, ni in zip(anno_nodes, anno_nodes):
+            process_comp(no, annotate_comps)
+            process_space(no, ni, annotate_comps)
+        process_comp(ni, annotate_comps)  # also include the path end point
+        q_final = annotate_comps[-1]["q"]
+        if q_target is not None:
+            annotate_comps.append(dict(
+                name=target_kw.pop("name", "Target"),
+                comp_type="Target",
+                q=q_target,
+                d_fr_start=self.path_length,
+            ))
 
-                comp = node.component
-                if "AR" not in comp.name and comp not in ignore:
-                    name = comp.name
-                    x_offset = name_xoffsets.get(name, 0)
-                    y_offset = name_yoffsets.get(name, 0)
-                    # display the name in a nicer way
-                    name = name.replace("_", "\n")
-                    n_newlines = name.count("\n")
-
-                    for i, arg in enumerate(args):
-                        if not i:
-                            axs[i].axvline(
-                                z, 0.12 + 0.1 * n_newlines, color="k", linestyle="--"
-                            )
-
-                            if arg == "beamsize" and not single_sided:
-                                ytext_pos = -1 * maximums[arg]
-                            else:
-                                ytext_pos = minimums[arg]
-
-                            ytext_pos += y_offset
-                            axs[i].text(
-                                z + x_offset, ytext_pos, name, ha="center", va="center"
-                            )
-                        else:
-                            axs[i].axvline(z, color="k", linestyle="--")
-
-        for ax in axs:
-            ax.set_xlim(0, None)
-
-        axs[-1].set_xlabel("Distance [m]")
-
-        ylabel_mappings = {
-            "beamsize": "Beam size [mm]",
-            "gouy": "Gouy phase\naccumulation [deg]",
-            "curvature": "Wavefront curvature [1/m]",
+        # now make the annotation text
+        descriptions = []
+        format_si = partial(scale_si, prec=2, micro="unicode")
+        name_map = {
+            "Beamsplitter": "BS",
+            "DirectionalBeamsplitter": "Faraday",
         }
-        if ylims is None:
-            ylims = {}
-        for i, arg in enumerate(args):
-            if arg != "beamsize":
-                ylim = ylims.get(arg, None)
-                if ylim is None:
-                    axs[i].set_ylim(0 if arg == "gouy" else None, maximums[arg])
+        for comp in annotate_comps:
+            if comp["comp_type"] == "Space":
+                desc = "@{:s}: Space $\Delta z=${:s}, $\Delta\psi$=${:0.0f}^\circ$, $z_R$={:s}".format(
+                    format_si(comp["d_fr_start"], units="m"),
+                    format_si(comp["dz"], units="m"),
+                    comp["acc_gouy"],
+                    format_si(comp["zr"], units="m")
+                )
+                color = "xkcd:tangerine"
+                zorder = 2
+            elif comp["comp_type"] == "waist":
+                desc = "@{:s}: Waist $w_0$={:s}, $z_R$={:s}".format(
+                    format_si(comp["d_fr_start"], units="m"),
+                    format_si(comp["w0"], units="m"),
+                    format_si(comp["zr"], units="m"),
+                )
+                color = "xkcd:kelly green"
+                zorder = 3
+            elif comp["comp_type"] == "Target":
+                q = comp["q"]
+                desc = "{:s}, {:0.2f}% mismatch: $w$={:s}, $S$={:s}, $z$={:s}".format(
+                    comp["name"],
+                    q.mismatch(q, q_final) * 100,
+                    format_si(q.w, units="m"),
+                    format_si(q.S, units="D"),
+                    format_si(q.z, units="m"),
+                )
+                # color = "xkcd:deep red"
+                # if "color" in target_kw:
+                #     target_color = color = target_kw["color"]
+                # elif "c" in target_kw:
+                #     target_color = color = target_kw["c"]
+                # else:
+                #     target_color = color = ax0._get_lines.get_next_color()
+                # if the target color isn't specified, make it the next color in the cycle
+                color = target_kw.pop("color", None)
+                if color is None:
+                    color = target_kw.pop("c", None)
+                if color is None:
+                    color = ax0._get_lines.get_next_color()
+                target_kw["color"] = color
+                zorder = 4
+            else:
+                q = comp["q"]
+                if comp["comp_type"] in ["Mirror", "Beamsplitter", "Lens"]:
+                    defocus_string = f"{format_si(comp['defocus'], units='D')} "
                 else:
-                    axs[i].set_ylim(ylim[0], ylim[1])
+                    defocus_string = ""
+                desc = "{:s}{:s} {:s}: $w$={:s}, $S$={:s}, $z$={:s}".format(
+                    # format_si(comp["d_fr_start"], units="m"),
+                    defocus_string,
+                    name_map.get(comp["comp_type"], comp["comp_type"]),
+                    comp["name"],
+                    format_si(q.w, units="m"),
+                    format_si(q.S, units="D"),
+                    format_si(q.z, units="m"),
+                )
+                color = "xkcd:purple"
+                zorder = 3
+            descriptions.append(dict(
+                d_fr_start=comp["d_fr_start"],
+                desc=desc,
+                name=comp["name"],
+                anno_kw=dict(color=color, zorder=zorder),
+                line_kw=dict(color=color, zorder=zorder),
+            ))
 
-            ylabel = ylabel_mappings.get(arg, arg)
-            axs[i].set_ylabel(ylabel)
+        Ls = np.array([desc["d_fr_start"] for desc in descriptions])
+        xlow, xhigh = ax0.get_xlim()
+        xmid = (xlow + xhigh) / 2
+        if annotate == "top":
+            idx_mid = len(descriptions)
+        elif annotate == "bottom":
+            idx_mid = 0
+        else:
+            idx_mid = np.searchsorted(Ls, xmid)
 
-        if filename is not None:
-            fig.savefig(filename)
-        if show:
-            plt.show()
+        if not reverse:
+            left_list = descriptions[:idx_mid]
+            right_list = descriptions[idx_mid:]
+        else:
+            left_list = descriptions[:idx_mid:-1]
+            right_list = descriptions[idx_mid::-1]
 
-        if N == 1:
-            return fig, axs[0]
+        bbox_args = dict(
+            alpha=0,
+            ec=None,
+            fc=None,
+        )
+        arrow_kwargs = dict(
+            arrowstyle="->",
+            connectionstyle="angle,angleB=90,angleA=180,rad=3",
+            linewidth=0.75,
+        )
+        line_kwargs = dict(
+            linestyle="--",
+            linewidth=1,
+        )
+        fsize_sep = 15
 
-        return fig, axs
+        for idx, desc in enumerate(reversed(left_list)):
+            arrow_kw = arrow_kwargs.copy()
+            arrow_kw.update(desc["anno_kw"])
+            line_kw = line_kwargs.copy()
+            line_kw.update(desc["line_kw"])
+            ax0.annotate(
+                desc["desc"],
+                xy=(desc["d_fr_start"], 1),  # do zmap here
+                xycoords=ax0.get_xaxis_transform(),
+                xytext=(0, 8 + fsize_sep * idx),
+                textcoords=OffsetFrom(ax0.bbox, (1, 1), "points"),
+                ha="right",
+                va="bottom",
+                bbox=bbox_args,
+                arrowprops=arrow_kw,
+            )
+            for ax in fig.axes:
+                ax.axvline(desc["d_fr_start"], **line_kw)  # do zmap here
+        for idx, desc in enumerate(right_list):
+            arrow_kw = dict(arrow_kwargs)
+            arrow_kw.update(desc["anno_kw"])
+            line_kw = line_kwargs.copy()
+            line_kw.update(desc["line_kw"])
+            ax2.annotate(
+                desc["desc"],
+                xy=(desc["d_fr_start"], -0.15),  # do zmap here
+                xycoords=ax2.get_xaxis_transform(),
+                xytext=(0, -34 - fsize_sep * idx),
+                textcoords=OffsetFrom(ax2.bbox, (0, 0), "points"),
+                ha="left",
+                va="bottom",
+                bbox=bbox_args,
+                arrowprops=arrow_kw,
+            )
+            for ax in fig.axes:
+                ax.axvline(desc["d_fr_start"], **line_kw)  # do zmap here
+
+        z_end = self.position(self.end_node)
+        if q_target is not None:
+            if "marker" not in target_kw:
+                target_kw["marker"] = "X"
+            ax0.plot(z_end, q_target.w, **target_kw)
+            ax1.plot(z_end, q_target.S, **target_kw)
+            ax2.plot(z_end, self.acc_gouy_up_to(self.end_node), **target_kw)
+            ax0.set_xlim(self.position(self.start_node), 1.01 * z_end)
+        else:
+            ax0.set_xlim(self.position(self.start_node), z_end)
+
+        for ax in fig.axes:
+            ax.grid(True, which="major", alpha=0.5)
+            ax.grid(True, which="minor", alpha=0.2)
+        for ax in fig.axes[:-1]:
+            plt.setp(ax.get_xticklabels(), visible=False)
+
+        if radius_pref == "u":
+            radius_pref = "µ"
+        ax0.set_ylabel(f"Beam radius [{radius_pref}m]")
+        ax1.set_ylabel(f"Defocus [{defocus_pref}D]")
+        ax2.set_ylabel("Acc. Gouy\nphase [deg]")
+        ax0.yaxis.set_major_formatter(
+            FuncFormatter(lambda v, p: f"{v * radius_scale:0.1f}")
+        )
+        ax1.yaxis.set_major_formatter(
+            FuncFormatter(lambda v, p: f"{v * defocus_scale:0.1f}")
+        )
+        if use_in:
+            path_label = "Path [in]"
+        else:
+            path_label = "Path [m]"
+        xlabel = ax2.set_xlabel(path_label, labelpad=-8)
+        xlabel.set_position((-0.03, 0.1))
+        xlabel.set_horizontalalignment("right")
+        return fig, fig.axes
 
     def animate_beamsizes(self, subs, **kwargs):
         """Animate the beam sizes over the propagated path.
