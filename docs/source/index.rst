@@ -24,6 +24,7 @@
 
     getting_started/index
     examples/index
+    how_to_cite.rst
     usage/index
     physics/index
     developer/index
