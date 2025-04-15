@@ -408,7 +408,7 @@ class PropagationSolution(BaseSolution):
                 M = out_M
             else:
                 raise RuntimeError(
-                    "Bug encountered! No composite ABCD matrix entry found "
+                    "No composite ABCD matrix entry found "
                     f"at the port {up_to.full_name}."
                 )
 
@@ -693,7 +693,7 @@ class PropagationSolution(BaseSolution):
             if z1 is not None and z2 is not None:
                 if z1 != z2:
                     raise RuntimeError(
-                        f"Bug encountered! Positions of nodes {point.i.full_name} "
+                        f"Positions of nodes {point.i.full_name} "
                         f"and {point.o.full_name} not equal ({z1} != {z2})"
                     )
                 z = z1

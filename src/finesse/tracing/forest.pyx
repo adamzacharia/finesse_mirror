@@ -11,6 +11,7 @@ beam tracing library provides.
 
 from finesse.cymath.math cimport float_eq
 from finesse.cymath.gaussbeam cimport is_abcd_changing
+from finesse.tracing.tree import get_tracing_tree
 from finesse.tracing.tree cimport is_surface_refl
 from finesse.components.node import NodeDirection
 
@@ -239,8 +240,7 @@ cdef class TraceForest:
         cdef OrderedSet diff = self.find_untraversed_nodes()
         if len(diff):
             raise BeamTraceException(
-                "Bug encountered! The following optical nodes are missing from the "
-                f"model trace forest:\n{diff}"
+                f"The following optical nodes were not traced to. Ensure that a cavity or gaussian beam parameter is set that can reach them:\n{diff}"
             )
 
     cpdef void clear(self) noexcept:
@@ -455,8 +455,10 @@ cdef class TraceForest:
         if not diff:
             return 0
 
+        tree = get_tracing_tree(self.model.optical_network)
+
         for node in diff:
-            pre = list(self.model.optical_network.predecessors(node.full_name))
+            pre = list(tree.predecessors(node.full_name))
             node_nr = refractive_index(node)
             for pre_node_name in pre:
                 pre_node = self.node_from_name(pre_node_name)
@@ -479,14 +481,14 @@ cdef class TraceForest:
                 branch_start_nodes[node] = pre_node, self.find_dependency_from_node(pre_node)
                 break
 
-        if not branch_start_nodes:
+        if len(branch_start_nodes) == 0:
             # Shouldn't ever have a case where a branched node does not have
             # a predecessor (when doing symmetric planting), so if this
             # happens a bug has been encountered
             if self.symmetric:
-                raise RuntimeError(
-                    "Bug encountered! Could not create branch trees from "
-                    f"the following missed nodes: {diff}"
+                raise BeamTraceException(
+                    "These nodes were not reachable by the tracer and their beam parameter could not be set."
+                    f"Ensure that you have set a cavity or gaussian beam parameter that can reach them: {tuple(n.full_name for n in diff)}"
                 )
             # But if we're not a symmetric forest, then this will occur in
             # most cases as (for anything but extremely simple files) there
@@ -758,7 +760,7 @@ cdef class TraceForest:
         """Finds the dependency object associated with the optical `node`.
 
         If no tree is found associated with this node, and `raise_not_found` is true,
-        then a ``RuntimeError`` is raised. Otherwise `None` is returned.
+        then a ``BeamTraceException`` is raised. Otherwise `None` is returned.
 
         Parameters
         ----------
@@ -766,7 +768,7 @@ cdef class TraceForest:
             An optical node.
 
         raise_not_found : bool, optional; default: True
-            Raises a RuntimeError if no dependency found. Returns `None` if False.
+            Raises a BeamTraceException if no dependency found. Returns `None` if False.
         """
         cdef:
             Py_ssize_t tree_idx
@@ -780,9 +782,8 @@ cdef class TraceForest:
                 return found.dependency
 
         if raise_not_found:
-            raise RuntimeError(
-                "Bug encountered! Could not find a dependency object "
-                f"associated with node {node.full_name} in the trace forest."
+            raise BeamTraceException(
+                f"Could not find a dependency object associated with node {node.full_name} in the trace forest."
             )
         else:
             return None
@@ -1011,8 +1012,8 @@ cdef class TraceForest:
                         node.component
                         snode.component
                         if node.component is not snode.component:
-                            raise RuntimeError(
-                                "Bug encountered! Found an intersection coupling "
+                            raise BeamTraceException(
+                                "Found an intersection coupling "
                                 f"{node.full_name} -> {snode.full_name} which "
                                 "does not occur across the same connector. Mode "
                                 "mismatches must not occur across Spaces in Finesse."

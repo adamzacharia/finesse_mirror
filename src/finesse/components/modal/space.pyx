@@ -522,7 +522,7 @@ cdef _space_mismatch_bug_report(
     mag_diff = cabs(q2e - q2)
 
     return (
-        f"Bug encountered! Mismatch in space {ws.owner.name} "
+        f"Mismatch in space {ws.owner.name} "
         f"from {node1_name} -> {node2_name}:"
         f"\n    STORED q{direction} @ {node2_name} = {q2}"
         f"\n    EXPECTED q{direction} = {q2e}"

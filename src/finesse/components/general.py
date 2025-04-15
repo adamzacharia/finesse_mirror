@@ -10,7 +10,7 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
-from finesse.exceptions import ComponentNotConnected, NoCouplingError
+from finesse.exceptions import ComponentNotConnected, NoCouplingError, NoABCDCoupling
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
@@ -354,6 +354,7 @@ class Connector(ModelElement):
         self.__nodes = OrderedDict()
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
+        self._trace_through = True
 
     def __nodes_of(self, *node_types):
         return tuple([node for node in self.nodes.values() if node.type in node_types])
@@ -805,10 +806,21 @@ class Connector(ModelElement):
         key = (from_node, to_node, direction)
 
         if key not in self._abcd_matrices:
-            # If an optical coupling exists and no abcd has been specfied
-            # then we can assume it is an identity transformation
-            M_sym = np.eye(2, dtype=object)
-            M_num = np.eye(2)
+            if allow_reverse:
+                return self.ABCD(
+                    to_node.opposite,
+                    from_node.opposite,
+                    direction=direction,
+                    symbolic=symbolic,
+                    copy=copy,
+                    retboth=retboth,
+                    allow_reverse=False,
+                )
+            else:
+                raise NoABCDCoupling(
+                    f"ABCD matrix for coupling {from_node.full_name} -> {to_node.full_name} "
+                    f"has not been defined for direction '{direction}' ({type(from_node.component)})"
+                )
         else:
             M_sym, M_num = self._abcd_matrices[key]
             if M_sym is None:

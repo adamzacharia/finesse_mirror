@@ -19,10 +19,34 @@ from finesse.cymath.gaussbeam cimport (
     c_abcd_multiply,
     is_abcd_changing,
 )
-
 from finesse.gaussian import BeamParam
 from finesse.exceptions import TotalReflectionError
 from finesse.utilities import refractive_index
+
+
+def get_tracing_tree(optical_network: nx.DiGraph) -> nx.DiGraph:
+    """Creates a view of an optical network that removes edges that should
+    not be ABCD traced. These are determined by checking the objects
+    Connector._trace_through flag.
+    """
+    def criteria(edge_data: dict):
+        if len(edge_data) == 0:
+            return False
+        owner = edge_data["owner"]()
+        return not owner._trace_through
+
+    # Here we search through and find any elements that we should not trace through
+    edges_to_remove = [
+        edge
+        for edge in optical_network.edges
+        if criteria(optical_network.get_edge_data(*edge))
+    ]
+
+    # Create subgraph view without those edges
+    def edge_filter(u, v):
+        return (u, v) not in edges_to_remove and (v, u) not in edges_to_remove
+
+    return nx.subgraph_view(optical_network, filter_edge=edge_filter)
 
 
 cdef class TraceTree:
@@ -357,7 +381,8 @@ cdef class TraceTree:
             excl = OrderedSet(exclude)
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
-        tree = nx.bfs_tree(model.optical_network, node.full_name)
+
+        tree = nx.bfs_tree(get_tracing_tree(model.optical_network), node.full_name)
         sub_trees = {}
         cdef Py_ssize_t i, j
 
@@ -372,8 +397,10 @@ cdef class TraceTree:
 
             excl.add(n)
 
-            if not i:
-                root = parent = TraceTree.initialise(n, dependency, &is_dependency_changing)
+            if i == 0:
+                # Initialise first round and store as the parent
+                root = TraceTree.initialise(n, dependency, &is_dependency_changing)
+                parent = root
             else:
                 parent = sub_trees.get(n_name, None)
                 if parent is None:
@@ -385,7 +412,7 @@ cdef class TraceTree:
                 if nbr in excl or (symmetric and nbr.opposite in excl):
                     continue
 
-                if not j:
+                if j == 0:
                     sub_trees[nbr_name] = parent.add_left(
                         TraceTree.initialise(nbr, dependency, &is_dependency_changing)
                     )

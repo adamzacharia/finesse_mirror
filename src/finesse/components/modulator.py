@@ -4,6 +4,7 @@ import logging
 import finesse
 import numpy as np
 
+from finesse.tracing import abcd
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.parameter import (
@@ -223,6 +224,16 @@ class Modulator(Connector, FrequencyGenerator):
     @order.setter
     def order(self, value):
         self.__order = int(value)
+
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
 
     def _get_workspace(self, sim):
         from finesse.components.modal.modulator import (
