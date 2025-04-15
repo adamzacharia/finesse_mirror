@@ -92,7 +92,7 @@ def tb(colors=True):
         (for example, html and pdf docs)
     """
     tb = traceback_handler_instance()
-    tb.show_last(colors=colors)
+    tb.show_last()  # colors=colors) # breaking change for the doc builds
 
 
 def has_pygraphviz():
