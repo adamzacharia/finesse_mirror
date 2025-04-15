@@ -13,7 +13,7 @@ repos:
       rev: v0.7.3
       hooks:
         - id: pydocstringformatter
-          args: ["--write", "--max-line-length", "88"]
+          args: ["--write", "--max-line-length", "88", "--no-split-summary-body", "--no-closing-quotes", "--no-final-period"]
     - repo: local
       hooks:
         - id: check-build-requirements-mismatch
