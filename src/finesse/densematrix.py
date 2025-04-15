@@ -244,7 +244,7 @@ class DenseMatrix:
         self.rhs[:] = 0
 
     def solve(self, transpose=False, conjugate=False):
-        """solve(self, transpose, conjugate)
+        """Solve(self, transpose, conjugate)
 
         Solve the matrix with options for transposing and conjugating.
 

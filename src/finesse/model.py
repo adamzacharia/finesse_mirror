@@ -345,7 +345,6 @@ class Model(Freezable):
         path : Path
             The path the model was saved to.
 
-
         Examples
         --------
         >>> model.save('mymodel.pkl')
@@ -584,7 +583,7 @@ class Model(Freezable):
 
     @property
     def parameters(self):
-        "Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."
+        """Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."""
         return tuple(self.__model_parameters.values())
 
     @property

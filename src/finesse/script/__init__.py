@@ -528,7 +528,6 @@ def help_(directive, spec=None):
     Like the Python builtin :func:`help`, this opens a pager containing the help text in
     the current console.
 
-
     Parameters
     ----------
     directive : any
