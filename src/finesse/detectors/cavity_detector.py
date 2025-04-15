@@ -200,7 +200,7 @@ class CavityPropertyDetector(Detector):
 
     def _set_cavity(self):
         if not self.has_model:
-            raise RuntimeError(f"Bug encountered! No model associated with {self.name}")
+            raise RuntimeError(f"No model associated with {self.name}")
 
         if not isinstance(self.cavity, Cavity):
             cavity = self._model.elements.get(self.cavity, None)

@@ -304,7 +304,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
 
         if ws is None:
             raise RuntimeError(
-                "Bug encountered! Could not find a workspace associated "
+                "Could not find a workspace associated "
                 f"with the component of name {comp.name}"
             )
 
@@ -393,7 +393,7 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
 
             if self.gouy_targets[i] == NULL:
                 raise RuntimeError(
-                    "Bug encountered! Could not find a workspace associated "
+                    "Could not find a workspace associated "
                     f"with the Space of name {space.name}"
                 )
 

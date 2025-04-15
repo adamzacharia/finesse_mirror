@@ -691,7 +691,7 @@ class OpticalNode(Node):
             qx, _ = trace.get(self, (None, None))
             if qx is None:
                 raise RuntimeError(
-                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    f"Could not find entry for {self.full_name} "
                     "in last stored beam trace solution of the model."
                 )
 
@@ -739,7 +739,7 @@ class OpticalNode(Node):
             _, qy = trace.get(self, (None, None))
             if qy is None:
                 raise RuntimeError(
-                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    f"Could not find entry for {self.full_name} "
                     "in last stored beam trace solution of the model."
                 )
 

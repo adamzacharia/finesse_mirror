@@ -4,11 +4,40 @@ from collections import OrderedDict
 import pytest
 import finesse
 import numpy as np
+import networkx as nx
 
+import finesse.components
 from finesse.cymath.gaussbeam import transform_q
 from finesse.components import Cavity, Laser, Mirror
 from finesse.exceptions import BeamTraceException
 from finesse.gaussian import BeamParam
+from finesse.tracing.tree import get_tracing_tree
+
+
+def test_dont_trace_through():
+    model = finesse.Model()
+    laser1 = model.add(finesse.components.Laser("laser1"))
+    mirror = model.add(finesse.components.Mirror("mirror"))
+    laser2 = model.add(finesse.components.Laser("laser2"))
+    mirror._trace_through = False
+    model.link(laser1, mirror, laser2)
+    graph_view = get_tracing_tree(model.optical_network)
+    graph = nx.bfs_tree(graph_view, laser1.p1.o.full_name)
+
+    assert (
+        "telescope.p2.o" not in graph.nodes
+    ), "Should be no connection to telescope.p2.o from laser1"
+    assert (
+        "telescope.p1.i" not in graph.nodes
+    ), "Should be no connection to telescope.p1.i from laser1"
+
+    graph = nx.bfs_tree(graph_view, laser2.p1.o.full_name)
+    assert (
+        "telescope.p1.o" not in graph.nodes
+    ), "Should be no connection to telescope.p1.o from laser2"
+    assert (
+        "telescope.p2.i" not in graph.nodes
+    ), "Should be no connection to telescope.p2.i from laser2"
 
 
 def test_laser_to_mirror_trace(model):

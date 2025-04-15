@@ -8,6 +8,7 @@ from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeDirection, NodeType
 from finesse.utilities import refractive_index
 from finesse.symbols import Matrix, Constant
+from finesse.tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -90,6 +91,18 @@ class DirectionalBeamsplitter(Connector):
                     f"{self.name}.P4i_P2o": Constant(1),
                     f"{self.name}.P2i_P1o": Constant(1),
                 }
+
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p3.o, direction),
+                (self.p3.i, self.p4.o, direction),
+                (self.p4.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
 
     def _get_workspace(self, sim):
         from finesse.components.modal.workspace import KnmConnectorWorkspace

@@ -36,6 +36,7 @@ from .electronics import (
     Cheby1Filter,
     TestPoint,
 )
+from .telescope import Telescope
 from .dof import DegreeOfFreedom
 from .mechanical import SuspensionTFPlant, FreeMass, Pendulum, SuspensionZPK
 
@@ -79,4 +80,5 @@ __all__ = (
     "FrequencyLoss",
     "SuspensionZPK",
     "TestPoint",
+    "Telescope",
 )

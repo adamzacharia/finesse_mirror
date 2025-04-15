@@ -3873,21 +3873,26 @@ class Model(Freezable):
             nr2 = refractive_index(node2)
             # Both nodes attached to same component by definition
             comp = node1.component
-            Mx = comp.ABCD(node1, node2, direction="x")
-            My = comp.ABCD(node1, node2, direction="y")
+            if comp._trace_through is True:
+                Mx = comp.ABCD(node1, node2, direction="x")
+                My = comp.ABCD(node1, node2, direction="y")
 
-            qx1_matched = transform_beam_param(Mx, qx1, nr1, nr2)
-            qy1_matched = transform_beam_param(My, qy1, nr1, nr2)
+                qx1_matched = transform_beam_param(Mx, qx1, nr1, nr2)
+                qy1_matched = transform_beam_param(My, qy1, nr1, nr2)
 
-            mismatches[(node1, node2)] = {}
-            if qx1_matched != qx2:
-                mismatches[(node1, node2)]["x"] = BeamParam.mismatch(qx1_matched, qx2)
-            if qy1_matched != qy2:
-                mismatches[(node1, node2)]["y"] = BeamParam.mismatch(qy1_matched, qy2)
+                mismatches[(node1, node2)] = {}
+                if qx1_matched != qx2:
+                    mismatches[(node1, node2)]["x"] = BeamParam.mismatch(
+                        qx1_matched, qx2
+                    )
+                if qy1_matched != qy2:
+                    mismatches[(node1, node2)]["y"] = BeamParam.mismatch(
+                        qy1_matched, qy2
+                    )
 
-            # Remove the entry if the mismatch values in both planes were zero
-            if not mismatches[(node1, node2)]:
-                del mismatches[(node1, node2)]
+                # Remove the entry if the mismatch values in both planes were zero
+                if not mismatches[(node1, node2)]:
+                    del mismatches[(node1, node2)]
 
         return mismatches
 
@@ -4497,7 +4502,7 @@ class Model(Freezable):
         Ndeps = len(self.cavities) + len(self.gausses)
         if Norder != Ndeps:
             raise BeamTraceException(
-                f"Bug encountered! Length of trace order dependency list ({Norder}) "
+                f"Length of trace order dependency list ({Norder}) "
                 f"not equal to number of tracing dependencies ({Ndeps})."
             )
 
