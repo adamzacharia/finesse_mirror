@@ -23,7 +23,7 @@ class Telescope(Connector):
     or a cavity on both sides of the telescope. If not, a tracing error will
     occur.
 
-    Currently no losses, mismatch, or mislaignments can be induced at this
+    Currently no losses, mismatch, or misalignments can be induced at this
     telescope. There is no accumulated Gouy phase or plane-wave propagation
     phase.
 

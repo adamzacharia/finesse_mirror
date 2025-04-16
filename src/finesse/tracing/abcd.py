@@ -6,8 +6,8 @@ from finesse.exceptions import TotalReflectionError
 
 def none():
     """Unit matrix for no propagation."""
-    # Return object as it is used symbolic matrix products not floating
-    return np.array([[1.0, 0], [0.0, 1.0]], dtype=object)
+    # Return object as it is used for symbolic matrix products not floating point
+    return np.array([[1.0, 0.0], [0.0, 1.0]], dtype=object)
 
 
 def space(L, nr=1):

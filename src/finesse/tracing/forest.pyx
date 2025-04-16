@@ -487,8 +487,8 @@ cdef class TraceForest:
             # happens a bug has been encountered
             if self.symmetric:
                 raise BeamTraceException(
-                    "These nodes were not reachable by the tracer and their beam parameter could not be set."
-                    f"Ensure that you have set a cavity or gaussian beam parameter that can reach them: {tuple(n.full_name for n in diff)}"
+                    f"These nodes were not reachable by the tracer and their beam parameter could not be set: {tuple(n.full_name for n in diff)}. "
+                    "Ensure that you have set a cavity or gaussian beam parameter that can reach them."
                 )
             # But if we're not a symmetric forest, then this will occur in
             # most cases as (for anything but extremely simple files) there

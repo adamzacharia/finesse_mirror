@@ -1,7 +1,11 @@
+import numpy as np
 import pytest
+
 import finesse
 import finesse.components
-import numpy as np
+
+from finesse.detectors import FieldDetector
+from finesse.exceptions import BeamTraceException
 
 
 @pytest.fixture
@@ -17,30 +21,27 @@ def telescope_model():
 
 def test_telescope_fields(telescope_model):
     # ensure fields transmit with a mode-mismatch unperturbed
-    model = telescope_model.deepcopy()
-    model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
-    model.laser2.p1.o.q = finesse.BeamParam(w0=0.2, z=0.2)
-    model.laser2.set_output_field([0, 1, 0], model.homs)
+    telescope_model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
+    telescope_model.laser2.p1.o.q = finesse.BeamParam(w0=0.2, z=0.2)
+    telescope_model.laser2.set_output_field([0, 1, 0], telescope_model.homs)
 
-    model.add(finesse.detectors.FieldDetector("E1", model.telescope.p1.o, 0))
-    model.add(finesse.detectors.FieldDetector("E2", model.telescope.p2.o, 0))
-    out = model.run()
+    telescope_model.add(FieldDetector("E1", telescope_model.telescope.p1.o, 0))
+    telescope_model.add(FieldDetector("E2", telescope_model.telescope.p2.o, 0))
+    out = telescope_model.run()
 
     assert np.allclose(out["E2"], [1, 0, 0])
     assert np.allclose(abs(out["E1"]), [0, 1, 0])
 
 
 def test_telescope_detect_mismatches(telescope_model):
-    model = telescope_model.deepcopy()
-    model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
-    model.laser2.p1.o.q = finesse.BeamParam(w0=0.2, z=0.2)
-    assert len(model.detect_mismatches()) == 0
+    telescope_model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
+    telescope_model.laser2.p1.o.q = finesse.BeamParam(w0=0.2, z=0.2)
+    assert len(telescope_model.detect_mismatches()) == 0
 
 
 def test_telescope_trace_error(telescope_model):
-    model = telescope_model.deepcopy()
-    model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
+    telescope_model.laser1.p1.o.q = finesse.BeamParam(w0=0.1, z=0.1)
 
-    with pytest.raises(finesse.exceptions.BeamTraceException):
+    with pytest.raises(BeamTraceException):
         # missing beam parameters on laser2 side
-        model.beam_trace()
+        telescope_model.beam_trace()

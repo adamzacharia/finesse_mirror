@@ -22,15 +22,15 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Added
 =====
-- Added new Telescope component which represents an ideal telescope between to
-  parts of an optical system. For example, it allows the use to perfectly mode
-  match two cavities without needing to design or specify the exact telescope
-  details.
-- Connector._trace_through has been added as an internal flag to stop the beam
-  tracer from trying to trace through a connector. This can be used for
-  components like Telescope, which only connect optical fields and shouldn't
-  allow beam tracing through it as it isn't well defined. Or the user could use
-  this to fix a place that a mismatch should occur.
+- Added new :class:`finesse.components.telescope.Telescope` component which represents
+  an ideal telescope between to parts of an optical system. For example, it allows the
+  use to perfectly mode match two cavities without needing to design or specify the
+  exact telescope details.
+- :attribute:`finesse.components.general.Connector._trace_through`` has been added as an
+  internal flag to stop the beam tracer from trying to trace through a connector. This
+  can be used for components like :class:`finesse.components.telescope.Telescope`, which
+  only connect optical fields and shouldn't allow beam tracing through it as it isn't
+  well defined. Or the user could use this to fix a place that a mismatch should occur.
 
 Fixed
 =====
@@ -44,10 +44,11 @@ Fixed
 
 Changed
 =======
-- Connector components no longer assume that an identity ABCD matrix is the
-  default. This means that if you have a connector that does not specify it's
-  ABCD matrix for each optical connection you may see a NoABCDCoupling exception
-  raised now, when you would not have before.
+- :class:`finesse.components.general.Connector` components no longer assume that an
+  identity ABCD matrix is the default. This means that if you have a connector that does
+  not specify its ABCD matrix for each optical connection, you may see a
+  :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
+  have before.
 
 
 Added

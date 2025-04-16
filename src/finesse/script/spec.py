@@ -538,6 +538,9 @@ class KatSpec:
                 components.SignalGenerator, "signal_generator", short_name="sgen"
             )
         )
+        self.register_element(
+            make_element(components.Telescope, "telescope", short_name="tel")
+        )
 
         ## Detectors.
         self.register_element(
