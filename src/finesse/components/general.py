@@ -787,10 +787,19 @@ class Connector(ModelElement):
 
         Raises
         ------
-        err : :class:`ValueError`
+        :class:`finesse.exceptions.NoCouplingError`
             If no coupling exists between `from_node` and `to_node`.
+        :class:`finesse.exceptions.NoABCDCoupling`
+            If no ABCD matrix has been defined for the requested coupling.
+        :class:`finesse.exceptions.TotalReflectionError`
+            Total reflection of a beam at a component when performing beam tracing.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        for n in (from_node, to_node):
+            if n.type is not NodeType.OPTICAL:
+                raise TypeError(
+                    f"ABCD matrix only defined between optical nodes, not {n}"
+                )
         try:
             self.check_coupling(from_node, to_node)
         except NoCouplingError:
@@ -824,6 +833,8 @@ class Connector(ModelElement):
         else:
             M_sym, M_num = self._abcd_matrices[key]
             if M_sym is None:
+                # mkolk: currently only the beamsplitter saves an exception in the
+                # _abcd_matrices dict.
                 # Symbolic M is None if an error occurred during the tracing
                 # In such a case M_num is a TotalReflectionError or
                 # some other exception instance

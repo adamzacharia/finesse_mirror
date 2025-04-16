@@ -25,19 +25,19 @@ def test_dont_trace_through():
     graph = nx.bfs_tree(graph_view, laser1.p1.o.full_name)
 
     assert (
-        "telescope.p2.o" not in graph.nodes
-    ), "Should be no connection to telescope.p2.o from laser1"
+        "mirror.p2.o" not in graph.nodes
+    ), "Should be no connection to mirror.p2.o from laser1"
     assert (
-        "telescope.p1.i" not in graph.nodes
-    ), "Should be no connection to telescope.p1.i from laser1"
+        "mirror.p2.i" not in graph.nodes
+    ), "Should be no connection to mirror.p1.i from laser1"
 
     graph = nx.bfs_tree(graph_view, laser2.p1.o.full_name)
     assert (
-        "telescope.p1.o" not in graph.nodes
-    ), "Should be no connection to telescope.p1.o from laser2"
+        "mirror.p1.o" not in graph.nodes
+    ), "Should be no connection to mirror.p1.o from laser2"
     assert (
-        "telescope.p2.i" not in graph.nodes
-    ), "Should be no connection to telescope.p2.i from laser2"
+        "mirror.p1.i" not in graph.nodes
+    ), "Should be no connection to mirror.p2.i from laser2"
 
 
 def test_laser_to_mirror_trace(model):
