@@ -50,6 +50,17 @@ Changed
   raised now, when you would not have before.
 
 
+Added
+=====
+- Added an option to specify the transmission and reflection conventions for
+  :class:`finesse.components.mirror.Mirror` and
+  :class:`finesse.components.beamsplitter.Beamsplitter`. The transmission and
+  reflection phase relationship can be changed by setting the
+  ``imaginary_transmission`` to either real or imaginary. By default this is
+  imaginary (True), so a :math:`\I` phase on transmission. If set to be the real
+  convention then the phase is 0 on transmission and 180 degrees on reflection
+  on the port 1 side.
+
 ***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
 ***************************************************

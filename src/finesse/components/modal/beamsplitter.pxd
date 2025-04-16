@@ -272,6 +272,7 @@ cdef class BeamsplitterWorkspace(KnmConnectorWorkspace):
         bint z_signal_enabled
         bint yaw_signal_enabled
         bint pitch_signal_enabled
+        bint imaginary_transmission
     cdef:
         BeamsplitterValues cvalues
         BeamsplitterOpticalConnections boc

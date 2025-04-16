@@ -6,6 +6,9 @@
 import pytest
 import numpy as np
 from numpy.testing import assert_allclose
+from finesse.components import Mirror, Beamsplitter
+from finesse.analysis.actions import FrequencyResponse3
+from finesse import Model
 
 
 @pytest.fixture
@@ -249,3 +252,60 @@ def test_signal_refl_mech_z_model_sympy(signal_refl_mech_z_model):
     assert abs(carrier - out["carrier"]) / abs(carrier) < 1e-15
     assert abs(upper - out["upper"]) / abs(upper) < 1e-15
     assert abs(lower - out["lower"]) / abs(lower) < 1e-15
+
+
+@pytest.fixture(
+    params=[
+        (convention, v2_phase)
+        for convention in [True, False]
+        for v2_phase in [True, False]
+    ]
+)
+def imaginary_transmission_sol(request):
+    """Model for testing the transmission conventions."""
+    (conv, v2_phase) = request.param
+    model = Model()
+    model.add(Mirror("M", T=0.5, L=0, imaginary_transmission=conv))
+    model.add(Beamsplitter("BS", T=0.5, L=0, imaginary_transmission=conv))
+    # the v3 phases code is used only if the indices of refraction are different
+    # so connect a mirror to a beamsplitter with a space with nr=1.45 to force
+    # that code to be executed
+    model.connect(model.M.p1, model.BS.p1, nr=1 if v2_phase else 1.45)
+    fsig = model.fsig.f.ref
+    sol = model.run(
+        FrequencyResponse3(
+            [1],
+            [
+                ("M.p1.i", +fsig),
+                ("M.p2.i", +fsig),
+                ("BS.p1.i", +fsig),
+                ("BS.p4.i", +fsig),
+            ],
+            [
+                ("M.p1.o", +fsig),
+                ("M.p2.o", +fsig),
+                ("BS.p2.o", +fsig),
+                ("BS.p3.o", +fsig),
+            ],
+        )
+    )
+    return conv, sol.out.squeeze()
+
+
+def test_imaginary_transmissions(imaginary_transmission_sol):
+    conv, sol = imaginary_transmission_sol
+    rt2 = 1 / np.sqrt(2)
+    if conv is True:
+        r1 = rt2
+        r2 = rt2
+        t0 = 1j * rt2
+    else:
+        r1 = -rt2
+        r2 = rt2
+        t0 = rt2
+    assert_allclose(sol[0, 0], r1)  # mirror front reflection
+    assert_allclose(sol[1, 1], r2)  # mirror back reflection
+    assert_allclose(sol[1, 0], t0)  # mirror transmission
+    assert_allclose(sol[2, 2], r1)  # beamsplitter front reflection
+    assert_allclose(sol[3, 3], r2)  # beamsplitter back reflection
+    assert_allclose(sol[3, 2], t0)  # beamsplitter transmission
