@@ -120,7 +120,6 @@ class ModelElement:
             Whether to evaluate symbolic references to their numerical values.
             Defaults to False.
 
-
         Returns
         -------
         str
@@ -153,7 +152,6 @@ class ModelElement:
         return_str : bool
             Return str representation instead of :class:`finesse.utilities.Table`.
             Necessary when setting `eval_refs` to True. Defaults to False.
-
 
         Returns
         -------

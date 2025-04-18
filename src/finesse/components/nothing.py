@@ -7,6 +7,7 @@ from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.symbols import Matrix, Constant
+from finesse.tracing import abcd
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -69,6 +70,16 @@ class Nothing(Connector):
                 f"{self.name}.P1i_P2o": Constant(1),
                 f"{self.name}.P2i_P1o": Constant(1),
             }
+
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
 
     def _get_workspace(self, sim):
         ws = NothingWorkspace(self, sim)

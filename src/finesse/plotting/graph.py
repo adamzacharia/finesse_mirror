@@ -370,7 +370,6 @@ def graphviz_draw(
         inline, otherwise opens a webbrowser for svgs and PIL for pngs. Defaults to
         True.
 
-
     Notes
     -----
     The svg format sometimes crops the image too hard, which results in clipped

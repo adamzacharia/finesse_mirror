@@ -21,8 +21,30 @@ the issues, to see if there are any entries that are relevant to your code. See
  Next Release
 **************
 
+Added
+=====
+- Added new :class:`finesse.components.telescope.Telescope` component which represents
+  an ideal telescope between to parts of an optical system. For example, it allows the
+  use to perfectly mode match two cavities without needing to design or specify the
+  exact telescope details.
+- :attribute:`finesse.components.general.Connector._trace_through`` has been added as an
+  internal flag to stop the beam tracer from trying to trace through a connector. This
+  can be used for components like :class:`finesse.components.telescope.Telescope`, which
+  only connect optical fields and shouldn't allow beam tracing through it as it isn't
+  well defined. Or the user could use this to fix a place that a mismatch should occur.
+- Added an option to specify the transmission and reflection conventions for
+  :class:`finesse.components.mirror.Mirror` and
+  :class:`finesse.components.beamsplitter.Beamsplitter`. The transmission and
+  reflection phase relationship can be changed by setting the
+  ``imaginary_transmission`` to either real or imaginary. By default this is
+  imaginary (True), so a :math:`\I` phase on transmission. If set to be the real
+  convention then the phase is 0 on transmission and 180 degrees on reflection
+  on the port 1 side.
+- Symbolic version of the standard error function `erf`
+
 Fixed
 =====
+- Pseudo cavity lock was using incorrect index and locking to wrong modes
 - Fixed issue :issue:`699` by giving :class:`finesse.components.readouts.ReadoutRF`
   a default frequency value of ``f=0``.
 - Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
@@ -34,18 +56,17 @@ Fixed
 - :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
   the flat iterators that the detector workspaces use were not being updated
   correctly for the newly expanded data array.
+- Improved exception messages from the beam tracer to removed "bug encountered!"
+  which wasn't true in many cases. BeamTraceExceptions are now thrown with
+  more useful messages to the user.
 
-***************************************************
- Next Release
-***************************************************
-
-Fixed
-=====
-- Pseudo cavity lock was using incorrect index and locking to wrong modes
-
-Added
-=====
-- Symbolic version of the standard error function `erf`
+Changed
+=======
+- :class:`finesse.components.general.Connector` components no longer assume that an
+  identity ABCD matrix is the default. This means that if you have a connector that does
+  not specify its ABCD matrix for each optical connection, you may see a
+  :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
+  have before.
 
 ***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_

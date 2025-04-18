@@ -11,7 +11,7 @@
 #   - Documentation for the syntax here can be found at
 #     https://docs.gitlab.com/ee/ci/yaml/gitlab_ci_yaml.html.
 #   - IGWN CI templates are used here for convenience. More information can be found at
-#     https://computing.docs.ligo.org/gitlab-ci-templates/.
+#     https://computing.docs.ligo.org/gitlab-ci-templates/. 
 
 # Include IGWN computing templates. These set up common testing environments such as
 # conda. Use a fixed git commit for forward compatibility. This can be periodically
@@ -261,7 +261,9 @@ build/linux-debug/x86_64/py313: # NOTE use latest stable python
     - saas-macos-medium-m1
   variables:
     HOMEBREW_NO_AUTO_UPDATE: 1
-  image: macos-13-xcode-14
+  # https://docs.gitlab.com/ci/runners/hosted_runners/macos/#supported-macos-images
+  # By not specifying the image, we use the 'latest' macos available
+  # image: macos-15-xcode-16
   before_script:
     - echo "started by ${GITLAB_USER_NAME}"
     - echo "Using SHELL=${$SHELL}"

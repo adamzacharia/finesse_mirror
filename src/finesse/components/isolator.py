@@ -12,6 +12,7 @@ from finesse.components.general import (
 from finesse.parameter import float_parameter
 from finesse.utilities import refractive_index
 from finesse.symbols import Matrix
+from finesse.tracing import abcd
 
 LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +57,16 @@ class Isolator(Connector):
             self.p1.o,
             interaction_type=InteractionType.TRANSMISSION,
         )
+
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
 
     @property
     def suppression_factor(self) -> float:

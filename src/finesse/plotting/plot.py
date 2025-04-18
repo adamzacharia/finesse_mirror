@@ -38,7 +38,6 @@ def add_arrow(line, position=None, direction="right", size=15, color=None):
     >>> line, = plt.plot(np.linspace(0, 1), np.linspace(10, -10))
     >>> add_arrow(line, [0, 0.5, 1])
 
-
     Notes
     -----
     This function adds an arrow to a line plot using the matplotlib library.

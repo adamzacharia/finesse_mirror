@@ -9,6 +9,12 @@ Mirror
     for more details on the phase relationship to ensure energy conservation
     that is used in |Finesse|.
 
+    The transmission and reflection phase relationship can be changed per mirror
+    by setting the ``imaginary_transmission`` to either real or imaginary. By
+    default this is imaginary (True), so a :math:`\I` phase on transmission. If set to
+    be the real convention then the phase is 0 on transmission and 180 degrees
+    on reflection on the port 1 side.
+
     Parameters
     **********
 

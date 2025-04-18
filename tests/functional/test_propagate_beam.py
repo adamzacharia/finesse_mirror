@@ -382,7 +382,7 @@ def test_reverse_propagate_beam():
 
     fwd = model.propagate_beam(model.l1.p1.o, model.m1.p1.i)
     rev = model.propagate_beam(model.m1.p1.o, model.l1.p1.i, reverse_propagate=True)
-
+    assert fwd.nodes == [n.opposite for n in rev.nodes[::-1]]
     # q's should all be the same as we are symmetric tracing
     assert np.allclose(fwd.q("l1.p1.i").q, rev.q("l1.p1.i").q)
     assert np.allclose(fwd.q("m1.p1.i").q, rev.q("m1.p1.i").q)

@@ -12,7 +12,7 @@ from typing import Tuple
 
 from finesse.parameter import Parameter
 from finesse.components.node import NodeType, Port
-from finesse.exceptions import ComponentNotConnected, NoCouplingError
+from finesse.exceptions import ComponentNotConnected, NoCouplingError, NoABCDCoupling
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
@@ -355,6 +355,7 @@ class Connector(ModelElement):
         self.__nodes = OrderedDict()
         self._abcd_matrices = {}
         self.__abcds_symbolised = False
+        self._trace_through = True
 
     def __nodes_of(self, *node_types):
         return tuple([node for node in self.nodes.values() if node.type in node_types])
@@ -787,10 +788,19 @@ class Connector(ModelElement):
 
         Raises
         ------
-        err : :class:`ValueError`
+        :class:`finesse.exceptions.NoCouplingError`
             If no coupling exists between `from_node` and `to_node`.
+        :class:`finesse.exceptions.NoABCDCoupling`
+            If no ABCD matrix has been defined for the requested coupling.
+        :class:`finesse.exceptions.TotalReflectionError`
+            Total reflection of a beam at a component when performing beam tracing.
         """
         from_node, to_node = self._parse_from_to_nodes(from_node, to_node)
+        for n in (from_node, to_node):
+            if n.type is not NodeType.OPTICAL:
+                raise TypeError(
+                    f"ABCD matrix only defined between optical nodes, not {n}"
+                )
         try:
             self.check_coupling(from_node, to_node)
         except NoCouplingError:
@@ -806,13 +816,26 @@ class Connector(ModelElement):
         key = (from_node, to_node, direction)
 
         if key not in self._abcd_matrices:
-            # If an optical coupling exists and no abcd has been specfied
-            # then we can assume it is an identity transformation
-            M_sym = np.eye(2, dtype=object)
-            M_num = np.eye(2)
+            if allow_reverse:
+                return self.ABCD(
+                    to_node.opposite,
+                    from_node.opposite,
+                    direction=direction,
+                    symbolic=symbolic,
+                    copy=copy,
+                    retboth=retboth,
+                    allow_reverse=False,
+                )
+            else:
+                raise NoABCDCoupling(
+                    f"ABCD matrix for coupling {from_node.full_name} -> {to_node.full_name} "
+                    f"has not been defined for direction '{direction}' ({type(from_node.component)})"
+                )
         else:
             M_sym, M_num = self._abcd_matrices[key]
             if M_sym is None:
+                # mkolk: currently only the beamsplitter saves an exception in the
+                # _abcd_matrices dict.
                 # Symbolic M is None if an error occurred during the tracing
                 # In such a case M_num is a TotalReflectionError or
                 # some other exception instance

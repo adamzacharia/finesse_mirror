@@ -1,6 +1,6 @@
 repos:
     - repo: https://github.com/pre-commit/pre-commit-hooks
-      rev: v4.6.0
+      rev: v5.0.0
       hooks:
         - id: check-yaml
           # See https://github.com/pre-commit/pre-commit-hooks/issues/701
@@ -9,11 +9,11 @@ repos:
         - id: mixed-line-ending
           args: ['--fix', 'lf']
         - id: trailing-whitespace
-    - repo: https://github.com/myint/docformatter
-      rev: v1.7.5
+    - repo: https://github.com/DanielNoord/pydocstringformatter
+      rev: v0.7.3
       hooks:
-        - id: docformatter
-          args: ["--in-place", "--wrap-summaries", "88", "--wrap-descriptions", "88"]
+        - id: pydocstringformatter
+          args: ["--write", "--max-line-length", "88", "--no-split-summary-body", "--no-closing-quotes", "--no-final-period"]
     - repo: local
       hooks:
         - id: check-build-requirements-mismatch

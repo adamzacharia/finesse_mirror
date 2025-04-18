@@ -130,10 +130,12 @@ class Beamsplitter(Surface):
         ybeta=0,
         plane=PlaneOfIncidence.xz,
         misaligned=False,
+        imaginary_transmission=True,
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self.plane = plane
         self.misaligned = misaligned
+        self.imaginary_transmission = imaginary_transmission
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -819,6 +821,7 @@ class Beamsplitter(Surface):
         )
 
         ws = BeamsplitterWorkspace(self, sim)
+        ws.imaginary_transmission = self.imaginary_transmission
         ws.carrier.add_fill_function(beamsplitter_carrier_fill, carrier_refill)
 
         if sim.signal:

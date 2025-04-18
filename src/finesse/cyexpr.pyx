@@ -66,7 +66,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     if not ex.expr:
         error_loc_str = "    {m: <{pos}}^".format(m="", pos=str(err - 1))
         raise RuntimeError(
-            "Bug encountered! Internal cy_expr parsing error on:\n"
+            "Internal cy_expr parsing error on:\n"
            f"    {op_str}\n" +
             error_loc_str +
            "\nError near here"

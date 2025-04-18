@@ -89,6 +89,14 @@ class Mirror(Surface):
         assumes any reflected beam is dumped. Transmissions will
         still occur.
 
+    imaginary_transmission : bool, optional
+        Convention for the transmission and reflection reciprocity relations.
+        'True' uses imaginary transmission and equal real reflection from
+        both sides
+        'False' uses real transmission, negative reflection from side 1, and
+        positive reflection from side 2.
+        defaults to True
+
     Attributes
     ----------
     Attributes are set via the Python API and not available via KatScript.
@@ -110,10 +118,12 @@ class Mirror(Surface):
         xbeta=0,
         ybeta=0,
         misaligned=False,
+        imaginary_transmission=True,
     ):
         super().__init__(name, R, T, L, phi, Rc, xbeta, ybeta)
         self.misaligned = misaligned
         self.surface_map = None
+        self.imaginary_transmission = imaginary_transmission
 
         self._add_port("p1", NodeType.OPTICAL)
         self.p1._add_node("i", NodeDirection.INPUT)
@@ -508,6 +518,7 @@ class Mirror(Surface):
                 )
             )
             ws = MirrorWorkspace(self, sim)
+            ws.imaginary_transmission = self.imaginary_transmission
             # This assumes that nr1/nr2 cannot change during a simulation
             ws.nr1 = refractive_index(self.p1)
             ws.nr2 = refractive_index(self.p2)

@@ -182,7 +182,7 @@ def MAKE_simplify_add(dir):
 
 
 def mul_sort_key(a):
-    "Sorting key for multiplication arguments. Puts constants first then others"
+    """Sorting key for multiplication arguments. Puts constants first then others"""
     if isinstance(a, (Number, Constant)):
         return chr(0) + str(a)
     else:
@@ -878,7 +878,7 @@ class Symbol(abc.ABC):
 
     @property
     def value(self):
-        "The current value of this symbol"
+        """The current value of this symbol"""
         return self.eval()
 
     def __str__(self):

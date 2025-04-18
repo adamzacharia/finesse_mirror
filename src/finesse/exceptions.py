@@ -55,6 +55,12 @@ class NoCouplingError(FinesseException):
     pass
 
 
+class NoABCDCoupling(FinesseException):
+    """Raised when an ABCD coupling at a component is requested but does not exist."""
+
+    pass
+
+
 class NodeException(FinesseException):
     """Exception associated with :class:`.Node` related run-time errors.
 
