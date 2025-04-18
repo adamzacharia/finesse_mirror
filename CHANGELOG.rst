@@ -23,18 +23,18 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Added
 =====
-- Added new :class:`finesse.components.telescope.Telescope` component which represents
+- Added new :class:`~finesse.components.telescope.Telescope` component which represents
   an ideal telescope between to parts of an optical system. For example, it allows the
   use to perfectly mode match two cavities without needing to design or specify the
   exact telescope details.
-- :attribute:`finesse.components.general.Connector._trace_through`` has been added as an
+- :attribute:`~finesse.components.general.Connector._trace_through`` has been added as an
   internal flag to stop the beam tracer from trying to trace through a connector. This
-  can be used for components like :class:`finesse.components.telescope.Telescope`, which
+  can be used for components like :class:`~finesse.components.telescope.Telescope`, which
   only connect optical fields and shouldn't allow beam tracing through it as it isn't
   well defined. Or the user could use this to fix a place that a mismatch should occur.
 - Added an option to specify the transmission and reflection conventions for
-  :class:`finesse.components.mirror.Mirror` and
-  :class:`finesse.components.beamsplitter.Beamsplitter`. The transmission and
+  :class:`~finesse.components.mirror.Mirror` and
+  :class:`~finesse.components.beamsplitter.Beamsplitter`. The transmission and
   reflection phase relationship can be changed by setting the
   ``imaginary_transmission`` to either real or imaginary. By default this is
   imaginary (True), so a :math:`\I` phase on transmission. If set to be the real
@@ -45,15 +45,15 @@ Added
 Fixed
 =====
 - Pseudo cavity lock was using incorrect index and locking to wrong modes
-- Fixed issue :issue:`699` by giving :class:`finesse.components.readouts.ReadoutRF`
+- Fixed issue :issue:`699` by giving :class:`~finesse.components.readouts.ReadoutRF`
   a default frequency value of ``f=0``.
-- Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
+- Fixed passing arguments in the wrong order to :meth:`~finesse.model.Model.link` not
   raising an exception.
 - Operator action was returning operators that were not updated for the current
   parameter values. This was only an issue if parameters were varied without
   running any simulation. Extracting operators without running something like a
   Lock, Xaxis, Noxaxis, etc could have returned incorrect operators.
-- :meth:`finesse.solutions.ArraySolution.expand` wasn't working correctly as
+- :meth:`~finesse.solutions.ArraySolution.expand` wasn't working correctly as
   the flat iterators that the detector workspaces use were not being updated
   correctly for the newly expanded data array.
 - Improved exception messages from the beam tracer to removed "bug encountered!"
@@ -62,10 +62,10 @@ Fixed
 
 Changed
 =======
-- :class:`finesse.components.general.Connector` components no longer assume that an
+- :class:`~finesse.components.general.Connector` components no longer assume that an
   identity ABCD matrix is the default. This means that if you have a connector that does
   not specify its ABCD matrix for each optical connection, you may see a
-  :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
+  :class:`~finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
   have before.
 
 ***************************************************
@@ -74,13 +74,13 @@ Changed
 
 Fixed
 =====
-- :class:`finesse.components.modulator.Modulator` and
-  :class:`finesse.components.nothing.Nothing` were not correctly handling mismatches
+- :class:`~finesse.components.modulator.Modulator` and
+  :class:`~finesse.components.nothing.Nothing` were not correctly handling mismatches
   changing during a simulation across their nodes which is now fixed.
-- Nested :class:`finesse.solutions.array.ArraySolution`s did not work correctly as
-  :class:`finesse.solutions.array.ArraySolution` memoryviews were being held on a
-  workspace basis. So running a :class:`finesse.analysis.actions.axes.Noxaxis`` in a
-  :class:`finesse.analysis.actions.axes.Xaxis` would conflict which memoryview was being
+- Nested :class:`~finesse.solutions.array.ArraySolution`s did not work correctly as
+  :class:`~finesse.solutions.array.ArraySolution` memoryviews were being held on a
+  workspace basis. So running a :class:`~finesse.analysis.actions.axes.Noxaxis`` in a
+  :class:`~finesse.analysis.actions.axes.Xaxis` would conflict which memoryview was being
   used.
 - Fixed not having the ``IPython`` library installed preventing you from importing
   |Finesse|
@@ -88,15 +88,15 @@ Fixed
 - Fixed signal :ref:`modelling example <signal_example>` to use the `pwr` node instead
   of the `amp` node on the laser
 - Fixed bug report functionality for python 3.13 (:ref:`reporting_issues`)
-- Fixed :meth:`finesse.model.Model.plot_graph` not working in a notebook environment
+- Fixed :meth:`~finesse.model.Model.plot_graph` not working in a notebook environment
 - Fixed carrier simulation not being ran when running an optimizer on a
-  :class:`finesse.detectors.bpdetector.BeamPropertyDetector`
+  :class:`~finesse.detectors.bpdetector.BeamPropertyDetector`
 
 Added
 =====
 
 - :mergerequest:`288` adds ring heater thermal deformation calculations to the thermal
-  module. See :mode:`finesse.thermal.ring_heater` for more information.
+  module. See :mode:`~finesse.thermal.ring_heater` for more information.
 - :mergerequest:`289` allows model to be pickled for storing. Should only be used for short
   term storage of a model, as it is not guaranteed to be compatible with future
   versions or across different platforms or systems. See :ref:`serialisation_python`
