@@ -59,14 +59,14 @@ def _check(map_object):
 
 
 class MapOPDDetector(Detector):
-    """Outputs the optical path depth of a Map object.
+    """Outputs the optical path difference of a Map object.
 
     Parameters
     ----------
     name : str
         The name of the detector.
     map_object : Map
-        The Map object from which the optical path depth is derived. This should
+        The Map object from which the optical path difference is derived. This should
         be a string of the form "element.map" attribute. e.g. "ITM.surface_map".
     x_slice : slice, optional
         The slice object to apply on the x-axis of the map. Default is None.
@@ -77,7 +77,7 @@ class MapOPDDetector(Detector):
     -------
     _get_workspace(sim)
         Creates and returns a workspace for the detector, updating the data type
-        shape based on the map object's optical path depth.
+        shape based on the map object's optical path difference.
     """
 
     def __init__(self, name, map_object: str, x_slice=None, y_slice=None):
@@ -105,7 +105,7 @@ class MapAmplitudeDetector(Detector):
     name : str
         The name of the detector.
     map_object : Map
-        The Map object from which the optical path depth is derived. This should
+        The Map object from which the optical path difference is derived. This should
         be a string of the form "element.map" attribute. e.g. "ITM.surface_map".
     x_slice : slice, optional
         The slice object to apply on the x-axis of the map. Default is None.
@@ -116,7 +116,7 @@ class MapAmplitudeDetector(Detector):
     -------
     _get_workspace(sim)
         Creates and returns a workspace for the detector, updating the data type
-        shape based on the map object's optical path depth.
+        shape based on the map object's optical path difference.
     """
 
     def __init__(self, name, map_object: str):

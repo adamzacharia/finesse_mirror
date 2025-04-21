@@ -72,7 +72,7 @@ interacting with it and will be clipped in a circular manner.
 Optical path depths
 -------------------
 
-The optical path depth (OPD) is given in units of metres and often of the order
+The optical path difference (OPD) is given in units of metres and often of the order
 of microns or less. It should be noted that the OPD model is mostly applicable
 in the regime where :math:`OPD < \lambda`, the wavelength of the light. In
 cases where the OPD are signifcantly higher the number of higher order optical
@@ -94,7 +94,7 @@ Where :math:`f` is the focal length of the thin lens and :math:`r=\sqrt{x^2 +
 y^2}`. This is what we refer to as "quadratic lensing".
 
 A lens maps describe additional deformations that a beam experiences on top of the
-optical path depth induced by the lens itself - such as spherical aberrations or
+optical path difference induced by the lens itself - such as spherical aberrations or
 other higher order effects.
 
 .. note::

@@ -6,7 +6,7 @@ Modelling with higher-order modes
 *********************************
 
 If you are not familiar with spatial Higher Order Modes (HOMs) then
-you should read the  :ref:`higher_order_spatial_modes_manual` section
+you should read the :ref:`higher_order_spatial_modes_manual` section
 of the manual. This will provide you with the background physics details
 for understanding the terms and examples in these pages.
 

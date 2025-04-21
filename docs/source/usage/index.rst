@@ -20,6 +20,7 @@ advanced usage via the new script syntax and Python API.
     symbolics
     homs/index
     lti/index
+    maps/index
     tips/index
     legacy_support
     logging

@@ -1,5 +1,5 @@
 # You can set these variables from the command line.
-SPHINXOPTS    = -n -j 8
+SPHINXOPTS    = -n -j 4
 PAPER         =
 SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse

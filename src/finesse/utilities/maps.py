@@ -110,7 +110,7 @@ def overlap_piston_coefficient(x, y, z, weight_spot: float):
     x, y : array_like
         1D Array of x and y describing the 2D plane of `z`
     z : array_like
-        2D optical path depth [metres]
+        2D optical path difference [metres]
     weight_spot : float
         Beam spot size to weight over
 
@@ -141,7 +141,7 @@ def overlap_tilt_coefficients(x, y, z, weight_spot: float):
     x, y : array_like
         1D Array of x and y describing the 2D plane of `z`
     z : array_like
-        2D optical path depth [metres]
+        2D optical path difference [metres]
     weight_spot : float
         Beam spot size to weight over
 
@@ -183,7 +183,7 @@ def overlap_curvature_coefficients(x, y, z, weight_spot: float):
     x, y : array_like
         1D Array of x and y describing the 2D plane of `z`
     z : array_like
-        2D optical path depth [metres]
+        2D optical path difference [metres]
     weight_spot : float
         Beam spot size to weight over
 
@@ -222,7 +222,7 @@ def overlap_1D_piston_coefficient(x, z, weight_spot: float):
     x, y : array_like
         1D Array of x and y describing the 2D plane of `z`
     z : array_like
-        2D optical path depth [metres]
+        2D optical path difference [metres]
     weight_spot : float
         Beam spot size to weight over
 
@@ -338,14 +338,14 @@ def overlap_1D_tilt_coefficients(x, z, weight_spot: float):
 
 
 def rms(x, y, z, weight_spot: float, xo: float = 0, yo: float = 0):
-    """Computes the spot weight RMS over some 2D data, such as optical path depth.
+    """Computes the spot weight RMS over some 2D data, such as optical path difference.
 
     Parameters
     ----------
     x, y : array_like
         1D Array of x and y describing the 2D plane of `z`
     z : array_like
-        2D optical path depth [metres]
+        2D optical path difference [metres]
     weight_spot : float
         Beam spot size to weight over
     xo, yo : float
