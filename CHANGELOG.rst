@@ -27,7 +27,7 @@ Added
   an ideal telescope between to parts of an optical system. For example, it allows the
   use to perfectly mode match two cavities without needing to design or specify the
   exact telescope details.
-- :attribute:`~finesse.components.general.Connector._trace_through`` has been added as an
+- :attr:`~finesse.components.general.Connector._trace_through` has been added as an
   internal flag to stop the beam tracer from trying to trace through a connector. This
   can be used for components like :class:`~finesse.components.telescope.Telescope`, which
   only connect optical fields and shouldn't allow beam tracing through it as it isn't
@@ -96,7 +96,7 @@ Added
 =====
 
 - :mergerequest:`288` adds ring heater thermal deformation calculations to the thermal
-  module. See :mode:`~finesse.thermal.ring_heater` for more information.
+  module. See :mod:`~finesse.thermal.ring_heater` for more information.
 - :mergerequest:`289` allows model to be pickled for storing. Should only be used for short
   term storage of a model, as it is not guaranteed to be compatible with future
   versions or across different platforms or systems. See :ref:`serialisation_python`
