@@ -3442,19 +3442,6 @@ class Model(Freezable):
         return tuple(active)
 
     def __pre_build_checks(self):
-        # TODO (sjr) Probably need different checks dependent upon what type
-        #            of simulation is about to built and executed eventually
-
-        if not self.is_modal:
-            dets_req_trace = list(filter(lambda d: d.needs_trace, self.detectors))
-            if dets_req_trace:
-                warn(
-                    f"Switching on modes (at maxtem = 0) as the model contains the "
-                    f"following detectors which require a modal basis: "
-                    f"{[d.name for d in dets_req_trace]}"
-                )
-                self.modes(maxtem=0)
-
         expect_unstable_handle = ("auto", "mask", "abort")
         unstable_handle = self.sim_trace_config.get("unstable_handling")
         if unstable_handle not in expect_unstable_handle:

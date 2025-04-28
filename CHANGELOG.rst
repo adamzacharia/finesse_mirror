@@ -49,6 +49,9 @@ Changed
   not specify its ABCD matrix for each optical connection, you may see a
   :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
   have before.
+- Removed the auto-enabling of higher order modes in a model if a detector which
+  needs beam tracing is added. This was causing issues with models not being
+  able to fully switch off higher order modes simulations.
 
 
 Added
