@@ -35,6 +35,11 @@ matrix forms for the components in |Finesse| are included in the API documentati
 below. Also see :func:`finesse.gaussian.transform_beam_param` for the function which
 performs the above transformation.
 
+.. note::
+
+    |Finesse| uses ABCD matrices that have a determinant of 1, as defined in :cite:`siegman`.
+    This effectively removes :math:`n_1/n_2` terms from the matrices themselves.
+
 .. autosummary::
 
     finesse.components.beamsplitter.Beamsplitter.ABCD
