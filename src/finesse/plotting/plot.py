@@ -82,7 +82,16 @@ def add_arrow(line, position=None, direction="right", size=15, color=None):
         )
 
 
-def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
+def get_2d_field(
+    modes,
+    amplitudes,
+    qs,
+    x=None,
+    y=None,
+    samples=100,
+    scale=3,
+    zero_tem00_gouy=True,
+):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
 
@@ -108,6 +117,8 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
 
     Returns
     -------
@@ -124,7 +135,12 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     except TypeError:
         qx = qy = qs
 
-    HGs = HGModes((qx, qy), np.array(modes).astype(np.int32))
+    HGs = HGModes(
+        (qx, qy),
+        np.array(modes).astype(np.int32),
+        reverse_gouy=True,
+        zero_tem00_gouy=zero_tem00_gouy,
+    )
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)
     if y is None:
@@ -207,6 +223,7 @@ def plot_field(
     y=None,
     samples=100,
     scale=3,
+    zero_tem00_gouy=True,
     ax=None,
     colorbar=True,
     **kwargs,
@@ -234,6 +251,8 @@ def plot_field(
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
     ax : Axis, optional
         A Matplotlib axis to put the image on. If None,
         a new figure will be made.
@@ -250,7 +269,14 @@ def plot_field(
     if "shading" not in kwargs:
         kwargs["shading"] = "auto"
     x, y, E = get_2d_field(
-        modes, amplitudes, qs, x=x, y=y, samples=samples, scale=scale
+        modes,
+        amplitudes,
+        qs,
+        x=x,
+        y=y,
+        samples=samples,
+        scale=scale,
+        zero_tem00_gouy=zero_tem00_gouy,
     )
     p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
     p.set_rasterized(True)
