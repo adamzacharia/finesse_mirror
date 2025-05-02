@@ -281,9 +281,10 @@ class ContextualValueError(ContextualArgumentError):
 class ContextualTypeError(ContextualArgumentError):
     """A type error with additional information about the available types."""
 
-    def __init__(self, param, value, allowed_types=None):
+    def __init__(self, param, value, allowed_types=None, name=None):
         self.param = param
         self.value = value
+        self.name = name
         self.allowed_types = allowed_types
 
         super().__init__(self.message())
@@ -299,7 +300,10 @@ class ContextualTypeError(ContextualArgumentError):
         else:
             problem = ""
 
-        return f"{self.param}: invalid type{problem}"
+        if self.name:
+            return f"{self.name} {self.param}: invalid type{problem}"
+        else:
+            return f"{self.param}: invalid type{problem}"
 
 
 class NoLinearEquations(FinesseException):

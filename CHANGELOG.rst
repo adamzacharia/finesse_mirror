@@ -49,6 +49,7 @@ Changed
   not specify its ABCD matrix for each optical connection, you may see a
   :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
   have before.
+- Improving Python error messages when strings are given as node names.
 
 
 Added

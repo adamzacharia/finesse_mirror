@@ -60,7 +60,9 @@ class Detector(ABC, ModelElement):
 
                 node = node.nodes[0]
             except Exception:
-                raise ContextualTypeError("node", node, allowed_types=(Node,))
+                raise ContextualTypeError(
+                    "node", node, allowed_types=(Node,), name=name
+                )
 
         if node:
             node.used_in_detector_output.append(self)

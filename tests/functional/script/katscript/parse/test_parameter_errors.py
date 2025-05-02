@@ -129,7 +129,7 @@ def test_call_value_error(model, script, error):
                 s s1 m1.p1 m2.mech
                 """
             ),
-            "\nline 3: invalid value for 's' argument 'portB': must be an optical port\n"
+            "\nline 3: invalid value for 's' argument 'portB': must be an optical port for s1.portB\n"
             "   2: m m2\n"
             "-->3: s s1 m1.p1 m2.mech\n"
             "                 ^^^^^^^\n"
