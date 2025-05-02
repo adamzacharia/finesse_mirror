@@ -274,3 +274,34 @@ in tandem.
 .. jupyter-execute::
 
     m.plot_graph(network_type="optical", graphviz=True, root="bs.p2.o", radius=2)
+
+
+Component freezing and unfreezing
+=================================
+
+Freezing and unfreezing components is a way to prevent the user from adding new
+attributes of a model element accidentally. This stops the user from making
+commong typos, such as setting ``mirror.r`` instead of ``mirror.R``.
+The :class:`~finesse.element.ModelElement` base class, which all components and
+detectors inherit from, has a :meth:`~finesse.element.ModelElement._freeze` and
+:meth:`~finesse.element.ModelElement._unfreeze` method.
+
+If the user wants to store additional attributes for a component, they can
+unfreeze it, set the attributes, and then freeze it again. This can be useful
+for storing auxiliary information about the component, such as experimental
+data, metadata, or other information that is not part of the model itself.
+
+.. jupyter-execute::
+
+    model = Model()
+    l1 = model.add(Laser("l1", P=10))
+    l1._unfreeze()
+    l1.my_attr = "test"
+    l1._freeze()
+    print(l1.my_attr)
+
+.. note::
+
+    Elements are only frozen after they have been added to a model. Before that
+    the elements are unfrozen and can be modified freely, which the user should
+    be careful with.
