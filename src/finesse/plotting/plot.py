@@ -6,11 +6,11 @@ import logging
 import numpy as np
 import warnings
 
-from .. import detectors as fd, BeamParam
-from ..env import warn
-from ..plotting.tools import add_colorbar
-from ..utilities.units import get_SI_value
-from ..cymath.homs import HGModes
+from finesse import detectors as fd, BeamParam
+from finesse.env import warn
+from finesse.plotting.tools import add_colorbar
+from finesse.utilities.units import get_SI_value
+from finesse.cymath.homs import HGModes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -139,7 +139,6 @@ def get_2d_field(
         (qx, qy),
         np.array(modes).astype(np.int32),
         reverse_gouy=True,
-        zero_tem00_gouy=zero_tem00_gouy,
     )
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)

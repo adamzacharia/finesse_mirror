@@ -410,11 +410,10 @@ cdef class HGModes:
         int[:, ::1] unique_map
 
     cdef readonly:
-        bint zero_tem00_gouy
         bint reverse_gouy
         bint flip_odd_x_modes
 
-    def __init__(self, q, modes, bint zero_tem00_gouy=False, bint reverse_gouy=False, bint flip_odd_x_modes=False):
+    def __init__(self, q, modes, bint reverse_gouy=False, bint flip_odd_x_modes=False):
         from finesse import BeamParam
         cdef Py_ssize_t i
         cdef int n, m
@@ -443,7 +442,6 @@ cdef class HGModes:
         np.asarray(self.unique_map)[:, 0] = a
         np.asarray(self.unique_map)[:, 1] = b
 
-        self.zero_tem00_gouy = zero_tem00_gouy
         self.reverse_gouy = reverse_gouy
         self.flip_odd_x_modes = flip_odd_x_modes
 
