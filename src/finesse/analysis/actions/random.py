@@ -2,7 +2,7 @@
 
 from ...parameter import Parameter
 from .base import Action, convert_str_to_parameter
-from finesse.exceptions import NoDefaultParameterError
+from finesse.exceptions import NoDefaultParameterError, FinesseException
 from finesse.solutions import BaseSolution
 
 import logging
@@ -164,40 +164,59 @@ class Change(Action):
         self.kwargs = kwargs
         self.relative = relative
 
-    @property
-    def change_kwargs(self):
+    def change_kwargs(self, model):
         kwargs = self.kwargs or {}
+        validated_kwargs = {}
         if self.change_dict:
             kwargs.update(self.change_dict)
-        return kwargs
-
-    def _requests(self, model, memo, first=True):
-        for el in self.change_kwargs.keys():
-            if isinstance(el, str):
+        # TODO validate values as symbolics or floats?
+        for key, value in kwargs.items():
+            if isinstance(key, str):
                 try:
-                    p = convert_str_to_parameter(model, el)
+                    p = convert_str_to_parameter(model, key)
                 except (TypeError, NoDefaultParameterError) as e:
                     raise ValueError(
-                        f"Passing a string to '{self.__class__.__name__}' must resolve "
-                        f"to a Parameter. You passed '{el}', which does not."
+                        f"'{key}' is not the name of a parameter. The {self.__class__.__name__} Action only works with Parameters"
                     ) from e
-            else:
-                p = el
-            if isinstance(p, Parameter):
-                memo["changing_parameters"].append(el)
+            elif isinstance(key, Parameter):
+                if key.owner._model is not model:
+                    raise FinesseException(
+                        f"{key} is attached to a different model than {self.__class__.__name__} is running on"
+                    )
+                p = key
             else:
                 raise TypeError(
-                    f"'{self.__class__.__name__}' only works for Parameter objects. "
-                    f"You passed '{el}' of type '{type(el)}'."
+                    f"{self.__class__.__name__} only works for Parameter objects, "
+                    f"not for '{key}' of type '{type(key)}'"
                 )
 
+            validated_kwargs[p] = value
+        return kwargs
+
+    def _run(
+        self,
+        model,
+        return_state=False,
+        progress_bar=False,
+        simulation_type=None,
+        simulation_options=None,
+    ):
+        return super()._run(
+            model, return_state, progress_bar, simulation_type, simulation_options
+        )
+
+    def _requests(self, model, memo, first=True):
+        for param in self.change_kwargs(model=model).values():
+            memo["changing_parameters"].append(param)
+
     def _do(self, state):
-        for el, val in self.change_kwargs.items():
-            p = convert_str_to_parameter(state.model, el)
+        # note that validating 'self.change_kwargs' happens only in '_requests'
+        # which is called before this method
+        for param, val in self.change_kwargs(state.model).items():
             if self.relative:
-                p.value += val
+                param.value += val
             else:
-                p.value = val
+                param.value = val
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!

@@ -16,10 +16,10 @@ from finesse.tree import TreeNode
 from finesse.utilities.components import names_to_nodes
 from finesse.exceptions import NoDefaultParameterError
 from finesse.element import ModelElement
+from finesse.parameter import Parameter
 
 if TYPE_CHECKING:
     from finesse import Model
-    from finesse.parameter import Parameter
 
 LOGGER = logging.getLogger(__name__)
 
@@ -42,9 +42,9 @@ def convert_str_to_parameter(model: Model, attr: str | Parameter) -> Parameter:
     parameter
         The equivalent Parameter object for the attr provided
     """
-    if hasattr(attr, "full_name"):
+    if isinstance(attr, Parameter):
         return model.get(attr.full_name)
-    else:
+    elif isinstance(attr, str):
         obj = model.get(attr)
 
         if isinstance(obj, finesse.parameter.Parameter):
@@ -67,6 +67,9 @@ def convert_str_to_parameter(model: Model, attr: str | Parameter) -> Parameter:
                 f"'{attr}' does not resolve to a parameter of a component with a "
                 f"default parameter, but to '{obj}'"
             )
+    else:
+        # TODO add message
+        raise TypeError
 
 
 def request_dict_reduction(A, B):
