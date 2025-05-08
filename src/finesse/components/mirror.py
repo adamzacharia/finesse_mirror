@@ -90,12 +90,10 @@ class Mirror(Surface):
         still occur.
 
     imaginary_transmission : bool, optional
-        Convention for the transmission and reflection reciprocity relations.
-        'True' uses imaginary transmission and equal real reflection from
-        both sides
-        'False' uses real transmission, negative reflection from side 1, and
-        positive reflection from side 2.
-        defaults to True
+        Convention for the transmission and reflection reciprocity relations. 'True'
+        uses imaginary transmission and equal real reflection from both sides 'False'
+        uses real transmission, negative reflection from side 1, and positive reflection
+        from side 2. defaults to True
 
     Attributes
     ----------
