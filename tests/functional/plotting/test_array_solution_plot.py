@@ -171,3 +171,19 @@ def test_scan_single_param__amplitude_phase_subplots(
 
     assert figures["ad00"] is fig_test
     assert figures[detectors.AmplitudeDetector] is fig_test
+
+
+# https://gitlab.com/ifosim/finesse/finesse3/-/issues/685
+def test_figure_dictionary_keys_single_detector(fp_cavity_model: Model):
+    fp_cavity_model.add(detectors.CCD("ccd1", fp_cavity_model.L0.p1.o, 1, 1, 10))
+    sol = fp_cavity_model.run()
+    fig_dict = sol.plot(show=False)
+    assert set(fig_dict.keys()) == {detectors.CCD, "ccd1"}
+
+
+def test_figure_dictionary_keys_multiple_detectors(fp_cavity_model: Model):
+    fp_cavity_model.add(detectors.CCD("ccd1", fp_cavity_model.L0.p1.o, 1, 1, 10))
+    fp_cavity_model.add(detectors.CCD("ccd2", fp_cavity_model.L0.p1.o, 1, 1, 10))
+    sol = fp_cavity_model.run()
+    fig_dict = sol.plot(show=False)
+    assert set(fig_dict.keys()) == {detectors.CCD, "ccd1", "ccd2"}

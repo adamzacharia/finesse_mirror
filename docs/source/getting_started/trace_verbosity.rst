@@ -302,12 +302,10 @@ intersecting trace trees from ``cavXARM`` and ``cavYARM`` at this component):
     # This will detect mode mismatch from BS.p2.i -> BS.p4.o
     mmd mm_bs_x BS.p2.i BS.p4.o direction=x
     mmd mm_bs_y BS.p2.i BS.p4.o direction=y
-
-    # Sweep the RoC of the ITM in the x-arm
-    xaxis(XROC1, lin, -1900, -2000, 100)
     """)
 
-    out = model.run()
+    # Sweep the RoC of the ITM in the x-arm
+    out = model.run("xaxis(XROC1, lin, -1900, -2000, 100)")
     out.plot("mm_bs_x", "mm_bs_y");
 
 The resulting plot shows the requested mode mismatch quantity as a function of the swept

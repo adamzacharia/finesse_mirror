@@ -244,9 +244,7 @@ class DenseMatrix:
         self.rhs[:] = 0
 
     def solve(self, transpose=False, conjugate=False):
-        """solve(self, transpose, conjugate)
-
-        Solve the matrix with options for transposing and conjugating.
+        """Solve the matrix with options for transposing and conjugating.
 
         If `transpose` is False, solves the linear system :math:`Ax = b` using the
         ``Symbolic`` and ``Numeric`` objects stored by this class.

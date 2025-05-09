@@ -4,6 +4,7 @@ from libc.string cimport memcpy
 import numpy as np
 cimport numpy as np
 import cython
+import types
 
 from .integrators import (
     outer_conj_product,
@@ -144,6 +145,11 @@ cdef class Map:
             self.opd = np.zeros((y.size, x.size), dtype=float)
             self.has_opd_function = True
             self._opd_function = opd
+
+            if isinstance(opd, types.MethodType):
+                self.opd_function_is_method = True
+            else:
+                self.opd_function_is_method = False
         else:
             if auto_remove_tilts or auto_remove_curvatures or auto_remove_astigmatism:
                 raise FinesseException(f"Automatic tilt/curvature/astigmatism removal on {self} can only be used when opd is defined by a function, not a fixed array. Use `map.remove_*` instead.")
@@ -162,6 +168,11 @@ cdef class Map:
             self.amplitude = np.ones((y.size, x.size), dtype=float)
             self.has_amplitude_function = True
             self._amplitude_function = amplitude
+
+            if isinstance(amplitude, types.MethodType):
+                self.amplitude_function_is_method = True
+            else:
+                self.amplitude_function_is_method = False
         else:
             self.has_amplitude_function = False
             self.amplitude = amplitude.copy()
@@ -201,7 +212,10 @@ cdef class Map:
         # a callable function, which may or may not be changing, we do
         # not know currently
         if self.has_opd_function:
-            self.opd[:, :] = self._opd_function(self, model)
+            if self.opd_function_is_method:
+                self.opd[:, :] = self._opd_function(model)
+            else:
+                self.opd[:, :] = self._opd_function(self, model)
             # if we have a callable for the opd, we need to remove
             # any curvature and tilt as required, as a new map might have been
             # generated.
@@ -214,7 +228,10 @@ cdef class Map:
                 self.remove_curvatures(weight_spot_size, "average" if self.do_remove_curvatures else "astigmatic", model=model)
 
         if self.has_amplitude_function:
-            self.amplitude[:, :] = self._amplitude_function(self, model)
+            if self.amplitude_function_is_method:
+                self.amplitude[:, :] = self._amplitude_function(model)
+            else:
+                self.amplitude[:, :] = self._amplitude_function(self, model)
 
     @property
     def OPD_function(self):
@@ -248,7 +265,7 @@ cdef class Map:
         disp = np.asarray(self.opd)
         return rms(x, y, disp, spot_size)
 
-    def remove_piston(self, spot_size: float = None):
+    def remove_piston(self, spot_size: float|None):
         """
         Removes any piston term from the optical path difference data. This corresponds
         to removing a constant term averaged over the spotsize.
@@ -261,7 +278,7 @@ cdef class Map:
 
         Parameters
         ----------
-        spot_size : float, optional
+        spot_size : float or None
             spot size to use for weighting. If `None` then a full area average
             is done.
 
@@ -564,8 +581,14 @@ cdef class Map:
         z *= self.amplitude
         return z
 
-    def scatter_matrix(self, q, k0, phase_scale, homs):
-        """Computes a modal scattering matrix for this map.
+    def scatter_matrix(self, q, k0, phase_scale, homs, reverse_gouy=False, flip_lr=False):
+        """Computes a modal scattering matrix for this map. Careful consideration should
+        be applied to reversing of the Gouy phase. By default this will compute the
+        scattering matrix with the Gouy phase included in each input and output field.
+        If this scattering matrix is to be used as an operator then the Gouy phase should
+        be removed. The map can also be flipped left-to-right, this allows the backwards
+        propagation to be computed assuming that the left-handed coordating of the beam
+        has been reflected so that the x and z axes are inverted.
 
         Parameters
         ----------
@@ -593,13 +616,28 @@ cdef class Map:
         homs : array_like
             A 2D array of (n,m) values for the Hermite-Gaussian modes to compute
             the scattering for. e.g [[0,0], [1,0], [4,2], ...].
+        reverse_gouy : bool, optional
+            If true, the gouy phase terms are removed from the scattering
+            coefficients.
+        flip_lr : bool, optional
+            If true, the x map data is flipped left to right before computing the
+            scattering. This can be used to compute the backwards propagating beam
+            through a map as the coordinate system is flipped.
 
         Returns
         -------
         A :class:`KnmMatrix` object with the HOM scattering terms.
         """
         homs = np.asarray(homs)
-        K = map_scattering_coefficients(q, np.max(homs.sum(1)), self.x.copy(), self.y.copy(), self.get_z(k0, phase_scale))
+        K = map_scattering_coefficients(
+            q,
+            np.max(homs.sum(1)),
+            self.x.copy(),
+            self.y.copy(),
+            self.get_z(k0, phase_scale),
+            reverse_gouy=reverse_gouy,
+            flip_lr=flip_lr,
+        )
         knm = scattering_coefficients_to_KnmMatrix(homs, K)
         return knm
 
@@ -610,7 +648,8 @@ def map_scattering_coefficients(
         double[::1] x,
         double[::1] y,
         complex[:,::1] Z,
-        bint reverse_gouy=False
+        bint reverse_gouy=False,
+        bint flip_lr=False,
     ):
     r"""
     Calculates the mode scattering coefficients up to some maximum mode order
@@ -633,22 +672,22 @@ def map_scattering_coefficients(
         - (qx, qy) : astigmatic input/output beam parameters
         - (q_ix, q_iy, q_ox, q_oy) : general case, each x/y input/out can be
         different
-
     max_order : int
         Maximum order of mode scattering to compute up to.
-
     x, y : array[double]
         1-dimensional arrays specifying the x and y uniformally sampled axis for
         the map
-
     Z : array[complex]
         2-dimensional array describing the complex abberation being applied to
         some input beam. The shape of this array should be Z[Ny, Nx], where Ny
         and Nx are the number of y and x samples respectively.
-
     reverse_gouy : bool, optional
         If true, the gouy phase terms are removed from the scattering
         coefficients
+    flip_lr : bool, optional
+        If true, the x map data is flipped left to right before computing the
+        scattering. This can be used to compute the backwards propagating beam
+        through a map as the coordinate system is flipped.
 
     Returns
     -------
@@ -751,7 +790,10 @@ def map_scattering_coefficients(
         outer_conj_product(Umi, Umm_)
         outer_conj_product(Uni, Unn_)
 
-    compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
+    if flip_lr:
+        compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z[:,::-1].copy(), Unn_, Umm_, tmp, K)
+    else:
+        compute_map_scattering_coeffs_riemann_optimised(dx * dy, Z, Unn_, Umm_, tmp, K)
 
     return np.transpose(K, (1, 2, 0, 3))   # change to (inx, outx, iny, outy)
 

@@ -44,6 +44,10 @@ cdef class _Column:
         self.name = name
         self.submatrices = []
 
+    def __str__(self):
+        submatrices = ", ".join(str(mat) for mat in self.submatrices)
+        return f"Column(index={self.index}, name='{self.name}', submatrices=[{submatrices}])"
+
 
 cdef class _SubMatrix:
     cdef public:
@@ -61,6 +65,9 @@ cdef class _SubMatrix:
         self.name = name
         self.columns = from_size #
         self.rows = to_size
+
+    def __str__(self):
+        return f"Submatrix(name='{self.name}')"
 
 
 cdef class CCSMatrix:
@@ -531,34 +538,47 @@ cdef class CCSMatrix:
         data, rows, cols = self.get_matrix_elements()
         return csc_matrix((data, (rows, cols)), dtype=complex)
 
-    def print_matrix(self):
-        """Print a view of the non-zero elements in this matrix."""
+    # TODO test
+    def matrix_to_str(self) -> str:
+        """Creates a string representation of the non-zero elements in the matrix"""
+        string = ""
         cidx = {}
         C = 0
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
+                # There may be multiple submatrices per sub_column, some of them
+                # declared with 'declare_equations' and some with
+                # 'declare_submatrix_view' or 'declare_subdiagonal_view' We use the
+                # convention that names of submatrices declared with 'declare_equations'
+                # start with 'I' such that these names are used to the rows of the total
+                # matrix and the RHS vector
                 if mat.name[0] == "I":
                     for i in range(mat.rows):
                         cidx[C] = f"{mat.name} mode={i}"
                         C+=1
 
-
+        # Ms variable currently not used, but contains an overview of where the
+        # submatrices are and which type they have like:
+        # [['d' ' ' ' ' ' ']
+        #  ['m' 'd' 'm' ' ']
+        #  [' ' ' ' 'd' ' ']
+        #  ['m' ' ' 'm' 'd']]
         N = len(self.sub_columns)
         Ms = np.zeros((N,N),dtype=str)
         Ms[:] = " "
 
-        for _ in self.sub_columns:
-            for __ in self.sub_columns[_].submatrices:
-                Ms[__.to, self.sub_columns[_].index] = __.type
+        for col in self.sub_columns:
+            for mat in self.sub_columns[col].submatrices:
+                Ms[mat.to, self.sub_columns[col].index] = mat.type
 
-        #print(Ms)
-
-        print("")
-        print(f"Matrix {self.name}: nnz={self.nnz} neqs={self.num_eqs}")
-        print("    (col, row) = value")
+        string += "\n"
+        string += f"Matrix {self.name}: nnz={self.nnz} neqs={self.num_eqs}\n"
+        string += "    (col, row) = value\n"
         ccol = -1
 
+        # determine the longest string for both the row indices and the values
+        # to format the number such that they align in the final output
         longest = np.zeros(2, dtype=int)
         for i in range(self.nnz):
             if self.col_ptr[ccol+1] == i:
@@ -573,17 +593,33 @@ cdef class CCSMatrix:
 
             idx = f"({ccol}, {self.row_idx[i]})"
             value = f"{self.values[i]}"
-            print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol] if ccol in cidx else ''} -> {cidx[self.row_idx[i]] if self.row_idx[i] in cidx else ''}")
+            string += f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[ccol] if ccol in cidx else ''} -> {cidx[self.row_idx[i]] if self.row_idx[i] in cidx else ''}\n"
+        return string
 
-    def print_rhs(self, unsigned rhs_index=0):
+    def print_matrix(self):
+        """Print a view of the non-zero elements in this matrix."""
+        print(self.matrix_to_str())
+
+    def print_submatrices(self):
+        for column in self.sub_columns.values():
+            print(column)
+
+    # TODO test
+    def rhs_to_string(self, unsigned rhs_index=0) -> str:
         """
-        Print a view of the rhs vector corresponding to `rhs_index`.
+        Create a string representation of the rhs vector corresponding to `rhs_index`.
 
         Parameters
         ----------
         rhs_index : unsigned, optional
             The rhs vector to print; defaults to 0
+
+        Returns
+        -------
+        str
+            RHS vector
         """
+        string = ""
         cdef int i
         cdef const complex_t[::1] rhs
         cidx = {}
@@ -595,14 +631,22 @@ cdef class CCSMatrix:
 
         for col in self.sub_columns:
             for mat in self.sub_columns[col].submatrices:
+                # There may be multiple submatrices per sub_column, some of them
+                # declared with 'declare_equations' and some with
+                # 'declare_submatrix_view' or 'declare_subdiagonal_view' We use the
+                # convention that names of submatrices declared with 'declare_equations'
+                # start with 'I' such that these names are used to the rows of the total
+                # matrix and the RHS vector
                 if mat.name[0] == "I":
                     for i in range(mat.rows):
                         cidx[C] = f"{mat.name} mode={i}"
                         C+=1
-        print("")
-        print(f"Vector {self.name}: neqs={self.num_eqs}")
-        print("    (row) = value")
+        string += "\n"
+        string += f"Vector {self.name}: neqs={self.num_eqs}\n"
+        string += "    (row) = value\n"
 
+        # determine the longest string for both the row indices and the values
+        # to format the number such that they align in the final output
         longest = np.zeros(2, dtype=int)
         for i in range(self.num_eqs):
             longest[0] = max(longest[0], len(f"({i})"))
@@ -611,7 +655,20 @@ cdef class CCSMatrix:
         for i in range(self.num_eqs):
             idx = f"({i})"
             value = f"{rhs[i]}"
-            print(f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}")
+            string += f"    {idx:{longest[0]}} = {value:{longest[1]}} : {cidx[i]}\n"
+        return string
+
+
+    def print_rhs(self, unsigned rhs_index=0):
+        """
+        Print a view of the rhs vector corresponding to `rhs_index`.
+
+        Parameters
+        ----------
+        rhs_index : unsigned, optional
+            The rhs vector to print; defaults to 0
+        """
+        print(self.rhs_to_string(rhs_index=rhs_index))
 
 
     cpdef clear_rhs(self, unsigned rhs_index=0) :
@@ -968,6 +1025,11 @@ cdef class SubCCSMatrixView(SubCCSView):
             for j in range(self.size2):
                 self.ptr[i*self.stride1 + j*self.stride2] = a
 
+    # Just here so it can be called from python for demonstration purposes
+    # could maybe be a cleaner way?
+    cpdef void _fill_za_debug(self, complex_t a) noexcept:
+        self.fill_za(a)
+
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
@@ -982,6 +1044,11 @@ cdef class SubCCSMatrixView(SubCCSView):
             for i in range(self.size1):
                 for j in range(self.size2):
                     self.ptr[i*self.stride1 + j*self.stride2] = M[i,j]
+
+    # Just here so it can be called from python for demonstration purposes
+    # could maybe be a cleaner way?
+    cpdef void _fill_zm_debug(self, complex_t[:,::1] M) noexcept:
+        self.fill_zm(M)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -1352,6 +1419,11 @@ cdef class SubCCSMatrixViewDiagonal(SubCCSView):
         for i in range(self.size1):
             self.ptr[i*self.stride1] = a
 
+    # Just here so it can be called from python for demonstration purposes
+    # could maybe be a cleaner way?
+    cpdef void _fill_za_debug(self, complex_t a) noexcept:
+        self.fill_za(a)
+
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.initializedcheck(False)
@@ -1628,34 +1700,37 @@ cdef class SubCCSView2DArray:
 cdef class KLUMatrix(CCSMatrix):
     """An object representation of a CCS matrix with methods to factor
     and solve the matrix via KLU.
+
+    Parameters
+    ----------
+    name : unicode
+        The name of the matrix.
+    klu_ordering : int, optional
+        The ordering method to use in KLU, by default 0.
+    klu_scale : int, optional
+        The scaling method to use in KLU, by default 2.
+    klu_btf : int, optional
+        Whether to use BTF preordering in KLU, by default 1.
+    klu_maxwork : int, optional
+        The maximum amount of work to do in KLU, by default 0.
+    tol : float, optional
+        The tolerance to use in KLU for partial pivotting, by default 1e-3.
     """
-    def __cinit__(self, unicode name, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0):
-        """
-        Initializes the KLU matrix object.
 
-        Parameters
-        ----------
-        name : unicode
-            The name of the matrix.
-        klu_ordering : int, optional
-            The ordering method to use in KLU, by default 0.
-        klu_scale : int, optional
-            The scaling method to use in KLU, by default 2.
-        klu_btf : int, optional
-            Whether to use BTF preordering in KLU, by default 1.
-        klu_maxwork : int, optional
-            The maximum amount of work to do in KLU, by default 0.
-
-        """
+    def __cinit__(self, unicode name, *, int klu_ordering=0, int klu_scale=2, int klu_btf=1, int klu_maxwork=0, double tol=1e-3):
         self.Symbolic = NULL
         self.Numeric  = NULL
 
         klu_l_defaults(&self.Common)
 
+        self.Common.tol      = tol
         self.Common.ordering = klu_ordering
         self.Common.scale    = klu_scale
         self.Common.btf      = klu_btf
         self.Common.maxwork  = klu_maxwork
+
+    def __init__(self, name, *, klu_ordering=0, klu_scale=2, klu_btf=1, klu_maxwork=0, double tol=1e-3):
+        super().__init__(name)
 
     def __dealloc__(self):
         if self.Numeric:  klu_zl_free_numeric(&self.Numeric, &self.Common)
@@ -1682,7 +1757,12 @@ cdef class KLUMatrix(CCSMatrix):
                                       &self.Common)
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during analysis: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
+            # TODO refactor into common method?
+            raise Exception(
+                "An error occurred in KLU during analysis: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
+                    )
+                )
 
         self.Numeric = klu_zl_factor(self.col_ptr,
                                      self.row_idx,
@@ -1691,12 +1771,20 @@ cdef class KLUMatrix(CCSMatrix):
                                      &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("An error occurred in KLU during factoring: STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
+            raise Exception(
+                "An error occurred in KLU during factoring: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
+                    )
+                )
 
         klu_zl_sort(self.Symbolic, self.Numeric, &(self.Common))
 
         if self.Common.status != KLU_OK:
-            raise Exception("Sort failed. STATUS={} ({})".format(self.Common.status, status_string(self.Common.status)))
+            raise Exception(
+                "Sort failed: STATUS={} ({})\n".format(
+                    self.Common.status, status_string(self.Common.status)
+                    )
+                )
 
     cpdef refactor(self) :
         """

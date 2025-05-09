@@ -55,6 +55,12 @@ class NoCouplingError(FinesseException):
     pass
 
 
+class NoABCDCoupling(FinesseException):
+    """Raised when an ABCD coupling at a component is requested but does not exist."""
+
+    pass
+
+
 class NodeException(FinesseException):
     """Exception associated with :class:`.Node` related run-time errors.
 
@@ -275,9 +281,10 @@ class ContextualValueError(ContextualArgumentError):
 class ContextualTypeError(ContextualArgumentError):
     """A type error with additional information about the available types."""
 
-    def __init__(self, param, value, allowed_types=None):
+    def __init__(self, param, value, allowed_types=None, name=None):
         self.param = param
         self.value = value
+        self.name = name
         self.allowed_types = allowed_types
 
         super().__init__(self.message())
@@ -293,7 +300,10 @@ class ContextualTypeError(ContextualArgumentError):
         else:
             problem = ""
 
-        return f"{self.param}: invalid type{problem}"
+        if self.name:
+            return f"{self.name} {self.param}: invalid type{problem}"
+        else:
+            return f"{self.param}: invalid type{problem}"
 
 
 class NoLinearEquations(FinesseException):
@@ -316,3 +326,8 @@ class LostLock(FinesseException):
     can then be used to diagnose the issue, `plot_error_signals` and `plot_control_signals`
     are useful for this to see which error signals are causing an issue.
     """
+
+
+class NotChangeableDuringSimulation(FinesseException):
+    """Thrown when a parameter is attempted to be changed during a simulation but is
+    marked as not changeable during a simulation."""

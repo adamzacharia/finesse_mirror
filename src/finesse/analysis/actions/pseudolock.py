@@ -11,11 +11,11 @@ from .base import Action
 
 
 class PseudoLockCavitySolution(BaseSolution):
-    """Solution to the :class:`PseudoLockCavity` action.
+    """Solution to the :class:`.PseudoLockCavity` action.
 
     Attributes
     ----------
-    operator : :class:`OperatorSolution`
+    operator : :class:`.OperatorSolution`
         Solution of the operator action that is used to compute the roundtrip
         operator in the cavity
     w : array_like
@@ -244,7 +244,7 @@ class PseudoLockDRFPMI(Action):
     """Pseudo-locking is attempting to find an operating point for a LIGO like model
     without needing to use RF sidebands and readouts. Although it is not physically
     accurate it does provide a useful tool for analysing detectors from a more
-    theoretical basis. This generates a :class:`PseudoLockDRFPMISolution` solution
+    theoretical basis. This generates a :class:`.PseudoLockDRFPMISolution` solution
     containing various operators and results.
 
     This action is hardcoded to work with a LIGO like model. Mirrors should be named

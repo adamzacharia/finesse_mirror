@@ -9,7 +9,9 @@ Python Interface
 .. toctree::
     :maxdepth: 2
 
-    model_element
     models_and_components
+    model_element
+    serialisation
+    parallel
     tables
     tracebacks

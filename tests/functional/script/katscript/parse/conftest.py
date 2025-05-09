@@ -71,6 +71,7 @@ def fuzz_argument():
 def DIRECTIVES_REFERENCE() -> set[str]:
     return {
         "ABCD",
+        "AstigmaticLens",
         "Amplifier",
         "AmplitudeDetector",
         "AntiSqueezing",
@@ -155,6 +156,7 @@ def DIRECTIVES_REFERENCE() -> set[str]:
         "Squeezer",
         "SuspensionZPK",
         "Sweep",
+        "Telescope",
         "UpdateMaps",
         "Wire",
         "X2axis",
@@ -218,6 +220,7 @@ def DIRECTIVES_REFERENCE() -> set[str]:
         "l",
         "lambda",
         "laser",
+        "alens",
         "lens",
         "link",
         "lock",
@@ -287,6 +290,8 @@ def DIRECTIVES_REFERENCE() -> set[str]:
         "sus_zpk",
         "suspension_zpk",
         "sweep",
+        "tel",
+        "telescope",
         "tem",
         "update_maps",
         "var",

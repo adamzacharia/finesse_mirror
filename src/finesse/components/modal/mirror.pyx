@@ -113,6 +113,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
         # Casting python objects to known types for faster access
         self.mv = self.values
         self.mcc = self.carrier.connections
+        self.cvalues = self.values
         if sim.signal:
             self.mcs = self.signal.connections
         else:
@@ -182,7 +183,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 <double*>&self.abcd_p1p1_x[1][0], <double*>&self.abcd_p1p1_y[1][0],
                 <double*>&self.abcd_p2p2_x[1][0], <double*>&self.abcd_p2p2_y[1][0],
                 <double*>&self.abcd_p1p2_x[1][0], <double*>&self.abcd_p1p2_y[1][0],
-                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0]
+                <double*>&self.abcd_p2p1_x[1][0], <double*>&self.abcd_p2p1_y[1][0],
             ]
 
         cdef Py_ssize_t i
@@ -197,7 +198,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                     self.sym_abcd_Cs[i] = cy_expr_new()
                     cy_expr_init(self.sym_abcd_Cs[i], ch_sym)
 
-    cpdef update_parameter_values(self) :
+    cpdef update_parameter_values(self):
         ConnectorWorkspace.update_parameter_values(self)
 
         cdef Py_ssize_t i
@@ -206,16 +207,27 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
                 self.abcd_Cs[i][0] = cy_expr_eval(self.sym_abcd_Cs[i])
 
 
-cdef inline void mirror_fill_optical_2_optical(
+cdef inline int mirror_fill_optical_2_optical(
         mirror_optical_connections *conn,
         MirrorWorkspace ws,
         frequency_info_t *freq,
         double r,
         double t,
         double phi_0
-    ) noexcept:
+    ) except -1:
     if ws.mv.misaligned >= 1:
         r = 0
+
+    # Until we have a better way to handle cython validators
+    # Ensure that it's always positive and between 0 and 1
+    if r < 0:
+        r = 0
+    if t < 0:
+        t = 0
+    if r > 1:
+        r = 1
+    if t > 1:
+        t = 1
 
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
@@ -227,20 +239,33 @@ cdef inline void mirror_fill_optical_2_optical(
         # The usual i on transmission and reflections
         # are opposite phase on each side, ignores refractive index
         phi_r1 = 2 * phi_0 * phase_shift_scaling
-        _r1 = r * cexp(1j * phi_r1)
-        _r2 = conj(_r1)
-        _t0 = 1j * t
+        if ws.imaginary_transmission:
+            _r1 = r * cexp(1j * phi_r1)
+            _r2 = conj(_r1)
+            _t0 = 1j * t
+        else:
+            _r1 = -r * cexp(1j * phi_r1)
+            _r2 = -conj(_r1)
+            _t0 = t
+
     else:
-        # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+        # Transmission conventions are described by Eq.2.25 of
+        # Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
         # bs transmission phase depends on the reflectivity, refractive indices,
         # and angle of incidence
-        phi_r1 = 2 * phi_0 * ws.nr1 * phase_shift_scaling
         phi_r2 = -2 * phi_0 * ws.nr2 * phase_shift_scaling
-        phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        if ws.imaginary_transmission:
+            # Uses N=-1 of Eq.2.25
+            phi_r1 = 2 * phi_0 * ws.nr1 * phase_shift_scaling
+            phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        else:
+            # Uses N=0 of Eq.2.25
+            phi_r1 = PI + 2 * phi_0 * ws.nr1 * phase_shift_scaling
+            phi_t = -PI/2 + 0.5 * (phi_r1 + phi_r2)
+
         _r1 = r * cexp(1j * phi_r1)
         _r2 = r * cexp(1j * phi_r2)
         _t0 = t * cexp(1j * phi_t)
-
     # Reflections
     if conn.P1i_P1o[freq.index]:
         (<SubCCSView>conn.P1i_P1o[freq.index]).fill_negative_za_zm_2(_r1, &ws.K11.mtx)

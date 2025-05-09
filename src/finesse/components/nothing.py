@@ -7,6 +7,7 @@ from finesse.components.general import Connector, InteractionType
 from finesse.components.node import NodeType, NodeDirection
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.symbols import Matrix, Constant
+from finesse.tracing import abcd
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -70,11 +71,26 @@ class Nothing(Connector):
                 f"{self.name}.P2i_P1o": Constant(1),
             }
 
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
+
     def _get_workspace(self, sim):
         ws = NothingWorkspace(self, sim)
         ws.I = np.eye(sim.model_settings.num_HOMs, dtype=np.complex128)
-        ws.carrier.add_fill_function(self._fill_carrier, False)
-        ws.signal.add_fill_function(self._fill_signal, False)
+
+        changing = (  # change with mismatches
+            sim.is_component_in_mismatch_couplings(self) or self in sim.trace_forest
+        )
+
+        ws.carrier.add_fill_function(self._fill_carrier, changing)
+        ws.signal.add_fill_function(self._fill_signal, changing)
         return ws
 
     def _fill_optical_matrix(self, ws, matrix, connections):

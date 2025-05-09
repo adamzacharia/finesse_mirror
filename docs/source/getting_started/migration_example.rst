@@ -142,7 +142,7 @@ way, importing |Finesse| and setting up the plot style:
 .. jupyter-execute::
 
     import finesse
-    finesse.plotting.init()
+    finesse.init_plotting()
 
 Next, we construct the model to be used. The syntax of KatScript has changed; for
 details, see :ref:`syntax` and :ref:`legacy_syntax`. A few of the most visible

@@ -43,3 +43,4 @@ from .script import syntax
 session = _session_instance()
 
 from .utilities.storage import save, load
+from finesse.utilities.bug_report import bug_report

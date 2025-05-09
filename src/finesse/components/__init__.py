@@ -18,7 +18,7 @@ from .directional_beamsplitter import DirectionalBeamsplitter
 from .optical_bandpass import OpticalBandpassFilter
 from .isolator import Isolator
 from .laser import Laser
-from .lens import Lens
+from .lens import Lens, AstigmaticLens
 from .mirror import Mirror
 from .modulator import Modulator
 from .nothing import Nothing
@@ -36,6 +36,7 @@ from .electronics import (
     Cheby1Filter,
     TestPoint,
 )
+from .telescope import Telescope
 from .dof import DegreeOfFreedom
 from .mechanical import SuspensionTFPlant, FreeMass, Pendulum, SuspensionZPK
 
@@ -57,6 +58,7 @@ __all__ = (
     "Isolator",
     "Laser",
     "Lens",
+    "AstigmaticLens",
     "Mirror",
     "Modulator",
     "Nothing",
@@ -78,4 +80,5 @@ __all__ = (
     "FrequencyLoss",
     "SuspensionZPK",
     "TestPoint",
+    "Telescope",
 )

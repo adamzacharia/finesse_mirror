@@ -297,6 +297,8 @@ def test_FrequencyResponseSolution_getattr():
     t.outputs = ("D", "E", "F", "G")
     t.out = np.random.rand(3, len(t.outputs), len(t.inputs))
 
+    assert t["name"] is t, "Didn't return the solution itself"
+
     with pytest.raises(KeyError):
         _ = t[1]
 

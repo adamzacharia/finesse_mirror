@@ -37,8 +37,12 @@ cdef class SparseSolver(HOMSolver):
         bint forced_refill,
         dict node_aliases,
         int num_optical_homs,
+        bint debug_mode = False,
+        dict matrix_kwargs=None,
     ):
-        self._M = matrix_type(name)
+        if matrix_kwargs is None:
+            matrix_kwargs = {}
+        self._M = matrix_type(name, **matrix_kwargs)
         self.out_view = None
 
         super().__init__(
@@ -50,6 +54,7 @@ cdef class SparseSolver(HOMSolver):
             forced_refill,
             node_aliases,
             num_optical_homs,
+            debug_mode=debug_mode,
         )
 
     @property

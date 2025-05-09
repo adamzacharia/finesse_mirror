@@ -131,7 +131,7 @@ class KatParser:
         raise KatSyntaxError("syntax error", self.script, error_token)
 
     def _check_inputsize(self, fobj):
-        "Check for unreasonable input sizes that might break the parser"
+        """Check for unreasonable input sizes that might break the parser"""
         for i, line in enumerate(fobj.readlines()):
             if (line_size := len(line.split())) > self._script_line_limit:
                 msg = (

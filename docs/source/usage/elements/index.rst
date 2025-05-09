@@ -29,6 +29,7 @@ model.
     detectors
     readouts
     control_and_filtering
+    mechanical
 
 Other elements
 **************

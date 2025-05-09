@@ -32,11 +32,15 @@ cdef class IsolatorConnections:
 
 cdef class IsolatorWorkspace(KnmConnectorWorkspace):
     def __init__(self, owner, BaseSimulation sim):
+        if sim.signal:
+            signal_connections = IsolatorConnections(sim.signal)
+        else:
+            signal_connections = None
         super().__init__(
             owner,
             sim,
             IsolatorConnections(sim.carrier),
-            IsolatorConnections(sim.signal),
+            signal_connections,
             IsolatorValues()
         )
         self.P1i_id = sim.trace_node_index[owner.p1.i]

@@ -19,10 +19,34 @@ from finesse.cymath.gaussbeam cimport (
     c_abcd_multiply,
     is_abcd_changing,
 )
-
 from finesse.gaussian import BeamParam
 from finesse.exceptions import TotalReflectionError
 from finesse.utilities import refractive_index
+
+
+def get_tracing_tree(optical_network: nx.DiGraph) -> nx.DiGraph:
+    """Creates a view of an optical network that removes edges that should
+    not be ABCD traced. These are determined by checking the objects
+    Connector._trace_through flag.
+    """
+    def criteria(edge_data: dict):
+        if len(edge_data) == 0:
+            return False
+        owner = edge_data["owner"]()
+        return not owner._trace_through
+
+    # Here we search through and find any elements that we should not trace through
+    edges_to_remove = [
+        edge
+        for edge in optical_network.edges
+        if criteria(optical_network.get_edge_data(*edge))
+    ]
+
+    # Create subgraph view without those edges
+    def edge_filter(u, v):
+        return (u, v) not in edges_to_remove and (v, u) not in edges_to_remove
+
+    return nx.subgraph_view(optical_network, filter_edge=edge_filter)
 
 
 cdef class TraceTree:
@@ -67,10 +91,7 @@ cdef class TraceTree:
         self.left_abcd_y = None
         self.right_abcd_x = None
         self.right_abcd_y = None
-        self.c_left_abcd_x = NULL
-        self.c_left_abcd_y = NULL
-        self.c_right_abcd_x = NULL
-        self.c_right_abcd_y = NULL
+
         self.is_left_surf_refl = False
 
         self.sym_left_abcd_x = None
@@ -88,6 +109,85 @@ cdef class TraceTree:
 
     def __deepcopy__(self, memo):
         raise RuntimeError("TraceTree instances cannot be copied.")
+
+    def __getstate__(self):
+        state = {}
+        state["parent"] = self.parent
+        state["left"] = self.left
+        state["right"] = self.right
+        state["node"] = self.node
+        state["dependency"] = self.dependency
+        state["is_source"] = self.is_source
+        state["is_x_changing"] = self.is_x_changing
+        state["is_y_changing"] = self.is_y_changing
+        state["is_left_surf_refl"] = self.is_left_surf_refl
+        state["nr"] = self.nr
+        state["dep_type"] = self.dep_type
+        state["node_id"] = self.node_id
+        state["opp_node_id"] = self.opp_node_id
+        state["do_inv_transform"] = self.do_inv_transform
+        state["do_nonsymm_reverse"] = self.do_nonsymm_reverse
+        # We don't store the memoryviews, just where to get them from
+        state["left_abcd_x_target"] = self.left_abcd_x_target
+        state["left_abcd_x_args"] = self.left_abcd_x_args
+        state["left_abcd_x_kwargs"] = self.left_abcd_x_kwargs
+        state["left_abcd_y_target"] = self.left_abcd_y_target
+        state["left_abcd_y_args"] = self.left_abcd_y_args
+        state["left_abcd_y_kwargs"] = self.left_abcd_y_kwargs
+        state["right_abcd_x_target"] = self.right_abcd_x_target
+        state["right_abcd_x_args"] = self.right_abcd_x_args
+        state["right_abcd_x_kwargs"] = self.right_abcd_x_kwargs
+        state["right_abcd_y_target"] = self.right_abcd_y_target
+        state["right_abcd_y_args"] = self.right_abcd_y_args
+        state["right_abcd_y_kwargs"] = self.right_abcd_y_kwargs
+
+        return state
+
+    def __setstate__(self, state):
+        self.parent = state["parent"]
+        self.left = state["left"]
+        self.right = state["right"]
+        self.node = state["node"]
+        self.dependency = state["dependency"]
+        self.is_source = state["is_source"]
+        self.is_x_changing = state["is_x_changing"]
+        self.is_y_changing = state["is_y_changing"]
+        self.is_left_surf_refl = state["is_left_surf_refl"]
+        self.nr = state["nr"]
+        self.dep_type = state["dep_type"]
+        self.node_id = state["node_id"]
+        self.opp_node_id = state["opp_node_id"]
+        self.do_inv_transform = state["do_inv_transform"]
+        self.do_nonsymm_reverse = state["do_nonsymm_reverse"]
+
+        # We need to get the memory-views back from any new components so
+        # here we call the set functions again to do that. The Pickling
+        # should unpickle the dependency object first so that the memory
+        # can be referenced
+        if state["left_abcd_x_target"] is not None:
+            self.set_left_abcd_x_memory(
+                state["left_abcd_x_target"],
+                *state["left_abcd_x_args"],
+                **state["left_abcd_x_kwargs"]
+            )
+        if state["left_abcd_y_target"] is not None:
+            self.set_left_abcd_y_memory(
+                state["left_abcd_y_target"],
+                *state["left_abcd_y_args"],
+                **state["left_abcd_y_kwargs"]
+            )
+        if state["right_abcd_x_target"] is not None:
+            self.set_right_abcd_x_memory(
+                state["right_abcd_x_target"],
+                *state["right_abcd_x_args"],
+                **state["right_abcd_x_kwargs"]
+            )
+        if state["right_abcd_y_target"] is not None:
+            self.set_right_abcd_y_memory(
+                state["right_abcd_y_target"],
+                *state["right_abcd_y_args"],
+                **state["right_abcd_y_kwargs"]
+            )
 
     @staticmethod
     cdef TraceTree initialise(
@@ -149,14 +249,20 @@ cdef class TraceTree:
         # Add the final reflection ABCDs for last tree node back to source
         # so that round-trip ABCD can be efficiently computed from root
         parent.set_left_abcd_x_memory(
-            parent.node.component.ABCD(
-                parent.node, root.node, direction="x", copy=False, retboth=True,
-            )
+            parent.node.component.ABCD,
+            parent.node,
+            root.node,
+            direction="x",
+            copy=False,
+            retboth=True,
         )
         parent.set_left_abcd_y_memory(
-            parent.node.component.ABCD(
-                parent.node, root.node, direction="y", copy=False, retboth=True,
-            )
+            parent.node.component.ABCD,
+            parent.node,
+            root.node,
+            direction="y",
+            copy=False,
+            retboth=True,
         )
 
         # co-ordinate system transformation on reflection due
@@ -275,7 +381,8 @@ cdef class TraceTree:
             excl = OrderedSet(exclude)
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
-        tree = nx.bfs_tree(model.optical_network, node.full_name)
+
+        tree = nx.bfs_tree(get_tracing_tree(model.optical_network), node.full_name)
         sub_trees = {}
         cdef Py_ssize_t i, j
 
@@ -290,8 +397,10 @@ cdef class TraceTree:
 
             excl.add(n)
 
-            if not i:
-                root = parent = TraceTree.initialise(n, dependency, &is_dependency_changing)
+            if i == 0:
+                # Initialise first round and store as the parent
+                root = TraceTree.initialise(n, dependency, &is_dependency_changing)
+                parent = root
             else:
                 parent = sub_trees.get(n_name, None)
                 if parent is None:
@@ -303,7 +412,7 @@ cdef class TraceTree:
                 if nbr in excl or (symmetric and nbr.opposite in excl):
                     continue
 
-                if not j:
+                if j == 0:
                     sub_trees[nbr_name] = parent.add_left(
                         TraceTree.initialise(nbr, dependency, &is_dependency_changing)
                     )
@@ -353,12 +462,24 @@ cdef class TraceTree:
             comp = parent_node.space
 
         try:
-            self.set_left_abcd_x_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction="x", copy=False, retboth=True, allow_reverse=True,
-            ))
-            self.set_left_abcd_y_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction="y", copy=False, retboth=True, allow_reverse=True,
-            ))
+            self.set_left_abcd_x_memory(
+                comp.ABCD,
+                parent_node,
+                sub_tree.node,
+                direction="x",
+                copy=False,
+                retboth=True,
+                allow_reverse=True,
+            )
+            self.set_left_abcd_y_memory(
+                comp.ABCD,
+                parent_node,
+                sub_tree.node,
+                direction="y",
+                copy=False,
+                retboth=True,
+                allow_reverse=True,
+            )
         except TotalReflectionError:
             raise
 
@@ -405,12 +526,24 @@ cdef class TraceTree:
             comp = parent_node.space
 
         try:
-            self.set_right_abcd_x_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction="x", copy=False, retboth=True, allow_reverse=True,
-            ))
-            self.set_right_abcd_y_memory(comp.ABCD(
-                parent_node, sub_tree.node, direction="y", copy=False, retboth=True, allow_reverse=True,
-            ))
+            self.set_right_abcd_x_memory(
+                comp.ABCD,
+                parent_node,
+                sub_tree.node,
+                direction="x",
+                copy=False,
+                retboth=True,
+                allow_reverse=True,
+            )
+            self.set_right_abcd_y_memory(
+                comp.ABCD,
+                parent_node,
+                sub_tree.node,
+                direction="y",
+                copy=False,
+                retboth=True,
+                allow_reverse=True,
+            )
         except TotalReflectionError:
             raise
 
@@ -443,10 +576,8 @@ cdef class TraceTree:
         self.left = None
         self.left_abcd_x = None
         self.sym_left_abcd_x = None
-        self.c_left_abcd_x = NULL
         self.left_abcd_y = None
         self.sym_left_abcd_y = None
-        self.c_left_abcd_y = NULL
         self.is_left_surf_refl = False
 
         return tree
@@ -469,28 +600,54 @@ cdef class TraceTree:
         self.right = None
         self.right_abcd_x = None
         self.sym_right_abcd_x = None
-        self.c_right_abcd_x = NULL
         self.right_abcd_y = None
         self.sym_right_abcd_y = None
-        self.c_right_abcd_y = NULL
 
         return tree
 
-    cdef void set_left_abcd_x_memory(self, tuple Ms) noexcept:
+    def set_left_abcd_x_memory(self, target, *args, **kwargs):
+        """Set the left ABCD matrix memory-views from the target function.
+        Stores where this ABCD matrix came from for later retrieval and
+        recreation if copied or pickled."""
+        self.left_abcd_x_target = target
+        self.left_abcd_x_args = args
+        self.left_abcd_x_kwargs = kwargs
+
+        cdef tuple Ms = target(*args, **kwargs)
         self.sym_left_abcd_x, self.left_abcd_x = Ms
-        self.c_left_abcd_x = &self.left_abcd_x[0][0]
 
-    cdef void set_left_abcd_y_memory(self, tuple Ms) noexcept:
+    def set_left_abcd_y_memory(self, target, *args, **kwargs):
+        """Set the left ABCD matrix memory-views from the target function.
+        Stores where this ABCD matrix came from for later retrieval and
+        recreation if copied or pickled."""
+        self.left_abcd_y_target = target
+        self.left_abcd_y_args = args
+        self.left_abcd_y_kwargs = kwargs
+
+        cdef tuple Ms = target(*args, **kwargs)
         self.sym_left_abcd_y, self.left_abcd_y = Ms
-        self.c_left_abcd_y = &self.left_abcd_y[0][0]
 
-    cdef void set_right_abcd_x_memory(self, tuple Ms) noexcept:
+    def set_right_abcd_x_memory(self, target, *args, **kwargs):
+        """Set the right ABCD matrix memory-views from the target function.
+        Stores where this ABCD matrix came from for later retrieval and
+        recreation if copied or pickled."""
+        self.right_abcd_x_target = target
+        self.right_abcd_x_args = args
+        self.right_abcd_x_kwargs = kwargs
+
+        cdef tuple Ms = target(*args, **kwargs)
         self.sym_right_abcd_x, self.right_abcd_x = Ms
-        self.c_right_abcd_x = &self.right_abcd_x[0][0]
 
-    cdef void set_right_abcd_y_memory(self, tuple Ms) noexcept:
+    def set_right_abcd_y_memory(self, target, *args, **kwargs):
+        """Set the right ABCD matrix memory-views from the target function.
+        Stores where this ABCD matrix came from for later retrieval and
+        recreation if copied or pickled."""
+        self.right_abcd_y_target = target
+        self.right_abcd_y_args = args
+        self.right_abcd_y_kwargs = kwargs
+
+        cdef tuple Ms = target(*args, **kwargs)
         self.sym_right_abcd_y, self.right_abcd_y = Ms
-        self.c_right_abcd_y = &self.right_abcd_y[0][0]
 
     cpdef trim_at_nodes(self, nodes, bint include_opposite=False) :
         """Trims branches from the tree starting at any optical node in `nodes`."""
@@ -782,9 +939,9 @@ cdef class TraceTree:
         cdef TraceTree t = self
         while t is not None:
             if abcdx != NULL:
-                c_abcd_multiply(abcdx, t.c_left_abcd_x, out=abcdx)
+                c_abcd_multiply(abcdx, &t.left_abcd_x[0][0], out=abcdx)
             if abcdy != NULL:
-                c_abcd_multiply(abcdy, t.c_left_abcd_y, out=abcdy)
+                c_abcd_multiply(abcdy, &t.left_abcd_y[0][0], out=abcdy)
 
             t = t.parent
 

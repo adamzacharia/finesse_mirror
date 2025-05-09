@@ -23,7 +23,9 @@ cdef class Map:
         object _amplitude_function
         bint is_focusing_element
         bint has_opd_function
+        bint opd_function_is_method
         bint has_amplitude_function
+        bint amplitude_function_is_method
         bint do_remove_tilts
         bint do_remove_curvatures
         bint do_remove_astigmatism

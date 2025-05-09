@@ -1,4 +1,5 @@
 import logging
+import warnings
 
 from .style import use
 from ..env import warn
@@ -6,6 +7,8 @@ from ..env import warn
 LOGGER = logging.getLogger(__name__)
 
 DEFAULT_FORMATS = ("svg",)
+
+MOCK_IN_IPYTHON = False
 
 
 def _in_ipython():
@@ -19,6 +22,12 @@ def _in_ipython():
     try:
         __IPYTHON__
     except NameError:
+        if MOCK_IN_IPYTHON:
+            warnings.warn(
+                "Mocking ipython environment, should only be done in testsuite",
+                stacklevel=2,
+            )
+            return True
         return False
     else:
         return True
@@ -47,14 +56,14 @@ def init(mode="display", dpi=None, fmts=None):
 
     if _in_ipython():
         try:
-            from IPython.display import set_matplotlib_formats
+            from matplotlib_inline.backend_inline import set_matplotlib_formats
 
             ipy = get_ipython()
             try:
-                ipy.magic("matplotlib inline")
+                ipy.run_line_magic("matplotlib", "inline")
             except KeyError:
                 try:
-                    ipy.magic("matplotlib qt")
+                    ipy.run_line_magic("matplotlib", "qt")
                 except KeyError:
                     warn("Could not set matplotlib backend. Tried inline and Qt.")
             finally:

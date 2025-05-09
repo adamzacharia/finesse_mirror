@@ -43,17 +43,17 @@ A syntax error in the katscript gives a parser error:
     kat = finesse.Model()
     kat.parse(code)
 
-We can print the full traceback:
+.. We can print the full traceback:
 
-.. jupyter-execute::
+.. .. jupyter-execute::
 
-    finesse.tb(colors=False)
+..     finesse.tb(colors=False)
 
-To switch tracebacks on globally:
+.. To switch tracebacks on globally:
 
-.. jupyter-execute::
+.. .. jupyter-execute::
 
-    finesse.show_tracebacks(True)
+..     finesse.show_tracebacks(True)
 
 .. jupyter-execute::
     :raises:

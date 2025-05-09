@@ -36,8 +36,8 @@ from finesse.gaussian import BeamParam
 cdef class BPDetectorWorkspace(DetectorWorkspace):
     """Workspace for beam property calculations used by :class:`.BeamPropertyDetector`."""
     def __init__(self, owner, sim):
-        super().__init__(owner, sim, needs_modal_update=True)
-
+        # https://gitlab.com/ifosim/finesse/finesse3/-/issues/688 for `needs_carrier`
+        super().__init__(owner, sim, needs_modal_update=True, needs_carrier=True)
         cdef Py_ssize_t n_id = self.sim.trace_node_index[owner.node]
         if owner.direction == "x":
             self.q = &self.sim.trace[n_id].qx
@@ -304,7 +304,7 @@ cdef class ModeMismatchDetectorWorkspace(DetectorWorkspace):
 
         if ws is None:
             raise RuntimeError(
-                "Bug encountered! Could not find a workspace associated "
+                "Could not find a workspace associated "
                 f"with the component of name {comp.name}"
             )
 
@@ -393,7 +393,7 @@ cdef class GouyDetectorWorkspace(DetectorWorkspace):
 
             if self.gouy_targets[i] == NULL:
                 raise RuntimeError(
-                    "Bug encountered! Could not find a workspace associated "
+                    "Could not find a workspace associated "
                     f"with the Space of name {space.name}"
                 )
 

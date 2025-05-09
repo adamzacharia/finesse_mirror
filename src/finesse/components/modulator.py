@@ -1,8 +1,10 @@
 """Optical components performing modulation of beams."""
+
 import logging
 import finesse
 import numpy as np
 
+from finesse.tracing import abcd
 from finesse.components.general import InteractionType, Connector, FrequencyGenerator
 from finesse.components.node import NodeType, NodeDirection
 from finesse.parameter import (
@@ -223,6 +225,16 @@ class Modulator(Connector, FrequencyGenerator):
     def order(self, value):
         self.__order = int(value)
 
+    def _resymbolise_ABCDs(self):
+        M_sym = abcd.none()
+        for direction in ["x", "y"]:
+            # Matrices same for both node couplings
+            self.register_abcd_matrix(
+                M_sym,
+                (self.p1.i, self.p2.o, direction),
+                (self.p2.i, self.p1.o, direction),
+            )
+
     def _get_workspace(self, sim):
         from finesse.components.modal.modulator import (
             ModulatorWorkspace,
@@ -233,9 +245,18 @@ class Modulator(Connector, FrequencyGenerator):
         )
 
         ws = ModulatorWorkspace(self, sim)
+        changing = (
+            self.midx.is_changing
+            or self.phase.is_changing
+            or self.f.is_changing
+            or sim.is_component_in_mismatch_couplings(self)
+            or self in sim.trace_forest
+            or sim.carrier.any_frequencies_changing
+        )
 
         ws.carrier.add_fill_function(
-            modulator_carrier_fill, self.midx.is_changing or self.phase.is_changing
+            modulator_carrier_fill,
+            changing,
         )
 
         if sim.signal:

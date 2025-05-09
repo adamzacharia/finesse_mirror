@@ -1,7 +1,8 @@
 [build-system]
-# See https://finesse.ifosim.org/docs/develop/finesse3/developer/codeguide/requirements.html.
+# See https://finesse.ifosim.org/docs/develop/developer/codeguide/requirements.html
 requires = [
-    "setuptools >= 45",
+    # https://gitlab.com/ifosim/finesse/finesse3/-/issues/693
+    "setuptools >= 45, <= 75.6.0",
     "setuptools_scm >= 8.0.3",
     "wheel",
     "numpy >= 1.20",  # building with numpy1 won't run with numpy2
@@ -18,7 +19,7 @@ dynamic = ["version"]
 license = { file = "LICENSE.md" }
 description = "Simulation tool for modelling laser interferometers"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Topic :: Scientific/Engineering :: Physics",
@@ -30,7 +31,6 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -52,6 +52,8 @@ dependencies = [
     "deprecated >= 1.2",
     "pyspellchecker >= 0.6",
     "quantiphy >= 2.15",
+    "dill",
+    "pathos",
 ]
 
 
@@ -71,9 +73,12 @@ test = [
     "pyyaml",
     "psutil",
     "cython >= 0.29.36",
+    "nbformat",
+    "nbconvert"
 ]
 docs = [
-    "setuptools >= 45",
+    "ipykernel",
+    "setuptools >= 45, <= 75.6.0",
     "sphinx < 6",
     "sphinx_rtd_theme",
     "sphinxcontrib-bibtex",
@@ -83,6 +88,7 @@ docs = [
     "sphinxcontrib-katex",
     "sphinxcontrib-svg2pdfconverter",
     "reslate",
+    "standard-imghdr", # NB workaround for sphinx < 6.2.0 and python >= 3.13
 ]
 lint = [
     "black",
@@ -94,7 +100,7 @@ lint = [
     "cython-lint",
 ]
 inplacebuild = [
-    "setuptools >= 45",
+    "setuptools >= 45, <= 75.6.0",
     "setuptools_scm >= 8.0.3",
     "wheel",
     "numpy >= 1.20",  # building with numpy1 won't run with numpy2
@@ -143,7 +149,7 @@ addopts = "--import-mode=importlib --benchmark-disable -n auto --dist loadfile"
 max-line-length = 88
 
 [tool.coverage.run]
-plugins = "Cython.Coverage"
+plugins = ["Cython.Coverage"]
 
 [tool.black]
 force-exclude = "parser.py"
@@ -153,7 +159,12 @@ no-pycodestyle = true
 
 # consumed by scripts/generate_environment_files.py to generate conda environment files
 [tool.generate_conda_yml]
-pip_only.docs = ["sphinxcontrib-katex","sphinxcontrib-svg2pdfconverter", "reslate"]
+pip_only.docs = [
+    "sphinxcontrib-katex",
+    "sphinxcontrib-svg2pdfconverter",
+    "reslate",
+    "standard-imghdr" # NB workaround for sphinx < 6.2.0 and python >= 3.13
+]
 pip_only.test = ["pytest-random-order"]
 system_deps = ["make", "c-compiler", "suitesparse", "pip"]
 system_deps_win = ["m2-base", "m2w64-make", "suitesparse", "libpython", "pip"]

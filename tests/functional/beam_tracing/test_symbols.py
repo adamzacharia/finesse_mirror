@@ -1,6 +1,7 @@
 import finesse
 import pytest
 from finesse.detectors import KnmDetector
+import finesse.warnings
 
 
 @pytest.fixture()
@@ -70,3 +71,66 @@ def test_cvalues_update_abcd_dummy_var(model_cavity):
     out1 = IFO.run()
     out2 = IFO.run()
     assert (out1["k00"] == out2["k00"]).all()
+
+
+def test_symbolic_cavity_geometry():
+    # https://gitlab.com/ifosim/finesse/finesse3/-/issues/573
+    import finesse
+    import finesse.components as fc
+    import finesse.element
+    import numpy as np
+    from finesse.exceptions import BeamTraceException
+    import pytest
+    import warnings
+
+    model = finesse.Model()
+    # Doesn't like inf values
+    model.add_parameter("R", np.inf)
+    model.modes("even", maxtem=0)
+    LASER = model.add(fc.Laser("LASER", P=125 * 50))
+    ITM = model.add(fc.Mirror("ITM", T=0.015, L=0, Rc=2 / (2 / 1935 + 2 / model.R.ref)))
+    ETM = model.add(fc.Mirror("ETM", T=0, L=100e-6, Rc=2245))
+    model.link(LASER.p1, ITM.p2, ITM.p1, 4000, ETM.p1)
+    model.add(fc.Cavity("ARM", ITM.p1.o))
+    with warnings.catch_warnings():
+        # Cause all warnings to always be triggered.
+        warnings.simplefilter("error", finesse.warnings.CavityUnstableWarning)
+        # This should run and not raise an error
+        try:
+            model.run()
+        except BeamTraceException:
+            pytest.fail("Raises BeamTraceException, but should not.")
+        except Exception as e:
+            raise e
+
+        try:
+            model.run("xaxis(R, lin, 1e6, 2e6, 1)")
+        except BeamTraceException:
+            pytest.fail("Raises BeamTraceException, but should not.")
+        except Exception as e:
+            raise e
+
+
+def test_symbolic_cavity_geometry_lens():
+    # https://gitlab.com/ifosim/finesse/finesse3/-/issues/573
+
+    import finesse.element
+    import warnings
+
+    with warnings.catch_warnings():
+        # Cause all warnings to always be triggered.
+        warnings.simplefilter("error", finesse.warnings.CavityUnstableWarning)
+        model = finesse.script.parse(
+            """
+        var A 1e-15
+        l L
+        m m1 Rc=1000
+        lens l1 f=1/A
+        m m2 Rc=1000
+        link(L, m1.p2, m1.p1, 300, l1, 300, m2.p1)
+        cav CAV m2.p1.o
+        """
+        )
+
+        model.A.is_tunable = True
+        model.run()

@@ -61,7 +61,7 @@ class KnmDetector(Detector):
             knmd K_itm_r ITM 22
             ''')
 
-            out = IFO.run()
+            out = IFO.run('noxaxis()')
             # Make a KnmMatrix wrapper around the output from the detector
             k_mat = KnmMatrix.from_buffer(out["K_itm_r"], IFO.homs)
             # Now we can perform operations such as plotting the scattering matrix

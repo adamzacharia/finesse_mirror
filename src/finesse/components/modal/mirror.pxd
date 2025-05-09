@@ -115,6 +115,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef public:
         complex_t field_to_F
         complex_t z_to_field
+        bint imaginary_transmission
 
         # Complete scattering matrices for each propagation direction
         KnmMatrix K11
@@ -161,6 +162,7 @@ cdef class MirrorWorkspace(KnmConnectorWorkspace):
     cdef:
         MirrorValues mv
         MirrorOpticalConnections mcc
+        MirrorValues cvalues
         MirrorSignalConnections mcs
         bint z_signal_enabled, yaw_signal_enabled, pitch_signal_enabled
 

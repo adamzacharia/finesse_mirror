@@ -15,7 +15,8 @@ from contextlib import contextmanager
 from functools import wraps
 from typing import Any
 import warnings
-
+from pathlib import Path
+import dill
 import numpy as np
 import networkx as nx
 from deprecated import deprecated
@@ -63,11 +64,38 @@ from .utilities import valid_name, pairwise, ngettext, is_iterable
 from .utilities.components import refractive_index
 from .utilities.homs import make_modes, insert_modes, remove_modes
 from .utilities.tables import NumberTable
+from finesse.utilities.network_filter import NetworkType
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
+from .plotting.graph import plot_format
 from finesse.utilities.collections import OrderedSet
+
+
+def load(path: Path):
+    """Load a model from a file. This uses the dill library to unpickle the model. This
+    is not gauraunteed to work across python versions or across diferrent platforms and
+    systems. It should only be used to load and save models within the same python
+    environment and not for long term storage.
+
+    Parameters
+    ----------
+    path : Path
+        The path to load the model from.
+
+    Returns
+    -------
+    Model
+        The loaded model.
+
+    Examples
+    --------
+    >>> model.save('mymodel.pkl')
+    >>> loaded_model = finesse.model.load('mymodel.pkl')
+    """
+    with open(path, "rb") as f:
+        return dill.load(f)
 
 
 def locked_when_built(func):
@@ -148,6 +176,7 @@ class Event(list):
     call to each item in the list in ascending order by index.
 
     Example Usage:
+
     >>> def f(x):
     ...     print 'f(%s)' % x
     >>> def g(x):
@@ -239,6 +268,7 @@ class Model(Freezable):
         self._settings.is_modal = False
         self._settings.phase_config.zero_k00 = False
         self._settings.phase_config.zero_tem00_gouy = True
+        # whether to use the Finesse2 phase conventions on transmission
         self._settings.phase_config.v2_transmission_phase = False
 
         # Constants.
@@ -295,6 +325,40 @@ class Model(Freezable):
             raise AttributeError(f"Cannot overwrite element `{repr(obj)}` in model")
         else:
             super().__setattr__(name, value)
+
+    def save(self, path: Path):
+        """Save the model to a file. This uses the dill library to pickle the model
+        which will save all the model data and the current state.  This is not
+        gauraunteed to work across python versions or across diferrent platforms and
+        systems. It should only be used to load and save models within the same python
+        environment and not for long term storage. Files will be overwritten if they
+        already exist.
+
+        Parameters
+        ----------
+        path : Path
+            The path to save the model to. If no extension is given then a
+            `.pkl` will be added.
+
+        Returns
+        -------
+        path : Path
+            The path the model was saved to.
+
+        Examples
+        --------
+        >>> model.save('mymodel.pkl')
+        >>> loaded_model = finesse.model.load('mymodel.pkl')
+        """
+        if not isinstance(path, Path):
+            path = Path(path)
+        if not path.suffix:
+            path = path.with_suffix(".pkl")
+
+        with open(path, "wb") as f:
+            dill.dump(self, f)
+
+        return path
 
     def info(
         self,
@@ -519,7 +583,7 @@ class Model(Freezable):
 
     @property
     def parameters(self):
-        "Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."
+        """Returns any parameters added to this model, see also :attr:`.Model.all_parameters`."""
         return tuple(self.__model_parameters.values())
 
     @property
@@ -678,7 +742,7 @@ class Model(Freezable):
 
         return c_net
 
-    def __nodes_of(self, *node_types):
+    def __nodes_of(self, *node_types) -> list[Node]:
         return [
             attr["weakref"]()
             for _, attr in self.__network.nodes(data=True)
@@ -686,7 +750,7 @@ class Model(Freezable):
         ]
 
     @property
-    def optical_nodes(self):
+    def optical_nodes(self) -> list[Node]:
         """The optical nodes stored in the model.
 
         :`getter`: Returns a list of all the optical nodes in the model (read-only).
@@ -694,7 +758,7 @@ class Model(Freezable):
         return self.__nodes_of(NodeType.OPTICAL)
 
     @property
-    def signal_nodes(self):
+    def signal_nodes(self) -> list[Node]:
         """The signal nodes stored in the model.
 
         :`getter`: Returns a list of all the signal nodes in the model (read-only).
@@ -1051,16 +1115,21 @@ class Model(Freezable):
         See also :ref:`phase_configurations`
 
         This can be used to change the computation of light field phases in the
-        Hermite-Gauss mode. In general, with higher order modes spaces are not resonant
-        any more for the TEM00 mode because of the Gouy phase. Furthermore, the coupling
-        coefficients k_nmnm contribute to the phase when there is a mode mismatch. For
-        correct analysis these effects have to be taken into account. On the other hand,
-        these extra phase offsets make it very difficult to set a resonance condition or
-        operating point intuitively. In most cases another phase offset can be added to
-        all modes so that the phase of the TEM00 becomes zero. With this method these
-        phase offsets can be set for the propagation through free space, for the
-        coupling coefficients, or both. Regardless of setting, the phases for all higher
-        modes are changed accordingly such that the relative phases remain correct.
+        Hermite-Gauss mode. In general, in the presence of higher order modes,
+        the "macroscopic length" of a space is no longer an integer number of
+        wavelengths for the TEM00 mode because of the Gouy phase.
+        Furthermore, the coupling coefficients :math:`k_{nmnm}`
+        contribute to the phase when there is a mode mismatch.
+        For correct analysis these effects have to be taken into account. On the
+        other hand, these extra phase offsets make it very difficult to set a
+        resonance condition or operating point intuitively. In most cases
+        another phase offset can be added to all modes so that the phase of the
+        TEM00 becomes zero.
+
+        This method allows setting these phase offsets for the propagation
+        through free space, for the coupling coefficients, or both. Regardless
+        of the setting, the phases for all higher modes are changed accordingly
+        such that the relative phases remain correct.
 
         Parameters
         ----------
@@ -1088,17 +1157,6 @@ class Model(Freezable):
         :`getter`: Returns a list of the model frequencies (read-only).
         """
         return tuple(self.__frequencies)
-
-    @property
-    def source_frequencies(self):
-        """The source frequencies stored in the model as a :py:class:`dict` instance.
-
-        The frequencies are the keys, and the values are list of components that depend
-        on the given frequency.
-
-        :`getter`: Returns a dict of the model source frequencies (read-only).
-        """
-        return tuple(self.__source_frequencies.keys())
 
     @property
     def components(self):
@@ -1258,25 +1316,25 @@ class Model(Freezable):
         Temporarily change the tracing order::
 
             with model.sim_trace_config_manager(order=["cavXARM", "gaussBS", "cavYARM"]):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Disable certain dependencies in a context::
 
             with model.sim_trace_config_manager(disable="cavIMC"):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Switch off re-tracing and enable only two specific trace dependencies::
 
             with model.sim_trace_config_manager(
                 retrace=False, enable_only=["cavXARM", "cavYARM"]
             ):
-                out = model.run()
+                out = model.run("noxaxis()")
 
         Use asymmetric tracing and mask all data points where any unstable cavity
         is encountered::
 
             with model.sim_trace_config_manager(symmetric=False, unstable_handling="mask"):
-                out = model.run()
+                out = model.run("noxaxis()")
         """
         diff = set(kwargs) - set(self.sim_trace_config)
         if diff:
@@ -2680,6 +2738,14 @@ class Model(Freezable):
                     items.pop(0)
                     between.clear()
 
+            if len(between):
+                unhandled = ",".join(str(b) for b in between)
+                raise ValueError(
+                    f"Unhandled arguments: '{unhandled}'!"
+                    " Float arguments should be placed in between"
+                    " components/ports to connect."
+                )
+
         def get_component(obj):
             if isinstance(obj, ModelElement):
                 return obj
@@ -2950,7 +3016,9 @@ class Model(Freezable):
     def disconnect(self, A, B):
         """Disconnects two elements `A` and `B`."""
 
-    def get_network(self, network_type="full"):
+    def get_network(
+        self, network_type: str | NetworkType = NetworkType.FULL, add_edge_info=False
+    ) -> nx.Graph:
         """Get specified network.
 
         Parameters
@@ -2969,16 +3037,9 @@ class Model(Freezable):
         ValueError
             If the specified network_type is unknown.
         """
-        ncmp = network_type.casefold()
-
-        if ncmp == "full":
-            return self.network
-        elif ncmp == "components":
-            return self.to_component_network()
-        elif ncmp == "optical":
-            return self.optical_network
-
-        raise ValueError(f"Unrecognised network type: '{network_type}'.")
+        if isinstance(network_type, str):
+            network_type = NetworkType(network_type.casefold())
+        return network_type.get_network(self, add_edge_info)
 
     def display_signal_blockdiagram(self, *nodes, **kwargs):
         """Displays a block diagram of the signal paths in this model. It will only
@@ -2998,24 +3059,75 @@ class Model(Freezable):
         display_loops_blockdiag(self, *nodes, **kwargs)
 
     def plot_graph(
-        self, network_type="components", layout="neato", graphviz=True, **kwargs
+        self,
+        layout: str = "neato",
+        graphviz=True,
+        network_type: str | NetworkType = NetworkType.COMPONENT,
+        root: str | ModelElement | Node | None = None,
+        show_detectors: bool = False,
+        radius: int | None = None,
+        directed: bool = False,
+        path: Path | None = None,
+        show: bool = True,
+        format: plot_format = "svg",
+        **kwargs,
     ):
-        """Plot the node network.
+        """Plot the node network. See also :ref:`model_visualization`
 
         Parameters
         ----------
-        network_type : str
-            What type of network to show: components, optical, full
-        layout : str
+        layout : str, optional
             The networkx plotting layout engine, see NetworkX manual for more details.
             Choose from:
                 circular, fruchterman_reingold, kamada_kawai, multipartite,
                 planar, random, shell, spectral, spiral, spring, neato, dot,
                 fdp, sfdp, or circo
-        **kwargs
-            Keywords supported by :func:`.plot_nx_graph`.
+        graphviz : bool, optional
+            Whether to use the graphviz library for better node layouts
+            (needs optional dependency), by default True
+        network_type : str | NetworkType, optional
+            Which network to plot, can be one of 'optical', 'component', 'full',
+            by default NetworkType.COMPONENT
+        root : str | ModelElement | Node | None, optional
+            In combination with ``radius``, the root node of the graph to use for
+            distance based filtering, by default ``None``. When ``network_type`` is
+            ``components``, ``None`` will default to the first
+            :class:`.finesse.components.laser.Laser` found in the model.
+        show_detectors : bool, optional
+            Whether to add detectors to the graph, by default False
+        radius : int >= 1 | None, optional
+            Must be used in combination with ``root``, only include nodes of the network
+            that are ``radius`` or less edges away from the root node, by default None,
+            meaning that no nodes are filtered out.
+        directed : bool, optional
+            Whether to use directed distance-based filtering, by default False. If set
+            to True, will only include outgoing edges from the root node. See also
+            the ``undirected`` argument of :func:`networkx.generators.ego.ego_graph`
+        path : Path | None, optional
+            Save the resulting image to the given path. Defaults to None, which saves in
+            a temporary file that is displayed if 'show' is set to True.
+        show : bool, optional
+            Whether to show the resulting image. In Jupyter environments, shows the plot
+            inline, otherwise opens a webbrowser for svgs and PIL for pngs. Defaults to
+            True.
+
+        Notes
+        -----
+
+        Uses :func:`networkx.generators.ego.ego_graph` for the distance-based filtering.
         """
+
         from .plotting import plot_graph
+
+        if (
+            NetworkType(network_type) is not NetworkType.COMPONENT
+            and root is None
+            and radius is not None
+        ):
+            raise ValueError(
+                "Need to specify a root if `network_type` is not "
+                f"'{NetworkType.COMPONENT}' and `radius` is not None"
+            )
 
         if graphviz and not has_pygraphviz():
             warnings.warn(
@@ -3033,8 +3145,22 @@ class Model(Freezable):
             )
             layout = "spring"
 
+        network_filter = NetworkType(network_type).filter_class(
+            model=self,
+            root=root,
+            radius=radius,
+            undirected=not directed,
+            add_detectors=show_detectors,
+        )
+
         return plot_graph(
-            self.get_network(network_type), layout=layout, graphviz=graphviz, **kwargs
+            network_filter.run(),
+            layout=layout,
+            graphviz=graphviz,
+            path=path,
+            show=show,
+            format=format,
+            **kwargs,
         )
 
     def __toggle_param_locks(self, state):
@@ -3120,18 +3246,18 @@ class Model(Freezable):
 
         Examples
         --------
-        Run a model with the analysis specified in the original KatScript
+        Run a model with the analysis specified in the original KatScript:
+
         >>> import finesse
         >>> model = finesse.Model()
         >>> model.parse('''
         ... l l1
         ... pd P l1.p1.o
-        ... # Analysis
-        ... for(l1.P, [0, 1, 2, 3], print(l1.P))
         ... ''')
-        >>> model.run()
+        >>> model.run("for(l1.P, [0, 1, 2, 3], print(l1.P))")
 
-        Or you can run a separate analysis
+        Or you can run a separate analysis:
+
         >>> model.run("noxaxis()")
         """
         from .analysis.actions import Noxaxis, Action
@@ -3406,6 +3532,7 @@ class Model(Freezable):
             defaults = {
                 "carrier_solver": KLUSolver,
                 "signal_solver": KLUSolver,
+                "debug_mode": False,
             }
             if simulation_options is not None:
                 defaults.update(simulation_options)
@@ -3615,19 +3742,40 @@ class Model(Freezable):
         }
         return self.__network.subgraph(nodes_between_set)
 
-    def component_tree(self, root=None, show_detectors=False, show_ports=False):
+    def component_tree(
+        self,
+        root: ModelElement | str | None = None,
+        network_type: str | NetworkType = NetworkType.COMPONENT,
+        show_detectors: bool = False,
+        show_ports: bool = False,
+        radius: int | None = None,
+        directed: bool = False,
+    ) -> TreeNode:
         """Retrieves a tree containing the network representing the components connected
-        to the specified root.
+        to the specified root. See also :ref:`model_visualization`.
 
         Parameters
         ----------
-        root : :class:`.ModelElement`
-            The component to use as the root of the tree.
+        root : str | ModelElement | Node | None, optional
+            Root element/node to start drawing the tree from. Is also used in
+            combination with ``radius``, for distance based filtering, by default
+            ``None``. When ``network_type`` is ``components``, ``None`` will default to
+            the first :class:`.finesse.components.laser.Laser` found in the model.
+        network_type : str | NetworkType, optional
+            Which network to plot, can be one of 'optical', 'component', 'full',
+            by default NetworkType.COMPONENT
         show_detectors : bool, optional
-            Whether to show detectors in the tree. Defaults to False
+            Whether to add detectors to the graph, by default False
         show_ports : bool, optional
-            Whether to show the ports that components and detectors are connected to.
-            Defaults to False.
+            Whether to show by which ports components are connected, by default False
+        radius : int >= 1 | None, optional
+            Must be used in combination with ``root``, only include nodes of the network
+            that are ``radius`` or less edges away from the root node, by default None,
+            meaning that no nodes are filtered out.
+        directed : bool, optional
+            Whether to use directed distance-based filtering, by default False. If set
+            to True, will only include outgoing edges from the root node. See also
+            the ``undirected`` argument of :func:`networkx.generators.ego.ego_graph`
 
         Returns
         -------
@@ -3638,29 +3786,26 @@ class Model(Freezable):
         ------
         ValueError
             If the specified root is not a model element.
-        """
-        from finesse.components import Laser
 
-        if root is None:
-            for root in self.components:
-                if isinstance(root, Laser):
-                    break
-        else:
-            if root not in self.components:
-                raise ValueError("Specified root is not a component.")
-        network = self.to_component_network(add_edge_info=show_ports)
-        if show_detectors:
-            for node in self.optical_nodes + self.signal_nodes:
-                for detector in node.used_in_detector_output:
-                    if detector.name in network.nodes:
-                        continue
-                    comp_name = node.component.name
-                    edge_info = {}
-                    if show_ports:
-                        edge_info = {comp_name: f"{comp_name}.{node.port_name}"}
-                    network.add_node(detector.name, **edge_info)
-                    network.add_edge(comp_name, detector.name)
-        return TreeNode.from_network(network, root.name)
+        Notes
+        -----
+
+        Uses :func:`networkx.generators.ego.ego_graph` for the distance-based filtering.
+        """
+        if NetworkType(network_type) is not NetworkType.COMPONENT and root is None:
+            raise ValueError(
+                "Need to specify a root if `network_type` is not "
+                f"'{NetworkType.COMPONENT}'"
+            )
+        network_filter = NetworkType(network_type).filter_class(
+            model=self,
+            root=root,
+            radius=radius,
+            undirected=not directed,
+            add_edge_info=show_ports,
+            add_detectors=show_detectors,
+        )
+        return TreeNode.from_network(network_filter.run(), network_filter.root_str)
 
     # Method name is a little mis-leading here but anyway...
     def _update_symbolic_abcds(self):
@@ -3728,21 +3873,26 @@ class Model(Freezable):
             nr2 = refractive_index(node2)
             # Both nodes attached to same component by definition
             comp = node1.component
-            Mx = comp.ABCD(node1, node2, direction="x")
-            My = comp.ABCD(node1, node2, direction="y")
+            if comp._trace_through is True:
+                Mx = comp.ABCD(node1, node2, direction="x")
+                My = comp.ABCD(node1, node2, direction="y")
 
-            qx1_matched = transform_beam_param(Mx, qx1, nr1, nr2)
-            qy1_matched = transform_beam_param(My, qy1, nr1, nr2)
+                qx1_matched = transform_beam_param(Mx, qx1, nr1, nr2)
+                qy1_matched = transform_beam_param(My, qy1, nr1, nr2)
 
-            mismatches[(node1, node2)] = {}
-            if qx1_matched != qx2:
-                mismatches[(node1, node2)]["x"] = BeamParam.mismatch(qx1_matched, qx2)
-            if qy1_matched != qy2:
-                mismatches[(node1, node2)]["y"] = BeamParam.mismatch(qy1_matched, qy2)
+                mismatches[(node1, node2)] = {}
+                if qx1_matched != qx2:
+                    mismatches[(node1, node2)]["x"] = BeamParam.mismatch(
+                        qx1_matched, qx2
+                    )
+                if qy1_matched != qy2:
+                    mismatches[(node1, node2)]["y"] = BeamParam.mismatch(
+                        qy1_matched, qy2
+                    )
 
-            # Remove the entry if the mismatch values in both planes were zero
-            if not mismatches[(node1, node2)]:
-                del mismatches[(node1, node2)]
+                # Remove the entry if the mismatch values in both planes were zero
+                if not mismatches[(node1, node2)]:
+                    del mismatches[(node1, node2)]
 
         return mismatches
 
@@ -4352,7 +4502,7 @@ class Model(Freezable):
         Ndeps = len(self.cavities) + len(self.gausses)
         if Norder != Ndeps:
             raise BeamTraceException(
-                f"Bug encountered! Length of trace order dependency list ({Norder}) "
+                f"Length of trace order dependency list ({Norder}) "
                 f"not equal to number of tracing dependencies ({Ndeps})."
             )
 

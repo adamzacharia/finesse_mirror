@@ -48,6 +48,23 @@ Lens
         doc_element_parameter_table(Lens)
 
 
+.. _alens_katscript:
+
+AstigmaticLens
+**************
+.. kat:element:: alens
+
+    Parameters
+    ----------
+
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import AstigmaticLens
+        doc_element_parameter_table(AstigmaticLens)
+
+
 Modulator
 *********
 .. kat:element:: modulator
@@ -75,3 +92,17 @@ Optical Bandpass
         from finesse.utilities.misc import doc_element_parameter_table
         from finesse.components import OpticalBandpassFilter
         doc_element_parameter_table(OpticalBandpassFilter)
+
+Frequency Loss
+**************
+.. kat:element:: floss
+
+    Parameters
+    ----------
+
+    .. jupyter-execute::
+        :hide-code:
+
+        from finesse.utilities.misc import doc_element_parameter_table
+        from finesse.components import FrequencyLoss
+        doc_element_parameter_table(FrequencyLoss)

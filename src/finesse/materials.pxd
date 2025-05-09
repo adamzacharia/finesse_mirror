@@ -14,7 +14,6 @@ cdef struct material:
     double C       # Specific Heat
     double T       # reference temperature
 
-
 @cython.auto_pickle(True)
 cdef class Material(object):
     cdef:

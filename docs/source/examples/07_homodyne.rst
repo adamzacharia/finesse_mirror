@@ -54,8 +54,6 @@ The |Finesse| model
         # measuring the effects of the squeezing
         qnoised sqzd_noise bs1.p2.o
         qshot shot_noise bs1.p2.o
-
-        xaxis(l1.phase, lin, -90, 90, 360)
     """
     )
 
@@ -64,7 +62,7 @@ Output plots
 
 .. jupyter-execute::
 
-    out = kat.run()
+    out = kat.run("xaxis(l1.phase, lin, -90, 90, 360)")
     out.plot(separate=False);
 
 The plot shows that the

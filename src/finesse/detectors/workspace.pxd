@@ -31,7 +31,7 @@ cdef class DetectorWorkspace(ElementWorkspace):
         OutputFuncWrapper fn_c  # C output function
         object fn_py  # Python output function
         readonly OutputInformation oinfo
-        np.flatiter flatiter
+
         readonly bint needs_carrier # Requires sim.run_carrier
         readonly bint needs_signal # Requires sim.run_signal
         readonly bint needs_noise # Requires sim.run_noise

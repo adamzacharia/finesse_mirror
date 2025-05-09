@@ -29,6 +29,9 @@ cdef cy_expr* cy_expr_new() except NULL nogil:
 cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     """Initialise the te_expr and te_variable type fields using the
     operation object (should be an instance of Function)."""
+    if ex == NULL:
+        raise MemoryError()
+
     cdef str op_str = str(operation)
     cdef list params = operation.parameters() # get the dependent parameter-refs
     cdef int Nparams = len(params)
@@ -63,7 +66,7 @@ cdef int cy_expr_init(cy_expr* ex, object operation) except -1:
     if not ex.expr:
         error_loc_str = "    {m: <{pos}}^".format(m="", pos=str(err - 1))
         raise RuntimeError(
-            "Bug encountered! Internal cy_expr parsing error on:\n"
+            "Internal cy_expr parsing error on:\n"
            f"    {op_str}\n" +
             error_loc_str +
            "\nError near here"

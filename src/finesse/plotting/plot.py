@@ -1,14 +1,26 @@
+from __future__ import annotations
+
 import collections.abc
 import logging
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import warnings
 
-from .. import detectors as fd, BeamParam
-from ..env import warn
-from ..plotting.tools import add_colorbar
-from ..utilities.units import get_SI_value
-from ..cymath.homs import HGModes
+import finesse.solutions
+from finesse import detectors as fd, BeamParam
+from finesse.env import warn
+from finesse.plotting.tools import add_colorbar
+from finesse.utilities.units import get_SI_value
+from finesse.cymath.homs import HGModes
+
+# n.b. Ideally matplotlib should be imported just in time (a.k.a. in the functions) to reduce
+# start up time. Matplotlib is imported somewhere else in the code, but we will nonetheless
+# use `typing.TYPE_CHECKING` to allows type hinting without impacting start up time.
+# See: https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking
+if TYPE_CHECKING:
+    import matplotlib.axes
+    import matplotlib.colors
 
 LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +47,6 @@ def add_arrow(line, position=None, direction="right", size=15, color=None):
     >>> import matplotlib.pyplot as plt
     >>> line, = plt.plot(np.linspace(0, 1), np.linspace(10, -10))
     >>> add_arrow(line, [0, 0.5, 1])
-
 
     Notes
     -----
@@ -81,7 +92,16 @@ def add_arrow(line, position=None, direction="right", size=15, color=None):
         )
 
 
-def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
+def get_2d_field(
+    modes,
+    amplitudes,
+    qs,
+    x=None,
+    y=None,
+    samples=100,
+    scale=3,
+    zero_tem00_gouy=True,
+):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
 
@@ -107,6 +127,8 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
 
     Returns
     -------
@@ -123,7 +145,11 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     except TypeError:
         qx = qy = qs
 
-    HGs = HGModes((qx, qy), np.array(modes).astype(np.int32))
+    HGs = HGModes(
+        (qx, qy),
+        np.array(modes).astype(np.int32),
+        reverse_gouy=True,
+    )
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)
     if y is None:
@@ -206,6 +232,7 @@ def plot_field(
     y=None,
     samples=100,
     scale=3,
+    zero_tem00_gouy=True,
     ax=None,
     colorbar=True,
     **kwargs,
@@ -233,6 +260,8 @@ def plot_field(
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
     ax : Axis, optional
         A Matplotlib axis to put the image on. If None,
         a new figure will be made.
@@ -249,7 +278,14 @@ def plot_field(
     if "shading" not in kwargs:
         kwargs["shading"] = "auto"
     x, y, E = get_2d_field(
-        modes, amplitudes, qs, x=x, y=y, samples=samples, scale=scale
+        modes,
+        amplitudes,
+        qs,
+        x=x,
+        y=y,
+        samples=samples,
+        scale=scale,
+        zero_tem00_gouy=zero_tem00_gouy,
     )
     p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
     p.set_rasterized(True)
@@ -455,9 +491,116 @@ def ws_phase_space(
     return fig, ax
 
 
+def ensure_axes_exists(
+    ax: matplotlib.axes.Axes = None, figsize: tuple[float, float] = None
+):
+    """
+    Ensure a matplotlib axes exists, creating a new figure and axis if necessary.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes, optional
+        An existing matplotlib axis to use. If None, a new figure and axis are created.
+    figsize : tuple of float, optional
+        Figure size to use when creating a new figure. Ignored if `ax` is provided.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The figure object containing the axis.
+    ax : matplotlib.axes.Axes
+        The axis object to plot on.
+    """
+    if ax is None:
+        import matplotlib.pyplot as plt
+
+        fig, ax = plt.subplots(figsize=figsize)
+    else:
+        fig = ax.get_figure()
+    return fig, ax
+
+
+def plot_2d_data(
+    detector_name: str,
+    solution: finesse.solutions.ArraySolution,
+    xlabel: str = None,
+    ylabel: str = None,
+    colorbar_label: str = None,
+    colorbar_kwargs: dict = None,
+    ax: matplotlib.axes.Axes = None,
+    figsize: tuple[float, float] = None,
+    data_transform: Callable = None,
+    **kwargs,
+):
+    """
+    Plot 2D data from a detector. The function extracts 2D data from the specified detector in
+    the solution object and optionally transforms it (with data_transform). Axis limits are
+    taken from the solution's trace information. The data will be plotted on an optional `ax`
+    object. If this object is not set, a new figure and axes will be created.
+
+    Parameters
+    ----------
+    detector_name : str
+        The name of the detector whose data will be plotted.
+    solution : finesse.solutions.ArraySolution
+        The solution object containing detector data and trace information.
+    xlabel : str, optional
+        Label for the x-axis. If None, no label is set.
+    ylabel : str, optional
+        Label for the y-axis. If None, no label is set.
+    colorbar_label : str, optional
+        Label for the colorbar. If None, no colorbar is added.
+    colorbar_kwargs : dict, optional
+        Additional keyword arguments passed to the colorbar function.
+    ax : matplotlib.axes.Axes, optional
+        Matplotlib axis to plot on. If None, a new figure and axis are created.
+    figsize : tuple of float, optional
+        Figure size to use when creating a new figure if `ax` is None.
+    data_transform : callable, optional
+        Function to transform the data before plotting. If None, data is used as is.
+    **kwargs
+        Additional keyword arguments passed to matplotlib function `pcolormesh`.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The figure object containing the plot.
+    ax : matplotlib.axes.Axes
+        The axis object with the plot.
+    """
+    fig, ax = ensure_axes_exists(ax, figsize)
+
+    # the data
+    if data_transform is None:
+        data = solution[detector_name].T
+    else:
+        data = data_transform(solution[detector_name].T)
+
+    # axis values
+    x_values = np.linspace(*solution.trace_info[detector_name]["xlim"], data.shape[0])
+    y_values = np.linspace(*solution.trace_info[detector_name]["ylim"], data.shape[1])
+
+    # plotting
+    im = ax.pcolormesh(x_values, y_values, data, **kwargs)
+
+    # colorbar
+    if colorbar_label is not None:
+        fig.colorbar(im, ax=ax, **(colorbar_kwargs or {}))
+
+    # axis labelS
+    if xlabel is not None:
+        ax.set_xlabel(xlabel)
+    if ylabel is not None:
+        ax.set_ylabel(xlabel)
+
+    return fig, ax
+
+
 class Plotter:
     """Handler for plotting outputs from a simulation."""
 
+    # This import the matplotlib library during the finesse initial import, defeating any
+    # later just-in-time import of matplotlib (import inside a function)
     import matplotlib.pyplot as plt
     import matplotlib.colors as colors
     import matplotlib.animation as animation
@@ -789,8 +932,8 @@ class Plotter:
         return images
 
     @staticmethod
-    def _set_fig_at_detname(figures: dict, dets, fig):
-        if not hasattr(dets, "__getitem__"):
+    def _set_fig_at_detname(figures: dict, dets: collections.abc.Iterable | str, fig):
+        if isinstance(dets, str) or not isinstance(dets, collections.abc.Iterable):
             dets = [dets]
 
         figures.update(dict.fromkeys(dets, fig))
@@ -930,12 +1073,11 @@ class Plotter:
     def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures, allfigs=None):
         x1 = self.out.x1
         x2 = self.out.x2
-        extent = [x1.min(), x1.max(), x2.min(), x2.max()]
 
         for det in dets:
             fig = Plotter.plt.figure()
 
-            data = self.out[det].T
+            data = self.out[det]
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
             mag_and_phase = self.out.trace_info[det]["dtype"] == np.complex128
@@ -949,26 +1091,15 @@ class Plotter:
                 if log:
                     norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
 
-                mag_im = mag_ax.imshow(
-                    amplitude,
-                    extent=extent,
-                    norm=norm,
-                    cmap=cmap,
-                    aspect="auto",
-                )
-                add_colorbar(mag_im, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det})")
+                mag_ax.pcolormesh(x1, x2, amplitude, norm=norm, cmap=cmap)
+                add_colorbar(mag_ax, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det})")
 
                 phase = np.angle(data, degrees)
-                phase_im = phase_ax.imshow(
-                    phase,
-                    extent=extent,
-                    cmap=cmap,
-                    aspect="auto",
-                )
+                phase_ax.pcolormesh(x1, x2, phase, cmap=cmap)
                 add_colorbar(
-                    phase_im,
-                    label=f"Phase [{'deg' if degrees else 'rad'}] ({det})",
+                    phase_ax, label=f"Phase [{'deg' if degrees else 'rad'}] ({det})"
                 )
+
                 for ax in (mag_ax, phase_ax):
                     self.parameter_axis_label(self.out.p1, ax=ax)
                     self.parameter_axis_label(self.out.p2, axis="y", ax=ax)
@@ -977,6 +1108,11 @@ class Plotter:
                 norm = None
                 if log:
                     norm = Plotter.colors.LogNorm(data.min(), data.max())
+
+                extent = [
+                    *self.out.trace_info[det]["xlim"],
+                    *self.out.trace_info[det]["ylim"],
+                ]
 
                 im = Plotter.plt.imshow(
                     data,
@@ -1089,34 +1225,36 @@ class Plotter:
             return
 
         for det in dets:
-            fig = Plotter.plt.figure()
 
-            data = self.out[det]
-            norm = None
-            if log:
-                norm = Plotter.colors.LogNorm(data.min(), data.max())
             w0_scaled = self.out.trace_info[det]["w0_scaled"]
+
+            xlabel = r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
+            ylabel = r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
+            cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det})"
 
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [
-                *self.out.trace_info[det]["xlim"],
-                *self.out.trace_info[det]["ylim"],
-            ]
-
-            cb_label = r"Intensity [W m$^{-2}$ px]" + f" ({det})"
-
             if not self.out.axes:  # single image
-                im = Plotter.plt.imshow(
-                    data.T,
-                    norm=norm,
-                    extent=extent,
+                fig, ax = plot_2d_data(
+                    detector_name=det,
+                    solution=self.out,
+                    xlabel=xlabel,
+                    ylabel=ylabel,
+                    colorbar_label=cb_label,
                     cmap=cmap,
-                    aspect="equal",
+                    norm="log" if log else None,
                 )
-                add_colorbar(im, label=cb_label)
 
             else:
+                fig = Plotter.plt.figure()
+
+                data = self.out[det].T
+
+                extent = [
+                    *self.out.trace_info[det]["xlim"],
+                    *self.out.trace_info[det]["ylim"],
+                ]
+
                 images = self.make_images(
                     fig,
                     extent,
@@ -1139,8 +1277,8 @@ class Plotter:
                     blit=self.blit,
                 )
 
-            Plotter.plt.xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
-            Plotter.plt.ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+                Plotter.plt.xlabel(xlabel)
+                Plotter.plt.ylabel(ylabel)
 
             if fd.CCD in figures:
                 figures[fd.CCD].append(fig)
@@ -1154,48 +1292,52 @@ class Plotter:
             warn("Skipping ComplexCamera plots as multiple axes have been defined")
             return
 
+        import matplotlib.pyplot as plt
+
         for det in dets:
-            fig = Plotter.plt.figure()
 
-            data = self.out[det]
-            norm = None
-            if log:
-                norm = Plotter.colors.LogNorm(data.min(), data.max())
+            fig, (mag_ax, phase_ax) = plt.subplots(ncols=2, sharey=True)
+
             w0_scaled = self.out.trace_info[det]["w0_scaled"]
-
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
-            extent = [
-                *self.out.trace_info[det]["xlim"],
-                *self.out.trace_info[det]["ylim"],
-            ]
+            xlabel = r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
+            ylabel = r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
 
-            mag_ax = fig.add_subplot(211)
-            phase_ax = fig.add_subplot(212)
+            magnitude_label = det + r" Amplitude [$\sqrt{W}$ px]"
+            phase_label = det + f" Phase [{'deg' if degrees else 'rad'}]"
 
-            amplitude = np.abs(data)
-            phase = np.angle(data, degrees)
             if not self.out.axes:  # single image
-                mag_im = mag_ax.imshow(
-                    amplitude.T,
-                    norm=norm,
-                    extent=extent,
-                    cmap=cmap,
-                    aspect="equal",
+                plot_2d_data(
+                    detector_name=det,
+                    solution=self.out,
+                    xlabel=xlabel,
+                    ylabel=ylabel,
+                    colorbar_label=magnitude_label,
+                    ax=mag_ax,
+                    data_transform=lambda x: np.abs(x),
                 )
-                add_colorbar(mag_im, label=det + r" Amplitude [$\sqrt{W}$ px]")
 
-                phase_im = phase_ax.imshow(
-                    phase.T,
-                    extent=extent,
-                    cmap=cmap,
-                    aspect="equal",
-                )
-                add_colorbar(
-                    phase_im, label=det + f" Phase [{'deg' if degrees else 'rad'}]"
+                plot_2d_data(
+                    detector_name=det,
+                    solution=self.out,
+                    xlabel=xlabel,
+                    ylabel=ylabel,
+                    colorbar_label=phase_label,
+                    ax=phase_ax,
+                    data_transform=lambda x: np.angle(x, degrees),
                 )
 
             else:
+                data = self.out[det]
+                amplitude = np.abs(data)
+                phase = np.angle(data, degrees)
+
+                extent = [
+                    *self.out.trace_info[det]["xlim"],
+                    *self.out.trace_info[det]["ylim"],
+                ]
+
                 images = self.make_amp_phase_images(
                     mag_ax,
                     phase_ax,
@@ -1220,9 +1362,13 @@ class Plotter:
                     blit=self.blit,
                 )
 
-            for ax in (mag_ax, phase_ax):
-                ax.set_xlabel(r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
-                ax.set_ylabel(r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]")
+                for ax in (mag_ax, phase_ax):
+                    ax.set_xlabel(
+                        r"$\mathrm{x}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
+                    )
+                    ax.set_ylabel(
+                        r"$\mathrm{y}$ [$\mathrm{w}_0$]" if w0_scaled else "[m]"
+                    )
 
             if fd.FieldCamera in figures:
                 figures[fd.FieldCamera].append(fig)
@@ -1471,7 +1617,7 @@ class Plotter:
             For example::
 
                 import finesse
-                finesse.plotting.init()
+                finesse.init_plotting()
 
                 model = finesse.parse(\"""
                 l L0 P=1
@@ -1487,14 +1633,12 @@ class Plotter:
                 gauss L0.p1.o q=(-0.4+2j)
                 cav FP ITM.p2.o ITM.p2.i
 
-                xaxis L0.f (-100M) 100M 1000 lin
-
                 ad ad00 ETM.p1.i f=L0.f n=0 m=0
                 ad ad02 ETM.p1.i f=L0.f n=0 m=2
 
                 pd C ETM.p1.i
                 \""")
-                model.run().plot(logy=True, figsize_scale=2)
+                model.run("xaxis(L0.f, (-100M), 100M, 1000, lin)").plot(logy=True, figsize_scale=2)
 
             will produce two figures (one for the power-detector output and another for the
             amplitude detectors) which use rcParams from the `default` style-sheet. Using

@@ -11,14 +11,14 @@ def test_field_detector_conjugate():
     sgen sg l1.phs.i
     fsig(10000)
     fd E n1.p1.i 0
-    fd u n1.p1.i +fsig
-    fd l n1.p1.i -fsig
+    fd U n1.p1.i +fsig
+    fd L n1.p1.i -fsig
     gauss g1 l1.p1.o w0=1m z=0
     """
     )
 
     sol = model.run()
-    assert np.allclose(sol["u"], sol["l"], atol=1e-14)
+    assert np.allclose(sol["U"], sol["L"], atol=1e-14)
 
 
 def test_field_detector():

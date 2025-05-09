@@ -1,5 +1,4 @@
 # flake8: noqa
-
 """Finesse legacy (Finesse 2) kat-script parser."""
 
 from collections import OrderedDict
@@ -612,7 +611,20 @@ class KatParser:
 
         # Phase command
         for block, d in blocks.items():
-            model.phase_level = parse_parameter(d["phase"])
+            # phase_level 3 == zero_k00=True, zero_tem00_gouy=True
+            # - phase_level 2 == zero_k00=False, zero_tem00_gouy=True
+            # - phase_level 1 == zero_k00=True, zero_tem00_gouy=False
+            # - phase_level 0 == zero_k00=False, zero_tem00_gouy=False
+            if parse_parameter(d["phase"]) == 3:
+                model.phase_config(zero_k00=True, zero_tem00_gouy=True)
+            elif parse_parameter(d["phase"]) == 2:
+                model.phase_config(zero_k00=False, zero_tem00_gouy=True)
+            elif parse_parameter(d["phase"]) == 1:
+                model.phase_config(zero_k00=True, zero_tem00_gouy=False)
+            elif parse_parameter(d["phase"]) == 0:
+                model.phase_config(zero_k00=False, zero_tem00_gouy=False)
+            else:
+                raise ValueError("Unknown phase command.")
 
         # Lambda command
         for block, d in blocks.items():

@@ -343,6 +343,17 @@ cdef inline void beamsplitter_fill_optical_2_optical(
     if ws.cvalues.misaligned >= 1:
         r = 0
 
+    # Until we have a better way to handle cython validators
+    # Ensure that it's always positive and between 0 and 1
+    if r < 0:
+        r = 0
+    if t < 0:
+        t = 0
+    if r > 1:
+        r = 1
+    if t > 1:
+        t = 1
+
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.
@@ -353,16 +364,30 @@ cdef inline void beamsplitter_fill_optical_2_optical(
         # The usual i on transmission and reflections
         # are opposite phase on each side
         phi_r1 = 2 * phi_0 * ws.cos_alpha * phase_shift_scaling
-        _r1 = r * cexp(1j * phi_r1)
-        _r2 = conj(_r1)
-        _t0 = 1j * t
+        if ws.imaginary_transmission:
+            _r1 = r * cexp(1j * phi_r1)
+            _r2 = conj(_r1)
+            _t0 = 1j * t
+        else:
+            _r1 = -r * cexp(1j * phi_r1)
+            _r2 = -conj(_r1)
+            _t0 = t
+
     else:
-        # Uses N=-1, Eq.2.25 in Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
+        # Transmission conventions are described by Eq.2.25 of
+        # Living Rev Relativ (2016) 19:3 DOI 10.1007/s41114-016-0002-8
         # bs transmission phase depends on the reflectivity, refractive indices,
         # and angle of incidence
-        phi_r1 = 2 * phi_0 * ws.nr1 * ws.cos_alpha * phase_shift_scaling
         phi_r2 = -2 * phi_0 * ws.nr2 * ws.cos_alpha_2 * phase_shift_scaling
-        phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        if ws.imaginary_transmission:
+            # Uses N=-1 of Eq.2.25
+            phi_r1 = 2 * phi_0 * ws.nr1 * ws.cos_alpha * phase_shift_scaling
+            phi_t = PI/2 + 0.5 * (phi_r1 + phi_r2)
+        else:
+            # Uses N=0 of Eq.2.25
+            phi_r1 = PI + 2 * phi_0 * ws.nr1 * ws.cos_alpha * phase_shift_scaling
+            phi_t = -PI/2 + 0.5 * (phi_r1 + phi_r2)
+
         _r1 = r * cexp(1j * phi_r1)
         _r2 = r * cexp(1j * phi_r2)
         _t0 = t * cexp(1j * phi_t)

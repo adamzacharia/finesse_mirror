@@ -52,6 +52,7 @@ cdef class BaseSolver:
 
         # Edges that have a changing mode mismatch, Node ID pair (in, out)
         readonly int[:, ::1] changing_mismatch_node_ids
+        bint debug_mode
 
     cpdef setup_nodes(self, list nodes, dict node_aliases)
     cpdef clear_rhs(self)

@@ -1,10 +1,13 @@
 """Objects for connecting and registering connections between components."""
 
+from __future__ import annotations
+
 import enum
 import logging
 import weakref
 from collections import OrderedDict
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 from .. import components
 from ..env import warn
@@ -12,6 +15,10 @@ from ..exceptions import ComponentNotConnected, FinesseException
 from ..freeze import Freezable
 from ..utilities import check_name, is_iterable, OrderedSet
 from ..symbols import Constant
+
+if TYPE_CHECKING:
+    from finesse.element import ModelElement
+    from finesse.detectors import Detector
 
 LOGGER = logging.getLogger(__name__)
 
@@ -188,7 +195,7 @@ class Port(Freezable):
         return self.component._model
 
     @property
-    def component(self):
+    def component(self) -> ModelElement:
         """The component which has ownership of this port.
 
         :`getter`: Returns the component that this port belongs to (read-only).
@@ -323,7 +330,7 @@ class Node:
         self.__port_name = "{}.{}".format(port.name, name)
         self.__tag_name = None
         self.__connection = None
-        self.used_in_detector_output = []
+        self.used_in_detector_output: list[Detector] = []
         self.has_signal_injection = False
 
     def __deepcopy__(self, memo):
@@ -408,7 +415,7 @@ class Node:
         return self.__direction
 
     @property
-    def port(self):
+    def port(self) -> Port:
         """:class:`.Port` this node is attached to.
 
         :`getter`: Returns the port of this node (read-only).
@@ -439,7 +446,7 @@ class Node:
         return self.component._model
 
     @property
-    def component(self):
+    def component(self) -> ModelElement:
         """The component which has ownership of this node.
 
         :`getter`: Returns the component that this node belongs to (read-only).
@@ -684,7 +691,7 @@ class OpticalNode(Node):
             qx, _ = trace.get(self, (None, None))
             if qx is None:
                 raise RuntimeError(
-                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    f"Could not find entry for {self.full_name} "
                     "in last stored beam trace solution of the model."
                 )
 
@@ -732,7 +739,7 @@ class OpticalNode(Node):
             _, qy = trace.get(self, (None, None))
             if qy is None:
                 raise RuntimeError(
-                    f"Bug encountered! Could not find entry for {self.full_name} "
+                    f"Could not find entry for {self.full_name} "
                     "in last stored beam trace solution of the model."
                 )
 

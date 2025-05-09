@@ -127,7 +127,8 @@ cdef class BaseSolver:
         dict signal_frequencies,
         bint is_signal_matrix,
         bint forced_refill,
-        dict node_aliases
+        dict node_aliases,
+        bint debug_mode = False,
     ):
         if is_signal_matrix:
             if signal_frequencies is None:
@@ -142,6 +143,7 @@ cdef class BaseSolver:
         self.forced_refill = forced_refill
         self.optical_frequencies = optical_frequencies
         self.signal_frequencies = signal_frequencies
+        self.debug_mode = debug_mode
 
         if is_signal_matrix:
             # Get the unique FrequencyContainer objects for filling the info of.
@@ -284,6 +286,12 @@ cdef class BaseSolver:
             self.refill_rhs()
         self.refill()
         self.solve()
+        if self.debug_mode:
+            self.print_matrix()
+            print("\nMatrix in dense format:\n")
+            print(self._M.to_scipy_csr().todense())
+            print("\nRight hand side vector:")
+            self._M.print_rhs()
 
     def print_matrix(self):
         raise NotImplementedError()

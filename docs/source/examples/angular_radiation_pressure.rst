@@ -27,7 +27,7 @@ we will use the Python API rather than KatScript as a demonstration.
     import finesse
     import finesse.components as fc
     import finesse.detectors as det
-    from finesse.analysis.actions import FrequencyResponse
+    from finesse.analysis.actions import FrequencyResponse, Noxaxis
 
     finesse.init_plotting()
 
@@ -145,7 +145,7 @@ exciting the HARD and SOFT mode inputs to their outputs.
     sol = model.run(freq_resp)
     # Alsp compute a single data point of the detectors to compute the power
     # circulating in the cavity
-    out = model.run()
+    out = model.run(Noxaxis())
     print(sol.out.shape)
 
 The output of the frequqency response analysis is a (2000, 2, 2) array, as we have
@@ -166,8 +166,8 @@ which states how much the HARD and SOFT modes are altered by radiation pressure.
         omega_0**2 + P * L / (I * c) * (-(g_1 + g_2) - cmath.sqrt(4+(g_1 - g_2)**2))/ (1 - g_1*g_2)
     )
 
-    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
-    axs = finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.o', 'HARD.AC.i'], label='HARD')
+    axs = finesse.plotting.bode(sol.f, sol['SOFT.AC.o', 'SOFT.AC.i'], label='SOFT', axs=axs)
     axs[0].vlines(omega_0 / 2 / np.pi, -70, 60, ls='--', label=f'$\\omega_{{0}} = {omega_0.real / 2 / np.pi:0.2f}$Hz', color='k', zorder=-100)
     axs[0].vlines(omega_plus.real / 2 / np.pi, -70, 60, ls='--', label=f'$\\omega_{{+}} = {omega_plus.real / 2 / np.pi:0.2f}$Hz', zorder=-100)
     axs[0].vlines(omega_minus.real / 2 / np.pi, -70, 60, color='red', ls='--', label=f'$\\omega_{{-}} = {omega_minus.real / 2 / np.pi:0.2f}$Hz', zorder=-100)
@@ -183,8 +183,8 @@ HARD and SOFT resonances beging to return to the nominal suspension resonance fr
 
     LASER.P = 100
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
-    finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.o', 'HARD.AC.i'], label='HARD')
+    finesse.plotting.bode(sol.f, sol['SOFT.AC.o', 'SOFT.AC.i'], label='SOFT', axs=axs)
 
 As a last point to make, due to the asymmetric cavity mirror curvatures the actuation
 must be properly diagonalised. Here we can see if we simply just set the `M1` and `M2`
@@ -199,8 +199,8 @@ excite the other mode as well.
     # HARD.amplitudes[:] = [-1, +1]
     # SOFT.amplitudes[:] = [+1, +1]
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.i', 'HARD.AC.o'], label='HARD')
-    finesse.plotting.bode(sol.f, sol['SOFT.AC.i', 'SOFT.AC.o'], label='SOFT', axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol['HARD.AC.o', 'HARD.AC.i'], label='HARD')
+    finesse.plotting.bode(sol.f, sol['SOFT.AC.o', 'SOFT.AC.i'], label='SOFT', axs=axs)
 
 :jupyter-download-script:`Click to download example as python script <angular_radiation_pressure>`
 

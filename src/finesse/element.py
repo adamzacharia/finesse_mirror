@@ -36,30 +36,13 @@ class ModelElement:
     # Info parameters.
     _info_param_dict = defaultdict(dict)
 
-    def __new__(cls, name, *args, **kwargs):
-        from finesse.parameter import (
-            Parameter,
-            GeometricParameter,
-        )
-
+    def __new__(cls, *args, **kwargs):
         instance = super(ModelElement, cls).__new__(cls)
         instance._unfreeze()
         instance._params = []
         instance._info_params = instance._info_param_dict[cls]
-        instance._ModelElement__name = name
         instance._unique_element = bool(cls._unique_element)
         instance._ModelElement__model = None
-
-        # Loop through each of the parameters that have been defined
-        # in the class and instantiate an object to represent them
-        # for this instance of the object
-        for pinfo in instance._param_dict[cls]:
-            if pinfo.is_geometric:
-                p = GeometricParameter(pinfo, instance)
-            else:
-                p = Parameter(pinfo, instance)
-            setattr(instance, f"__param_{pinfo.name}", p)
-            instance._params.append(p)
 
         return instance
 
@@ -80,6 +63,22 @@ class ModelElement:
 
         self._add_to_model_namespace = True
         self._namespace = (".",)
+
+        # Loop through each of the parameters that have been defined
+        # in the class and instantiate an object to represent them
+        # for this instance of the object
+        from finesse.parameter import (
+            Parameter,
+            GeometricParameter,
+        )
+
+        for pinfo in self._param_dict[type(self)]:
+            if pinfo.is_geometric:
+                p = GeometricParameter(pinfo, self)
+            else:
+                p = Parameter(pinfo, self)
+            setattr(self, f"__param_{pinfo.name}", p)
+            self._params.append(p)
 
     def __str__(self):
         params = {param.name: str(param.value) for param in self.parameters}
@@ -121,7 +120,6 @@ class ModelElement:
             Whether to evaluate symbolic references to their numerical values.
             Defaults to False.
 
-
         Returns
         -------
         str
@@ -154,7 +152,6 @@ class ModelElement:
         return_str : bool
             Return str representation instead of :class:`finesse.utilities.Table`.
             Necessary when setting `eval_refs` to True. Defaults to False.
-
 
         Returns
         -------

@@ -24,11 +24,10 @@ def ex_01_simple_cav():
         pd refl m1.p1.o
         pd circ m2.p1.i
         pd trns m2.p2.o
-        # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
-        xaxis(m1.phi, lin, -180, 180, 400)
         """
     )
-    out = kat.run()
+    # Scan over the detuning DOF of m1 from -180 deg to +180 deg with 400 points.
+    out = kat.run("xaxis(m1.phi, lin, -180, 180, 400)")
     out.plot(logy=True)
     # Add some curvatures to our mirrors.
     kat.m1.Rc = -0.7
@@ -90,8 +89,8 @@ def ex_02_pdh_lock():
 
     for phase in np.linspace(0, 90, endpoint=True, num=6):
         model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=eo1.f phase={phase:.0f}")
-    model.parse("xaxis(m2.phi, lin, -100, 100, 400)")
-    model.run().plot()
+    sol = model.run("xaxis(m2.phi, lin, -100, 100, 400)")
+    sol.plot()
 
     def remove_demod_pds(verbose=True):
         for el in model.elements:
@@ -107,8 +106,7 @@ def ex_02_pdh_lock():
     for phase in phases:
         model.parse(f"pd1 pdh{phase:.0f} node=m1.p1.o f=eo1.f phase={phase:.0f}")
     # Sweep the mirror tuning across 3 points: ±1° and 0.
-    model.parse("xaxis(m2.phi, lin, -1, 1, 2)")
-    out = model.run()
+    out = model.run("xaxis(m2.phi, lin, -1, 1, 2)")
     # Calculate the gradient of the error signal.
     grad = []
     for phase in phases:
@@ -129,10 +127,10 @@ def ex_02_pdh_lock():
         """
     power_detector_demod_1 pdh node=m1.p1.o f=eo1.f phase=9
     lock lock_length pdh m1.phi -10 1e-8
-    xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())
     """
     )
-    model.run().plot()
+    sol = model.run("xaxis(m2.phi, lin, 0, 100, 400, pre_step=run_locks())")
+    sol.plot()
     import numpy as np
 
     import finesse
@@ -152,8 +150,7 @@ def ex_02_pdh_lock():
         """
     )
     eps = 1e-9  # finite difference step size for gradient calculation
-    model.parse(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
-    sol = model.run()
+    sol = model.run(f"xaxis(m1.phi, lin, -{eps / 2}, {eps / 2}, 1, relative=True)")
     # compute the real and imaginary gradient with respect to the
     # cavity length change, then compute the complex argument (angle)
     # to get the optimial demodulation phase
@@ -166,10 +163,9 @@ def ex_02_pdh_lock():
         f"""
     pd1 pdh_I m1.p1.o f=eo1.f phase={opt_demod}
     pd1 pdh_Q m1.p1.o f=eo1.f phase={opt_demod + 90}
-    xaxis(m1.phi, lin, -50, 50, 200)
     """
     )
-    sol = model.run()
+    sol = model.run("xaxis(m1.phi, lin, -50, 50, 200)")
     sol.plot("pdh_I", "pdh_Q")
 
 
@@ -270,21 +266,21 @@ def ex_04_geometrical_params():
     print(tsy.table())
 
     def run_simulation(mirror, theta_low, theta_high, npoints):
-        kat.parse(
-            f"""
-            # Actions
-            xaxis(
-                parameter=M{mirror:.0f}.xbeta,
-                mode=lin,
-                start={theta_low},
-                stop={theta_high},
-                steps={npoints},
-                pre_step=none,
-                post_step=none
+        return process_sim(
+            kat.run(
+                f"""
+                xaxis(
+                    parameter=M{mirror:.0f}.xbeta,
+                    mode=lin,
+                    start={theta_low},
+                    stop={theta_high},
+                    steps={npoints},
+                    pre_step=none,
+                    post_step=none
+                )
+                """
             )
-            """
         )
-        return process_sim(kat.run())
 
     def process_sim(out):
         # Comparison
@@ -398,19 +394,6 @@ def ex_04_geometrical_params():
     fig.tight_layout()
     kat.M2.xbeta = theta_high
     kat.M1.xbeta = 0
-    kat.parse(
-        f"""
-        # Actions
-        xaxis(
-            parameter=M1.T,
-            mode=log,
-            start=1e-7,
-            stop=1,
-            steps={npoints},
-            pre_step=none,
-            post_step=none)
-        """
-    )
     (
         intermodal_phase_1,
         intermodal_phase_2,
@@ -419,7 +402,20 @@ def ex_04_geometrical_params():
         dtheta_1,
         dtheta_2,
         xaxis,
-    ) = process_sim(kat.run())
+    ) = process_sim(
+        kat.run(
+            f"""
+            xaxis(
+                parameter=M1.T,
+                mode=log,
+                start=1e-7,
+                stop=1,
+                steps={npoints},
+                pre_step=none,
+                post_step=none)
+            """
+        )
+    )
     delta_x1, delta_x2, delta_theta = geometric(2, 0, kat.M2.xbeta, npoints)
     fig, ax = plt.subplots(figsize=(8, 8 / 3))
     ## Plot phases
@@ -459,11 +455,10 @@ def ex_05_modulation():
         ad bessel1 eom1.p2.o f=40k
         ad bessel2 eom1.p2.o f=80k
         ad bessel3 eom1.p2.o f=120k
-        # Sweep the modulation index of the modulator from 0 to 10
-        xaxis(eom1.midx, lin, 0, 10, 300)
         """
     )
-    out = kat.run()
+    # Sweep the modulation index of the modulator from 0 to 10
+    out = kat.run("xaxis(eom1.midx, lin, 0, 10, 300)")
     out.plot()
 
 
@@ -492,11 +487,10 @@ def ex_06_radiation_pressure():
         fsig(1)
         # Generate amplitude modulation at the laser
         sgen sig l1.amp
-        # Sweep the frequency of the amplitude modulation
-        xaxis(fsig.f, log, 1, 100, 400)
         """
     )
-    out = kat.run()
+    # Sweep the frequency of the amplitude modulation
+    out = kat.run("xaxis(fsig.f, log, 1, 100, 400)")
     out.plot(log=True)
 
 
@@ -526,10 +520,9 @@ def ex_07_homodyne():
         # measuring the effects of the squeezing
         qnoised sqzd_noise bs1.p2.o
         qshot shot_noise bs1.p2.o
-        xaxis(l1.phase, lin, -90, 90, 360)
     """
     )
-    out = kat.run()
+    out = kat.run("xaxis(l1.phase, lin, -90, 90, 360)")
     out.plot(separate=False)
 
     def to_db(quantity, reference, isAmplitude=False):
@@ -572,10 +565,9 @@ def ex_08_optical_spring():
         # we want to measure the longitudinal motion signal of both mirrors
         xd Mend_z Mend.mech.z
         xd Min_z Min.mech.z
-        xaxis(fsig.f, log, 0.1, 1k, 300)
         """
     )
-    out = kat.run()
+    out = kat.run("xaxis(fsig.f, log, 0.1, 1k, 300)")
     out.plot(log=True)
 
 
@@ -646,10 +638,9 @@ def ex_09_aligo_sensitivity():
         # separately by uncommenting these two lines.
         # qnoised noise srm.p2.o
         # pd1 signal srm.p2.o f=fsig
-        xaxis(darmx.f, log, 5, 5k, 100)
         """
     )
-    out = kat.run()
+    out = kat.run("xaxis(darmx.f, log, 5, 5k, 100)")
     out.plot(log=True, separate=False)
 
 
@@ -692,19 +683,23 @@ def ex_10_shifted_beam():
     s3b = 1000
     kat1 = finesse.Model()
     kat1.parse(basescript)
-    script1 = f"""
+    kat1.parse(
+        """
     # Set a 1-D CCD at n1, measure around peak at 0.8 at 600 and 1000m
     ccdline ccd1 node=n1.p1.i xlim=[0.5,1.0] npts=200
     # Also put a full 2-D CCD at the same position
     ccd ccd2 node=n1.p1.i xlim=[-3,3] ylim=[-3,3] npts=200
-    series(
-        noxaxis(name="S600"),
-        change(s3.L={s3b}),
-        noxaxis(name="S1000")
-    )
     """
-    kat1.parse(script1)
-    out1 = kat1.run()
+    )
+    out1 = kat1.run(
+        f"""
+        series(
+            noxaxis(name="S600"),
+            change(s3.L={s3b}),
+            noxaxis(name="S1000")
+        )
+    """
+    )
     # Plot the results
     f, ax = plt.subplots(ncols=2, figsize=(12, 5))
     for i, name, s3val in ([0, "S600", s3a], [1, "S1000", s3b]):
@@ -726,17 +721,21 @@ def ex_10_shifted_beam():
     dphi = 2 * s2 * np.sin(xbeta) ** 2 / basekat.lambda0 * 360
     kat2 = finesse.Model()
     kat2.parse(basescript)
-    script2 = f"""
+    kat2.parse(
+        f"""
     fline fl1 node=n1.p1.i xlim=[{Delta}-{dx},{Delta}+{dx}] npts=200
     fline fl2 node=n1.p1.i xlim=[-{dx},{dx}] npts=40
-    series(
-        noxaxis(name='full'),
-        change(bs1.xbeta=0),
-        noxaxis(name='ref')
-    )
     """
-    kat2.parse(script2)
-    out2 = kat2.run()
+    )
+    out2 = kat2.run(
+        """
+        series(
+            noxaxis(name='full'),
+            change(bs1.xbeta=0),
+            noxaxis(name='ref')
+        )
+    """
+    )
     f, ax = plt.subplots(ncols=1, figsize=(8, 5))
     ax.plot(
         kat2.fl1.xdata, np.angle(out2["full"]["fl1"], deg=True), "r", label="measured"
@@ -753,13 +752,9 @@ def ex_10_shifted_beam():
     ax.legend(loc="lower center")
     kat3 = finesse.Model()
     kat3.parse(basescript)
-    script3 = """
     # Note: important to specify n,m
-    amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0
-    xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)
-    """
-    kat3.parse(script3)
-    out3 = kat3.run()
+    kat3.parse("amplitude_detector ad1 node=n1.p1.i f=0 n=0 m=0")
+    out3 = kat3.run("xaxis(bs1.xbeta, lin, -1.5e-5, 1.5e-5, 40)")
     f, ax = plt.subplots(ncols=1, figsize=(8, 5))
     ax.plot(out3.x[0], np.angle(out3["ad1"], deg=True), "r", label="measured")
     ax.plot(
@@ -786,7 +781,7 @@ def ex_angular_radiation_pressure():
     import finesse
     import finesse.components as fc
     import finesse.detectors as det
-    from finesse.analysis.actions import FrequencyResponse
+    from finesse.analysis.actions import FrequencyResponse, Noxaxis
 
     finesse.init_plotting()
     L = 3994.5  # [m]
@@ -845,7 +840,7 @@ def ex_angular_radiation_pressure():
     sol = model.run(freq_resp)
     # Alsp compute a single data point of the detectors to compute the power
     # circulating in the cavity
-    out = model.run()
+    out = model.run(Noxaxis())
     print(sol.out.shape)
     omega_0 = 2 * np.pi * f_sus
     P = out["P"]
@@ -866,9 +861,9 @@ def ex_angular_radiation_pressure():
         * (-(g_1 + g_2) - cmath.sqrt(4 + (g_1 - g_2) ** 2))
         / (1 - g_1 * g_2)
     )
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
     axs = finesse.plotting.bode(
-        sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs
+        sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs
     )
     axs[0].vlines(
         omega_0 / 2 / np.pi,
@@ -904,16 +899,16 @@ def ex_angular_radiation_pressure():
     axs[0].set_ylabel("Magnitude [dB - rad/Nm]")
     LASER.P = 100
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
-    finesse.plotting.bode(sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
+    finesse.plotting.bode(sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs)
     LASER.P = 1410 * 3 / 2  # get to roughly 600kW
     model.r = 1
     # Or alternatively you can replace the amplitudes directly with something like
     # HARD.amplitudes[:] = [-1, +1]
     # SOFT.amplitudes[:] = [+1, +1]
     sol = model.run(freq_resp)
-    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.i", "HARD.AC.o"], label="HARD")
-    finesse.plotting.bode(sol.f, sol["SOFT.AC.i", "SOFT.AC.o"], label="SOFT", axs=axs)
+    axs = finesse.plotting.bode(sol.f, sol["HARD.AC.o", "HARD.AC.i"], label="HARD")
+    finesse.plotting.bode(sol.f, sol["SOFT.AC.o", "SOFT.AC.i"], label="SOFT", axs=axs)
 
 
 def ex_cavity_eigenmodes():
@@ -1039,7 +1034,7 @@ def ex_coupled_cavity_commands():
     _model = model.deepcopy()
     _model.parse("cav cavYARM ETMY.p1.o")
     # nodes that will be defined by the ITM and ETM geometry
-    print(_model.cavYARM.path.nodes_only)
+    print(_model.cavYARM.path.nodes)
     _model = model.deepcopy()
     _model.parse("cav cavYARM ETMY.p1.o")
     # Maximize the arm power with respect to the PRM curvature and ITMY lens
@@ -1049,9 +1044,9 @@ def ex_coupled_cavity_commands():
     opt_sol = _model.run(
         "maximize(Parm, [ITMYlens.f, PRM.Rcx, PRM.Rcy, PRM.phi, ETMY.phi])"
     )
-    print("HOMs Parm =       ", _model.run()["Parm"])
+    print("HOMs Parm =       ", _model.run("noxaxis()")["Parm"])
     _model.modes("off")
-    print("Plane-wave Parm = ", _model.run()["Parm"])
+    print("Plane-wave Parm = ", _model.run("noxaxis()")["Parm"])
     # the plane-wave and HOM powers should be nearly identical, a sign that there
     # is no mode-mismatch. If so, we then update the original model to use these
     # new values

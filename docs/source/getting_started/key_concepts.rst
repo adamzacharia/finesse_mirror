@@ -1,7 +1,8 @@
 .. include:: /defs.hrst
-.. _key_concepts:
 
 .. seealso:: :ref:`migration`
+
+.. _key_concepts:
 
 Key concepts
 ------------
@@ -43,10 +44,12 @@ other.
 
 .. todo:: DC and AC signal nomenclature
 
+.. _model_graph:
 
 The model graph
 ***************
-Any |Finesse| mode is defined as a nodal network, which is stored in a graph.
+Any |Finesse| mode is defined as a nodal network, which is stored in a graph. See
+:ref:`model_visualization` for examples of model graphs.
 
 The simulation matrix
 *********************

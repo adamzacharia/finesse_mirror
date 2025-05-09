@@ -217,7 +217,9 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     The ``unmasked_indices_arr`` attribute is a :class:`numpy.ndarray`, of dtype
     ``np.intp``, which contains the indices of modes which are not masked. One
     may then simply loop over this array of indices to access the corresponding field
-    indices, e.g::
+    indices, e.g
+
+    .. code-block:: python
 
         for k in ws.unmasked_indices_arr:
             # Do something with k, e.g. get field at 0 Hz freq. offset
@@ -232,7 +234,9 @@ cdef class MaskedDetectorWorkspace(DetectorWorkspace):
     NumPy array described above. The attribute ``num_unmasked_homs`` is the size of
     this array; i.e. the number of modes which are not masked.
 
-    One may then write an optimised loop from ``[0, num_unmasked_homs)``, e.g::
+    One may then write an optimised loop from ``[0, num_unmasked_homs)``, e.g
+
+    .. code-block:: cython
 
         cdef Py_ssize_t i, k
         cdef complex_t a_0k

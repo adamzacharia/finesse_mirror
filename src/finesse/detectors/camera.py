@@ -10,8 +10,8 @@ import numbers
 
 import numpy as np
 
-from .general import MaskedDetector
-from .compute import (
+from finesse.detectors.general import MaskedDetector
+from finesse.detectors.compute import (
     field_pixel_output,
     ccd_pixel_output,
     field_line_output,
@@ -19,7 +19,7 @@ from .compute import (
     field_camera_output,
     ccd_output,
 )
-from .compute.camera import (
+from finesse.detectors.compute.camera import (
     CameraWorkspace,
     CCDWorkspace,
     CCDLineWorkspace,
@@ -27,9 +27,9 @@ from .compute.camera import (
     FieldLineWorkspace,
     FieldPixelWorkspace,
 )
-from ..env import warn
-from ..parameter import float_parameter
-from ..utilities.misc import find_nearest, is_iterable
+from finesse.env import warn
+from finesse.parameter import float_parameter
+from finesse.utilities.misc import find_nearest, is_iterable
 
 
 LOGGER = logging.getLogger(__name__)

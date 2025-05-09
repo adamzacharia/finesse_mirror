@@ -10,6 +10,39 @@ from finesse.knm.tools import make_bayerhelms_matrix
 import pytest
 
 
+def test_custom_map():
+    """Really just testing that these class methods get called without error."""
+
+    class CustomMap(Map):
+        def __init__(self):
+            x = np.linspace(-5e-2, 5e-2, num=200)
+            y = np.linspace(-5e-2, 5e-2, num=201)
+
+            super().__init__(
+                x,
+                y,
+                opd=self.surface,
+                amplitude=self.aperture,
+            )
+
+        def aperture(self, model=None):
+            return np.ones_like(self.R)
+
+        def surface(self, model=None):
+            return np.zeros_like(self.R)
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1 P=1
+    m m1 L=40e-6 T=0.014 Rc=-1945
+    """
+    )
+
+    model.m1.surface_map = CustomMap()
+    model.run()
+
+
 def test_changing_map():
     """Tests that changing maps just run, not comparing any outputs at the moment."""
     model = finesse.Model()
@@ -105,9 +138,7 @@ def test_remove_astigmatism():
     x = y = np.linspace(-R_ap, R_ap, 100)
 
     def tilt_map(_map, model):
-        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(
-            -model.tilt * 0.033
-        )
+        return _map.X**2 * float(model.tilt) + _map.Y**2 * float(-model.tilt * 0.033)
 
     # changing maps aren't picked up by refill checks
     # need to force m2 to refill at the moment
@@ -181,7 +212,7 @@ def test_remove_curvatures():
 
 
 def test_reverse_gouy():
-    """curved beam reflected from a flat tilted mirror, check that BH and maps calculate
+    """Curved beam reflected from a flat tilted mirror, check that BH and maps calculate
     same output with reverse gouy."""
     model = finesse.Model()
     model.parse(
@@ -222,6 +253,56 @@ def test_reverse_gouy():
     assert abs(Kbh.data - K_map.data).max() < 1e-13
 
 
+def test_flip_lr():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    m m1 R=1 T=0
+    link(l1, m1)
+    fd Er m1.p1.o 0
+
+    modes(maxtem=1)
+    gauss g1 m1.p1.i w=10e-3 Rc=3000
+    """
+    )
+    model.beam_trace()
+    qx1, qy1 = model.m1.p1.i.q
+    qx2, qy2 = -np.conj(model.m1.p1.i.q)
+
+    x = np.linspace(-0.04, 0.04, 201)
+    y = np.linspace(-0.04, 0.04, 201)
+    X, Y = np.meshgrid(x, y)
+    Z = 1e-9 * X
+    smap = Map(x, y, opd=Z)
+
+    KA = map_scattering_coefficients(
+        (qx1, qy1, qx2, qy2),
+        model.modes_setting["maxtem"],
+        smap.x.copy(),
+        smap.y.copy(),
+        smap.get_z(2 * np.pi / 1064e-9, -2, model),
+        reverse_gouy=True,
+        flip_lr=False,
+    )
+
+    KB = map_scattering_coefficients(
+        (qx1, qy1, qx2, qy2),
+        model.modes_setting["maxtem"],
+        smap.x.copy(),
+        smap.y.copy(),
+        smap.get_z(2 * np.pi / 1064e-9, -2, model),
+        reverse_gouy=True,
+        flip_lr=True,
+    )
+
+    K_mapA = scattering_coefficients_to_KnmMatrix(model.homs, KA)
+    K_mapB = scattering_coefficients_to_KnmMatrix(model.homs, KB)
+
+    assert np.allclose(K_mapA.data[1, 0], -K_mapB.data[1, 0], atol=1e-13)
+    assert np.allclose(K_mapA.data[0, 1], -K_mapB.data[0, 1], atol=1e-13)
+
+
 def test_curved_map():
     x = np.linspace(-5e-3, 5e-3, num=200)
     y = np.linspace(-5e-3, 5e-3, num=200)
@@ -244,6 +325,36 @@ def test_curved_map():
     model.l2.p1.o.q = finesse.BeamParam(w=1e-3, Rc=-1)
     model.modes(maxtem=2)
     model.m1.surface_map = Map(x, y, opd=R2 / (2 * Rc), is_focusing_element=True)
+    assert abs(1 - model.run()["P1"]) < 1e-14
+    assert abs(1 - model.run()["P2"]) < 1e-14
+
+
+def test_astigmatic_lens():
+    x = np.linspace(-5e-3, 5e-3, num=200)
+    y = np.linspace(-5e-3, 5e-3, num=200)
+    xv, yv = np.meshgrid(x, y)
+    X2 = xv**2
+    Y2 = yv**2
+
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    l l2
+    alens L1 fx=100 fy=200
+    link(l1, L1, l2)
+    pd P1 L1.p1.o
+    pd P2 L1.p2.o
+    """
+    )
+    model.l1.p1.o.q = finesse.BeamParam(w=1e-3, Rc=1)
+    model.modes(maxtem=2)
+    model.L1.OPD_map = finesse.knm.Map(
+        x,
+        y,
+        opd=-X2 / (2 * 100) - Y2 / (2 * 200),
+        is_focusing_element=True,
+    )
     assert abs(1 - model.run()["P1"]) < 1e-14
     assert abs(1 - model.run()["P2"]) < 1e-14
 

@@ -74,7 +74,16 @@ class Space(Connector):
         User-defined gouy phase to override the calculated value.
     """
 
-    def __new__(cls, name, portA, portB, *args, **kwargs):
+    def __init__(
+        self,
+        name,
+        portA,
+        portB,
+        L=0.0,
+        nr=1.0,
+        user_gouy_x=None,
+        user_gouy_y=None,
+    ):
         # Override None name with auto https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/251
         if (portA is None) != (portB is None):
             warn(
@@ -84,14 +93,20 @@ class Space(Connector):
             portB = None
 
         if portA is not None and not isinstance(portA, Port):
-            raise ContextualTypeError("portA", portA, allowed_types=(Port,))
+            raise ContextualTypeError("portA", portA, allowed_types=(Port,), name=name)
         if portA is not None and not isinstance(portB, Port):
-            raise ContextualTypeError("portB", portB, allowed_types=(Port,))
+            raise ContextualTypeError("portB", portB, allowed_types=(Port,), name=name)
 
         if portA is not None and portA.type != NodeType.OPTICAL:
-            raise ContextualValueError({"portA": portA}, "must be an optical port")
+            raise ContextualValueError(
+                {"portA": portA},
+                f"must be an optical port for {name}.portA",
+            )
         if portB is not None and portB.type != NodeType.OPTICAL:
-            raise ContextualValueError({"portB": portB}, "must be an optical port")
+            raise ContextualValueError(
+                {"portB": portB},
+                f"must be an optical port for {name}.portB",
+            )
 
         if portA is not None and portB is not None:
             if portA.component._model is not portB.component._model:
@@ -107,31 +122,12 @@ class Space(Connector):
                 raise ValueError(
                     "Cannot create an unconnected space without providing a name"
                 )
-
-            instance = super(Space, cls).__new__(
-                cls, name, portA, portB, *args, **kwargs
-            )
-            instance._auto_generated = auto_generated
-            instance._auto_generated_name = name
+            self._auto_generated = auto_generated
+            self._auto_generated_name = name
         else:
-            instance = super(Space, cls).__new__(
-                cls, name, portA, portB, *args, **kwargs
-            )
-            instance._auto_generated = False
-            instance._auto_generated_name = None
+            self._auto_generated = False
+            self._auto_generated_name = None
 
-        return instance
-
-    def __init__(
-        self,
-        name,
-        portA,
-        portB,
-        L=0.0,
-        nr=1.0,
-        user_gouy_x=None,
-        user_gouy_y=None,
-    ):
         if self._auto_generated:
             super().__init__(self._auto_generated_name)
             self._namespace = (".spaces",)

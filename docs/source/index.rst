@@ -24,6 +24,7 @@
 
     getting_started/index
     examples/index
+    how_to_cite.rst
     usage/index
     physics/index
     developer/index
@@ -39,6 +40,11 @@
     :maxdepth: 1
 
     appendix.rst
+
+.. toctree::
+    :maxdepth: 3
+
+    CHANGELOG.rst
 
 .. toctree::
     :maxdepth: 1

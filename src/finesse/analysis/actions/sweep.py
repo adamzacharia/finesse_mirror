@@ -1,6 +1,6 @@
 """Sweep Action."""
 
-from finesse.exceptions import FinesseException
+from finesse.exceptions import FinesseException, NotChangeableDuringSimulation
 from finesse.components import DegreeOfFreedom
 from ...parameter import Parameter, GeometricParameter, ParameterRef
 from ...element import ModelElement
@@ -91,7 +91,7 @@ class Sweep(Action):
 
             if isinstance(p, Parameter):
                 if not p.changeable_during_simulation:
-                    raise Exception(
+                    raise NotChangeableDuringSimulation(
                         f"Parameter {p.full_name} cannot be changed during a simulation"
                     )
                 return p.full_name
@@ -118,7 +118,7 @@ class Sweep(Action):
                     )
 
         if any((not p.changeable_during_simulation for p in params)):
-            raise Exception(
+            raise NotChangeableDuringSimulation(
                 f"The property {p.full_name} cannot be changed during a simulation"
             )
 

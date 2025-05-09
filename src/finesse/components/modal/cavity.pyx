@@ -5,6 +5,7 @@ from finesse.cymath.math cimport acos, sqrt, PI
 from finesse.cymath.math cimport sgn
 
 from finesse.symbols import Symbol
+from finesse.exceptions import BeamTraceException
 
 
 cdef class CavityWorkspace(ElementWorkspace):
@@ -21,8 +22,8 @@ cdef class CavityWorkspace(ElementWorkspace):
 
             if tree.dependency == owner and tree.is_source:
                 if self.tree is not None:
-                    raise RuntimeError(
-                        "Bug encountered! Found multiple trees in the simulation "
+                    raise BeamTraceException(
+                        "Found multiple trees in the simulation "
                         f"trace forest corresponding to the same cavity {owner.name}"
                     )
 
