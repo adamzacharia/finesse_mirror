@@ -26,6 +26,7 @@ from .misc import (
 from .units import SI, SI_LABEL, SI_VALUE
 from .collections import OrderedSet
 from .control import zpk_fresp
+from finesse.utilities.numbers import clip_with_tolerance
 
 __all__ = (
     "refractive_index",
@@ -53,4 +54,5 @@ __all__ = (
     "SI_VALUE",
     "OrderedSet",
     "zpk_fresp",
+    "clip_with_tolerance",
 )

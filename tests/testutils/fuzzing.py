@@ -106,6 +106,22 @@ def rtl_sets(draw):
     return R, T, L
 
 
+@composite
+def rtl_sets_two_vals(draw):
+    """R, T, L adding up to 1."""
+    a = draw(positive_normal_float)
+    b = draw(positive_normal_float)
+
+    total = a + b
+    assume(total > 0)
+
+    if total > 1.0:
+        a /= total
+        b /= total
+
+    return a, b
+
+
 laser_powers = positive_c_integer
 
 

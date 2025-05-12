@@ -21,9 +21,9 @@ from finesse.symbols import Constant, Variable, Matrix
 LOGGER = logging.getLogger(__name__)
 
 
-@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
-@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
-@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
+@float_parameter("R", "Reflectivity", validate="_check_R", post_validate="check_rtl")
+@float_parameter("T", "Transmission", validate="_check_T", post_validate="check_rtl")
+@float_parameter("L", "Loss", validate="_check_L", post_validate="check_rtl")
 @float_parameter(
     "phi", "Microscopic tuning (360 degrees = 1 default wavelength)", units="degrees"
 )
@@ -90,12 +90,10 @@ class Mirror(Surface):
         still occur.
 
     imaginary_transmission : bool, optional
-        Convention for the transmission and reflection reciprocity relations.
-        'True' uses imaginary transmission and equal real reflection from
-        both sides
-        'False' uses real transmission, negative reflection from side 1, and
-        positive reflection from side 2.
-        defaults to True
+        Convention for the transmission and reflection reciprocity relations. 'True'
+        uses imaginary transmission and equal real reflection from both sides 'False'
+        uses real transmission, negative reflection from side 1, and positive reflection
+        from side 2. defaults to True
 
     Attributes
     ----------

@@ -246,6 +246,7 @@ class KatCompiler:
                         return (0,)
 
                 model.sort_elements(key=script_order_sort)
+                model._on_parse.fire()
 
                 return model
 
@@ -1273,8 +1274,12 @@ class KatParameterBuildError(KatScriptError):
 
     def __init__(self, error, script, param_node, graph):
         data = graph.nodes[param_node]
-        value_token = data["token"]
-        show_items = [value_token]
+        if "token" in data:
+            value_token = data["token"]
+            show_items = [value_token]
+        else:
+            value_token = None
+            show_items = []
 
         # Add the key if it exists.
         try:
@@ -1285,14 +1290,14 @@ class KatParameterBuildError(KatScriptError):
         msg = str(error).strip()
         if isinstance(error, ModelAttributeError):
             # Mark only the value.
-            show_items = [value_token]
+            show_items = [value_token] if value_token is not None else show_items
         elif isinstance(error, ModelParameterDefaultValueError):
             # A referenced component doesn't have a default model parameter.
             target = data["token"].value
             hint = f"{target}.[some parameter]"
             msg = f"{msg} (hint: try {repr(hint)})"
             # Mark only the value.
-            show_items = [value_token]
+            show_items = [value_token] if value_token is not None else show_items
         elif isinstance(error, ModelParameterSelfReferenceError):
             # Grab the production.
             item = _production(param_node, graph)

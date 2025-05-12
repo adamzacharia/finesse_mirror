@@ -172,8 +172,8 @@ class InputMatrix(IOMatrix):
 class Event(list):
     """Event subscription.
 
-    A list of callable objects. Calling an instance of this will cause a
-    call to each item in the list in ascending order by index.
+    A list of callable objects. Calling the 'fire' method on an instance of this will
+    cause a call to each item in the list in ascending order by index.
 
     Example Usage:
 
@@ -201,7 +201,7 @@ class Event(list):
     Code from https://stackoverflow.com/questions/1092531/event-system-in-python
     """
 
-    def __call__(self, *args, **kwargs):
+    def fire(self, *args, **kwargs):
         for f in self:
             f(*args, **kwargs)
 
@@ -238,8 +238,7 @@ class Model(Freezable):
         self.__is_built = False
         # Some simple events that occur within the model that elements can register
         # themselves with.
-        self._on_pre_build = Event()  # Called just before a simulation is built.
-        self._on_unbuild = Event()  # Called after unbuild() has been completed.
+        self._on_parse = Event()  # called after katscript is parsed
 
         # Components and detectors.
         self.__cavities = OrderedDict()
@@ -2231,7 +2230,7 @@ class Model(Freezable):
                 setattr(parent, obj.name, obj)
                 parent._freeze()
 
-        if hasattr(obj, "_on_add"):
+        if isinstance(obj, ModelElement):
             obj._on_add(self)
         if hasattr(obj, "_on_frequency_change"):
             self.__frequency_change_callbacks.append(obj._on_frequency_change)
@@ -3210,7 +3209,6 @@ class Model(Freezable):
 
         self.__toggle_param_locks(False)
         self.__is_built = False
-        self._on_unbuild()  # fire event
 
     @locked_when_built
     def run(
@@ -3518,7 +3516,6 @@ class Model(Freezable):
             raise NotImplementedError("Custom frequencies not implemented yet")
 
         self.__pre_build_checks()
-        self._on_pre_build()
 
         nx.freeze(self.network)
         self.__is_built = True

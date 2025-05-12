@@ -331,3 +331,12 @@ class LostLock(FinesseException):
 class NotChangeableDuringSimulation(FinesseException):
     """Thrown when a parameter is attempted to be changed during a simulation but is
     marked as not changeable during a simulation."""
+
+
+class InvalidRTLError(FinesseException):
+    """Thrown when the RTL parameters of a Surface component violate energy
+    conservation."""
+
+
+class EvaluateResolvingSymbolError(FinesseException):
+    """Thrown when trying to evaluate a parameter that is currently resolving."""

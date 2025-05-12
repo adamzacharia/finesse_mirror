@@ -3,11 +3,19 @@
 This tests the common parts shared by beamsplitter and mirrors in :class:`.Surface`.
 """
 
+import numpy as np
 import pytest
 from hypothesis import given, settings, HealthCheck
+
 from finesse.components import Beamsplitter, Mirror
+from finesse.symbols import Symbol
+from finesse import Model
+from finesse.script.compiler import KatParameterBuildError
+from finesse.exceptions import InvalidRTLError
+
+
 from testutils.data import RADII_OF_CURVATURES, RADII_OF_CURVATURE_PAIRS, RTL_SETS
-from testutils.fuzzing import DEADLINE, rtl_sets
+from testutils.fuzzing import DEADLINE, rtl_sets, rtl_sets_two_vals
 
 surfaces = pytest.mark.parametrize("surface", (Beamsplitter, Mirror))
 
@@ -70,15 +78,72 @@ def test_rtl__two_from_three(surface, R, T, L):
 @surfaces
 def test_rtl__negative_invalid(surface, R, T, L):
     """Test that a surface's R, T and L cannot be negative."""
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRTLError):
         surface("cmp1", R=R, T=T, L=L)
+
+
+@given(ab=rtl_sets_two_vals())
+@surfaces
+@pytest.mark.parametrize("symbolic_par", ("R", "T", "L"))
+def test_rtl_third_parameter_symbolic(surface, ab, symbolic_par):
+    a, b = ab
+    float_pars = ["R", "T", "L"]
+    float_pars.remove(symbolic_par)
+    kwargs = {float_pars[0]: a, float_pars[1]: b}
+    surf = surface("cmp1", **kwargs)
+    par = getattr(surf, symbolic_par).value
+    assert isinstance(par, Symbol)
+    np.testing.assert_allclose(par.eval(), 1.0 - a - b, atol=1e-3, rtol=1e-3)
+
+
+@surfaces
+def test_rtl_exceeds_RTL_sum(surface):
+    model = Model()
+    n = surface.__name__
+    with pytest.raises(KatParameterBuildError):
+        model.parse(f"{n} cmp1 R=(1-cmp1.T) T=0.1 L=0.5")
+
+
+@surfaces
+def test_rtl_update_symbolic_outside01range(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(f"{n} cmp1 R=0.3 L=0.5")
+    with pytest.raises(InvalidRTLError):
+        model.cmp1.R = 0.8
+
+
+@surfaces
+def test_rtl_self_reference(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(f"{n} cmp1 R=1-cmp1.L L=0.5")
+    np.testing.assert_allclose(model.cmp1.R.eval(), 0.5)
+    np.testing.assert_allclose(model.cmp1.T.eval(), 0.0)
+    np.testing.assert_allclose(model.cmp1.L.eval(), 0.5)
+
+
+@surfaces
+def test_rtl_self_reference_exceeds_01(surface):
+    model = Model()
+    n = surface.__name__
+    with pytest.raises(KatParameterBuildError):
+        model.parse(f"{n} cmp1 R=2-cmp1.L L=0.5")
+
+
+@surfaces
+def test_rtl_self_reference_exceeds_rtlsum(surface):
+    model = Model()
+    n = surface.__name__
+    with pytest.raises(KatParameterBuildError):
+        model.parse(f"{n} cmp1 R=0.3+cmp1.L L=0.8")
 
 
 @pytest.mark.parametrize("Rc", (0, 0.0))
 @surfaces
 def test_rc__invalid(surface, Rc):
     """Test that a surface's radius of curvature cannot be 0."""
-    with pytest.raises(ValueError):
+    with pytest.raises(InvalidRTLError):
         surface(name="cmp1", Rc=Rc)
 
 
