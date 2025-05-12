@@ -21,6 +21,7 @@ from finesse.cymath.homs import HGModes
 if TYPE_CHECKING:
     import matplotlib.axes
     import matplotlib.colors
+    import matplotlib.figure
 
 LOGGER = logging.getLogger(__name__)
 
@@ -492,8 +493,10 @@ def ws_phase_space(
 
 
 def ensure_axes_exists(
-    ax: matplotlib.axes.Axes = None, figsize: tuple[float, float] = None
-):
+    ax: matplotlib.axes.Axes = None, figsize: tuple[float, float] = None, **kwargs
+) -> tuple[
+    matplotlib.figure.Figure, matplotlib.axes.Axes | np.ndarray[matplotlib.axes.Axes]
+]:
     """
     Ensure a matplotlib axes exists, creating a new figure and axis if necessary.
 
@@ -503,21 +506,22 @@ def ensure_axes_exists(
         An existing matplotlib axis to use. If None, a new figure and axis are created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure. Ignored if `ax` is provided.
+    **kwargs
+        Additional keyword arguments passed to `matplotlib.pyplot.subplots`.
 
     Returns
     -------
     fig : matplotlib.figure.Figure
-        The figure object containing the axis.
-    ax : matplotlib.axes.Axes
-        The axis object to plot on.
+        The figure object containing the axis or axes.
+    ax : matplotlib.axes.Axes or numpy.ndarray of Axes
+        The axis or array of axes objects to plot on.
     """
     if ax is None:
         import matplotlib.pyplot as plt
 
-        fig, ax = plt.subplots(figsize=figsize)
+        return plt.subplots(figsize=figsize, **kwargs)
     else:
-        fig = ax.get_figure()
-    return fig, ax
+        return ax.get_figure(), ax
 
 
 def plot_2d_data(
@@ -526,12 +530,11 @@ def plot_2d_data(
     xlabel: str = None,
     ylabel: str = None,
     colorbar_label: str = None,
-    colorbar_kwargs: dict = None,
     ax: matplotlib.axes.Axes = None,
     figsize: tuple[float, float] = None,
     data_transform: Callable = None,
     **kwargs,
-):
+) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
     """
     Plot 2D data from a detector. The function extracts 2D data from the specified detector in
     the solution object and optionally transforms it (with data_transform). Axis limits are
@@ -550,8 +553,6 @@ def plot_2d_data(
         Label for the y-axis. If None, no label is set.
     colorbar_label : str, optional
         Label for the colorbar. If None, no colorbar is added.
-    colorbar_kwargs : dict, optional
-        Additional keyword arguments passed to the colorbar function.
     ax : matplotlib.axes.Axes, optional
         Matplotlib axis to plot on. If None, a new figure and axis are created.
     figsize : tuple of float, optional
@@ -585,7 +586,7 @@ def plot_2d_data(
 
     # colorbar
     if colorbar_label is not None:
-        fig.colorbar(im, ax=ax, **(colorbar_kwargs or {}))
+        fig.colorbar(im, ax=ax)
 
     # axis labelS
     if xlabel is not None:
@@ -593,6 +594,66 @@ def plot_2d_data(
     if ylabel is not None:
         ax.set_ylabel(xlabel)
 
+    return fig, ax
+
+
+def plot_2d_complex_data(
+    detector_name: str,
+    solution: finesse.solutions.ArraySolution,
+    xlabel: str = None,
+    ylabel: str = None,
+    colorbar_label: tuple[str, str] = None,
+    ax: np.ndarray[matplotlib.axes.Axes] = None,
+    figsize: tuple[float, float] = None,
+    degrees: bool = True,
+    **kwargs,
+) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
+    """
+    Plot the magnitude and phase of complex 2D data from a detector in a solution side by side or
+    on ax[0] and ax[1] respectively. The phase is converted to degrees by default.
+
+    Parameters
+    ----------
+    detector_name : str
+        The name of the detector whose complex data will be plotted.
+    solution : finesse.solutions.ArraySolution
+        The solution object containing detector data and trace information.
+    xlabel : str, optional
+        Label for the x-axis. If None, no label is set.
+    ylabel : str, optional
+        Label for the y-axis. If None, no label is set.
+    colorbar_label : tuple of str, optional
+        Labels for the colorbars of magnitude and phase plots respectively. If None, no colorbars
+         are added.
+    ax : numpy.ndarray of matplotlib.axes.Axes, optional
+        Array of matplotlib axes to plot on. If None, a new figure with two axes is created.
+    figsize : tuple of float, optional
+        Figure size to use when creating a new figure if `ax` is None.
+    degrees : bool, optional
+        Whether to display phase in degrees (True) or radians (False). Default is True.
+    **kwargs
+        Additional keyword arguments passed to matplotlib function `pcolormesh`.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The figure object containing the plots.
+    ax : numpy.ndarray of matplotlib.axes.Axes
+        The array of axes objects with the magnitude and phase plots.
+    """
+    fig, ax = ensure_axes_exists(ax, figsize, ncols=2, sharey=True)
+    data_transform = (lambda x: np.abs(x), lambda x: np.angle(x, degrees))
+    for _ax, _colorbar_label, _data_tranform in zip(ax, colorbar_label, data_transform):
+        plot_2d_data(
+            detector_name=detector_name,
+            solution=solution,
+            xlabel=xlabel,
+            ylabel=ylabel,
+            colorbar_label=_colorbar_label,
+            ax=_ax,
+            data_transform=_data_tranform,
+            **kwargs,
+        )
     return fig, ax
 
 
@@ -1071,63 +1132,36 @@ class Plotter:
             Plotter._set_fig_at_detname(allfigs, dets, fig)
 
     def __plot_2D(self, det_type, dets, log, degrees, cmaps, figures, allfigs=None):
-        x1 = self.out.x1
-        x2 = self.out.x2
 
         for det in dets:
-            fig = Plotter.plt.figure()
+            xinfo = self.out.axis_info[self.out.p1]
+            yinfo = self.out.axis_info[self.out.p2]
 
-            data = self.out[det]
-            cmap = Plotter.select_detector_cmap(cmaps, det)
+            plot_args = {
+                "detector_name": det,
+                "solution": self.out,
+                "xlabel": f"{xinfo['name']}"
+                + (f" [{xinfo['unit']}]" if xinfo["unit"] else ""),
+                "ylabel": f"{yinfo['name']}"
+                + (f" [{yinfo['unit']}]" if yinfo["unit"] else ""),
+                "cmap": Plotter.select_detector_cmap(cmaps, det),
+                "norm": "log" if log else "linear",
+            }
 
-            mag_and_phase = self.out.trace_info[det]["dtype"] == np.complex128
-            if mag_and_phase:
-                mag_ax = fig.add_subplot(211)
-                phase_ax = fig.add_subplot(212)
-
-                amplitude = np.abs(data)
-
-                norm = None
-                if log:
-                    norm = Plotter.colors.LogNorm(amplitude.min(), amplitude.max())
-
-                mag_ax.pcolormesh(x1, x2, amplitude, norm=norm, cmap=cmap)
-                add_colorbar(mag_ax, label=r"Amplitude [$\sqrt{{W}}$]" + f" ({det})")
-
-                phase = np.angle(data, degrees)
-                phase_ax.pcolormesh(x1, x2, phase, cmap=cmap)
-                add_colorbar(
-                    phase_ax, label=f"Phase [{'deg' if degrees else 'rad'}] ({det})"
+            if self.out.trace_info[det]["dtype"] == np.complex128:
+                fig, ax = plot_2d_complex_data(
+                    **plot_args,
+                    colorbar_label=(
+                        det + r" Amplitude [$\sqrt{W}$ px]",
+                        det + f" Phase [{'deg' if degrees else 'rad'}]",
+                    ),
                 )
-
-                for ax in (mag_ax, phase_ax):
-                    self.parameter_axis_label(self.out.p1, ax=ax)
-                    self.parameter_axis_label(self.out.p2, axis="y", ax=ax)
-
             else:
-                norm = None
-                if log:
-                    norm = Plotter.colors.LogNorm(data.min(), data.max())
-
-                extent = [
-                    *self.out.trace_info[det]["xlim"],
-                    *self.out.trace_info[det]["ylim"],
-                ]
-
-                im = Plotter.plt.imshow(
-                    data,
-                    extent=extent,
-                    norm=norm,
-                    cmap=cmap,
-                    aspect="auto",
+                info = self.out.trace_info[det]
+                fig, ax = plot_2d_data(
+                    **plot_args,
+                    colorbar_label=f"{info['label']} [{info['unit']}] ({det})",
                 )
-                add_colorbar(
-                    im,
-                    label=f"{self.out.trace_info[det]['label']} [{self.out.trace_info[det]['unit']}] ({det})",
-                )
-
-                self.parameter_axis_label(self.out.p1)
-                self.parameter_axis_label(self.out.p2, axis="y")
 
             if det_type in figures:
                 figures[det_type].append(fig)
@@ -1295,9 +1329,6 @@ class Plotter:
         import matplotlib.pyplot as plt
 
         for det in dets:
-
-            fig, (mag_ax, phase_ax) = plt.subplots(ncols=2, sharey=True)
-
             w0_scaled = self.out.trace_info[det]["w0_scaled"]
             cmap = Plotter.select_detector_cmap(cmaps, det)
 
@@ -1308,27 +1339,17 @@ class Plotter:
             phase_label = det + f" Phase [{'deg' if degrees else 'rad'}]"
 
             if not self.out.axes:  # single image
-                plot_2d_data(
+                fig, ax = plot_2d_complex_data(
                     detector_name=det,
                     solution=self.out,
                     xlabel=xlabel,
                     ylabel=ylabel,
-                    colorbar_label=magnitude_label,
-                    ax=mag_ax,
-                    data_transform=lambda x: np.abs(x),
-                )
-
-                plot_2d_data(
-                    detector_name=det,
-                    solution=self.out,
-                    xlabel=xlabel,
-                    ylabel=ylabel,
-                    colorbar_label=phase_label,
-                    ax=phase_ax,
-                    data_transform=lambda x: np.angle(x, degrees),
+                    colorbar_label=(magnitude_label, phase_label),
                 )
 
             else:
+                fig, (mag_ax, phase_ax) = plt.subplots(ncols=2, sharey=True)
+
                 data = self.out[det]
                 amplitude = np.abs(data)
                 phase = np.angle(data, degrees)
