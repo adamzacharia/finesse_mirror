@@ -57,6 +57,11 @@ Fixed
 
 Changed
 =======
+- The handling of the RTL relationship for :class:`finesse.components.mirror.Mirror` and
+  :class:`finesse.components.beamsplitter.Beamsplitter` has been improved. Energy
+  conservation is now checked at every parameter update and when supplying 2 out of 3
+  values, the third one is automatically set to a symbolic expression to make sure
+  :math:`R + T + L = 1`. See :ref:`rtl_relationship` for more details and examples.
 - :class:`finesse.components.general.Connector` components no longer assume that an
   identity ABCD matrix is the default. This means that if you have a connector that does
   not specify its ABCD matrix for each optical connection, you may see a
