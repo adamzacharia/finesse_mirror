@@ -198,6 +198,7 @@ cdef class Parameter:
 
             self.__full_name = f"{owner.name}.{parameter_info.name}"
             self.__validator = ModelElement._validators[type(owner)][self.name]
+            self.__post_validator = ModelElement._post_validators[type(owner)][self.name]
         else:
             # Model parameters don't have a full name as they are global
             self.__full_name = parameter_info.name
@@ -223,6 +224,7 @@ cdef class Parameter:
         new.__value = deepcopy(self.__value, memo)
         new.__cvalue = self.__cvalue
         new.__validator = self.__validator
+        new.__post_validator = self.__post_validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
         new.__disable_state_type_change = self.__disable_state_type_change
 
@@ -522,15 +524,11 @@ cdef class Parameter:
 
     cdef _set_value(self, value) :
         from finesse.element import ModelElement
-        setting_fn = ModelElement._setters[type(self.owner)].get(self.name)
         cdef bint is_symbol = isinstance(value, Symbol)
         cdef bint is_callable = (
             isinstance(value, Resolving)
             or getattr(value, "contains_unresolved_symbol", False)
         )
-
-        if setting_fn is not None and not self.__resolving and not is_symbol:
-            setting_fn(self.owner)
 
         if self.locked:
             if self.state == ParameterState.Symbolic:
@@ -557,6 +555,10 @@ cdef class Parameter:
             self.__value = self.__datatype_cast(value)
         else:
             self.__value = self.__validator(self.owner, self.__datatype_cast(value))
+
+        # post validation step so that RTL can be checked with all values updated
+        if self.__post_validator is not None:
+            self.__post_validator(self.owner)
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
@@ -881,27 +883,27 @@ class parameterproperty(property):
 
 
 def float_parameter(
-    name, description, units=None, validate=None, setter=None,
+    name, description, units=None, validate=None, post_validate=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     """A parameter of an element whose value is decribed by a 64-bit floating point
     number."""
     return model_parameter(
         name, description, float, float,
-        units=units, validate=validate, setter=setter,
+        units=units, validate=validate, post_validate=post_validate,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
 
 
 def int_parameter(
-    name, description, units=None, validate=None, setter=None,
+    name, description, units=None, validate=None, post_validate=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     """A parameter of an element whose value is decribed by a 64-bit integer number."""
     return model_parameter(
         name, description, int, int,
-        units=units, validate=validate, setter=setter,
+        units=units, validate=validate, post_validate=post_validate,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
@@ -932,7 +934,7 @@ class EnumCaster:
 
 
 def enum_parameter(
-    name, description, enum, units=None, validate=None, setter=None,
+    name, description, enum, units=None, validate=None, post_validate=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     """A parameter of an element whose value is decribed by a Enum definition.
@@ -949,20 +951,20 @@ def enum_parameter(
 
     return model_parameter(
         name, description, int, EnumCaster(enum, validate),
-        units=units, validate=validate, setter=setter,
+        units=units, validate=validate, post_validate=post_validate,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
 
 
 def bool_parameter(
-    name, description, units=None, validate=None, setter=None,
+    name, description, units=None, validate=None, post_validate=None,
     is_default=False, is_geometric=False, changeable_during_simulation=True
 ):
     """A parameter of an element whose value is decribed by a True or False value."""
     return model_parameter(
         name, description, bool, bool,
-        units=units, validate=validate, setter=setter,
+        units=units, validate=validate, post_validate=post_validate,
         is_default=is_default, is_geometric=is_geometric,
         changeable_during_simulation=changeable_during_simulation
     )
@@ -975,17 +977,17 @@ class Validator():
     def __call__(self, x, v):
         return getattr(x, self.validate)(v)
 
-
-class Setter():
-    def __init__(self, setter):
-        self.setter = setter
+class PostValidator():
+    def __init__(self, post_validate):
+        self.post_validate = post_validate
 
     def __call__(self, x):
-        return getattr(x, self.setter)
+        return getattr(x, self.post_validate)()
+
 
 
 cdef object model_parameter(
-    str name, str description, type _type, object _type_cast, str units, str validate, str setter,
+    str name, str description, type _type, object _type_cast, str units, str validate, str post_validate,
     bint is_default, bint is_geometric, bint changeable_during_simulation
 ) :
     """Decorator to register a model parameter with a double datatype field in the
@@ -1001,12 +1003,11 @@ cdef object model_parameter(
     else:
         vld = Validator(validate)
 
-    # setter is the name of a method which will be the only method that can
-    # be used to set the parameter (direct setting will be forbidden)
-    if setter is None:
-        st = None
+    if post_validate is None:
+        post_vld = None
     else:
-        st = Setter(setter)
+        post_vld = PostValidator(post_validate)
+
 
     def func(cls):
         doc = description # use short description if no doc can be found
@@ -1031,7 +1032,7 @@ cdef object model_parameter(
             )
         )
         cls._validators[cls][name] = vld
-        cls._setters[cls][name] = st
+        cls._post_validators[cls][name] = post_vld
 
         if is_default:
             if cls in cls._default_parameter_name:

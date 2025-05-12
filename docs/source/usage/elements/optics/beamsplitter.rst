@@ -3,6 +3,11 @@ Beamsplitter
 
 .. kat:element:: beamsplitter
 
+    RTL relationship
+    ================
+
+    See :ref:`rtl_relationship`
+
     Phase relationship
     ------------------
     See :ref:`Mirror and beamsplitter phase relationships <beamsplitter_phase>`

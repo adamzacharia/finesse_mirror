@@ -25,6 +25,7 @@ cdef class Parameter:
         readonly ParameterState state
         readonly bint is_geometric
         object __validator
+        object __post_validator
         bint __resolving
         bint __changeable_during_simulation
         bint __disable_state_type_change
