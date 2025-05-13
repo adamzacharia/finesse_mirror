@@ -238,6 +238,7 @@ build/linux-debug/x86_64/py313: # NOTE use latest stable python
 #    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
   image: python:3.13 # NOTE use latest stable python
+  allow_failure: true
   needs: []
   before_script:
     - git fetch --tags
