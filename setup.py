@@ -404,6 +404,8 @@ def get_ext_modules() -> Sequence[Extension]:
         default_ext_args["define_macros"] = [
             ("CYTHON_TRACE", "1"),
             ("CYTHON_TRACE_NOGIL", "1"),
+            ("CYTHON_USE_SYS_MONITORING", "0"),
+            # see https://github.com/cython/cython/issues/6865#issuecomment-2872454304
         ]
 
         # Ensure line tracing is switched on for all extensions.
