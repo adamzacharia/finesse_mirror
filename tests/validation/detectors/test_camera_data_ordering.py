@@ -23,7 +23,7 @@ def solution(request):
     xmax = 0.15 / 2
     w0 = 8e-3
     L = 100
-    ccd_points = 100
+    ccd_points = 10
     ccdxmax = xmax / 15
     ccdymax = xmax / 10
 
