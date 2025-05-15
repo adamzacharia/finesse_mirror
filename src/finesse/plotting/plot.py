@@ -573,16 +573,16 @@ def plot_2d_data(
 
     # the data
     if data_transform is None:
-        data = solution[detector_name].T
+        C = solution[detector_name]
     else:
-        data = data_transform(solution[detector_name].T)
+        C = data_transform(solution[detector_name])
 
     # axis values
-    x_values = np.linspace(*solution.trace_info[detector_name]["xlim"], data.shape[0])
-    y_values = np.linspace(*solution.trace_info[detector_name]["ylim"], data.shape[1])
+    X = np.linspace(*solution.trace_info[detector_name]["xlim"], C.shape[0] + 1)
+    Y = np.linspace(*solution.trace_info[detector_name]["ylim"], C.shape[1] + 1)
 
     # plotting
-    im = ax.pcolormesh(x_values, y_values, data, **kwargs)
+    im = ax.pcolormesh(X, Y, C, **kwargs)
 
     # colorbar
     if colorbar_label is not None:
