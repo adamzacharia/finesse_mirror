@@ -17,46 +17,12 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 **************
- Next Release
+ `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_
 **************
-
-Added
-=====
-- Added new :class:`finesse.components.telescope.Telescope` component which represents
-  an ideal telescope between to parts of an optical system. For example, it allows the
-  use to perfectly mode match two cavities without needing to design or specify the
-  exact telescope details.
-- :attribute:`finesse.components.general.Connector._trace_through`` has been added as an
-  internal flag to stop the beam tracer from trying to trace through a connector. This
-  can be used for components like :class:`finesse.components.telescope.Telescope`, which
-  only connect optical fields and shouldn't allow beam tracing through it as it isn't
-  well defined. Or the user could use this to fix a place that a mismatch should occur.
-- Added an option to specify the transmission and reflection conventions for
-  :class:`finesse.components.mirror.Mirror` and
-  :class:`finesse.components.beamsplitter.Beamsplitter`. The transmission and
-  reflection phase relationship can be changed by setting the
-  ``imaginary_transmission`` to either real or imaginary. By default this is
-  imaginary (True), so a :math:`\I` phase on transmission. If set to be the real
-  convention then the phase is 0 on transmission and 180 degrees on reflection
-  on the port 1 side.
-
-Removed
-=======
-- ``zero_tem00_gouy`` optional argument was removed from :class:`~finesse.cymath.homs.HGMode`
-  constructor as it was not being used internally or elsewhere.
-
-Fixed
-=====
-- Fixed issue :issue:`699` by giving :class:`finesse.components.readouts.ReadoutRF`
-  a default frequency value of ``f=0``.
-- Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
-  raising an exception.
-- Improved exception messages from the beam tracer to removed "bug encountered!"
-  which wasn't true in many cases. BeamTraceExceptions are now thrown with
-  more useful messages to the user.
 
 Changed
 =======
+
 - The handling of the RTL relationship for :class:`finesse.components.mirror.Mirror` and
   :class:`finesse.components.beamsplitter.Beamsplitter` has been improved. Energy
   conservation is now checked at every parameter update and when supplying 2 out of 3
@@ -65,10 +31,47 @@ Changed
 - :class:`finesse.components.general.Connector` components no longer assume that an
   identity ABCD matrix is the default. This means that if you have a connector that does
   not specify its ABCD matrix for each optical connection, you may see a
-  :class:`finesse.exceptions.NoABCDCoupling`` exception raised now, when you would not
+  :class:`finesse.exceptions.NoABCDCoupling` exception raised now, when you would not
   have before.
 - Improving Python error messages when strings are given as node names.
 
+Added
+=====
+
+- Added new :class:`finesse.components.telescope.Telescope` component which represents
+  an ideal telescope between to parts of an optical system. For example, it allows the
+  use to perfectly mode match two cavities without needing to design or specify the
+  exact telescope details.
+- `Connector._trace_through` has been added as an
+  internal flag to stop the beam tracer from trying to trace through a connector. This
+  can be used for components like :class:`finesse.components.telescope.Telescope`, which
+  only connect optical fields and shouldn't allow beam tracing through it as it isn't
+  well defined. Or the user could use this to fix a place that a mismatch should occur.
+- Added an option to specify the transmission and reflection conventions for
+  :class:`finesse.components.mirror.Mirror` and
+  :class:`finesse.components.beamsplitter.Beamsplitter`. The transmission and
+  reflection phase relationship can be changed by setting the
+  ``imaginary_transmission`` argument to either real or imaginary. By default this is
+  imaginary (True), so a :math:`\I` phase on transmission. If set to be the real
+  convention then the phase is 0 on transmission and 180 degrees on reflection
+  on the port 1 side.
+
+Removed
+=======
+
+- ``zero_tem00_gouy`` optional argument was removed from :class:`finesse.cymath.homs.HGModes`
+  constructor as it was not being used internally or elsewhere.
+
+Fixed
+=====
+
+- Fixed issue :issue:`699` by giving :class:`finesse.components.readout.ReadoutRF`
+  a default frequency value of ``f=0``.
+- Fixed passing arguments in the wrong order to :meth:`finesse.model.Model.link` not
+  raising an exception.
+- Improved exception messages from the beam tracer to removed "bug encountered!"
+  which wasn't true in many cases. BeamTraceExceptions are now thrown with
+  more useful messages to the user.
 
 ***************************************************
 `3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
