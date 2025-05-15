@@ -62,5 +62,5 @@ def test_data_ordering_ccd(solution):
     fcam_data = np.abs(sol["fcam1"])
 
     for idx in smaller_idx:
-        assert ccd_data[*idx] < ccd_data[*idx_max]
-        assert fcam_data[*idx] < fcam_data[*idx_max]
+        assert ccd_data[idx] < ccd_data[idx_max]
+        assert fcam_data[idx] < fcam_data[idx_max]
