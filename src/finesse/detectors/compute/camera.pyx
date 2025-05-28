@@ -381,9 +381,9 @@ cdef c_field_camera_output(DetectorWorkspace dws) :
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
-            ws.out[i][j] = field_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
+            ws.out[j][i] = field_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
 
-    return ws.out.base.T.copy()
+    return ws.out.base.copy()
 
 ccd_output = OutputFuncWrapper.make_from_ptr(c_ccd_output)
 cdef c_ccd_output(DetectorWorkspace dws) :
@@ -398,6 +398,6 @@ cdef c_ccd_output(DetectorWorkspace dws) :
 
     for i in prange(ws.xpts, nogil=True, num_threads=nthreads, schedule="static"):
         for j in range(ws.ypts):
-            ws.out[i][j] = ccd_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
+            ws.out[j][i] = ccd_beam_pixel(ws, ws.x_view[i], ws.y_view[j])
 
-    return ws.out.base.T.copy()
+    return ws.out.base.copy()
