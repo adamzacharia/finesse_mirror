@@ -358,7 +358,7 @@ def surface_deformation(r, a, b, c, h, material, barrel_material = None, T_ext=2
     v_m_r_a = v_m * r[:, np.newaxis] / a
 
     # Calculate A and B coeffiicients for temperature field, from T2500014, eq.4 & 5
-    # https://dcc.ligo.org/LIGO-T2500014
+    # https://dcc.ligo.org/LIGO-T2500014/public
     A_m = factor * (np.sin(u_m_c_a) - np.sin(u_m_b_a))
     A_m /= (u_m_h_a + np.sin(u_m_h_a))*(iv(1, u_m) * u_m / a + iv(0, u_m) * tau_edge / a)
 
@@ -458,7 +458,7 @@ def substrate_deformation_depth(r, z, a, b, c, h, material, barrel_material = No
     v_m_z_a = v_m * z / a
 
     # Calculate A and B coeffiicients for temperature field, from T2500014, eq.4 & 5
-    # https://dcc.ligo.org/LIGO-T2500014
+    # https://dcc.ligo.org/LIGO-T2500014/public
     A_m = factor * (np.sin(u_m_c_a) - np.sin(u_m_b_a))
     A_m /= (u_m_h_a + np.sin(u_m_h_a))*(iv(1, u_m) * u_m / a + iv(0, u_m) * tau_edge / a)
 
