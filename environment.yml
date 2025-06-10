@@ -49,10 +49,11 @@ dependencies:
 # Docs dependencies
   - ipykernel
   - setuptools >= 45, <= 75.6.0
-  - sphinx < 6
+  - sphinx
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
   - sphinxcontrib-programoutput
+  - myst-nb
   - jupyter-sphinx >= 0.4
   - numpydoc
 # Lint dependencies
