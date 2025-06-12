@@ -14,7 +14,7 @@ from finesse.plotting.tools import add_colorbar
 from finesse.utilities.units import get_SI_value
 from finesse.cymath.homs import HGModes
 
-# n.b. Ideally matplotlib should be imported just in time (a.k.a. in the functions) to reduce
+# n.b. Ideally matplotlib should be imported just in time (in the functions) to reduce
 # start up time. Matplotlib is imported somewhere else in the code, but we will nonetheless
 # use `typing.TYPE_CHECKING` to allows type hinting without impacting start up time.
 # See: https://peps.python.org/pep-0563/#runtime-annotation-resolution-and-type-checking
@@ -494,8 +494,10 @@ def ws_phase_space(
 
 def ensure_axes_exists(
     ax: matplotlib.axes.Axes = None,
+    nrows: int = 1,
+    ncols: int = 1,
     figsize: tuple[float, float] = None,
-    scale: float = 1.0,
+    scale: float | tuple[float, float] = 1.0,
     **kwargs,
 ) -> tuple[
     matplotlib.figure.Figure, matplotlib.axes.Axes | np.ndarray[matplotlib.axes.Axes]
@@ -504,15 +506,23 @@ def ensure_axes_exists(
     """
     Ensure a matplotlib axes exists, creating a new figure and axis if necessary.
 
+    This function is mostly intended to be used by other functions, but can also be used
+    to create a new figure and axis if needed.
+
     Parameters
     ----------
     ax : matplotlib.axes.Axes, optional
         An existing matplotlib axis to use. If None, a new figure and axis are created.
+    nrows : int, default: 1
+        Number of rows of the subplot grid. This will also scale the default value of figsize.
+    ncols : int, default: 1
+        Number of columns of the subplot grid. This will also scale the default value of figsize.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure. Ignored if `ax` is provided.
-    scale : float, optional
-        Scaling factor for `figsize`. The two value will be scaled by this factor.
-        default:  1.0
+        default: matplotlib.rcParams["figure.figsize"]
+    scale : float or tuple of float, optional, default: 1.0
+        Scaling factor for `figsize`. If this is a tuple, the first value will scale the width of
+         the figure and the second the height.
     **kwargs
         Additional keyword arguments passed to `matplotlib.pyplot.subplots <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html>`_
 
@@ -522,15 +532,44 @@ def ensure_axes_exists(
         The figure object containing the axis or axes.
     ax : matplotlib.axes.Axes or numpy.ndarray of Axes
         The axis or array of axes objects to plot on.
+
+    Examples
+    --------
+    Creating a default figure
+
+    >>> ensure_axes_exists()
+    (<Figure size 640x480 with 1 Axes>, <Axes: >)
+
+    If an ax is passed as first argument, no new axis is created.
+
+    >>> fig, ax = ensure_axes_exists()
+    >>> fig2, ax2 = ensure_axes_exists(ax)
+    >>> ax == ax2, fig == fig2
+    (True, True)
+
+    Scaling and multiple columns
+
+    >>> ensure_axes_exists(ncols=2, scale=(1.2, 0.9))
+    (<Figure size 1536x432 with 1 Axes>, <Axes: >)
     """
+    if np.ndim(scale) == 0:
+        scale = scale, scale
+
     if figsize is None:
         from matplotlib import rcParams
 
-        figsize = rcParams["figure.figsize"]
+        figsize_default = rcParams["figure.figsize"]
+        figsize = figsize_default[0] * ncols, figsize_default[1] * nrows
+
     if ax is None:
         import matplotlib.pyplot as plt
 
-        return plt.subplots(figsize=(figsize[0] * scale, figsize[1] * scale), **kwargs)
+        return plt.subplots(
+            nrows=nrows,
+            ncols=ncols,
+            figsize=(figsize[0] * scale[0], figsize[1] * scale[1]),
+            **kwargs,
+        )
     else:
         return ax.get_figure(), ax
 
@@ -543,7 +582,7 @@ def plot_2d_data(
     colorbar_label: str = None,
     ax: matplotlib.axes.Axes = None,
     figsize: tuple[float, float] = None,
-    scale: float = 1.0,
+    scale: float | tuple[float, float] = 1.0,
     data_transform: Callable = None,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
@@ -572,9 +611,9 @@ def plot_2d_data(
         Matplotlib axis to plot on. If None, a new figure and axis are created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure if `ax` is None.
-    scale : float, optional
-        Scaling factor for `figsize`. The two value will be scaled by this factor.
-        default:  1.0
+    scale : float or tuple of float, optional, default: 1.0
+        Scaling factor for `figsize`. If this is a tuple, the first value will scale the width of
+         the figure and the second the height.
     data_transform : callable, optional
         Function to transform the data before plotting. If None, data is used as is.
     **kwargs
@@ -587,7 +626,7 @@ def plot_2d_data(
     ax : matplotlib.axes.Axes
         The axis object with the plot.
     """
-    fig, ax = ensure_axes_exists(ax, figsize, scale=scale)
+    fig, ax = ensure_axes_exists(ax=ax, figsize=figsize, scale=scale)
 
     # the data
     if data_transform is None:
@@ -623,7 +662,7 @@ def plot_2d_complex_data(
     colorbar_label: tuple[str, str] = None,
     ax: np.ndarray[matplotlib.axes.Axes] = None,
     figsize: tuple[float, float] = None,
-    scale: float = 1.0,
+    scale: float | tuple[float, float] = 1.0,
     degrees: bool = True,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
@@ -652,9 +691,9 @@ def plot_2d_complex_data(
         Array of matplotlib axes to plot on. If None, a new figure with two axes is created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure if `ax` is None.
-    scale : float, optional
-        Scaling factor for `figsize`. The two value will be scaled by this factor.
-        default:  1.0
+    scale : float or tuple of float, optional, default: 1.0
+        Scaling factor for `figsize`. If this is a tuple, the first value will scale the width of
+         the figure and the second the height.
     degrees : bool, optional
         Whether to display phase in degrees (True) or radians (False). Default is True.
     **kwargs
@@ -667,7 +706,9 @@ def plot_2d_complex_data(
     ax : numpy.ndarray of matplotlib.axes.Axes
         The array of axes objects with the magnitude and phase plots.
     """
-    fig, ax = ensure_axes_exists(ax, figsize, ncols=2, sharey=True, scale=scale)
+    fig, ax = ensure_axes_exists(
+        ax=ax, ncols=2, figsize=figsize, sharey=True, scale=scale
+    )
     data_transform = (lambda x: np.abs(x), lambda x: np.angle(x, degrees))
     for _ax, _colorbar_label, _data_tranform in zip(ax, colorbar_label, data_transform):
         plot_2d_data(
