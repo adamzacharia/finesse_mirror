@@ -23,7 +23,7 @@ def solution(request):
     xmax = 0.15 / 2
     w0 = 8e-3
     L = 100
-    ccd_points = 100
+    ccd_points = 10
     ccdxmax = xmax / 15
     ccdymax = xmax / 10
 
@@ -62,5 +62,6 @@ def test_data_ordering_ccd(solution):
     fcam_data = np.abs(sol["fcam1"])
 
     for idx in smaller_idx:
-        assert ccd_data[*idx] < ccd_data[*idx_max]
-        assert fcam_data[*idx] < fcam_data[*idx_max]
+        # Checking if it at least 2x bigger to remove close values
+        assert ccd_data[idx] < 0.5 * ccd_data[idx_max]
+        assert fcam_data[idx] < 0.5 * fcam_data[idx_max]
