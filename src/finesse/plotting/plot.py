@@ -493,10 +493,14 @@ def ws_phase_space(
 
 
 def ensure_axes_exists(
-    ax: matplotlib.axes.Axes = None, figsize: tuple[float, float] = None, **kwargs
+    ax: matplotlib.axes.Axes = None,
+    figsize: tuple[float, float] = None,
+    scale: float = 1.0,
+    **kwargs,
 ) -> tuple[
     matplotlib.figure.Figure, matplotlib.axes.Axes | np.ndarray[matplotlib.axes.Axes]
 ]:
+    # noinspection LongLine
     """
     Ensure a matplotlib axes exists, creating a new figure and axis if necessary.
 
@@ -506,8 +510,11 @@ def ensure_axes_exists(
         An existing matplotlib axis to use. If None, a new figure and axis are created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure. Ignored if `ax` is provided.
+    scale : float, optional
+        Scaling factor for `figsize`. The two value will be scaled by this factor.
+        default:  1.0
     **kwargs
-        Additional keyword arguments passed to `matplotlib.pyplot.subplots`.
+        Additional keyword arguments passed to `matplotlib.pyplot.subplots <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.subplots.html>`_
 
     Returns
     -------
@@ -516,10 +523,14 @@ def ensure_axes_exists(
     ax : matplotlib.axes.Axes or numpy.ndarray of Axes
         The axis or array of axes objects to plot on.
     """
+    if figsize is None:
+        from matplotlib import rcParams
+
+        figsize = rcParams["figure.figsize"]
     if ax is None:
         import matplotlib.pyplot as plt
 
-        return plt.subplots(figsize=figsize, **kwargs)
+        return plt.subplots(figsize=(figsize[0] * scale, figsize[1] * scale), **kwargs)
     else:
         return ax.get_figure(), ax
 
@@ -532,6 +543,7 @@ def plot_2d_data(
     colorbar_label: str = None,
     ax: matplotlib.axes.Axes = None,
     figsize: tuple[float, float] = None,
+    scale: float = 1.0,
     data_transform: Callable = None,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
@@ -560,11 +572,13 @@ def plot_2d_data(
         Matplotlib axis to plot on. If None, a new figure and axis are created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure if `ax` is None.
+    scale : float, optional
+        Scaling factor for `figsize`. The two value will be scaled by this factor.
+        default:  1.0
     data_transform : callable, optional
         Function to transform the data before plotting. If None, data is used as is.
     **kwargs
-        Additional keyword arguments passed to matplotlib function `pcolormesh`
-        see `matplotlib.pyplot.pcolormesh <.https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
+        Additional keyword arguments passed to `matplotlib.pyplot.pcolormesh <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
 
     Returns
     -------
@@ -573,7 +587,7 @@ def plot_2d_data(
     ax : matplotlib.axes.Axes
         The axis object with the plot.
     """
-    fig, ax = ensure_axes_exists(ax, figsize)
+    fig, ax = ensure_axes_exists(ax, figsize, scale=scale)
 
     # the data
     if data_transform is None:
@@ -609,6 +623,7 @@ def plot_2d_complex_data(
     colorbar_label: tuple[str, str] = None,
     ax: np.ndarray[matplotlib.axes.Axes] = None,
     figsize: tuple[float, float] = None,
+    scale: float = 1.0,
     degrees: bool = True,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
@@ -637,11 +652,13 @@ def plot_2d_complex_data(
         Array of matplotlib axes to plot on. If None, a new figure with two axes is created.
     figsize : tuple of float, optional
         Figure size to use when creating a new figure if `ax` is None.
+    scale : float, optional
+        Scaling factor for `figsize`. The two value will be scaled by this factor.
+        default:  1.0
     degrees : bool, optional
         Whether to display phase in degrees (True) or radians (False). Default is True.
     **kwargs
-        Additional keyword arguments passed to matplotlib function `pcolormesh`
-        see `matplotlib.pyplot.pcolormesh <.https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
+        Additional keyword arguments passed to `matplotlib.pyplot.pcolormesh <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
 
     Returns
     -------
@@ -650,7 +667,7 @@ def plot_2d_complex_data(
     ax : numpy.ndarray of matplotlib.axes.Axes
         The array of axes objects with the magnitude and phase plots.
     """
-    fig, ax = ensure_axes_exists(ax, figsize, ncols=2, sharey=True)
+    fig, ax = ensure_axes_exists(ax, figsize, ncols=2, sharey=True, scale=scale)
     data_transform = (lambda x: np.abs(x), lambda x: np.angle(x, degrees))
     for _ax, _colorbar_label, _data_tranform in zip(ax, colorbar_label, data_transform):
         plot_2d_data(
