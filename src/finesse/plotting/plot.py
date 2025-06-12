@@ -535,10 +535,13 @@ def plot_2d_data(
     data_transform: Callable = None,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
+    # noinspection LongLine
     """
-    Plot 2D data from a detector. The function extracts 2D data from the specified detector in
-    the solution object and optionally transforms it (with data_transform). Axis limits are
-    taken from the solution's trace information. The data will be plotted on an optional `ax`
+    Plot 2D data from a detector.
+
+    The function extracts 2D data from the specified detector in the solution object
+    and optionally transforms it (with data_transform). Axis limits are taken from
+    the solution's trace information. The data will be plotted on an optional `ax`
     object. If this object is not set, a new figure and axes will be created.
 
     Parameters
@@ -560,7 +563,8 @@ def plot_2d_data(
     data_transform : callable, optional
         Function to transform the data before plotting. If None, data is used as is.
     **kwargs
-        Additional keyword arguments passed to matplotlib function `pcolormesh`.
+        Additional keyword arguments passed to matplotlib function `pcolormesh`
+        see `matplotlib.pyplot.pcolormesh <.https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
 
     Returns
     -------
@@ -608,9 +612,13 @@ def plot_2d_complex_data(
     degrees: bool = True,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
+    # noinspection LongLine
     """
-    Plot the magnitude and phase of complex 2D data from a detector in a solution side by side or
-    on ax[0] and ax[1] respectively. The phase is converted to degrees by default.
+    Plot the magnitude and phase of complex 2D data from a detector.
+
+    The data is plotted side by side or on ax[0] and ax[1] respectively.
+    If `axis == None` (the default), a plot with two columns will be created.
+    The phase is converted to degrees by default.
 
     Parameters
     ----------
@@ -632,7 +640,8 @@ def plot_2d_complex_data(
     degrees : bool, optional
         Whether to display phase in degrees (True) or radians (False). Default is True.
     **kwargs
-        Additional keyword arguments passed to matplotlib function `pcolormesh`.
+        Additional keyword arguments passed to matplotlib function `pcolormesh`
+        see `matplotlib.pyplot.pcolormesh <.https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
 
     Returns
     -------
