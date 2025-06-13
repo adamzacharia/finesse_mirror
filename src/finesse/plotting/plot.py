@@ -583,6 +583,7 @@ def plot_2d_data(
     ax: matplotlib.axes.Axes = None,
     figsize: tuple[float, float] = None,
     scale: float | tuple[float, float] = 1.0,
+    rasterized: bool = True,
     data_transform: Callable = None,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
@@ -614,6 +615,9 @@ def plot_2d_data(
     scale : float or tuple of float, optional, default: 1.0
         Scaling factor for `figsize`. If this is a tuple, the first value will scale the width of
          the figure and the second the height.
+    rasterized : bool, optional, default: True
+        Rasterize the pcolormesh when drawing vector graphics. This can speed up
+        rendering and produce smaller files for large data sets.
     data_transform : callable, optional
         Function to transform the data before plotting. If None, data is used as is.
     **kwargs
@@ -639,7 +643,7 @@ def plot_2d_data(
     Y = np.linspace(*solution.trace_info[detector_name]["ylim"], C.shape[1] + 1)
 
     # plotting
-    im = ax.pcolormesh(X, Y, C, **kwargs)
+    im = ax.pcolormesh(X, Y, C, rasterized=rasterized, **kwargs)
 
     # colorbar
     if colorbar_label is not None:
@@ -664,6 +668,7 @@ def plot_2d_complex_data(
     figsize: tuple[float, float] = None,
     scale: float | tuple[float, float] = 1.0,
     degrees: bool = True,
+    rasterized: bool = True,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
     # noinspection LongLine
@@ -696,6 +701,9 @@ def plot_2d_complex_data(
          the figure and the second the height.
     degrees : bool, optional
         Whether to display phase in degrees (True) or radians (False). Default is True.
+    rasterized : bool, optional, default: True
+        Rasterize the pcolormesh when drawing vector graphics. This can speed up
+        rendering and produce smaller files for large data sets.
     **kwargs
         Additional keyword arguments passed to `matplotlib.pyplot.pcolormesh <https://matplotlib.org/stable/api/_as_gen/matplotlib.pyplot.pcolormesh.html>`_
 
@@ -719,6 +727,7 @@ def plot_2d_complex_data(
             colorbar_label=_colorbar_label,
             ax=_ax,
             data_transform=_data_tranform,
+            rasterized=rasterized,
             **kwargs,
         )
     return fig, ax
