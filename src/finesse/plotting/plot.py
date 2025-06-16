@@ -502,7 +502,6 @@ def ensure_axes_exists(
 ) -> tuple[
     matplotlib.figure.Figure, matplotlib.axes.Axes | np.ndarray[matplotlib.axes.Axes]
 ]:
-    # noinspection LongLine
     """
     Ensure a matplotlib axes exists, creating a new figure and axis if necessary.
 
@@ -587,7 +586,6 @@ def plot_2d_data(
     data_transform: Callable = None,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
-    # noinspection LongLine
     """
     Plot 2D data from a detector.
 
@@ -671,7 +669,6 @@ def plot_2d_complex_data(
     rasterized: bool = True,
     **kwargs,
 ) -> tuple[matplotlib.figure.Figure, np.ndarray[matplotlib.axes.Axes]]:
-    # noinspection LongLine
     """
     Plot the magnitude and phase of complex 2D data from a detector.
 
