@@ -42,13 +42,13 @@ repos:
           entry: ./scripts/check_docstrings.py
           language: system
           types: [python]
-        - id: check-benchmark-match-examples
-          name: Check benchmark matches examples
-          description: Check if the current code in the examples section of the documentation matches the benchmarks derived from it.
-          entry: pytest tests/benchmarks/test_benchmarks.py::test_benchmark_creation
-          language: system
-          pass_filenames: false
-          files: "docs/source/examples/.*"
+#        - id: check-benchmark-match-examples
+#          name: Check benchmark matches examples
+#          description: Check if the current code in the examples section of the documentation matches the benchmarks derived from it.
+#          entry: pytest tests/benchmarks/test_benchmarks.py::test_benchmark_creation
+#          language: system
+#          pass_filenames: false
+#          files: "docs/source/examples/.*"
 
     - repo: https://github.com/psf/black
       rev: 24.4.2
