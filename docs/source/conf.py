@@ -89,6 +89,7 @@ extensions = [
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
+    "sphinx_rtd_theme",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -114,10 +115,8 @@ language = "en"
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
 exclude_patterns = []
-if tags.has("latex"):
-    exclude_patterns = ["api/*"]
-if tags.has("htmlfast"):
-    exclude_patterns = ["api/*"]
+if tags.has("latex") or tags.has("htmlfast"):
+    exclude_patterns.append("api/*")
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -147,22 +146,11 @@ nitpick_ignore = [
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-try:
-    import sphinx_rtd_theme
-
-    html_theme = "sphinx_rtd_theme"
-    html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
-except ImportError:
-    print(
-        "Error: sphinx_rtd_theme not installed. Ensure you have installed the "
-        "dependencies required for building the documentation."
-    )
-    exit(-1)
+html_theme = "sphinx_rtd_theme"
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
-# documentation.
-#
+# documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
     "logo_only": True,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
@@ -553,7 +541,7 @@ epub_exclude_files = ["search.html"]
 
 # URLs up to but excluding the "objects.inv" part.
 intersphinx_mapping = {
-    "https://docs.python.org/3/": None,
+    "python": ("https://docs.python.org/3/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/", None),
     "matplotlib": ("https://matplotlib.org/stable/", None),
