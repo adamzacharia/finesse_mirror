@@ -35,7 +35,24 @@ project = "Finesse 3.0"
 authors = ["The Finesse team"]
 authors_str = ", ".join(authors)
 copyright = f"1999 to {datetime.now().year} by {authors_str}"
-version = finesse.__version__
+
+
+# [adf] removed for now
+# ligo_dcc_no = ""
+# ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
+#    ligo_dcc_no
+# )
+
+# The full version, including alpha/beta/rc tags.
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
+# The short X.Y version.
+version = release
+
+# Or specify manually:
+# The short X.Y version
+# version = "3.0a1"
+# The full version, including alpha/beta/rc tags
+# release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 needs_sphinx = "8.0.0"
@@ -146,22 +163,9 @@ html_theme = "sphinx_rtd_theme"
 # further.  For a list of options available for each theme, see the
 # documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
-    #'analytics_id': 'G-XXXXXXXXXX',  #  Provided by Google in your dashboard
-    #'analytics_anonymize_ip': False,
     "logo_only": True,
-    #'prev_next_buttons_location': 'bottom',
-    #'style_external_links': False,
-    #'vcs_pageview_mode': '',
-    #'style_nav_header_background': 'white',
-    #'flyout_display': 'hidden',
-    #'version_selector': True,
-    #'language_selector': True,
-    ## Toc options
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
-    #'sticky_navigation': True,
     "navigation_depth": 4,
-    #'includehidden': True,
-    #'titles_only': False
 }
 
 
