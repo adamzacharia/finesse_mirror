@@ -1,6 +1,6 @@
 # This test is based on
 # https://finesse.docs.ligo.org/finesse3/getting_started/examples/4_geometrical_params.html
-# and https://dcc.ligo.org/LIGO-T1900708
+# and https://dcc.ligo.org/LIGO-T1900708/public
 # This test checks that the geometric model
 # and Finesse agree on predicting the spot
 # position shift

@@ -3,7 +3,7 @@ import numpy as np
 
 
 def test_sos_cancellation():
-    """https://dcc.ligo.org/T1300986"""
+    """Https://dcc.ligo.org/LIGO-T1300986/public"""
 
     base = finesse.Model()
     base.parse(
