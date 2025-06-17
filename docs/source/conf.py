@@ -89,9 +89,9 @@ myst_enable_extensions = [
     "html_image",
 ]
 myst_url_schemes = ("http", "https", "mailto")
-myst_sub_delimiters = ["|", "|"]
+# myst_sub_delimiters = ("|", "|")
 myst_substitutions = {
-    "Finesse": ':raw-html:`F<span style="font-variant: small-caps;">inesse</span>`:raw-latex:`{\\Finesse}`'
+    "Finesse": 'F<span style="font-variant: small-caps;">inesse</span>'
 }
 myst_heading_anchors = 3
 
@@ -157,9 +157,9 @@ html_theme_options = {
     #'version_selector': True,
     #'language_selector': True,
     ## Toc options
-    "collapse_navigation": False,
+    "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     #'sticky_navigation': True,
-    #'navigation_depth': 4,
+    "navigation_depth": 4,
     #'includehidden': True,
     #'titles_only': False
 }

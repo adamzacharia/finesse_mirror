@@ -26,4 +26,3 @@ using |Finesse|.
     frequency_dependant_squeezing
     coupled_cavity_commands
     inference_on_RoC
-    test_01_simple_cav
