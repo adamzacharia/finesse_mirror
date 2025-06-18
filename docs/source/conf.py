@@ -17,18 +17,33 @@
 # ---------
 
 import datetime
+import importlib.resources
+import os
+import re
 import subprocess
-import warnings
 import sys
 import traceback
-
-import finesse
-import importlib.resources
+import warnings
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
 
+import finesse
+
 # -- Project information -----------------------------------------------------
+
+# The full version, including alpha/beta/rc tags.
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
+# The short X.Y version.
+version = release
+
+project = f"Finesse {version}"
+
+# Or specify manually:
+# The short X.Y version
+# version = "3.0a1"
+# The full version, including alpha/beta/rc tags
+# release = "3.0a1"
 
 
 def reformat_authors(names):
@@ -37,7 +52,6 @@ def reformat_authors(names):
     return "{}".format(names[0])
 
 
-project = "Finesse 3.0"
 authors = ["The Finesse team"]
 authors_str = reformat_authors(authors)
 copyright = "1999 to {} by {}".format(
@@ -49,20 +63,6 @@ copyright = "1999 to {} by {}".format(
 #    ligo_dcc_no
 # )
 
-
-import os
-import re
-
-# The full version, including alpha/beta/rc tags.
-release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
-# The short X.Y version.
-version = release
-
-# Or specify manually:
-# The short X.Y version
-# version = "3.0a1"
-# The full version, including alpha/beta/rc tags
-# release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 needs_sphinx = "8.0.0"
@@ -152,7 +152,7 @@ html_theme = "sphinx_rtd_theme"
 # further.  For a list of options available for each theme, see the
 # documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
-    "logo_only": True,
+    "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     "navigation_depth": 4,
 }
