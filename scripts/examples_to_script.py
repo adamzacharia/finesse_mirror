@@ -19,6 +19,7 @@ directives.register_directive("jupyter-execute", JupyterCell)
 ROOT = Path(__file__).parent.parent
 StrPath = Union[str, Path]
 SKIPPED_FILES = {"index", "inference_on_RoC"}
+VALID_EXTENSIONS = [".rst", ".ipynb"]
 
 
 def run(cmd: str, hide_output: bool, stdin: str = None) -> str:
@@ -91,7 +92,7 @@ def main(destination_file: StrPath, hide_output: bool = True):
     for source in sorted(
         f
         for f in examples_dir.glob("*")
-        if f.suffix in (".rst", ".ipynb") and f.stem not in SKIPPED_FILES
+        if f.suffix in VALID_EXTENSIONS and f.stem not in SKIPPED_FILES
     ):
 
         if source.suffix == ".rst":
@@ -99,8 +100,9 @@ def main(destination_file: StrPath, hide_output: bool = True):
         elif source.suffix == ".ipynb":
             script = get_script_from_ipynb(source, hide_output)
         else:
-            # This is not supposed to happen
-            exit(1)
+            raise NotImplementedError(
+                f"script generator for '{source.suffix}' not implemented"
+            )
 
         script = remove_empty_lines(script)
 
