@@ -36,7 +36,6 @@ authors = ["The Finesse team"]
 authors_str = ", ".join(authors)
 copyright = f"1999 to {datetime.now().year} by {authors_str}"
 
-
 # [adf] removed for now
 # ligo_dcc_no = ""
 # ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
