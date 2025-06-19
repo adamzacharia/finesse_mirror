@@ -16,22 +16,40 @@
 
 # ---------
 
-from datetime import datetime
-import subprocess
-import warnings
-import sys
-import traceback
-
-import finesse
-import importlib.resources
-from pathlib import Path
 import os
 import re
+import subprocess
+import traceback
+import warnings
+from datetime import datetime
+from pathlib import Path
 
 import sphinxcontrib.katex as katex
 
+import finesse
+
 # -- Project information -----------------------------------------------------
-project = "Finesse 3.0"
+
+# The full version, including alpha/beta/rc tags.
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
+# The short X.Y version.
+version = release
+
+project = f"Finesse {version}"
+
+# Or specify manually:
+# The short X.Y version
+# version = "3.0a1"
+# The full version, including alpha/beta/rc tags
+# release = "3.0a1"
+
+
+def reformat_authors(names):
+    if len(names) >= 2:
+        return "{} and {}".format(", ".join(names[:-1]), names[-1])
+    return "{}".format(names[0])
+
+
 authors = ["The Finesse team"]
 authors_str = ", ".join(authors)
 copyright = f"1999 to {datetime.now().year} by {authors_str}"
@@ -42,16 +60,6 @@ copyright = f"1999 to {datetime.now().year} by {authors_str}"
 #    ligo_dcc_no
 # )
 
-# The full version, including alpha/beta/rc tags.
-release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
-# The short X.Y version.
-version = release
-
-# Or specify manually:
-# The short X.Y version
-# version = "3.0a1"
-# The full version, including alpha/beta/rc tags
-# release = "3.0a1"
 
 # -- General configuration ---------------------------------------------------
 needs_sphinx = "8.0.0"
@@ -162,7 +170,7 @@ html_theme = "sphinx_rtd_theme"
 # further.  For a list of options available for each theme, see the
 # documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
-    "logo_only": True,
+    "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     "navigation_depth": 4,
 }
