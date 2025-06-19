@@ -1202,3 +1202,8 @@ kbd {
     max-height: 50em;
     overflow-y: scroll;
 }
+
+/* Fixing large spacing between code block */
+.viewcode-block {
+  margin-top: -37px;
+}
