@@ -17,18 +17,33 @@
 # ---------
 
 import datetime
+import importlib.resources
+import os
+import re
 import subprocess
-import warnings
 import sys
 import traceback
-
-import finesse
-import importlib.resources
+import warnings
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
 
+import finesse
+
 # -- Project information -----------------------------------------------------
+
+# The full version, including alpha/beta/rc tags.
+release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
+# The short X.Y version.
+version = release
+
+project = f"Finesse {version}"
+
+# Or specify manually:
+# The short X.Y version
+# version = "3.0a1"
+# The full version, including alpha/beta/rc tags
+# release = "3.0a1"
 
 
 def reformat_authors(names):
@@ -37,7 +52,6 @@ def reformat_authors(names):
     return "{}".format(names[0])
 
 
-project = "Finesse 3.0"
 authors = ["The Finesse team"]
 authors_str = reformat_authors(authors)
 copyright = "1999 to {} by {}".format(
@@ -50,26 +64,8 @@ copyright = "1999 to {} by {}".format(
 # )
 
 
-import os
-import re
-
-# The full version, including alpha/beta/rc tags.
-release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
-# The short X.Y version.
-version = release
-
-# Or specify manually:
-# The short X.Y version
-# version = "3.0a1"
-# The full version, including alpha/beta/rc tags
-# release = "3.0a1"
-
 # -- General configuration ---------------------------------------------------
-
-# If your documentation needs a minimal Sphinx version, state it here.
-#
-
-needs_sphinx = "3.0.0"
+needs_sphinx = "8.0.0"
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -93,6 +89,7 @@ extensions = [
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
+    "sphinx_rtd_theme",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
@@ -118,10 +115,8 @@ language = "en"
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
 exclude_patterns = []
-if tags.has("latex"):
-    exclude_patterns = ["api/*"]
-if tags.has("htmlfast"):
-    exclude_patterns = ["api/*"]
+if tags.has("latex") or tags.has("htmlfast"):
+    exclude_patterns.append("api/*")
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -151,24 +146,13 @@ nitpick_ignore = [
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-try:
-    import sphinx_rtd_theme
-
-    html_theme = "sphinx_rtd_theme"
-    html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
-except ImportError:
-    print(
-        "Error: sphinx_rtd_theme not installed. Ensure you have installed the "
-        "dependencies required for building the documentation."
-    )
-    exit(-1)
+html_theme = "sphinx_rtd_theme"
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
-# documentation.
-#
+# documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
-    "logo_only": True,
+    "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     "navigation_depth": 4,
 }
@@ -557,7 +541,7 @@ epub_exclude_files = ["search.html"]
 
 # URLs up to but excluding the "objects.inv" part.
 intersphinx_mapping = {
-    "https://docs.python.org/3/": None,
+    "python": ("https://docs.python.org/3/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/", None),
     "matplotlib": ("https://matplotlib.org/stable/", None),
