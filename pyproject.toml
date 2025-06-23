@@ -83,6 +83,8 @@ docs = [
     "sphinx_rtd_theme",
     "sphinxcontrib-bibtex",
     "sphinxcontrib-programoutput",
+    "myst-nb",
+    "linkify-it-py",
     "jupyter-sphinx >= 0.4",
     "numpydoc",
     "sphinxcontrib-katex",

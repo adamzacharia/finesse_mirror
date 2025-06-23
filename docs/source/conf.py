@@ -16,14 +16,13 @@
 
 # ---------
 
-import datetime
-import importlib.resources
+import importlib
 import os
 import re
 import subprocess
-import sys
 import traceback
 import warnings
+from datetime import datetime
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
@@ -45,18 +44,10 @@ project = f"Finesse {version}"
 # The full version, including alpha/beta/rc tags
 # release = "3.0a1"
 
-
-def reformat_authors(names):
-    if len(names) >= 2:
-        return "{} and {}".format(", ".join(names[:-1]), names[-1])
-    return "{}".format(names[0])
-
-
 authors = ["The Finesse team"]
-authors_str = reformat_authors(authors)
-copyright = "1999 to {} by {}".format(
-    datetime.datetime.now().year, " {}".format(authors_str)
-)
+authors_str = ", ".join(authors)
+copyright = f"1999 to {datetime.now().year} by {authors_str}"
+
 # [adf] removed for now
 # ligo_dcc_no = ""
 # ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
@@ -90,16 +81,37 @@ extensions = [
     "numpydoc",
     "jupyter_sphinx",
     "sphinx_rtd_theme",
+    "myst_nb",
 ]
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
 # The suffix(es) of source filenames.
-# You can specify multiple suffix as a list of string:
-#
-# source_suffix = ['.rst', '.md']
-source_suffix = ".rst"
+source_suffix = {
+    ".rst": "restructuredtext",
+    ".ipynb": "myst-nb",
+    ".myst": "myst-nb",
+    ".md": "myst-nb",
+}
+
+
+# myst-nb configuration
+myst_enable_extensions = [
+    "amsmath",
+    "dollarmath",
+    "linkify",
+    "substitution",
+    "colon_fence",
+    "deflist",
+    "html_image",
+]
+myst_url_schemes = ("http", "https", "mailto")
+# myst_sub_delimiters = ("|", "|")
+myst_substitutions = {
+    "Finesse": 'F<span style="font-variant: small-caps;">inesse</span>'
+}
+myst_heading_anchors = 3
 
 # The master toctree document.
 master_doc = "index"
