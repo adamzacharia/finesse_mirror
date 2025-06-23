@@ -16,6 +16,7 @@
 
 # ---------
 
+import importlib
 import os
 import re
 import subprocess
@@ -42,13 +43,6 @@ project = f"Finesse {version}"
 # version = "3.0a1"
 # The full version, including alpha/beta/rc tags
 # release = "3.0a1"
-
-
-def reformat_authors(names):
-    if len(names) >= 2:
-        return "{} and {}".format(", ".join(names[:-1]), names[-1])
-    return "{}".format(names[0])
-
 
 authors = ["The Finesse team"]
 authors_str = ", ".join(authors)
