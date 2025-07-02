@@ -5,21 +5,34 @@ and/or probe outputs.
 """
 
 from .graph import graphviz_draw, plot_graph, plot_graphviz, plot_nx_graph
-from .plot import Plotter, bode, plot_field, rescale_axes_SI_units
+from .plot import (
+    Plotter,
+    bode,
+    plot_field,
+    rescale_axes_SI_units,
+    plot_2d_data,
+    plot_2d_complex_data,
+)
 from .style import context, list_styles, use
 from .tools import init
 
 __all__ = (
+    # from .graph
     "graphviz_draw",
-    "Plotter",
-    "init",
-    "list_styles",
-    "use",
-    "context",
-    "bode",
     "plot_graph",
-    "plot_nx_graph",
     "plot_graphviz",
+    "plot_nx_graph",
+    # from .plot
+    "Plotter",
+    "bode",
     "plot_field",
     "rescale_axes_SI_units",
+    "plot_2d_data",
+    "plot_2d_complex_data",
+    # from .style
+    "context",
+    "list_styles",
+    "use",
+    # from .tools
+    "init",
 )
