@@ -36,6 +36,8 @@ Removed
 
 Fixed
 =====
+- Fix trivial typo that broke the :class:`finesse.components.modulator.Modulator`
+  `positive_only` option.
 
 
 **************

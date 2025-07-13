@@ -226,7 +226,7 @@ cdef object compute_factors(ModulatorWorkspace ws) :
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
     if ws.cvalues.positive_only:
-        ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps_view[0])
+        ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps[0])
 
         for i in range(-ws.cvalues.order, 0):
             ws.amps[ws.N_orders + i] = 0.0
