@@ -41,6 +41,7 @@ Fixed
   `positive_only` option.
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
 - Fixed source file listing in documentation makefile
+- Fixed "ignore.*" page not ignored
 
 **************
  `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_
