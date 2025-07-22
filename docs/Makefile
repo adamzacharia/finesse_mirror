@@ -8,8 +8,7 @@ BUILDDIR      = build
 EXECDIR       = $(BUILDDIR)/jupyter_execute
 RESLATE       = reslate
 PKGDIR        = ../src/finesse/
-SRCDIRS       = $(shell find ../src/finesse/ -type d)
-SRCFILES      = $(shell find ../src/finesse/ -type f -name '*')
+SRCFILES      = $(shell find $(PKGDIR) -name "*.py" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.c" -o -name "*.h")
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4
