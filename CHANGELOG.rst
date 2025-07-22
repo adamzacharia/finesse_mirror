@@ -40,6 +40,7 @@ Fixed
 - Fix trivial typo that broke the :class:`finesse.components.modulator.Modulator`
   `positive_only` option.
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
+- Fixed source file listing in documentation makefile
 
 **************
  `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_
