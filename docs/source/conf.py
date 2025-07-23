@@ -84,6 +84,10 @@ extensions = [
     "myst_nb",
 ]
 
+if os.getenv("SKIP-JUPYTER"):
+    warnings.warn("Skipping jupyter_sphinx cells!")
+    extensions.remove("jupyter_sphinx")
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
