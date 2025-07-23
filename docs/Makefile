@@ -52,12 +52,18 @@ html_build: apipages ipynb2python
 html: html_build
 	touch .apipages
 
-htmlfast_build: ipynb2python
+html_no_api_build: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t htmlfast
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
-htmlfast: htmlfast_build
+html_no_api: html_no_api_build
+	touch .apipages
+
+# skipping the jupyter-sphinx extension saves a lot of time
+# useful if only doing content (not code) edits
+html_no_api_no_jupyter: export SKIP-JUPYTER = 1
+html_no_api_no_jupyter: html_no_api_build
 	touch .apipages
 
 htmlsingleproc_build: apipages ipynb2python
