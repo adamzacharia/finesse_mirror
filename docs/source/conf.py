@@ -67,6 +67,7 @@ needs_sphinx = "8.0.0"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
+    "sphinx.ext.apidoc",
     "sphinx.ext.coverage",
     "sphinx.ext.doctest",
     "sphinx.ext.intersphinx",
@@ -98,6 +99,17 @@ source_suffix = {
     ".myst": "myst-nb",
     ".md": "myst-nb",
 }
+
+# apidoc configuration
+apidoc_modules = [
+    {
+        "path": "../../src/finesse",
+        "destination": "api/",
+        "separate_modules": True,
+        "module_first": True,
+        "max_depth": 0,
+    },
+]
 
 
 # myst-nb configuration
