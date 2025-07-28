@@ -104,10 +104,10 @@ source_suffix = {
 apidoc_modules = [
     {
         "path": "../../src/finesse",
-        "destination": "api/",
+        "destination": "api/modules",
         "separate_modules": True,
-        "module_first": True,
-        "max_depth": 0,
+        "module_first": False,
+        "max_depth": 1,
     },
 ]
 

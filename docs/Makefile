@@ -38,20 +38,13 @@ ipynb2python: $(IPYNB_TRG)
 $(EXECDIR)/%.py : $(SOURCEDIR)/%.ipynb
 	jupyter-nbconvert --to=python --no-prompt --output-dir=$(dir $@) $<
 
-# .apipages: $(SRCFILES)
-# 	$(RESLATE) --clean
-# 	$(RESLATE) $(PKGDIR) -v
-
-# apipages: .apipages
-
 html_build: ipynb2python
-	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html -w sphinx-warnings.log
+	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 html: export SKIP-JUPYTER = 1
 html: html_build
-# 	touch .apipages
 
 html_no_api_build: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t htmlfast
@@ -59,7 +52,6 @@ html_no_api_build: ipynb2python
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
 html_no_api: html_no_api_build
-# 	touch .apipages
 
 # skipping the jupyter-sphinx extension saves a lot of time
 # useful if only doing content (not code) edits
