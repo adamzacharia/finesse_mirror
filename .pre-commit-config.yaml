@@ -70,3 +70,4 @@ repos:
       rev: 0.7.1
       hooks:
         - id: nbstripout
+          exclude: docs/source/developer/myst_example.ipynb
