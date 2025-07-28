@@ -84,7 +84,7 @@ extensions = [
     "myst_nb",
 ]
 
-if os.getenv("SKIP-JUPYTER"):
+if os.getenv("SKIP_JUPYTER"):
     warnings.warn("Skipping jupyter_sphinx cells!")
     extensions.remove("jupyter_sphinx")
 
