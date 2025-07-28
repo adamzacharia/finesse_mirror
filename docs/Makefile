@@ -63,7 +63,7 @@ html_no_api: html_no_api_build
 
 # skipping the jupyter-sphinx extension saves a lot of time
 # useful if only doing content (not code) edits
-html_no_api_no_jupyter: export SKIP-JUPYTER = 1
+html_no_api_no_jupyter: export SKIP_JUPYTER = 1
 html_no_api_no_jupyter: html_no_api_build
 	touch .apipages
 
