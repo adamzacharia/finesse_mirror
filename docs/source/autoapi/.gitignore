@@ -1,2 +1,2 @@
-**/**.rst
+finesse/**/*.rst
 !index.rst
