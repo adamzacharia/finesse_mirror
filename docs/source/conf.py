@@ -67,13 +67,14 @@ needs_sphinx = "8.0.0"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
-    "sphinx.ext.apidoc",
+    # "sphinx.ext.apidoc",
     "sphinx.ext.coverage",
     "sphinx.ext.doctest",
     "sphinx.ext.intersphinx",
     "sphinx.ext.todo",
     "sphinx.ext.ifconfig",
-    "sphinx.ext.viewcode",
+    # "sphinx.ext.viewcode",
+    "autoapi.extension",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
@@ -83,6 +84,23 @@ extensions = [
     "jupyter_sphinx",
     "sphinx_rtd_theme",
     "myst_nb",
+]
+
+autoapi_dirs = ["../../src/finesse"]
+autoapi_add_toctree_entry = False
+# many import warnings because relative imports in our files
+# sphinx-autoapi.readthedocs.io/en/latest/reference/config.html#suppressing-warnings
+suppress_warnings = ["autoapi.python_import_resolution"]
+autoapi_keep_files = True
+autoapi_options = [
+    "members",
+    "undoc-members",
+    "private-members",
+    "show-inheritance",
+    "show-module-summary",
+    "special-members",
+    "imported-members",
+    "show-inheritance-diagram",
 ]
 
 if os.getenv("SKIP_JUPYTER"):
@@ -101,15 +119,15 @@ source_suffix = {
 }
 
 # apidoc configuration
-apidoc_modules = [
-    {
-        "path": "../../src/finesse",
-        "destination": "api/modules",
-        "separate_modules": True,
-        "module_first": False,
-        "max_depth": 1,
-    },
-]
+# apidoc_modules = [
+#     {
+#         "path": "../../src/finesse",
+#         "destination": "api/modules",
+#         "separate_modules": True,
+#         "module_first": False,
+#         "max_depth": 0,
+#     },
+# ]
 
 
 # myst-nb configuration
@@ -235,7 +253,7 @@ def viewcode_find_source(app, modname: str):
 def setup(app):
     app.add_css_file("theme_overrides.css")
     app.connect("autodoc-skip-member", skip)
-    app.connect("viewcode-find-source", viewcode_find_source)
+    # app.connect("viewcode-find-source", viewcode_find_source)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -597,7 +615,7 @@ autosummary_generate = True
 
 # Indicate that we do not want the autosummary generator to generate and overwrite existing stub
 # files.
-autosummary_generate_overwrite = False
+# autosummary_generate_overwrite = False
 
 # -- Options for sphinxcontrib-bibtex extension ------------------------------
 

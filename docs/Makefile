@@ -22,13 +22,12 @@ export PYDEVD_DISABLE_FILE_VALIDATION = 1
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
+.PHONY: help clean html latex latexpdf man epub text htmlfast htmlsingleproc
 
 clean:
-	-rm -f .apipages
 	-rm -rf $(BUILDDIR)/* ./html
-	find $(SOURCEDIR)/api -type f -name "*.rst" ! -name "index.rst" -delete
-	find $(SOURCEDIR)/api -type d -empty -delete
+	find $(SOURCEDIR)/autoapi -type f -name "*.rst" ! -name "index.rst" -delete
+	find $(SOURCEDIR)/autoapi -type d -empty -delete
 
 IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
 IPYNB_TRG = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))
@@ -57,9 +56,8 @@ html_no_api: html_no_api_build
 # useful if only doing content (not code) edits
 html_no_api_no_jupyter: export SKIP_JUPYTER = 1
 html_no_api_no_jupyter: html_no_api_build
-	touch .apipages
 
-htmlsingleproc_build: apipages ipynb2python
+htmlsingleproc_build: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
@@ -82,26 +80,23 @@ latexpdf_build:
 
 latexpdf: latexpdf_build
 
-man_build: apipages
+man_build:
 	$(SPHINXBUILD) -M man $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS)
 	@echo
 	@echo "Build finished. The manual pages are in $(BUILDDIR)/man."
 
 man: man_build
-	touch .apipages
 
-epub_build: apipages
+epub_build:
 	$(SPHINXBUILD) -M epub $(ALLSPHINXOPTS) $(BUILDDIR)/epub
 	@echo
 	@echo "Build finished. The epub file is in $(BUILDDIR)/epub."
 
 epub: epub_build
-	touch .apipages
 
-text_build: apipages
+text_build:
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
 text: text_build
-	touch .apipages

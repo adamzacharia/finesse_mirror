@@ -33,7 +33,7 @@
     :maxdepth: 1
     :name: api
 
-    api/index
+    autoapi/index
 
 .. toctree::
     :titlesonly:
