@@ -15,6 +15,7 @@ from finesse.components.general import (
     borrows_nodes,
     LocalDegreeOfFreedom,
 )
+from finesse.components.readout import _Readout
 from finesse.components.workspace import ConnectionSetting
 from finesse.components.node import NodeType, Port, NodeDirection
 from finesse.tracing import abcd
@@ -109,6 +110,18 @@ class Space(Connector):
             )
 
         if portA is not None and portB is not None:
+            if portA is portB:
+                raise ValueError("Port A and B are the same port.")
+            for n1 in portA.nodes:
+                for n2 in portB.nodes:
+                    if n1 is n2:
+                        raise ValueError(f"Port A and B contain the same node {n1}")
+
+            for port in (portA, portB):
+                if isinstance(port.component, _Readout):
+                    # check if readout has copied over nodes from another port
+                    port.component.check_connection()
+
             if portA.component._model is not portB.component._model:
                 raise ValueError("Port A and B are not part of the same model")
 

@@ -84,8 +84,8 @@ But this does not allow you to connect a second readout to the same port:
 
     .. code-block:: katscript
 
-        l l1 ReadoutDC
-        readout l1.p1.o
+        l l1
+        ReadoutDC readout l1.p1.o
         link(l1.p1, readout.p1)
 
 The ``output_detectors`` argument can be used to add relevant detectors to the solution

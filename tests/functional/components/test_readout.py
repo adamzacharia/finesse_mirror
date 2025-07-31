@@ -1,9 +1,27 @@
 import pytest
 
 from finesse import Model
+from finesse.exceptions import FinesseException
 from finesse.components import ReadoutDC, ReadoutRF, Mirror
 from finesse.components.readout import _Readout
 from finesse.components.node import Port, Node
+
+
+# https://gitlab.com/ifosim/finesse/finesse3/-/issues/654
+def test_double_connection_raises():
+    m = Model()
+    m1 = m.add(Mirror("m1"))
+    readout = m.add(ReadoutDC(name="readout", optical_node=m1.p2.o))
+    with pytest.raises(FinesseException):
+        m.connect(m1.p2, readout.p1)
+
+
+def test_implicit_connection_raises():
+    m = Model()
+    m1 = m.add(Mirror("m1"))
+    readout = m.add(ReadoutDC(name="readout", optical_node=m1.p2.o))
+    with pytest.raises(FinesseException):
+        m.connect(m1.p1, readout.p1)
 
 
 @pytest.fixture(
