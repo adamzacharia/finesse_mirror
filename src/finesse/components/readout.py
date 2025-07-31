@@ -229,9 +229,11 @@ class _Readout(Connector, abc.ABC):
     name : str
         Name of the readout component
     optical_node : Node | Port | None, optional
-        Optical node to point this readout to. If not set, a connection to the
-        optical node must be made explicitly afterwards, by using ``link`` or creating
-        a Space explicitly
+        Optical node this readout should look at. Because the readout borrows the node,
+        it can be connected anywhere in the model, like a detector. When passing `None`,
+        the readout should be connected explicitly with a
+        :class:`finesse.components.space.Space` or with :meth:`finesse.model.Model.link`
+        command (and then only a single readout can be connected per port).
     pdtype : str | dict | None, optional
         A name of a pdtype definition or a dict representing a pdtype definition.
         See :ref:`segmented_photodiodes`
@@ -254,7 +256,6 @@ class _Readout(Connector, abc.ABC):
         pdtype=None,
         output_detectors: bool = False,
     ):
-
         super().__init__(name)
         self.pdtype = pdtype
         self.__output_detectors = output_detectors
@@ -266,7 +267,7 @@ class _Readout(Connector, abc.ABC):
                 optical_node = port.nodes[0]
                 # TODO turn this into exception and see whether this code part is actually used?
                 warnings.warn(
-                    f"Did not specificy optical node for '{self.name}', selecting "
+                    f"Did not specify optical node for '{self.name}', selecting "
                     f"'{optical_node.full_name}' automatically",
                     stacklevel=1,
                 )
@@ -305,7 +306,7 @@ class _Readout(Connector, abc.ABC):
         pass
 
     @property
-    def optical_node(self):
+    def optical_node(self) -> Node | None:
         if self.p1.i.component != self:
             return self.p1.i
 
@@ -320,6 +321,14 @@ class _Readout(Connector, abc.ABC):
     @output_detectors.setter
     def output_detectors(self, value: bool):
         self.__output_detectors = value
+
+    def check_connection(self) -> None:
+        if self.optical_node is not None:
+            raise ValueError(
+                "Don't connect spaces to Readouts already attached to "
+                "an optical node. Connect to "
+                f"{self.optical_node.port} directly instead."
+            )
 
 
 @borrows_nodes()
@@ -337,9 +346,11 @@ class ReadoutDC(_Readout):
     name : str
         Name of the readout component
     optical_node : Node | Port | None, optional
-        Optical node to point this readout to. If not set, a connection to the optical
-        node must be made explicitly afterwards, by using ``link`` or creating a Space
-        explicitly
+        Optical node this readout should look at. Because the readout borrows the node,
+        it can be connected anywhere in the model, like a detector. When passing `None`,
+        the readout should be connected explicitly with a
+        :class:`finesse.components.space.Space` or with :meth:`finesse.model.Model.link`
+        command (and then only a single readout can be connected per port).
     pdtype : str | dict | None, optional
         A name of a pdtype definition or a dict representing a pdtype definition,
          by default None. See :ref:`segmented_photodiodes`
@@ -366,14 +377,10 @@ class ReadoutDC(_Readout):
         super().__init__(
             name, optical_node, pdtype=pdtype, output_detectors=output_detectors
         )
-
         self.pdtype = pdtypes.get_pdtype(pdtype)
-
         self._add_port("DC", NodeType.ELECTRICAL)
         self.DC._add_node("o", NodeDirection.OUTPUT)
-
         self._register_node_coupling("P1i_DC", self.p1.i, self.DC.o)
-
         self.outputs = ReadoutDCOutputs(self)
 
     def _on_add(self, model):
@@ -449,9 +456,11 @@ class ReadoutRF(_Readout):
     name : str
         Name of the readout component
     optical_node : Node | Port | None, optional
-        Optical node to point this readout to. If not set, a connection to the optical
-        node must be made explicitly afterwards, by using ``link`` or creating a Space
-        explicitly
+        Optical node this readout should look at. Because the readout borrows the node,
+        it can be connected anywhere in the model, like a detector. When passing `None`,
+        the readout should be connected explicitly with a
+        :class:`finesse.components.space.Space` or with :meth:`finesse.model.Model.link`
+        command (and then only a single readout can be connected per port).
     f : float, optional
         Demodulation frequency in Hz, by default 0
     phase : float, optional
@@ -493,11 +502,6 @@ class ReadoutRF(_Readout):
         self._register_node_coupling("P1i_Q", self.p1.i, self.Q.o)
 
         self.outputs = ReadoutRFOutputs(self)
-
-    @property
-    def optical_node(self):
-        if self.p1.i.component != self:
-            return self.p1.i
 
     def _on_add(self, model):
         super()._on_add(model)
