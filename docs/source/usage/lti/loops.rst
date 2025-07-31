@@ -1,5 +1,7 @@
 .. include:: /defs.hrst
 
+.. _closing_loops:
+
 Closing control loops
 ~~~~~~~~~~~~~~~~~~~~~
 
