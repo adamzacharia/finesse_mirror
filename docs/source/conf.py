@@ -110,7 +110,7 @@ apidoc_modules = [
         "max_depth": 1,
     },
 ]
-
+apidoc_automodule_options = {"members", "show-inheritance", "undoc-members", "synopsis"}
 
 # myst-nb configuration
 myst_enable_extensions = [
