@@ -197,7 +197,7 @@ class OptimiseRFReadoutPhaseDC(Action):
                 self.readout_names.append(obj.readout.name)
             elif isinstance(obj, ReadoutRF):
                 # first output defined, usually I
-                default = list(obj.outputs.__dict__.values())[0]
+                default = obj.outputs.I.name
                 deprecation_warning(
                     f"OptimiseRFReadoutPhaseDC should now be given a ReadoutDetectorOutput not ReadoutRF '{obj}'. Defaulting to output '{default}'",
                     "3.0",
