@@ -16,7 +16,6 @@
 
 # ---------
 
-import importlib
 import os
 import re
 import subprocess
@@ -67,14 +66,13 @@ needs_sphinx = "8.0.0"
 extensions = [
     "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
-    # "sphinx.ext.apidoc",
     "sphinx.ext.coverage",
     "sphinx.ext.doctest",
     "sphinx.ext.intersphinx",
     "sphinx.ext.todo",
     "sphinx.ext.ifconfig",
-    # "sphinx.ext.viewcode",
     "autoapi.extension",
+    "sphinx.ext.viewcode",  # needs to come after autoapi, see https://github.com/readthedocs/sphinx-autoapi/issues/422
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
@@ -94,14 +92,15 @@ suppress_warnings = ["autoapi.python_import_resolution"]
 autoapi_keep_files = True
 autoapi_options = [
     "members",
+    "inherited-members",
     "undoc-members",
     "private-members",
     "show-inheritance",
     "show-module-summary",
     "special-members",
-    "imported-members",
     "show-inheritance-diagram",
 ]
+autoapi_python_class_content = "both"
 
 if os.getenv("SKIP_JUPYTER"):
     warnings.warn("Skipping jupyter_sphinx cells!")
@@ -117,18 +116,6 @@ source_suffix = {
     ".myst": "myst-nb",
     ".md": "myst-nb",
 }
-
-# apidoc configuration
-# apidoc_modules = [
-#     {
-#         "path": "../../src/finesse",
-#         "destination": "api/modules",
-#         "separate_modules": True,
-#         "module_first": False,
-#         "max_depth": 0,
-#     },
-# ]
-
 
 # myst-nb configuration
 myst_enable_extensions = [
@@ -204,56 +191,8 @@ html_theme_options = {
 }
 
 
-# explicitly include __init__ method in documentation
-# -> alternative to autoclass_content='both' below which
-#    produced duplicate autosummaries in some cases
-def skip(app, what, name, obj, skip, options):
-    if name == "__init__":
-        return False
-    return skip
-
-
-# viewcode_find_source gets called multiple times per module
-viewcode_cache = {}
-
-
-# https://www.sphinx-doc.org/en/master/usage/extensions/viewcode.html#event-viewcode-find-source
-# includes cython source files in the docs as well
-def viewcode_find_source(app, modname: str):
-    base_path = Path(
-        str(importlib.resources.files(finesse) / "/".join(modname.split(".")[1:]))
-    )
-    # TODO cython files have other extensions on linux
-    py_path = base_path.with_suffix(".py")
-    cy_path = base_path.with_suffix(".pyx")
-    if py_path.exists():
-        return None
-    if not cy_path.exists():
-        return None
-    if cy_path in viewcode_cache:
-        return viewcode_cache[cy_path]
-    source = cy_path.read_text()
-    tags = {}
-    for i, line in enumerate(source.splitlines()):
-        line_no = i + 1
-        line = line.strip()
-        # mkolk: could not get function/method definitions to work
-        if line.startswith("cdef class "):
-            line = line.replace("cdef class ", "")
-            for char in "(:":
-                if char in line:
-                    class_name = line[: line.index(char)].strip()
-
-            # End line number does not really matter
-            tags[class_name] = ("class", line_no, line_no + 10)
-    viewcode_cache[cy_path] = source, tags
-    return source, tags
-
-
 def setup(app):
     app.add_css_file("theme_overrides.css")
-    app.connect("autodoc-skip-member", skip)
-    # app.connect("viewcode-find-source", viewcode_find_source)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
