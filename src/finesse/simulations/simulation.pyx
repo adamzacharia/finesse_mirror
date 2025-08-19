@@ -480,7 +480,7 @@ cdef class BaseSimulation:
             if unstable_handling == "abort":
                 raise BeamTraceException(
                     "Aborting simulation due to presence of unstable cavities: "
-                    f"{', '.join([cav.name for cav in ch_unstable_cavities])}"
+                    f"{','.join([cav.name for cav in ch_unstable_cavities])}"
                 )
             # Or if tracing config is set-up to abort only the retrace when
             # any unstable cavities encountered, flag this to notify that
@@ -637,18 +637,13 @@ cdef class BaseSimulation:
             # Readouts can emulate multiple detectors, so here we
             # get a collection of them depending on what the readout
             # is doing and add them to the list
-            wss = rd._get_output_workspaces(self)
-            if wss is not None:
-                # Get the name of the readout output for storing
-                # bit of a hack to get the attributes out of the
-                # SimpleNamespace object used
-                for name, ws in zip(rd.outputs.__dict__.values(), wss): # check we can iterate over the returned workspaces
-                    if not isinstance(ws, DetectorWorkspace):
-                        raise TypeError(f"Readout detector ({rd}) workspace ({ws}) not a DetectorWorkspace type")
-                    self.readout_workspaces.append(ws)
-                    self.workspace_name_map[name] = ws
-                    if rd.output_detectors:
-                        self.detector_workspaces.append(ws)
+            for output, ws in rd._get_output_workspaces(self).items():
+                if not isinstance(ws, DetectorWorkspace):
+                    raise TypeError(f"Readout detector ({rd}) workspace ({output.ws}) not a DetectorWorkspace type")
+                self.readout_workspaces.append(ws)
+                self.workspace_name_map[output.name] = ws
+                if rd.output_detectors:
+                    self.detector_workspaces.append(ws)
 
         for det in self.model.detectors:
             ws = det._get_workspace(self)
