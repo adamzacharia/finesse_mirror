@@ -252,10 +252,14 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.map_fliplr = map_fliplr
 
         if beta_x is not None:
+            # python call: slow!
+            beta_x._reset_cvalue()
             conn.beta_x = &beta_x.__cvalue
             conn.beta_x_is_changing = beta_x.is_changing if beta_x is not None else False
             conn.beta_x_factor = beta_x_factor
         if beta_y is not None:
+            # python call: slow!
+            beta_y._reset_cvalue()
             conn.beta_y = &beta_y.__cvalue
             conn.beta_y_is_changing = beta_y.is_changing if beta_y is not None else False
             conn.beta_y_factor = beta_y_factor
