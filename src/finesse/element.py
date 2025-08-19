@@ -384,6 +384,13 @@ class ModelElement:
         for p in self._params_changing:
             self._params_evald[p.name] = p.eval()
 
+        # make sure that the __cvalue attribute of parameters that are externally
+        # controlled by a symbolic parameter (like a dof) is updated.
+        # https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+        for p in self.parameters:
+            if p.value is not None:
+                p._reset_cvalue()
+
         return self._params_evald, self._params_changing
 
     def _on_add(self, model: Model) -> None:
