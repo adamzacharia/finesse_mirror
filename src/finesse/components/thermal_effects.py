@@ -289,7 +289,7 @@ class HelloVinetDistortions(RelaxingElement):
         self,
         name: str,
         HR_port: Port,
-        lens: finesse.components.Lens,
+        lens: finesse.components.Lens = None,
         substrate_material: Material = finesse.materials.FusedSilica,
         coating_absorption: float = 0.5e-6,
         coating_radius: float = 0.16,
