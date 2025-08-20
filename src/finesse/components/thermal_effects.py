@@ -205,7 +205,8 @@ class HelloVinetDistortions(RelaxingElement):
     name : str
         The name of the thermal map element.
     HR_port : Port
-        The high-reflectivity port associated with the thermal map.
+        The high-reflectivity port associated with the thermal map. This should be the
+        p1 of a mirror.
     thermal_lens: finesse.components.Lens
         The thermal lens object to add deformations to, can be None for no
         thermal lensing
@@ -602,8 +603,7 @@ class HelloVinetDistortions(RelaxingElement):
             self.material,
         )
 
-        # TODO: need to check which minus sign is used here depending on the
-        # port being used
+        # need to flip the sign assuming the HR_port is p1
         deformation = float(self.HR_absorbed_power) * -U_s_coat
         if self.remove_quadratic:
             a = overlap_1D_curvature_coefficients(
