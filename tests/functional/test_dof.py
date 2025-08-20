@@ -119,3 +119,36 @@ def test_external_set_error():
     )
     with pytest.raises(ExternallyControlledException):
         model.run("xaxis(l1.P, lin, 0, 1, 1)")
+
+
+# https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+def test_angular_dofs():
+    model = finesse.Model()
+    model.parse(
+        """
+    l l1
+    m m1 Rc=-0.55
+    s scav m1.p2 m2.p1 L=1
+    m m2 Rc=0.55
+    link(l1, m1.p1)
+
+    cav cav1 m1.p2
+
+    ad ad_00 m2.p1.o f=0 n=0 m=0
+    ad ad_10 m2.p1.o f=0 n=1 m=0
+
+    modes(maxtem=1)
+    """
+    )
+
+    model2 = model.deepcopy()
+    model2.m2.xbeta = 1e-9
+    out2 = model2.run()
+
+    model3 = model.deepcopy()
+    model3.parse("dof dof_yaw m2.dofs.yaw +1")
+    model3.dof_yaw.DC = 1e-9
+    out3 = model3.run()
+
+    np.testing.assert_allclose(out2["ad_10"], out3["ad_10"])
+    assert np.abs(out2["ad_10"]) > 1e-6
