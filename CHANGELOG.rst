@@ -45,6 +45,7 @@ Fixed
   ``positive_only`` option.
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
 - Fixed issue :issue:`654`: Preventing doubly connected readout components.
+- Fixed :attr:`finesse.components.dof.DegreeOfFreedom.dc_enabled`
 - Fixed issue :issue:`691`: Degree of freedom changes not propagating to angular parameters
 
 **************
