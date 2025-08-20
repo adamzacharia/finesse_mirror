@@ -121,6 +121,23 @@ def test_external_set_error():
         model.run("xaxis(l1.P, lin, 0, 1, 1)")
 
 
+@pytest.mark.parametrize("enabled", (True, False))
+def test_dc_enabled(enabled):
+    model = finesse.Model()
+
+    model.parse(
+        """
+    m m1
+    dof dof_m m1.xbeta +1
+    """
+    )
+    if enabled:
+        assert model.dof_m.dc_enabled
+    else:
+        model.dof_m.drives[0].DC = None
+        assert model.dof_m.dc_enabled is False
+
+
 # https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
 def test_angular_dofs():
     model = finesse.Model()
