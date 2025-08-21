@@ -195,3 +195,96 @@ mirror detuning, to produce a mode scan animation.
 
     from IPython.display import HTML
     HTML(animations["trns"].to_jshtml())
+
+
+
+Orientation of the camera image
+```````````````````````````````
+
+To properly understand the camera plots, it is important to know the coordinate system used. As in :ref:`coordinate-systems`, the coordinate system follows the convention of a left-handed coordinate system along the beam path.
+
+.. image:: ../../images/coordinates.svg
+    :align: center
+    :width: 80%
+
+
+The camera is positioned such that the produced image corresponds to what is seen by the beam, meaning that a beam deviated to its left will move to the left on the camera. The effect of changing the yaw and the pitch of a mirror in a simple setup of a laser, a mirror, and a camera positioned at the laser input is shown below.
+
+.. jupyter-execute::
+
+    import matplotlib.pyplot as plt
+    import finesse
+    from finesse.plotting import plot_2d_data
+
+    # A simple model with a tild-adjustable mirror and a CCD detector
+    def get_solution_for_tilted_mirror(
+        xbeta: float = 2e-5,     # the yam of the mirror
+        ybeta: float = 2e-5,     # the picht of the mirrror
+        npts: int = 32,          # number of points on a side of the camera (total number of points = x*x)
+        xlim: float = 0.006,     # max value of x (camera go from -xmax .. +xmax)
+        ylim: float = 0.006,     # max value of y (camera go from -ymax .. +ymax)
+        maxtem: int = 10,        # maximum mode order for the higher-order modes
+        w0: float = 8e-3,        # Waist of the gaussian beam
+        L: float = 100.0,        # Distance between the mirror and the detector
+    ) -> finesse.solutions.ArraySolution:
+        model = finesse.Model()
+        model.parse(f"""
+            l l1 P=1
+            gauss g1 m1.p1.i w0={w0} z=0
+            m m1 R=1 T=0 phi=0 xbeta={xbeta} ybeta={ybeta}
+            s s1 l1.p1 m1.p1 L={L}
+
+            # CCD like detectors
+            ccd ccd1 l1.p1.i {xlim} {ylim} {npts} w0_scaled=false
+        """)
+        model.modes(maxtem=maxtem)
+        return model.run()
+
+    TILD = 2.5e-5
+
+    # Create a 3x3 figure
+    fig, axes = plt.subplots(nrows=3, ncols=3, figsize=(10, 10), sharex=True, sharey=True)
+    for i, ybeta in enumerate([-TILD, 0.0, +TILD]):
+        for j, xbeta in enumerate([+TILD, 0.0, -TILD]):
+            ax = axes[i, j]
+            sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta)
+            plot_2d_data("ccd1", sol,  ax=ax)
+            ax.set_title(f"$x_\\beta$ = {xbeta},  $y_\\beta$ = {ybeta}")
+            ax.set_xticks([-0.005, 0.0, 0.005])
+            ax.set_yticks([-0.005, 0.0, 0.005])
+
+Ordering of the camera data
+```````````````````````````
+
+The camera data can be accessed directly from the solution object by using its name inside square brackets, like a dictionary (ex.: :code:`sol["ccd1"]`. The returned object is a :obj:`numpy.ndarray`.
+
+The data is ordered such that the first element of the accessor corresponds to the vertical axis and the second to the horizontal axis, with the bottom-left corner of the image at position :code:`[0, 0]`.
+
+.. important::
+
+    The data of a camera is ordered as [y, x].
+
+Another way to present is to see the data matrix (_i.e._ the :obj:`numpy.ndarray` returned by :code:`sol["ccd1"]`) as flipped up-down when compared to the resulting plot.
+To illustrate this, let's plot the same model as before, but with only 4 points per plot and compare it to the raw data.
+
+.. jupyter-execute::
+
+    for xbeta, ybeta, position in [
+        (+TILD, +TILD, "bottom-left"),
+        (+TILD, -TILD, "top-left"),
+        (-TILD, -TILD, "top-right"),
+        (-TILD, +TILD, "bottom-right"),
+    ]:
+        sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta, npts=2)
+        data = sol["ccd1"]
+
+        fig, ax = plot_2d_data("ccd1", sol, scale=0.75)
+        #print(f"{xbeta = }, {ybeta = }\nMaximum in the {position} of the image")
+        #print(f"{data = }")
+        #print("\n----------------------------------\n")
+        ax.set_title("\n".join([
+            f"Maximum in the {position} of the camera",
+            f"$x_\\beta$ = {xbeta}, $y_\\beta$ = {ybeta}",
+            f"data = ⎡ {data[0, 0]:8.1f}  {data[0, 1]:8.1f} ⎤",
+            f"       ⎣ {data[1, 0]:8.1f}  {data[1, 1]:8.1f} ⎦"]),
+            family="monospace")
