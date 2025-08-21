@@ -21,9 +21,8 @@ above.
 
 If you are using |Finesse| for your work or research, we would like to know about it. We
 also appreciate if you acknowledge |Finesse| in publications that make use of |Finesse|
-results.
+results. See :ref:`how_to_cite`.
 
-.. todo:: add preferred citation method
 
 129. `Design, fabrication, and testing of an optical truss interferometer for the LISA telescope`
      Jersey, Kylan and Zhang, Yanqi and Harley-Trochimczyk, Ian and Guzman, Felipe
@@ -38,22 +37,22 @@ results.
 126. `Controlling and Calibrating Interferometric Gravitational Wave Detectors`,
      Craig Cahillane, 2021 PhD Thesis
 
-125. `Modeling circulating cavity fields using the discrete linear canonical transform`, 
+125. `Modeling circulating cavity fields using the discrete linear canonical transform`,
      A.A. Ciobanu, D.D. Brown, P.J. Veitch, D.J. Ottaway (2021)
 
 124. `Optimizing Gravitational-Wave Detector Design for Squeezed Light`.
      J.W. Richardson, S. Pandey, E. Bytyqi, T. Edo and R.X. Adhikari (2021)
 
 123. `Two-Carrier Scheme: Evading the 3 dB Quantum Penalty of Heterodyne Readout in Gravitational-Wave Detectors
-     <https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.126.221301>`__, 
-     T. Zhang, P. Jones, J. Smetana, H. Miao, D. Martynov, A. Freise, and S. W. Ballmer, Phys. Rev. Lett. 126, 
+     <https://journals.aps.org/prl/abstract/10.1103/PhysRevLett.126.221301>`__,
+     T. Zhang, P. Jones, J. Smetana, H. Miao, D. Martynov, A. Freise, and S. W. Ballmer, Phys. Rev. Lett. 126,
      221301 (2021)
 
 122. `Point absorbers in Advanced LIGO <https://www.osapublishing.org/ao/abstract.cfm?uri=ao-60-13-4047>`__,
      Aidan F. Brooks et al. (2021)
 
 121. `An Experiment for Observing Quantum Gravity Phenomena using Twin Table-Top 3D Interferometers
-     <https://arxiv.org/abs/2008.04957>`__,  S. M. Vermeulen, L. Aiello, A. Ejlli, W. L. Griffiths, 
+     <https://arxiv.org/abs/2008.04957>`__,  S. M. Vermeulen, L. Aiello, A. Ejlli, W. L. Griffiths,
      A. L. James, K. L. Dooley, H. Grote (2021)
 
 120. `Implications of the quantum noise target for the Einstein Telescope infrastructure design`
@@ -68,9 +67,9 @@ results.
 117. `Polarization-sensitive transfer matrix modeling for displacement measuring interferometry`,
      Angus Bridges, Andrew Yacoot, Thomas Kissinger, and Ralph P. Tatam Appl. Opt. 59, 7694-7704 (2020)
 
-116. `Temperature Control for an Intra-Mirror Etalon in Interferometric Gravitational Wave Detector Fabry–Perot 
-     Cavities <https://doi.org/10.3390/galaxies8040080>`__, J. Brooks, M. Mantovani, A. Allocca, 
-     J. C. Diaz, V. Dattilo, A. Masserot and P. Ruggi, Galaxies 2020, 8(4), 80 
+116. `Temperature Control for an Intra-Mirror Etalon in Interferometric Gravitational Wave Detector Fabry–Perot
+     Cavities <https://doi.org/10.3390/galaxies8040080>`__, J. Brooks, M. Mantovani, A. Allocca,
+     J. C. Diaz, V. Dattilo, A. Masserot and P. Ruggi, Galaxies 2020, 8(4), 80
      (2020)
 
 115. `Angular response of a triangular optical cavity analyzed by a linear approximation method
