@@ -129,9 +129,12 @@ Mirror
     figure below are the coordinate systems for the optical ``p1`` (Port 1) and the
     mechanical mode ``mech``.
 
-    .. image:: ../../../images/coordinates.svg
+    
+    .. figure:: ../../../images/andreas_daniel_left_handed_small.jpg
         :align: center
         :width: 80%
+
+        Andreas and Daniel applying a left-handed coordiate system.
 
     The optical nodes, as for all optical nodes for any component, are in a left-handed
     coordinate system, shown in blue. The incoming and output going nodes represent the
@@ -139,6 +142,11 @@ Mirror
     :math:`\alpha=0`. A beamsplitter component is exactly the same as a mirror
     component, except that the angle of incidence can be non-zero. The outgoing node is
     a reflection of the incoming in the z and x coordinates.
+
+
+    .. image:: ../../../images/coordinates.svg
+        :align: center
+        :width: 80%
 
     The mechanical node coordiante system is shown in black and is a right-handed
     coordinate system. A positive z motion is the surface normal of mirror surface going
