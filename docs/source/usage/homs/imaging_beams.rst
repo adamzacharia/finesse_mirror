@@ -248,7 +248,7 @@ The camera is positioned such that the produced image corresponds to what is see
         for j, xbeta in enumerate([+TILD, 0.0, -TILD]):
             ax = axes[i, j]
             sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta)
-            plot_2d_data("ccd1", sol,  ax=ax)
+            plot_2d_data(sol, "ccd1", ax=ax)
             ax.set_title(f"$x_\\beta$ = {xbeta},  $y_\\beta$ = {ybeta}")
             ax.set_xticks([-0.005, 0.0, 0.005])
             ax.set_yticks([-0.005, 0.0, 0.005])
@@ -278,7 +278,7 @@ To illustrate this, let's plot the same model as before, but with only 4 points 
         sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta, npts=2)
         data = sol["ccd1"]
 
-        fig, ax = plot_2d_data("ccd1", sol, scale=0.75)
+        fig, ax = plot_2d_data(sol, "ccd1", scale=0.75)
         #print(f"{xbeta = }, {ybeta = }\nMaximum in the {position} of the image")
         #print(f"{data = }")
         #print("\n----------------------------------\n")
