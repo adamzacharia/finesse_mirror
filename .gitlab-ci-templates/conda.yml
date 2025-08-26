@@ -93,7 +93,7 @@
     ## add conda-forge to the list of channels
     #- if [ "${CONDA_FORGE}" = "true" ]; then conda config --file ${CONDARC} --add channels conda-forge; fi
     # print the conda configuration
-    - mamba shell init
+    - mamba shell init --no-rc
     - mamba info
     # print the conda config files
     #- conda config --show-sources
