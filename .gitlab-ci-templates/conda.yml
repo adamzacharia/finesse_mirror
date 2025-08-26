@@ -50,7 +50,7 @@
 .conda:base:
   extends:
     - .conda:cache
-  image: condaforge/miniforge3
+  image: condaforge/miniforge3:latest
   variables:
     # path of conda configuration
     CONDARC: "${CI_PROJECT_DIR}/.condarc"
@@ -69,33 +69,34 @@
     # (/opt/conda is the location of pre-installed (mini)conda in the
     #  continuumio/miniconda3 container and on the IGWN Gitlab-CI macOS
     #  runners hosted at Caltech)
-    - if [ -z "${CONDA_ROOT}" ]; then
-          if command -v conda &> /dev/null; then
-              CONDA_ROOT=$(conda info --base);
-          else
-              CONDA_ROOT="/opt/conda";
-          fi;
-      fi
-    # if conda isn't writable, and the user asked for a writable copy,
-    # install a new copy of mambaforge
-    # (unset CONDARC so that libmamba doesn't fall over when it doesn't exist)
-    - if [ ! -w ${CONDA_ROOT}/conda-meta/history ] && ${NEED_WRITABLE_BASE}; then
-          export CONDA_ROOT="${CI_PROJECT_DIR}/mambaforge";
-          echo -e "\x1B[92mConda base env not writable, installing fresh Mambaforge into ${CONDA_ROOT}...\x1B[0m";
-          curl --silent -L https://github.com/conda-forge/miniforge/releases/latest/download/Mambaforge-$(uname)-$(uname -m).sh -o mambaforge.sh;
-          env -u CONDARC bash mambaforge.sh -b -p ${CONDA_ROOT};
-      fi
-    # configure the shell
-    - . ${CONDA_ROOT}/etc/profile.d/conda.sh
-    - if [ -f ${CONDA_ROOT}/etc/profile.d/mamba.sh ]; then . ${CONDA_ROOT}/etc/profile.d/mamba.sh; fi
-    # don't ask for confirmation on conda commands
-    - conda config --file ${CONDARC} --set always_yes yes
-    # add conda-forge to the list of channels
-    - if [ "${CONDA_FORGE}" = "true" ]; then conda config --file ${CONDARC} --add channels conda-forge; fi
+    #- if [ -z "${CONDA_ROOT}" ]; then
+    #      if command -v conda &> /dev/null; then
+    #          CONDA_ROOT=$(conda info --base);
+    #      else
+    #          CONDA_ROOT="/opt/conda";
+    #      fi;
+    #  fi
+    ## if conda isn't writable, and the user asked for a writable copy,
+    ## install a new copy of mambaforge
+    ## (unset CONDARC so that libmamba doesn't fall over when it doesn't exist)
+    #- if [ ! -w ${CONDA_ROOT}/conda-meta/history ] && ${NEED_WRITABLE_BASE}; then
+    #      export CONDA_ROOT="${CI_PROJECT_DIR}/mambaforge";
+    #      echo -e "\x1B[92mConda base env not writable, installing fresh Mambaforge into ${CONDA_ROOT}...\x1B[0m";
+    #      curl --silent -L https://github.com/conda-forge/miniforge/releases/latest/download/Mambaforge-$(uname)-$(uname -m).sh -o mambaforge.sh;
+    #      env -u CONDARC bash mambaforge.sh -b -p ${CONDA_ROOT};
+    #  fi
+    ## configure the shell
+    #- . ${CONDA_ROOT}/etc/profile.d/conda.sh
+    #- if [ -f ${CONDA_ROOT}/etc/profile.d/mamba.sh ]; then . ${CONDA_ROOT}/etc/profile.d/mamba.sh; fi
+    ## don't ask for confirmation on conda commands
+    #- conda config --file ${CONDARC} --set always_yes yes
+    ## add conda-forge to the list of channels
+    #- if [ "${CONDA_FORGE}" = "true" ]; then conda config --file ${CONDARC} --add channels conda-forge; fi
     # print the conda configuration
-    - conda info --all
+    - mamba shell init
+    - mamba info
     # print the conda config files
-    - conda config --show-sources
+    #- conda config --show-sources
 
 # -- conda-build job --------
 # simple job to build a
