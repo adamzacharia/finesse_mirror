@@ -50,7 +50,7 @@
 .conda:base:
   extends:
     - .conda:cache
-  image: condaforge:miniforge3
+  image: condaforge/miniforge3
   variables:
     # path of conda configuration
     CONDARC: "${CI_PROJECT_DIR}/.condarc"
