@@ -3,74 +3,74 @@ used for building and manipulating interferometer systems."""
 
 from __future__ import annotations
 
-from collections import OrderedDict, defaultdict
-from copy import copy, deepcopy
-from functools import reduce
 import inspect
-import math
-from numbers import Number
-import weakref
 import logging
-from contextlib import contextmanager
-from functools import wraps
-from typing import Any
+import math
 import warnings
+import weakref
+from collections import OrderedDict, defaultdict
+from contextlib import contextmanager
+from copy import copy, deepcopy
+from functools import reduce, wraps
+from numbers import Number
 from pathlib import Path
+from typing import Any
+
 import dill
-import numpy as np
 import networkx as nx
+import numpy as np
 from deprecated import deprecated
 
-from .config import config_instance
+from finesse.utilities.collections import OrderedSet
+from finesse.utilities.network_filter import NetworkType
+
+from . import detectors
 from .components import (
-    Port,
-    NodeDirection,
+    Cavity,
     Connector,
+    FrequencyGenerator,
+    Gauss,
+    NodeDirection,
+    Port,
     Space,
     Surface,
-    FrequencyGenerator,
-    Cavity,
     Wire,
-    Gauss,
 )
-from .components.general import InteractionType, Variable
-from .components.readout import _Readout, ReadoutDetectorOutput
 from .components.dof import DegreeOfFreedom
-from .components.general import CouplingType
-from .components.node import NodeType, OpticalNode, Node, SignalNode
+from .components.general import CouplingType, InteractionType, Variable
+from .components.node import Node, NodeType, OpticalNode, SignalNode
+from .components.readout import ReadoutDetectorOutput, _Readout
 from .components.trace_dependency import TraceDependency
-from . import detectors
+from .config import config_instance
 from .element import ModelElement
-from .env import warn, has_pygraphviz
+from .env import has_pygraphviz, warn
 from .exceptions import (
-    FinesseException,
-    NodeException,
-    ComponentNotConnected,
     BeamTraceException,
-    ModelMissingAttributeError,
-    ModelClassAttributeError,
+    ComponentNotConnected,
     ContextualValueError,
+    FinesseException,
+    ModelClassAttributeError,
+    ModelMissingAttributeError,
+    NodeException,
 )
 from .freeze import Freezable
 from .frequency import Fsig
 from .gaussian import BeamParam, transform_beam_param
 from .locks import Lock
+from .parameter import Parameter
 from .paths import OpticalPath
-from .tree import TreeNode
-from .solutions import BaseSolution, BeamTraceSolution, SeriesSolution
-from .tracing.forest import TraceForest
-from .tracing import tools as tracetools
-from .utilities import valid_name, pairwise, ngettext, is_iterable
-from .utilities.components import refractive_index
-from .utilities.homs import make_modes, insert_modes, remove_modes
-from .utilities.tables import NumberTable
-from finesse.utilities.network_filter import NetworkType
-from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
+from .plotting.graph import plot_format
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
-from .parameter import Parameter
-from .plotting.graph import plot_format
-from finesse.utilities.collections import OrderedSet
+from .solutions import BaseSolution, BeamTraceSolution, SeriesSolution
+from .tracing import tools as tracetools
+from .tracing.forest import TraceForest
+from .tree import TreeNode
+from .utilities import is_iterable, ngettext, pairwise, valid_name
+from .utilities.components import refractive_index
+from .utilities.homs import insert_modes, make_modes, remove_modes
+from .utilities.tables import NumberTable, Table
+from .warnings import CavityUnstableWarning, ModelParameterSettingWarning
 
 
 def load(path: Path):
@@ -379,7 +379,7 @@ class Model(Freezable):
         str
             The model information.
         """
-        from .utilities import format_section, format_bullet_list
+        from .utilities import format_bullet_list, format_section
 
         pieces = []
 
@@ -1050,7 +1050,7 @@ class Model(Freezable):
 
         fds = []
         for node in nodes:
-            fd_name = f"E_{node.full_name.replace('.','_')}"
+            fd_name = f"E_{node.full_name.replace('.', '_')}"
             fd = detectors.FieldDetector(fd_name, node, freq)
             self.add(fd)
             fds.append(fd)
@@ -3258,7 +3258,7 @@ class Model(Freezable):
 
         >>> model.run("noxaxis()")
         """
-        from .analysis.actions import Noxaxis, Action
+        from .analysis.actions import Action, Noxaxis
 
         curr_analysis = self.analysis
 
@@ -3522,8 +3522,8 @@ class Model(Freezable):
         self.__toggle_param_locks(True)
 
         if simulation_type is None:
-            from finesse.simulations.sparse.simulation import SparseMatrixSimulation
             from finesse.simulations.sparse.KLU import KLUSolver
+            from finesse.simulations.sparse.simulation import SparseMatrixSimulation
 
             simulation_type = SparseMatrixSimulation
             defaults = {
@@ -3694,9 +3694,7 @@ class Model(Freezable):
                     self.network.nodes[node]["weakref"]().component,
                 )
                 for node in path
-            ][
-                1:
-            ]  # don't want to repeat via node
+            ][1:]  # don't want to repeat via node
 
         fullpath = []
         for node, comp in path_between:
@@ -3738,6 +3736,82 @@ class Model(Freezable):
             for node in path
         }
         return self.__network.subgraph(nodes_between_set)
+
+    def summary(
+        model: Model,
+        print_param: bool = True,
+        element_type: str | type | None = None,
+        include_all_elements: bool = False,
+        printing: bool = False,
+    ) -> Table:
+        """
+        Generates and displays a summary of all or subset of elements in a given model in tabular
+        format. The summary can optionally include the parameters of each component. Additionally,
+        you can filter the summary (using element_type) to display only specific types of components.
+
+
+        Parameters
+        ----------
+        model : Model
+            The model object containing the elements to summarize.
+        print_param : bool, optional,
+            If True, includes the parameters of each component in the summary table.
+            If False, only the component names and types are displayed.
+            by default True
+        element_type : str | type | None, optional
+            If provided, filters the summary to include only components of the specified type
+            (e.g., "Mirror", "Beamsplitter", "Space").
+        include_all_elements : bool, optional
+            If True, it includes all the elements present in the model including the detectors.
+            If False, only the componenets and spaces are included,
+            by default False
+        printing : bool, optional
+            If True, prints the table with the summary of the components
+            If False, returns the string
+            by default False
+
+        Returns
+        -------
+        Table
+            A finesse table
+        """
+        table = []
+
+        # Creating a list of all thecomponents and spaces (excluding detectors)
+        if include_all_elements:
+            all_elem = model.elements.values()
+            elems = [
+                comp
+                for comp in all_elem
+                if comp in model.spaces
+                or comp in model.components  # only components and spaces
+            ]
+        else:
+            elems = model.elements.values()  # all possible elements in the model
+
+        elems = (
+            elems if element_type is None else model.get_elements_of_type(element_type)
+        )  # if looking for specific component
+
+        for c in elems:  # Building the table with summary
+            params_str = ", ".join(f"{par.name}={par.value}" for par in c.parameters)
+            table.append([c.name, type(c).__name__, params_str])
+
+        # Printing tables based on input conditions
+        if print_param:
+            table.insert(0, ["Name", "Type", "Parameters"])
+            t = Table(table, compact=True)
+            if printing:  # check if printing is true
+                print(t)
+
+        else:
+            table = [row[:2] for row in table]
+            table.insert(0, ["Name", "Type"])
+            t = Table(table, compact=True)
+            if printing:  # check if printing is true
+                print(t)
+
+        return t
 
     def component_tree(
         self,
