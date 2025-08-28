@@ -240,12 +240,12 @@ The camera is positioned such that the produced image corresponds to what is see
         model.modes(maxtem=maxtem)
         return model.run()
 
-    TILD = 2.5e-5
+    TILT = 2.5e-5
 
     # Create a 3x3 figure
     fig, axes = plt.subplots(nrows=3, ncols=3, figsize=(10, 10), sharex=True, sharey=True)
-    for i, ybeta in enumerate([-TILD, 0.0, +TILD]):
-        for j, xbeta in enumerate([+TILD, 0.0, -TILD]):
+    for i, ybeta in enumerate([-TILT, 0.0, +TILT]):
+        for j, xbeta in enumerate([+TILT, 0.0, -TILT]):
             ax = axes[i, j]
             sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta)
             plot_2d_data(sol, "ccd1", ax=ax)
@@ -270,10 +270,10 @@ To illustrate this, let's plot the same model as before, but with only 4 points 
 .. jupyter-execute::
 
     for xbeta, ybeta, position in [
-        (+TILD, +TILD, "bottom-left"),
-        (+TILD, -TILD, "top-left"),
-        (-TILD, -TILD, "top-right"),
-        (-TILD, +TILD, "bottom-right"),
+        (+TILT, +TILT, "bottom-left"),
+        (+TILT, -TILT, "top-left"),
+        (-TILT, -TILT, "top-right"),
+        (-TILT, +TILT, "bottom-right"),
     ]:
         sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta, npts=2)
         data = sol["ccd1"]
