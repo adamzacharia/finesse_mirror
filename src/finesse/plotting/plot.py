@@ -574,8 +574,8 @@ def ensure_axes_exists(
 
 
 def plot_2d_data(
-    detector_name: str,
     solution: finesse.solutions.ArraySolution,
+    detector_name: str,
     xlabel: str = None,
     ylabel: str = None,
     colorbar_label: str = None,
@@ -596,10 +596,10 @@ def plot_2d_data(
 
     Parameters
     ----------
-    detector_name : str
-        The name of the detector whose data will be plotted.
     solution : finesse.solutions.ArraySolution
         The solution object containing detector data and trace information.
+    detector_name : str
+        The name of the detector whose data will be plotted.
     xlabel : str, optional
         Label for the x-axis. If None, no label is set.
     ylabel : str, optional
@@ -657,8 +657,8 @@ def plot_2d_data(
 
 
 def plot_2d_complex_data(
-    detector_name: str,
     solution: finesse.solutions.ArraySolution,
+    detector_name: str,
     xlabel: str = None,
     ylabel: str = None,
     colorbar_label: tuple[str, str] = None,
@@ -717,8 +717,8 @@ def plot_2d_complex_data(
     data_transform = (lambda x: np.abs(x), lambda x: np.angle(x, degrees))
     for _ax, _colorbar_label, _data_tranform in zip(ax, colorbar_label, data_transform):
         plot_2d_data(
-            detector_name=detector_name,
             solution=solution,
+            detector_name=detector_name,
             xlabel=xlabel,
             ylabel=ylabel,
             colorbar_label=_colorbar_label,

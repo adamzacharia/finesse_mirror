@@ -206,10 +206,10 @@ reference to the other (see :ref:`expressions`).
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
     for (i, name) in ([0, 'full'], [1, 'zoom']):
         p = ax[i].pcolormesh(out2[name].x[0], out2[name].x[1],
-                             out2[name]['pd1'], rasterized=True)
+                             out2[name]['pd1'].T, rasterized=True)
         plt.colorbar(p, ax = ax[i])
         ax[i].contour(out2[name].x[0], out2[name].x[1],
-                      out2[name]['pd1'], colors='white')
+                      out2[name]['pd1'].T, colors='white')
         ax[i].set_axisbelow(False)
         ax[i].set_xlabel("xbeta (radian)")
         ax[i].set_ylabel("z0 (w.r.t. laser)")
@@ -280,10 +280,10 @@ And we plot the results
     f,ax = plt.subplots(ncols=2, figsize=(11.8, 5))
     for (i, name, w0val) in ([0, 'a', w0a], [1, 'b', w0b]):
         p = ax[i].pcolormesh(out3[name].x[0], out3[name].x[1],
-                             out3[name]['pd1'], rasterized=True)
+                             out3[name]['pd1'].T, rasterized=True)
         plt.colorbar(p, ax = ax[i])
         ax[i].contour(out3[name].x[0], out3[name].x[1],
-                      out3[name]['pd1'], colors='white')
+                      out3[name]['pd1'].T, colors='white')
         ax[i].set_axisbelow(False)
         ax[i].set_xlabel("xbeta (radian)")
         ax[i].set_ylabel("length s2 (meter)")
@@ -291,7 +291,7 @@ And we plot the results
         ax[i].ticklabel_format(axis='y', style='plain', scilimits=(0,0))
     # Also add rescaled contours from 'a' to 'b'
     ax[1].contour(out3['a'].x[0]/1.2, out3['a'].x[1]*1.2**2,
-                  out3['a']['pd1'], colors='green', linestyles='dotted');
+                  out3['a']['pd1'].T, colors='green', linestyles='dotted');
 
 Looking first at the left picture, we see that the usable range of :math:`\beta`
 roughly remains constant till a distance of about 200-300 meter and then quickly
@@ -370,9 +370,9 @@ and plot the result
 .. jupyter-execute::
 
     f,ax = plt.subplots()
-    p = ax.pcolormesh(out4.x[0], out4.x[1], out4['pd1'], rasterized=True)
+    p = ax.pcolormesh(out4.x[0], out4.x[1], out4['pd1'].T, rasterized=True)
     plt.colorbar(p, ax = ax)
-    ax.contour(out4.x[0], out4.x[1], out4['pd1'], colors='white')
+    ax.contour(out4.x[0], out4.x[1], out4['pd1'].T, colors='white')
     ax.set_axisbelow(False)
     ax.set_xlabel("Delta/w0")
     ax.set_ylabel("length s2 (meter)")
