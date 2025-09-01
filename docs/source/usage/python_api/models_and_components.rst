@@ -240,8 +240,8 @@ the component network, using the ``network_type`` argument:
     print(m.component_tree(m.l1.p1.o, network_type=NetworkType.OPTICAL))
 
 
-Using plot_graph
-----------------
+Using graphviz
+--------------
 
 You can also directly visualize the :ref:`model_graph` by using :mod:`networkx` via
 :meth:`.finesse.model.Model.plot_graph`.
@@ -274,6 +274,13 @@ in tandem.
 .. jupyter-execute::
 
     m.plot_graph(network_type="optical", graphviz=True, root="bs.p2.o", radius=2)
+
+An alternative visualization method is :meth:`finesse.model.Model.plot_dcfields_graph`, which includes the output of the :class:`finesse.analysis.actions.dc.DCFields` action in the visualization:
+
+.. jupyter-execute::
+
+    m.plot_dcfields_graph()
+
 
 
 Component freezing and unfreezing

@@ -69,7 +69,8 @@ from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
-from .plotting.graph import plot_format
+from finesse.plotting.graph import plot_dcfields_graph, plot_format
+
 from finesse.utilities.collections import OrderedSet
 
 
@@ -3161,6 +3162,10 @@ class Model(Freezable):
             format=format,
             **kwargs,
         )
+
+    # This binds the function as method to this class, it will pass the model as the
+    # first argument. No need to copy over signature and docstring this way.
+    plot_dcfields_graph = plot_dcfields_graph
 
     def __toggle_param_locks(self, state):
         """Togglin."""
