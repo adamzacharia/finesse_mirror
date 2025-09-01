@@ -3,20 +3,31 @@
 from __future__ import annotations
 
 import logging
+import pathlib
+import tempfile
+import warnings
+import webbrowser
 from collections import defaultdict
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
 import matplotlib.pyplot as plt
 import networkx as nx
-from ..utilities import graph_layouts, option_list
-from ..utilities.graph import remove_orphans
-from .tools import _in_ipython
 from matplotlib import cm
 from matplotlib.colors import rgb2hex
-from matplotlib.patches import BoxStyle, ArrowStyle
-import warnings
-import tempfile
-import webbrowser
-import pathlib
-from typing import Literal
+from matplotlib.patches import ArrowStyle, BoxStyle
+
+import finesse
+from finesse.components.general import Connector
+from finesse.components.node import Node, NodeType, Port
+from finesse.env import has_pygraphviz
+
+from ..utilities import class_to_url, graph_layouts, option_list
+from ..utilities.graph import remove_orphans
+from .tools import _in_ipython
+
+if TYPE_CHECKING:
+    import pygraphviz
 
 
 plot_format = Literal["png", "svg"]
@@ -33,8 +44,6 @@ def plot_graph(
     format: plot_format = "svg",
     **kwargs,
 ):
-    from ..env import has_pygraphviz
-
     if graphviz and not has_pygraphviz():
         raise ModuleNotFoundError(
             "The graphviz option requires pygraphviz and graphviz to be installed"
@@ -376,11 +385,6 @@ def graphviz_draw(
     nodes or edges, if that happens increase the |pad| graph_attr or use the
     |png| format.
     """
-    from ..env import has_pygraphviz
-
-    if not has_pygraphviz():
-        raise ModuleNotFoundError("Requires pygraphviz and graphviz to be installed")
-
     if network is None:
         network = model.optical_network
 
@@ -412,6 +416,173 @@ def graphviz_draw(
         A.node_attr["style"] = "filled"
         A.node_attr["label"] = " "
 
+    show_graphviz(A, format=format, path=path, layout=layout, show=show)
+
+
+def plot_dcfields_graph(
+    model: finesse.Model,
+    path: Path | str | None = None,
+    show: bool = True,
+    add_fields: bool = True,
+    add_operators: bool = False,
+) -> pathlib.Path:
+    """Visualize the values of the DC fields in a model in a graph representation.
+    Will run a :class:`finesse.analysis.actions.dc.DCFields` action under the hood.
+
+    Parameters
+    ----------
+    model : finesse.Model
+        Model to visualize
+    path : Path | str | None, optional
+        Save the resulting image to the given path. Defaults to None, which saves in
+        a temporary file that is displayed if 'show' is set to True.
+    show : bool, optional
+        Whether to show the resulting image. In Jupyter environments, shows the plot
+        inline, otherwise opens a webbrowser. Defaults to True.
+    add_fields : bool, optional
+        Whether to show the DC fields values in the nodes of the graph, by default True
+    add_operators : bool, optional
+        Whether to show the couplings between nodes as edge tooltips, by default False.
+        Only supported for plane-wave single frequency models for now.
+
+    Returns
+    -------
+    pathlib.Path
+        Path where the svg was saved
+
+    Raises
+    ------
+    ModuleNotFoundError
+        If pygraphviz is not installed
+    NotImplementedError
+        When ``add_operators`` is True, but the model is not plane-wave single frequency
+    """
+    import pygraphviz
+
+    # prevent circular import
+    from finesse.analysis.actions.dc import DCFields, DCFieldsSolutions
+    from finesse.analysis.actions.operator import Operator, OperatorSolution
+
+    # don't modify the original model
+    model = model.deepcopy()
+
+    dc_sol: DCFieldsSolutions = model.run(DCFields())
+
+    A = pygraphviz.AGraph(directed=True, strict=True, rankdir="LR", newrank=True)
+    A.node_attr["style"] = "filled"
+    A.node_attr["fillcolor"] = "lightyellow"
+
+    kat = model.unparse()
+
+    for n1, n2 in model.optical_network.edges:
+        tooltip_suffix = ""
+        if add_operators:
+            if len(dc_sol.homs) == 1 and len(dc_sol.frequencies) == 1:
+                # TODO this is very slow for large models, the operator action
+                # should have an option to return all operators as a dictionary?
+                op_sol = model.run(Operator(n1, n2))
+                # just for the type hint
+                assert isinstance(op_sol, OperatorSolution)
+                tooltip_suffix = f": {op_sol.operator.squeeze():2.2f}"
+            else:
+                # TODO not sure how to visualize all the different coupling matrices
+                raise NotImplementedError(
+                    "add_operators only supported for plane-wave single-frequency models"
+                )
+
+        A.add_edge(
+            u=n1,
+            v=n2,
+            label="",
+            # will show the coupling on mouseover
+            edgetooltip=f"{n1}->{n2}{tooltip_suffix}",
+            penwidth=2,
+        )
+
+    # we sort the components in the order they appear in the katscript
+    def comp_sorter(key: Connector) -> int:
+        return kat.index(key.name)
+
+    # create a graphviz cluster for every component and every port
+    # port clusters go into the component cluster and nodes go into the port clusters
+    for comp in sorted(model.components, key=comp_sorter):
+        comp: Connector
+        comp_cluster = A.add_subgraph(
+            name=f"cluster_{comp.name}",
+            label=comp.name,
+            bgcolor="lightblue",
+            fontsize=20,
+            URL=class_to_url(type(comp)),
+        )
+        for port in sorted(comp.ports, key=lambda c: c.name):
+            port: Port
+            if port.type is not NodeType.OPTICAL:
+                continue
+            port_cluster = comp_cluster.add_subgraph(
+                name=f"cluster_{port.name}",
+                label=port.name,
+                bgcolor="lightpink",
+                rank="same",
+            )
+            for node in port.nodes:
+                node: Node
+                if node.type is NodeType.OPTICAL:
+                    DC = dc_sol[node]
+
+                    DC_formatted = create_graphviz_table(
+                        DC, dc_sol.frequencies, dc_sol.homs
+                    )
+                    lines = DC_formatted.splitlines()
+                    if len(lines) > 5:
+                        label = "\n".join(lines[:5])
+                        label += "\n..."
+                        tooltip = DC_formatted
+                    else:
+                        label = DC_formatted
+                        tooltip = node.full_name
+                    node_label = node.name
+                    if add_fields:
+                        node_label = node.name + "\n" + label
+
+                    port_cluster.add_node(
+                        node.full_name,
+                        label=node_label,
+                        tooltip=tooltip,
+                        shape="box",
+                    )
+    if len(dc_sol.frequencies) > 1:
+        A.add_node(
+            n="f_legend",
+            shape="box",
+            style="",
+            label="FREQUENCY LEGEND\n"
+            + "\n".join(f"f{i}: {f:3.1f}hz" for i, f in enumerate(dc_sol.frequencies)),
+        )
+
+    return show_graphviz(A=A, format="svg", path=path, layout="dot", show=show)
+
+
+def create_graphviz_table(fields, frequencies, homs):
+    table = ""
+    for i, _ in enumerate(frequencies):
+        for j, (n, m) in enumerate(homs):
+            label = ""
+            if len(frequencies) > 1:
+                label += f"f{i}"
+                if len(homs) > 1:
+                    label += " "
+            if len(homs) > 1:
+                label += f"{n}{m}"
+            if len(label) > 0:
+                label += ": "
+            value = f"{fields[:, i, j].squeeze():2.2f}"
+            table += label + value + "\n"
+    return table
+
+
+def show_graphviz(
+    A: pygraphviz.AGraph, format: str, path: str | Path | None, layout: str, show: bool
+) -> pathlib.Path:
     suffix = f".{format}"
     if path is None:
         path = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
@@ -422,7 +593,7 @@ def graphviz_draw(
 
     if _in_ipython():
         A.draw(path=fullpath, format=format, prog=layout)
-        from IPython.display import display, Image, SVG
+        from IPython.display import SVG, Image, display
 
         with open(fullpath, "rb") as f:
             byt = f.read()
@@ -446,6 +617,7 @@ def graphviz_draw(
                 if isinstance(path, tempfile._TemporaryFileWrapper):
                     path.close()
                 Image.open(path.name).show()
+    return pathlib.Path(fullpath)
 
 
 def graphviz_draw_beam_trace(
@@ -515,7 +687,7 @@ def graphviz_draw_beam_trace(
 
     byt = A.draw(format=format, prog=layout)
 
-    from IPython.display import Image, SVG
+    from IPython.display import SVG, Image
 
     if format == "svg":
         out = SVG(byt)

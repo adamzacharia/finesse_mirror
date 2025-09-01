@@ -273,6 +273,8 @@ class Eigenmodes(Action):
 
 
 class OperatorSolution(BaseSolution):
+    connections: tuple[tuple[str, str], ...]
+    operator: np.ndarray
     """Contains solution to the Operator action. The main result is the `operator`
     attribute which describes the operator taking the field from start to end node.
 
@@ -286,6 +288,8 @@ class OperatorSolution(BaseSolution):
         The operator describing the propagation from start
         to end node.
     """
+    connections: tuple[tuple[str, str], ...]
+    operator: np.ndarray
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
