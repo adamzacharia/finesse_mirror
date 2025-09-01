@@ -11,14 +11,7 @@
 #   - Documentation for the syntax here can be found at
 #     https://docs.gitlab.com/ee/ci/yaml/gitlab_ci_yaml.html.
 #   - IGWN CI templates are used here for convenience. More information can be found at
-#     https://computing.docs.ligo.org/gitlab-ci-templates/. 
-
-# Include IGWN computing templates. These set up common testing environments such as
-# conda. Use a fixed git commit for forward compatibility. This can be periodically
-# changed to pull in later enhancements to the templates.
-include:
-  - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/conda.yml'  # 2022-01-27
-  - remote: 'https://git.ligo.org/computing/gitlab-ci-templates/-/raw/caf6297a42b914d9a59649e3fcace383062f4d21/macports.yml'  # 2022-01-27
+#     https://computing.docs.ligo.org/gitlab-ci-templates/.
 
 # https://docs.gitlab.com/ee/ci/jobs/job_control.html#avoid-duplicate-pipelines
 workflow:
@@ -213,19 +206,14 @@ build/manylinux/x86_64/py313:
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
 build/conda-linux/x86_64/py313: # NOTE use latest stable python
-#  rules:
-#    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  extends:
-    - .conda:base
+  image: condaforge/miniforge3
   before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
     - git fetch --tags
-    # Set up the environment.
-    - mamba create -n finesse python=3.13 # NOTE use latest stable python
+    - source /opt/conda/etc/profile.d/conda.sh
+    - conda create -n finesse python=3.13 # NOTE use latest stable python
     - conda activate finesse
-    - mamba env update -f environment.yml
+    - conda env update -f environment.yml
     - python --version
     - make install-conda
   script:
@@ -412,11 +400,9 @@ test/igwnconda-linux/x86_64/py311:
   allow_failure: true  # Allow failure for now in case of package errors from igwn
   needs:
     - build/manylinux/x86_64/py311 # needs to match igwn yaml below
-  extends:
-    - .conda:base
+  image: condaforge/miniforge3
   before_script:
-    # Run the `before_script` from the template.
-    - !reference [".conda:base", before_script]
+    - source /opt/conda/etc/profile.d/conda.sh
     - apt update
     - apt install -y curl
     # Set up the environment.
