@@ -3773,7 +3773,7 @@ class Model(Freezable):
         Returns
         -------
         Table
-            A finesse table
+            A :class:`finesse.utilities.table.Table`
         """
         table = []
 
