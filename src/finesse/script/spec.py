@@ -651,7 +651,9 @@ class KatSpec:
         ## Connectors.
         self.register_element(make_element(components.Space, "space", short_name="s"))
         self.register_element(make_element(components.Wire, "wire", short_name="w"))
-        self.register_element(make_element(components.Nothing, "nothing"))
+        self.register_element(
+            make_element(components.Nothing, "nothing", short_name="pl")
+        )
 
         ## Mechanics.
         self.register_element(make_element(mechanical.FreeMass, "free_mass"))
