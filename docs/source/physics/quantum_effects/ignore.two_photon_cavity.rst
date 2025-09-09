@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _ignore_two_photon_cavity:
 

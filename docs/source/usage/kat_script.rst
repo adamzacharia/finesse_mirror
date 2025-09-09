@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _syntax:
 
@@ -20,7 +20,7 @@ Quick reference
 ===============
 
 You can quickly get help for particular syntax in an interactive Python environment by
-calling the :func:`~syntax` function:
+calling the ``syntax`` function:
 
 .. jupyter-execute::
 
@@ -499,7 +499,7 @@ low-level objects that give a large degree of control over how the new directive
 behave. For ordinary elements and analyses the convenience functions
 :func:`.make_element` and :func:`.make_analysis` are available to simplify the process.
 
-The module variable :data:`~finesse.script.spec.KATSPEC` holds an instance of
+The module variable :data:`finesse.script.spec.KATSPEC` holds an instance of
 :class:`.KatSpec` intended for use in user code to register new elements, commands, and
 analyses at runtime. Directives registered using this object become available in the
 parse/unparse functions and methods throughout |Finesse| automatically:

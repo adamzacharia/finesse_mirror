@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 Linear time invariant system modelling
 **************************************

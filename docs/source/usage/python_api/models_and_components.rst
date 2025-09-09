@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _models_components_python:
 
@@ -14,7 +14,7 @@ supported in Python API, whereas only a subset are support in KatScript.
 .. note::
 
     If you want to know how to map a KatScript command to a Python method or class you
-    can inspect the :meth:`.finesse.script.spec.KatSpec._register_constructs` method in
+    can inspect the ``_register_constructs`` method in
     :source:`script/spec.py` which sets up the various links between KatScript and
     Python API.
 
@@ -84,7 +84,7 @@ depending on your use case.
 
 
 Specifying ports on Space components
-____________________________________
+------------------------------------
 
 Directly adding a Space element is the most low-level option.
 We first create and add the components for a simple cavity:
@@ -109,7 +109,7 @@ And then we create :class:`.finesse.components.space.Space` components, connecti
     s2 = m.add(Space("s2", portA=m1.p2, portB=m2.p1))
 
 Using the connect method
-________________________
+------------------------
 
 The :meth:`.finesse.model.Model.connect` connects the provided components or ports
 together and returns the created space/wire component. It tries to connect in a "smart"
@@ -130,7 +130,7 @@ way, so it can be useful to use the verbose argument to see what is happening.
 
 
 Using the link method
-_____________________
+---------------------
 
 The :meth:`.finesse.model.Model.link` method calls the
 :meth:`.finesse.model.Model.connect` method between each pair of components provided.
@@ -154,7 +154,8 @@ component you need to specify which port to in and which to go out, as seen with
 :code:`m1` above.
 
 Using the chain method
-______________________
+----------------------
+
 This method is documented for completeness but maybe removed later as link and
 connect above are used far more frequently.
 
@@ -240,8 +241,8 @@ the component network, using the ``network_type`` argument:
     print(m.component_tree(m.l1.p1.o, network_type=NetworkType.OPTICAL))
 
 
-Using plot_graph
-----------------
+Using graphviz
+--------------
 
 You can also directly visualize the :ref:`model_graph` by using :mod:`networkx` via
 :meth:`.finesse.model.Model.plot_graph`.
@@ -275,16 +276,22 @@ in tandem.
 
     m.plot_graph(network_type="optical", graphviz=True, root="bs.p2.o", radius=2)
 
+An alternative visualization method is :meth:`finesse.model.Model.plot_dcfields_graph`, which includes the output of the :class:`finesse.analysis.actions.dc.DCFields` action in the visualization:
+
+.. jupyter-execute::
+
+    m.plot_dcfields_graph()
+
+
 
 Component freezing and unfreezing
 =================================
 
 Freezing and unfreezing components is a way to prevent the user from adding new
-attributes of a model element accidentally. This stops the user from making
-commong typos, such as setting ``mirror.r`` instead of ``mirror.R``.
-The :class:`~finesse.element.ModelElement` base class, which all components and
-detectors inherit from, has a :meth:`~finesse.element.ModelElement._freeze` and
-:meth:`~finesse.element.ModelElement._unfreeze` method.
+attributes of a model element accidentally. This stops the user from making commong
+typos, such as setting ``mirror.r`` instead of ``mirror.R``. The
+:class:`~finesse.element.ModelElement` base class, which all components and detectors
+inherit from, has a ``_freeze`` and ``_unfreeze`` method.
 
 If the user wants to store additional attributes for a component, they can
 unfreeze it, set the attributes, and then freeze it again. This can be useful

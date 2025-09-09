@@ -261,7 +261,7 @@ class SensingMatrixSolution(BaseSolution):
             Names of readouts to show, defaults to all if None
         tablefmt : str, optional
             Either 'pandas' for pandas formatting, or anything else to
-            use `finesse.utilities.Table`. Defaults to 'pandas' if available.
+            use `finesse.utilities.tables.Table`. Defaults to 'pandas' if available.
         numfmt : str or func or array, optional
             Either a function to format numbers or a formatting string. The
             function must return a string. Can also be an array with one option per
@@ -603,9 +603,10 @@ class CheckLinearity(Action):
     Parameters
     ----------
     *locks : list, optional
-        A list of locks to use in each RunLocks step.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
+        A list of locks to use in each :class:`finesse.analysis.actions.locks.RunLocks`
+        step. Acts like \\*locks parameter in
+        :class:`finesse.analysis.actions.locks.RunLocks`: if not provided, all locks in
+        model are used.
 
     num_points : int
         Number of points to plot in the DOF range.

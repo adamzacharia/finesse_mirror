@@ -13,6 +13,7 @@ from ..parameter import float_parameter
 from ..components.general import LocalDegreeOfFreedom
 from finesse.exceptions import FinesseException
 from ..utilities import zpk_fresp
+from finesse.components.general import MechanicalConnector
 
 from libc.stdlib cimport free, calloc
 
@@ -27,17 +28,6 @@ LOGGER = logging.getLogger(__name__)
 
 cdef extern from "constants.h":
     long double PI
-
-
-def get_mechanical_port(connect_to):
-    # Handle different types of elements or mech ports to connect to
-    if isinstance(connect_to, Connector):
-        mech_ports = [p for p in connect_to.ports if p.type == NodeType.MECHANICAL]
-        if len(mech_ports) > 1:
-            raise Exception(f"{connect_to} has more than one mechanical node so please specify which to use.")
-        return mech_ports[0]
-    else:
-        return connect_to
 
 
 cdef class MIMOTFWorkspace(ConnectorWorkspace):
@@ -172,7 +162,7 @@ class FreeMassWorkspace(ConnectorWorkspace):
 @float_parameter("mass", "Mass", units="kg")
 @float_parameter("I_pitch", "Moment of inertia (pitch)", units="kg·m^2")
 @float_parameter("I_yaw", "Moment of inertia (yaw)", units="kg·m^2")
-class FreeMass(Connector):
+class FreeMass(MechanicalConnector):
     """Simple free mass suspension of an object.
 
     The object being suspended must have a mechanical port with
@@ -180,23 +170,11 @@ class FreeMass(Connector):
     """
 
     def __init__(self, name, connected_to, mass=np.inf, I_yaw=np.inf, I_pitch=np.inf):
-        super().__init__(name)
-        self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        super().__init__(name, connected_to)
         self.mass = mass
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
 
-        # Add motion and force nodes to mech port.
-        # Here we duplicate the already created mechanical
-        # nodes in some other connector element
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", None, mech_port.z)
-        self.mech._add_node("yaw", None, mech_port.yaw)
-        self.mech._add_node("pitch", None, mech_port.pitch)
-        self.mech._add_node("F_z", None, mech_port.F_z)
-        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
-        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
         # We just have direct coupling between DOF, no cross-couplings
         self._register_node_coupling(
             "F_to_Z", self.mech.F_z, self.mech.z,
@@ -220,9 +198,6 @@ class FreeMass(Connector):
         self.dofs.pitch = LocalDegreeOfFreedom(f"{self.name}.dofs.pitch", None, self.mech.pitch, 1)
         self.dofs.F_pitch = LocalDegreeOfFreedom(f"{self.name}.dofs.F_pitch", None, self.mech.F_pitch, 1, AC_OUT=self.mech.pitch)
 
-    @property
-    def connected_to(self):
-        return self.__connected_to
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -267,7 +242,7 @@ class PendulumMassWorkspace(ConnectorWorkspace):
 @float_parameter("I_yaw", "Moment of inertia (yaw)", units="kg·m^2")
 @float_parameter("Qpitch", "Qpitch", units="")
 @float_parameter("fpitch", "fpitch", units="Hz")
-class Pendulum(Connector):
+class Pendulum(MechanicalConnector):
     """Simple pendulum suspension of an object.
 
     The object being suspended must have a mechanical port with
@@ -275,9 +250,7 @@ class Pendulum(Connector):
     """
 
     def __init__(self, name, connected_to, mass=np.inf, Qz=1000, fz=1, I_yaw=np.inf, Qyaw=1000, fyaw=1, I_pitch=np.inf, Qpitch=1000, fpitch=1):
-        super().__init__(name)
-        self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        super().__init__(name, connected_to)
         self.mass = mass
         self.Qz = Qz
         self.fz = fz
@@ -288,16 +261,6 @@ class Pendulum(Connector):
         self.I_yaw = I_yaw
         self.I_pitch = I_pitch
 
-        # Add motion and force nodes to mech port.
-        # Here we duplicate the already created mechanical
-        # nodes in some other connector element
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", None, mech_port.z)
-        self.mech._add_node("yaw", None, mech_port.yaw)
-        self.mech._add_node("pitch", None, mech_port.pitch)
-        self.mech._add_node("F_z", None, mech_port.F_z)
-        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
-        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
         # We just have direct coupling between DOF, no cross-couplings
         self._register_node_coupling(
             "F_to_Z", self.mech.F_z, self.mech.z,
@@ -331,10 +294,6 @@ class Pendulum(Connector):
         self.dofs.F_yaw= LocalDegreeOfFreedom(
             f"{self.name}.dofs.F_yaw", None, self.mech.F_yaw, 1, AC_OUT=self.mech.yaw
         )
-
-    @property
-    def connected_to(self):
-        return self.__connected_to
 
     def _get_workspace(self, sim):
         if sim.signal:
@@ -376,7 +335,7 @@ class SuspensionZPKWorkspace(ConnectorWorkspace):
     pass
 
 
-class SuspensionZPK(Connector):
+class SuspensionZPK(MechanicalConnector):
     """A suspension that models multiple poles and zeros for the z, yaw, or pitch motion of an optic.
     The user must ensure that minus signs are correct for this transfer function as well as defining
     complex conjugae pairs for physically correct behaviour.
@@ -410,21 +369,8 @@ class SuspensionZPK(Connector):
     """
 
     def __init__(self, name, connected_to, zpk_plant):
-        super().__init__(name)
-        self.__connected_to = connected_to
-        mech_port = get_mechanical_port(connected_to)
+        super().__init__(name, connected_to)
         self.zpk_plant = zpk_plant
-
-        # Add motion and force nodes to mech port.
-        # Here we duplicate the already created mechanical
-        # nodes in some other connector element
-        self._add_port("mech", NodeType.MECHANICAL)
-        self.mech._add_node("z", None, mech_port.z)
-        self.mech._add_node("F_z", None, mech_port.F_z)
-        self.mech._add_node("yaw", None, mech_port.yaw)
-        self.mech._add_node("F_yaw", None, mech_port.F_yaw)
-        self.mech._add_node("pitch", None, mech_port.pitch)
-        self.mech._add_node("F_pitch", None, mech_port.F_pitch)
         self.zpks = []
 
         for (output, input), zpk in zpk_plant.items():

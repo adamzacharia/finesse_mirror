@@ -551,9 +551,10 @@ class DragLocks(Action):
     Parameters
     ----------
     *locks : list, optional
-        A list of locks to use in each RunLocks step.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
+        A list of locks to use in each :class:`finesse.analysis.actions.locks.RunLocks`
+        step. Acts like the \\*locks parameter in
+        :class:`finesse.analysis.actions.locks.RunLocks`: if not provided, all locks in
+        model are used.
 
     parameters : list
         A list of strings. Each element should correspond
@@ -843,7 +844,7 @@ class SetLockGains(Action):
                 raise ZeroDivisionError(f"{lock.name} found a gain of zero")
             lock.gain = -self.gain_scale / gain
             if self.verbose:
-                print(f'{lock.name}: {lock.gain}')
+                print(f"{lock.name}: {lock.gain}")
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:

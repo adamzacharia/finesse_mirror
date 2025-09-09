@@ -69,7 +69,8 @@ from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
-from .plotting.graph import plot_format
+from finesse.plotting.graph import plot_dcfields_graph, plot_format
+
 from finesse.utilities.collections import OrderedSet
 
 
@@ -1251,8 +1252,8 @@ class Model(Freezable):
         """A convenience property to retrieve a list of the names of each
         :class:`.TraceDependency` instance in :attr:`.Model.trace_order`.
 
-        :`getter`: Returns a list of the names of the dependencies in the order they will
-        be traced. Read-only.
+        :`getter`: Returns a list of the names of the dependencies in the order they
+        will be traced. Read-only.
         """
         return [d.name for d in self.trace_order]
 
@@ -1517,7 +1518,7 @@ class Model(Freezable):
 
         are_changing : boolean, optional
             Filter if Parameter has a value that will be marked as changing during a simulation.
-            Note this might be a user chaniging variable or a symbolic value whose arguments
+            Note this might be a user changing variable or a symbolic value whose arguments
             are changing.
 
         are_symbolic : boolean, optional
@@ -1852,8 +1853,9 @@ class Model(Freezable):
 
     def get(self, attr):
         """Get an attribute of the model using a string path representation like
-        `l1.p1.o.q`. If a :class:`ModelElement`, :class:`Node`, or a :class:`Port` is
-        given it will try to return the equivalent object in this model.
+        `l1.p1.o.q`. If a :class:`finesse.element.ModelElement`,
+        :class:`finesse.components.node.Node`, or a :class:`finesse.components.node.Port`
+        is given it will try to return the equivalent object in this model.
 
         Parameters
         ----------
@@ -1878,7 +1880,7 @@ class Model(Freezable):
 
         See Also
         --------
-        :method:`Model.get_element`
+        :meth:`finesse.model.Model.get_element`
         """
         if isinstance(attr, str):
             return self._reduce_model_path(attr.strip().split("."))
@@ -3050,7 +3052,7 @@ class Model(Freezable):
         remove_mechanical_to_mechanical : bool, optional
             If true, mechanical to mechanical node edges are removed. On by
             default as the result block diagram is complicated.
-        *nodes : :class:`Node`
+        *nodes : :class:`finesse.components.node.Node`
             Nodes to show the path of
         """
         from finesse.utilities.blockdiag import display_loops_blockdiag
@@ -3078,9 +3080,9 @@ class Model(Freezable):
         layout : str, optional
             The networkx plotting layout engine, see NetworkX manual for more details.
             Choose from:
-                circular, fruchterman_reingold, kamada_kawai, multipartite,
-                planar, random, shell, spectral, spiral, spring, neato, dot,
-                fdp, sfdp, or circo
+            circular, fruchterman_reingold, kamada_kawai, multipartite,
+            planar, random, shell, spectral, spiral, spring, neato, dot,
+            fdp, sfdp, or circo
         graphviz : bool, optional
             Whether to use the graphviz library for better node layouts
             (needs optional dependency), by default True
@@ -3161,6 +3163,10 @@ class Model(Freezable):
             format=format,
             **kwargs,
         )
+
+    # This binds the function as method to this class, it will pass the model as the
+    # first argument. No need to copy over signature and docstring this way.
+    plot_dcfields_graph = plot_dcfields_graph
 
     def __toggle_param_locks(self, state):
         """Togglin."""
@@ -3471,7 +3477,7 @@ class Model(Freezable):
     @locked_when_built
     def _build(self, frequencies=None, simulation_type=None, simulation_options=None):
         """
-        NOTE: Consider using :function:`finesse.model.Model.built()`
+        NOTE: Consider using :func:`finesse.model.Model.built`
         instead of this method.
 
         This is the first step required to run a

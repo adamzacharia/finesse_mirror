@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 
 Building and interacting with models
 ====================================

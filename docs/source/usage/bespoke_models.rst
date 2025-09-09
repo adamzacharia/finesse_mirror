@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 Bespoke GW Models
 ------------------
@@ -87,4 +87,4 @@ the transfer function::
     )
 
 For further information, please see the documentation for the extension packages,
-or see the :doc:`../getting_started/getting_help`_ page.
+or see the :doc:`../getting_started/getting_help` page.

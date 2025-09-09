@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example7:
 
 Squeezing and homodyne detection

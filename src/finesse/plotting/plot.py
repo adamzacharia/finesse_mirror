@@ -1904,10 +1904,12 @@ def rescale_axes_SI_units(
     Recsale a plot into units of milli on the xaxis and kilo on the y
     with 2 decimal places on x and 3 on y:
 
-    rescale_axes_SI_units(
-        xaxis='m', fmt_xaxis="{:.2f}",
-        yaxis='k', fmt_yaxis="{:.3f}"
-    )
+    .. code-block:: python
+
+        rescale_axes_SI_units(
+            xaxis='m', fmt_xaxis="{:.2f}",
+            yaxis='k', fmt_yaxis="{:.3f}"
+        )
     """
     import matplotlib.pyplot as plt
     from matplotlib import ticker

@@ -1,6 +1,6 @@
-.. include:: /defs.hrst
 
-.. _migrate_trace::
+
+.. _migrate_trace:
 
 Trace verbosity
 ---------------

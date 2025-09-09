@@ -86,7 +86,7 @@ cdef class ArraySolution(BaseSolution):
         Name to give to this analysis
 
     parent : :class:`.BaseSolution`
-        Parent solutions that have preceeded this solution being calculated.
+        Parent solutions that have preceded this solution being calculated.
         Can be `None`.
 
     x : tuple(ndarray)
@@ -169,7 +169,7 @@ cdef class ArraySolution(BaseSolution):
 
         Parameters
         ----------
-        detector_workspaces : iterable[:class:`DetectorWorkspaces`]
+        detector_workspaces : iterable[:class:`finesse.detectors.workspace.DetectorWorkspace`]
             A collection of detector workspaces that should be called and the
             output saved into this solution.
         """

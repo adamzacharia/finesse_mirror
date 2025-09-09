@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _serialisation_python:
 
@@ -38,10 +38,10 @@ objects can be saved and loaded. However, there are several downsides to Pickle:
 With this being said, it is still very useful to be able to save and load
 models for temporary short term storage, such as when running an optimisation
 and saving the state of the model at each iteration. Or serialising models to
-distribute to other processors in a cluster or multi core system.
+:ref:`distribute to other processors in a cluster or multi core system <parallel_processing>`.
 
 The interface to load and save models is very simple. The
-:meth:`.finesse.model.Model.save` and :meth:`.finesse.model.load` methods can be
+:meth:`.finesse.model.Model.save` and :func:`.finesse.model.load` methods can be
 used like so:
 
 .. jupyter-execute::

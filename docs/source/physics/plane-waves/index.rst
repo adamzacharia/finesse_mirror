@@ -9,3 +9,4 @@ Plane-wave optics
     beam_splitter
     modulation_light_fields
     input_fields
+    cavities

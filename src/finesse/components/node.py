@@ -7,7 +7,7 @@ import logging
 import weakref
 from collections import OrderedDict
 from copy import deepcopy
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from .. import components
 from ..env import warn
@@ -19,6 +19,7 @@ from ..symbols import Constant
 if TYPE_CHECKING:
     from finesse.element import ModelElement
     from finesse.detectors import Detector
+    from finesse.components.general import MechanicalConnector
 
 LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,9 @@ class Port(Freezable):
         self.__type = node_type
         self.__nodes = OrderedDict()
         self.__enabled = True
+        # keep track of Mechanical connectors already using this port to prevent
+        # double connections
+        self.mechanical_connection: MechanicalConnector | None = None
         self._freeze()
 
     def __deepcopy__(self, memo):
@@ -213,7 +217,7 @@ class Port(Freezable):
     @property
     def attached_to(self):
         """Components that this port is attached to. Optical ports are only ever
-        connected to :class:`Space` elements. Ports containing signal nodes can have
+        connected to :class:`.Space` elements. Ports containing signal nodes can have
         multiple connections and returns a Set.
 
         :`getter`: Returns the component this port is attached to, or returns None
@@ -276,13 +280,13 @@ class Port(Freezable):
         """Get a node at this port by its name."""
         return self.__nodes[name]
 
-    def get_unique_node(self, predicate: callable):
+    def get_unique_node(self, predicate: Callable[[Node], bool]):
         """Returns the unique node at this port that satisfies the provided predicate.
         If multiple nodes satisfy this predicate then a RuntimeError is raised.
 
         Parameters
         ----------
-        predicate : callable(components.Node) -> bool
+        predicate : Callable[[Node], bool]
             A callable that accepts a Node and returns a boolean value
 
         Examples
@@ -486,7 +490,7 @@ class Node:
     def connections(self):
         """Connections of this node.
 
-        :`getter`: Returns a collection of :class:`.Space`, :class:`.Wire`, or :class:`DegreeOfFreedom` objects attached to this node (read-only).
+        :`getter`: Returns a collection of :class:`.Space`, :class:`.Wire`, or :class:`.DegreeOfFreedom` objects attached to this node (read-only).
         """
 
         try:

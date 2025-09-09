@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+
 .. _installation-first:
 
 First Install
@@ -46,7 +46,7 @@ If you already have Python installed on your machine and you are using it regula
 For Windows users without Conda installed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#. Download the Python 3.10 Miniconda installer from `the Miniconda website <https://docs.conda.io/en/latest/miniconda.html#windows-installers>`_.
+#. Download the Python 3.12 Miniconda installer from the `Miniconda website <https://docs.conda.io/en/latest/miniconda.html#windows-installers>`_.
 #. Open the executable and follow the instructions on the screen. You can just use all default settings given by the installer.
 #. Once Miniconda has been installed, search for "Anaconda Prompt" in the start menu (press the Windows key and type "Anaconda Prompt"). This will open a new command window which can run Conda and Python.
 #. Type :code:`conda info` and press enter. If the installation has been successful, you should see the information related to Conda on the screen.
@@ -60,12 +60,14 @@ Now move on to :ref:`installing-with-conda`.
 For MacOS users without Conda installed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#. Download and run the appropriate Python 3.10 Miniconda3 installer for your machine `the Miniconda website <https://docs.conda.io/en/latest/miniconda.html#macos-installers>`_.
-#. Type :code:`conda info` and you should see the information related to Conda on the screen.
+#. Download and run the appropriate `Python 3.12 Miniconda3 installer macos
+   <https://docs.conda.io/en/latest/miniconda.html#macos-installers>`_ for your machine.
+#. Type :code:`conda info` and you should see the information related to Conda on the
+   screen.
 
 .. (TODO: screen)
 
-For additional instructions, `see here <https://conda.io/projects/conda/en/stable/user-guide/install/macos.html>`_.
+`Additional instructions <https://conda.io/projects/conda/en/stable/user-guide/install/macos.html>`_.
 
 The main Conda environment will be activated each time you open a new terminal and will be ready for you to use straight away. You can tell that the environment is activated by the fact that :code:`(base)` should now appear before each line in the terminal. If you want to switch off the environment, simply type :code:`conda deactivate`.
 
@@ -76,8 +78,11 @@ Now move on to :ref:`installing-with-conda`.
 For Linux users without Conda installed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#. Download and run the appropriate Python 3.10 Miniconda3 installer for your machine `the Miniconda website <https://docs.conda.io/en/latest/miniconda.html#linux-installers>`_.
-#. Type :code:`conda info` and you should see the information related to Conda on the screen.
+#. Download and run the appropriate `Python 3.12 Miniconda3 linux
+   installer <https://docs.conda.io/en/latest/miniconda.html#linux-installers>`_ for your
+   machine.
+#. Type :code:`conda info` and you should see the information related to Conda on the
+   screen.
 
 For additional instructions, `see here <https://conda.io/projects/conda/en/stable/user-guide/install/linux.html>`_.
 
@@ -100,7 +105,7 @@ Note: If your conda installation in sufficiently old, it may need to be reinstal
 
 Create and activate a new environment for |Finesse|::
 
-    conda create -n finesse python=3.10
+    conda create -n finesse python=3.12
     conda activate finesse
 
 Install the |Finesse| and Jupyter packages from conda-forge::

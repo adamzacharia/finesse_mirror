@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _frequency_response_actions:
 
@@ -26,8 +26,7 @@ The previous section described how transfer functions are computed from electric
 mechanical nodes to electrical and mechanical nodes using the
 :class:`.FrequencyResponse` action. There are a total of four frequency response actions
 which calculate transfer functions between optical nodes as well so that optical modes
-can be probed directly. This is especially useful when analyzing quantum noise as
-described in :ref:`two_photon_transfer`. The four actions are
+can be probed directly. This is especially useful when analyzing quantum noise. The four actions are
 
    - :class:`.FrequencyResponse`: {electrical,mechanical} -> {electrical,mechanical}
    - :class:`.FrequencyResponse2`: optical -> {electrical,mechanical}
@@ -40,7 +39,7 @@ In this section we use these four actions to analyze a simple Fabry-Perot cavity
 Pound-Drever-Hall :cite:`Black_2001` readout.
 
 Setting up the model
-***************
+********************
 
 .. jupyter-execute::
 
@@ -65,7 +64,7 @@ Setting up the model
     model.phase_config(zero_k00=False)
 
 If you are using higher order modes, you would also add a :class:`Cavity
-<finesse.components.Cavity>` to use the mode of the cavity to define the
+<finesse.components.cavity.Cavity>` to use the mode of the cavity to define the
 modal basis. See :ref:`modal_basis` for details. Here we manually set a
 mismatched beam parameter for illustrative purposes so that there will be
 coupling between the HOMs and the fundamental.
