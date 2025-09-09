@@ -53,7 +53,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) :
 
     Notes
     -----
-    This is based on the calculations in [1]. The zeros of this function
+    This is based on the calculations in :cite:`vinet_liv_rev`. The zeros of this function
     are used in multiple calculations throughout the text.
 
     This algorithm finds the first two zeros of the 0th order bessel function
@@ -63,9 +63,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) :
     For higher order bessels, the zeros are always between the zeros of n-1 zeros
     which can be used as bounds for root finding.
 
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
+
     """
     cdef:
         Py_ssize_t n, s
@@ -113,7 +111,7 @@ cpdef zeros_of_xjn_1_chi_jn(double chi, int n_max, int s_max, double accuracy) :
 
 def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     """Returns beam intensity overlap coefficients as calculated by Eq 3.33
-    in [1].
+    in :cite:`vinet_liv_rev`.
 
     Parameters
     ----------
@@ -127,8 +125,8 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
         Reduced radiation constant
     eta_n_s : array_like
         2D array with dimensions (n_max, s_max) for the n-th order Bessel
-        and the first s zeros of the Bessel equation 3.11 [1].
-        See :meth:`.zeros_of_xjn_1_chi_jn` to compute these.
+        and the first s zeros of the Bessel equation 3.11 :cite:`vinet_liv_rev`.
+        See :func:`finesse.thermal.hello_vinet.zeros_of_xjn_1_chi_jn` to compute these.
     eta_n_s_sq : array_like
         Cached (eta_n_s)^2 values
 
@@ -137,9 +135,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
     This is currently limited to computing only the LG00 mode, higher order
     modes are still on the todo list.
 
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
+
     """
     y_0_s = eta_n_s_sq[0,:] * w**2/ (8*a*a) # Eq 3.37
     L_n = eval_laguerre(n, y_0_s)
@@ -150,7 +146,7 @@ def get_p_n_s(a, w, n, m, chi, eta_n_s, eta_n_s_sq):
 
 def eval_p_n_s_numerical(result):
     """Evaluates a Fourier-Bessel decomposition fit performed with
-    :meth:`.get_p_n_s_numerical`.
+    :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`.
 
     Returns
     -------
@@ -177,7 +173,7 @@ def get_p_n_s_numerical(I, a, s_max, material, barrel_material = None, n_max=0, 
     material : Material
         Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     n_max : int, optional
         Number of bessel functions to expand with, typically 0
     T_ext : float, optional
@@ -236,7 +232,7 @@ def get_p_n_s_numerical(I, a, s_max, material, barrel_material = None, n_max=0, 
     Notes
     -----
     This returns beam intensity overlap coefficients as calculated by Eq 3.15
-    in [1] for an arbitrary radial intensity distribution.
+    in :cite:`vinet_liv_rev` for an arbitrary radial intensity distribution.
     Typically n_max=0 and s_max is chosen for the required fit.
     The integral is performed using composite Newton-Cotes rule, which by
     default is set to a Simpsons Rule (order 2) which provides better accuracy
@@ -244,15 +240,11 @@ def get_p_n_s_numerical(I, a, s_max, material, barrel_material = None, n_max=0, 
     are not necessarily more accurate as over-fitting from using too high
     a polynomial order can introduce artifacts.
 
-    The resulting fit can be compared using the returned values by
-    passing the tuple of results to :meth:`.eval_p_n_s_numerical`.
-    Comparing the above to the original intensity will show how accurate
-    the fit is and will determine what s_max and weight ordering you should
-    use. Sharp features in the intensity will not fit well.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
+    The resulting fit can be compared using the returned values by passing the tuple of
+    results to :func:`finesse.thermal.hello_vinet.eval_p_n_s_numerical`.
+    Comparing the above to the original intensity will show how accurate the fit is and
+    will determine what s_max and weight ordering you should use. Sharp features in the
+    intensity will not fit well.
     """
     if barrel_material:
         emiss_face = material.emiss
@@ -306,9 +298,9 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, barrel_material=None, T
     w : float
         spot size radius
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -330,13 +322,11 @@ def substrate_temperatures_HG00(r, z, a, h, w, material, barrel_material=None, T
 
     Notes
     -----
-    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+    This is using equation 3.20 and 3.25 in :cite:`vinet_liv_rev` for :math:`\phi=0`.
 
     Currently only works for n_max == 0.
 
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
+
     """
     assert(n_max == 0)
     # Compute data for HG00 heating
@@ -363,12 +353,12 @@ def substrate_temperatures(data, z, h):
     """Computes the 2D substrate temperature distribution per
     Watt of absorbed power in each of the coating and substrate
     for an arbitrary axisymmetric heating irradiance computed
-    with :meth:`.p_n_s_numerical`.
+    with :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`.
 
     Parameters
     ----------
     data : tuple
-        Irradiance fit data from :meth:`.p_n_s_numerical`
+        Irradiance fit data from :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`
     z : ndarray
         Longitudinal points, should sample points between -h/2 and h/2.
         Sampling outside this region will yield incorrect results.
@@ -387,13 +377,9 @@ def substrate_temperatures(data, z, h):
 
     Notes
     -----
-    This is using equation 3.20 and 3.25 in [1] for :math:`\phi=0`.
+    This is using equation 3.20 and 3.25 in :cite:`vinet_liv_rev` for :math:`\phi=0`.
 
     Currently only works for n_max == 0.
-
-    .. [1] Jean-Yves Vinet, "On Special Optical Modes and Thermal Issues in
-        Advanced Gravitational Wave Interferometric Detectors"
-        Living Review 2009
     """
     # custom irradiance used
     r, _, chi_face, p_n_s, eta_n_s, Jn_k_ns_r_a, material = data
@@ -439,9 +425,9 @@ def thermal_lenses_HG00(r, a, h, w, material, barrel_material = None, T_ext=293.
     w : float
         spot size radius
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel cotaing material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -489,12 +475,12 @@ def thermal_lenses(data, h):
     """Computes the substrate thermal lens per Watt of absorbed
     power in each of the coating and substrate for an arbitrary
     axisymmetric heating irradiance computed with
-    :meth:`.get_p_n_s_numerical`.
+    :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`.
 
     Parameters
     ----------
     data : tuple
-        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+        Irradiance fit data from :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`
     h : float
         mirror thickness
 
@@ -562,9 +548,9 @@ def substrate_thermal_expansion_depth_HG00(r, z, a, h, w, material, barrel_mater
     w : float
         spot size radius
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel cotaing material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -606,12 +592,12 @@ def substrate_thermal_expansion_depth(data, z, h):
     """Computes the depth displacements throughout the bulk
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a custom axisymmetric
-    heating beam, see :meth:`.get_p_n_s_numerical`.
+    heating beam, see :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`.
 
     Parameters
     ----------
     data : tuple
-        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+        Irradiance fit data from :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`
     z : ndarray
         Longitudinal points, should sample points between -h/2 and h/2.
         Sampling outside this region will yield incorrect results.
@@ -683,9 +669,9 @@ def surface_deformation_coating_heating_HG00(r, a, h, w, material, barrel_materi
     w : float
         spot size radius
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel cotaing material, see :mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -725,13 +711,13 @@ def surface_deformation_coating_heating(data, h):
     """Computes the depth displacement change of the surface
     of an optic due to coating absorption. Displacement is
     in units of m per absorbed Watts for a custom axisymmetric
-    heating profile, see :meth:`.get_p_n_s_numerical` on how
+    heating profile, see :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical` on how
     to generate the data for this.
 
     Parameters
     ----------
     data : tuple
-        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+        Irradiance fit data from :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`
     z : ndarray
         Longitudinal points, should sample points between -h/2 and h/2.
         Sampling outside this region will yield incorrect results.
@@ -798,9 +784,9 @@ def surface_deformation_substrate_heating_HG00(r, a, h, w, material, barrel_mate
     w : float
         spot size radius
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel cotaing material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     n_max : int, optional
@@ -851,7 +837,7 @@ def surface_deformation_substrate_heating(data, h):
     Parameters
     ----------
     data : tuple
-        Irradiance fit data from :meth:`.get_p_n_s_numerical`
+        Irradiance fit data from :func:`finesse.thermal.hello_vinet.get_p_n_s_numerical`
     h : float
         mirror thickness
 

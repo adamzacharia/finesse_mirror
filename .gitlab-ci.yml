@@ -530,15 +530,11 @@ docs/html:
     - cd docs
     - make html
     - cd ..
-  # Temporary, see #270
-  after_script:
-    - mkdir sphinxlogs
-    - mv /tmp/sphinx-*.log sphinxlogs
   artifacts:
     when: always
     paths:
       - docs/build/html
-      - sphinxlogs  # Temporary, see #270
+      - docs/sphinxlog
 
 docs/pdf:
   extends: .docs-common

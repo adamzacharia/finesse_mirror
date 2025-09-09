@@ -348,16 +348,16 @@ def graphviz_draw(
 ):
     """This should get merged with plot_graphviz at some point.
 
-    Draws a |graphviz| figure using |neato| layout.
+    Draws a ``graphviz`` figure using ``neato`` layout.
     The default settings are tested to produce a passable drawing of the
     aLIGO DRMI graph.
 
     Parameters
     ----------
     angle : float or bool
-        The angle parameter rotates the graph by |angle| degrees relative to the
+        The angle parameter rotates the graph by ``angle`` degrees relative to the
         first edge in the graph, which most of the time is the edge coming out
-        of the laser. Set |angle=False| to disable rotation and let graphviz
+        of the laser. Set ``angle=False`` to disable rotation and let graphviz
         decide how to rotate the graph.
 
     overlap : bool or str
@@ -382,8 +382,8 @@ def graphviz_draw(
     Notes
     -----
     The svg format sometimes crops the image too hard, which results in clipped
-    nodes or edges, if that happens increase the |pad| graph_attr or use the
-    |png| format.
+    nodes or edges, if that happens increase the ``pad`` graph_attr or use the
+    ``png`` format.
     """
     if network is None:
         network = model.optical_network

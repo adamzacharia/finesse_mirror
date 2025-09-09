@@ -120,8 +120,8 @@ class OptimalQWorkspace(DetectorWorkspace):
 )
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class OptimalQ(Detector):
-    """This detector tries to compute an optimal beam parameter (`q`) for a specified
-    optical frequency at a node.
+    """This detector tries to compute an optimal beam parameter (:math:`q`) for a
+    specified optical frequency at a node.
 
     Output of this detector into an array solution will be a tuple
     of :class:`.BeamParam` in each transverse direction, (qx, qy).
@@ -149,13 +149,14 @@ class OptimalQ(Detector):
 
     Notes
     -----
-    This method uses the :meth:`finesse.gaussian.optimise_HG00_q`
-    or :meth:`optimise_HG00_q` for optimising the HG mode amplitudes at
+    This method uses the :func:`finesse.gaussian.optimise_HG00_q`
+    or :func:`finesse.gaussian.optimise_HG00_q_scipy` for optimising the HG mode amplitudes at
     the node and frequency requested. This particular method finds a new
     set of {qx, qy} values which maximise the HG00 mode content, whilst
     reducing the HG20 and HG02 mode content.
 
-    .. rubric:: Failure
+    ``Failure``
+
     If the optical field being optimised does not have a HG00 like
     appearance then. For example, trying to optimise the shape of
     an RF sideband field inside a cavity that it is not resonant in.

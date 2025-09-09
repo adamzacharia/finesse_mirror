@@ -156,12 +156,12 @@ class ModelElement:
             Whether to evaluate symbolic references to their numerical values. Does not
             have effect when `return_str` is False. Defaults to False.
         return_str : bool
-            Return str representation instead of :class:`finesse.utilities.Table`.
+            Return str representation instead of :class:`finesse.utilities.tables.Table`
             Necessary when setting `eval_refs` to True. Defaults to False.
 
         Returns
         -------
-        :class:`finesse.utilities.Table`
+        :class:`finesse.utilities.tables.Table`
             The formatted parameter info table.
         str
             String representation of the table, if 'return_str' is True
@@ -207,9 +207,6 @@ class ModelElement:
 
         This provides a table with useful fields in addition to those contained in
         :meth:`.parameter_table`.
-
-        Parameters
-        ----------
 
         Returns
         -------

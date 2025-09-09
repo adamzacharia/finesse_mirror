@@ -650,9 +650,11 @@ class CCDCamera(Camera, ABC):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCD(CCDCamera, Image):
     r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, where the
-    unscaled x and y coordinate arrays used are :attr:`.xdata` and :attr:`.ydata`,
-    respectively. Note that this is just the intensity at the points (x,y), not an
-    integrated power over some finite pixel size.
+    unscaled x and y coordinate arrays used are
+    :attr:`finesse.detectors.camera.Image.xdata` and
+    :attr:`finesse.detectors.camera.Image.ydata`, respectively. Note that this is just
+    the intensity at the points (x,y), not an integrated power over some finite pixel
+    size.
 
     Parameters
     ----------
@@ -705,9 +707,11 @@ class CCD(CCDCamera, Image):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDScanLine(CCDCamera, ScanLine):
     r"""Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, along a 1D
-    slice. Where the unscaled x and y coordinate arrays used are :attr:`.xdata` and
-    :attr:`.ydata`, respectively. Note that this is just the intensity at the points
-    (x,y), not an integrated power over some finite pixel size.
+    slice. Where the unscaled x and y coordinate arrays used are
+    :attr:`finesse.detectors.camera.ScanLine.xdata` and
+    :attr:`finesse.detectors.camera.ScanLine.ydata`, respectively. Note that this is
+    just the intensity at the points (x,y), not an integrated power over some finite
+    pixel size.
 
     The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined from which of
     `xlim` or `ylim` is specified.
@@ -782,9 +786,10 @@ class CCDScanLine(CCDCamera, ScanLine):
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class CCDPixel(CCDCamera, Pixel):
     """Camera for measuring the intensity of a beam, :math:`I = |E(x,y)|^2`, at a single
-    point. Where the unscaled x and y coordinate used is :attr:`.xdata` and
-    :attr:`.ydata`, respectively. Note that this is just the intensity at (x,y), not an
-    integrated power over some finite pixel dimension.
+    point. Where the unscaled x and y coordinate used is
+    :attr:`finesse.detectors.camera.Pixel.xdata` and
+    :attr:`finesse.detectors.camera.Pixel.ydata`, respectively. Note that this is just
+    the intensity at (x,y), not an integrated power over some finite pixel dimension.
 
     Parameters
     ----------
@@ -871,8 +876,9 @@ class ComplexCamera(Camera, ABC):
 class FieldCamera(ComplexCamera, Image):
     r"""Camera for detecting the full image of the beam in terms of amplitude and phase.
 
-    Get the unscaled x and y coordinate data via :attr:`.Image.xdata` and :attr:`.Image.ydata`,
-    respectively.
+    Get the unscaled x and y coordinate data via
+    :attr:`finesse.detectors.camera.Image.xdata` and
+    :attr:`finesse.detectors.camera.Image.ydata`, respectively.
 
     Parameters
     ----------
@@ -933,8 +939,9 @@ class FieldScanLine(ComplexCamera, ScanLine):
     The :attr:`.ScanLine.direction` (i.e. axis of slice) is determined
     from which of `xlim` or `ylim` is specified.
 
-    Get the unscaled x and y coordinate data via :attr:`.ScanLine.xdata` and
-    :attr:`.ScanLine.ydata`, respectively.
+    Get the unscaled x and y coordinate data via
+    :attr:`finesse.detectors.camera.ScanLine.xdata` and
+    :attr:`finesse.detectors.camera.ScanLine.ydata`, respectively.
 
     Parameters
     ----------
@@ -1018,8 +1025,9 @@ class FieldPixel(ComplexCamera, Pixel):
     """Camera for detecting a single pixel of the beam in terms of the amplitude and
     phase.
 
-    Get the unscaled x and y coordinate data via :attr:`.Pixel.xdata` and
-    :attr:`.Pixel.ydata`, respectively.
+    Get the unscaled x and y coordinate data via
+    :attr:`finesse.detectors.camera.Pixel.xdata` and
+    :attr:`finesse.detectors.camera.Pixel.ydata`, respectively.
 
     Parameters
     ----------

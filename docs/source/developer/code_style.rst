@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 
 .. _code_style:
 

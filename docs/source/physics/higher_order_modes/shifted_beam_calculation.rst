@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _shiftedbeam:
 
 Simulating off-axis beams: calculating the shift

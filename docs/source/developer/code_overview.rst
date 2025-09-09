@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 
 .. _code_overview:
 
@@ -26,8 +25,8 @@ inverting the interferometer matrix and multiplying it with :math:`\vec{x}_{\rm 
 There is a separate matrix for the carrier and :ref:`signal calculations
 <signalmatrix_reference>`
 
-Most of this page mentions code currently implementing the sparse solver, which use
-:ref:`Suitesparse <https://github.com/DrTimothyAldenDavis/SuiteSparse>` KLU sparse
+Most of this page mentions code currently implementing the sparse solver, which uses
+`Suitesparse <https://github.com/DrTimothyAldenDavis/SuiteSparse>`_ KLU sparse
 matrix solver under the hood. In principle the code architecture supports implementing
 different solvers, like a possible graph-based symbolic solver.
 
@@ -353,7 +352,7 @@ graph-based solver) in the feature.
 Most importantly, it builds the carrier :ref:`solver_reference` and (if necessary) the
 signal :ref:`solver_reference` objects. The simulation object is saved in the
 :class:`finesse.analysis.actions.base.AnalysisState` object, which in turn gets passed
-to the :class:`finesse.analysis.actions.base.Action._do` method of the actions.
+to the ``finesse.analysis.actions.base.Action._do`` method of the actions.
 
 The actions then usually call ``state.sim.run_carrier`` or ``state.sim.run_signal``,
 depending on what the action needs for it's output.

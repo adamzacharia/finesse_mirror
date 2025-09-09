@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example9:
 
 Quantum-noise limited sensitivity of Advanced LIGO

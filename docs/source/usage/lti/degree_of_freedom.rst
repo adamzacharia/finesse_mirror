@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _degree_of_freedom:
 
@@ -8,7 +8,7 @@ Using degrees of freedom
 
 .. kat:element:: degree_of_freedom
 
-The :kat:command:`degree_of_freedom` command can be useful when building control loops, but also
+The :kat:element:`degree_of_freedom` command can be useful when building control loops, but also
 for tuning interferometers and any other situation where you want to change multiple
 parameters of the model at the same time.
 
@@ -98,7 +98,7 @@ interferometer.
     )
     dof_model.run(Noxaxis())['out']
 
-Inspecting the mirror tunings, we can see that they are :ref:`referencing <_symbolics>`
+Inspecting the mirror tunings, we can see that they are :ref:`referencing <symbolics>`
 the ``MICH.DC`` degree of freedom.
 
 .. jupyter-execute::

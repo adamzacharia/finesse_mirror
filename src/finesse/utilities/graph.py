@@ -1,5 +1,6 @@
 """Functions to aid manipulation of networkx graphs as well as some graph related
 utilities."""
+
 import inspect
 import types
 import collections
@@ -114,8 +115,8 @@ def remove_orphans(G, inplace=False):
 def class_graph(cls, G=None):
     """Creates a directed graph from a class and all of its base classes.
 
-    |object| is ignored because every class derives from object and so it just clutters
-    up the graph.
+    :class:`object` is ignored because every class derives from object and so it just
+    clutters up the graph.
     """
     if G is None:
         G = nx.DiGraph()

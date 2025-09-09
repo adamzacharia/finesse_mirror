@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _example_coupled_cavity_commants:
 

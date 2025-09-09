@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _sidebands_and_quadratures:
 
 Sidebands and quadratures

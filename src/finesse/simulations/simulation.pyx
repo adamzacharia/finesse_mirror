@@ -71,6 +71,8 @@ cdef class BaseSimulation:
         """
         Pre-build performs some common setup routine that should be applicable to
         any deriving simulation class. This method performs the following tasks:
+
+
             * Checks if the signal frequency (fsig) is changing and if its value
               is None. If so, it sets a default value of 1 Hz.
             * Creates a list of all the changing parameters in the simulation.
@@ -83,6 +85,7 @@ cdef class BaseSimulation:
             * Generates carrier frequencies based on the model.
             * Initializes the trace forest if the simulation is modal.
             * Determines the changing beam parameters if the simulation is modal.
+
         """
         if self.model.fsig.f.is_changing and self.model.fsig.f.value is None:
             warn(

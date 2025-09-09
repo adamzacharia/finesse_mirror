@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _transforming_beam_param:
 

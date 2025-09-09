@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example10:
 
 Aligning and translating a beam with steering mirrors

@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 
 .. _migration_example:
 

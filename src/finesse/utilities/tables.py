@@ -225,7 +225,7 @@ class Table:
         )
 
     def generate_row(self, i, start, headerdivision, division, end):
-        """Create the `i`th row with the given elements."""
+        """Create the \\`i\\`th row with the given elements."""
         row = start
         if self.table.shape[1] > 1:
             width = self.get_max_column_width(0)
@@ -281,33 +281,33 @@ class Table:
         table = ""
         if self.headercolumn:
             table += self.generate_seperating_row(
-                "\u250C", "\u2500", "\u252C", "\u2565", "\u2510\n"
+                "\u250c", "\u2500", "\u252c", "\u2565", "\u2510\n"
             )
         else:
             table += self.generate_seperating_row(
-                "\u250C", "\u2500", "\u252C", "\u253C", "\u2510\n"
+                "\u250c", "\u2500", "\u252c", "\u253c", "\u2510\n"
             )
         if self.table.shape[0] > 1:
             table += self.generate_row(0, "\u2502", "\u2551", "\u2502", "\u2502\n")
             if self.headerrow:
                 table += self.generate_seperating_row(
-                    "\u255E", "\u2550", "\u256A", "\u256C", "\u2561\n"
+                    "\u255e", "\u2550", "\u256a", "\u256c", "\u2561\n"
                 )
             else:
                 if self.headercolumn:
                     table += self.generate_seperating_row(
-                        "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
+                        "\u251c", "\u2500", "\u253c", "\u256b", "\u2524\n"
                     )
                 else:
                     table += self.generate_seperating_row(
-                        "\u251C", "\u2500", "\u253C", "\u256C", "\u2524\n"
+                        "\u251c", "\u2500", "\u253c", "\u256c", "\u2524\n"
                     )
         for i in range(1, self.table.shape[0] - 1):
             table += self.generate_row(i, "\u2502", "\u2551", "\u2502", "\u2502\n")
 
             if not self.compact:
                 table += self.generate_seperating_row(
-                    "\u251C", "\u2500", "\u253C", "\u256B", "\u2524\n"
+                    "\u251c", "\u2500", "\u253c", "\u256b", "\u2524\n"
                 )
         table += self.generate_row(-1, "\u2502", "\u2551", "\u2502", "\u2502\n")
         table += self.generate_seperating_row(
@@ -587,16 +587,16 @@ class NumberTable(Table):
 
         self.number_format = np.full(self.table.shape, None, dtype=object)
         if 0 not in table.shape:
-            self.number_format[
-                self.headerrow :, self.headercolumn :
-            ] = self._make_option_array(numfmt, dtype=object, dimensions=table.shape)
+            self.number_format[self.headerrow :, self.headercolumn :] = (
+                self._make_option_array(numfmt, dtype=object, dimensions=table.shape)
+            )
 
         for i in range(table.shape[0]):
             for j in range(table.shape[1]):
-                self.table[
-                    i + self.headerrow, j + self.headercolumn
-                ] = self.make_string(
-                    table[i, j], i + self.headerrow, j + self.headercolumn
+                self.table[i + self.headerrow, j + self.headercolumn] = (
+                    self.make_string(
+                        table[i, j], i + self.headerrow, j + self.headercolumn
+                    )
                 )
         if colnames:
             for j in range(len(colnames)):

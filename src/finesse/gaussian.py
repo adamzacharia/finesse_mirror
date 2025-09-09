@@ -272,7 +272,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
     ----------
     e : array_like
         Array of complex HG mode amplitudes to be optimised
-    q : [complex | :class:`finesse.BeamParam`] or tuple
+    q : [complex | :class:`finesse.gaussian.BeamParam`] or tuple
         x and y complex beam parameter basis that `e` is in.
         If a singular value is given qx=qy, else (qx, qy) should
         be provided.
@@ -287,7 +287,7 @@ def optimise_HG00_q(e, q, homs, max_iterations=100, accuracy=1e-9, return_field=
 
     Returns
     -------
-    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+    qx, qy : (:class:`finesse.gaussian.BeamParam`, :class:`finesse.gaussian.BeamParam`)
         Optimised beam parameters
     e : ndarray
         optimised HG mode amplitude array, only when `return_field == True`
@@ -390,7 +390,7 @@ def optimise_HG00_q_scipy(
     ----------
     e : array_like
         Array of complex HG mode amplitudes to be optimised
-    q : [complex | :class:`finesse.BeamParam`] or tuple
+    q : [complex | :class:`finesse.gaussian.BeamParam`] or tuple
         x and y complex beam parameter basis that `e` is in.
         If a singular value is given qx=qy, else (qx, qy) should
         be provided.
@@ -413,7 +413,7 @@ def optimise_HG00_q_scipy(
 
     Returns
     -------
-    qx, qy : (:class:`finesse.BeamParam`, :class:`finesse.BeamParam`)
+    qx, qy : (:class:`finesse.gaussian.BeamParam`, :class:`finesse.gaussian.BeamParam`)
         Optimised beam parameters
     ret : dict
         When full_output is True, a dictionary with entries

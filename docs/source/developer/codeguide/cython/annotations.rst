@@ -1,4 +1,4 @@
-.. include:: ../../../defs.hrst
+
 
 Checking a Cython extension for CPython interaction
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

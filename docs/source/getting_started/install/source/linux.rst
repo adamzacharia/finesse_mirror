@@ -1,4 +1,4 @@
-.. include:: ../../../defs.hrst
+
 .. _linux-source-installation:
 
 Linux

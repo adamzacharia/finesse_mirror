@@ -39,7 +39,7 @@ class BaseLens(Connector, ABC):
 
     Attributes
     ----------
-    OPD_map : :class:`finesse.knm.Map`
+    OPD_map : :class:`finesse.knm.maps.Map`
         A map that is used to describe the transverse spatial amplitude and phase
         variations beyond a simple lensing. Typically the map applied is describing
         the dnr/dT temperature effects in some substrate.
@@ -245,7 +245,7 @@ class Lens(BaseLens):
 
     Attributes
     ----------
-    OPD_map : :class:`finesse.knm.Map`
+    OPD_map : :class:`finesse.knm.maps.Map`
         A map that is used to describe the transverse spatial amplitude and phase
         variations beyond a simple lensing. Typically the map applied is describing
         the dnr/dT temperature effects in some substrate.
@@ -312,7 +312,7 @@ class AstigmaticLens(BaseLens):
 
     Attributes
     ----------
-    OPD_map : :class:`finesse.knm.Map`
+    OPD_map : :class:`finesse.knm.maps.Map`
         A map that is used to describe the transverse spatial amplitude and phase
         variations beyond a simple lensing. Typically the map applied is describing
         the dnr/dT temperature effects in some substrate.
