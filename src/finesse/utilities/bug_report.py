@@ -23,6 +23,10 @@ from types import ModuleType
 import finesse
 from finesse import is_interactive
 
+# General note for this entire file: multiline strings that have zero indentation
+# cause issues with the docs build. Please don't change the ugly multiline strings
+# without checking!
+
 
 class SourceType(enum.Enum):
     INTERACTIVE = "Interactive"
@@ -32,7 +36,7 @@ class SourceType(enum.Enum):
 
 
 def get_package_versions() -> str:
-    """Report all currently imported package version by looping over :mod:`sys.modules`
+    """Report all currently imported package version by looping over :attr:`sys.modules`
     and looking for '__version__' attributes. Explicitly avoids calling into conda/pip
     since there are too many package managers to accommodate for.
 
@@ -197,12 +201,12 @@ def get_formatted_argv() -> str:
 def get_formatted_source() -> str:
     source = get_source()
     if len(source) > 1:
-        return f"""\
-### Source [{get_source_type()}]
-
-{"Showing last 20 lines" if get_source_type() == SourceType.REPL else ""}
-{source if get_source_type() == SourceType.INTERACTIVE else wrap_block(source)}
-"""
+        return (
+            f"### Source [{get_source_type()}]\n" "\n" "Showing last 20 lines\n"
+            if get_source_type() == SourceType.REPL
+            else ""
+            f"{source if get_source_type() == SourceType.INTERACTIVE else wrap_block(source)}\n"
+        )
     else:
         return ""
 
@@ -230,30 +234,28 @@ def bug_report(
         shared in public spaces like Gitlab or the Matrix channel. Defaults to False
     """
     # 4 spaces is equal to a code block in gitlab markdown!
-    report = f"""\
-# {title if title else 'Finesse3 bug report'}
-
-## Environment
-
-- **Finesse version:** `{finesse.__version__}`
-- **Python version:** `{sys.version}`
-- **Platform:** `{platform.system()} {platform.machine()}`
-
-## Entry point
-
-`{sys.executable}`
-
-{get_formatted_argv()}
-
-{get_formatted_source() if include_source else ""}
-
-## Stack trace
-
-{wrap_block(get_formatted_traceback(), lang="text")}
-
-## Package versions
-
-{wrap_block(get_package_versions(), lang="text")}"""
+    report = (
+        f"# {title if title else 'Finesse3 bug report'}\n"
+        "\n"
+        "## Environment\n"
+        "\n"
+        f"- **Finesse version:** `{finesse.__version__}`\n"
+        f"- **Python version:** `{sys.version}`\n"
+        f"- **Platform:** `{platform.system()} {platform.machine()}`\n"
+        "\n"
+        "## Entry point\n"
+        "\n"
+        f"`{sys.executable}`\n"
+        "\n"
+        f"{get_formatted_argv()}\n"
+        "\n"
+        f"{get_formatted_source() if include_source else ''}\n"
+        "\n"
+        "## Stack trace\n"
+        "\n" + wrap_block(get_formatted_traceback(), lang="text") + "\n"
+        "## Package versions\n"
+        "\n" + wrap_block(get_package_versions(), lang="text")
+    )
     # remove excessive empty lines due to removed sections
     report = re.sub(r"\n{2,}", repl=r"\n\n", string=report)
     if file:

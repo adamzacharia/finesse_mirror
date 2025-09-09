@@ -54,9 +54,7 @@ def get_script_from_rst(path: StrPath, hide_output: bool) -> str:
     with contextlib.redirect_stderr(stderr):
         with contextlib.redirect_stdout(stdout):
             with open(path) as f:
-                doctree = docutils.core.publish_doctree(
-                    remove_include_directive(f.read())
-                )
+                doctree = docutils.core.publish_doctree(f.read())
     return "\n".join(node.astext() for node in doctree.findall(JupyterCellNode))
 
 
@@ -70,10 +68,6 @@ def get_script_from_ipynb(path: StrPath, hide_output: bool) -> str:
     )
     # Remove "!/usr/bin/env python\n# coding: utf-8" before returning
     return run(cmd, hide_output).split("\n", maxsplit=2)[2]
-
-
-def remove_include_directive(string: str) -> str:
-    return re.sub(r".. include:: /defs.hrst", "", string)
 
 
 def remove_empty_lines(string: str) -> str:

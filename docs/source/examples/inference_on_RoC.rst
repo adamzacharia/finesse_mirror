@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _inference_example:
 
@@ -79,7 +79,7 @@ deviation :math:`10^{-2.5}`, and truncated to positive values (because measureme
 of optical power are non-negative). The mock data is then just the sum
 of the simulated signal and modelled noise.
 
-.. code:: ipython3
+.. jupyter-input::
 
 
     mean = 0
@@ -126,7 +126,7 @@ distribution of measurements empirically. However, this uniform
 distribution will serve its purpose in this toy model by allowing us
 define a prior distribution for inference.
 
-.. code:: ipython3
+.. jupyter-input::
 
     Rc_max = -(1940+5e-1)
     Rc_min = -(1940-5e-1)
@@ -183,7 +183,7 @@ define a prior distribution for inference.
             return -np.inf
 
 
-.. code:: ipython3
+.. jupyter-input::
 
     nlive = 500      # number of live points
     bound = 'multi'   # use MutliNest algorithm for bounds
@@ -195,7 +195,7 @@ define a prior distribution for inference.
     update_interval = 4.1
 
 
-.. code:: ipython3
+.. jupyter-input::
 
     import dynesty
 
@@ -207,12 +207,12 @@ define a prior distribution for inference.
 
 
 
-.. parsed-literal::
+.. jupyter-output::
 
     1057it [16:56:13, 57.69s/it, +500 | bound: 2 | nc: 1 | ncall: 3767 | eff(%): 47.658 | loglstar:   -inf < 2516.248 <    inf | logz: 2512.206 +/-    nan | dlogz:  0.001 >  0.509]
 
 
-.. code:: ipython3
+.. jupyter-input::
 
     from dynesty.utils import resample_equal
 
@@ -227,21 +227,21 @@ define a prior distribution for inference.
 
 
 
-.. parsed-literal::
+.. jupyter-output::
 
     Number of posterior samples is 1557
 
 
-.. code:: ipython3
+.. jupyter-input::
 
     posterior_samples = np.load("posterior_samples.npy")
     posterior_samples.T[0] = 1/posterior_samples.T[0]
 
-.. code:: ipython3
+.. jupyter-input::
 
     import corner
 
-.. code:: ipython3
+.. jupyter-input::
 
     corner.corner(posterior_samples,labels=['RoC (m)'],quantiles=(0.95,0.05))
     plt.show()
@@ -251,7 +251,7 @@ define a prior distribution for inference.
 
 The resulting histogram posterior and prior can be plotted using:
 
-.. code:: ipython3
+.. jupyter-input::
 
     plt.hist(np.ravel(posterior_samples),density=True)
     plt.hist(np.random.uniform(low=Rc_min, high=Rc_max, size=len(np.ravel(posterior_samples))),
@@ -259,7 +259,7 @@ The resulting histogram posterior and prior can be plotted using:
     plt.xlabel("RoC (m)")
     plt.ylabel("probability density")
 
-.. parsed-literal::
+.. jupyter-output::
 
     Text(0, 0.5, 'probability density')
 

@@ -220,7 +220,7 @@ cpdef compute_map_scattering_coeffs_riemann_optimised(
 
     tmp : array[complex]
         Temporary storage that can be used to compute the dot
-        products between Z and Unn_.
+        products between Z and Unn\\_.
         Should be of size (Nm, Nm, Ny)
 
     result : array[complex]

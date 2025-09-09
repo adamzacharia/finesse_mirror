@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+
 .. _installation-pypi:
 
 From PyPI (with e.g. pip)

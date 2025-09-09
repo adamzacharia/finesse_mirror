@@ -18,7 +18,7 @@ class valuedispatchmethod:
 
     Values registered via register() must be hashable.
 
-    Based on :func:`functools.singledispatchmethod`.
+    Based on :class:`functools.singledispatchmethod`.
 
     Examples
     --------
@@ -101,7 +101,7 @@ class flagdispatchmethod(valuedispatchmethod):
     triggers that corresponding method. The method corresponding to the first registered
     flag that matches is returned.
 
-    Based on :func:`functools.singledispatchmethod`.
+    Based on :class:`functools.singledispatchmethod`.
 
     Examples
     --------

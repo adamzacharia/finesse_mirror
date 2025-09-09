@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example5:
 
 Radio-frequency modulation and Bessel functions

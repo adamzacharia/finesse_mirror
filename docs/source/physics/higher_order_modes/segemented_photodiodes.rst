@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _segmented_photodiodes:
 

@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _readouts_tf_example:
 

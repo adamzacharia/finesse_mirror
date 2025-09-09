@@ -1,3 +1,5 @@
+
+
 .. _changelog:
 
 ###########
@@ -48,9 +50,9 @@ Fixed
 - Fixed :attr:`finesse.components.dof.DegreeOfFreedom.dc_enabled`
 - Fixed issue :issue:`691`: Degree of freedom changes not propagating to angular parameters
 
-**************
+****************************************************
  `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_
-**************
+****************************************************
 
 Changed
 =======
@@ -114,9 +116,9 @@ Fixed
 - :class:`finesse.components.modulator.Modulator` and
   :class:`finesse.components.nothing.Nothing` were not correctly handling mismatches
   changing during a simulation across their nodes which is now fixed.
-- Nested :class:`finesse.solutions.array.ArraySolution`s did not work correctly as
+- Nested :class:`finesse.solutions.array.ArraySolution` s did not work correctly as
   :class:`finesse.solutions.array.ArraySolution` memoryviews were being held on a
-  workspace basis. So running a :class:`finesse.analysis.actions.axes.Noxaxis`` in a
+  workspace basis. So running a :class:`finesse.analysis.actions.axes.Noxaxis` in a
   :class:`finesse.analysis.actions.axes.Xaxis` would conflict which memoryview was being
   used.
 - Fixed not having the ``IPython`` library installed preventing you from importing
@@ -132,10 +134,10 @@ Fixed
 Added
 =====
 
-- :ref:`MR !288<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/288>`_ adds
+- `MR !288 <https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/288>`_ adds
   ring heater thermal deformation calculations to the thermal module. See
   :mod:`finesse.thermal.ring_heater` for more information.
-- :ref:`MR !289<https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/289>`_
+- `MR !289 <https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/289>`_
   allows model to be pickled for storing. Should only be used for short term storage of
   a model, as it is not guaranteed to be compatible with future versions or across
   different platforms or systems. See :ref:`serialisation_python`
@@ -171,7 +173,7 @@ Added
 - Added developer documentation :ref:`page <code_overview>` on the internal matrix
   solver.
 - Added ``reverse_gouy`` and ``flip_lr`` options to
-  :meth:`finesse.knm.map.Map.scatter_matrix` to allow for more flexibility in how the
+  :meth:`finesse.knm.maps.Map.scatter_matrix` to allow for more flexibility in how the
   scatter matrix is computed.
 
 Fixed
@@ -179,10 +181,10 @@ Fixed
 
 - Fixed #685: Figure dictionary return by ``solution.plot()`` method has correct strings
   keys when single detector is present.
-- Fixed #669: :meth:`finesse.knm.maps.Map.remove_piston`` accepts spot_size only with
+- Fixed #669: :meth:`finesse.knm.maps.Map.remove_piston` accepts spot_size only with
   type ``float`` and not ``np.float``
-- Fixed #666: :class:`finesse.analysis.actions.dc.DCFieldsSolution` and
-  :class:`finesse.analysis.actions.lti.FrequencyResponseSolution`` cannot select
+- Fixed #666: :class:`finesse.analysis.actions.dc.DCFieldsSolutions` and
+  :class:`finesse.analysis.actions.lti.FrequencyResponseSolution` cannot select
   themselves by name
 - Fixed #573: Symbolic changing division in lens focal length makes cavity
   unstable
@@ -216,7 +218,7 @@ Changed
       def surface(self, model=None):
          return ...
 
-- :class:`finesse.exceptions.NotChangeableDuringSimulation`` now raised when trying to
+- :class:`finesse.exceptions.NotChangeableDuringSimulation` now raised when trying to
   change a parameter that is not changeable during a simulation. This also fixes a bug
   where these changes are circumvented by using symbolics. Parameters that are not
   changeable during a simulation are flagged because some internal logic has not been
@@ -312,7 +314,7 @@ Added
 -  New method: :meth:`finesse.model.Model.get_open_ports`
 -  New class :class:`finesse.utilities.collections.OrderedSet`, used in multiple places
    where ordering of results/components is relevant
--  Distance-based filtering for visualizing subgraphs of the model graph, see :re:`model_visualization`
+-  Distance-based filtering for visualizing subgraphs of the model graph, see :ref:`model_visualization`
 
 Changed
 =======

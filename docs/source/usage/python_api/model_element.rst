@@ -2,7 +2,7 @@ Examining components
 ====================
 
 After parsing a component, you can examine the values of the component parameters by
-using the :func:`.finesse.element.ModelElement.info` method:
+using the :meth:`finesse.element.ModelElement.info` method:
 
 .. jupyter-execute::
 

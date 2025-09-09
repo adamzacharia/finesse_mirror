@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _arbitrary_scatter_matrices:
 

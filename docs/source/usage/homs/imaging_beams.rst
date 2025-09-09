@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _cameras_usage:
 

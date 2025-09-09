@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _requirements_guide:
 
@@ -194,6 +194,7 @@ therefore get installed when the user sets up their development environment.
   **does not** support the `environment.yml` file syntax at all!
 
 .. _version_pinning:
+
 Version pinning
 ~~~~~~~~~~~~~~~
 

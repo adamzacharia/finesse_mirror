@@ -1,6 +1,6 @@
-.. include:: /defs.hrst
 
-.. _serialisation_python:
+
+.. _parallel_processing:
 
 Parallel processing
 ===================
@@ -17,7 +17,7 @@ Local multiprocessing
 
 .. note::
 
-    |Finesse| is not compatiable with the standard multuprocessing library in
+    |Finesse| is not compatible with the standard multiprocessing library in
     Python due to the way that |Finesse| models are not picklable. The
     `dill <https://dill.readthedocs.io/en/latest/>`_ library must be used which
     is implemented in `pathos <https://pathos.readthedocs.io/en/stable/>`_.

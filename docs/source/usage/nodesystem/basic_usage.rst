@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 Basic usage of ports and nodes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

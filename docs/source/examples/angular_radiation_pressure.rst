@@ -1,6 +1,6 @@
-.. include:: /defs.hrst
 
-.. _angular_radiation_pressure
+
+.. _angular_radiation_pressure:
 
 Angular radiation pressure
 --------------------------

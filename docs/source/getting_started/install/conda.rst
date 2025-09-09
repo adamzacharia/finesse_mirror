@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+
 .. _installation-conda:
 
 From Conda
@@ -12,7 +12,7 @@ each other.
 |Finesse| is available as a `conda-forge <https://anaconda.org/conda-forge/finesse>`__ package.
 
 Installation instructions can be found in the following section. It is not required, but
-recommended, to first create a new environment in which to install |Finesse|. 
+recommended, to first create a new environment in which to install |Finesse|.
 
 Linux / macOS
 ~~~~~~~~~~~~~
@@ -45,5 +45,3 @@ Install the |Finesse| package from conda-forge:
 .. code-block:: doscon
 
     (finesse) C:\> conda install -c conda-forge finesse
-
-

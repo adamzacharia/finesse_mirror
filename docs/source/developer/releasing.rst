@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _releasing:
 
@@ -9,7 +9,7 @@ Releasing finesse
 `conda-forge <https://anaconda.org/conda-forge/finesse>`_.
 
 Before releasing, you should always make sure the :ref:`changelog<updating_changelog>`
- is up to date!
+is up to date!
 
 Since the conda-forge release is based on the pypi release, we will describe the PyPi
 release first.
@@ -45,35 +45,35 @@ Conda-forge
 ***********
 
 The conda-forge release is in principle automated, but can be more difficult to debug
-when issues arise. Much of the process is also documented `here
+when issues arise. Much of the process is also documented `by conda forge
 <https://conda-forge.org/docs/maintainer/updating_pkgs/>`_.
 
-The `conda-forge feedstock
-repository <https://github.com/conda-forge/finesse-feedstock>`_ is where the release
-process is configured. To able to release finesse, your github account needs to be added
-to the maintainer list. New maintainers can be added by opening an issue in the
-feedstock with the title ``@conda-forge-admin, please add user @username``. This creates
-a pull request which can be merged by existing maintainers.
+The `conda-forge feedstock repository
+<https://github.com/conda-forge/finesse-feedstock>`_ is where the release process is
+configured. To able to release finesse, your github account needs to be added to the
+maintainer list. New maintainers can be added by opening an issue in the feedstock with
+the title ``@conda-forge-admin, please add user @username``. This creates a pull request
+which can be merged by existing maintainers.
 
-Almost all behaviour is configured in the
-`meta.yaml <https://github.com/conda-forge/finesse-feedstock/blob/main/recipe/meta.yaml>`_
-which is documented
-`here <https://conda-forge.org/docs/maintainer/adding_pkgs/#the-recipe-metayaml>`_.
+Almost all behaviour is configured in the `meta.yaml
+<https://github.com/conda-forge/finesse-feedstock/blob/main/recipe/meta.yaml>`_ , see
+`conda forge docs
+<https://conda-forge.org/docs/maintainer/adding_pkgs/#the-recipe-metayaml>`_.
 
 Automatic releases
 ~~~~~~~~~~~~~~~~~~
 
 It runs a bot which watches the finesse PyPi repository and automatically creates a pull
-request when a new PyPi version is released. See an example
-`here <https://github.com/conda-forge/finesse-feedstock/pull/34>`_. The creation of the
-pull request triggers a series of builds on the conda-forge platform, building binary
-conda packages for Finesse on a variety of platforms and python versions. See an example
-`here <https://github.com/conda-forge/finesse-feedstock/runs/18861244994>`_. This process
-is called 'rendering'.
+request when a new PyPi version is released. See an example `pull request
+<https://github.com/conda-forge/finesse-feedstock/pull/34>`_. The creation of the pull
+request triggers a series of builds on the conda-forge platform, building binary conda
+packages for Finesse on a variety of platforms and python versions. See an example `run
+<https://github.com/conda-forge/finesse-feedstock/runs/18861244994>`_. This process is
+called 'rendering'.
 
 When issues inevitably arise, you will need to fix the configuration by `committing to
-the branch the bot
-created <https://conda-forge.org/docs/maintainer/updating_pkgs/#pushing-to-regro-cf-autotick-bot-branch>`_,
+the branch the bot created
+<https://conda-forge.org/docs/maintainer/updating_pkgs/#pushing-to-regro-cf-autotick-bot-branch>`_,
 and adding a comment in the PR with the text ``@conda-forge-admin please rerender``.
 When the builds for all platforms are successful the pull request should be merged to
 finalize the release.
@@ -112,12 +112,11 @@ Updating requirements
 The main source of problems is the different specifications for the package
 requirements. The ``meta.yaml`` file can conflict with the finesse ``pyproject.toml``.
 For automatic releases the bot will perform a 'Dependency Analysis' that is meant to
-flag mismatches between the two specifications. See `here
-<https://github.com/conda-forge/finesse-feedstock/pull/30#issue-1858034816>`_ for an
-example.
+flag mismatches between the two specifications. `Example issue
+<https://github.com/conda-forge/finesse-feedstock/pull/30#issue-1858034816>`_
 
-The requirements are spread between ``build``, ``host`` and ``run`` sections. See `here
-<https://conda-forge.org/docs/maintainer/adding_pkgs/#requirements>`_ for a brief
+The requirements are spread between ``build``, ``host`` and ``run`` sections. See `the
+docs <https://conda-forge.org/docs/maintainer/adding_pkgs/#requirements>`_ for a brief
 explanation.
 
 Another possible source of failure is our dependencies themselves having misconfigured

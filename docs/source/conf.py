@@ -26,6 +26,8 @@ from datetime import datetime
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
+from sphinx.util.docutils import SphinxDirective
+from sphinx.application import Sphinx
 
 import finesse
 
@@ -83,6 +85,41 @@ extensions = [
     "sphinx_rtd_theme",
     "myst_nb",
 ]
+
+suppress_warnings = ["autosummary.import_cycle", "autosummary"]
+
+# moved here from defs.hrst to prevent 'Duplicate substitution definition name' warnings
+rst_epilog = """
+.. role:: raw-latex(raw)
+   :format: latex
+
+.. role:: raw-html(raw)
+   :format: html
+
+.. role:: python(code)
+   :language: python
+
+.. role:: rst(code)
+   :language: rst
+
+.. |Finesse| replace:: :raw-html:`F<span style="font-variant: small-caps;">inesse</span>`:raw-latex:`{\\Finesse}`
+
+.. |GEO600| replace:: :raw-html:`GEO 600`:raw-latex:`{GEO\\,600}`
+"""
+
+
+# Mock directive to replace jupyter-execute when skipping it
+class MockDirective(SphinxDirective):
+    has_content = True
+
+    def run(self):
+        return []
+
+
+# for jupyter-download-script and jupyter-download-nb
+def mock_role(*args, **kwargs):
+    return [[], []]
+
 
 if os.getenv("SKIP_JUPYTER"):
     warnings.warn("Skipping jupyter_sphinx cells!")
@@ -220,10 +257,17 @@ def viewcode_find_source(app, modname: str):
     return source, tags
 
 
-def setup(app):
+def setup(app: Sphinx):
     app.add_css_file("theme_overrides.css")
     app.connect("autodoc-skip-member", skip)
     app.connect("viewcode-find-source", viewcode_find_source)
+    if os.getenv("SKIP_JUPYTER"):
+        app.add_directive("jupyter-execute", MockDirective)
+        app.add_directive("jupyter-kernel", MockDirective)
+        app.add_directive("jupyter-input", MockDirective)
+        app.add_directive("jupyter-output", MockDirective)
+        app.add_role("jupyter-download-nb", mock_role)
+        app.add_role("jupyter-download-script", mock_role)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -637,7 +681,7 @@ numpydoc_use_blockquotes = True
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
 
-jupyter_execute_notebooks = "cache"
+nb_execution_mode = "cache"
 
 jupyter_execute_data_priority = [
     "text/html",

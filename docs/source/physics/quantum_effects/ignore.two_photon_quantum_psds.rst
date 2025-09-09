@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 Quantum noise calculated with the two-photon formalism
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 
 Thermal lensing and deformations using Hello-Vinet
@@ -157,8 +157,8 @@ ITM and ETM when modelled with mirrors in Finesse, typically the ITM HR surface
 is on the port 2 side, whereas for the ETM it is on the port 1 side. Positive z
 direction for mirrors are for the surface normal on the port 1 side.
 
-In such cases the above :meth:`hv.surface_deformation_coating_heating_HG00` should give
-the correct displacement for a beam incident on the port 2 side of a mirror,
+In such cases the above :func:`finesse.thermal.hello_vinet.surface_deformation_coating_heating_HG00`
+should give the correct displacement for a beam incident on the port 2 side of a mirror,
 making it the correct displacement for the ITM mirror.
 
 Axisymmetric heating profiles

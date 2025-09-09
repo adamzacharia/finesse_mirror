@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _history:
 
 History
@@ -12,7 +12,7 @@ Finesse beginnings (1997 - 2010)
 
 |Finesse| has been originally developed by Andreas Freise during his PhD at |GEO600|
 (`Frequency domain interferometer simulation with higher-order spatial modes
-<https://arxiv.org/abs/gr-qc/0309012>`_). 
+<https://arxiv.org/abs/gr-qc/0309012>`_).
 The idea for |Finesse| was first raised in 1997, when I (Andreas) was visiting the
 Max-Planck-Institute for Quantum Optics in Garching, to assist Gerhard Heinzel with his
 work on Dual Recycling at the 30 m prototype interferometer :cite:`Freise00`.  We were
@@ -34,7 +34,7 @@ Finesse 1 and 2 (2011 - to date)
 
 At the University of Birmingham Andreas started a new research group with a focus on
 optical technology and interferometer design. Over the years many members of the
-research group contributed to or used |Finesse| for their research. In particular, 
+research group contributed to or used |Finesse| for their research. In particular,
 PhD student Daniel Brown
 became lead programmer and improved the code overall while adding several new features.
 With his efforts |Finesse| reached version 1.0 and was made available as open source.
@@ -55,7 +55,7 @@ post-process |Finesse| simulations, for example using Octave and Matlab
 one of the most common and powerful scripting tools in gravitational wave research. We
 therefore started to port our existing Matlab tools and scripts related to optical
 modelling to Python. In addition, Daniel Brown wrote a new comprehensive Python wrapper
-for running |Finesse|. These tools have been merged and then published as the open source 
+for running |Finesse|. These tools have been merged and then published as the open source
 package Pykat (`<https://www.gwoptics.org/pykat/>`_) with contributions Philip Jones, Samuel
 Rowlinson, Sean Leavey, Anna C.Green and Daniel Töyrä.
 

@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example6:
 
 Radiation pressure

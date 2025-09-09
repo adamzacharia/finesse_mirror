@@ -312,9 +312,11 @@ def _check_maxtem(maxtem):
 def jacobi_real_x(n, a, b, x):
     r"""Jacobi Polynomial P_n^{a,b}(x) for real x.
 
-                    n    / n+a \ / n+b \ / x-1 \^(s) / x+1 \^(n-s)
-    P_n^{a,b}(x)= Sum    |     | |     | | --- |     | --- |
-                    s=0  \ n-s / \   s / \  2  /     \  2  /
+
+                        n    / n+a \ / n+b \ / x-1 \^(s) / x+1 \^(n-s)
+        P_n^{a,b}(x)= Sum    |     | |     | | --- |     | --- |
+                        s=0  \ n-s / \   s / \  2  /     \  2  /
+
 
     Parameters
     ----------
@@ -325,7 +327,7 @@ def jacobi_real_x(n, a, b, x):
 
     Notes
     -----
-    Implementation of Jacobi fucntion using binominal coefficients.
+    Implementation of Jacobi function using binominal coefficients.
     This can handle values of alpha, beta < -1 which the special.eval_jacobi
     function does not.
     """

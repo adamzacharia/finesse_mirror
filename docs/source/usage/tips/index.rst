@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _tips:
 
 Tips and tricks
@@ -9,9 +9,9 @@ Temporarily suppress warnings
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 |Finesse| will sometimes print internal warnings. We recommend that you look at these
-and adjust your code to avoid them. However, if you know what you are doing and want 
+and adjust your code to avoid them. However, if you know what you are doing and want
 to temporarily suppress
-warning for a cleaner output in an interactive notebook cell you can use the following 
+warning for a cleaner output in an interactive notebook cell you can use the following
 code in a cell:
 
 .. jupyter-execute::
@@ -24,4 +24,3 @@ code in a cell:
         # add your Finesse code here
 
 Warnings will remain active in all other cells.
-
