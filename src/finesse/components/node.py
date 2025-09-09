@@ -19,6 +19,7 @@ from ..symbols import Constant
 if TYPE_CHECKING:
     from finesse.element import ModelElement
     from finesse.detectors import Detector
+    from finesse.components.general import MechanicalConnector
 
 LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,9 @@ class Port(Freezable):
         self.__type = node_type
         self.__nodes = OrderedDict()
         self.__enabled = True
+        # keep track of Mechanical connectors already using this port to prevent
+        # double connections
+        self.mechanical_connection: MechanicalConnector | None = None
         self._freeze()
 
     def __deepcopy__(self, memo):
