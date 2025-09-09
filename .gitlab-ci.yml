@@ -447,6 +447,9 @@ test/igwnconda-linux/x86_64/py311:
 
 test/finesse-ligo:
   extends: .test/external_packages
+  # until the MechanicalConnector refactor has been processed in Finesse-Ligo
+  # https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/349#note_2724440318
+  allow_failure: True
   variables:
     PROJECT_URL: https://git.ligo.org/finesse/finesse-ligo.git
 

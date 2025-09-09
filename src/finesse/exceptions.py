@@ -340,3 +340,7 @@ class InvalidRTLError(FinesseException):
 
 class EvaluateResolvingSymbolError(FinesseException):
     """Thrown when trying to evaluate a parameter that is currently resolving."""
+
+
+class DoubleConnectionError(FinesseException):
+    """Thrown when a connections is made to a port that is already connected"""
