@@ -13,6 +13,7 @@ import weakref
 import logging
 from contextlib import contextmanager
 from functools import wraps
+from os import PathLike
 from typing import Any
 import warnings
 from pathlib import Path
@@ -226,9 +227,17 @@ class Model(Freezable):
 
     This class stores the interferometer configuration as a directed graph and contains
     methods to interface with this data structure.
+
+    Parameters
+    ----------
+    *katscripts: str
+        KatScripts to parse, parsed in order.
+    loadfile: Optional[str | PathLike]
+        If present, this file will be loaded and parsed before parsing the
+        katscripts.
     """
 
-    def __init__(self):
+    def __init__(self, *katscripts: str, loadfile: str | PathLike | None = None):
         # The model graph.
         self.__network = nx.DiGraph()
         # The optical graph. We need to store optical network separately for tracing
@@ -312,6 +321,12 @@ class Model(Freezable):
         self.add(Fsig("fsig", None), unremovable=True)
 
         self._freeze()
+
+        if loadfile is not None:
+            self.parse_file(loadfile)
+
+        if ks := "\n".join(katscripts):
+            self.parse(ks)
 
     def __setattr__(self, name, value):
         # Need this method to stop overwriting model elements by accident, or
@@ -2290,7 +2305,7 @@ class Model(Freezable):
         )
 
     @locked_when_built
-    def parse(self, text, spec=None):
+    def parse(self, text, spec=None) -> "Model":
         """Parses kat script and adds the resulting objects to the model.
 
         Parameters
@@ -2302,6 +2317,11 @@ class Model(Freezable):
             The language specification to use. Defaults to the shared :class:`.KatSpec`
             instance.
 
+        Returns
+        -------
+        :class:`finesse.model.Model`
+             Return the model (return self, not a copy)
+
         See Also
         --------
         parse_file : Parse script file.
@@ -2311,9 +2331,10 @@ class Model(Freezable):
         from .script import parse
 
         parse(text, model=self, spec=spec)
+        return self
 
     @locked_when_built
-    def parse_file(self, path, spec=None):
+    def parse_file(self, path, spec=None) -> "Model":
         """Parses kat script from a file and adds the resulting objects to the model.
 
         Parameters
@@ -2327,6 +2348,11 @@ class Model(Freezable):
             The language specification to use. Defaults to the shared :class:`.KatSpec`
             instance.
 
+        Returns
+        -------
+        :class:`finesse.model.Model`
+             Return the model (return self, not a copy)
+
         See Also
         --------
         parse : Parse script.
@@ -2336,9 +2362,10 @@ class Model(Freezable):
         from .script import parse_file
 
         parse_file(path, model=self, spec=spec)
+        return self
 
     @locked_when_built
-    def parse_legacy(self, text):
+    def parse_legacy(self, text) -> "Model":
         """Parses legacy (Finesse 2) kat script and adds the resulting objects to the
         model.
 
@@ -2346,6 +2373,11 @@ class Model(Freezable):
         ----------
         text : :py:class:`str`
             The kat script to parse.
+
+        Returns
+        -------
+        :class:`finesse.model.Model`
+             Return the model (return self, not a copy)
 
         See Also
         --------
@@ -2356,9 +2388,10 @@ class Model(Freezable):
         from .script import parse_legacy
 
         parse_legacy(text, model=self)
+        return self
 
     @locked_when_built
-    def parse_legacy_file(self, path):
+    def parse_legacy_file(self, path) -> "Model":
         """Parses legacy (Finesse 2) kat script from a file and adds the resulting
         objects to the model.
 
@@ -2369,6 +2402,11 @@ class Model(Freezable):
             passed, it will be read from and left open. If a path is passed, it will be
             opened, read from, then closed.
 
+        Returns
+        -------
+        :class:`finesse.model.Model`
+             Return the model (return self, not a copy)
+
         See Also
         --------
         parse_legacy : Parse Finesse 2 kat script.
@@ -2378,6 +2416,7 @@ class Model(Freezable):
         from .script import parse_legacy_file
 
         parse_legacy_file(path, model=self)
+        return self
 
     def unparse(self, inplace=True):
         """Serialise the model to kat script.
