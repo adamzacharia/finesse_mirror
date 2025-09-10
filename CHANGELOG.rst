@@ -36,6 +36,8 @@ Added
 - New :ref:`documentation page <readouts>` and docstrings for the readout components.
 - Better error messages for :issue:`711`, modulator signal injection is only partly
   implemented
+- Possibility to parse katscripts and file at :class:`finesse.model.Model` initialisation
+- :meth:`finesse.model.Model.parse` (and associated methods) now return the :class:`finesse.model.Model` object
 
 Removed
 =======
