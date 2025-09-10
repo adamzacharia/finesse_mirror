@@ -250,9 +250,19 @@ following must be specified:
 
         # FIXME: decide what the necessary tolerance is here.
         if not isclose(RTL_sum, 1):
+
+            def format_par(p):
+                if isinstance(p, Symbol):
+                    return f"{p} = {p.eval()}"
+                else:
+                    return p
+
             msg = (
                 f"Expected R + T + L = 1 in '{self.name}' but "
                 f"got R + T + L = {RTL_sum}"
+                f"\nR = {format_par(R)}"
+                f"\nT = {format_par(T)}"
+                f"\nL = {format_par(L)}"
             )
             raise InvalidRTLError(msg)
 
