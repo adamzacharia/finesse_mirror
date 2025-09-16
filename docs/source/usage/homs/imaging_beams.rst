@@ -263,7 +263,7 @@ The camera is positioned such that the produced image corresponds to what is see
 Ordering of the camera data
 ```````````````````````````
 
-The camera data can be accessed directly from the solution object by using its name inside square brackets, like a dictionary (ex.: :code:`sol["ccd1"]`. The returned object is a :obj:`numpy.ndarray`.
+The camera data can be accessed directly from the solution object by using the camera name inside square brackets, like a dictionary (:code:`sol["ccd1"]`). The returned object is a :obj:`numpy.ndarray`.
 
 The data is ordered such that the first element of the accessor corresponds to the vertical axis and the second to the horizontal axis, with the bottom-left corner of the image at position :code:`[0, 0]`.
 
