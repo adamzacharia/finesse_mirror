@@ -651,7 +651,7 @@ def plot_2d_data(
     if xlabel is not None:
         ax.set_xlabel(xlabel)
     if ylabel is not None:
-        ax.set_ylabel(xlabel)
+        ax.set_ylabel(ylabel)
 
     return fig, ax
 

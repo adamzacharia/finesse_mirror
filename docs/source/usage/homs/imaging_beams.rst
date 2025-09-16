@@ -285,10 +285,7 @@ To illustrate this, let's plot the same model as before, but with only 4 points 
         sol = get_solution_for_tilted_mirror(xbeta=xbeta, ybeta=ybeta, npts=2)
         data = sol["ccd1"]
 
-        fig, ax = plot_2d_data(sol, "ccd1", scale=0.75)
-        #print(f"{xbeta = }, {ybeta = }\nMaximum in the {position} of the image")
-        #print(f"{data = }")
-        #print("\n----------------------------------\n")
+        fig, ax = plot_2d_data(sol, "ccd1", scale=0.75, xlabel="x [m]", ylabel="y [m]")
         ax.set_title("\n".join([
             f"Maximum in the {position} of the camera",
             f"$x_\\beta$ = {xbeta}, $y_\\beta$ = {ybeta}",
