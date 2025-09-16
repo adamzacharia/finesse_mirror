@@ -208,7 +208,9 @@ To properly understand the camera plots, it is important to know the coordinate 
     :width: 80%
 
 
-The camera is positioned such that the produced image corresponds to what is seen by the beam, meaning that a beam deviated to its left will move to the left on the camera. The effect of changing the yaw and the pitch of a mirror in a simple setup of a laser, a mirror, and a camera positioned at the laser input is shown below.
+The camera is such that the image corresponds to what is seen along the travelling beam axis, *i.e.* a beam deviated to its left will be seen on the left side of the camera. That also means that, because of the change in travelling direction, a camera attached to the output node of a mirror will be reversed compared to one attached to the input node.
+
+We can observe the effect of changing the yaw and the pitch of a mirror on a reflected beam below.
 
 .. jupyter-execute::
 
