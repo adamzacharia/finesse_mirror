@@ -244,6 +244,7 @@ The camera is positioned such that the produced image corresponds to what is see
 
     # Create a 3x3 figure
     fig, axes = plt.subplots(nrows=3, ncols=3, figsize=(10, 10), sharex=True, sharey=True)
+    fig.suptitle("Camera images for a beam reflected of a mirror", fontsize=16)
     for i, ybeta in enumerate([-TILT, 0.0, +TILT]):
         for j, xbeta in enumerate([+TILT, 0.0, -TILT]):
             ax = axes[i, j]
@@ -252,6 +253,12 @@ The camera is positioned such that the produced image corresponds to what is see
             ax.set_title(f"$x_\\beta$ = {xbeta},  $y_\\beta$ = {ybeta}")
             ax.set_xticks([-0.005, 0.0, 0.005])
             ax.set_yticks([-0.005, 0.0, 0.005])
+
+    # set axis labels
+    axes[1, 0].set_ylabel("y [m]", fontsize=14)
+    axes[2, 1].set_xlabel("x [m]", fontsize=14)
+    ; # Prevent printing the last output
+
 
 Ordering of the camera data
 ```````````````````````````
