@@ -591,6 +591,12 @@ cdef class Parameter:
         else:
             self.__value = self.__validator(self.owner, value)
 
+        # TODO currently only surfaces call 'check_rtl' here, may be slow to run
+        # a python function on every parameter update? Although it is also done above
+        # in the validation call
+        if self.__post_validator is not None:
+            self.__post_validator(self.owner)
+
         self.__cvalue = value
         return 0
 
