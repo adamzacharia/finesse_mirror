@@ -1351,6 +1351,7 @@ class Plotter:
                     cmap=cmap,
                     norm="log" if log else None,
                 )
+                ax.set_aspect("equal")
 
             else:
                 fig = Plotter.plt.figure()
