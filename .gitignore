@@ -1,3 +1,6 @@
+# Created by Makefile and modifiable bu the users
+additional_packages.yml
+
 ### Python ###
 
 .benchmarks
