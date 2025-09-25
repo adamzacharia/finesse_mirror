@@ -209,13 +209,9 @@ build/conda-linux/x86_64/py313: # NOTE use latest stable python
   stage: build
   image: condaforge/miniforge3
   before_script:
-    - apt install build-essential
+    - apt update && apt install --yes --quiet make
     - git fetch --tags
     - make finesse3-env
-    #- source /opt/conda/etc/profile.d/conda.sh
-    #- conda create -n finesse python=3.13 # NOTE use latest stable python
-    #- conda activate finesse
-    #- conda env update -f environment.yml
     - mamba run -n finesse3-env python --version
   script:
     # Simply check it can be imported.
