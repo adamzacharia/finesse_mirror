@@ -209,6 +209,7 @@ build/conda-linux/x86_64/py313: # NOTE use latest stable python
   stage: build
   image: condaforge/miniforge3
   before_script:
+    - apt install build-essential
     - git fetch --tags
     - make finesse3-env
     #- source /opt/conda/etc/profile.d/conda.sh
