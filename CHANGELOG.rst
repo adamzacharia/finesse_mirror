@@ -18,9 +18,9 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
-**************
- Next Release
-**************
+****************************************************************
+`Next Release <.>`_ (????-??-??)
+****************************************************************
 
 Changed
 =======
@@ -52,9 +52,9 @@ Fixed
 - Fixed :attr:`finesse.components.dof.DegreeOfFreedom.dc_enabled`
 - Fixed issue :issue:`691`: Degree of freedom changes not propagating to angular parameters
 
-****************************************************
- `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_
-****************************************************
+****************************************************************
+`3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_ (2025-05-15)
+****************************************************************
 
 Changed
 =======
@@ -109,9 +109,9 @@ Fixed
   which wasn't true in many cases. BeamTraceExceptions are now thrown with
   more useful messages to the user.
 
-***************************************************
-`3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_
-***************************************************
+****************************************************************
+`3.0a32 <https://finesse.ifosim.org/docs/3.0a32/>`_ (2025-03-20)
+****************************************************************
 
 Fixed
 =====
@@ -151,18 +151,18 @@ Changes
   through other dependencies and leads to the doc build complaining that python3 doesn't
   exist.
 
-***************************************************
-`3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_
-***************************************************
+****************************************************************
+`3.0a31 <https://finesse.ifosim.org/docs/3.0a31/>`_ (2025-01-23)
+****************************************************************
 
 Added
 =====
 
 - Wheels for linux/macos 3.13
 
-***************************************************
-`3.0a30 <https://finesse.ifosim.org/docs/3.0a30/>`_
-***************************************************
+****************************************************************
+`3.0a30 <https://finesse.ifosim.org/docs/3.0a30/>`_ (2025-01-23)
+****************************************************************
 
 Added
 =====
@@ -226,9 +226,9 @@ Changed
   changeable during a simulation are flagged because some internal logic has not been
   implement yet to handle these changes.
 
-*****************************************************
- `3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_
-*****************************************************
+****************************************************************
+`3.0a29 <https://finesse.ifosim.org/docs/3.0a29/>`_ (2024-11-14)
+****************************************************************
 
 Fixed
 =====
@@ -254,9 +254,9 @@ Changed
    filters which is more robust with filters with a large number of roots.
 -  FieldDetectors now work with planewave models and no longer throw a warning.
 
-*****************************************************
- `3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_
-*****************************************************
+****************************************************************
+`3.0a28 <https://finesse.ifosim.org/docs/3.0a28/>`_ (2024-09-19)
+****************************************************************
 
 This release includes two changes to default way of handling phases in |Finesse|,
 which are listed below. The effect of these changes is subtle, and described in
@@ -374,9 +374,9 @@ Fixed
 -  Fixed issue :issue:`659` - missing ``sol = model.run()`` in documentation for Maximise
    action
 
-*****************************************************
- `3.0a27 <https://finesse.ifosim.org/docs/3.0a27/>`_
-*****************************************************
+****************************************************************
+`3.0a27 <https://finesse.ifosim.org/docs/3.0a27/>`_ (2024-07-23)
+****************************************************************
 
 -  Allow detectors and ports to be visualized with component_tree method. See an example
    in the
@@ -395,9 +395,9 @@ Fixed
 
 -  Fix broken cli test overwriting user config
 
-*****************************************************
- `3.0a26 <https://finesse.ifosim.org/docs/3.0a26/>`_
-*****************************************************
+****************************************************************
+`3.0a26 <https://finesse.ifosim.org/docs/3.0a26/>`_ (2024-07-10)
+****************************************************************
 
 -  Fixed inadvertently adding cython as a runtime dependency in 3.0a25
 -  Added documentation on defining manual beam parameters
@@ -405,9 +405,9 @@ Fixed
 -  Better error message for degree of freedom illegal self referencing
 -  Generate conda files automatically from pyproject.toml
 
-*****************************************************
- `3.0a24 <https://finesse.ifosim.org/docs/3.0a24/>`_
-*****************************************************
+****************************************************************
+`3.0a24 <https://finesse.ifosim.org/docs/3.0a24/>`_ (2024-06-16)
+****************************************************************
 
 New features
 ============
@@ -435,9 +435,9 @@ Other
 -  Fix/641 ignore hidden folders during pyx files compilation checks:
    https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/221
 
-*****************************************************
- `3.0a23 <https://finesse.ifosim.org/docs/3.0a23/>`_
-*****************************************************
+****************************************************************
+`3.0a23 <https://finesse.ifosim.org/docs/3.0a23/>`_ (2024-04-29)
+****************************************************************
 
 -  Fix memory leak issue during model building
 -  Changing the 'disabled' argument of the Lock component to 'enabled' to avoid double
@@ -451,9 +451,9 @@ Other
 -  Evaluate symbolic references in the component info tables
 -  allows overlap_contour to work with (qx,qy) input
 
-*****************************************************
- `3.0a22 <https://finesse.ifosim.org/docs/3.0a22/>`_
-*****************************************************
+****************************************************************
+`3.0a22 <https://finesse.ifosim.org/docs/3.0a22/>`_ (2024-04-03)
+****************************************************************
 
 -  phase_config now locked when the model is built
 -  Symbol.lambdify was added to change Finesse symbolic expressions into a Python
@@ -463,15 +463,15 @@ Other
 -  Locks now throw an explicit exception LostLock when it fails
 -  Added Matplotlib helper function that plots arrows along a line at several points
 
-*****************************************************
- `3.0a21 <https://finesse.ifosim.org/docs/3.0a21/>`_
-*****************************************************
+****************************************************************
+`3.0a21 <https://finesse.ifosim.org/docs/3.0a21/>`_ (2023-11-20)
+****************************************************************
 
 Adds support for Python 3.12
 
-*****************************************************
- `3.0a20 <https://finesse.ifosim.org/docs/3.0a20/>`_
-*****************************************************
+****************************************************************
+`3.0a20 <https://finesse.ifosim.org/docs/3.0a20/>`_ (2023-11-15)
+****************************************************************
 
 -  Python 3.8 support dropped:
    https://gitlab.com/ifosim/finesse/finesse3/-/merge_requests/172
@@ -503,17 +503,17 @@ Adds support for Python 3.12
    node and frequency:
    https://gitlab.com/ifosim/finesse/finesse3/-/commit/b2cf34acae38d53a6dbf51906875f89e4589fee0
 
-*****************************************************
- `3.0a19 <https://finesse.ifosim.org/docs/3.0a19/>`_
-*****************************************************
+****************************************************************
+`3.0a19 <https://finesse.ifosim.org/docs/3.0a19/>`_ (2023-08-19)
+****************************************************************
 
 -  Requiring Matploblib < 3.8 until fixes are made for plotting routines
 -  Parameters that are external controlled, such as those set by a DegreeOfFreedom will
    explicitly shown the symbolic reference now as opposed to hiding it. See #571
 
-*****************************************************
- `3.0a18 <https://finesse.ifosim.org/docs/3.0a18/>`_
-*****************************************************
+****************************************************************
+`3.0a18 <https://finesse.ifosim.org/docs/3.0a18/>`_ (2023-08-17)
+****************************************************************
 
 -  Fixed FieldDetector not conjugating lower sideband
 
@@ -547,9 +547,9 @@ Adds support for Python 3.12
 
 -  Fixed Hello-Vinet function `substrate_thermal_expansion_depth` #567
 
-*****************************************************
- `3.0a17 <https://finesse.ifosim.org/docs/3.0a17/>`_
-*****************************************************
+****************************************************************
+`3.0a17 <https://finesse.ifosim.org/docs/3.0a17/>`_ (2023-08-02)
+****************************************************************
 
 -  Fixing block diagram generation for signal paths
 
@@ -565,79 +565,91 @@ Adds support for Python 3.12
    isn't needed anymore. Wires also have a gain now for simply rescaling inputs before
    summing with multiple other signal nodes
 
-*****************************************************
- `3.0a15 <https://finesse.ifosim.org/docs/3.0a15/>`_
-*****************************************************
+****************************************************************
+`3.0a15 <https://finesse.ifosim.org/docs/3.0a15/>`_ (2023-07-24)
+****************************************************************
 
 Adding additional features for degrees of freedom to allow for better/easier modelling
 of ASC and other more complex effects. LocalDegreesOfFreedom replaces DOFDefinition,
 which now has separate AC input and output nodes. Also tested against Sidles-Sigg theory
 and no internal code changes were needed.
 
-*****************************************************
- `3.0a14 <https://finesse.ifosim.org/docs/3.0a14/>`_
-*****************************************************
+****************************************************************
+`3.0a14 <https://finesse.ifosim.org/docs/3.0a14/>`_ (2023-07-20)
+****************************************************************
 
 Same as a13 but redoing conda dist for source
 
-*****************************************************
- `3.0a12 <https://finesse.ifosim.org/docs/3.0a12/>`_
-*****************************************************
+****************************************************************
+`3.0a12 <https://finesse.ifosim.org/docs/3.0a12/>`_ (2023-07-18)
+****************************************************************
 
 Pinning to less than Cython 3
 
-*****************************************************
- `3.0a11 <https://finesse.ifosim.org/docs/3.0a11/>`_
-*****************************************************
+****************************************************************
+`3.0a11 <https://finesse.ifosim.org/docs/3.0a11/>`_ (2023-07-17)
+****************************************************************
 
 Packaging/CI for windows still problematic, switching to conda instead of mamba due to
 404 package errors
 
-*****************************************************
- `3.0a10 <https://finesse.ifosim.org/docs/3.0a10/>`_
-*****************************************************
+****************************************************************
+`3.0a10 <https://finesse.ifosim.org/docs/3.0a10/>`_ (2023-07-17)
+****************************************************************
 
 Attempt at fixing bad windows tag processing
 
-***************************************************
- `3.0a9 <https://finesse.ifosim.org/docs/3.0a9/>`_
-***************************************************
+**************************************************************
+`3.0a9 <https://finesse.ifosim.org/docs/3.0a9/>`_ (2023-07-17)
+**************************************************************
 
 New alpha update
 
-***************************************************
- `3.0a8 <https://finesse.ifosim.org/docs/3.0a8/>`_
-***************************************************
+**************************************************************
+`3.0a8 <https://finesse.ifosim.org/docs/3.0a8/>`_ (2023-06-02)
+**************************************************************
 
 Bad pypi source pushed for a7
 
-***************************************************
- `3.0a7 <https://finesse.ifosim.org/docs/3.0a7/>`_
-***************************************************
+**************************************************************
+`3.0a7 <https://finesse.ifosim.org/docs/3.0a7/>`_ (2023-06-02)
+**************************************************************
 
 Some recent fixes that improves memory allocation errors/checking and some usability
 errors.
 
-***************************************************
- `3.0a6 <https://finesse.ifosim.org/docs/3.0a6/>`_
-***************************************************
+**************************************************************
+`3.0a6 <https://finesse.ifosim.org/docs/3.0a6/>`_ (2023-03-11)
+**************************************************************
 
 Alpha 6 release
 
-***************************************************
- `3.0a5 <https://finesse.ifosim.org/docs/3.0a5/>`_
-***************************************************
+**************************************************************
+`3.0a5 <https://finesse.ifosim.org/docs/3.0a5/>`_ (2022-10-09)
+**************************************************************
 
 alpha 5, testing pypi deploy pipeline
 
-***************************************************
- `3.0a4 <https://finesse.ifosim.org/docs/3.0a4/>`_
-***************************************************
+**************************************************************
+`3.0a4 <https://finesse.ifosim.org/docs/3.0a4/>`_ (2022-10-09)
+**************************************************************
 
 alpha 4
 
-***************************************************
- `3.0a3 <https://finesse.ifosim.org/docs/3.0a3/>`_
-***************************************************
+**************************************************************
+`3.0a3 <https://finesse.ifosim.org/docs/3.0a3/>`_ (2022-03-08)
+**************************************************************
 
 Primarily fixes for Windows
+
+********************
+3.0.0a2 (2022-01-19)
+********************
+
+******************
+3.0a1 (2021-04-30)
+******************
+
+******************
+0.1.0 (2018-06-14)
+******************

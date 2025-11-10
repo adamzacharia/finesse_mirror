@@ -533,7 +533,6 @@ test/trigger-benchmark-commit:
     # Update pip
     - pip install --upgrade pip
     - python -V
-    - file $(echo wheelhouse/finesse-*manylinux*.whl)
     # Sphinx autodoc needs to be able to import finesse and finesse_sphinx.
     - pip -vvv install $(echo wheelhouse/finesse-*manylinux*.whl)'[docs,graphviz]'
     # Unknown why but python3 kernel doesn't seemed to be installed after some
