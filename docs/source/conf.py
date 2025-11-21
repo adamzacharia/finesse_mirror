@@ -139,8 +139,8 @@ source_suffix = {
 
 # myst-nb configuration
 myst_enable_extensions = [
-    "amsmath",
     "dollarmath",
+    "amsmath",
     "linkify",
     "substitution",
     "colon_fence",

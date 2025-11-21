@@ -63,6 +63,59 @@ clean:
 realclean: clean
 	git clean -fX
 
+###########################
+# development environment #
+###########################
+
+FINESSE3_ENVNAME ?= finesse3-env
+
+# Setting the environment on run only if it is not the active one
+# cause problem otherwise
+ifeq ($(CONDA_DEFAULT_ENV), $(FINESSE3_ENVNAME))
+	CONDA_RUN = $(CONDA_CMD) run
+else
+	CONDA_RUN = $(CONDA_CMD) run -n $(FINESSE3_ENVNAME)
+endif
+
+# Create/recreate a mamba environment with editable finesse packages, dependencies, and jupyterlab
+finesse3-env: additional_packages.yml
+
+  # Remove previous environment
+	@if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
+		  echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
+	    read -p "Continue? (y/n)? " a ; \
+	    [ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
+	    $(CONDA_CMD) env remove -y -n $(FINESSE3_ENVNAME) ; \
+	fi
+
+  # (Re)creating the environment
+	$(CONDA_CMD) env create -y -f $(CONDA_YML) -n $(FINESSE3_ENVNAME)
+
+  # Add additional_packages
+	$(CONDA_CMD) install -y -n $(FINESSE3_ENVNAME) -f additional_packages.yml
+
+  # Add finesse as editable
+	$(CONDA_RUN) pip install --editable .
+
+
+define DEFAULT_ADDITIONAL_PACKAGES
+# Additional packages to install in the dev-env environment
+# This file is not managed by git. Modify it to add what you need.
+channels:
+    - conda-forge
+dependencies:
+    - jupyterlab
+    - jupyterlab-myst
+endef
+
+additional_packages.yml:
+	$(file > $@,$(DEFAULT_ADDITIONAL_PACKAGES))
+
+# Execute jupyter lab in the dev env
+dev-run-jupyterlab:
+	$(CONDA_RUN) jupyter lab
+
+
 # Install Finesse as a local package.
 install-pep517:
 	python -m pip install .
