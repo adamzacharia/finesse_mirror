@@ -11,6 +11,7 @@ Developer guide
     packaging
     releasing
     documenting
+    how-to-notebook
     extensions
     code_style
     testing/index
