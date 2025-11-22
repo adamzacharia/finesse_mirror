@@ -99,21 +99,16 @@ finesse3-env: additional_packages.yml
 
 
 define DEFAULT_ADDITIONAL_PACKAGES
-# Additional packages to install in the dev-env environment
-# This file is not managed by git. Modify it to add what you need.
-channels:
-    - conda-forge
-dependencies:
-    - jupyterlab
-    - jupyterlab-myst
 endef
 
 additional_packages.yml:
-	$(file > $@,$(DEFAULT_ADDITIONAL_PACKAGES))
-
-# Execute jupyter lab in the dev env
-dev-run-jupyterlab:
-	$(CONDA_RUN) jupyter lab
+	@echo "# Additional packages to install in the finesse3-env environment" > $@
+	@echo "# This file is not managed by git. Modify it to add what you need." >> $@
+	@echo "channels:" >> $@
+	@echo "    - conda-forge" >> $@
+	@echo "dependencies:" >> $@
+	@echo "    - jupyterlab" >> $@
+	@echo "    - jupyterlab-myst" >> $@
 
 
 # Install Finesse as a local package.
