@@ -80,20 +80,19 @@ endif
 
 # Create/recreate a mamba environment with editable finesse packages, dependencies, and jupyterlab
 finesse3-env: additional_packages.yml
+	# Remove previous environment
+	@if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
+		echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
+		read -p "Continue? (y/n)? " a ; \
+		[ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
+		$(CONDA_CMD) env remove --yes --name $(FINESSE3_ENVNAME) ; \
+	fi
 
-  # Remove previous environment
-  @if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
-    echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
-    read -p "Continue? (y/n)? " a ; \
-    [ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
-    $(CONDA_CMD) env remove --yes --name $(FINESSE3_ENVNAME) ; \
-  fi
+	# Creating the environment
+	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGE)
 
-  # Creating the environment
-  $(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGE)
-
-  # Add finesse as editable
-  $(CONDA_RUN) pip install --editable .
+	# Add finesse as editable
+	$(CONDA_RUN) pip install --editable .
 
 $(FINESSE3_ADDITIONAL_PACKAGE):
 	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
