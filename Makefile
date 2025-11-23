@@ -36,9 +36,9 @@ endif
 
 # use mamba when available because it is faster
 ifeq ($(shell mamba 2> /dev/null || echo 0), 0)
-	CONDA_CMD = conda
+	CONDA_CMD ?= conda
 else
-	CONDA_CMD = mamba
+	CONDA_CMD ?= mamba
 endif
 
 default:
@@ -68,6 +68,7 @@ realclean: clean
 ###########################
 
 FINESSE3_ENVNAME ?= finesse3-env
+FINESSE3_ADDITIONAL_PACKAGE ?= additional_packages.yml
 
 # Setting the environment on run only if it is not the active one
 # cause problem otherwise
@@ -81,28 +82,21 @@ endif
 finesse3-env: additional_packages.yml
 
   # Remove previous environment
-	@if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
-		  echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
-	    read -p "Continue? (y/n)? " a ; \
-	    [ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
-	    $(CONDA_CMD) env remove -y -n $(FINESSE3_ENVNAME) ; \
-	fi
+  @if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
+    echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
+    read -p "Continue? (y/n)? " a ; \
+    [ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
+    $(CONDA_CMD) env remove --yes --name $(FINESSE3_ENVNAME) ; \
+  fi
 
-  # (Re)creating the environment
-	$(CONDA_CMD) env create -y -f $(CONDA_YML) -n $(FINESSE3_ENVNAME)
-
-  # Add additional_packages
-	$(CONDA_CMD) install -y -n $(FINESSE3_ENVNAME) -f additional_packages.yml
+  # Creating the environment
+  $(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGE)
 
   # Add finesse as editable
-	$(CONDA_RUN) pip install --editable .
+  $(CONDA_RUN) pip install --editable .
 
-
-define DEFAULT_ADDITIONAL_PACKAGES
-endef
-
-additional_packages.yml:
-	@echo "# Additional packages to install in the finesse3-env environment" > $@
+$(FINESSE3_ADDITIONAL_PACKAGE):
+	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
 	@echo "# This file is not managed by git. Modify it to add what you need." >> $@
 	@echo "channels:" >> $@
 	@echo "    - conda-forge" >> $@
