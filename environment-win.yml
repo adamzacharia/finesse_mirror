@@ -31,6 +31,7 @@ dependencies:
   - quantiphy >= 2.15
   - dill
   - pathos
+  - openmp
 # Test dependencies
   - pytest
   - pytest-benchmark
