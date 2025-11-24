@@ -298,6 +298,21 @@ build/linux-debug/x86_64/py313: # NOTE use latest stable python
     paths:
       - wheelhouse
 
+macos/make-finesse3-env:
+  stage: macos
+  needs:
+    - linting
+  extends:
+    - .macos_saas_runners
+  before_script:
+    - brew install mambaforge
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
+    - git describe
+  script:
+    - make finesse3-env
+    - mamba run -n finesse3-env pytest --durations=20 tests
+
 macos/conda-osx/arm64/py313:
   <<: *template-macos
   variables:
