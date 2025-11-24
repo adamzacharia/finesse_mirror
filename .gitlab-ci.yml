@@ -307,7 +307,7 @@ macos/make-finesse3-env:
   before_script:
     - brew install micromamba
     # mamba init and . ~/.zshrc doesn't work so need to do these manually
-    - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
+    - . /opt/homebrew/Caskroom/micromamba/base/etc/profile.d/mamba.sh
     - git describe
   script:
     - make finesse3-env
