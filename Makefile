@@ -7,7 +7,7 @@ ifndef CPU_COUNT
 	endif
 	ifeq ($(UNAME_S),Darwin)
 		NUM_THREADS = $(shell sysctl -n hw.physicalcpu)
-    export FINESSE3_DISABLE_OPENMP=1 # see issue !450
+		export FINESSE3_DISABLE_OPENMP=1 # see issue !450
 	endif
 	ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 		NUM_THREADS = ${NUMBER_OF_PROCESSORS}
@@ -95,7 +95,7 @@ finesse3-env: additional_packages.yml
 	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGE)
 
 	# Add finesse as editable
-  echo $(FINESSE3_DISABLE_OPENMP)
+	echo $(FINESSE3_DISABLE_OPENMP)
 	$(CONDA_RUN) pip install --editable .
 
 $(FINESSE3_ADDITIONAL_PACKAGE):
