@@ -98,7 +98,7 @@ finesse3-env: additional_packages.yml
 	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML)
 
 	@echo "Updating environement '$(FINESSE3_ENVNAME)' with $(FINESSE3_ADDITIONAL_PACKAGES)."
-	$(CONDA_CMD) env update --yes --name $(FINESSE3_ENVNAME) --file $(FINESSE3_ADDITIONAL_PACKAGES)
+	$(CONDA_CMD) env update --name $(FINESSE3_ENVNAME) --file $(FINESSE3_ADDITIONAL_PACKAGES)
 
 	$(CONDA_CMD) list --name $(FINESSE3_ENVNAME)
 
