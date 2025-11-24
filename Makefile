@@ -7,7 +7,6 @@ ifndef CPU_COUNT
 	endif
 	ifeq ($(UNAME_S),Darwin)
 		NUM_THREADS = $(shell sysctl -n hw.physicalcpu)
-		export FINESSE3_DISABLE_OPENMP=1 # see issue !450
 	endif
 	ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 		NUM_THREADS = ${NUMBER_OF_PROCESSORS}
@@ -15,6 +14,7 @@ ifndef CPU_COUNT
 else
 	NUM_THREADS = $(CPU_COUNT)
 endif
+
 
 # Ideally we should use a packaging tool command like pip here instead of just `python
 # setup.py build_ext` because calling `setup.py` directly does not respect PEP 517 and
@@ -69,7 +69,7 @@ realclean: clean
 ###########################
 
 FINESSE3_ENVNAME ?= finesse3-env
-FINESSE3_ADDITIONAL_PACKAGE ?= additional_packages.yml
+FINESSE3_ADDITIONAL_PACKAGES ?= additional_packages.yml
 
 # Setting the environment on run only if it is not the active one
 # cause problem otherwise
@@ -92,13 +92,13 @@ finesse3-env: additional_packages.yml
 	fi
 
 	@echo "Creating environement '$(FINESSE3_ENVNAME)'."
-	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGE)
+	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGES)
 
 	# Add finesse as editable
 	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
 	$(CONDA_RUN) pip install --editable .
 
-$(FINESSE3_ADDITIONAL_PACKAGE):
+$(FINESSE3_ADDITIONAL_PACKAGES):
 	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
 	@echo "# This file is not managed by git. Modify it to add what you need." >> $@
 	@echo "channels:" >> $@
@@ -106,7 +106,6 @@ $(FINESSE3_ADDITIONAL_PACKAGE):
 	@echo "dependencies:" >> $@
 	@echo "    - jupyterlab" >> $@
 	@echo "    - jupyterlab-myst" >> $@
-
 
 # Install Finesse as a local package.
 install-pep517:

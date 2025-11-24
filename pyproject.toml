@@ -54,6 +54,7 @@ dependencies = [
     "quantiphy >= 2.15",
     "dill",
     "pathos",
+    "llvm-openmp",
 ]
 
 
