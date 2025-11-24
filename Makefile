@@ -15,6 +15,9 @@ else
 	NUM_THREADS = $(CPU_COUNT)
 endif
 
+ifeq ($(UNAME_S),Linux)
+	DISABLE_OPENMP_FOR_MAC="FINESSE3_DISABLE_OPENMP=1"
+endif
 
 # Ideally we should use a packaging tool command like pip here instead of just `python
 # setup.py build_ext` because calling `setup.py` directly does not respect PEP 517 and
@@ -101,7 +104,7 @@ finesse3-env: additional_packages.yml
 
 	# Add finesse as editable
 	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
-	FINESSE3_DISABLE_OPENMP=1 $(CONDA_RUN) pip install --editable .
+	$(DISABLE_OPENMP_FOR_MAC) $(CONDA_RUN) pip install --editable .
 
 $(FINESSE3_ADDITIONAL_PACKAGES):
 	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
