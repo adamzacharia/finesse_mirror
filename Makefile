@@ -94,7 +94,7 @@ finesse3-env: additional_packages.yml
 	@echo "Creating environement '$(FINESSE3_ENVNAME)'."
 	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGES)
 
- 	$(CONDA_CMD) list --name $(FINESSE3_ENVNAME)
+	$(CONDA_CMD) list --name $(FINESSE3_ENVNAME)
 
 	# Add finesse as editable
 	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
