@@ -7,6 +7,7 @@ ifndef CPU_COUNT
 	endif
 	ifeq ($(UNAME_S),Darwin)
 		NUM_THREADS = $(shell sysctl -n hw.physicalcpu)
+    FINESSE3_DISABLE_OPENMP = 1 # see issue !450
 	endif
 	ifeq ($(findstring MSYS_NT,$(UNAME_S)),MSYS_NT)
 		NUM_THREADS = ${NUMBER_OF_PROCESSORS}
@@ -86,6 +87,8 @@ finesse3-env: additional_packages.yml
 		read -p "Continue? (y/n)? " a ; \
 		[ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
 		$(CONDA_CMD) env remove --yes --name $(FINESSE3_ENVNAME) ; \
+		else \
+		echo "Environement '$(FINESSE3_ENVNAME)' doesn't exists. Continuing." ; \
 	fi
 
 	# Creating the environment
