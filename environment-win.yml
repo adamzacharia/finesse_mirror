@@ -47,7 +47,6 @@ dependencies:
   - cython >= 0.29.36
   - nbformat
   - nbconvert
-  - llvm-openmp
 # Docs dependencies
   - ipykernel
   - setuptools >= 45, <= 75.6.0

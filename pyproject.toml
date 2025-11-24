@@ -75,7 +75,7 @@ test = [
     "cython >= 0.29.36",
     "nbformat",
     "nbconvert",
-    "llvm-openmp",
+  #"llvm-openmp",
 ]
 docs = [
     "ipykernel",
