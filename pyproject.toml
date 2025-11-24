@@ -54,7 +54,6 @@ dependencies = [
     "quantiphy >= 2.15",
     "dill",
     "pathos",
-    "llvm-openmp",
 ]
 
 
@@ -75,7 +74,8 @@ test = [
     "psutil",
     "cython >= 0.29.36",
     "nbformat",
-    "nbconvert"
+    "nbconvert",
+    "llvm-openmp",
 ]
 docs = [
     "ipykernel",
