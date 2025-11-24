@@ -305,7 +305,7 @@ macos/make-finesse3-env:
   extends:
     - .macos_saas_runners
   before_script:
-    - brew install mambaforge
+    - brew install micromamba
     # mamba init and . ~/.zshrc doesn't work so need to do these manually
     - . /opt/homebrew/Caskroom/mambaforge/base/etc/profile.d/mamba.sh
     - git describe
