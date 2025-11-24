@@ -76,7 +76,7 @@ FINESSE3_ADDITIONAL_PACKAGES ?= additional_packages.yml
 ifeq ($(CONDA_DEFAULT_ENV), $(FINESSE3_ENVNAME))
 	CONDA_RUN = $(CONDA_CMD) run
 else
-	CONDA_RUN = $(CONDA_CMD) run -n $(FINESSE3_ENVNAME)
+	CONDA_RUN = $(CONDA_CMD) run --name $(FINESSE3_ENVNAME)
 endif
 
 # Create/recreate a mamba environment with editable finesse packages, dependencies, and jupyterlab
@@ -93,6 +93,8 @@ finesse3-env: additional_packages.yml
 
 	@echo "Creating environement '$(FINESSE3_ENVNAME)'."
 	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML) --file $(FINESSE3_ADDITIONAL_PACKAGES)
+
+ 	$(CONDA_CMD) list --name $(FINESSE3_ENVNAME)
 
 	# Add finesse as editable
 	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
