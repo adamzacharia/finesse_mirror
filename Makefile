@@ -15,8 +15,8 @@ else
 	NUM_THREADS = $(CPU_COUNT)
 endif
 
-ifeq ($(UNAME_S),Linux)
-	DISABLE_OPENMP_FOR_MAC="FINESSE3_DISABLE_OPENMP=1"
+ifeq ($(UNAME_S),Darwin)
+	DISABLE_OPENMP_FOR_MAC=FINESSE3_DISABLE_OPENMP=1
 endif
 
 # Ideally we should use a packaging tool command like pip here instead of just `python
