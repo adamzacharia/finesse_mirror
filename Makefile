@@ -101,8 +101,7 @@ finesse3-env: additional_packages.yml
 
 	# Add finesse as editable
 	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
-	export FINESSE3_DISABLE_OPENMP=1 # see $450
-	$(CONDA_RUN) pip install --editable .
+	FINESSE3_DISABLE_OPENMP=1 $(CONDA_RUN) pip install --editable .
 
 $(FINESSE3_ADDITIONAL_PACKAGES):
 	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
