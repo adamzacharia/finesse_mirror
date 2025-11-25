@@ -5,7 +5,8 @@ Radiation pressure
 ------------------
 
 This example shows a simple example for a |Finesse| simulation of radiation pressure
-causing a mirror to move.
+causing a mirror to move. See :class:`~.appendix.physics.radiation_pressure` for a more detailed explanation 
+(on coupling between mirror motion and optical field).
 
 The optical configuration
 *************************
