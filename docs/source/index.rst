@@ -20,13 +20,17 @@
 
 .. toctree::
     :maxdepth: 1
+    :name: sec-about
+
+    about/index
+
+.. toctree::
+    :maxdepth: 1
     :name: sec-usage
 
     getting_started/index
     examples/index
-    how_to_cite.rst
     usage/index
-    physics/index
     developer/index
 
 .. toctree::

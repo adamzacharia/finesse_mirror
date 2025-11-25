@@ -46,7 +46,7 @@ setups. In addition, it is easy to install and easy to use.  Therefore |Finesse|
 well suited to study basic optical properties, like, for example, the power enhancement
 in a resonating cavity or modulation-demodulation methods.
 
-Motivation and History
+Motivation
 ----------------------
 
 The search for gravitational waves with interferometric detectors has led to a new type
