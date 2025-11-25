@@ -22,7 +22,7 @@ workflow:
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "doc/hideaway2025")
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_COMMIT_REF_NAME
@@ -529,7 +529,7 @@ test/trigger-benchmark-commit:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "doc/hideaway2025")
     - if: $CI_SERVER_HOST == "gitlab.nikhef.nl" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
