@@ -3,7 +3,7 @@
 .. _physics:
 
 Physics of Finesse
-------------------
+================
 
 The following sections provide information about how the various aspects of an
 interferometer simulation are coded within the |Finesse| source code. The analysis of
