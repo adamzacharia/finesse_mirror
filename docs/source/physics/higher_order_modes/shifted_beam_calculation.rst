@@ -13,7 +13,7 @@ the ``xbeta`` parameter to add a small mismatch angle :math:`\beta` to the angle
 of incidence of both beamsplitters (or mirrors).
 
 .. _fig_shiftbeam_basic:
-.. figure:: images/telescope.*
+.. figure:: /images/telescope.*
    :align: center
    :width: 80%
 
@@ -36,7 +36,7 @@ In :numref:`fig_shiftbeam_detail` we have drawn in detail the two different
 situations: with and without the tilt :math:`\beta`.
 
 .. _fig_shiftbeam_detail:
-.. figure:: images/telescope_detail.*
+.. figure:: /images/telescope_detail.*
    :align: center
    :width: 80%
 
@@ -227,7 +227,7 @@ beamsplitter exactly in the midpoint (its rotation point). We show here that the
 result is the same for a beam hitting the beamsplitter off-axis.
 
 .. _fig_shiftbeam_finite:
-.. figure:: images/telescope_finite.*
+.. figure:: /images/telescope_finite.*
    :align: center
    :width: 80%
 

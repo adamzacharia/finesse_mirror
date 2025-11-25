@@ -10,7 +10,7 @@ causing a mirror to move.
 The optical configuration
 *************************
 
-.. figure:: images/radiation_pressure.*
+.. figure:: /images/radiation_pressure.*
     :align: center
     :width: 80%
 

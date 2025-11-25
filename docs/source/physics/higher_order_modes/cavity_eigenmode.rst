@@ -33,7 +33,7 @@ equation above. This quadratic equation generally has two solutions, one being t
 complex conjugate of the other.
 
 .. _fig_round_trip_abcd:
-.. figure:: images/spatial_eigenmodes_cavity.*
+.. figure:: /images/spatial_eigenmodes_cavity.*
     :align: center
 
     Cavity round trip ABCD matrix for a Fabry-Perot cavity, with corresponding wavefront

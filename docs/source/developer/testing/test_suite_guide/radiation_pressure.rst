@@ -24,7 +24,7 @@ Mirrors
 Single-Sided Free Mass
 ~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/01_single_side_free_mass.*
+.. figure:: /images/radiation_pressure/01_single_side_free_mass.*
    :align: center
 
    Setup for the first test case, an amplitude modulated laser with two sidebands
@@ -150,7 +150,7 @@ and so have
 mirror.
 
 .. _fig_mirror_fields:
-.. figure:: images/radiation_pressure/mirror_fields.*
+.. figure:: /images/radiation_pressure/mirror_fields.*
    :align: center
 
    Fields at a mirror's surface.
@@ -252,7 +252,7 @@ file:
 The results are shown in :numref:`fig_01_single_side_free_mass`.
 
 .. _fig_01_single_side_free_mass:
-.. figure:: images/radiation_pressure/01_single_side_free_mass_result.*
+.. figure:: /images/radiation_pressure/01_single_side_free_mass_result.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| with analytics.
@@ -262,7 +262,7 @@ The results are shown in :numref:`fig_01_single_side_free_mass`.
 Double-Sided Free Mass, One Modulation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/02_two_sides_one_mod_free_mass.*
+.. figure:: /images/radiation_pressure/02_two_sides_one_mod_free_mass.*
    :align: center
 
    Setup for the second test case, an amplitude modulated laser with two sidebands
@@ -319,7 +319,7 @@ file:
 The results are shown in :numref:`fig_02_two_sides_one_mod_free_mass`.
 
 .. _fig_02_two_sides_one_mod_free_mass:
-.. figure:: images/radiation_pressure/02_two_sides_one_mod_free_mass_result.*
+.. figure:: /images/radiation_pressure/02_two_sides_one_mod_free_mass_result.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| with analytics.
@@ -329,7 +329,7 @@ The results are shown in :numref:`fig_02_two_sides_one_mod_free_mass`.
 Double-Sided Free Mass, Two Modulations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/03_two_sides_two_mod_free_mass.*
+.. figure:: /images/radiation_pressure/03_two_sides_two_mod_free_mass.*
    :align: center
 
    Setup for the third test case, two amplitude modulated lasers with two sidebands each
@@ -475,14 +475,14 @@ in :numref:`fig_03_two_sides_two_mod_free_mass_left` and
 
 
 .. _fig_03_two_sides_two_mod_free_mass_left:
-.. figure:: images/radiation_pressure/03_two_sides_two_mod_free_mass_result_left.*
+.. figure:: /images/radiation_pressure/03_two_sides_two_mod_free_mass_result_left.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| and analytics for
    the reflected field on the left of the mirror.
 
 .. _fig_03_two_sides_two_mod_free_mass_right:
-.. figure:: images/radiation_pressure/03_two_sides_two_mod_free_mass_result_right.*
+.. figure:: /images/radiation_pressure/03_two_sides_two_mod_free_mass_result_right.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| and analytics for
@@ -501,7 +501,7 @@ these factors into account.
 Single-Sided Free Mass
 ~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/04_beamsplitter_single_side_free_mass.*
+.. figure:: /images/radiation_pressure/04_beamsplitter_single_side_free_mass.*
    :align: center
 
    Setup for the first beamsplitter test case, an amplitude modulated laser with two
@@ -590,7 +590,7 @@ The analytics above are compared to the sidebands produced by the following simp
 The results are shown in :numref:`fig_04_beamsplitter_single_side_free_mass`.
 
 .. _fig_04_beamsplitter_single_side_free_mass:
-.. figure:: images/radiation_pressure/04_beamsplitter_single_side_free_mass_result.*
+.. figure:: /images/radiation_pressure/04_beamsplitter_single_side_free_mass_result.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| with analytics.
@@ -598,7 +598,7 @@ The results are shown in :numref:`fig_04_beamsplitter_single_side_free_mass`.
 Double-Sided Free Mass, One Modulation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass.*
+.. figure:: /images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass.*
    :align: center
 
    Setup for the second beamsplitter test case, an amplitude modulated laser with two
@@ -657,7 +657,7 @@ file:
 The results are shown in :numref:`fig_05_beamsplitter_two_sides_one_mod_free_mass`
 
 .. _fig_05_beamsplitter_two_sides_one_mod_free_mass:
-.. figure:: images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass_result.*
+.. figure:: /images/radiation_pressure/05_beamsplitter_two_sides_one_mod_free_mass_result.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| with analytics.
@@ -665,7 +665,7 @@ The results are shown in :numref:`fig_05_beamsplitter_two_sides_one_mod_free_mas
 Double-Sided Free Mass, Two Modulations
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass.*
+.. figure:: /images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass.*
    :align: center
 
    Setup for the third beamplitter test case, two amplitude modulated lasers with two
@@ -745,14 +745,14 @@ case is the left hand side laser. The results are shown in
 
 
 .. _fig_06_beamsplitter_two_sides_two_mod_free_mass_left:
-.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_left.*
+.. figure:: /images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_left.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| and analytics for
    the reflected field on the left of the beamsplitter.
 
 .. _fig_06_beamsplitter_two_sides_two_mod_free_mass_right:
-.. figure:: images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_right.*
+.. figure:: /images/radiation_pressure/06_beamsplitter_two_sides_two_mod_free_mass_result_right.*
    :align: center
 
    Comparison of the upper and lower output sidebands from |Finesse| and analytics for

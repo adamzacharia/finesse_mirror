@@ -9,7 +9,7 @@ This example shows a simple example for a |Finesse| simulation of an optical spr
 The optical configuration
 *************************
 
-.. figure:: images/optical_spring.*
+.. figure:: /images/optical_spring.*
     :align: center
     :width: 80%
 

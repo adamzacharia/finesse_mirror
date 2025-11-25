@@ -20,7 +20,7 @@ triple-quoted strings that start with a special marker: ``#kat`` for |Finesse| 3
 KatScript, or ``#kat2`` for |Finesse| 2 style KatScript.
 
 .. cssclass:: nobg
-.. figure:: images/katscript-jupyterlab-example.*
+.. figure:: /images/katscript-jupyterlab-example.*
     :align: center
     :width: 80%
 
@@ -33,7 +33,7 @@ To install via pip, run::
 To install via the JupyterLab extension manager, enable it and search for KatScript:
 
 .. cssclass:: nobg
-.. figure:: images/katscript-jupyterlab-install.*
+.. figure:: /images/katscript-jupyterlab-install.*
     :align: center
     :width: 80%
 
@@ -45,14 +45,14 @@ files. It defaults to |Finesse| 3 style KatScript; to highlight |Finesse| 2 styl
 KatScript, start the file with the comment ``#kat2``.
 
 .. cssclass:: nobg
-.. figure:: images/katscript-vscode-example.*
+.. figure:: /images/katscript-vscode-example.*
     :align: center
     :width: 80%
 
 You can install the Visual Studio Code extension from the built in extension manager:
 
 .. cssclass:: nobg
-.. figure:: images/katscript-vscode-install.*
+.. figure:: /images/katscript-vscode-install.*
     :align: center
     :width: 50%
 
@@ -64,7 +64,7 @@ files. It defaults to |Finesse| 3 style KatScript; to highlight |Finesse| 2 styl
 KatScript, start the file with the comment ``#kat2``.
 
 .. cssclass:: nobg
-.. figure:: images/katscript-vim-example.*
+.. figure:: /images/katscript-vim-example.*
     :align: center
     :width: 80%
 
@@ -81,6 +81,6 @@ triple-quoted strings that start with ``#kat``, and must be specified manually w
 using Pygments:
 
 .. cssclass:: nobg
-.. figure:: images/katscript-pygments-example.*
+.. figure:: /images/katscript-pygments-example.*
     :align: center
     :width: 90%

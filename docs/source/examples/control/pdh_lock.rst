@@ -25,7 +25,7 @@ The optical setup and kat code are shown below.
     Section 8.10 of :cite:`LivingReview` for background information on resonator length
     sensing and control.
 
-.. figure:: images/fabry_perot_example2.*
+.. figure:: /images/fabry_perot_example2.*
     :align: center
     :width: 80%
 

@@ -10,7 +10,7 @@ interferometric gravitational wave detector with |Finesse|.
 The optical configuration
 *************************
 
-.. figure:: images/michelson.*
+.. figure:: /images/michelson.*
     :align: center
     :width: 80%
 

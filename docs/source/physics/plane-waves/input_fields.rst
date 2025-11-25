@@ -148,7 +148,7 @@ Mirror
 ^^^^^^
 
 .. _fig_mirror_mod:
-.. figure:: images/mirror_modulation.*
+.. figure:: /images/mirror_modulation.*
    :align: center
 
    Signal applied to a mirror: modulation of the mirror position.

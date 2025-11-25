@@ -11,7 +11,7 @@ use the ABCD matrix formalism :cite:`siegman` to treat these transformations - g
 the mechanics to describe how higher order modes couple between interfaces.
 
 .. _fig_bp_transform:
-.. figure:: images/transform_q.*
+.. figure:: /images/transform_q.*
     :align: center
 
     Propagation of a beam via an interaction surface S, with a change in beam parameter

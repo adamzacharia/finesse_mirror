@@ -21,7 +21,7 @@ We will use the same optical layout as used in the previous section
 :ref:`shiftedbeam`, it is sketched again in :numref:`fig_shiftbeam_basic_conv`.
 
 .. _fig_shiftbeam_basic_conv:
-.. figure:: images/telescope.*
+.. figure:: /images/telescope.*
    :align: center
    :width: 80%
 

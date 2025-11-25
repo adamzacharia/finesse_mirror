@@ -129,8 +129,8 @@ Mirror
     figure below are the coordinate systems for the optical ``p1`` (Port 1) and the
     mechanical mode ``mech``.
 
-    
-    .. figure:: ../../../images/andreas_daniel_left_handed_small.jpg
+
+    .. figure:: /images/andreas_daniel_left_handed_small.jpg
         :align: center
         :width: 80%
 
@@ -144,7 +144,7 @@ Mirror
     a reflection of the incoming in the z and x coordinates.
 
 
-    .. image:: ../../../images/coordinates.svg
+    .. image:: /images/coordinates.svg
         :align: center
         :width: 80%
 

@@ -147,7 +147,7 @@ and phase of the field.
 a mode-matched and aligned system, each of these matrices are just identity matrices.
 
 .. _fig_m_couplings:
-.. figure:: images/mirror_couplings.*
+.. figure:: /images/mirror_couplings.*
     :align: center
 
     Scattering matrices for a mirror. K11, K22 are the reflection coupling matrices

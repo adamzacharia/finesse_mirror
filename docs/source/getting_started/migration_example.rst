@@ -128,7 +128,7 @@ Simulations using Pykat and |Finesse| 2 often follow a similar pattern:
     out = get_QNLS(base)
     out.plot("NSR")
 
-.. figure:: images/migration_finesse2.*
+.. figure:: /images/migration_finesse2.*
     :align: center
     :width: 80%
 

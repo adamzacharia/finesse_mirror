@@ -9,7 +9,7 @@ This example shows a simple example of modelling squeezed light with |Finesse|.
 The optical configuration
 *************************
 
-.. figure:: images/homodyne.*
+.. figure:: /images/homodyne.*
     :align: center
     :width: 60%
 

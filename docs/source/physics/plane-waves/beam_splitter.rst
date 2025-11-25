@@ -55,7 +55,7 @@ impinging on the mirror on the front and :math:`a_{2}` on the back surface. Two
 output fields leave the mirror, :math:`b_{1}` and :math:`b_{2}`.
 
 .. _fig_flat_surface:
-.. figure:: images/flat_surface.*
+.. figure:: /images/flat_surface.*
    :align: center
 
    Schematic for two coherent beams falling on the front and back surface of a
@@ -102,7 +102,7 @@ can be generalised as follows:
     \phi = \phi_{0} \frac{\omega}{\omega_{0}}
 
 .. _fig_flat_surface_tuning:
-.. figure:: images/flat_surface_tuning.*
+.. figure:: /images/flat_surface_tuning.*
    :align: center
 
    Tuning of a mirror under normal incidence. The solid line is the reference
@@ -202,7 +202,7 @@ Reflection
 **********
 
 .. _fig_flat_surface_tilted_Refl:
-.. figure:: images/flat_surface_tilted_Refl.*
+.. figure:: /images/flat_surface_tilted_Refl.*
    :align: center
 
    Schematic for the beam reflected off a beamsplitter in the reference (solid lines) and tuned case (dashed lines).
