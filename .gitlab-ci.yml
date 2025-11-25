@@ -509,15 +509,15 @@ test/performance:
       - .benchmarks
 
 # save benchmark results in the finesse3-benchmark repo
-test/trigger-benchmark-commit:
-  stage: test
-  needs:
-    - test/performance
-  trigger:
-    project: ${PROJECT_PREFIX}/finesse3-benchmark
-    branch: main
-    strategy: depend
-
+#test/trigger-benchmark-commit:
+#  stage: test
+#  needs:
+#    - test/performance
+#  trigger:
+#    project: ${PROJECT_PREFIX}/finesse3-benchmark
+#    branch: main
+#    strategy: depend
+#
 
 ##############
 # Docs stage #
