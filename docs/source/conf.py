@@ -67,7 +67,7 @@ needs_sphinx = "8.0.0"
 # library being installed on the system 'librsvg'. This is only
 # needed for latex/pdf output.
 extensions = [
-    "sphinx.ext.autodoc",
+    # "sphinx.ext.autodoc",
     "sphinx.ext.autosummary",
     "sphinx.ext.coverage",
     "sphinx.ext.doctest",
@@ -259,7 +259,7 @@ def viewcode_find_source(app, modname: str):
 
 def setup(app: Sphinx):
     app.add_css_file("theme_overrides.css")
-    app.connect("autodoc-skip-member", skip)
+    # app.connect("autodoc-skip-member", skip)
     app.connect("viewcode-find-source", viewcode_find_source)
     if os.getenv("SKIP_JUPYTER"):
         app.add_directive("jupyter-execute", MockDirective)

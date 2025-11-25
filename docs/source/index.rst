@@ -30,12 +30,6 @@
     developer/index
 
 .. toctree::
-    :maxdepth: 1
-    :name: api
-
-    api/index
-
-.. toctree::
     :titlesonly:
     :maxdepth: 1
 
