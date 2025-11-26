@@ -18,8 +18,4 @@ interferometers will find the :ref:`physics` section useful.
 .. toctree::
     :maxdepth: 1
 
-    install/index.rst
-    extensions
     key_concepts
-    migrating_from_Finesse_2
-    getting_help

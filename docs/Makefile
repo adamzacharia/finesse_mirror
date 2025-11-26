@@ -27,8 +27,8 @@ help:
 clean:
 	-rm -f .apipages
 	-rm -rf $(BUILDDIR)/* ./html
-	find $(SOURCEDIR)/api -type f -name "*.rst" ! -name "index.rst" -delete
-	find $(SOURCEDIR)/api -type d -empty -delete
+	-rm -rf $(SOURCEDIR)/api
+	-rm -rf $(SOURCEDIR)/**/.ipynb_checkpoints
 
 IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
 IPYNB_TRG = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))

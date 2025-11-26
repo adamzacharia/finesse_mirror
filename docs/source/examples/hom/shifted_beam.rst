@@ -9,7 +9,7 @@ telescope such as depicted in :numref:`fig_example10_basic`, and verifies the
 analytical results derived in :ref:`shiftedbeam` with simulations in |Finesse|.
 
 .. _fig_example10_basic:
-.. figure:: images/telescope.*
+.. figure:: /images/telescope.*
    :align: center
    :width: 80%
 

@@ -16,5 +16,5 @@ When inspecting these annotated HTML files you should look out for any yellow li
 present in the bodies of loops. It is these lines which are likely to be the culprits of
 bottlenecks in the Cython extension performance.
 
-.. figure:: images/camera_annotated_html.png
+.. figure:: /images/camera_annotated_html.png
     :align: center

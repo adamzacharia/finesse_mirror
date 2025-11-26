@@ -11,7 +11,7 @@ causing a mirror to move. See :class:`~.appendix.physics.radiation_pressure` for
 The optical configuration
 *************************
 
-.. figure:: images/radiation_pressure.*
+.. figure:: /images/radiation_pressure.*
     :align: center
     :width: 80%
 

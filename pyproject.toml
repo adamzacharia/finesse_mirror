@@ -143,7 +143,7 @@ norecursedirs = ["tests/testutils"]
 # Avoids need for __init__.py in test directories and run benchmarks only once by default
 # Meaning of 'auto' is determined by pytest hook in conftest.py
 # Use PYTEST_XDIST_AUTO_NUM_WORKERS env variable to overwrite
-addopts = "--import-mode=importlib --benchmark-disable -n auto --dist loadfile"
+addopts = "--import-mode=importlib --benchmark-disable -n auto --dist loadfile --ignore=tests/benchmarks"
 
 [tool.doc8]
 # Documentation line length consistent with Black, and roughly maximum to avoid

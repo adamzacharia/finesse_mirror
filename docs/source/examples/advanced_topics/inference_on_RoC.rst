@@ -246,7 +246,7 @@ define a prior distribution for inference.
     corner.corner(posterior_samples,labels=['RoC (m)'],quantiles=(0.95,0.05))
     plt.show()
 
-.. image:: images/posterior.svg
+.. image:: /images/posterior.svg
 
 
 The resulting histogram posterior and prior can be plotted using:
@@ -263,4 +263,4 @@ The resulting histogram posterior and prior can be plotted using:
 
     Text(0, 0.5, 'probability density')
 
-.. image:: images/post_prior.svg
+.. image:: /images/post_prior.svg

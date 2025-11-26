@@ -74,7 +74,7 @@ different nodes together.
 The following simple example describes the field couplings for a mirror (also described
 here :ref:`mirror_coupling`):
 
-.. image:: ../images/line.svg
+.. image:: /images/line.svg
     :align: center
 
 

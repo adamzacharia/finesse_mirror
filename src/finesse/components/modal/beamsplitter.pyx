@@ -424,7 +424,7 @@ cdef object c_beamsplitter_carrier_fill(ConnectorWorkspace cws) :
     :func:`mirror_fill` for details on the common surface arguments.
 
     .. _fig_bs_couplings:
-    .. figure:: ../images/beamsplitter.*
+    .. figure:: /images/beamsplitter.*
         :align: center
 
         Field couplings at a beam splitter with a representation of the reference plane and

@@ -15,5 +15,6 @@ Developer guide
     extensions
     code_style
     testing/index
+    todo
     ci
     debugging

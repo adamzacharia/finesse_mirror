@@ -10,7 +10,7 @@ detecting specific frequency components of the light field.
 The optical configuration
 *************************
 
-.. figure:: images/bessel.*
+.. figure:: /images/bessel.*
     :align: center
     :width: 80%
 
