@@ -28,10 +28,12 @@
     :maxdepth: 1
     :name: sec-usage
 
+    install/index
     getting_started/index
     examples/index
     usage/index
     developer/index
+    tips/index
 
 .. toctree::
     :titlesonly:
@@ -43,6 +45,11 @@
     :maxdepth: 3
 
     CHANGELOG.rst
+
+.. toctree::
+    :maxdepth: 1
+
+    getting_help.rst
 
 .. toctree::
     :maxdepth: 1

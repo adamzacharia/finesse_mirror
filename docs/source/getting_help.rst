@@ -15,10 +15,9 @@ For users within the gravitational wave community we also have an `active chat
 channel https://chat.ligo.org/ligo/channels/finesse`. This will require you to
 log in with your Albert.Einstein credentials.
 
-.. _reporting_issues:
 
 Reporting issues
-================
+------------------
 
 You can automatically generate a helpful bug report in markdown format by calling
 :func:`.finesse.utilities.bug_report.bug_report`. This will include some information
