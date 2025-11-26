@@ -1,12 +1,10 @@
 
-.. _tips:
+.. _Suppress_Warnings:
 
-Tips and tricks
-***************
-
-
+=================
 Temporarily suppress warnings
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+=================
+
 
 |Finesse| will sometimes print internal warnings. We recommend that you look at these
 and adjust your code to avoid them. However, if you know what you are doing and want
@@ -22,5 +20,3 @@ code in a cell:
         warnings.simplefilter("ignore")
 
         # add your Finesse code here
-
-Warnings will remain active in all other cells.
