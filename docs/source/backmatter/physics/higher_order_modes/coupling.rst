@@ -2,13 +2,18 @@
 
 .. _hom_couplings:
 
-Coupling of higher-order-modes
+Hermite-Gauss modes and coupling
 ******************************
 
 *Note that much of this content is based on this review* :cite:`LivingReview`
 
-Solving the overlap integral
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+|Finesse| uses Hermite-Gauss modes to take the geometrical shape of the light field into account. 
+One method of treating the transverse beam geometry is to describe 
+the spatial properties as a sum of "spatial components" or "spatial modes" so that the electric 
+field can be written as a sum of the different frequency components and of the different spatial modes. 
+Of course, the concept of modes is directly related to the use of a sort of oscillator, in this case 
+the optical cavity. 
 
 The coupling of a mode refers to how a spatial mode in one basis is represented in
 another; e.g. which sum of modes in the cavity basis :math:`q_2` produces the
@@ -51,6 +56,9 @@ Note that including the plane wave phase propagation within the definition of co
 coefficients is important because it results in coupling coefficients that are
 independent of the position on the optical axis for which the coupling coefficients are
 computed.
+
+Solving the overlap integral
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using the fact that the HG modes :math:`u_{n m}` are orthonormal, we can compute the
 coupling coefficients by the overlap integral :cite:`BayerHelms`:
