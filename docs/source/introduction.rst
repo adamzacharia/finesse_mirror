@@ -1,7 +1,3 @@
-
-
-.. _intro:
-
 Introduction to Finesse
 =======================
 
@@ -47,7 +43,7 @@ well suited to study basic optical properties, like, for example, the power enha
 in a resonating cavity or modulation-demodulation methods.
 
 Motivation
-----------------------
+----------
 
 The search for gravitational waves with interferometric detectors has led to a new type
 of laser interferometer: new topologies are formed combining known interferometer types.

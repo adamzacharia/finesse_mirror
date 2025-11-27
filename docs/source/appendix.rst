@@ -8,5 +8,6 @@ Appendix
 .. toctree::
     :titlesonly:
 
-    backmatter/physics/index
     zbiblio/index
+    zglossary/index
+    ../../CHANGELOG.rst

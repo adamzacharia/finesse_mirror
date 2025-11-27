@@ -14,46 +14,16 @@
 
 .. toctree::
     :maxdepth: 1
-    :name: sec-intro
+    :titlesonly:
 
-    introduction/index
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-about
-
+    introduction
     about/index
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-usage
-
     install/index
     getting_started/index
     examples/index
     usage/index
+    getting_help
     developer/index
     tips/index
-
-.. toctree::
-    :titlesonly:
-    :maxdepth: 1
-
     appendix.rst
-
-.. toctree::
-    :maxdepth: 3
-
-    CHANGELOG.rst
-
-.. toctree::
-    :maxdepth: 1
-
-    getting_help.rst
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-back
-
-    zglossary/index
     indices.rst
