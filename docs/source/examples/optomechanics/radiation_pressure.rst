@@ -4,8 +4,8 @@
 Radiation pressure
 ------------------
 
-This example shows a simple example for a |Finesse| simulation of radiation pressure
-causing a mirror to move.
+This example shows a simple example for a |Finesse| simulation of :ref:`radiation pressure <radiation_pressure_mirror>` 
+causing a mirror to move. jj
 
 The optical configuration
 *************************
@@ -16,10 +16,12 @@ The optical configuration
 
 The optical layout is very simple, with a laser beam being reflected by a single mirror.
 The interesting aspects of this setup are hidden in the details: The laser beam includes
-an amplitude modulation 'signal' whose frequency we can tune; secondly, the mirror is
+an amplitude :ref:`modulation <modulation_of_light_fields>` 'signal' whose frequency we can tune; secondly, the mirror is
 suspended on a :class:`~.components.mechanical.Pendulum`. A
 :class:`~.detectors.motion_detector.MotionDetector` is then used to plot the transfer
-function from laser amplitude fluctuations to the mirror's longitudinal motion.
+function
+.. --> Additionally ...explanation on transfer functions...
+from laser amplitude fluctuations to the mirror's longitudinal motion.
 
 The |Finesse| model
 *******************
