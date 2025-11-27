@@ -6,7 +6,7 @@ Cavity eigenmodes
 -----------------
 
 Optical cavities, such as Fabry-Perot cavities, typically have a complex mix of both
-longitudinal and transverse resonant modes. The properties of such modes is usually
+longitudinal and transverse resonant :ref:`modes <cav_eigenmode>`. The properties of such modes is usually
 characterised by the :ref:`free spectral range <cavity_fsr>` and the :ref:`accumulated
 roundtrip gouy phase <accumulated_gouy_phase>` cavity parameters. Using these parameters
 you can determine how each transverse mode will resonate relative to other optical modes
@@ -19,7 +19,7 @@ different losses.
 
 |Finesse| contains tools to analyse such effects. One of these is the :kat:analysis:`eigenmodes`
 analysis. This analysis calculates the round trip matrix operator in the
-Hermite-Gaussian basis and performs an eigen-decomposition on it to determine the
+:ref:`Hermite-Gaussian<hom_couplings>` basis and performs an eigen-decomposition on it to determine the
 eigenvalues and eigenvectors. The eigenvalues provide information about the relative
 phases and amplitudes of each resonant mode of the cavity. The eigenvectors tell us what
 mix of HG modes make up a particular resonance. This type of analysis is a much faster
@@ -58,7 +58,7 @@ We have included HG modes up to order 2 and also a field detector to output the 
 content within the arm.
 
 The :kat:analysis:`eigenmodes` analysis is simple to call as shown below. For this
-simulation we are running multiple eigenmode analyses at the frequency of the carrier
+simulation we are running multiple eigenmode analyses at the frequency of the :ref:`carrier <input_fields>`
 and those of two radio-frequency sidebands. Lastly we perform a typical cavity scan
 using :kat:analysis:`xaxis`.
 
@@ -150,7 +150,7 @@ Adding defects
 The most dominant effect that determines the eigenmodes of an optical cavity is the
 shape of mirror apertures.
 
-This type of complex features is able to be simulated with |Finesse| using `maps`. These
+This type of complex features is possible to be simulated with |Finesse| using `maps`. These
 describe the amplitude and phase offsets that an optical field experiences when
 interacting with an element. We can create an amplitude aperture that is similar to the
 Advanced LIGO mirror shape. A value of ``1`` means the beam is left unchanged and ``0``
@@ -174,7 +174,7 @@ which the suspension wires are attached.
 
 With the finite apertures added we can then re-run the eigenmode analysis and plot each
 eigenmode. We should see that we do not have perfect HG modes anymore. They are actually
-a more complex mix of Laugerre and Hermite Gaussian modes, due to the combination of
+a more complex mix of :ref:`Laguerre<hom_laguerre>` and Hermite Gaussian modes, due to the combination of
 circular aperture with the flat edges.
 
 .. jupyter-execute::
@@ -188,7 +188,7 @@ circular aperture with the flat edges.
             model.cavity.source.q
         )
 
-This type of analysis can obviously be expanded to much higher ``maxtem``. In such cases
+This type of analysis can obviously be expanded to much higher numbers of modes using``maxtem``. In such cases
 you will find there are essentially an infinite number of optical modes, but larger
 modes will quickly become clipped and have large roundtrip losses.
 
