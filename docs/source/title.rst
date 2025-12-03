@@ -6,9 +6,18 @@
 
 ----
 
-.. note:: This is the documentation for |Finesse| 3, which is in a
-        alpha stage of development. You can find the documentation, executables and code
-        for the stable |Finesse| 2 at `<http://www.gwoptics.org/finesse>`_.
+.. note:: This is the documentation for |Finesse| 3, which is in a alpha stage of development.
+
+  We are currently doing a major reorganisation and rewrite of the documentation. The current version may lack some information.
+  Please refer to previous versions if needed.
+
+  .. collapse:: Previous version of the documentation
+
+    .. include:: previous_versions.rst
+
+
+
+
 
 Overview
 ========

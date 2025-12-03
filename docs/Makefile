@@ -25,7 +25,7 @@ help:
 .PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
 
 clean:
-	-rm -f .apipages
+	-rm -f .apipages $(SOURCEDIR)/previous_versions.rst
 	-rm -rf $(BUILDDIR)/* ./html
 	-rm -rf $(SOURCEDIR)/api
 	-rm -rf $(SOURCEDIR)/**/.ipynb_checkpoints
@@ -38,7 +38,7 @@ ipynb2python: $(IPYNB_TRG)
 $(EXECDIR)/%.py : $(SOURCEDIR)/%.ipynb
 	jupyter-nbconvert --to=python --no-prompt --output-dir=$(dir $@) $<
 
-html: ipynb2python
+html: ipynb2python $(SOURCEDIR)/previous_versions.rst
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
@@ -81,3 +81,7 @@ text:
 	$(SPHINXBUILD) -M text $(ALLSPHINXOPTS) $(BUILDDIR)/text
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
+
+
+$(SOURCEDIR)/previous_versions.rst: ../CHANGELOG.rst scripts/previous_versions.py
+	scripts/previous_versions.py -i ../CHANGELOG.rst -o $(SOURCEDIR)/previous_versions.rst

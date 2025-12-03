@@ -84,6 +84,7 @@ extensions = [
     "jupyter_sphinx",
     "sphinx_rtd_theme",
     "myst_nb",
+    "sphinx_toolbox.collapse",
 ]
 
 suppress_warnings = ["autosummary.import_cycle", "autosummary"]
