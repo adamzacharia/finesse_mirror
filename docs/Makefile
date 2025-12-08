@@ -7,13 +7,21 @@ SOURCEDIR     = source
 BUILDDIR      = build
 EXECDIR       = $(BUILDDIR)/jupyter_execute
 RESLATE       = reslate
-PKGDIR        = ../src/finesse/
+PKGDIR        = ../src/finesse
 SRCFILES      = $(shell find $(PKGDIR) -name "*.py" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.c" -o -name "*.h")
+GENERATEDDIR  = $(SOURCEDIR)/generated
+SCRIPTDIR     = ./scripts
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
+
+GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.py")
+GENERATEDFILES     = $(subst $(SCRIPTDIR),$(GENERATEDDIR),$(GENERATEDFILES_SRC:.py=))
+
+IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
+IPYNB = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))
 
 # prevents warnings about frozen modules clogging up the output
 export PYDEVD_DISABLE_FILE_VALIDATION = 1
@@ -24,21 +32,23 @@ help:
 
 .PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
 
-clean:
-	-rm -f .apipages $(SOURCEDIR)/previous_versions.rst
-	-rm -rf $(BUILDDIR)/* ./html
-	-rm -rf $(SOURCEDIR)/api
+
+clean: clean_build clean_generated_files
 	-rm -rf $(SOURCEDIR)/**/.ipynb_checkpoints
+	-rm -rf $(SOURCEDIR)/api
 
-IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
-IPYNB_TRG = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))
+clean_build:
+	-rm -r $(BUILDDIR)
 
-ipynb2python: $(IPYNB_TRG)
+clean_generated_files:
+	-rm -r $(GENERATEDDIR)
+
+ipynb2python: $(IPYNB)
 
 $(EXECDIR)/%.py : $(SOURCEDIR)/%.ipynb
 	jupyter-nbconvert --to=python --no-prompt --output-dir=$(dir $@) $<
 
-html: ipynb2python $(SOURCEDIR)/previous_versions.rst
+html: ipynb2python $(GENERATEDFILES)
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
@@ -82,6 +92,11 @@ text:
 	@echo
 	@echo "Build finished. The text files are in $(BUILDDIR)/text."
 
+# Generated files
+generated_files: $(GENERATEDFILES)
 
-$(SOURCEDIR)/previous_versions.rst: ../CHANGELOG.rst scripts/previous_versions.py
-	scripts/previous_versions.py -i ../CHANGELOG.rst -o $(SOURCEDIR)/previous_versions.rst
+$(GENERATEDDIR)/% : $(SCRIPTDIR)/%.py $(GENERATEDDIR)
+	$< $@
+
+$(GENERATEDDIR):
+	mkdir -p $@

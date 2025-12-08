@@ -1,8 +1,8 @@
 
-.. _contributors:
+.. _who_are_finesse:
 
-About us
-========
+Who are Finesse
+===============
 
 |Finesse| has been developed with the help of many people over more than 20 years.
 Thanks to everyone who has improved |Finesse| by contributing code, bug reports,
@@ -19,8 +19,10 @@ the process!
 This process continued with a growing number of key contributors and we expect to
 attract many more along the way:
 
+.. _contributors:
+
 Core Finesse development:
-^^^^^^^^^^^^^^^^^^^^^^^^^
+-------------------------
 
 .. only:: html
 
@@ -82,6 +84,7 @@ the quantum noise implementation, signal and noise features, the legacy parser, 
 external Jupyter and Pygments extensions.
 
 
+
 .. only:: html
 
   .. cssclass:: avatar
@@ -96,7 +99,7 @@ integration tooling, the code structure and design, and the documentation.
 
 
 Contributors to the Finesse development
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+---------------------------------------
 
 Contributors to the |Finesse| 3 code are listed below. Other contributions to earlier
 versions are described in the :ref:`History <history>` section.
@@ -116,7 +119,7 @@ versions are described in the :ref:`History <history>` section.
   improvements.
 
 Contributions to testing, documenting and training
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+--------------------------------------------------
 
 * Anna Green, University of Florida: LIGO training session, syntax reference and
   cheatsheet, |Finesse| workshops and ...

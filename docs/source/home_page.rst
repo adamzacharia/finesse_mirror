@@ -13,7 +13,7 @@
 
   .. collapse:: Previous version of the documentation
 
-    .. include:: previous_versions.rst
+    .. include:: generated/previous_versions.rst
 
 
 

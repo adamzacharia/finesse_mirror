@@ -11,4 +11,4 @@ using |Finesse|.
 
     lock_actions
     modulation
-    pdh_lock.
+    pdh_lock

@@ -1,5 +1,17 @@
 .. Finesse 3 documentation master file
 
+.. toctree::
+  :hidden:
+
+  about_finesse
+  installing_finesse
+  getting_started/index
+  usage/index
+  examples/index
+  developer/index
+  appendix
+  complete_index
+
 .. only:: latex
 
     =======
@@ -8,22 +20,4 @@
 
 .. only:: not latex
 
-    .. include:: title.rst
-
-    ----
-
-.. toctree::
-    :maxdepth: 1
-    :titlesonly:
-
-    introduction
-    about/index
-    install/index
-    getting_started/index
-    examples/index
-    usage/index
-    getting_help
-    developer/index
-    tips/index
-    appendix.rst
-    indices.rst
+  .. include:: home_page.rst

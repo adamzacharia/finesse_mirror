@@ -208,7 +208,7 @@ html_theme = "sphinx_rtd_theme"
 html_theme_options = {
     "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
-    "navigation_depth": 4,
+    "navigation_depth": 3,
 }
 
 
