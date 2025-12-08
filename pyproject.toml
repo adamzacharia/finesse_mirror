@@ -91,6 +91,7 @@ docs = [
     "sphinxcontrib-svg2pdfconverter",
     "reslate",
     "standard-imghdr", # NB workaround for sphinx < 6.2.0 and python >= 3.13
+    "sphinx-toolbox",
 ]
 lint = [
     "black",
