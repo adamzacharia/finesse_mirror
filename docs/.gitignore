@@ -1,5 +1,4 @@
 build/*
-generated
 .apipages
 sphinxlog
-source/previous_version.rst
+source/generated/*
