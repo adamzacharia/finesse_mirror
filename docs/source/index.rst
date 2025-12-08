@@ -5,8 +5,9 @@
 
   about_finesse
   installing_finesse
-  getting_started/index
+  getting_started/getting_started
   usage/index
+  generated/quick_syntax_reference
   examples/index
   developer/index
   appendix

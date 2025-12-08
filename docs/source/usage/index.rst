@@ -2,8 +2,8 @@
 
 .. _usage:
 
-Modelling with Finesse
-======================
+User guide
+==========
 
 Here you will find in-depth guides on how to use |Finesse| in both a legacy
 style (for those familiar with previous versions of |Finesse|) and more

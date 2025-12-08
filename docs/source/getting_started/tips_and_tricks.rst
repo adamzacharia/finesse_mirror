@@ -1,4 +1,7 @@
+:tocdepth: 3
 
+Tips and tricks
+===============
 
 .. _migrate_trace:
 
