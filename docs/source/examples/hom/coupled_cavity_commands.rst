@@ -5,9 +5,10 @@
 Defining cavity eigenmodes with the cavity command
 -----------------------------------------------------
 
-When modelling higher order mode effects in a optical cavities you (the user)
+When modelling higher order mode effects in optical cavities you (the user)
 must decide which optical bases to use. This means you must choose which
-gaussian beam parameters (:math:`q=w_0 + iz_r`) are used at each node in the model.
+:ref:`gaussian beam parameters<transforming_beam_param>` (:math:`q=w_0 + iz_r`) 
+are used at each node in the model.
 Finesse will then model the transverse shape of the optical modes using the
 Hermite-Gaussian decomposition, with the :math:`q` value defining the shape of the
 beam at the node. Technically, any choice of :math:`q` should work, assuming you can
@@ -15,8 +16,8 @@ use infinite HG modes. However, computationally this is not ideal, nor possible.
 What you must do is try to optimally choose which to use.
 
 For a single cavity the choice is clear, we should use the standard eigenmode
-calculation that is retrieved from the roundtrip ABCD matrix calculations. This
-defines the :math:`q` values used at all the intra-cavity nodes. Next, the beam tracing
+calculation that is retrieved from the roundtrip :ref:`ABCD matrix calculations<ABCD_definitions>`. This
+defines the :math:`q` values used at all the intra-cavity nodes. Next, the :ref:`beam tracing<tracing_manual>`
 algorithm will take this cavity eigenmode and trace it to all other nodes in
 the model that have not be defined, ensuring every node has a :math:`q`. If you change
 the cavity geometry, therefore the eigenmode, the beam trace will be repeated and
@@ -144,7 +145,7 @@ models.
 independant of the interferometer geometry. In gravitational wave detectors, the
 input mode is likely defined by the geometry of the input mode-cleaner cavity.
 
-If you do not know the input mode, then another good options is to calculate the
+If you do not know the input mode, then another good option is to calculate the
 mode that perfectly matches some state you are interested in. In |Finesse| 3.0
 we can use some optimizers to maximize the arm powers
 
@@ -185,7 +186,7 @@ tuning of the cavities. This is of particular importance in doing these studies
 as we want to optimise the geometry but also keeping the coupled cavity on a
 sensible operating point, i.e. on resonance. A simple metric to use is maximizing
 the arm power. Note, this may not find a true operating point that would be found
-using radio-frequency readout schemes such as Pound-Drever-Hall.
+using radio-frequency readout schemes such as :ref:`Pound-Drever-Hall<example_locking>`.
 
 Let us introduce a mismatch using the lens:
 
@@ -197,7 +198,7 @@ Let us introduce a mismatch using the lens:
 We have roughly 5% mismatch at the ITM and 2% at the ETM. This is how the beam
 is mismatched to the input mode we calculated previously.
 
-Now we want to see how apply the cavity command in different ways affects our
+Now we want to see how to apply the cavity command in different ways affects our
 model. We have different options: we can just specify the arm cavity, or just
 specify the power-recycling cavity, or both. Another option is to specify a
 cavity between the PRM and the ETM.
@@ -252,8 +253,8 @@ again, which we do using a `maximize` action again.
     plt.ylabel("P arm")
     plt.title(repr(model.ITMYlens.f));
 
-This final plot shows us that depending on how we set the interferometer cavity
-eigenmodes we need more or less orders to describe it. Ideally we do not want to
+This final plot shows us that, depending on how we set the interferometer cavity
+eigenmodes, we need more or less orders to describe it. Ideally we do not want to
 have large mismatches in singular places, as that will require many orders to be
 required to converge. The best option in this case is defining both an arm and
 power-recycling cavity command. This may not be the case for your model, so it

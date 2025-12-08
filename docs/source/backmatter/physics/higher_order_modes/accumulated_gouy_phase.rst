@@ -160,6 +160,8 @@ get the following
 which produces a minus sign difference between odd and even modes as desired.
 
 
+.. _ABCD_definitions:
+
 ABCD definitions in |Finesse|: extra minus sign
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
