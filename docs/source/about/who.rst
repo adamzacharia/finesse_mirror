@@ -1,8 +1,9 @@
 
-.. _who_are_finesse:
+.. _who_is_finesse:
 
-Who are Finesse
-===============
+Who is the Finesse Team
+=======================
+
 
 |Finesse| has been developed with the help of many people over more than 20 years.
 Thanks to everyone who has improved |Finesse| by contributing code, bug reports,
@@ -21,113 +22,8 @@ attract many more along the way:
 
 .. _contributors:
 
-Core Finesse development:
--------------------------
+.. include:: /generated/teams.rst
 
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/andreas.jpg
-
-
-.. cssclass:: avatar-text
-
-**Andreas Freise**, VU Amsterdam and Nikhef: Project lead
-
-
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/daniel.jpg
-
-
-.. cssclass:: avatar-text
-
-**Daniel Brown**, University of Adelaide: Project and programming lead
-
-
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/miron.jpeg
-
-
-.. cssclass:: avatar-text
-
-**Miron Van Der Kolk**, Nikhef: Core developer. Development of polarisation
-features as well as maintenance and improvements to |Finesse| on all fronts.
-
-
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/sam.jpg
-
-
-.. cssclass:: avatar-text
-
-**Samuel Rowlinson**, University of Birmingham: developer with key contributions to the
-beam tracing, higher-order modes features, integration with Cython, the code structure
-and design, and the Sphinx documentation.
-
-
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/philip.jpg
-
-
-.. cssclass:: avatar-text
-
-**Philip Jones**, University of Birmingham: developer with key contributions to
-the quantum noise implementation, signal and noise features, the legacy parser, and the
-external Jupyter and Pygments extensions.
-
-
-
-.. only:: html
-
-  .. cssclass:: avatar
-  .. figure:: /images/sean.jpg
-
-
-.. cssclass:: avatar-text
-
-**Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to
-the new KatScript syntax, parser and command line interface, test suite, continuous
-integration tooling, the code structure and design, and the documentation.
-
-
-Contributors to the Finesse development
----------------------------------------
-
-Contributors to the |Finesse| 3 code are listed below. Other contributions to earlier
-versions are described in the :ref:`History <history>` section.
-
-* **Aaron Jones**, University of Western Australia: developer with key contributions to
-  the test suite, |Finesse| validation, documentation and continous integration. Primary
-  developer of the BrumSoftTest validation tool, which was developed for |Finesse| validation.
-* **Mischa Sallé**, Nikhef
-* **Jan Just Keijser**, Nikhef
-* **Duncan Macleod**, Cardiff University: Conda packaging, Windows fixes
-* **Alexei Ciobanu**, University of Adelaide: faster map integration code
-* **Lee McCuller**, ...
-* **Huy Tuong Cao**, University of Adelaide: testing of thermal effects and FEA comparisons
-* **Paul Hapke**, Albert-Einstein-Institute Hannover
-* **Kevin Kuns**, MIT, LIGO and Cosmic Explorer: Contributions on new tests, bug fixes,
-  and harrassing project lead and programming lead for new features and user interface
-  improvements.
-
-Contributions to testing, documenting and training
---------------------------------------------------
-
-* Anna Green, University of Florida: LIGO training session, syntax reference and
-  cheatsheet, |Finesse| workshops and ...
-* Sean Leavey, AEI: |Finesse| workshop, |Finesse| manual, Ifosim logbook and ...
-* Daniel Töyrä ...
-* Charlotte Bond: |Finesse| notes and papers
-* Daniel Brown and Andreas Freise: original |Finesse| manual and related papers,
-  Finesse workshops and ...
 
 That |Finesse| has remained as one of the main software packages in the field over many
 years is to a large extend due to the efforts put into providing users with support and
