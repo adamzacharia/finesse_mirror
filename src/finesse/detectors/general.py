@@ -140,7 +140,7 @@ class Detector(ABC, ModelElement):
 
         Equivalent to the product of :attr:`.Detector.dtype_shape`.
         """
-        return int(np.prod(self.__output_information.dtype_shape))
+        return self.__output_information.dtype_size
 
     @property
     def unit(self):

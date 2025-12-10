@@ -329,7 +329,8 @@ cdef class ArraySolution(BaseSolution):
             return 0
 
         cdef:
-            Py_ssize_t i
+
+            Py_ssize_t i, block_size
             DetectorWorkspace dws
 
             # Indices for start and end of blocks for
@@ -341,9 +342,11 @@ cdef class ArraySolution(BaseSolution):
             dws = <DetectorWorkspace> self.workspaces[i]
 
             # Detector output is an array so flatten it and assign to correct slice
-            if dws.block_size > 1:
-                block_i = index * dws.block_size
-                block_f = (index + 1) * dws.block_size
+            # Using __dtype_size for direct access
+            if dws.oinfo.__dtype_size > 1:
+                block_size = dws.oinfo.__dtype_size
+                block_i = index * block_size
+                block_f = (index + 1) * block_size
 
                 if mask and not dws.ignore_sim_mask:
                     self.flatiters[i][block_i : block_f] = np.nan
