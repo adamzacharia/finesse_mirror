@@ -11,13 +11,13 @@ LOGGER = logging.getLogger(__name__)
 
 
 class MapOPDDetectorWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sim):
+    def __init__(self, owner, sim, map_object):
         needs_carrier = True
         needs_signal = False
         super().__init__(
             owner, sim, needs_carrier=needs_carrier, needs_signal=needs_signal
         )
-        self.map_object = sim.model.get(owner.map_object)
+        self.map_object = map_object
         self.x_slice = owner.x_slice
         self.y_slice = owner.y_slice
         self.set_output_fn(self.__output)
@@ -28,13 +28,13 @@ class MapOPDDetectorWorkspace(DetectorWorkspace):
 
 
 class MapAmplitudeDetectorWorkspace(DetectorWorkspace):
-    def __init__(self, owner, sim):
+    def __init__(self, owner, sim, map_object):
         needs_carrier = True
         needs_signal = False
         super().__init__(
             owner, sim, needs_carrier=needs_carrier, needs_signal=needs_signal
         )
-        self.map_object = sim.model.get(owner.map_object)
+        self.map_object = map_object
         self.x_slice = owner.x_slice
         self.y_slice = owner.y_slice
         self.set_output_fn(self.__output)
@@ -90,11 +90,12 @@ class MapOPDDetector(Detector):
 
     def _get_workspace(self, sim):
         _check(self.map_object)
-        ws = MapOPDDetectorWorkspace(self, sim)
+        # Get the actual map object
+        actual_map_object = sim.model.get(self.map_object)
         self._update_dtype_shape(
-            ws.map_object.opd[self.y_slice, self.x_slice].squeeze().shape
+            actual_map_object.opd[self.y_slice, self.x_slice].squeeze().shape
         )
-        return ws
+        return MapOPDDetectorWorkspace(self, sim, actual_map_object)
 
 
 class MapAmplitudeDetector(Detector):
@@ -126,8 +127,10 @@ class MapAmplitudeDetector(Detector):
 
     def _get_workspace(self, sim):
         _check(self.map_object)
-        ws = MapAmplitudeDetectorWorkspace(self, sim)
+
+        # Get the actual map object
+        actual_map_object = sim.model.get(self.map_object)
         self._update_dtype_shape(
-            ws.map_object.amplitude[self.y_slice, self.x_slice].squeeze().shape
+            actual_map_object.amplitude[self.y_slice, self.x_slice].squeeze().shape
         )
-        return ws
+        return MapAmplitudeDetectorWorkspace(self, sim, actual_map_object)
