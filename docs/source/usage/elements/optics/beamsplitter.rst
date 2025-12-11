@@ -27,7 +27,7 @@ Beamsplitter
     the order of the ports is:
     input-reflection-transmission-output.
 
-    .. figure:: ../../../../resources/beamsplitter.svg
+    .. figure:: /images/beamsplitter.svg
         :align: center
 
     Parameters

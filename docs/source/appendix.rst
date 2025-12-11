@@ -8,8 +8,7 @@ Appendix
 .. toctree::
     :titlesonly:
 
-    backmatter/about
-    backmatter/impact
-    backmatter/history
-    backmatter/todo
     zbiblio/index
+    zglossary/index
+    ../../CHANGELOG.rst
+    finesse2

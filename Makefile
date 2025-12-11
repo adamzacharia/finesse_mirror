@@ -15,6 +15,10 @@ else
 	NUM_THREADS = $(CPU_COUNT)
 endif
 
+ifeq ($(UNAME_S),Darwin)
+	DISABLE_OPENMP_FOR_MAC=FINESSE3_DISABLE_OPENMP=1
+endif
+
 # Ideally we should use a packaging tool command like pip here instead of just `python
 # setup.py build_ext` because calling `setup.py` directly does not respect PEP 517 and
 # does not regenerate version.py when it's deleted (e.g. with a `make realclean`) and
@@ -36,9 +40,9 @@ endif
 
 # use mamba when available because it is faster
 ifeq ($(shell mamba 2> /dev/null || echo 0), 0)
-	CONDA_CMD = conda
+	CONDA_CMD ?= conda
 else
-	CONDA_CMD = mamba
+	CONDA_CMD ?= mamba
 endif
 
 default:
@@ -68,53 +72,48 @@ realclean: clean
 ###########################
 
 FINESSE3_ENVNAME ?= finesse3-env
+FINESSE3_ADDITIONAL_PACKAGES ?= additional_packages.yml
 
 # Setting the environment on run only if it is not the active one
 # cause problem otherwise
 ifeq ($(CONDA_DEFAULT_ENV), $(FINESSE3_ENVNAME))
 	CONDA_RUN = $(CONDA_CMD) run
 else
-	CONDA_RUN = $(CONDA_CMD) run -n $(FINESSE3_ENVNAME)
+	CONDA_RUN = $(CONDA_CMD) run --name $(FINESSE3_ENVNAME)
 endif
 
 # Create/recreate a mamba environment with editable finesse packages, dependencies, and jupyterlab
 finesse3-env: additional_packages.yml
-
-  # Remove previous environment
+	@echo "Looking for existing environement '$(FINESSE3_ENVNAME)'."
 	@if $(CONDA_CMD) env list | grep -q "^[ ]*$(FINESSE3_ENVNAME) " ;then \
-		  echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
-	    read -p "Continue? (y/n)? " a ; \
-	    [ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
-	    $(CONDA_CMD) env remove -y -n $(FINESSE3_ENVNAME) ; \
+		echo "Environement '$(FINESSE3_ENVNAME)' already exists. It will be remove." ; \
+		read -p "Continue? (y/n)? " a ; \
+		[ "$$a" != "y" ] && { echo Stopping; exit 1; } ; \
+		$(CONDA_CMD) env remove --yes --name $(FINESSE3_ENVNAME) ; \
+		else \
+		echo "Environement '$(FINESSE3_ENVNAME)' not found. Continuing." ; \
 	fi
 
-  # (Re)creating the environment
-	$(CONDA_CMD) env create -y -f $(CONDA_YML) -n $(FINESSE3_ENVNAME)
+	@echo "Creating environement '$(FINESSE3_ENVNAME)'."
+	$(CONDA_CMD) env create --yes --name $(FINESSE3_ENVNAME) --file $(CONDA_YML)
 
-  # Add additional_packages
-	$(CONDA_CMD) install -y -n $(FINESSE3_ENVNAME) -f additional_packages.yml
+	@echo "Updating environement '$(FINESSE3_ENVNAME)' with $(FINESSE3_ADDITIONAL_PACKAGES)."
+	$(CONDA_CMD) env update --name $(FINESSE3_ENVNAME) --file $(FINESSE3_ADDITIONAL_PACKAGES)
 
-  # Add finesse as editable
-	$(CONDA_RUN) pip install --editable .
+	$(CONDA_CMD) list --name $(FINESSE3_ENVNAME)
 
+	# Add finesse as editable
+	@echo "Adding Finesse3 as editable in the environement '$(FINESSE3_ENVNAME)'."
+	$(DISABLE_OPENMP_FOR_MAC) $(CONDA_RUN) pip install --editable .
 
-define DEFAULT_ADDITIONAL_PACKAGES
-# Additional packages to install in the dev-env environment
-# This file is not managed by git. Modify it to add what you need.
-channels:
-    - conda-forge
-dependencies:
-    - jupyterlab
-    - jupyterlab-myst
-endef
-
-additional_packages.yml:
-	$(file > $@,$(DEFAULT_ADDITIONAL_PACKAGES))
-
-# Execute jupyter lab in the dev env
-dev-run-jupyterlab:
-	$(CONDA_RUN) jupyter lab
-
+$(FINESSE3_ADDITIONAL_PACKAGES):
+	@echo "# Additional packages to install in the $(FINESSE3_ENVNAME) environment" > $@
+	@echo "# This file is not managed by git. Modify it to add what you need." >> $@
+	@echo "channels:" >> $@
+	@echo "    - conda-forge" >> $@
+	@echo "dependencies:" >> $@
+	@echo "    - jupyterlab" >> $@
+	@echo "    - jupyterlab-myst" >> $@
 
 # Install Finesse as a local package.
 install-pep517:

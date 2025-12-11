@@ -22,7 +22,7 @@ workflow:
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_MERGE_REQUEST_REF_PATH
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "doc/hideaway2025")
       variables:
         PROJECT_PREFIX: "ifosim/finesse"
         INCOMING_REF: $CI_COMMIT_REF_NAME
@@ -298,6 +298,21 @@ build/linux-debug/x86_64/py313: # NOTE use latest stable python
     paths:
       - wheelhouse
 
+macos/make-finesse3-env:
+  stage: macos
+  needs:
+    - linting
+  extends:
+    - .macos_saas_runners
+  before_script:
+    - brew install micromamba
+    # mamba init and . ~/.zshrc doesn't work so need to do these manually
+    - . /opt/homebrew/opt/micromamba/etc/profile.d/mamba.sh
+    - git describe
+  script:
+    - make finesse3-env
+    - mamba run -n finesse3-env pytest --durations=20 tests
+
 macos/conda-osx/arm64/py313:
   <<: *template-macos
   variables:
@@ -494,15 +509,15 @@ test/performance:
       - .benchmarks
 
 # save benchmark results in the finesse3-benchmark repo
-test/trigger-benchmark-commit:
-  stage: test
-  needs:
-    - test/performance
-  trigger:
-    project: ${PROJECT_PREFIX}/finesse3-benchmark
-    branch: main
-    strategy: depend
-
+#test/trigger-benchmark-commit:
+#  stage: test
+#  needs:
+#    - test/performance
+#  trigger:
+#    project: ${PROJECT_PREFIX}/finesse3-benchmark
+#    branch: main
+#    strategy: depend
+#
 
 ##############
 # Docs stage #
@@ -514,7 +529,7 @@ test/trigger-benchmark-commit:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
-    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
+    - if: $CI_SERVER_HOST == "gitlab.com" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "doc/hideaway2025")
     - if: $CI_SERVER_HOST == "gitlab.nikhef.nl" && $CI_PIPELINE_SOURCE == 'merge_request_event'
       when: manual
       allow_failure: false
