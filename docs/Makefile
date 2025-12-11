@@ -20,6 +20,7 @@ ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.py")
 GENERATEDFILES     = $(subst $(SCRIPTDIR),$(GENERATEDDIR),$(GENERATEDFILES_SRC:.py=))
 
+PYTHON = python
 IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
 IPYNB = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))
 
@@ -96,7 +97,7 @@ text:
 generated_files: $(GENERATEDFILES)
 
 $(GENERATEDDIR)/% : $(SCRIPTDIR)/%.py $(GENERATEDDIR)
-	$< $@
+	$(PYTHON) $< $@
 
 $(GENERATEDDIR):
 	mkdir -p $@
