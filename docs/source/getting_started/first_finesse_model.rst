@@ -3,7 +3,7 @@ Your first Finesse model
 ========================
 
 
-1) Mapping the Optical System
+1. Mapping the Optical System
 -----------------------------
 
 To run a simulation, you need to create a simple text describing your optical setup, simulation commands and optional comments. This can be a multi-line string in a Jupyter notebook cell, or a text file (“kat file”) that you load. Before writing any code, start by visualising and mapping the system you want to model. Sketch the optical setup and identify all major components such as lasers, mirrors, beamsplitters, free spaces, and others. Then, you must break the system down into basic components and the nodes that connect them. Nodes represent the points of connection or separation between two components. Finally, assign a short and unique name to every component. This name is how you'll refer to the element in the input file commands and how Finesse will reference it in any output or internal messages.
@@ -16,7 +16,7 @@ To run a simulation, you need to create a simple text describing your optical se
     Sketching a model by hand
 
 
-2) Describing Components and Connections
+2. Describing Components and Connections
 ----------------------------------------
 
 The input file consists of a series of component descriptions and commands. We call the Finesse syntax to describe these components KatScript. A component description is typically entered on a single line following the following format:
@@ -46,7 +46,7 @@ Most components connect to exactly two nodes. Sources, like lasers connect to on
 Detectors are special components. They can be placed at any node in the interferometer (without blocking the existing light or signal flow at that node), and each detector specifies one output variable to be computed. Specifying multiple detectors allows for the computation of several signals simultaneously.
 
 
-3) Defining the Simulation Task
+3. Defining the Simulation Task
 -------------------------------
 
 Commands in Finesse are primarily used to define global model properties, enabling advanced analysis features and higher-order modes (HOMs), and these are not yet necessary for your first simulations.

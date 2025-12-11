@@ -85,6 +85,9 @@ extensions = [
     "sphinx_rtd_theme",
     "myst_nb",
     "sphinx_toolbox.collapse",
+    "sphinx_toolbox.sidebar_links",
+    "sphinx_copybutton",
+    "sphinx_prompt",
 ]
 
 suppress_warnings = ["autosummary.import_cycle", "autosummary"]
@@ -209,6 +212,7 @@ html_theme_options = {
     "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     "navigation_depth": 3,
+    "style_external_links": True,
 }
 
 

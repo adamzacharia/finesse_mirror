@@ -11,3 +11,4 @@ Appendix
     zbiblio/index
     zglossary/index
     ../../CHANGELOG.rst
+    finesse2

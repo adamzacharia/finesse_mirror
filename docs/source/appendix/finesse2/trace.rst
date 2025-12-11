@@ -1,12 +1,7 @@
-:tocdepth: 3
-
-Tips and tricks
-===============
-
 .. _migrate_trace:
 
 Trace verbosity
----------------
+===============
 
 The ``trace`` command in |Finesse| 2 provided options for printing various beam tracing
 and coupling coefficient information associated with a file. On this page we will detail

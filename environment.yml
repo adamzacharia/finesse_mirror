@@ -58,6 +58,8 @@ dependencies:
   - jupyter-sphinx >= 0.4
   - numpydoc
   - sphinx-toolbox
+  - sphinx-copybutton
+  - sphinx-prompt
 # Lint dependencies
   - black
   - pre-commit

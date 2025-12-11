@@ -16,9 +16,6 @@
     .. include:: generated/previous_versions.rst
 
 
-
-
-
 Overview
 ========
 
