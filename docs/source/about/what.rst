@@ -10,6 +10,7 @@ virtual laser interferometer using the following components:
 - lasers, with user-defined power, wavelength and shape of the output beam;
 - free spaces with arbitrary index of refraction;
 - mirrors and beam splitters, with flat or spherical surfaces;
+- mechanical suspension elements for mirrors and beam splitters
 - modulators to change amplitude and phase of the laser light;
 - amplitude or power detectors with the possibility of demodulating the detected signal
   with one or more given demodulation frequencies;
@@ -19,8 +20,9 @@ For a given optical setup, the program computes the light field amplitudes at ev
 point in the interferometer assuming a steady state.  To do so, the interferometer
 description is translated into a set of linear equations that are solved numerically.
 For convenience, a number of standard analyses can be performed automatically by the
-program, namely computing modulation-demodulation error signals and transfer functions.
-|Finesse| can perform the analysis using plane waves or Hermite-Gauss modes. The latter
+program, for example, computing modulation-demodulation error signals and transfer functions.
+|Finesse| can perform the analysis using a 'plane waves approximation' 
+or Hermite-Gauss modes. The latter
 allows computation of the effects of mode matching and misalignments. In addition, error
 signals for automatic alignment systems can be simulated.
 
