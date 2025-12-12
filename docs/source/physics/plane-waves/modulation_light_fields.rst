@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _modulation_of_light_fields:
 
 Modulation of light fields

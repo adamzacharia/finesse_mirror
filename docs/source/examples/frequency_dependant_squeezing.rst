@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _example_frequency_dependant_squeezing:
 

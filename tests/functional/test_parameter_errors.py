@@ -16,7 +16,7 @@ def test_type_error(model):
 
     with pytest.raises(
         ContextualTypeError,
-        match=escape_full("\nnode: invalid type (expected 'Node', got 'Laser')"),
+        match=escape_full("\npd node: invalid type (expected 'Node', got 'Laser')"),
     ):
         model.add(PowerDetector("pd", laser))
 
@@ -29,7 +29,7 @@ def test_value_error(model):
         ContextualValueError,
         match=(
             r"\n'portB': invalid value \<Port m1.mech Type=NodeType.MECHANICAL @ "
-            r"(.*)\> \(must be an optical port\)"
+            r"(.*)\> \(must be an optical port for s1.portB\)"
         ),
     ):
         model.add(laser)

@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _shiftedbeam_convergence:
 
 Simulating off-axis beams: convergence and scaling

@@ -4,6 +4,7 @@ import numpy as np
 import finesse
 from finesse import Model
 from finesse.analysis.actions import (
+    Xaxis,
     FrequencyResponse,
     FrequencyResponse2,
     FrequencyResponse3,
@@ -440,3 +441,50 @@ def test_laser_siggen_equals_frequency_response_2(type):
     H = sol.out.squeeze()
     assert np.allclose(H[0], out["up"], atol=1e-14)
     assert np.allclose(H[1].conj(), out["lo"], atol=1e-14)
+
+
+def test_frequency_response_equals_sgen():
+    f_min = 1e3
+    f_max = 1e8
+    steps = 100
+    F = np.logspace(np.log10(f_min), np.log10(f_max), steps + 1)
+    base_model = finesse.Model()
+    base_model.parse(
+        """
+    l l1 P=1
+
+    s sp1 l1.p1 eom.p1 L=0
+    mod eom 15M 0.7 order=1
+    s sp2 eom.p2 m1.p1 L=0
+
+    m m1 R=0.9 L=0
+    s cav m1.p2 m2.p1 L=1
+    m m2 R=0.9 L=0
+    """
+    )
+    readout_model = base_model.deepcopy()
+    readout_model.parse(
+        """
+    readout_rf readout m1.p1.o f=eom.f phase=0
+    fsig(1)
+    """
+    )
+    readout_sol = readout_model.run(
+        FrequencyResponse(
+            F,
+            inputs=[readout_model.m2.mech.z],
+            outputs=[readout_model.readout.I],
+        )
+    )
+    readout_tf = readout_sol["frequency_response"]["readout.I", "m2.mech.z"]
+
+    pd2_model = base_model.deepcopy()
+    pd2_model.parse(
+        """
+        fsig(1)
+        sgen pzt m2.mech.z
+        pd2 pd2 m1.p1.o eom.f 0 fsig.f
+        """
+    )
+    pd2_sol = pd2_model.run(Xaxis(pd2_model.fsig.f, "log", f_min, f_max, steps))
+    np.testing.assert_allclose(pd2_sol["pd2"], readout_tf)

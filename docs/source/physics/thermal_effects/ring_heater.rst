@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 
 Thermal lensing and deformations from ring heaters

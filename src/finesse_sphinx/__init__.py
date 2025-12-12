@@ -309,7 +309,9 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         syntax = kat_syntax(self.adapter)
         syntax_code_block = nodes.literal_block("", syntax)
-        # syntax_code_block["language"] = "KatScript"  # Doesn't work with variadic args.
+        # Doesn't work with variadic args.
+        if "*" not in syntax:
+            syntax_code_block["language"] = "katscript"
         syntax_code_block["classes"].append("kat-instruction-syntax")
         syntax_node = nodes.field()
         syntax_node += nodes.field_name("", "Syntax")

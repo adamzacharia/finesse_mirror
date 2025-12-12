@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 Linear time invariant system modelling
 **************************************
@@ -33,6 +33,7 @@ to more advanced features.
     :maxdepth: 2
 
     signals
+    readouts
     frequency_response
     loops
     degree_of_freedom

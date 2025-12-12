@@ -16,47 +16,29 @@
 
 # ---------
 
-import datetime
+import importlib
+import os
+import re
 import subprocess
-import warnings
-import sys
 import traceback
-
-import finesse
-import importlib.resources
+import warnings
+from datetime import datetime
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
+from sphinx.util.docutils import SphinxDirective
+from sphinx.application import Sphinx
+
+import finesse
 
 # -- Project information -----------------------------------------------------
-
-
-def reformat_authors(names):
-    if len(names) >= 2:
-        return "{} and {}".format(", ".join(names[:-1]), names[-1])
-    return "{}".format(names[0])
-
-
-project = "Finesse 3.0"
-authors = ["The Finesse team"]
-authors_str = reformat_authors(authors)
-copyright = "1999 to {} by {}".format(
-    datetime.datetime.now().year, " {}".format(authors_str)
-)
-# [adf] removed for now
-# ligo_dcc_no = ""
-# ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
-#    ligo_dcc_no
-# )
-
-
-import os
-import re
 
 # The full version, including alpha/beta/rc tags.
 release = re.sub("^v", "", os.popen("git describe --tags").read().strip())
 # The short X.Y version.
 version = release
+
+project = f"Finesse {version}"
 
 # Or specify manually:
 # The short X.Y version
@@ -64,12 +46,19 @@ version = release
 # The full version, including alpha/beta/rc tags
 # release = "3.0a1"
 
+authors = ["The Finesse team"]
+authors_str = ", ".join(authors)
+copyright = f"1999 to {datetime.now().year} by {authors_str}"
+
+# [adf] removed for now
+# ligo_dcc_no = ""
+# ligo_dcc = "This document has been assigned the LIGO DCC number: {}.".format(
+#    ligo_dcc_no
+# )
+
+
 # -- General configuration ---------------------------------------------------
-
-# If your documentation needs a minimal Sphinx version, state it here.
-#
-
-needs_sphinx = "3.0.0"
+needs_sphinx = "8.0.0"
 
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
@@ -93,16 +82,77 @@ extensions = [
     "finesse_sphinx",
     "numpydoc",
     "jupyter_sphinx",
+    "sphinx_rtd_theme",
+    "myst_nb",
 ]
+
+suppress_warnings = ["autosummary.import_cycle", "autosummary"]
+
+# moved here from defs.hrst to prevent 'Duplicate substitution definition name' warnings
+rst_epilog = """
+.. role:: raw-latex(raw)
+   :format: latex
+
+.. role:: raw-html(raw)
+   :format: html
+
+.. role:: python(code)
+   :language: python
+
+.. role:: rst(code)
+   :language: rst
+
+.. |Finesse| replace:: :raw-html:`F<span style="font-variant: small-caps;">inesse</span>`:raw-latex:`{\\Finesse}`
+
+.. |GEO600| replace:: :raw-html:`GEO 600`:raw-latex:`{GEO\\,600}`
+"""
+
+
+# Mock directive to replace jupyter-execute when skipping it
+class MockDirective(SphinxDirective):
+    has_content = True
+
+    def run(self):
+        return []
+
+
+# for jupyter-download-script and jupyter-download-nb
+def mock_role(*args, **kwargs):
+    return [[], []]
+
+
+if os.getenv("SKIP_JUPYTER"):
+    warnings.warn("Skipping jupyter_sphinx cells!")
+    extensions.remove("jupyter_sphinx")
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
 # The suffix(es) of source filenames.
-# You can specify multiple suffix as a list of string:
-#
-# source_suffix = ['.rst', '.md']
-source_suffix = ".rst"
+source_suffix = {
+    ".rst": "restructuredtext",
+    ".ipynb": "myst-nb",
+    ".myst": "myst-nb",
+    ".md": "myst-nb",
+}
+
+
+# myst-nb configuration
+myst_enable_extensions = [
+    "dollarmath",
+    "amsmath",
+    "linkify",
+    "substitution",
+    "colon_fence",
+    "deflist",
+    "html_image",
+]
+myst_url_schemes = ("http", "https", "mailto")
+# myst_sub_delimiters = ("|", "|")
+myst_substitutions = {
+    "Finesse": 'F<span style="font-variant: small-caps;">inesse</span>'
+}
+myst_heading_anchors = 3
 
 # The master toctree document.
 master_doc = "index"
@@ -117,11 +167,9 @@ language = "en"
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
-exclude_patterns = []
-if tags.has("latex"):
-    exclude_patterns = ["api/*"]
-if tags.has("htmlfast"):
-    exclude_patterns = ["api/*"]
+exclude_patterns = ["**/ignore.*"]
+if tags.has("latex") or tags.has("htmlfast"):
+    exclude_patterns.append("api/*")
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -151,24 +199,13 @@ nitpick_ignore = [
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
 #
-try:
-    import sphinx_rtd_theme
-
-    html_theme = "sphinx_rtd_theme"
-    html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
-except ImportError:
-    print(
-        "Error: sphinx_rtd_theme not installed. Ensure you have installed the "
-        "dependencies required for building the documentation."
-    )
-    exit(-1)
+html_theme = "sphinx_rtd_theme"
 
 # Theme options are theme-specific and customize the look and feel of a theme
 # further.  For a list of options available for each theme, see the
-# documentation.
-#
+# documentation (https://sphinx-rtd-theme.readthedocs.io/en/stable/configuring.html).
 html_theme_options = {
-    "logo_only": True,
+    "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
     "navigation_depth": 4,
 }
@@ -220,10 +257,17 @@ def viewcode_find_source(app, modname: str):
     return source, tags
 
 
-def setup(app):
+def setup(app: Sphinx):
     app.add_css_file("theme_overrides.css")
     app.connect("autodoc-skip-member", skip)
     app.connect("viewcode-find-source", viewcode_find_source)
+    if os.getenv("SKIP_JUPYTER"):
+        app.add_directive("jupyter-execute", MockDirective)
+        app.add_directive("jupyter-kernel", MockDirective)
+        app.add_directive("jupyter-input", MockDirective)
+        app.add_directive("jupyter-output", MockDirective)
+        app.add_role("jupyter-download-nb", mock_role)
+        app.add_role("jupyter-download-script", mock_role)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -557,7 +601,7 @@ epub_exclude_files = ["search.html"]
 
 # URLs up to but excluding the "objects.inv" part.
 intersphinx_mapping = {
-    "https://docs.python.org/3/": None,
+    "python": ("https://docs.python.org/3/", None),
     "numpy": ("https://numpy.org/doc/stable/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/", None),
     "matplotlib": ("https://matplotlib.org/stable/", None),
@@ -637,7 +681,7 @@ numpydoc_use_blockquotes = True
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
 
-jupyter_execute_notebooks = "cache"
+nb_execution_mode = "cache"
 
 jupyter_execute_data_priority = [
     "text/html",

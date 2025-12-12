@@ -281,9 +281,10 @@ class ContextualValueError(ContextualArgumentError):
 class ContextualTypeError(ContextualArgumentError):
     """A type error with additional information about the available types."""
 
-    def __init__(self, param, value, allowed_types=None):
+    def __init__(self, param, value, allowed_types=None, name=None):
         self.param = param
         self.value = value
+        self.name = name
         self.allowed_types = allowed_types
 
         super().__init__(self.message())
@@ -299,7 +300,10 @@ class ContextualTypeError(ContextualArgumentError):
         else:
             problem = ""
 
-        return f"{self.param}: invalid type{problem}"
+        if self.name:
+            return f"{self.name} {self.param}: invalid type{problem}"
+        else:
+            return f"{self.param}: invalid type{problem}"
 
 
 class NoLinearEquations(FinesseException):
@@ -310,20 +314,31 @@ class LostLock(FinesseException):
     """Thrown when the lock is lost by the locking algorithm. This is typically an issue
     of:
 
-        - the error signal has been lost (no longer linear, rotated into a different
-        quadrature
-        - The error signal slope has become too small (need more lock gain) or too large
-        (need less lock gain)
-        - mutliple locks are competing and dragging the interferometer to an unstable
-        state.
+        * the error signal has been lost (no longer linear, rotated into a different quadrature
+        * The error signal slope has become too small (need more lock gain) or too large (need less lock gain)
+        * multiple locks are competing and dragging the interferometer to an unstable state.
 
     In such cases you can run the lock action with the flag `exception_on_fail=False` to
-    ensure it returns a :class:`finesse.analysis.actions.RunLocksSolution`. This solution
-    can then be used to diagnose the issue, `plot_error_signals` and `plot_control_signals`
-    are useful for this to see which error signals are causing an issue.
+    ensure it returns a :class:`finesse.analysis.actions.locks.RunLocksSolution`. This
+    solution can then be used to diagnose the issue, `plot_error_signals` and
+    `plot_control_signals` are useful for this to see which error signals are causing an
+    issue.
     """
 
 
 class NotChangeableDuringSimulation(FinesseException):
     """Thrown when a parameter is attempted to be changed during a simulation but is
     marked as not changeable during a simulation."""
+
+
+class InvalidRTLError(FinesseException):
+    """Thrown when the RTL parameters of a Surface component violate energy
+    conservation."""
+
+
+class EvaluateResolvingSymbolError(FinesseException):
+    """Thrown when trying to evaluate a parameter that is currently resolving."""
+
+
+class DoubleConnectionError(FinesseException):
+    """Thrown when a connections is made to a port that is already connected"""

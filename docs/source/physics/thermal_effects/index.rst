@@ -1,5 +1,3 @@
-.. _radiation_pressure:
-
 Thermal effects
 ---------------
 

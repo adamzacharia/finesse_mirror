@@ -9,7 +9,7 @@ on a model and :mod:`.tracing.tools` for the various beam propagation tools whic
 beam tracing library provides.
 """
 
-import networkx as nx
+import networkx
 
 from finesse.cymath cimport complex_t
 from finesse.cymath.complex cimport conj
@@ -24,7 +24,7 @@ from finesse.exceptions import TotalReflectionError
 from finesse.utilities import refractive_index
 
 
-def get_tracing_tree(optical_network: nx.DiGraph) -> nx.DiGraph:
+def get_tracing_tree(optical_network: networkx.DiGraph) -> networkx.DiGraph:
     """Creates a view of an optical network that removes edges that should
     not be ABCD traced. These are determined by checking the objects
     Connector._trace_through flag.
@@ -46,7 +46,7 @@ def get_tracing_tree(optical_network: nx.DiGraph) -> nx.DiGraph:
     def edge_filter(u, v):
         return (u, v) not in edges_to_remove and (v, u) not in edges_to_remove
 
-    return nx.subgraph_view(optical_network, filter_edge=edge_filter)
+    return networkx.subgraph_view(optical_network, filter_edge=edge_filter)
 
 
 cdef class TraceTree:
@@ -382,7 +382,7 @@ cdef class TraceTree:
 
         node_from_name = lambda n: model.network.nodes[n]["weakref"]()
 
-        tree = nx.bfs_tree(get_tracing_tree(model.optical_network), node.full_name)
+        tree = networkx.bfs_tree(get_tracing_tree(model.optical_network), node.full_name)
         sub_trees = {}
         cdef Py_ssize_t i, j
 

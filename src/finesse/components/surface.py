@@ -6,11 +6,13 @@ from ..parameter import float_parameter
 from ..symbols import Resolving, Symbol
 from ..utilities.misc import calltracker
 from .general import Connector
+from finesse.exceptions import InvalidRTLError, EvaluateResolvingSymbolError
+from finesse.utilities import clip_with_tolerance
 
 
-@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
-@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
-@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
+@float_parameter("R", "Reflectivity", validate="_check_R", post_validate="check_rtl")
+@float_parameter("T", "Transmission", validate="_check_T", post_validate="check_rtl")
+@float_parameter("L", "Loss", validate="_check_L", post_validate="check_rtl")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
     "Rcx",
@@ -57,6 +59,8 @@ class Surface(ABC, Connector):
 
     def __init__(self, name, R, T, L, phi, Rc, xbeta, ybeta):
         Connector.__init__(self, name)
+        # must be set before set_RTL is called
+        self._check_rtl = True
 
         # only in constructor allow setting of none of R, T, L
         # -> default to equally reflective and tranmissive with no loss
@@ -72,30 +76,36 @@ class Surface(ABC, Connector):
         self.ybeta = ybeta
 
     def _check_R(self, value):
+        value = clip_with_tolerance(value, 0, 1)
         if not 0 <= value <= 1:
-            raise ValueError("Reflectivity must satisfy 0 <= R <= 1")
+            raise InvalidRTLError(
+                f"Reflectivity must satisfy 0 <= R <= 1, but is {value}"
+            )
 
         return value
 
     def _check_T(self, value):
+        value = clip_with_tolerance(value, 0, 1)
         if not 0 <= value <= 1:
-            raise ValueError("Transmissivity must satisfy 0 <= T <= 1")
+            raise InvalidRTLError(
+                f"Transmissivity must satisfy 0 <= T <= 1, but is {value}"
+            )
 
         return value
 
     def _check_L(self, value):
+        value = clip_with_tolerance(value, 0, 1)
         if not 0 <= value <= 1:
-            raise ValueError("Loss must satisfy 0 <= L <= 1")
+            raise InvalidRTLError(f"Loss must satisfy 0 <= L <= 1, but is {value}")
 
         return value
 
     def _check_Rc(self, value):
         if value == 0:
-            raise ValueError("Radius of curvature must be non-zero.")
+            raise InvalidRTLError("Radius of curvature must be non-zero.")
 
         return value
 
-    @calltracker
     def set_RTL(self, R=None, T=None, L=None):
         """Set the values for the R, T and L properties of the surface.
 
@@ -130,6 +140,15 @@ class Surface(ABC, Connector):
 
             Or if R, T and L are all given but they sum to anything other than one.
         """
+        self._check_rtl = False
+        try:
+            return self._set_RTL(R=R, T=T, L=L)
+        finally:
+            self._check_rtl = True
+            self.check_rtl()
+
+    @calltracker
+    def _set_RTL(self, R=None, T=None, L=None):
         # Try and cast the input into a float, the datatype of the
         # R/T/L parameters. If it can't just ignore it, as it could be
         # None or some callable, or something else. Need this because
@@ -143,19 +162,7 @@ class Surface(ABC, Connector):
         if L is not None and not isinstance(L, Symbol):
             L = self.L.datatype_cast(L)
 
-        # if any of R, T, L set with parameter refs in kat file
-        # syntax then just set each attribute directly here and
-        # skip completion of third argument / checking of RTL sum
-        if any(isinstance(x, Resolving) for x in (R, T, L)):
-            if R is not None:
-                self.R = R
-            if T is not None:
-                self.T = T
-            if L is not None:
-                self.L = L
-
-            return
-
+        # Count number of specified parameters in R, T, L
         N = sum(x is not None for x in (R, T, L))
 
         if N < 2:
@@ -167,55 +174,97 @@ following must be specified:
     - T and L or,
     - R and T and L
             """
-            raise ValueError(msg.strip())
+            raise InvalidRTLError(msg.strip())
 
         if N == 2:
             old_R = self.R.value
             old_T = self.T.value
             old_L = self.L.value
 
+            # We have two out of the three: check which one is None
             try:
-                if R is not None:
+                if L is None:
                     self.R = R
-                else:
-                    self.R = 1 - (T + L)
-
-                if T is not None:
                     self.T = T
-                else:
-                    self.T = 1 - (R + L)
-
-                if L is not None:
+                    self.L = 1 - (self.R.ref + self.T.ref)
+                elif T is None:
+                    self.R = R
                     self.L = L
+                    self.T = 1 - (self.R.ref + self.L.ref)
+                elif R is None:
+                    self.T = T
+                    self.L = L
+                    self.R = 1 - (self.T.ref + self.L.ref)
                 else:
-                    self.L = 1 - (R + T)
-            except ValueError:
+                    raise InvalidRTLError(f"Unexpected combination R={R}, T={T}, L={L}")
+            except InvalidRTLError:
                 self.R = old_R
                 self.T = old_T
                 self.L = old_L
 
                 raise
 
-        else:
-            RTL_sum = R + T + L
-
-            try:
-                # Evaluate symbolics, if necessary.
-                RTL_sum = RTL_sum.eval()
-            except AttributeError:
-                pass
-
-            # FIXME: decide what the necessary tolerance is here.
-            if not isclose(RTL_sum, 1):
-                msg = (
-                    f"Expected R + T + L = 1 in {self.name}.set_RTL but "
-                    f"got R + T + L = {RTL_sum}"
-                )
-                raise ValueError(msg)
+        else:  # i.e. N==3
+            # TODO should be context manager
 
             self.R = R
             self.T = T
             self.L = L
+
+    def check_rtl(self):
+        if not self._check_rtl:
+            return
+        R = self.R.value
+        T = self.T.value
+        L = self.L.value
+
+        if R is None or T is None or L is None:
+            return
+
+        for par, name in zip((R, T, L), ("R", "T", "L")):
+            if isinstance(par, Symbol) and not isinstance(par, Resolving):
+                name = f"{self.name}.{name}"
+                try:
+                    val = clip_with_tolerance(par.eval(), 0, 1)
+                    if not 0 <= val <= 1:
+                        raise InvalidRTLError(
+                            f"Symbolic parameter {name} must satisfy 0 <= {name} <= 1, "
+                            f"but {name}={par}={val}"
+                        )
+                except EvaluateResolvingSymbolError:
+                    # check_rtl should be called again after symbols are resolved
+                    pass
+
+        RTL_sum = R + T + L
+
+        if any(isinstance(par, Resolving) for par in (R, T, L)):
+            return
+
+        if isinstance(RTL_sum, Symbol):
+            # Evaluate symbolics, if necessary.
+            try:
+                RTL_sum = RTL_sum.eval()
+            except EvaluateResolvingSymbolError:
+                # check_rtl should be called again after symbols are resolved
+                return
+
+        # FIXME: decide what the necessary tolerance is here.
+        if not isclose(RTL_sum, 1):
+
+            def format_par(p):
+                if isinstance(p, Symbol):
+                    return f"{p} = {p.eval()}"
+                else:
+                    return p
+
+            msg = (
+                f"Expected R + T + L = 1 in '{self.name}' but "
+                f"got R + T + L = {RTL_sum}"
+                f"\nR = {format_par(R)}"
+                f"\nT = {format_par(T)}"
+                f"\nL = {format_par(L)}"
+            )
+            raise InvalidRTLError(msg)
 
     @property
     def Rc(self):
@@ -285,8 +334,8 @@ following must be specified:
     # NOTE this is a bit hacky but gets around using surface.R = value (etc.)
     #      directly in an axis scan without being warned
 
-    def _on_build(self, sim):
-        self.set_RTL.__func__.has_been_called = True
-
-    def _on_unbuild(self, sim):
-        self.set_RTL.__func__.has_been_called = False
+    def _on_add(self, model):
+        super()._on_add(model)
+        # we alse need to call check_rtl after parsing is completed and self-referencing
+        # symbols are resolved as well.
+        model._on_parse.append(self.check_rtl)

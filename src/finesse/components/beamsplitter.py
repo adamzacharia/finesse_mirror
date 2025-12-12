@@ -19,9 +19,9 @@ from finesse.enums import PlaneOfIncidence
 LOGGER = logging.getLogger(__name__)
 
 
-@float_parameter("R", "Reflectivity", validate="_check_R", setter="set_RTL")
-@float_parameter("T", "Transmission", validate="_check_T", setter="set_RTL")
-@float_parameter("L", "Loss", validate="_check_L", setter="set_RTL")
+@float_parameter("R", "Reflectivity", validate="_check_R", post_validate="check_rtl")
+@float_parameter("T", "Transmission", validate="_check_T", post_validate="check_rtl")
+@float_parameter("L", "Loss", validate="_check_L", post_validate="check_rtl")
 @float_parameter("phi", "Phase", units="degrees")
 @float_parameter(
     "alpha",
@@ -62,14 +62,18 @@ class Beamsplitter(Surface):
     side of this surface. p1 and p2 are on side 1 and p3 and p4 are on side 2. A 100%
     transmissive beamsplitter will transmit all of the light incident at p1 to p3.
 
-    It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and pitch motions.
-    These mechanical nodes are purely for exciting small signal oscillations of the mirror.
-    Static offsets in longitudinal displacements are set by the `phi` parameter (in units of degrees),
-    misalignments in yaw by the `xbeta` parameter, and pitch the `ybeta` parameter. Macroscopic angle
-    of incidence of the beamsplitter is set by the ``alpha`` parameter.
+    It also has a mechanical port `mech` which has nodes for longitudinal, yaw, and
+    pitch motions. These mechanical nodes are purely for exciting small signal
+    oscillations of the mirror. Static offsets in longitudinal displacements are set by
+    the `phi` parameter (in units of degrees), misalignments in yaw by the `xbeta`
+    parameter, and pitch the `ybeta` parameter. Macroscopic angle of incidence of the
+    beamsplitter is set by the ``alpha`` parameter.
 
-    Beamsplitters physically operate the same as mirror components, except for the non-normal angle of incidence
-    option.
+    Beamsplitters physically operate the same as mirror components, except for the
+    non-normal angle of incidence option.
+
+    See :ref:`rtl_relationship` for more information on how the RTL relationship is
+    handled.
 
     Parameters
     ----------
@@ -111,7 +115,7 @@ class Beamsplitter(Surface):
     ----------
     Attributes are set via the Python API and not available via KatScript.
 
-    surface_map : :class:`finesse.knm.Map`
+    surface_map : :class:`finesse.knm.maps.Map`
         Decsribes the surface distortion of this beamsplitter component.
         Coordinate system to the map is right-handed with the postive-z
         direction as the surface normal on the port 1 side of the beamsplitter.

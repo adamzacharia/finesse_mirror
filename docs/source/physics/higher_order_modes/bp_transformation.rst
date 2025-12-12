@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _transforming_beam_param:
 
@@ -34,6 +34,11 @@ where :math:`A`, :math:`B`, :math:`C`, :math:`D` are the corresponding elements 
 matrix forms for the components in |Finesse| are included in the API documentation links
 below. Also see :func:`finesse.gaussian.transform_beam_param` for the function which
 performs the above transformation.
+
+.. note::
+
+    |Finesse| uses ABCD matrices that have a determinant of 1, as defined in :cite:`siegman`.
+    This effectively removes :math:`n_1/n_2` terms from the matrices themselves.
 
 .. autosummary::
 

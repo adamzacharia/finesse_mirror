@@ -24,7 +24,7 @@ def logs(logger, level=None, handler=None, close=True):
         "warning", "error" and "critical" are supported, as are their corresponding
         level numbers (see :mod:`logging`).
 
-    handler : :class:`logging.LogHandler`, optional
+    handler : :class:`logging.Handler`, optional
         The handler to add to `logger` for the encapsulated context.
 
     close : bool, optional

@@ -1,9 +1,9 @@
-.. include:: /defs.hrst
+
 
 Modelling transfer functions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Transfer funtions are frequency domain functions that relate how much signal is measured
+Transfer functions are frequency domain functions that relate how much signal is measured
 at an output relative to some injected signal. When modelling a `linear time invariant`
 (LTI) system we must assume any signal is small enough that there are no non-linear
 behaviours introduced by injecting the signal in the first place. In |Finesse|, when we

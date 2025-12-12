@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 .. _getting_started:
 
 Getting started

@@ -218,6 +218,17 @@ cdef inline int mirror_fill_optical_2_optical(
     if ws.mv.misaligned >= 1:
         r = 0
 
+    # Until we have a better way to handle cython validators
+    # Ensure that it's always positive and between 0 and 1
+    if r < 0:
+        r = 0
+    if t < 0:
+        t = 0
+    if r > 1:
+        r = 1
+    if t > 1:
+        t = 1
+
     cdef double phase_shift_scaling = (1 + freq.f / ws.sim.model_settings.f0)
     # Phase on reflection is not equal if nr1 != nr2 and AoI != 0
     # so the usual i on transmission phase no longer works.

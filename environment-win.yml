@@ -32,7 +32,6 @@ dependencies:
   - dill
   - pathos
   - colorama >= 0.4
-  
 # Test dependencies
   - pytest
   - pytest-benchmark
@@ -52,10 +51,12 @@ dependencies:
 # Docs dependencies
   - ipykernel
   - setuptools >= 45, <= 75.6.0
-  - sphinx < 6
+  - sphinx
   - sphinx_rtd_theme
   - sphinxcontrib-bibtex
   - sphinxcontrib-programoutput
+  - myst-nb
+  - linkify-it-py
   - jupyter-sphinx >= 0.4
   - numpydoc
 # Lint dependencies

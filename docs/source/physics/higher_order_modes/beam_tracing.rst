@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _tracing_manual:
 
 Tracing the beam

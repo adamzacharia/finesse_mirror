@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+
 
 .. _updating_finesse:
 

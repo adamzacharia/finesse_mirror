@@ -1,4 +1,4 @@
-.. include:: ../../../defs.hrst
+
 .. _source-installation:
 
 Installing from source

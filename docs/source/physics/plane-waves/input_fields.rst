@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _input_fields:
 
@@ -410,23 +410,23 @@ The sideband amplitudes are:
       \phi_{\rm sb} = \varphi_{\rm mod} + \frac{\pi}{2} \pm \varphi_s.
    \end{array}
 
-TODO
-~~~~
+.. TODO::
 
-- Swap from using :math:`a_s` to :math:`a_e` (?), and mention electrical inputs
-  rather than fsig everywhere
 
-- Update each components signal modulation text as we go
+   - Swap from using :math:`a_s` to :math:`a_e` (?), and mention electrical inputs
+     rather than fsig everywhere
 
-- Insert something like the following, maybe not in this section:
+   - Update each components signal modulation text as we go
 
-  - As we must generate a conjugate pair of sidebands, one may think that we need to
-    carry two electrical fields throughout the simulation. To get around this, |Finesse|
-    instead carries the *conjugate* of the lower optical sideband everywhere, so we have
-    for e.g. amplitude modulation of a laser:
+   - Insert something like the following, maybe not in this section:
 
-    .. math::
-      \begin{array}{l}
-         a_+ = C\frac{E_0}{4} a_e \\[5pt]
-         a_-^* = C\frac{E_0^*}{4} a_e
-      \end{array}
+     - As we must generate a conjugate pair of sidebands, one may think that we need to
+       carry two electrical fields throughout the simulation. To get around this, |Finesse|
+       instead carries the *conjugate* of the lower optical sideband everywhere, so we have
+       for e.g. amplitude modulation of a laser:
+
+       .. math::
+         \begin{array}{l}
+            a_+ = C\frac{E_0}{4} a_e \\[5pt]
+            a_-^* = C\frac{E_0^*}{4} a_e
+         \end{array}

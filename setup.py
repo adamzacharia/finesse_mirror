@@ -404,6 +404,8 @@ def get_ext_modules() -> Sequence[Extension]:
         default_ext_args["define_macros"] = [
             ("CYTHON_TRACE", "1"),
             ("CYTHON_TRACE_NOGIL", "1"),
+            ("CYTHON_USE_SYS_MONITORING", "0"),
+            # see https://github.com/cython/cython/issues/6865#issuecomment-2872454304
         ]
 
         # Ensure line tracing is switched on for all extensions.
@@ -414,18 +416,10 @@ def get_ext_modules() -> Sequence[Extension]:
     if CYTHON_DEBUG:
         compiler_directives["profile"] = True
 
-    graph_args = {
-        "sources": [
-            "src/finesse/graph/core_operator_graph.c",
-            "src/finesse/graph/nary_expression_tree.c",
-            "src/finesse/graph/list.c",
-        ]
-    }
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
     ext_kwargs = {
-        Path("graph/*.pyx"): {**default_ext_args, **graph_args},
         Path("enums.pyx"): default_ext_args,
         Path("cymath/*.pyx"): {**default_ext_args, **open_mp_args, **cmatrix_args},
         Path("thermal/*.pyx"): default_ext_args,

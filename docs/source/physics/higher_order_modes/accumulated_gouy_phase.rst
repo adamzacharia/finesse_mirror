@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _accumulated_gouy_phase:
 
 Accumulated Gouy phase

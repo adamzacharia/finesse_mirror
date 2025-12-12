@@ -6,11 +6,11 @@ import logging
 import numpy as np
 import warnings
 
-from .. import detectors as fd, BeamParam
-from ..env import warn
-from ..plotting.tools import add_colorbar
-from ..utilities.units import get_SI_value
-from ..cymath.homs import HGModes
+from finesse import detectors as fd, BeamParam
+from finesse.env import warn
+from finesse.plotting.tools import add_colorbar
+from finesse.utilities.units import get_SI_value
+from finesse.cymath.homs import HGModes
 
 LOGGER = logging.getLogger(__name__)
 
@@ -82,7 +82,16 @@ def add_arrow(line, position=None, direction="right", size=15, color=None):
         )
 
 
-def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
+def get_2d_field(
+    modes,
+    amplitudes,
+    qs,
+    x=None,
+    y=None,
+    samples=100,
+    scale=3,
+    zero_tem00_gouy=True,
+):
     """Computes the 2D optical field for a given set of modes, modal amplitudes, and
     beam parameters.
 
@@ -108,6 +117,8 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
 
     Returns
     -------
@@ -124,7 +135,11 @@ def get_2d_field(modes, amplitudes, qs, x=None, y=None, samples=100, scale=3):
     except TypeError:
         qx = qy = qs
 
-    HGs = HGModes((qx, qy), np.array(modes).astype(np.int32))
+    HGs = HGModes(
+        (qx, qy),
+        np.array(modes).astype(np.int32),
+        reverse_gouy=True,
+    )
     if x is None:
         x = np.linspace(-scale * qx.w, scale * qx.w, samples)
     if y is None:
@@ -207,6 +222,7 @@ def plot_field(
     y=None,
     samples=100,
     scale=3,
+    zero_tem00_gouy=True,
     ax=None,
     colorbar=True,
     **kwargs,
@@ -234,6 +250,8 @@ def plot_field(
         Number of sample points to use in x and y
     scale : float, optional
         Number of sample points to use in x and y
+    zero_tem00_gouy : bool, optional
+        If True, the Gouy phase of the TEM00 mode removed from all modes.
     ax : Axis, optional
         A Matplotlib axis to put the image on. If None,
         a new figure will be made.
@@ -250,7 +268,14 @@ def plot_field(
     if "shading" not in kwargs:
         kwargs["shading"] = "auto"
     x, y, E = get_2d_field(
-        modes, amplitudes, qs, x=x, y=y, samples=samples, scale=scale
+        modes,
+        amplitudes,
+        qs,
+        x=x,
+        y=y,
+        samples=samples,
+        scale=scale,
+        zero_tem00_gouy=zero_tem00_gouy,
     )
     p = ax.pcolormesh(x, y, (E * E.conj()).real, **kwargs)
     p.set_rasterized(True)
@@ -1665,10 +1690,12 @@ def rescale_axes_SI_units(
     Recsale a plot into units of milli on the xaxis and kilo on the y
     with 2 decimal places on x and 3 on y:
 
-    rescale_axes_SI_units(
-        xaxis='m', fmt_xaxis="{:.2f}",
-        yaxis='k', fmt_yaxis="{:.3f}"
-    )
+    .. code-block:: python
+
+        rescale_axes_SI_units(
+            xaxis='m', fmt_xaxis="{:.2f}",
+            yaxis='k', fmt_yaxis="{:.3f}"
+        )
     """
     import matplotlib.pyplot as plt
     from matplotlib import ticker

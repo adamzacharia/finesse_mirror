@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _intro:
 
@@ -60,10 +60,10 @@ several decades.
 gravitational wave detection since 1999 :cite:`Finesse04`, and since 2013 |Finesse| is
 continuously
 developed as an open source project :cite:`phdBrown`. More about the background
-and the early years of |Finesse| (and Pykat) are available in the :ref:`History <history>` 
+and the early years of |Finesse| (and Pykat) are available in the :ref:`History <history>`
 section.
 
-|Finesse| has become an important tool for the commissioning of Advanced LIGO :cite:`AdvancedLIGO`, 
+|Finesse| has become an important tool for the commissioning of Advanced LIGO :cite:`AdvancedLIGO`,
 Advanced Virgo :cite:`AdvancedVirgo` and KAGRA :cite:`KAGRA` and is used for the design of future
 detectors such as the Einstein Telescope :cite:`ET2010`. The :ref:`Impact <impact>`
 section lists more than 100 documents citing |Finesse|.
@@ -102,10 +102,5 @@ gravitational waves. We have shown that the models describing the optical system
 very complex even though they are based on simple principles. Consequently, computer
 programs have been developed to automate the computational part of the analysis. To
 date, several custom-made programs for analysing optical systems are available to the
-gravitational wave community, and |Finesse| is one of the most widely used 
+gravitational wave community, and |Finesse| is one of the most widely used
 tools in this field.
-
-
-
-
-

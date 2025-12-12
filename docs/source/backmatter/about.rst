@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _contributors:
 
 About us
@@ -27,7 +27,9 @@ Core Finesse development:
   .. cssclass:: avatar
   .. figure:: /images/andreas.jpg
 
+
 .. cssclass:: avatar-text
+
 **Andreas Freise**, VU Amsterdam and Nikhef: Project lead
 
 
@@ -36,7 +38,9 @@ Core Finesse development:
   .. cssclass:: avatar
   .. figure:: /images/daniel.jpg
 
+
 .. cssclass:: avatar-text
+
 **Daniel Brown**, University of Adelaide: Project and programming lead
 
 
@@ -45,7 +49,9 @@ Core Finesse development:
   .. cssclass:: avatar
   .. figure:: /images/miron.jpeg
 
+
 .. cssclass:: avatar-text
+
 **Miron Van Der Kolk**, Nikhef: Core developer. Development of polarisation
 features as well as maintenance and improvements to |Finesse| on all fronts.
 
@@ -55,7 +61,9 @@ features as well as maintenance and improvements to |Finesse| on all fronts.
   .. cssclass:: avatar
   .. figure:: /images/sam.jpg
 
+
 .. cssclass:: avatar-text
+
 **Samuel Rowlinson**, University of Birmingham: developer with key contributions to the
 beam tracing, higher-order modes features, integration with Cython, the code structure
 and design, and the Sphinx documentation.
@@ -66,7 +74,9 @@ and design, and the Sphinx documentation.
   .. cssclass:: avatar
   .. figure:: /images/philip.jpg
 
+
 .. cssclass:: avatar-text
+
 **Philip Jones**, University of Birmingham: developer with key contributions to
 the quantum noise implementation, signal and noise features, the legacy parser, and the
 external Jupyter and Pygments extensions.
@@ -77,7 +87,9 @@ external Jupyter and Pygments extensions.
   .. cssclass:: avatar
   .. figure:: /images/sean.jpg
 
+
 .. cssclass:: avatar-text
+
 **Sean Leavey**, Albert-Einstein-Institute Hannover: developer with key contributions to
 the new KatScript syntax, parser and command line interface, test suite, continuous
 integration tooling, the code structure and design, and the documentation.

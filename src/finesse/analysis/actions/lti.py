@@ -39,6 +39,7 @@ class FrequencyResponseSolution(BaseSolution):
         array of frequencies requested. Depending on which frequency response
         action was run will decide what shape this output matrix actually is.
         The shape of out is dependent on the analysis done:
+
             - FrequencyResponse - (N_f, N_outputs, N_inputs)
             - FrequencyResponse2 - (N_f, N_outputs, N_inputs, N_hom)
             - FrequencyResponse3 - (N_f, N_outputs, N_inputs, N_hom, N_hom)

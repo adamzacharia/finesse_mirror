@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _example8:
 
 Optical springs

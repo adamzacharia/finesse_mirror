@@ -1,7 +1,10 @@
+from __future__ import annotations
+
 import weakref
 from copy import deepcopy
 import logging
 import warnings
+from typing import TYPE_CHECKING
 
 from .exceptions import ModelParameterDefaultValueError, ContextualValueError
 from .utilities.tables import Table
@@ -9,6 +12,9 @@ from .freeze import canFreeze
 
 from collections import defaultdict, ChainMap
 from finesse.utilities.collections import OrderedSet
+
+if TYPE_CHECKING:
+    from finesse import Model
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +36,7 @@ class ModelElement:
     # model parameters, validators, etc.
     _param_dict = defaultdict(list)
     _validators = defaultdict(dict)
-    _setters = defaultdict(dict)
+    _post_validators = defaultdict(dict)
     _default_parameter_name = dict()
     _unique_element = False
     # Info parameters.
@@ -150,12 +156,12 @@ class ModelElement:
             Whether to evaluate symbolic references to their numerical values. Does not
             have effect when `return_str` is False. Defaults to False.
         return_str : bool
-            Return str representation instead of :class:`finesse.utilities.Table`.
+            Return str representation instead of :class:`finesse.utilities.tables.Table`
             Necessary when setting `eval_refs` to True. Defaults to False.
 
         Returns
         -------
-        :class:`finesse.utilities.Table`
+        :class:`finesse.utilities.tables.Table`
             The formatted parameter info table.
         str
             String representation of the table, if 'return_str' is True
@@ -201,9 +207,6 @@ class ModelElement:
 
         This provides a table with useful fields in addition to those contained in
         :meth:`.parameter_table`.
-
-        Parameters
-        ----------
 
         Returns
         -------
@@ -387,3 +390,6 @@ class ModelElement:
             self._params_evald[p.name] = p.eval()
 
         return self._params_evald, self._params_changing
+
+    def _on_add(self, model: Model) -> None:
+        pass

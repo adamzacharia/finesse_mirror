@@ -18,7 +18,7 @@ from packaging.version import parse
 from collections import defaultdict
 
 from finesse import constants
-from finesse.exceptions import FinesseException
+from finesse.exceptions import FinesseException, EvaluateResolvingSymbolError
 from finesse.utilities import is_iterable
 from finesse.utilities import OrderedSet
 import finesse.cymath.ufuncs as ufuncs
@@ -831,6 +831,10 @@ class Symbol(abc.ABC):
     def imag(self):
         return FUNCTIONS["imag"](self)
 
+    @abc.abstractmethod
+    def eval(self) -> float | complex | int:
+        pass
+
     def __eq__(self, obj):
         """Inheriting classes should implement __symeq__ and do any symbol specific
         equality checks there.
@@ -1275,7 +1279,7 @@ class Resolving(Symbol):
     """
 
     def eval(self, **kwargs):
-        raise RuntimeError(
+        raise EvaluateResolvingSymbolError(
             "an attempt has been made to read the value of a resolving symbol (hint: "
             "symbols should not be evaluated until parsing has fully finished)"
         )
@@ -1466,12 +1470,10 @@ class Function(Symbol):
         :`getter`: Returns true if any symbol in the operation is an instance
                    of :class:`.Resolving`, false otherwise. Read-only.
         """
-        for arg in self.args:
-            if isinstance(arg, Resolving):
-                return True
-
-            if isinstance(arg, Function):
-                return arg.contains_unresolved_symbol
+        try:
+            self.eval()
+        except EvaluateResolvingSymbolError:
+            return True
 
         return False
 

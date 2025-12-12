@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _maps:
 
@@ -26,7 +26,7 @@ so will not be repeated here (See section "Scattering into higher-order modes")
 The map object
 --------------
 
-:class:`finesse.knm.Map` is the object that must be created to describe a
+:class:`finesse.knm.maps.Map` is the object that must be created to describe a
 particular deformation in phase and amplitude. Below we make a simple map using
 a radially quadratic term and a circular aperture.
 
@@ -176,7 +176,7 @@ the quadratic term" from phase maps. This quadratic term can then be represented
 either in a mirror curvature or a lens focal length.
 
 Sticking with the lens, we can do this using
-:class:`~finesse.knm.Map.get_thin_lens_f`. This requires specifying a spot size
+:meth:`finesse.knm.maps.Map.get_thin_lens_f`. This requires specifying a spot size
 as well. Here our beam is 1cm. Using that we can recover what focal length the
 map represents.
 
@@ -266,7 +266,7 @@ of the element. A positive bump in the map would be a "hill" on the port 1 side,
 and a "valley" when seen from the port 2 side.
 
 Quadratic mirror cuvatures terms can be calculated using
-:class:`finesse.knm.Map.get_radius_of_curvature_reflection`. Remember that
+:meth:`finesse.knm.maps.Map.get_radius_of_curvature_reflection`. Remember that
 dioptes of focal length are :math:`\frac{1}{f}` whereas dioptres using
 curvatures are :math:`\frac{2}{Rc}`. Mirrors have :code:`Rcx` and :code:`Rcy`
 parameters so there you can remove the quadratic astigmatic parts from maps

@@ -1,14 +1,14 @@
 # You can set these variables from the command line.
-SPHINXOPTS    = -n -j 4
+SPHINXOPTS    = -n -j 8 -w sphinxlog
 PAPER         =
 SPHINXBUILD   = sphinx-build
 SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
+EXECDIR       = $(BUILDDIR)/jupyter_execute
 RESLATE       = reslate
 PKGDIR        = ../src/finesse/
-SRCDIRS       = $(shell find ../src/finesse/ -type d)
-SRCFILES      = $(shell find ../src/finesse/ -type f -name '*')
+SRCFILES      = $(shell find $(PKGDIR) -name "*.py" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.c" -o -name "*.h")
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4
@@ -30,13 +30,21 @@ clean:
 	find $(SOURCEDIR)/api -type f -name "*.rst" ! -name "index.rst" -delete
 	find $(SOURCEDIR)/api -type d -empty -delete
 
+IPYNB_SRC = $(shell find $(SOURCEDIR) -name "*.ipynb" -not -path '*/.*')
+IPYNB_TRG = $(subst $(SOURCEDIR),$(EXECDIR),$(IPYNB_SRC:.ipynb=.py))
+
+ipynb2python: $(IPYNB_TRG)
+
+$(EXECDIR)/%.py : $(SOURCEDIR)/%.ipynb
+	jupyter-nbconvert --to=python --no-prompt --output-dir=$(dir $@) $<
+
 .apipages: $(SRCFILES)
 	$(RESLATE) --clean
 	$(RESLATE) $(PKGDIR) -v
 
 apipages: .apipages
 
-html_build: apipages
+html_build: apipages ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
@@ -44,15 +52,21 @@ html_build: apipages
 html: html_build
 	touch .apipages
 
-htmlfast_build:
+html_no_api_build: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t htmlfast
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
-htmlfast: htmlfast_build
+html_no_api: html_no_api_build
 	touch .apipages
 
-htmlsingleproc_build: apipages
+# skipping the jupyter-sphinx extension saves a lot of time
+# useful if only doing content (not code) edits
+html_no_api_no_jupyter: export SKIP_JUPYTER = 1
+html_no_api_no_jupyter: html_no_api_build
+	touch .apipages
+
+htmlsingleproc_build: apipages ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."

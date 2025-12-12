@@ -415,9 +415,8 @@ class KatMetaToken(TokenMixin):
     """A token that may not map to a real token.
 
     Meta tokens are employed by :class:`.KatTokenizer` when converting whitespace and
-    newline tokens (provided by :class:`.KatRawTokenizer`) used as delimiters into
-    DELIMITER. The use of a single meta token for DELIMITER in this case simplifies the
-    parser rules.
+    newline tokens used as delimiters into DELIMITER. The use of a single meta token for
+    DELIMITER in this case simplifies the parser rules.
 
     By definition, the value of a meta token does not matter so the class doesn't
     support having one. Similarly, to help prevent bugs, an exception is raised if the

@@ -551,9 +551,10 @@ class DragLocks(Action):
     Parameters
     ----------
     *locks : list, optional
-        A list of locks to use in each RunLocks step.
-        Acts like *locks parameter in RunLocks:
-        if not provided, all locks in model are used.
+        A list of locks to use in each :class:`finesse.analysis.actions.locks.RunLocks`
+        step. Acts like the \\*locks parameter in
+        :class:`finesse.analysis.actions.locks.RunLocks`: if not provided, all locks in
+        model are used.
 
     parameters : list
         A list of strings. Each element should correspond
@@ -786,6 +787,9 @@ class SetLockGains(Action):
 
     name : str
         Name of the action.
+
+    verbose : bool
+        If True this will print the name of the enabled locks and their gains.
     """
 
     def __init__(
@@ -795,6 +799,7 @@ class SetLockGains(Action):
         gain_scale=1,
         name="set gains",
         optimize_phase=None,
+        verbose=False,
     ):
         super().__init__(name)
         self.locks = elements_to_name(locks)
@@ -807,6 +812,7 @@ class SetLockGains(Action):
                 "SetLockGains: `optimize_phase` is deprecated, consider using the :class:`.OptimiseRFReadoutPhaseDC` action instead.",
                 "3.0.0",
             )
+        self.verbose = verbose
 
     def _do(self, state):
         if state.sim is None:
@@ -837,6 +843,8 @@ class SetLockGains(Action):
             if gain == 0:
                 raise ZeroDivisionError(f"{lock.name} found a gain of zero")
             lock.gain = -self.gain_scale / gain
+            if self.verbose:
+                print(f"{lock.name}: {lock.gain}")
 
     def _requests(self, model, memo, first=True):
         if len(self.locks) == 0:

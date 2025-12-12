@@ -1,9 +1,9 @@
-.. include:: /defs.hrst
+
 
 Basic usage of ports and nodes
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-All components in |Finesse| 3 that can be connected together have various :class:`ports
+All components in |Finesse| 3 that can be connected together have various :class:`Port
 <finesse.components.node.Port>` associated with them, which in turn contain
 :class:`.Node` objects representing some optical, or small signal (electrical, or mechanical)
 state. A port can only contain one type of node.

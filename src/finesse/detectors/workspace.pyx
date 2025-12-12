@@ -120,15 +120,15 @@ cdef class DetectorWorkspace(ElementWorkspace):
 
     Parameters
     ----------
-    owner : :class:`Element`
+    owner : :class:`finesse.element.ModelElement`
         Detector `Element` that owns this workspace and will be setting it up
     sim : Simulation object
         Simulation object this workspace should be associated with
-    values :  [object, :class:`BaseCValues`], optional
+    values :  [object, :class:`finesse.element_workspace.BaseCValues`], optional
         The object containing the values that will be used by this workspace to
         calculate some output. These should match the parameters offered by the
         owner. A pure Python object can be used but will be slower to access.
-        A :class:`BaseCValues` object can also be used that offers cythonised
+        A :class:`finesse.element_workspace.BaseCValues` object can also be used that offers cythonised
         access to parameter values
     oinfo : OutputInformation, optional
         When provided this will set the output information of this detector, such

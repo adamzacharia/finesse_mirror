@@ -145,11 +145,15 @@ cdef class ModulatorWorkspace(KnmConnectorWorkspace):
             else:
                 self.orders[i] = i
 
-        if self.values.mod_type == ModulatorType.am:
+        # there are no fill functions defined for amplitude modulators
+        if owner.mod_type == ModulatorType.am:
             if self.amp_signal_enabled:
-                raise NotImplementedError("amplitude signal injection not supported yet with amplitude modulators")
+                raise NotImplementedError("amplitude signal injection not supported yet for amplitude modulators")
             if self.phs_signal_enabled:
-                raise NotImplementedError("phase signal injection not supported yet with amplitude modulators")
+                raise NotImplementedError("phase signal injection not supported yet for amplitude modulators")
+        # https://gitlab.com/ifosim/finesse/finesse3/-/issues/711
+        elif owner.mod_type == ModulatorType.pm and self.phs_signal_enabled:
+            raise NotImplementedError("phase signal injection not supported yet for phase modulators")
 
         self.factors_12 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
         self.factors_21 = np.zeros((self.N_orders, sim.model_settings.num_HOMs, sim.model_settings.num_HOMs), dtype=np.complex128)
@@ -226,7 +230,7 @@ cdef object compute_factors(ModulatorWorkspace ws) :
     np.exp(1j * phi * ws.orders, out=ws.phases)
 
     if ws.cvalues.positive_only:
-        ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps_view[0])
+        ws.amps[0] = 1.0 - 0.5 * (1.0 - ws.amps[0])
 
         for i in range(-ws.cvalues.order, 0):
             ws.amps[ws.N_orders + i] = 0.0
@@ -276,15 +280,15 @@ cdef object c_modulator_signal_optical_fill(ConnectorWorkspace cws) :
 modulator_signal_phase_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_phase_fill)
 cdef object c_modulator_signal_phase_fill(ConnectorWorkspace cws) :
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
-    if ws.mod_type == ModulatorType.pm:
-        fill_phase_mod_amp_2_optical_signals(ws)
+    if ws.values.mod_type == ModulatorType.pm:
+        fill_phase_mod_phs_2_optical_signals(ws)
 
 
 modulator_signal_amp_fill = FillFuncWrapper.make_from_ptr(c_modulator_signal_amp_fill)
 cdef object c_modulator_signal_amp_fill(ConnectorWorkspace cws) :
     cdef ModulatorWorkspace ws = <ModulatorWorkspace>cws
-    if ws.mod_type == ModulatorType.pm:
-        fill_phase_mod_phs_2_optical_signals(ws)
+    if ws.values.mod_type == ModulatorType.pm:
+        fill_phase_mod_amp_2_optical_signals(ws)
 
 
 cdef object fill_phase_mod_phs_2_optical_signals(
@@ -314,6 +318,7 @@ cdef object fill_phase_mod_phs_2_optical_signals(
         mco = (ws.car_coupling_orders + i)
         # get audio sidebands
         f = &ws.sim.carrier.optical_frequencies.frequency_info[mco.f2_index]
+        # this is the line that segfaults (https://gitlab.com/ifosim/finesse/finesse3/-/issues/711)
         k = ws.sim.model_settings.k0 * (1 + f.f_car[0]/ws.sim.model_settings.f0)
         fs[0] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_upper_index]
         fs[1] = &ws.sim.signal.optical_frequencies.frequency_info[f.audio_lower_index]

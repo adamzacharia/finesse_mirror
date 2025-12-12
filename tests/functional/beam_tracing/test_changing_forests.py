@@ -20,9 +20,9 @@ def cavity_model():
     bs BS1
     s s0 BS1.p3 ITM.p1 L=5
 
-    m ITM R=0.99 T=0.01 Rc=-2090
+    m ITM R=0.99 T=0.01 L=0 Rc=-2090
     s CAV ITM.p2 ETM.p1 L=4k
-    m ETM R=0.99 T=0.01 Rc=2090
+    m ETM R=0.99 T=0.01 L=0 Rc=2090
 
     cav FP ITM.p2
 
@@ -113,7 +113,14 @@ def test_changing_cavity_geometry_forest(cavity_model: Model, change):
 
 @pytest.mark.parametrize(
     "change",
-    ("ITM.phi", "ETM.phi", "ITM.R", "ETM.T", "ITM.xbeta", "ETM.ybeta"),
+    (
+        "ITM.phi",
+        "ETM.phi",
+        "ITM.R",
+        "ETM.T",
+        "ITM.xbeta",
+        "ETM.ybeta",
+    ),
 )
 def test_changing_non_geometric_cavity_parameter_forest(cavity_model: Model, change):
     """Check that the changing forest is empty when only a non-geometric parameter is

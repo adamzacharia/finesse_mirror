@@ -252,14 +252,26 @@ cdef class KnmConnectorWorkspace(ConnectorWorkspace):
             conn.map_fliplr = map_fliplr
 
         if beta_x is not None:
+            # If the value of the parameter is a symbolic reference, at this point
+            # the c_value of the parameter will not be updated yet
+            # https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+            beta_x._reset_cvalue()
             conn.beta_x = &beta_x.__cvalue
             conn.beta_x_is_changing = beta_x.is_changing if beta_x is not None else False
             conn.beta_x_factor = beta_x_factor
         if beta_y is not None:
+            # If the value of the parameter is a symbolic reference, at this point
+            # the c_value of the parameter will not be updated yet
+            # https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+            beta_y._reset_cvalue()
             conn.beta_y = &beta_y.__cvalue
             conn.beta_y_is_changing = beta_y.is_changing if beta_y is not None else False
             conn.beta_y_factor = beta_y_factor
         if alpha is not None:
+            # If the value of the parameter is a symbolic reference, at this point
+            # the c_value of the parameter will not be updated yet
+            # https://gitlab.com/ifosim/finesse/finesse3/-/issues/691
+            alpha._reset_cvalue()
             conn.alpha = &alpha.__cvalue
             conn.alpha_is_changing = alpha.is_changing
             if alpha.is_changing:

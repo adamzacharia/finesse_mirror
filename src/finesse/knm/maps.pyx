@@ -109,7 +109,7 @@ cdef class Map:
         projection is done using the analytic Bayer-Helms solution to the overlap
         integrals.
 
-    put_focal_length : :class:`Parameter`
+    put_focal_length : :class:`finesse.parameter.Parameter`
         A lens element added to the model to put any removed focal length in the
         map OPD into to. This is only updated when the :meth:`remove_curvatures`
         is called. This can happen at the user request or automatically if
@@ -213,7 +213,7 @@ cdef class Map:
 
         Parameters
         ----------
-        model : :class:`finesse.Model`
+        model : :class:`finesse.model.Model`
             Model to use for passing to any map functions.
         weight_spot_size : float
             Spot size to use for automatic weighting curvature and tilt removal
@@ -505,7 +505,7 @@ cdef class Map:
             * "average" : removes average of x and y curvatures
             * "astigmatic" : removes astigmatic x and y curvatures
 
-        model : :class:`Model`
+        model : :class:`finesse.model.Model`
             If `put_focal_length` has been set then it can be used against a
             specific model object. If `None` it will use the model of the
             element provided.
@@ -562,7 +562,7 @@ cdef class Map:
             Wave number
         phase_factor : double
             Optical path difference scaling factor
-        model : :class:`finesse.Model`, optional
+        model : :class:`finesse.model.Model`, optional
             Model object to use in calculating the map
 
         Returns
@@ -640,7 +640,7 @@ cdef class Map:
 
         Returns
         -------
-        A :class:`KnmMatrix` object with the HOM scattering terms.
+        A :class:`finesse.knm.matrix.KnmMatrix` object with the HOM scattering terms.
         """
         homs = np.asarray(homs)
         K = map_scattering_coefficients(

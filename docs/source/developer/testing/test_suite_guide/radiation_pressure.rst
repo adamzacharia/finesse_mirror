@@ -1,4 +1,4 @@
-.. include:: ../../../defs.hrst
+
 
 .. _radiation_pressure_testing:
 

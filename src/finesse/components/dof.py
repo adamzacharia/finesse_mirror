@@ -169,7 +169,7 @@ class DegreeOfFreedom(Connector):
         :`getter`: Returns True if all driving nodes have an associated DC parameter
                    that can be varied.
         """
-        return all((_.dc_parameter is not None for _ in self.drives))
+        return all((_.DC is not None for _ in self.drives))
 
     def _get_workspace(self, sim):
         if sim.signal:
