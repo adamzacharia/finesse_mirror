@@ -6,9 +6,8 @@
 
 ----
 
-.. note:: This is the documentation for |Finesse| 3, which is in a alpha stage of development.
-
-  We are currently doing a major reorganisation and rewrite of the documentation. The current version may lack some information.
+.. note::  We are currently doing a major reorganisation and rewrite of the 
+  documentation. The current version may lack some information.
   Please refer to previous versions if needed.
 
   .. collapse:: Previous version of the documentation
@@ -30,7 +29,7 @@ using the plane-wave approximation or Hermite-Gauss modes, allowing the computat
 optical systems like telescopes or the effects of mode matching and mirror angular
 positions.
 
-|Finesse| is based on an object-oriented design and provides a large set of utility
+|Finesse| provides a large set of utility
 functions for ease of use when handling complex simulation tasks, for example:
 
 - chained simulations,
