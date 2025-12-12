@@ -65,7 +65,10 @@ Fixed
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
 - Fixed issue :issue:`654`: Preventing doubly connected readout components.
 - Fixed :attr:`finesse.components.dof.DegreeOfFreedom.dc_enabled`
-- Fixed issue :issue:`691`: Degree of freedom changes not propagating to angular parameters
+- Fixed issue :issue:`691`: Degree of freedom changes not propagating to angular
+  parameters
+- Fixed issue with DetectorWorkspace block_size not being updated causing issues
+  with ArraySolution filling if the detector shape changes after initialisation
 
 ****************************************************************
 `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_ (2025-05-15)

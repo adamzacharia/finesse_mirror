@@ -18,6 +18,7 @@ cdef class OutputInformation:
         object __label
         object __needs_fields
         object __needs_trace
+        Py_ssize_t __dtype_size
 
 
 cdef class OutputFuncWrapper:
@@ -37,7 +38,6 @@ cdef class DetectorWorkspace(ElementWorkspace):
         readonly bint needs_noise # Requires sim.run_noise
         readonly bint needs_modal_update # Requires sim.modal_update
 
-        Py_ssize_t block_size # Size of output (typically unity)
         bint ignore_sim_mask # Whether to ignore masking and continue call to get_output
 
     cpdef get_output(self)
