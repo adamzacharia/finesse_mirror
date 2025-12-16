@@ -70,6 +70,6 @@ a function of the modulation index at the modulator. The sideband amplitude are 
 Bessel functions of the first kind :math:`J_n(m)` with :math:`n` being the sideband
 order and :math:`m` the modulation index.
 
-:jupyter-download-script:`Click to download example as python script <05_modulation>`
+:jupyter-download-script:`Click to download example as python script <modulation>`
 
-:jupyter-download-nb:`Click to download example as Jupyter notebook <05_modulation>`
+:jupyter-download-nb:`Click to download example as Jupyter notebook <modulation>`

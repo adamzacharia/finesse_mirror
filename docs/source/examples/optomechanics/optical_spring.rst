@@ -72,6 +72,6 @@ in-phase, thus the whole cavity moves together; this is called optical rigidity 
 approach the stiffness of diamond! Near the optical spring resonance the behaviour
 changes and at high frequencies the mirrors begin to move out of phase with one another.
 
-:jupyter-download-script:`Click to download example as python script <08_optical_spring>`
+:jupyter-download-script:`Click to download example as python script <optical_spring>`
 
-:jupyter-download-nb:`Click to download example as Jupyter notebook <08_optical_spring>`
+:jupyter-download-nb:`Click to download example as Jupyter notebook <optical_spring>`

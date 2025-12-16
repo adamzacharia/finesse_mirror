@@ -4,7 +4,7 @@
 Radiation pressure
 ------------------
 
-This example shows a simple example for a |Finesse| simulation of :ref:`radiation pressure <radiation_pressure_mirror>` 
+This example shows a simple example for a |Finesse| simulation of :ref:`radiation pressure <radiation_pressure_mirror>`
 causing a mirror to move. jj
 
 The optical configuration
@@ -88,6 +88,6 @@ detector here essentially probes the shape of this transfer function, a single p
     introduction to radiation pressure effects in the context of gravitational wave
     detectors.
 
-:jupyter-download-script:`Click to download example as python script <06_radiation_pressure>`
+:jupyter-download-script:`Click to download example as python script <radiation_pressure>`
 
-:jupyter-download-nb:`Click to download example as Jupyter notebook <06_radiation_pressure>`
+:jupyter-download-nb:`Click to download example as Jupyter notebook <radiation_pressure>`
