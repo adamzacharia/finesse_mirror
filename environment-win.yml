@@ -61,6 +61,7 @@ dependencies:
   - sphinx-toolbox
   - sphinx-copybutton
   - sphinx-prompt
+  - sphinx-tabs
 # Lint dependencies
   - black
   - pre-commit

@@ -7,7 +7,7 @@ Defining cavity eigenmodes with the cavity command
 
 When modelling higher order mode effects in optical cavities you (the user)
 must decide which optical bases to use. This means you must choose which
-:ref:`gaussian beam parameters<transforming_beam_param>` (:math:`q=w_0 + iz_r`) 
+:ref:`gaussian beam parameters<transforming_beam_param>` (:math:`q=w_0 + iz_r`)
 are used at each node in the model.
 Finesse will then model the transverse shape of the optical modes using the
 Hermite-Gaussian decomposition, with the :math:`q` value defining the shape of the
@@ -259,7 +259,3 @@ have large mismatches in singular places, as that will require many orders to be
 required to converge. The best option in this case is defining both an arm and
 power-recycling cavity command. This may not be the case for your model, so it
 is always worth checking using a method like this.
-
-:jupyter-download-script:`Click to download example as python script <coupled_cavity_commands>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <coupled_cavity_commands>`

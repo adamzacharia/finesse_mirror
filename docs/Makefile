@@ -1,7 +1,9 @@
 # You can set these variables from the command line.
-SPHINXOPTS    = -n -j 8 -w sphinxlog
+#SPHINXOPTS    = -n -j 8 -w sphinxlog
+SPHINXOPTS    = -n -j 6 -w sphinxlog
 PAPER         =
 SPHINXBUILD   = sphinx-build
+SPHINXAUTOBUILD   = sphinx-autobuild
 SPHINXPROJ    = Finesse
 SOURCEDIR     = source
 BUILDDIR      = build
@@ -17,7 +19,7 @@ PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 
-GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.py")
+GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.*.py")
 GENERATEDFILES     = $(subst $(SCRIPTDIR),$(GENERATEDDIR),$(GENERATEDFILES_SRC:.py=))
 
 PYTHON = python
@@ -31,15 +33,14 @@ export PYDEVD_DISABLE_FILE_VALIDATION = 1
 help:
 	@$(SPHINXBUILD) -M help "$(SOURCEDIR)" "$(BUILDDIR)" $(SPHINXOPTS) $(O)
 
-.PHONY: help clean apipages html latex latexpdf man epub text htmlfast htmlsingleproc
+.PHONY: help clean html latex latexpdf man epub text htmlfast htmlsingleproc
 
-
-clean: clean_build clean_generated_files
+clean: clean_generated_files
 	-rm -rf $(SOURCEDIR)/**/.ipynb_checkpoints
-	-rm -rf $(SOURCEDIR)/api
+	-rm -r $(BUILDDIR)
 
 clean_build:
-	-rm -r $(BUILDDIR)
+	-rm -r $(BUILDDIR)/html $(BUILDDIR)/pdflatex
 
 clean_generated_files:
 	-rm -r $(GENERATEDDIR)
@@ -54,12 +55,14 @@ html: ipynb2python $(GENERATEDFILES)
 	@echo
 	@echo "Build finished. The HTML pages are in $(BUILDDIR)/html."
 
+autobuild: ipynb2python $(GENERATEDFILES)
+	$(SPHINXAUTOBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
+
 
 # skipping the jupyter-sphinx extension saves a lot of time
 # useful if only doing content (not code) edits
-html_no_api_no_jupyter: export SKIP_JUPYTER = 1
-html_no_api_no_jupyter: html_no_api_build
-
+html_no_jupyter: export SKIP_JUPYTER = 1
+html_no_jupyter: html
 
 htmlsingleproc: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc
@@ -96,7 +99,7 @@ text:
 # Generated files
 generated_files: $(GENERATEDFILES)
 
-$(GENERATEDDIR)/% : $(SCRIPTDIR)/%.py $(GENERATEDDIR)
+$(GENERATEDDIR)/% : $(SCRIPTDIR)/%.py | $(GENERATEDDIR)
 	$(PYTHON) $< $@
 
 $(GENERATEDDIR):

@@ -272,7 +272,3 @@ perfectly with the prediction.
     ax.set_xlabel("xbeta (radian)")
     ax.set_ylabel("phase (°)")
     ax.legend(loc="upper center");
-
-:jupyter-download-script:`Click to download example as python script <shifted_beam>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <shifted_beam>`
