@@ -71,7 +71,7 @@ extensions = [
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
-    "finesse_sphinx",
+    "jupyter_sphinx",
     "sphinx_rtd_theme",
     "myst_nb",
     "sphinx_tabs.tabs",
