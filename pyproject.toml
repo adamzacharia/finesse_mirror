@@ -94,6 +94,7 @@ docs = [
     "sphinx-toolbox",
     "sphinx-copybutton",
     "sphinx-prompt",
+    "sphinx-tabs"
 ]
 lint = [
     "black",

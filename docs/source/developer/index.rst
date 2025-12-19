@@ -5,12 +5,12 @@ Developer guide
     :maxdepth: 3
 
     setting_up
+    documenting
     codeguide/index
     code_overview
     tools
     packaging
     releasing
-    documenting
     how-to-notebook
     extensions
     code_style
