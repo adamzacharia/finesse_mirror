@@ -89,7 +89,6 @@
     --btn-neutral-hover-background-color: #e5ebeb;
     --footer-color: #808080;
 }
-
 /* Dark theme colors */
 @media (prefers-color-scheme: dark) {
     :root {
@@ -207,11 +206,6 @@ a {
     color: var(--link-color) !important;
 }
 
-.sphinx-tabs .sphinx-menu a.item {
-    /* Original definition has `!important` */
-    color: var(--link-color) !important;
-}
-
 a:hover {
     color: var(--link-color-hover) !important;
     text-decoration: underline;
@@ -232,6 +226,21 @@ hr,
     border-color: var(--hr-color);
 }
 
+
+.sphinx-tabs-panel {
+  position: relative;
+  padding-top: 0.5rem;
+  /*
+  border: 1px solid #a0b3bf;
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: rgb(160, 179, 191);
+  */
+  margin: 0px -1px -1px -1px;
+  border-radius: 0 0 5px 5px;
+  border-top: 0;
+  background: var(--content-background-color);
+}
 
 /* code documentation directives adf TODO remove what is not needed */
 
@@ -1207,3 +1216,62 @@ kbd {
 .viewcode-block {
   margin-top: -37px;
 }
+
+/* sphinx-tabs */
+
+.sphinx-tabs {
+  margin-bottom: 0.0rem;
+  background-color: var(--background-color)
+}
+
+[role="tablist"] {
+  border-bottom: 0px solid #a0b3bf;
+}
+
+.sphinx-tabs-tab {
+  font-weight: 400;
+  position: relative;
+  border-radius: 5px 5px 0px 0px;
+  border: 2px;
+  padding: 0.5rem 1.5rem;
+  margin: 2px 8px 0px 16px;
+  background-color: var(--content-background-color);
+  color: var(--body-color);
+}
+
+.sphinx-tabs-tab[aria-selected="true"] {
+  font-weight: 800;
+  border: 1px solid #a0b3bf;
+  border-bottom: 2px solid var(--content-background-color);
+  margin: 2px 6px -4px 14px;
+  padding: 0.5rem 1.4rem;
+  background-color: var(--content-background-color);
+  color: var(--body-color);
+  z-index: 1;
+}
+
+.sphinx-tabs-tab:focus {
+  z-index: 1;
+  outline-offset: 1px;
+}
+
+.sphinx-tabs-panel {
+  position: relative;
+  padding-top: 0.6rem;
+  border: 1px solid #a0b3bf;
+  margin: 0px -1px 1.2rem 0px;
+  border-radius: 5px;
+  background-color: var(--background-color);
+  z-index: 0;
+}
+
+.sphinx-tabs-panel div.highlight-default {
+  margin: 0.2rem 0.2rem 0.7rem 0.2rem;
+}
+
+.sphinx-tabs-panel.code-tab {
+  padding: 0.4rem;
+}
+
+.sphinx-tab img {
+	margin-bottom: 24 px;

@@ -199,7 +199,3 @@ modes will quickly become clipped and have large roundtrip losses.
     systems are studied they will jump around. This makes analysing the eigenmode
     information somewhat challenging as you must sort them by some appropriate metric
     for analysing them.
-
-:jupyter-download-script:`Click to download example as python script <cavity_eigenmodes>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <cavity_eigenmodes>`

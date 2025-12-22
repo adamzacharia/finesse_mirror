@@ -7,11 +7,7 @@ import click
 @click.command()
 @click.argument("output_file", type=click.File("w"), default="-")
 def generate_file(output_file: io.TextIOWrapper) -> None:
-
-    out = (
-        "======================\n" "Quick syntax reference\n" "======================\n"
-    )
-
+    out = "================\nSyntax reference\n================\n"
     output_file.write(out)
 
 

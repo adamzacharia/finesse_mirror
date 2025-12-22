@@ -96,7 +96,3 @@ and antisqueezing.
     ax.set_xlabel('LO Phase [deg]')
 
 Try reducing the reflectivity of the beamsplitter and see what happens.
-
-:jupyter-download-script:`Click to download example as python script <07_homodyne>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <07_homodyne>`

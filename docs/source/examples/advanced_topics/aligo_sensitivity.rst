@@ -121,7 +121,3 @@ We can see that both the :kat:element:`qnoised` and :kat:element:`qshot` agree a
 frequencies, because they both model shot noise correctly. At low frequencies we see
 that they differ, as only :kat:element:`qnoised` takes into account the radiation
 pressure effects.
-
-:jupyter-download-script:`Click to download example as python script <09_aligo_sensitivity>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <09_aligo_sensitivity>`
