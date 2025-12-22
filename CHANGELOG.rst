@@ -36,7 +36,7 @@ Fixed
 
 
 ****************************************************************
-`Next Release 3.0a34`_ (2025-12-11)
+`Next Release 3.0a34 <.>`_ (2025-12-11)
 ****************************************************************
 
 Changed
@@ -60,6 +60,8 @@ Added
 Fixed
 =====
 
+- Fixed issue :issue:`775`: several tests failed with numpy 2.4.0 since we
+  relied on long deprecated behaviour.
 - Fix trivial typo that broke the :class:`finesse.components.modulator.Modulator`
   ``positive_only`` option.
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
