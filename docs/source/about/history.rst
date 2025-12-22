@@ -25,7 +25,7 @@ within the GEO project :cite:`geo2010,geo_proposal`. |Finesse| has been frequent
 utilised during the commissioning of |GEO600| :cite:`amaldi03_lueck,amaldi03_grote,phdFreise`.
 
 
-Finesse 1 and 2 (2011 - to date)
+Finesse 1 and 2 (2011 - to 2023)
 --------------------------------
 
 At the University of Birmingham Andreas started a new research group with a focus on
@@ -36,14 +36,13 @@ became lead programmer and improved the code overall while adding several new fe
 With his efforts |Finesse| reached version 1.0 and was made available as open source.
 Charlotte Bond became a specialist in modelling higher-order optical modes and ensured
 mirror surface maps or strange beam shapes implemented correctly in |Finesse|. Keiko
-Kokeyama, Paul Fulda,  Ludovico Carbone and Anna Green have helped making |Finesse| a
+Kokeyama, Paul Fulda, Ludovico Carbone and Anna Green have helped making |Finesse| a
 useful tool for the Advanced LIGO commissioning team. Mengyao Wang and Rebecca Palmer
 and Jan Harms helped Daniel with implementing radiation pressure effects and a full
 quantum noise treatment in the two-photon formalism.
 
 Pykat (2014 - to date)
 ----------------------
-
 
 Modelling the complex gravitational wave detectors often involves an iterative sequence
 of many tasks. From the beginning we have used scripting languages to prepare, run and
@@ -55,3 +54,45 @@ modelling to Python. In addition, Daniel Brown wrote a new comprehensive Python 
 for running |Finesse|. These tools have been merged and then published as the open source
 package Pykat (`<https://www.gwoptics.org/pykat/>`_) with contributions Philip Jones, Samuel
 Rowlinson, Sean Leavey, Anna C.Green and Daniel Töyrä.
+
+Finesse 3 alpha (2017 - to 2021)
+--------------------------------
+
+During the first 4 years |Finesse| 3 we developed from scratch to the first public alpha release. 
+The vision for |Finesse| 3 was provided by Daniel Brown, who had been lead developer on |Finesse| 
+2 and Pykat for several years. Daniel had a very clear idea about how a better |Finesse| 
+should look like. In 2017 Andreas hired two new PhD students in Birmingham, Sam Rowlinson 
+and Philip Jones, who were interested in developing part of a large scientific code base. 
+Together we decided to take the risk to start a several-years long process to 
+implementation Daniel's vision. Soon after Sean Leavey joined our team, bringing in
+new ideas and interests that nicely complemented our existing plans.
+
+Our initial research indicated that a combination of Python and Cython should 
+fulfil our needs for an approachable and hackable code base which 
+remains sufficiently fast. Only after several years we were able to confirm that our bet
+on Python and Cython was a good one: Python had gained in popularity and was the language of 
+choice in many scientific institutions. And the performance of Cython for time-critical
+code could provide reasonable performance: the new code was slower than the pure C implementation 
+but not significantly so.
+
+During the initial development a few people contributed key pieces of the new code:
+Sam Rawlinson developed the new beam tracing, and made significant contributions to the
+higher-order modes features, integration with Cython, the code structure and design, 
+and the Sphinx documentation. Philip Jones made key contributions to the quantum noise 
+implementation, signal and noise features, the legacy parser, and the external 
+Jupyter and Pygments extensions. Sean Leavey provided essential contributions to the new 
+KatScript syntax, parser and command line interface, test suite, continuous 
+integration tooling, the code structure and design, and the documentation.
+
+Finesse 3 (2021 - to 2025)
+--------------------------
+
+The alpha release of |Finesse| 3 was the milestone that confirmed that our ideas and 
+choices for |Finesse| 3 were working. We therefore decided to put all out energy 
+in this new code, not developing |Finesse| 2 nor Pykat any further. The following
+years we focussed on implementing most of the features of |Finesse| 2 and Pykat
+and verifying and validating the new results against those previous packages.
+This is a long and thankless period because of the many features that we had 
+to re-implement and test. In 2025 we started to focus on the documentation, which
+was the main missing item before we could release the first full release of
+|Finesse| 3.

@@ -23,6 +23,13 @@ also appreciate if you acknowledge |Finesse| in publications that make use of |F
 results. See :ref:`how_to_cite`.
 
 
+xxx. `Angular control noise in Advanced Virgo and implications for the Einstein Telescope <https://arxiv.org/abs/2401.13013v1>`__
+    Riccardo Maggiore, Andreas Freise, et al, Phys. Rev. D , Vol. 111 (2025) 
+xxx. `Modeling of Thermally Aberrated Optical Cavities for Gravitational Wave Detectors`
+    Lane Scheel and Daniel Brown, poster at the APS Global Physics Summit, 2025
+
+
+
 129. `Design, fabrication, and testing of an optical truss interferometer for the LISA telescope`
      Jersey, Kylan and Zhang, Yanqi and Harley-Trochimczyk, Ian and Guzman, Felipe
      Astronomical Optics: Design, Manufacture, and Test of Space and Ground Systems III, 2021
