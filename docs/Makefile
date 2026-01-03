@@ -59,10 +59,16 @@ autobuild: ipynb2python $(GENERATEDFILES)
 	$(SPHINXAUTOBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 
 
-# skipping the jupyter-sphinx extension saves a lot of time
+# skipping the jupyter_sphinx extension saves a lot of time
 # useful if only doing content (not code) edits
 html_no_jupyter: export SKIP_JUPYTER = 1
 html_no_jupyter: html
+
+# skipping the finesse_sphinx extension prevents a memleak and saves some time
+# but breaks among others the :kat:* references in the documentation.
+html_no_finesse_sphinx: export SKIP_FINESSE_SPHINX = 1
+html_no_finesse_sphinx: html
+
 
 htmlsingleproc: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc

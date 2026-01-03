@@ -29,6 +29,9 @@ import sphinxcontrib.katex as katex
 from sphinx.util.docutils import SphinxDirective
 from sphinx.application import Sphinx
 
+# allow us to add custom log messages in sphinx format
+from sphinx.util import logging
+
 import finesse
 
 # -- Project information -----------------------------------------------------
@@ -79,6 +82,7 @@ extensions = [
     "sphinx_toolbox.sidebar_links",
     "sphinx_copybutton",
     "sphinx_prompt",
+    "finesse_sphinx",
 ]
 
 # suppress_warnings = ["autosummary.import_cycle", "autosummary"]
@@ -121,9 +125,23 @@ def mock_role(*args, **kwargs):
     return [[], []]
 
 
+# Create logger to add custom log messages in sphinx format
+logger = logging.getLogger(__name__)
+
+# Whether to skip the jupyter_sphinx extension
 if os.getenv("SKIP_JUPYTER"):
-    warnings.warn("Skipping jupyter_sphinx cells!")
+    logger.warn("Skipping jupyter_sphinx cells!")
     extensions.remove("jupyter_sphinx")
+
+# Whether to skip the finesse_sphinx extension
+if os.getenv("SKIP_FINESSE_SPHINX"):
+    logger.warning(
+        "Skipping 'finesse_sphinx' extension, will break katscript references"
+    )
+    extensions.remove("finesse_sphinx")
+
+# give summary of used extensions
+logger.info(f"Using extensions: {extensions}")
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
