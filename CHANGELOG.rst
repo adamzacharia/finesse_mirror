@@ -71,6 +71,8 @@ Fixed
   parameters
 - Fixed issue with DetectorWorkspace block_size not being updated causing issues
   with ArraySolution filling if the detector shape changes after initialisation
+- Fixed issue with `finesse_sphinx` creating memory leak when the doc was build
+  multiple time in successions.
 
 ****************************************************************
 `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_ (2025-05-15)

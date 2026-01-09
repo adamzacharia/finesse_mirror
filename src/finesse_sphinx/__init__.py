@@ -482,7 +482,9 @@ class KatDomain(Domain):
         )
 
     def merge_domaindata(self, docnames, otherdata):
-        self.data["instructions"].extend(otherdata["instructions"])
+        for instruction in otherdata["instructions"]:
+            if instruction not in self.data["instructions"]:
+                self.data["instructions"].append(instruction)
 
 
 def setup(app):
