@@ -10,7 +10,7 @@
   usage/index
   developer/index
   appendix
-  complete_index
+  indexes
 
 .. sidebar-links::
   :caption: External links
