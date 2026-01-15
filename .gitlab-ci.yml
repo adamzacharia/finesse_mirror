@@ -108,11 +108,6 @@ linting:
       fi
 
 
-build/windows/x64/py310:
-  <<: *template-windows
-  variables:
-    PYMIN: 10
-
 build/windows/x64/py311:
   <<: *template-windows
   variables:
@@ -127,7 +122,12 @@ build/windows/x64/py313:
   <<: *template-windows
   variables:
     PYMIN: 13
-  # For the time being 3.13 doesn't yet work on Windows
+
+build/windows/x64/py314:
+  <<: *template-windows
+  variables:
+    PYMIN: 14
+  # For the time being 3.14 doesn't yet work on Windows
   allow_failure: true
 
 ###############
@@ -185,12 +185,6 @@ build/windows/x64/py313:
 
 # Various many Linux flavours based on manylinux_2_28_x86_64
 
-build/manylinux/x86_64/py310:
-  <<: *template-build-manylinux
-  variables:
-    PYBIN: /opt/python/cp310-cp310/bin
-    PY_VERSION: py310
-
 build/manylinux/x86_64/py311:
   <<: *template-build-manylinux
   variables:
@@ -211,15 +205,22 @@ build/manylinux/x86_64/py313:
     PYBIN: /opt/python/cp313-cp313/bin
     PY_VERSION: py313
 
+build/manylinux/x86_64/py314:
+  <<: *template-build-manylinux
+  needs: []
+  variables:
+    PYBIN: /opt/python/cp314-cp314/bin
+    PY_VERSION: py314
+
 # Check the Conda development environment builds on Linux, since it's a common way to
 # develop Finesse (no tests get run).
-build/conda-linux/x86_64/py313: # NOTE use latest stable python
+build/conda-linux/x86_64/py314: # NOTE use latest stable python
   stage: build
   image: condaforge/miniforge3
   before_script:
     - git fetch --tags
     - source /opt/conda/etc/profile.d/conda.sh
-    - conda create -n finesse python=3.13 # NOTE use latest stable python
+    - conda create -n finesse python=3.14 # NOTE use latest stable python
     - conda activate finesse
     - conda env update -f environment.yml
     - python --version
@@ -229,11 +230,11 @@ build/conda-linux/x86_64/py313: # NOTE use latest stable python
     - python -c "import finesse"
 
 # A build with special flags set on Cython extensions to enable debugging.
-build/linux-debug/x86_64/py313: # NOTE use latest stable python
+build/linux-debug/x86_64/py314: # NOTE use latest stable python
 #  rules:
 #    - if: $CI_SERVER_HOST == "git.ligo.org"
   stage: build
-  image: python:3.13 # NOTE use latest stable python
+  image: python:3.14 # NOTE use latest stable python
   allow_failure: true
   needs: []
   before_script:
@@ -313,6 +314,11 @@ macos/make-finesse3-env:
     - make finesse3-env
     - mamba run -n finesse3-env pytest --durations=20 tests
 
+macos/conda-osx/arm64/py314:
+  <<: *template-macos
+  variables:
+    PYBIN: "3.14"
+
 macos/conda-osx/arm64/py313:
   <<: *template-macos
   variables:
@@ -327,11 +333,6 @@ macos/conda-osx/arm64/py311:
   <<: *template-macos
   variables:
     PYBIN: "3.11"
-
-macos/conda-osx/arm64/py310:
-  <<: *template-macos
-  variables:
-    PYBIN: "3.10"
 
 
 ##############
@@ -352,12 +353,6 @@ macos/conda-osx/arm64/py310:
     - ps
     - top -bn1
 
-test/linux-debian/x86_64/py310:
-  needs:
-    - build/manylinux/x86_64/py310
-  image: python:3.10.9 # use 3.10.9 specifically to stop hanging, see #544
-  <<: *template-test-linux-debian
-
 test/linux-debian/x86_64/py311:
   needs:
     - build/manylinux/x86_64/py311
@@ -376,6 +371,12 @@ test/linux-debian/x86_64/py313:
   image: python:3.13
   <<: *template-test-linux-debian
 
+test/linux-debian/x86_64/py314:
+  needs:
+    - build/manylinux/x86_64/py314
+  image: python:3.14
+  <<: *template-test-linux-debian
+
 # Test coverage report generation. The report is used to show coverage details in merge
 # request diff views. See https://docs.gitlab.com/ee/ci/testing/test_coverage_visualization/
 test/coverage:
@@ -389,8 +390,8 @@ test/coverage:
       when: manual
       allow_failure: true
   needs:
-    - build/linux-debug/x86_64/py313 # NOTE use latest stable python
-  image: python:3.13 # NOTE use latest stable python
+    - build/linux-debug/x86_64/py314 # NOTE use latest stable python
+  image: python:3.14 # NOTE use latest stable python
   before_script:
     - apt update
     - apt install -y libsuitesparse-dev
@@ -456,9 +457,9 @@ test/igwnconda-linux/x86_64/py311:
 
 .test/external_packages:
   stage: test
-  image: python:3.13 # NOTE use latest stable python
+  image: python:3.14 # NOTE use latest stable python
   needs:
-    - build/manylinux/x86_64/py313 # NOTE use latest stable python
+    - build/manylinux/x86_64/py314 # NOTE use latest stable python
   before_script:
     - python3 -m pip install $(echo wheelhouse/finesse-*manylinux*.whl)'[test]'
   script:
@@ -486,8 +487,8 @@ test/finesse-virgo:
 # patterns as used in Finesse.
 test/random-order:
   needs:
-    - build/manylinux/x86_64/py313 # NOTE use latest stable python
-  image: python:3.13 # NOTE use latest stable python
+    - build/manylinux/x86_64/py314 # NOTE use latest stable python
+  image: python:3.14 # NOTE use latest stable python
   <<: *template-test-linux-debian
   allow_failure: true  # This job is mainly for observation only.
   script:
@@ -496,8 +497,8 @@ test/random-order:
 test/performance:
   stage: test
   needs:
-      - build/manylinux/x86_64/py313 # NOTE use latest stable python
-  image: python:3.13 # NOTE use latest stable python
+      - build/manylinux/x86_64/py314 # NOTE use latest stable python
+  image: python:3.14 # NOTE use latest stable python
   allow_failure: true  # This job is mainly for observation only.
   before_script:
     - !reference [.template/test/linux-debian, before_script]
@@ -535,7 +536,7 @@ test/performance:
       allow_failure: false
     - if: $CI_SERVER_HOST == "gitlab.nikhef.nl" && ($CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_TAG)
   needs:
-    # Keep in sync with 'image' in 'docs/pdf'
+    # Keep in sync with 'image' in 'docs/pdf' and 'docs/html'
     - build/manylinux/x86_64/py313
   tags: [ saas-linux-medium-amd64 ]
   before_script:
@@ -574,6 +575,7 @@ docs/pdf:
   # The 'latest' tag uses 'python:slim', which is updated to latest python versions periodically
   # https://gitlab.com/ifosim/finesse/finesse3/-/issues/667
   # https://hub.docker.com/r/sphinxdoc/sphinx-latexpdf/tags
+  # 20260114 uses image has python3.13
   image: sphinxdoc/sphinx-latexpdf:latest
   before_script:
     - !reference [.docs-common, before_script]
@@ -615,20 +617,20 @@ pypi:
     - if: $CI_SERVER_HOST == "gitlab.com" && $CI_COMMIT_TAG
   image: python:latest # Needs some image with gcc
   needs: [
-    build/manylinux/x86_64/py310,
     build/manylinux/x86_64/py311,
     build/manylinux/x86_64/py312,
     build/manylinux/x86_64/py313,
-    macos/conda-osx/arm64/py310,
+    build/manylinux/x86_64/py314,
     macos/conda-osx/arm64/py311,
     macos/conda-osx/arm64/py312,
     macos/conda-osx/arm64/py313,
+    macos/conda-osx/arm64/py314,
     test/finesse-ligo,
     test/finesse-virgo,
-    test/linux-debian/x86_64/py310,
     test/linux-debian/x86_64/py311,
     test/linux-debian/x86_64/py312,
     test/linux-debian/x86_64/py313,
+    test/linux-debian/x86_64/py314,
     docs/html,
   ]
   before_script:
