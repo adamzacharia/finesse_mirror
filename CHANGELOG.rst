@@ -26,6 +26,9 @@ Changed
 Added
 =====
 
+- The :attr:`finesse.model.Model.symbolic_network` property and
+  :meth:`finesse.model.Model.plot_symbolic_network`. See :ref:`symbolic_graph`
+
 Removed
 =======
 

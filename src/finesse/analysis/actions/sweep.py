@@ -205,25 +205,25 @@ class Sweep(Action):
             progress_bar_desc=self.name,
         )
         if self.reset_parameter:
-            with warnings.catch_warnings():
-                warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
-
-                # Reset all parameters and if we were changing a geometric parameter
-                # reset the beamtrace data to initial state
-                for i, param in zip(initial, changing_parameters):
-                    param.value = i
-
-                # Ensure the __cvalue of each symbolic parameter gets reset accordingly
-                for param in state.sim.changing_parameters:
-                    param._reset_cvalue()
-
-                if any(
-                    type(p) is GeometricParameter and p.is_symbolic
-                    for p in state.sim.changing_parameters
-                ):
-                    state.model._update_symbolic_abcds()
-                # Need to check all changing parameters incase of symbols
-                # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
-                #    state.model.beam_trace()
+            self.reset_parameters(initial, state, changing_parameters)
 
         return sol
+
+    def reset_parameters(self, initial, state, changing_parameters):
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
+            # Reset all parameters and if we were changing a geometric parameter
+            # reset the beamtrace data to initial state
+            for i, param in zip(initial, changing_parameters):
+                param.value = i
+            # Ensure the __cvalue of each symbolic parameter gets reset accordingly
+            for param in state.sim.changing_parameters:
+                param._reset_cvalue()
+            if any(
+                type(p) is GeometricParameter and p.is_symbolic
+                for p in state.sim.changing_parameters
+            ):
+                state.model._update_symbolic_abcds()
+            # Need to check all changing parameters incase of symbols
+            # if any(type(p) is GeometricParameter for p in state.sim.changing_parameters):
+            #    state.model.beam_trace()
