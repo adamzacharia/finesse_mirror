@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from hypothesis import given, settings, HealthCheck
 
+from finesse.analysis.actions import Xaxis
 from finesse.components import Beamsplitter, Mirror
 from finesse.symbols import Symbol
 from finesse import Model
@@ -129,6 +130,24 @@ def test_rtl_self_reference_exceeds_01(surface):
     n = surface.__name__
     with pytest.raises(KatParameterBuildError):
         model.parse(f"{n} cmp1 R=2-cmp1.L L=0.5")
+
+
+@surfaces
+def test_rtl_sum_check_during_sweep(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(f"{n} cmp1 R=0.5 T=0.5 L=0")
+    with pytest.raises(InvalidRTLError):
+        model.run(Xaxis(model.cmp1.T, "lin", 0, 1, 2))
+
+
+@surfaces
+def test_rtl_check_during_sweep(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(f"{n} cmp1 R=0.5 T=0.5 L=0")
+    with pytest.raises(InvalidRTLError):
+        model.run(Xaxis(model.cmp1.T, "lin", -1, -2, 2))
 
 
 @surfaces

@@ -416,18 +416,10 @@ def get_ext_modules() -> Sequence[Extension]:
     if CYTHON_DEBUG:
         compiler_directives["profile"] = True
 
-    graph_args = {
-        "sources": [
-            "src/finesse/graph/core_operator_graph.c",
-            "src/finesse/graph/nary_expression_tree.c",
-            "src/finesse/graph/list.c",
-        ]
-    }
     # NOTE (sjr) Pass any extra arguments that a specific extension needs via a
     #            dict of the arg names: values here. See ext_args in make_extension
     #            function above for the options.
     ext_kwargs = {
-        Path("graph/*.pyx"): {**default_ext_args, **graph_args},
         Path("enums.pyx"): default_ext_args,
         Path("cymath/*.pyx"): {**default_ext_args, **open_mp_args, **cmatrix_args},
         Path("thermal/*.pyx"): default_ext_args,

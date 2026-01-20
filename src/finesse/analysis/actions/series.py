@@ -15,12 +15,7 @@ LOGGER = logging.getLogger(__name__)
 class SeriesSolution(BaseSolution):
     """SeriesSolution is a solution object that contains the results from running the
     requested actions by a :class:`.Series`. You can see what solutions are contained by
-    printing this object or by inspecting the `SeriesSolution.children` attribute.
-
-    Attributes
-    ----------
-    children : iterable
-        The solutions returned from each action in a series analysis
+    printing this object or by inspecting the ``children`` attribute.
     """
 
 

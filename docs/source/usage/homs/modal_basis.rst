@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 .. _modal_basis:
 
 Defining the modal basis
@@ -211,7 +211,7 @@ Here we start with a cavity and defines the mode shape using the cavity command.
     # run the simulation to get the ideal case
     out0 = model.run("xaxis(ETM.phi, lin, -180, 180, 500)")
 
-Next we use :kat:command:`gauss` command to set what shape the beam is at the
+Next we use the :kat:element:`gauss` command to set what shape the beam is at the
 output of the laser, this will add a new object to the model called `g1`.
 
 .. jupyter-execute::
@@ -293,9 +293,9 @@ Setting the beam parameter this way will not automatically perform a new beam
 trace through the model. If you want to query the new beam parameters due to
 your change you must run a :code:`model.beam_trace()`.
 
-Doing the above will have the same effect as using a gaussian beam command as
-seen before. If you check you will see a :class:`Gauss` is actually added to
-the model with an auto-generated name and can be removed if needed.
+Doing the above will have the same effect as using a gaussian beam command as seen
+before. If you check you will see a :class:`finesse.components.gauss.Gauss` is actually
+added to the model with an auto-generated name and can be removed if needed.
 
 .. jupyter-execute::
 

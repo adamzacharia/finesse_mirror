@@ -26,8 +26,10 @@ from datetime import datetime
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
+from sphinx.application import Sphinx
 
-import finesse
+# allow us to add custom log messages in sphinx format
+from sphinx.util import logging
 
 # -- Project information -----------------------------------------------------
 
@@ -65,28 +67,53 @@ needs_sphinx = "8.0.0"
 # library being installed on the system 'librsvg'. This is only
 # needed for latex/pdf output.
 extensions = [
-    "sphinx.ext.autodoc",
-    "sphinx.ext.autosummary",
-    "sphinx.ext.coverage",
-    "sphinx.ext.doctest",
-    "sphinx.ext.intersphinx",
     "sphinx.ext.todo",
-    "sphinx.ext.ifconfig",
-    "sphinx.ext.viewcode",
     "sphinxcontrib.bibtex",
     "sphinxcontrib.katex",
     "sphinxcontrib.rsvgconverter",
-    "sphinxcontrib.programoutput",
-    "finesse_sphinx",
-    "numpydoc",
     "jupyter_sphinx",
     "sphinx_rtd_theme",
     "myst_nb",
+    "sphinx_tabs.tabs",
+    "sphinx_toolbox.collapse",
+    "sphinx_toolbox.sidebar_links",
+    "sphinx_copybutton",
+    "sphinx_prompt",
+    "finesse_sphinx",
 ]
 
-if os.getenv("SKIP_JUPYTER"):
-    warnings.warn("Skipping jupyter_sphinx cells!")
-    extensions.remove("jupyter_sphinx")
+# suppress_warnings = ["autosummary.import_cycle", "autosummary"]
+suppress_warnings = []
+
+# Sphinx tabs config
+sphinx_tabs_disable_tab_closing = True
+sphinx_tabs_disable_css_loading = True
+
+# moved here from defs.hrst to prevent 'Duplicate substitution definition name' warnings
+rst_epilog = """
+.. role:: raw-latex(raw)
+   :format: latex
+
+.. role:: raw-html(raw)
+   :format: html
+
+.. role:: python(code)
+   :language: python
+
+.. role:: rst(code)
+   :language: rst
+
+.. |Finesse| replace:: :raw-html:`F<span style="font-variant: small-caps;">inesse</span>`:raw-latex:`{\\Finesse}`
+
+.. |GEO600| replace:: :raw-html:`GEO 600`:raw-latex:`{GEO\\,600}`
+"""
+
+
+# Create logger to add custom log messages in sphinx format
+logger = logging.getLogger(__name__)
+
+# give summary of used extensions
+logger.info(f"Using extensions: {extensions}")
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
@@ -102,8 +129,8 @@ source_suffix = {
 
 # myst-nb configuration
 myst_enable_extensions = [
-    "amsmath",
     "dollarmath",
+    "amsmath",
     "linkify",
     "substitution",
     "colon_fence",
@@ -131,8 +158,6 @@ language = "en"
 # directories to ignore when looking for source files.
 # This pattern also affects html_static_path and html_extra_path .
 exclude_patterns = ["**/ignore.*"]
-if tags.has("latex") or tags.has("htmlfast"):
-    exclude_patterns.append("api/*")
 
 # The name of the Pygments (syntax highlighting) style to use.
 pygments_style = "friendly"
@@ -145,17 +170,6 @@ highlight_language = "guess"
 # if they have a caption. The numref role is enabled. Obeyed so far
 # only by HTML and LaTeX builders.
 numfig = True
-
-# Cython generates function signatures, which Sphinx then tries to generate references
-# for. This will always fail for C types, so we just ignore the warnings here.
-nitpick_ignore = [
-    ("py:class", "const double complex[::1]"),
-    ("py:class", "double"),
-    ("py:class", "double complex"),
-    ("py:class", "Py_ssize_t"),
-    ("py:class", "void"),
-    ("py:class", "ndim"),
-]
 
 # -- Options for HTML output -------------------------------------------------
 
@@ -170,60 +184,15 @@ html_theme = "sphinx_rtd_theme"
 html_theme_options = {
     "logo_only": False,
     "collapse_navigation": False,  # Collapse navigation (False makes it tree-like)
-    "navigation_depth": 4,
+    "navigation_depth": 3,
+    "style_external_links": True,
 }
 
 
-# explicitly include __init__ method in documentation
-# -> alternative to autoclass_content='both' below which
-#    produced duplicate autosummaries in some cases
-def skip(app, what, name, obj, skip, options):
-    if name == "__init__":
-        return False
-    return skip
-
-
-# viewcode_find_source gets called multiple times per module
-viewcode_cache = {}
-
-
-# https://www.sphinx-doc.org/en/master/usage/extensions/viewcode.html#event-viewcode-find-source
-# includes cython source files in the docs as well
-def viewcode_find_source(app, modname: str):
-    base_path = Path(
-        str(importlib.resources.files(finesse) / "/".join(modname.split(".")[1:]))
-    )
-    # TODO cython files have other extensions on linux
-    py_path = base_path.with_suffix(".py")
-    cy_path = base_path.with_suffix(".pyx")
-    if py_path.exists():
-        return None
-    if not cy_path.exists():
-        return None
-    if cy_path in viewcode_cache:
-        return viewcode_cache[cy_path]
-    source = cy_path.read_text()
-    tags = {}
-    for i, line in enumerate(source.splitlines()):
-        line_no = i + 1
-        line = line.strip()
-        # mkolk: could not get function/method definitions to work
-        if line.startswith("cdef class "):
-            line = line.replace("cdef class ", "")
-            for char in "(:":
-                if char in line:
-                    class_name = line[: line.index(char)].strip()
-
-            # End line number does not really matter
-            tags[class_name] = ("class", line_no, line_no + 10)
-    viewcode_cache[cy_path] = source, tags
-    return source, tags
-
-
-def setup(app):
+def setup(app: Sphinx):
     app.add_css_file("theme_overrides.css")
-    app.connect("autodoc-skip-member", skip)
-    app.connect("viewcode-find-source", viewcode_find_source)
+    # app.connect("autodoc-skip-member", skip)
+    # app.connect("viewcode-find-source", viewcode_find_source)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -231,14 +200,20 @@ def setup(app):
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
-# controlling indices, not sure these commands work at the moment, see also the
-# 'printindex' in latex_elements.
+
+# Index generation variables. See also 'printindex' in latex_elements (below).
+
+# Generate general index in html
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-html_use_index
 html_use_index = True
+
+# Generate domain specific indices in html
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-html_domain_indices
 html_domain_indices = True
 
-latex_use_index = False
+# Generate domain specific indices in latex
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-latex_domain_indices
 latex_domain_indices = False
-latex_use_modindex = False
 
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
@@ -556,32 +531,14 @@ epub_exclude_files = ["search.html"]
 # -- Options for intersphinx extension ---------------------------------------
 
 # URLs up to but excluding the "objects.inv" part.
-intersphinx_mapping = {
-    "python": ("https://docs.python.org/3/", None),
-    "numpy": ("https://numpy.org/doc/stable/", None),
-    "scipy": ("https://docs.scipy.org/doc/scipy/", None),
-    "matplotlib": ("https://matplotlib.org/stable/", None),
-    "networkx": ("https://networkx.org/documentation/stable/", None),
-    "pygments": ("https://pygments.org/", None),
-    "pygraphviz": ("https://pygraphviz.github.io/documentation/stable/", None),
-}
+intersphinx_mapping = {}
 
 # -- Options for todo extension ----------------------------------------------
 
 # If this is True, todo and todolist produce output **in the manual**,
-todo_include_todos = True
+todo_include_todos = False
 # show all todo items as warning on compile?
-todo_emit_warnings = False
-
-# -- Options for autodoc extension -------------------------------------------
-
-# autoclass_content='both'
-
-# -- Options for autosummary extension ---------------------------------------
-
-# Boolean indicating whether to scan all found documents for autosummary directives, and to generate
-# stub pages for each.
-autosummary_generate = True
+todo_emit_warnings = True
 
 # Indicate that we do not want the autosummary generator to generate and overwrite existing stub
 # files.
@@ -592,44 +549,6 @@ autosummary_generate_overwrite = False
 bibtex_bibfiles = ["zbiblio/refs.bib"]
 bibtex_default_style = "unsrt"
 
-# -- Options for numpydoc extension ------------------------------------------
-
-try:
-    import numpydoc
-
-    try:
-        print(
-            "Using numpydoc v{} for docstrings formatting.".format(numpydoc.__version__)
-        )
-    except (
-        AttributeError
-    ):  # numpydoc.__version__ not defined in some old versions for some reason
-        print(
-            "Using numpydoc for docstrings formatting. NOTE: current numpydoc version\
-        is outdated, please upgrade your numpydoc package."
-        )
-except ImportError:
-    print(
-        "Error: documentation build failed, numpydoc package not found. Install numpydoc\
-    to build successfully."
-    )
-    exit(-1)
-
-# whether to show all members of a class in the Methods and Attributes sections
-# automatically
-numpydoc_show_class_members = False
-
-# whether to create a Sphinx table of contents for the lists of class methods and
-# attributes. If a table of contents is made, Sphinx expects each entry to have
-# a separate page
-numpdoc_class_members_toctree = False
-
-# until version 0.8, parameter definitions were shown as blockquotes, rather than in a definition
-# list. If your styling requires blockquotes, switch this config option to True. This option will
-# be removed in version 0.10 - NEED TO FIND ALTERNATIVE, SETTING THIS TO FALSE FORMATS PARAMETER
-# DEFINITIONS WITH TYPES IN AN UGLY WAY
-numpydoc_use_blockquotes = True
-
 # -- Options for Jupyter Sphinx extension ---------------------------------
 # https://jupyter-sphinx.readthedocs.io/
 
@@ -637,7 +556,7 @@ numpydoc_use_blockquotes = True
 jupyter_sphinx_linenos = False
 jupyter_sphinx_continue_linenos = False
 
-jupyter_execute_notebooks = "cache"
+nb_execution_mode = "cache"
 
 jupyter_execute_data_priority = [
     "text/html",

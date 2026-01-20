@@ -2,28 +2,8 @@
 
 Equations all based on :cite:`Ramette:16` and :cite:`T2500014`:
 
-@article{Ramette:16,
-  author    = {Joshua Ramette and Marie Kasprzack and Aidan Brooks and Carl Blair and Haoyu Wang and Matthew Heintze},
-  journal   = {Appl. Opt.},
-  number    = {10},
-  pages     = {2619--2625},
-  publisher = {OSA},
-  title     = {Analytical model for ring heater thermal compensation in the Advanced Laser Interferometer Gravitational-wave Observatory},
-  volume    = {55},
-  month     = {Apr},
-  year      = {2016},
-  url       = {http://ao.osa.org/abstract.cfm?URI=ao-55-10-2619},
-  doi       = {10.1364/AO.55.002619}
-}
-
-@techreport{T2500014,
-  author      = {Huy-Tuong Cao},
-  title       = {Analytical solution to deformation of test mass due to ring heater},
-  institution = {LIGO Scientific Collaboration},
-  year        = {2025},
-  url         = {https://dcc.ligo.org/LIGO-T2500014/public}
-}
 """
+
 
 from scipy.special import iv
 from scipy.optimize.cython_optimize cimport brentq
@@ -174,10 +154,10 @@ def substrate_temperature(r, z, a, b, c, h,  material, barrel_material=None, T_e
         Ring heater upper boundary relative to center [m]
     h : float
         Mirror thickness [m]
-    material : :class:`finesse.material.Material`
-        Mirror substrate material, see :py:mod:`finesse.material`
-    barrel material: :class:`finesse.material.Material`
-        Barrel coating material, see :py:mod:`finesse.material`
+    material : :class:`finesse.materials.Material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
+    barrel material: :class:`finesse.materials.Material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     m_max : int, optional
@@ -250,10 +230,10 @@ def thermal_lens(r, a, b, c, h, material, barrel_material = None, T_ext=293.15, 
         Ring heater upper boundary relative to center [m]
     h : float
         Mirror thickness [m]
-    material : :class:`finesse.material.Material`
-        Mirror substrate material, see :py:mod:`finesse.material`
-    barrel_material : :class:`finesse.material.Material`
-        Barrel cotaing material, see :py:mod:`finesse.material`
+    material : :class:`finesse.materials.Material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
+    barrel_material : :class:`finesse.materials.Material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     m_max : int, optional
@@ -298,9 +278,10 @@ def thermal_lens(r, a, b, c, h, material, barrel_material = None, T_ext=293.15, 
     return Z_ss_per_W - abs(Z_ss_per_W).min()
 
 def surface_deformation(r, a, b, c, h, material, barrel_material = None, T_ext=293.15, m_max = 10, root_accuracy=1e-12):
-    """"
-    Computes the surface thermo-elastic deformation of the HR surface per
-    Watt absorbed ring heater power.
+    """"Computes the surface thermo-elastic deformation of the HR surface per Watt
+    absorbed ring heater power.
+
+
     Parameters
     ----------
     r : array_like
@@ -314,9 +295,9 @@ def surface_deformation(r, a, b, c, h, material, barrel_material = None, T_ext=2
     h : float
         Mirror thickness [m]
     material : Material
-        Mirror substrate material, see :py:mod:`finesse.material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
     barrel_material : Material
-        Barrel cotaing material, see :py:mod:`finesse.material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     m_max : int, optional
@@ -408,10 +389,10 @@ def substrate_deformation_depth(r, z, a, b, c, h, material, barrel_material = No
         Ring heater upper boundary relative to center [m]
     h : float
         Mirror thickness [m]
-    material : :class:`finesse.material.Material`
-        Mirror substrate material, see :py:mod:`finesse.material`
-    barrel_material : :class:`finesse.material.Material`
-        Barrel cotaing material, see :py:mod:`finesse.material`
+    material : :class:`finesse.materials.Material`
+        Mirror substrate material, see :py:mod:`finesse.materials`
+    barrel_material : :class:`finesse.materials.Material`
+        Barrel coating material, see :py:mod:`finesse.materials`
     T_ext : float, optional
         External temperature surrounding mirror
     m_max : int, optional

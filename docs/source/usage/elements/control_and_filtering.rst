@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 =====================
 Control and filtering

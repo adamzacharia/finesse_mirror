@@ -10,7 +10,12 @@ import numbers
 import numpy as np
 
 from finesse.components.node import NodeType, Port
-from finesse.exceptions import ComponentNotConnected, NoCouplingError, NoABCDCoupling
+from finesse.exceptions import (
+    ComponentNotConnected,
+    NoCouplingError,
+    NoABCDCoupling,
+    DoubleConnectionError,
+)
 from finesse.utilities import check_name, is_iterable
 from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
@@ -24,11 +29,11 @@ class Variable(ModelElement):
     """The variable element acts slightly different to other elements. When added to a
     model it creates a new :class:`finesse.parameter.Parameter` in the model it has been
     added to. This does the same as calling
-    :function:`finesse.model.Model.add_parameter`. This new parameter can be used like a
+    :meth:`finesse.model.Model.add_parameter`. This new parameter can be used like a
     variable for making symbolic links to or for storing some useful number about the
     model.
 
-    See :function:`finesse.model.Model.add_parameter` for more details.
+    See :meth:`finesse.model.Model.add_parameter` for more details.
     """
 
     def __init__(
@@ -858,3 +863,82 @@ class Connector(ModelElement):
             return Ms
 
         return Mn
+
+
+class MechanicalConnector(Connector):
+
+    def __init__(
+        self, name: str, connected_to: Connector | Port, port_name: str = "mech"
+    ):
+        """Base class for mechanical components that copy over mechanical ports from
+        optics
+
+        Parameters
+        ----------
+        name : str
+            Element name
+        connected_to : Connector | Port
+            Mechanical port or element to attach this component to
+        port_name : str
+            Name of the port that is created, where the mechanical nodes of
+            'connected_to' will be copied into. Defaults to 'mech'.
+
+        Raises
+        ------
+        Exception
+            When passing in a component instead of port and this component has more
+            than 1 mechanical port
+        FinesseException
+            When the component
+        """
+        super().__init__(name)
+
+        # Handle different types of elements or mech ports to connect to
+        if isinstance(connected_to, Connector):
+            mech_ports = [
+                p for p in connected_to.ports if p.type == NodeType.MECHANICAL
+            ]
+            if len(mech_ports) > 1:
+                raise Exception(
+                    f"{connected_to} has more than one mechanical node so please specify which to use."
+                )
+            self.__mech_port = mech_ports[0]
+            self.__connected_to = connected_to
+        elif isinstance(connected_to, Port):
+            self.__mech_port = connected_to
+            self.__connected_to = connected_to.component
+        else:
+            raise TypeError(f"{connected_to} must be {Port} or {Connector}")
+
+        if self.mech_port.mechanical_connection is not None:
+            raise DoubleConnectionError(
+                "A Port cannot be connected to two mechanical components "
+                f"at the same time. "
+                f"'{self.mech_port.full_name}' is used in mechanical "
+                f"component '{self.mech_port.mechanical_connection.name}'. "
+                f"It cannot also be used with '{self.name}'"
+            )
+        else:
+            self.mech_port.mechanical_connection = self
+
+        # Add motion and force nodes to the mechanical port. We copy over (by reference)
+        # the mechanical nodes of the port that we are attaching to. This simplifies
+        # the matrix (as opposed to creating unity connections between the mechanical
+        # nodes this component and the one we are attaching it to)
+        mech_port = self._add_port(port_name, NodeType.MECHANICAL)
+        mech_port._add_node("z", None, self.mech_port.z)
+        mech_port._add_node("yaw", None, self.mech_port.yaw)
+        mech_port._add_node("pitch", None, self.mech_port.pitch)
+        mech_port._add_node("F_z", None, self.mech_port.F_z)
+        mech_port._add_node("F_yaw", None, self.mech_port.F_yaw)
+        mech_port._add_node("F_pitch", None, self.mech_port.F_pitch)
+
+    @property
+    def connected_to(self) -> Connector:
+        """Component that this mechanical element is connected to"""
+        return self.__connected_to
+
+    @property
+    def mech_port(self) -> Port:
+        """Mechanical port that this component is using the nodes from"""
+        return self.__mech_port

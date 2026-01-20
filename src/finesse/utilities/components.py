@@ -1,5 +1,8 @@
 """Utility functions related to component objects."""
+
 import os
+
+from finesse.freeze import Freezable
 
 
 def refractive_index(port, symbolic=False):
@@ -97,9 +100,13 @@ def names_to_nodes(model, names, default_hints=()):
     rtn = []
     for name in names:
         # Actions can provide hints on how to select nodes
-        try:
-            name, hints = name
-        except Exception:
+        # Freezable is iterable https://gitlab.com/ifosim/finesse/finesse3/-/issues/761
+        if not isinstance(name, Freezable):
+            try:
+                name, hints = name
+            except Exception:
+                hints = default_hints
+        else:
             hints = default_hints
 
         obj = model.get(name)
@@ -125,7 +132,7 @@ def names_to_nodes(model, names, default_hints=()):
                     obj = obj.nodes[idx]
                 else:
                     raise ValueError(
-                        f"Port {repr(obj)} does not have a single input node so you must specify which to use. It has \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                        f"Port {repr(obj)} does not have a single input node so you must specify which to use. It has \n{os.linesep.join((repr(_) for _ in obj.nodes))}"
                     )
             elif "output" in hints:
                 is_output_node = tuple(not _.is_input for _ in obj.nodes)
@@ -134,11 +141,11 @@ def names_to_nodes(model, names, default_hints=()):
                     obj = obj.nodes[idx]
                 else:
                     raise ValueError(
-                        f"Port {repr(obj)} does not have a single output node so you must specify which to use. It has \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                        f"Port {repr(obj)} does not have a single output node so you must specify which to use. It has \n{os.linesep.join((repr(_) for _ in obj.nodes))}"
                     )
             else:
                 raise ValueError(
-                    f"Port {repr(obj)} does not have a single node to select from, so you must specify which to use. It has: \n{ os.linesep.join((repr(_) for _ in obj.nodes)) }"
+                    f"Port {repr(obj)} does not have a single node to select from, so you must specify which to use. It has: \n{os.linesep.join((repr(_) for _ in obj.nodes))}"
                 )
         elif not (is_node or is_port):
             raise ValueError(f"Value {repr(obj)} was neither a Port nor a Node")

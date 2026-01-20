@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _authoring:
 
@@ -85,8 +85,6 @@ What to add at the top of a page
 --------------------------------
 
 At the top of a new page, include a label for internal linking and a title.
-In addition, when writing reStructuredText, you should include the ``/defs.hrst`` file so the special formatting of the word |Finesse| is activated.
-This formatting is available automatically when using MyST-NB.
 
 Here are simple examples of what a header of a page should look like:
 
@@ -95,7 +93,7 @@ reStructuredText
 
 .. code-block:: rst
 
-    .. include:: /defs.hrst
+
     .. _my-section:
 
     ==================

@@ -47,7 +47,7 @@ def init(mode="display", dpi=None, fmts=None):
 
     fmts : list of str, optional
         List of image formats to allow for display when running under IPython; defaults to
-        :data:`.DEFAULT_FORMATS`.
+        ``DEFAULT_FORMATS``.
     """
     import matplotlib as mpl
 

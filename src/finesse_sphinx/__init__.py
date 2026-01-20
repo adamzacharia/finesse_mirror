@@ -272,7 +272,9 @@ class InstructionDirective(SphinxDirective, metaclass=abc.ABCMeta):
 
         syntax = kat_syntax(self.adapter)
         syntax_code_block = nodes.literal_block("", syntax)
-        # syntax_code_block["language"] = "KatScript"  # Doesn't work with variadic args.
+        # Doesn't work with variadic args.
+        if "*" not in syntax:
+            syntax_code_block["language"] = "katscript"
         syntax_code_block["classes"].append("kat-instruction-syntax")
         syntax_node = nodes.field()
         syntax_node += nodes.field_name("", "Syntax")
@@ -480,7 +482,9 @@ class KatDomain(Domain):
         )
 
     def merge_domaindata(self, docnames, otherdata):
-        self.data["instructions"].extend(otherdata["instructions"])
+        for instruction in otherdata["instructions"]:
+            if instruction not in self.data["instructions"]:
+                self.data["instructions"].append(instruction)
 
 
 def setup(app):

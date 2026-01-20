@@ -75,7 +75,7 @@ class CavityPropertyDetector(Detector):
         to the corresponding :class:`.Cavity` object when adding
         this detector to a :class:`.Model` instance.
 
-    prop : str or :class:`.CavityProperty`
+    prop : str or ``CavityProperty``
         Property of the cavity to probe. See above for options.
 
     direction : str, optional; default: 'x'

@@ -1,4 +1,4 @@
-.. include:: ../../defs.hrst
+
 
 .. _testing:
 
@@ -180,9 +180,10 @@ referring to its parameters:
 Tests with multiple parametrised inputs can generate long and ugly test IDs in the CLI.
 These are especially true when test inputs are multiline strings. Test IDs can be
 assigned to input parameters using `pytest.param()` and assigning the ``id`` argument to
-a descriptive string::
+a descriptive string:
 
 .. code-block:: python
+
 
     @pytest.mark.parametrize(
         "input_a,input_b",

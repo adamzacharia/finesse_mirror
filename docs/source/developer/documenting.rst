@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 .. _documenting:
 
@@ -8,6 +8,7 @@ Contributing to the documentation
 
 Here we describe the guidelines and conventions for contributing to the |Finesse| documentation.
 
+.. _documenting-how-to-build:
 
 How to build the documentation
 ==============================

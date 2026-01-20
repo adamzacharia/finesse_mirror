@@ -1,4 +1,4 @@
-.. include:: /defs.hrst
+
 
 =======================================
 KatScript grammar, parser and generator
@@ -459,7 +459,7 @@ the target parameters now exist (because the element was since created), it is p
 to make real references to them using |Finesse| symbols.
 
 The conversion between parsed, resolved arguments and |Finesse| objects is handled by
-:class:`.KatSpec`, which contains a series of :class:`.BaseAdapter` instances
+:class:`.KatSpec`, which contains a series of :class:`finesse.script.adapter.ItemAdapter` instances
 representing the available statements. This way, only the language constructs need to be
 hard-coded into the parser stack and the available commands, elements and analyses can
 be changed, e.g. to register a custom component.

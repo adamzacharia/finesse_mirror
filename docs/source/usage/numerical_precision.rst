@@ -1,4 +1,3 @@
-.. include:: ../defs.hrst
 
 .. _numerical_precision:
 

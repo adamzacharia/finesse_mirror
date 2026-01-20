@@ -172,7 +172,7 @@ class KatUnbuilder:
             be copied and updated from it. This preserves formatting such as whitespace
             and comments.
 
-        ref_node : :class:`str, optional
+        ref_node : :class:`str`, optional
             The reference node to use when unparsing `item`. This is only used if
             `ref_graph` is specified. If `ref_graph` is given but `ref_node` is not,
             `ref_node` is assumed to be the graph root. If the graph does not contain
@@ -432,9 +432,11 @@ class KatUnbuilder:
         sorted_element_dumps = sorted(
             element_dumps.values(),
             # if item isn't in the element dict (a model parameter) then use -1?
-            key=lambda dump: model.element_order(dump.element)
-            if dump.element in model.elements
-            else -1,
+            key=lambda dump: (
+                model.element_order(dump.element)
+                if dump.element in model.elements
+                else -1
+            ),
         )
         for element_dump in sorted_element_dumps:
             if order > 0:

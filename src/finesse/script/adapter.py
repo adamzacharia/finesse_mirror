@@ -167,7 +167,7 @@ class ItemAdapter:
         Object handling the setting of parameters in the Python object corresponding to
         this instruction's parameters.
 
-    documenter : :class:`Documenter`
+    documenter : :class:`.ItemDocumenter`
         Object handling the retrieval of docstrings and syntax suggestions for the
         instruction.
 

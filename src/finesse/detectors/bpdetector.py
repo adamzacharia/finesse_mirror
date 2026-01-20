@@ -66,7 +66,7 @@ class BeamPropertyDetector(Detector):
     node : :class:`.OpticalNode`
         Node to read output from.
 
-    prop : str or :class:`.BeamProperty`
+    prop : str or ``BeamProperty``
         The property of the beam to detect. See above for options.
 
     direction : str, optional; default: 'x'

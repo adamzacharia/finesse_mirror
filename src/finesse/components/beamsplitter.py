@@ -115,7 +115,7 @@ class Beamsplitter(Surface):
     ----------
     Attributes are set via the Python API and not available via KatScript.
 
-    surface_map : :class:`finesse.knm.Map`
+    surface_map : :class:`finesse.knm.maps.Map`
         Decsribes the surface distortion of this beamsplitter component.
         Coordinate system to the map is right-handed with the postive-z
         direction as the surface normal on the port 1 side of the beamsplitter.
@@ -732,7 +732,7 @@ class Beamsplitter(Surface):
         .. rubric:: Transmission
 
         .. _fig_abcd_bs_transmission:
-        .. figure:: ../images/abcd_bst.*
+        .. figure:: /images/abcd_bst.*
             :align: center
 
         For the tangential plane (`direction = 'x'`),
@@ -767,7 +767,7 @@ class Beamsplitter(Surface):
         .. rubric:: Reflection
 
         .. _fig_abcd_bs_reflection:
-        .. figure:: ../images/abcd_bsr.*
+        .. figure:: /images/abcd_bsr.*
             :align: center
 
         The reflection at the front surface of the beam splitter is given by,

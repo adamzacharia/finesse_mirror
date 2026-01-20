@@ -133,7 +133,7 @@ def display_loops_blockdiag(
 
     Parameters
     ----------
-    model : :class:`Model`
+    model : :class:`finesse.model.Model`
         Model to display
     *nodes : iterable[str]
         Nodes to include in the diagram. This will include any path that have the
@@ -141,7 +141,7 @@ def display_loops_blockdiag(
     remove_mechanical_to_mechanical : bool, optional
         If true, mechanical to mechanical node edges
     **kwargs
-        options to pass to :function:`get_loops_blockdiag_code`.
+        options to pass to :func:`.get_loops_blockdiag_code`.
 
     Returns
     -------

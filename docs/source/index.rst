@@ -1,5 +1,25 @@
 .. Finesse 3 documentation master file
 
+.. toctree::
+  :hidden:
+
+  about_finesse
+  installing_finesse
+  getting_started/index
+  examples/index
+  usage/index
+  developer/index
+  appendix
+  indexes
+
+.. sidebar-links::
+  :caption: External links
+
+  Finesse source <https://gitlab.com/ifosim/finesse/finesse3/>
+  Living review <https://link.springer.com/article/10.1007/s41114-016-0002-8>
+  Finesse 3 home <https://finesse.ifosim.org/>
+
+
 .. only:: latex
 
     =======
@@ -8,47 +28,4 @@
 
 .. only:: not latex
 
-    .. include:: title.rst
-
-    ----
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-intro
-
-    introduction/index
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-usage
-
-    getting_started/index
-    examples/index
-    how_to_cite.rst
-    usage/index
-    physics/index
-    developer/index
-
-.. toctree::
-    :maxdepth: 1
-    :name: api
-
-    api/index
-
-.. toctree::
-    :titlesonly:
-    :maxdepth: 1
-
-    appendix.rst
-
-.. toctree::
-    :maxdepth: 3
-
-    CHANGELOG.rst
-
-.. toctree::
-    :maxdepth: 1
-    :name: sec-back
-
-    zglossary/index
-    indices.rst
+  .. include:: home_page.rst

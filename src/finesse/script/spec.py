@@ -167,7 +167,7 @@ class GaussDumper(ItemDumper):
 
 
 class VariableDumper(ItemDumper):
-    """Variable for :class:`.Variable`."""
+    """Variable for :class:`finesse.components.general.Variable`."""
 
     def __init__(self):
         super().__init__(item_type=components.Variable)

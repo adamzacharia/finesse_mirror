@@ -137,7 +137,7 @@ def D_hg_full(N, q, lam=1064e-9, include_gouy=False):
 @dataclass
 class WignerMomentsHG:
     """Wigner moment outputs from the Hermite-Gaussian wigner function
-    :function:`wigner_moments_2D_hg`.
+    :func:`wigner_moments_2D_hg`.
 
     Attributes
     ----------
@@ -211,7 +211,7 @@ def wigner_moments_2D_hg(
     E : array_like
         HG mode coefficient matrix. If you have a 1D array of HG mode amplitudes
         use the `E_1D_to_2D` method to convert it first.
-    qx, qy : complex | :class:`finesse.BeamParam`
+    qx, qy : complex | :class:`finesse.gaussian.BeamParam`
         x and y direction complex guassian beam paramters
     lam : float
         wavelength of light used

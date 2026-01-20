@@ -196,10 +196,10 @@ class Execute(Action):
     Parameters
     ----------
     do_fn : function
-        A function that takes an AnalysisState, and the name of the Exec action
-        as its only arguments. If this function returns a :class:`BaseSolution`
-        object then it will be added to the simulations solution to return to the
-        user.
+        A function that takes an AnalysisState, and the name of the Exec action as its
+        only arguments. If this function returns a
+        :class:`finesse.solutions.base.BaseSolution` object then it will be added to the
+        simulations solution to return to the user.
     parameters : list, optional
         A list of parameters that will be changed by do_fn, if any.
     name : str
@@ -215,10 +215,10 @@ class Execute(Action):
     ...     sol = SimpleSolution(name)
     ...     return sol
 
-    The :class:`SimpleSolution` object is just an object you can store anything you
-    want in. You can extract any state information about the simulation or model and
-    store it here. This allows you to probe and store details that might not be
-    available as a detector, for example.
+    The :class:`finesse.solutions.simple.SimpleSolution` object is just an object you
+    can store anything you want in. You can extract any state information about the
+    simulation or model and store it here. This allows you to probe and store details
+    that might not be available as a detector, for example.
     """
 
     def __init__(self, do_fn, parameters=None, name="execute"):

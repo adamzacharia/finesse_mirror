@@ -17,6 +17,8 @@ def temporary(action):
     run, it will first run the target action, then all actions passed to
     it, then restore the changes made by the target action, e.g.
 
+    .. code-block:: python
+
         temporary(Change({'m1.phi': 10}))(
             Xaxis(l1.P, 'lin', 0, 10, 100)
         )
@@ -92,7 +94,7 @@ class TemporaryParameters(Action):
 
     Parameters
     ----------
-    action : :class:`Action`
+    action : :class:`finesse.analysis.actions.base.Action`
         Action to perform followed by reverting requested Parameters in the model
 
     include : [iterable|str], optional

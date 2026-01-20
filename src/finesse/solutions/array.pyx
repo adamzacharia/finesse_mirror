@@ -86,7 +86,7 @@ cdef class ArraySolution(BaseSolution):
         Name to give to this analysis
 
     parent : :class:`.BaseSolution`
-        Parent solutions that have preceeded this solution being calculated.
+        Parent solutions that have preceded this solution being calculated.
         Can be `None`.
 
     x : tuple(ndarray)
@@ -169,7 +169,7 @@ cdef class ArraySolution(BaseSolution):
 
         Parameters
         ----------
-        detector_workspaces : iterable[:class:`DetectorWorkspaces`]
+        detector_workspaces : iterable[:class:`finesse.detectors.workspace.DetectorWorkspace`]
             A collection of detector workspaces that should be called and the
             output saved into this solution.
         """
@@ -329,7 +329,8 @@ cdef class ArraySolution(BaseSolution):
             return 0
 
         cdef:
-            Py_ssize_t i
+
+            Py_ssize_t i, block_size
             DetectorWorkspace dws
 
             # Indices for start and end of blocks for
@@ -341,9 +342,11 @@ cdef class ArraySolution(BaseSolution):
             dws = <DetectorWorkspace> self.workspaces[i]
 
             # Detector output is an array so flatten it and assign to correct slice
-            if dws.block_size > 1:
-                block_i = index * dws.block_size
-                block_f = (index + 1) * dws.block_size
+            # Using __dtype_size for direct access
+            if dws.oinfo.__dtype_size > 1:
+                block_size = dws.oinfo.__dtype_size
+                block_i = index * block_size
+                block_f = (index + 1) * block_size
 
                 if mask and not dws.ignore_sim_mask:
                     self.flatiters[i][block_i : block_f] = np.nan
@@ -357,7 +360,22 @@ cdef class ArraySolution(BaseSolution):
                 if mask and not dws.ignore_sim_mask:
                     self.flatiters[i][index] = np.nan
                 else:
-                    self.flatiters[i][index] = dws.get_output()
+                    dws_output = dws.get_output()
+                    # if both self.flatiters[i][index] and dws.get_output() are
+                    # numpy arrays or both are not, we can directly assign.
+                    # Otherwise, dws output is a 1-element array and we need to
+                    # take its value instead, since we can no longer rely on
+                    # automatic conversion since numpy 2.4, see
+                    # https://numpy.org/doc/stable/release/2.4.0-notes.html#raise-typeerror-on-attempt-to-convert-array-with-ndim-0-to-scalar
+                    if (
+                        isinstance(self.flatiters[i][index], np.ndarray)
+                        or not isinstance(dws_output, np.ndarray)
+                    ):
+                        self.flatiters[i][index] = dws_output
+                    else:
+                        assert dws_output.shape == (1,), \
+                            f"Unexpected shape of dws_output == {dws_output.shape}) prevents conversion to scalar"
+                        self.flatiters[i][index] = dws_output[0]
 
         self._num += 1
         return self._num
