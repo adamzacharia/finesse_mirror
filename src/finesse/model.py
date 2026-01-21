@@ -2305,7 +2305,7 @@ class Model(Freezable):
         )
 
     @locked_when_built
-    def parse(self, text, spec=None) -> "Model":
+    def parse(self, text, spec=None, replace: dict[str, str] | None = None) -> "Model":
         """Parses kat script and adds the resulting objects to the model.
 
         Parameters
@@ -2330,7 +2330,7 @@ class Model(Freezable):
         """
         from .script import parse
 
-        parse(text, model=self, spec=spec)
+        parse(text, model=self, spec=spec, replace=replace)
         return self
 
     @locked_when_built

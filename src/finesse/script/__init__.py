@@ -18,7 +18,32 @@ from .spec import KATSPEC
 WILDCARDS_PATTERN = re.compile(r"[\*\?]|\[.*\]")
 
 
-def parse(text, model=None, spec=None):
+def preparse(
+    text: str, replace: dict[str, str] | None = None, verbose: bool = True
+) -> str:
+    if not replace:
+        return text
+    new_text = ""
+    for line in text.splitlines(keepends=True):
+        if not line.startswith("placeholder"):
+            new_text += line
+            continue
+        name = line.split()[1]
+        replacement = replace[name]
+        if not replacement.endswith("\n"):
+            replacement += "\n"
+        new_text += replacement
+    if verbose:
+        print(new_text)
+    return new_text
+
+
+def parse(
+    text,
+    replace: dict[str, str],
+    model=None,
+    spec=None,
+):
     """Parse KatScript into a model.
 
     Parameters
@@ -39,6 +64,8 @@ def parse(text, model=None, spec=None):
         The parsed model.
     """
     from .compiler import KatCompiler
+
+    text = preparse(text, replace=replace)
 
     compiler = KatCompiler(spec=spec)
     return compiler.compile(text, model=model)

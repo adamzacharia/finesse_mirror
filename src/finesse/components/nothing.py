@@ -125,7 +125,7 @@ class Nothing(Connector):
     def _fill_signal(self, ws):
         self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
 
-    def replace(self, sub: str, p_in: str, p_out: str) -> Model:
+    def replace(self, sub: str, p_in: str, p_out: str, verbose: bool = True) -> Model:
         from finesse import Model
 
         if self._model is None:
@@ -143,7 +143,10 @@ class Nothing(Connector):
             "# Items below could not be matched to original script, or were not present when the model was originally parsed.",
             "",
         )
+        kat = kat.strip()
         # make new model
+        if verbose:
+            print(kat)
         new_mod = Model()
-        new_mod.parse(kat.strip())
+        new_mod.parse(kat)
         return new_mod
