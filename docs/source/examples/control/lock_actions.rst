@@ -153,7 +153,3 @@ model, which you might not be able to lock to immediately.
 			max_iterations=100,
 		)
 	)
-
-:jupyter-download-script:`Click to download example as python script <lock_actions>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <lock_actions>`

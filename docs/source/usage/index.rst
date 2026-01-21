@@ -2,8 +2,8 @@
 
 .. _usage:
 
-Using Finesse
-=============
+User guide
+==========
 
 Here you will find in-depth guides on how to use |Finesse| in both a legacy
 style (for those familiar with previous versions of |Finesse|) and more
@@ -20,8 +20,8 @@ advanced usage via the new script syntax and Python API.
     symbolics
     homs/index
     lti/index
-    legacy_support
     logging
     cli
     numerical_precision
     bespoke_models
+    physics/index

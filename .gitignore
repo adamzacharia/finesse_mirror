@@ -18,6 +18,9 @@ __pycache__/
 # temporary builddir for cython .c and .h files
 builddir
 
+# finesse3-env customization file
+additional_packages.yml
+
 # Distribution / packaging
 .Python
 build/

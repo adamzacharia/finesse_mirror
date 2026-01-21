@@ -225,7 +225,3 @@ quadrature signals and plot the error signal.
     """)
     sol = model.run("xaxis(m1.phi, lin, -50, 50, 200)")
     sol.plot('pdh_I', 'pdh_Q');
-
-:jupyter-download-script:`Click to download example as python script <02_pdh_lock>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <02_pdh_lock>`

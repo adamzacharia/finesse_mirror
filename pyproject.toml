@@ -19,7 +19,7 @@ dynamic = ["version"]
 license = { file = "LICENSE.md" }
 description = "Simulation tool for modelling laser interferometers"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">3.10"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Topic :: Scientific/Engineering :: Physics",
@@ -31,9 +31,10 @@ classifiers = [
     "Operating System :: Unix",
     "Operating System :: MacOS",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 scripts = { "kat3" = "finesse.__main__:cli" }
 dependencies = [
@@ -91,6 +92,10 @@ docs = [
     "sphinxcontrib-svg2pdfconverter",
     "reslate",
     "standard-imghdr", # NB workaround for sphinx < 6.2.0 and python >= 3.13
+    "sphinx-toolbox",
+    "sphinx-copybutton",
+    "sphinx-prompt",
+    "sphinx-tabs"
 ]
 lint = [
     "black",

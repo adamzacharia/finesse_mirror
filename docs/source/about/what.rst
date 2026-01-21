@@ -1,9 +1,8 @@
+.. _what_is_finesse:
 
+What is Finesse
+===============
 
-.. _intro:
-
-Introduction to Finesse
-=======================
 
 |Finesse| is a simulation program for interferometers.  The user can build any kind of
 virtual laser interferometer using the following components:
@@ -47,7 +46,7 @@ well suited to study basic optical properties, like, for example, the power enha
 in a resonating cavity or modulation-demodulation methods.
 
 Motivation
-----------------------
+----------
 
 The search for gravitational waves with interferometric detectors has led to a new type
 of laser interferometer: new topologies are formed combining known interferometer types.

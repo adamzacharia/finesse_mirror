@@ -15,8 +15,8 @@ package manager.
 
 .. toctree::
 
-    first
-    pypi
-    conda
-    source/index.rst
-    updating
+    /install/first
+    /install/pypi
+    /install/conda
+    /install/source/index.rst
+    /install/updating

@@ -201,7 +201,3 @@ excite the other mode as well.
     sol = model.run(freq_resp)
     axs = finesse.plotting.bode(sol.f, sol['HARD.AC.o', 'HARD.AC.i'], label='HARD')
     finesse.plotting.bode(sol.f, sol['SOFT.AC.o', 'SOFT.AC.i'], label='SOFT', axs=axs)
-
-:jupyter-download-script:`Click to download example as python script <angular_radiation_pressure>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <angular_radiation_pressure>`

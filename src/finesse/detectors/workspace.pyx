@@ -14,11 +14,11 @@ cdef class OutputInformation:
         self.__detector_type = detector_type
         self.__nodes = nodes
         self.__dtype = dtype
-        self.__dtype_shape = shape
         self.__unit = unit
         self.__label = label
         self.__needs_fields = needs_fields
         self.__needs_trace = needs_trace
+        self._update_dtype_shape(shape)
 
     def _set_dtype(self, dtype):
         self.__dtype = dtype
@@ -57,8 +57,9 @@ cdef class OutputInformation:
 
     def _update_dtype_shape(self, shape):
         """Only to be used internally by detectors like Cameras for updating the shape
-        if resolution is changed."""
+        if resolution is changed. Shouldn't be changed by users directly or during a simulation."""
         self.__dtype_shape = shape
+        self.__dtype_size = int(np.prod(shape))
 
     @property
     def dtype_size(self):
@@ -69,7 +70,7 @@ cdef class OutputInformation:
 
         Equivalent to the product of :attr:`.Detector.dtype_shape`.
         """
-        return int(np.prod(self.dtype_shape))
+        return self.__dtype_size
 
     @property
     def unit(self):
@@ -184,7 +185,6 @@ cdef class DetectorWorkspace(ElementWorkspace):
             raise ValueError("output information object must be provided if owner is not a detector")
 
         self.oinfo = oinfo
-        self.block_size = oinfo.dtype_size
         self.ignore_sim_mask = False
 
     cpdef get_output(self) :

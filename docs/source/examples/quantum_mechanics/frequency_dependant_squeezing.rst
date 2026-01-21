@@ -310,7 +310,3 @@ require specifying curvatures of the filter cavity mirrors as well as a mode mat
 telescope to the rest of the interferometer. If these details are not of interest
 then we would recommend using the symbolic filter cavity method, as this reduces the
 computational complexity and setup time.
-
-:jupyter-download-script:`Click to download example as python script <frequency_dependant_squeezing>`
-
-:jupyter-download-nb:`Click to download example as Jupyter notebook <frequency_dependant_squeezing>`

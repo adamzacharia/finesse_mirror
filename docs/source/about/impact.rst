@@ -1,4 +1,3 @@
-
 .. _impact:
 
 Impact

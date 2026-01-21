@@ -9,9 +9,15 @@ def test_get_docs_url():
 
 
 def test_class_to_url():
+    import finesse
+
+    if ".dev" in finesse.__version__:
+        version = "develop"
+    else:
+        version = finesse.__version__
     assert (
         class_to_url(Mirror)
-        == "https://finesse.ifosim.org/docs/develop/api/components/mirror/finesse.components.mirror.Mirror.html"
+        == f"https://finesse.ifosim.org/docs/{version}/api/components/mirror/finesse.components.mirror.Mirror.html"
     )
 
 

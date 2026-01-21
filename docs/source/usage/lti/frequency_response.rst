@@ -1,5 +1,3 @@
-
-
 .. _frequency_response_actions:
 
 Calculating general transfer functions

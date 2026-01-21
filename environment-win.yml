@@ -58,6 +58,10 @@ dependencies:
   - linkify-it-py
   - jupyter-sphinx >= 0.4
   - numpydoc
+  - sphinx-toolbox
+  - sphinx-copybutton
+  - sphinx-prompt
+  - sphinx-tabs
 # Lint dependencies
   - black
   - pre-commit
