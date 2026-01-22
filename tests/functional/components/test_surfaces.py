@@ -158,6 +158,43 @@ def test_rtl_self_reference_exceeds_rtlsum(surface):
         model.parse(f"{n} cmp1 R=0.3+cmp1.L L=0.8")
 
 
+@surfaces
+def test_rtl_sweep_reference(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(
+        f"""
+    var X 0.5
+    {n} m1 R=0.5 T=X L=0.0
+        """
+    )
+    with pytest.raises(InvalidRTLError):
+        model.run(
+            Xaxis(
+                model.X,
+                "lin",
+                0,
+                1,
+                2,
+            )
+        )
+
+
+@surfaces
+def test_rtl_manual_reference(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(
+        f"""
+    var X 0.5
+    {n} m1 R=0.5 T=X L=0
+    """
+    )
+    with pytest.raises(InvalidRTLError):
+        model.X = 0.9
+        model.run()
+
+
 @pytest.mark.parametrize("Rc", (0, 0.0))
 @surfaces
 def test_rc__invalid(surface, Rc):
