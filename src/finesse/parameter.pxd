@@ -26,6 +26,10 @@ cdef class Parameter:
         readonly bint is_geometric
         object __validator
         object __post_validator
+        # list to keep track of parameters depending on this one
+        # to call post validators one
+        # should maybe not be a python object for performance?
+        set __descendants
         bint __resolving
         bint __changeable_during_simulation
         bint __disable_state_type_change
@@ -39,7 +43,9 @@ cdef class Parameter:
     cdef bint _is_changing(self) noexcept
     cdef _get_value(self)
     cdef _set_value(self, value)
+    cdef void post_validate(self)
     cdef int set_double_value(self, double value) except -1
+    cpdef void add_descendants(self, set descendants)
 
 
 cdef class GeometricParameter(Parameter):

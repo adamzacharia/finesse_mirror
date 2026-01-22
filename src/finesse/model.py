@@ -3596,6 +3596,18 @@ class Model(Freezable):
 
         self.__pre_build_checks()
 
+        # setup parameter descendants for post validation
+        # avoid calling the property twice, maybe this should
+        # just be updated as new components are added and not
+        # calculated on the fly every time
+        symbolic_network = nx.freeze(self.symbolic_network)
+        for node in symbolic_network:
+            par = self.get(node)
+            desc = {self.get(d) for d in nx.descendants(symbolic_network, node)}
+            for d in desc:
+                print(type(d))
+            par.add_descendants(desc)
+
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)

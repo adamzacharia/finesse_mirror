@@ -186,6 +186,7 @@ cdef class Parameter:
         self.__update_state()
         self.__eval_string = False
         self.is_geometric = False
+        self.__descendants = set()
 
         self.__resolving = False
         self.__disable_state_type_change = False
@@ -227,6 +228,7 @@ cdef class Parameter:
         new.__post_validator = self.__post_validator
         new.__changeable_during_simulation = self.__changeable_during_simulation
         new.__disable_state_type_change = self.__disable_state_type_change
+        new.__descendants = self.__descendants
 
         # TODO: (jwp) temporary solution, see above.
         new.is_geometric = self.is_geometric
@@ -557,8 +559,7 @@ cdef class Parameter:
             self.__value = self.__validator(self.owner, self.__datatype_cast(value))
 
         # post validation step so that RTL can be checked with all values updated
-        if self.__post_validator is not None:
-            self.__post_validator(self.owner)
+        self.post_validate()
 
         # Correspondingly set the low-level __cvalue as long as value
         # is valid and not in an unresolved state
@@ -572,6 +573,16 @@ cdef class Parameter:
                 pass
 
         self.__update_state()
+
+    cdef void post_validate(self):
+        cdef Parameter par
+
+        if self.__post_validator is not None:
+            self.__post_validator(self.owner)
+
+        for par in self.__descendants:
+            par.post_validate()
+
 
     @value.setter
     def value(self, value):
@@ -594,11 +605,13 @@ cdef class Parameter:
         # TODO currently only surfaces call 'check_rtl' here, may be slow to run
         # a python function on every parameter update? Although it is also done above
         # in the validation call
-        if self.__post_validator is not None:
-            self.__post_validator(self.owner)
+        self.post_validate()
 
         self.__cvalue = value
         return 0
+
+    cpdef void add_descendants(self, set descendants):
+        self.__descendants = self.__descendants.union(descendants)
 
     def _set(self, value):
         self.value = value
