@@ -43,7 +43,7 @@ cdef class Parameter:
     cdef bint _is_changing(self) noexcept
     cdef _get_value(self)
     cdef _set_value(self, value)
-    cdef void post_validate(self)
+    cdef void post_validate(self, bool recurse=*)
     cdef int set_double_value(self, double value) except -1
     cpdef void add_descendants(self, set descendants)
 

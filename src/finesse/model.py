@@ -3604,8 +3604,6 @@ class Model(Freezable):
         for node in symbolic_network:
             par = self.get(node)
             desc = {self.get(d) for d in nx.descendants(symbolic_network, node)}
-            for d in desc:
-                print(type(d))
             par.add_descendants(desc)
 
         nx.freeze(self.network)

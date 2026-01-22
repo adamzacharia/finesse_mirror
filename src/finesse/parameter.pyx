@@ -574,14 +574,16 @@ cdef class Parameter:
 
         self.__update_state()
 
-    cdef void post_validate(self):
+    cdef void post_validate(self, bool recurse = True):
         cdef Parameter par
 
         if self.__post_validator is not None:
             self.__post_validator(self.owner)
 
-        for par in self.__descendants:
-            par.post_validate()
+        # prevent accidental recursing and crashing
+        if recurse:
+            for par in self.__descendants:
+                par.post_validate(recurse=False)
 
 
     @value.setter
