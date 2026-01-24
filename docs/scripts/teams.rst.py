@@ -23,7 +23,7 @@ core_dev_info = [
     Contributor(
         name="Andreas Freise",
         image="/images/andreas.jpg",
-        affiliation="University of Amsterdam and Nikhef",
+        affiliation="Vrije Universiteit Amsterdam and Nikhef",
         description="Project lead",
     ),
     Contributor(

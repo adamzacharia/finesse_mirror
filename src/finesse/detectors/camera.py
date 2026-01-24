@@ -830,7 +830,8 @@ class CCDPixel(CCDCamera, Pixel):
 @float_parameter("f", "Frequency", units="Hz")
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
 class ComplexCamera(Camera, ABC):
-    """Abstract type for cameras which detect pixel amplitude and phase.
+    """
+    Abstract type for cameras which detect pixel amplitude and phase.
 
     Parameters
     ----------
@@ -847,6 +848,7 @@ class ComplexCamera(Camera, ABC):
         Flag indicating whether the :math:`x`, :math:`y` axes
         should be scaled to the waist-size of the beam parameter
         at `node`.
+
     """
 
     def __init__(self, name, node, f=0, w0_scaled=True):

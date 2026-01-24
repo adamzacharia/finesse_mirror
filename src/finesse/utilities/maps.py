@@ -119,6 +119,10 @@ def overlap_piston_coefficient(x, y, z, weight_spot: float):
     piston : float
         amount of piston term
     """
+
+    # TODO check why this the spot size is not adjusted here.
+    #weight_spot /= np.sqrt(2)
+
     dx = (x[1] - x[0]) / weight_spot
     dy = (y[1] - y[0]) / weight_spot
 
