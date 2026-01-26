@@ -9,8 +9,9 @@ detection. It gives a textbook-style introduction to the optical science require
 for understanding modern gravitational-wave detectors, as well as other high-precision
 laser interferometers.
 
-In addition, it contains a number of |Finesse| examples which are converted to |Finesse|
-3 here.
+The article contains a number of |Finessse| examples which are in a now outdated format
+(|Finesse| version 2). We are providing here the same examples in the current |Finesse|
+3 syntax.
 
 .. toctree::
     :maxdepth: 2
