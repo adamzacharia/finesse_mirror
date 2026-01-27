@@ -13,9 +13,6 @@ initially set to zero, and every non-zero entry describes a source. The possible
 in the carrier simulation are lasers and modulators, and in the signal simulation the
 only sources are signal generators.
 
-.. contents:: :local:
-   :depth: 2
-
 Carriers
 --------
 

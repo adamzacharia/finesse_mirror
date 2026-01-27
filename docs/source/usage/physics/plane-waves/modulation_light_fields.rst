@@ -12,8 +12,6 @@ frequency component, the carrier, to several others, the sidebands. The relative
 amplitudes and phases of these sidebands differ for different types of modulation and
 different modulation strenghts.
 
-.. contents:: :local:
-
 .. _phase_mod:
 
 Phase Modulation

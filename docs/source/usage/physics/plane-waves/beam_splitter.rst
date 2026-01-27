@@ -80,7 +80,7 @@ The following linear equations can be used to describe the coupling:
     \end{pmatrix}
 
 Tuning
-******
+######
 
 We define the *tuning* :math:`\phi_{0}` of a surface as the shift in the mirror
 position (expressed in radians) with respect to the reference plane. A tuning
@@ -162,7 +162,7 @@ given by the following equation:
 
 
 Phase jumps in the untuned case
-*******************************
+######
 
 At the reference position of the mirror, we arbitrarily set
 :math:`\varphi_{11}(0)=\varphi_{22}(0)=0` and we will follow this convention for
@@ -174,7 +174,7 @@ mirror at the reference position is:
 
 
 Phase jumps in the tuned case
-*****************************
+######
 
 As the mirror is tuned, the phase of a beam reflected off the surface
 :math:`\varphi_{ii}(\phi)` is given as:
@@ -199,7 +199,7 @@ A beamsplitter is similar to a mirror except for the extra parameter
 :math:`\alpha` which indicates the tilt angle relative to the incoming beams.
 
 Reflection
-**********
+######
 
 .. _fig_flat_surface_tilted_Refl:
 .. figure:: /images/flat_surface_tilted_Refl.*
