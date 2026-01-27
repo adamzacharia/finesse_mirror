@@ -1,4 +1,6 @@
 
+:tocdepth: 1
+
 .. _logging:
 
 Viewing logs
