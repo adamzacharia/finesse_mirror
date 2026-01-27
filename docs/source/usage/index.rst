@@ -14,7 +14,7 @@ advanced usage via the new script syntax and Python API.
 
     model_building
     elements/index
-    nodesystem/index
+    nodesystem
     commands/index
     analyses/index
     symbolics
