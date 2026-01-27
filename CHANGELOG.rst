@@ -1,5 +1,3 @@
-
-
 .. _changelog:
 
 ###########
@@ -18,25 +16,19 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
-****************************************************************
-`Next Release <.>`_ (????-??-??)
-****************************************************************
-
-Changed
-=======
-
-Added
-=====
+**************************************************************
+`3.0b2 <https://finesse.ifosim.org/docs/3.0b2/>`_ (2026-01-20)
+**************************************************************
 
 Removed
 =======
 
-Fixed
-=====
+- Support for python 3.10 (following `NEP 29
+  <https://numpy.org/neps/nep-0029-deprecation_policy.html#support-table>`_)
 
 
 ****************************************************************
-`Next Release 3.0a34`_ (2025-12-11)
+`3.0b1 <https://finesse.ifosim.org/docs/3.0b1/>`_ (2026-01-09)
 ****************************************************************
 
 Changed
@@ -56,10 +48,14 @@ Added
   implemented
 - Possibility to parse katscripts and file at :class:`finesse.model.Model` initialisation
 - :meth:`finesse.model.Model.parse` (and associated methods) now return the :class:`finesse.model.Model` object
+- Model.parse* now return Self to allows command chaining.
+- Release dates in the changelog
 
 Fixed
 =====
 
+- Fixed issue :issue:`775`: several tests failed with numpy 2.4.0 since we
+  relied on long deprecated behaviour.
 - Fix trivial typo that broke the :class:`finesse.components.modulator.Modulator`
   ``positive_only`` option.
 - Fixed issue :issue:`745`: "Vacuum" material had the same name as FusedSilica.
@@ -69,6 +65,14 @@ Fixed
   parameters
 - Fixed issue with DetectorWorkspace block_size not being updated causing issues
   with ArraySolution filling if the detector shape changes after initialisation
+- Fixed issue with `finesse_sphinx` creating memory leak when the doc was build
+  multiple time in successions.
+
+Removed
+=======
+
+- Removed runtime compatibility checks related to numpy v2
+
 
 ****************************************************************
 `3.0a33 <https://finesse.ifosim.org/docs/3.0a33/>`_ (2025-05-15)

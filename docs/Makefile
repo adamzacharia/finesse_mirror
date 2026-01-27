@@ -12,14 +12,14 @@ RESLATE       = reslate
 PKGDIR        = ../src/finesse
 SRCFILES      = $(shell find $(PKGDIR) -name "*.py" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.c" -o -name "*.h")
 GENERATEDDIR  = $(SOURCEDIR)/generated
-SCRIPTDIR     = ./scripts
+SCRIPTDIR     = ./scripts/file_generators
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 
-GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.*.py")
+GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.py")
 GENERATEDFILES     = $(subst $(SCRIPTDIR),$(GENERATEDDIR),$(GENERATEDFILES_SRC:.py=))
 
 PYTHON = python
@@ -58,11 +58,6 @@ html: ipynb2python $(GENERATEDFILES)
 autobuild: ipynb2python $(GENERATEDFILES)
 	$(SPHINXAUTOBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(ALLSPHINXOPTS) -t html
 
-
-# skipping the jupyter-sphinx extension saves a lot of time
-# useful if only doing content (not code) edits
-html_no_jupyter: export SKIP_JUPYTER = 1
-html_no_jupyter: html
 
 htmlsingleproc: ipynb2python
 	$(SPHINXBUILD) -M html $(SOURCEDIR) $(BUILDDIR) $(sed "s/-j auto//g" <<< $(ALLSPHINXOPTS)) -t htmlsingleproc

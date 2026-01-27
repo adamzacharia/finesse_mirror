@@ -360,7 +360,22 @@ cdef class ArraySolution(BaseSolution):
                 if mask and not dws.ignore_sim_mask:
                     self.flatiters[i][index] = np.nan
                 else:
-                    self.flatiters[i][index] = dws.get_output()
+                    dws_output = dws.get_output()
+                    # if both self.flatiters[i][index] and dws.get_output() are
+                    # numpy arrays or both are not, we can directly assign.
+                    # Otherwise, dws output is a 1-element array and we need to
+                    # take its value instead, since we can no longer rely on
+                    # automatic conversion since numpy 2.4, see
+                    # https://numpy.org/doc/stable/release/2.4.0-notes.html#raise-typeerror-on-attempt-to-convert-array-with-ndim-0-to-scalar
+                    if (
+                        isinstance(self.flatiters[i][index], np.ndarray)
+                        or not isinstance(dws_output, np.ndarray)
+                    ):
+                        self.flatiters[i][index] = dws_output
+                    else:
+                        assert dws_output.shape == (1,), \
+                            f"Unexpected shape of dws_output == {dws_output.shape}) prevents conversion to scalar"
+                        self.flatiters[i][index] = dws_output[0]
 
         self._num += 1
         return self._num

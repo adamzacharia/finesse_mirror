@@ -26,10 +26,10 @@ from datetime import datetime
 from pathlib import Path
 
 import sphinxcontrib.katex as katex
-from sphinx.util.docutils import SphinxDirective
 from sphinx.application import Sphinx
 
-import finesse
+# allow us to add custom log messages in sphinx format
+from sphinx.util import logging
 
 # -- Project information -----------------------------------------------------
 
@@ -79,6 +79,7 @@ extensions = [
     "sphinx_toolbox.sidebar_links",
     "sphinx_copybutton",
     "sphinx_prompt",
+    "finesse_sphinx",
 ]
 
 # suppress_warnings = ["autosummary.import_cycle", "autosummary"]
@@ -108,22 +109,11 @@ rst_epilog = """
 """
 
 
-# Mock directive to replace jupyter-execute when skipping it
-class MockDirective(SphinxDirective):
-    has_content = True
+# Create logger to add custom log messages in sphinx format
+logger = logging.getLogger(__name__)
 
-    def run(self):
-        return []
-
-
-# for jupyter-download-script and jupyter-download-nb
-def mock_role(*args, **kwargs):
-    return [[], []]
-
-
-if os.getenv("SKIP_JUPYTER"):
-    warnings.warn("Skipping jupyter_sphinx cells!")
-    extensions.remove("jupyter_sphinx")
+# give summary of used extensions
+logger.info(f"Using extensions: {extensions}")
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
@@ -203,13 +193,6 @@ def setup(app: Sphinx):
     app.add_css_file("theme_overrides.css")
     # app.connect("autodoc-skip-member", skip)
     # app.connect("viewcode-find-source", viewcode_find_source)
-    if os.getenv("SKIP_JUPYTER"):
-        app.add_directive("jupyter-execute", MockDirective)
-        app.add_directive("jupyter-kernel", MockDirective)
-        app.add_directive("jupyter-input", MockDirective)
-        app.add_directive("jupyter-output", MockDirective)
-        app.add_role("jupyter-download-nb", mock_role)
-        app.add_role("jupyter-download-script", mock_role)
 
 
 # Add any paths that contain custom static files (such as style sheets) here,
@@ -217,14 +200,20 @@ def setup(app: Sphinx):
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
-# controlling indices, not sure these commands work at the moment, see also the
-# 'printindex' in latex_elements.
-html_use_index = False
-html_domain_indices = False
 
-latex_use_index = False
+# Index generation variables. See also 'printindex' in latex_elements (below).
+
+# Generate general index in html
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-html_use_index
+html_use_index = True
+
+# Generate domain specific indices in html
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-html_domain_indices
+html_domain_indices = True
+
+# Generate domain specific indices in latex
+# https://www.sphinx-doc.org/en/master/usage/configuration.html#confval-latex_domain_indices
 latex_domain_indices = False
-latex_use_modindex = False
 
 # Custom sidebar templates, must be a dictionary that maps document names
 # to template names.
