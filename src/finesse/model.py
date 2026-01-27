@@ -757,6 +757,27 @@ class Model(Freezable):
 
         return c_net
 
+    def to_node_network(self, optical_only=True):
+        c_net = nx.Graph()
+
+        if optical_only:
+            network = self.optical_network
+        else:
+            network = self.network
+
+        # Add components as nodes.
+        for node_name in network.nodes:
+            node = self.get(node_name)
+            c_net.add_node(node.port.full_name)
+
+        for _u, _v in network.edges:
+            u = self.get(_u).port.full_name
+            v = self.get(_v).port.full_name
+            if (u, v) not in c_net.edges:
+                c_net.add_edge(u, v)
+
+        return c_net
+
     def __nodes_of(self, *node_types) -> list[Node]:
         return [
             attr["weakref"]()
