@@ -29,4 +29,3 @@ been built. It allows you to easily amend and update the model and parameters.
 
     kat_script
     python_api/index.rst
-    symbolics
