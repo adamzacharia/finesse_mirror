@@ -72,3 +72,9 @@ class Freezable:
 
     def items(self):
         return ((key, val) for key, val in self.__dict__.items() if key[0] != "_")
+
+    def keys(self):
+        return [key for key, val in self.items()]
+
+    def values(self):
+        return [val for key, val in self.items()]
