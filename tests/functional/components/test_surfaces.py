@@ -195,6 +195,21 @@ def test_rtl_manual_reference(surface):
         model.run()
 
 
+@surfaces
+def test_rtl_manual_reference_2(surface):
+    model = Model()
+    n = surface.__name__
+    model.parse(
+        f"""
+    var X 0.9
+    {n} m1 R=0.5 T=0.5 L=0
+    """
+    )
+    with pytest.raises(InvalidRTLError):
+        model.m1.T = model.X
+        model.run()
+
+
 @pytest.mark.parametrize("Rc", (0, 0.0))
 @surfaces
 def test_rc__invalid(surface, Rc):
