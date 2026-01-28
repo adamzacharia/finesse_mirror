@@ -524,7 +524,7 @@ cdef class Parameter:
         """Resets the C-level value, to be used in clean-up stage of an action."""
         self.__cvalue =  self.__datatype_cast(self.eval()) # cast to correct datatype
 
-    cdef _set_value(self, value) :
+    cdef _set_value(self, value):
         from finesse.element import ModelElement
         cdef bint is_symbol = isinstance(value, Symbol)
         cdef bint is_callable = (

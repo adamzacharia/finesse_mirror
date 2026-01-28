@@ -2298,6 +2298,7 @@ class Model(Freezable):
         # Notify that the TraceForest needs rebuilding on next beam_trace call
         # when adding an object which can change the forest structure
         self._rebuild_trace_forest = isinstance(obj, (Connector, TraceDependency))
+        self._update_parameter_descendants()
         return obj
 
     @locked_when_built
@@ -3595,17 +3596,7 @@ class Model(Freezable):
             raise NotImplementedError("Custom frequencies not implemented yet")
 
         self.__pre_build_checks()
-
-        # setup parameter descendants for post validation
-        # avoid calling the property twice, maybe this should
-        # just be updated as new components are added and not
-        # calculated on the fly every time
-        symbolic_network = nx.freeze(self.symbolic_network)
-        for node in symbolic_network:
-            par = self.get(node)
-            desc = {self.get(d) for d in nx.descendants(symbolic_network, node)}
-            par.add_descendants(desc)
-
+        self._update_parameter_descendants()
         nx.freeze(self.network)
         self.__is_built = True
         self.__toggle_param_locks(True)
@@ -3634,6 +3625,18 @@ class Model(Freezable):
             "sim",
             simulation_options,
         )
+
+    # TODO better function name
+    def _update_parameter_descendants(self):
+        # setup parameter descendants for post validation
+        # avoid calling the property twice, maybe this should
+        # just be updated as new components are added and not
+        # calculated on the fly every time
+        symbolic_network = nx.freeze(self.symbolic_network)
+        for node in symbolic_network:
+            par = self.get(node)
+            desc = {self.get(d) for d in nx.descendants(symbolic_network, node)}
+            par.add_descendants(desc)
 
     @locked_when_built
     @contextmanager
