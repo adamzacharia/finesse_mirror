@@ -12,14 +12,14 @@ RESLATE       = reslate
 PKGDIR        = ../src/finesse
 SRCFILES      = $(shell find $(PKGDIR) -name "*.py" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.c" -o -name "*.h")
 GENERATEDDIR  = $(SOURCEDIR)/generated
-SCRIPTDIR     = ./scripts
+SCRIPTDIR     = ./scripts/file_generators
 
 # internal
 PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS)
 
-GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.*.py")
+GENERATEDFILES_SRC = $(shell find $(SCRIPTDIR) -name "*.py")
 GENERATEDFILES     = $(subst $(SCRIPTDIR),$(GENERATEDDIR),$(GENERATEDFILES_SRC:.py=))
 
 PYTHON = python
