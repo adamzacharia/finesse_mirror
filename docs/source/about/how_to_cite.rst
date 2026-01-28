@@ -16,9 +16,9 @@ BibTeX
 For those using BibTeX to manage their references, the following BibTeX
 entry can be used to cite the project:
 
-.. literalinclude:: generated/finesse_zenodo.bib
+.. literalinclude:: finesse_zenodo.bib
    :language: bibtex
 
 .. only:: builder_html
 
-  Download file: :download:`finesse_zenodo.bib </generated/finesse_zenodo.bib>`
+  Download file: :download:`finesse_zenodo.bib </finesse_zenodo.bib>`

@@ -16,15 +16,9 @@ the issues, to see if there are any entries that are relevant to your code. See
    changes listed for older versions may no longer be relevant, or contain broken links
    to non-existing documentation pages.
 
-****************************************************************
-`Next Release <.>`_ (????-??-??)
-****************************************************************
-
-Changed
-=======
-
-Added
-=====
+**************************************************************
+`3.0b2 <https://finesse.ifosim.org/docs/3.0b2/>`_ (2026-01-20)
+**************************************************************
 
 - The :attr:`finesse.model.Model.symbolic_network` property and
   :meth:`finesse.model.Model.plot_symbolic_network`. See :ref:`symbolic_graph`
@@ -32,8 +26,8 @@ Added
 Removed
 =======
 
-Fixed
-=====
+- Support for python 3.10 (following `NEP 29
+  <https://numpy.org/neps/nep-0029-deprecation_policy.html#support-table>`_)
 
 
 ****************************************************************

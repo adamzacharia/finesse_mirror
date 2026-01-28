@@ -4,12 +4,6 @@ import psutil
 import pytest
 
 
-@pytest.mark.xfail(
-    reason=(
-        "With numpy 2.4.0 MacOS and Windows fail the memleak test, "
-        "marking them for now as expected to fail. See issue #776"
-    )
-)
 @pytest.mark.parametrize(
     "element",
     [
