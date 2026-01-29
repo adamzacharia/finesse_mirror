@@ -722,7 +722,7 @@ class Model(Freezable):
         """
         symbol_graph = nx.DiGraph()
         for par in self.all_parameters:
-            symbol_graph.add_node(par.full_name)
+            symbol_graph.add_node(par.full_name, par=par)
 
         for par in self.all_parameters:
             if isinstance(par.value, Symbol):
@@ -3629,11 +3629,12 @@ class Model(Freezable):
     def _update_parameter_descendants(self):
         # avoid calling property twice
         symbolic_network = self.symbolic_network
-        for parameter_name in symbolic_network.nodes:
+        for parameter_name, data in symbolic_network.nodes(data=True):
             descendants = {
-                self.get(d) for d in nx.descendants(symbolic_network, parameter_name)
+                symbolic_network.nodes[d]["par"]
+                for d in nx.descendants(symbolic_network, parameter_name)
             }
-            parameter = self.get(parameter_name)
+            parameter = data["par"]
             parameter.add_descendants(descendants)
 
     @locked_when_built
