@@ -3626,17 +3626,15 @@ class Model(Freezable):
             simulation_options,
         )
 
-    # TODO better function name
     def _update_parameter_descendants(self):
-        # setup parameter descendants for post validation
-        # avoid calling the property twice, maybe this should
-        # just be updated as new components are added and not
-        # calculated on the fly every time
-        symbolic_network = nx.freeze(self.symbolic_network)
-        for node in symbolic_network:
-            par = self.get(node)
-            desc = {self.get(d) for d in nx.descendants(symbolic_network, node)}
-            par.add_descendants(desc)
+        # avoid calling property twice
+        symbolic_network = self.symbolic_network
+        for parameter_name in symbolic_network.nodes:
+            descendants = {
+                self.get(d) for d in nx.descendants(symbolic_network, parameter_name)
+            }
+            parameter = self.get(parameter_name)
+            parameter.add_descendants(descendants)
 
     @locked_when_built
     @contextmanager
