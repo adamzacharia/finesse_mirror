@@ -70,9 +70,11 @@ from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
 from .parameter import Parameter
-from finesse.plotting.graph import plot_dcfields_graph, plot_format
+from finesse.plotting.graph import plot_dcfields_graph, plot_format, show_graphviz
 
 from finesse.utilities.collections import OrderedSet
+from finesse.utilities.graph import remove_orphans
+from finesse.symbols import Symbol
 
 
 def load(path: Path):
@@ -706,6 +708,38 @@ class Model(Freezable):
             return self.network.nodes[node]["type"] == NodeType.OPTICAL
 
         return nx.subgraph_view(self.network, filter_node=filter_node)
+
+    @property
+    def symbolic_network(self) -> nx.DiGraph:
+        """
+        Network showing the symbolic relationships between parameters in the model. Note
+        that orphans are removed for clarity.
+
+        Returns
+        -------
+        nx.DiGraph
+            Directional graph of the symbolic relationship between parameter values
+        """
+        symbol_graph = nx.DiGraph()
+        for par in self.all_parameters:
+            symbol_graph.add_node(par.full_name)
+
+        for par in self.all_parameters:
+            if isinstance(par.value, Symbol):
+                for ref_par in par.value.parameters():
+                    symbol_graph.add_edge(ref_par.full_name, par.full_name)
+        remove_orphans(symbol_graph, inplace=True)
+        return symbol_graph
+
+    def plot_symbolic_network(self) -> None:
+        """Visualize the symbolic network with graphviz."""
+        show_graphviz(
+            nx.drawing.nx_agraph.to_agraph(self.symbolic_network),
+            format="svg",
+            layout="dot",
+            path=None,
+            show=True,
+        )
 
     def to_component_network(self, add_edge_info: bool = False):
         """Generate an undirected graph containing components as the nodes of the graph
