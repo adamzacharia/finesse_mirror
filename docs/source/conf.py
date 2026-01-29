@@ -546,7 +546,7 @@ autosummary_generate_overwrite = False
 
 # -- Options for sphinxcontrib-bibtex extension ------------------------------
 
-bibtex_bibfiles = ["zbiblio/refs.bib"]
+bibtex_bibfiles = ["appendix/zbiblio/refs.bib"]
 bibtex_default_style = "unsrt"
 
 # -- Options for Jupyter Sphinx extension ---------------------------------
