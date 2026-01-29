@@ -20,3 +20,4 @@ package manager.
     /install/conda
     /install/source/index.rst
     /install/updating
+    /install/extensions

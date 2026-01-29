@@ -1,8 +1,9 @@
 
 .. _migration:
 
+================================
 Migrating from Pykat + Finesse 2
---------------------------------
+================================
 
 Many of the features from Pykat have been integrated directly into |Finesse| 3 and in
 some cases, expanded. This leads to some important difference in the usual recipes to

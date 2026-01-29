@@ -9,7 +9,7 @@
   examples/index
   usage/index
   developer/index
-  appendix
+  appendix/index
   indexes
 
 .. sidebar-links::
