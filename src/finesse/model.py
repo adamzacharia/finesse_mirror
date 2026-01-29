@@ -718,7 +718,7 @@ class Model(Freezable):
         Returns
         -------
         nx.DiGraph
-            _description_
+            Directional graph of the symbolic relationship between parameter values
         """
         symbol_graph = nx.DiGraph()
         for par in self.all_parameters:

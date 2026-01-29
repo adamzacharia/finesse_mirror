@@ -20,8 +20,13 @@ the issues, to see if there are any entries that are relevant to your code. See
 `3.0b2 <https://finesse.ifosim.org/docs/3.0b2/>`_ (2026-01-20)
 **************************************************************
 
-- The :attr:`finesse.model.Model.symbolic_network` property and
-  :meth:`finesse.model.Model.plot_symbolic_network`. See :ref:`symbolic_graph`
+Added
+=====
+
+- New method to visualize symbolic relationships between parameters:
+  :meth:`finesse.model.Model.plot_symbolic_network` using the
+  :attr:`finesse.model.Model.symbolic_network` property. See :ref:`symbolic_graph` for
+  an example
 
 Removed
 =======
