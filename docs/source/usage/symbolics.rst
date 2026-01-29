@@ -144,9 +144,7 @@ It can be visualized with :meth:`finesse.model.Model.plot_symbolic_network`:
 
 This object returned by :attr:`finesse.model.Model.symbolic_network` is a
 :class:`networkx.DiGraph` object, which you can explore with standard networkx
-functions.
-
-You can find out whether two parameters are linked symbolically:
+functions. For example, you can find out whether two parameters are linked symbolically:
 
 .. jupyter-execute::
 
@@ -161,8 +159,7 @@ Or which parameters depend on a certain parameter:
     nx.descendants(model.symbolic_network, 'X')
 
 See the `networkx
-<https://networkx.org/documentation/stable/reference/introduction.html>`_ documentation
-for more options
+<https://networkx.org/documentation/stable/reference/introduction.html>`_ documentation for more options.
 
 
 Variables vs ParameterRef
