@@ -33,9 +33,9 @@ class ConnectorReplacer:
         for alias in aliases:
             new_kat = re.sub(f"{alias}\\s+{self.connector.name}.*?\\n", sub, new_kat)
 
-        # replace ports (assume all spaces use the short 's' name)
-        new_kat = re.sub(f"(s.*)({self.connector.name}\\.p1)", r"\1" + p_in, new_kat)
-        new_kat = re.sub(f"(s.*)({self.connector.name}\\.p2)", r"\1" + p_out, new_kat)
+        # replace ports wherever they occur
+        new_kat = new_kat.replace(self.connector.p1.full_name, p_in)
+        new_kat = new_kat.replace(self.connector.p2.full_name, p_out)
 
         # remove comments (maybe not good)
         new_kat = new_kat.replace(

@@ -173,3 +173,30 @@ space l1_p1__m1_p1 portA=l1.p1 portB=m_miron.p1
 space m1_p2__m2_p1 portA=m_miron.p2 portB=m2.p1"""
 
     compare_kat(new_kat, expected)
+
+
+def test_detectors():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+ad amp1 m1.p1.i f=0
+ad amp2 m1.p1.o f=0
+pd pow1 m1.p2.i
+pd pow2 m1.p2.o
+"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+ad amp1 m_miron.p1.i f=0
+ad amp2 m_miron.p1.o f=0
+pd pow1 m_miron.p2.i
+pd pow2 m_miron.p2.o"""
+
+    compare_kat(new_kat, expected)
