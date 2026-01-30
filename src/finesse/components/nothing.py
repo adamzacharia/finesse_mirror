@@ -1,11 +1,6 @@
 """Contains the class :class:`.Nothing` which represents an empty/null point in a
 configuration."""
 
-from __future__ import annotations
-
-import re
-from typing import TYPE_CHECKING
-
 import numpy as np
 
 from finesse.components.general import Connector, InteractionType
@@ -13,9 +8,6 @@ from finesse.components.node import NodeType, NodeDirection
 from finesse.components.workspace import ConnectorWorkspace
 from finesse.symbols import Matrix, Constant
 from finesse.tracing import abcd
-
-if TYPE_CHECKING:
-    from finesse import Model
 
 
 class NothingWorkspace(ConnectorWorkspace):
@@ -124,29 +116,3 @@ class Nothing(Connector):
 
     def _fill_signal(self, ws):
         self._fill_optical_matrix(ws, ws.sim.signal, ws.signal.connections)
-
-    def replace(self, sub: str, p_in: str, p_out: str, verbose: bool = True) -> Model:
-        from finesse import Model
-
-        if self._model is None:
-            raise Exception
-        assert isinstance(self._model, Model)
-        kat = self._model.unparse().strip()
-        if not sub.endswith("\n"):
-            sub += "\n"
-        kat = re.sub(f"pl {self.name}\\s*\\n", sub, kat)
-        # replace ports (assume all spaces use the short 's' name)
-        kat = re.sub(f"(s.*)({self.name}\\.p1)", r"\1" + p_in, kat)
-        kat = re.sub(f"(s.*)({self.name}\\.p2)", r"\1" + p_out, kat)
-        # remove comments (maybe not good)
-        kat = kat.replace(
-            "# Items below could not be matched to original script, or were not present when the model was originally parsed.",
-            "",
-        )
-        kat = kat.strip()
-        # make new model
-        if verbose:
-            print(kat)
-        new_mod = Model()
-        new_mod.parse(kat)
-        return new_mod

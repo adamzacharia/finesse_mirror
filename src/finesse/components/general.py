@@ -1,25 +1,26 @@
 """Top-level objects which specific optical, and otherwise, components should inherit
 from."""
 
-from copy import copy
-from collections import OrderedDict
+import abc
 import enum
 import logging
 import numbers
+from collections import OrderedDict
+from copy import copy
 
 import numpy as np
 
 from finesse.components.node import NodeType, Port
+from finesse.components.replace import ConnectorReplacer
+from finesse.element import ModelElement
 from finesse.exceptions import (
     ComponentNotConnected,
-    NoCouplingError,
-    NoABCDCoupling,
     DoubleConnectionError,
+    NoABCDCoupling,
+    NoCouplingError,
 )
 from finesse.utilities import check_name, is_iterable
-from finesse.element import ModelElement
 from finesse.utilities.misc import DeprecationHelper
-
 
 LOGGER = logging.getLogger(__name__)
 
@@ -331,7 +332,7 @@ class NoiseGenerator:
 
 
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
-class Connector(ModelElement):
+class Connector(ModelElement, abc.ABC):
     """Base class for any component which connects nodes together.
 
     Internally it stores the nodes and the connections associated with the component. During the
@@ -863,6 +864,40 @@ class Connector(ModelElement):
             return Ms
 
         return Mn
+
+    # TODO think about signature for two-point and 4-point connector?
+    # TODO mechanical connector is 1-point connector?
+    # @abc.abstractmethod
+    # def replace(self, new_kat: str) -> str:
+    #     pass
+
+
+class OnePointConnector(Connector):
+
+    def replace(self, new_kat: str) -> str:
+        raise NotImplementedError
+
+
+class TwoPointConnector(Connector):
+
+    # TODO we can probably move these to a separate module so we can
+    # separate out into functions we can test separately
+    def replace(self, sub: str, p_in: str, p_out: str, verbose: bool = True) -> str:
+        return ConnectorReplacer(
+            self._model.unparse(warnings=False)
+            .strip()
+            .replace(
+                "# Items below could not be matched to original script, or were not present when the model was originally parsed.",
+                "",
+            ),
+            self,
+        ).replace(sub, p_in, p_out, verbose=verbose)
+
+
+class FourPointConnector(Connector):
+
+    def replace(self, new_kat: str) -> str:
+        raise NotImplementedError
 
 
 class MechanicalConnector(Connector):

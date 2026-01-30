@@ -436,3 +436,7 @@ class Space(Connector):
         return super().ABCD(
             from_node, to_node, direction, symbolic, copy, retboth, allow_reverse
         )
+
+    # replacing spaces makes now sense, you can only replace with another space
+    def replace(self, new_kat: str) -> str:
+        raise NotImplementedError

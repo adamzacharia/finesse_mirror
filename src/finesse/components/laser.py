@@ -352,3 +352,7 @@ class Laser(Connector, FrequencyGenerator):
             power_frac, phase = self.power_coeffs.get((n, m), (0, 0))
             E[i] = np.sqrt(total_power * power_frac) * np.exp(1j * phase / 180 * np.pi)
         return E
+
+    # TODO I don't think you should be replacing lasers
+    def replace(self, new_kat: str) -> str:
+        raise NotImplementedError

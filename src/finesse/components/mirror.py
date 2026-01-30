@@ -12,6 +12,7 @@ from finesse.components.general import (
     InteractionType,
     NoiseType,
     LocalDegreeOfFreedom,
+    TwoPointConnector,
 )
 from finesse.components.surface import Surface
 from finesse.components.node import NodeType, NodeDirection
@@ -45,7 +46,7 @@ LOGGER = logging.getLogger(__name__)
 @float_parameter("ybeta", "Pitch misalignment", units="radians")
 @bool_parameter("misaligned", "Misaligns mirror reflection (R=0 when True)")
 # IMPORTANT: renaming this class impacts the katscript spec and should be avoided!
-class Mirror(Surface):
+class Mirror(Surface, TwoPointConnector):
     """The mirror component represents a thin dielectric surface with associated
     properties such as reflectivity, tuning, and radius of curvature. Mirror components
     are nominally at normal incidence to the beams. It has two optical ports `p1` and

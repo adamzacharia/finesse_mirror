@@ -2452,7 +2452,7 @@ class Model(Freezable):
         parse_legacy_file(path, model=self)
         return self
 
-    def unparse(self, inplace=True):
+    def unparse(self, inplace=True, warnings=True):
         """Serialise the model to kat script.
 
         Returns
@@ -2462,7 +2462,9 @@ class Model(Freezable):
         """
         from .script import unparse
 
-        return unparse(self, ref_graph=self.syntax_graph if inplace else None)
+        return unparse(
+            self, ref_graph=self.syntax_graph if inplace else None, warnings=warnings
+        )
 
     def unparse_file(self, path, inplace=True):
         """Serialise the model to kat script in a file.

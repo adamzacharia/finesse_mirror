@@ -128,7 +128,7 @@ class KatUnbuilder:
     # Reverse dicts for various types.
     LITERAL_MAP = dict((value, key) for key, value in LITERALS.items())
 
-    def __init__(self, spec=None):
+    def __init__(self, show_warnings=True, spec=None):
         if spec is None:
             from .spec import KATSPEC as spec
 
@@ -137,6 +137,7 @@ class KatUnbuilder:
         self._position = None
         self._stack = None  # Tracks _fill level.
         self._has_fixmes = False
+        self.show_warnings = show_warnings
         self.__tmp_regen_warnings = set()  # Warnings for not-yet-implemented regens.
 
     def unbuild(self, *args, **kwargs):
@@ -238,10 +239,11 @@ class KatUnbuilder:
         # Trigger log messages for unimplemented intent-preserving unparsing behaviours.
         # This should be removed eventually once regeneration works for all KatScript
         # patterns.
-        for msg in self.__tmp_regen_warnings:
-            # User can't really do anything about this, so trigger a log message instead
-            # of a proper warning.
-            LOGGER.warning(msg)
+        if self.show_warnings:
+            for msg in self.__tmp_regen_warnings:
+                # User can't really do anything about this, so trigger a log message
+                # instead of a proper warning.
+                LOGGER.warning(msg)
 
         # Trigger a warning if a "fixme" value was dumped.
         if self._has_fixmes:
