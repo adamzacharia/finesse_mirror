@@ -1,5 +1,6 @@
 .. _migrate_trace:
 
+===============
 Trace verbosity
 ===============
 

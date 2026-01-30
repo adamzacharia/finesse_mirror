@@ -79,6 +79,7 @@ The following linear equations can be used to describe the coupling:
         a_{2}
     \end{pmatrix}
 
+.. _tuning_def:
 Tuning
 ******
 
