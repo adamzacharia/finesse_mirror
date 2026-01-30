@@ -1,0 +1,175 @@
+from difflib import unified_diff
+
+
+from finesse import Model
+
+
+def compare_kat(a: str, b: str):
+    if a != b:
+        raise AssertionError("\n".join(unified_diff(a.splitlines(), b.splitlines())))
+
+
+def test_explicit_space():
+    # CASE 1: simple linear model using explicit spaces
+
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+m m1
+s s2 m1.p2 m2.p1
+m m2"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+s s1 l1.p1 m_miron.p1
+m m_miron R=0.5 T=0.5 L=0.0
+s s2 m_miron.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+
+    compare_kat(new_kat, expected)
+
+
+# CASE 2: using mirror aliases
+def test_aliases():
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+mirror m1 R=0.5 T=0.5 L=0.0
+s s2 m1.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+s s1 l1.p1 m_miron.p1
+m m_miron R=0.5 T=0.5 L=0.0
+s s2 m_miron.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+
+    compare_kat(new_kat, expected)
+
+
+# CASE 3: using arbitrary whitespace in katscript (seems to be removed by the unparsers?)
+def test_whitespace():
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+mirror           m1 R=0.5 T=0.5 L=0.0
+s s2 m1.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+s s1 l1.p1 m_miron.p1
+m m_miron R=0.5 T=0.5 L=0.0
+s s2 m_miron.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+
+    compare_kat(new_kat, expected)
+
+
+# CASE 4: replacing an end mirror
+def test_single_connection():
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+mirror m1 R=0.5 T=0.5 L=0.0"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+s s1 l1.p1 m_miron.p1
+m m_miron R=0.5 T=0.5 L=0.0"""
+
+    compare_kat(new_kat, expected)
+
+
+# CASE 5: using the 'link' command with explicit ports
+# unparsers turns links into spaces
+def test_link_explicit():
+    model = Model(
+        """\
+l l1
+link(l1.p1, m1.p1)
+mirror m1 R=0.5 T=0.5 L=0.0
+link(m1.p2, m2.p1)
+m m2 R=0.5 T=0.5 L=0.0"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+
+m m_miron R=0.5 T=0.5 L=0.0
+
+m m2 R=0.5 T=0.5 L=0.0
+
+space l1_p1__m1_p1 portA=l1.p1 portB=m_miron.p1
+space m1_p2__m2_p1 portA=m_miron.p2 portB=m2.p1"""
+
+    compare_kat(new_kat, expected)
+
+
+# CASE 6: using the 'link' command without explicit ports
+def test_link_implicit():
+    model = Model(
+        """\
+l l1
+link(l1, m1)
+mirror m1 R=0.5 T=0.5 L=0.0
+link(m1, m2)
+m m2 R=0.5 T=0.5 L=0.0"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        p_in="m_miron.p1",
+        p_out="m_miron.p2",
+        verbose=False,
+    )
+    expected = """\
+l l1
+
+m m_miron R=0.5 T=0.5 L=0.0
+
+m m2 R=0.5 T=0.5 L=0.0
+
+space l1_p1__m1_p1 portA=l1.p1 portB=m_miron.p1
+space m1_p2__m2_p1 portA=m_miron.p2 portB=m2.p1"""
+
+    compare_kat(new_kat, expected)
