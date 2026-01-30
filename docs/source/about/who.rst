@@ -6,7 +6,7 @@ Who is the Finesse Team
 
 
 |Finesse| has been developed with the help of many people over more than 25 years.
-Thanks to everyone who has improved |Finesse| by contributing code, bug reports,
+We are very grateful to everyone who has improved |Finesse| by contributing code, bug reports,
 documentation, training and support for students and input on the design, features, and
 the future development of the software.
 
