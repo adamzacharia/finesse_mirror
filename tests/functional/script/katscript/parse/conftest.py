@@ -238,7 +238,6 @@ def DIRECTIVES_REFERENCE() -> set[str]:
         "noise",
         "noise_projection",
         "nothing",
-        "pl",
         "noxaxis",
         "obp",
         "operator",
