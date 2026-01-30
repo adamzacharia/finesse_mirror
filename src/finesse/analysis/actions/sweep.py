@@ -207,16 +207,13 @@ class Sweep(Action):
         if self.reset_parameter:
             with warnings.catch_warnings():
                 warnings.filterwarnings("ignore", category=ModelParameterSettingWarning)
-
                 # Reset all parameters and if we were changing a geometric parameter
                 # reset the beamtrace data to initial state
                 for i, param in zip(initial, changing_parameters):
                     param.value = i
-
                 # Ensure the __cvalue of each symbolic parameter gets reset accordingly
                 for param in state.sim.changing_parameters:
                     param._reset_cvalue()
-
                 if any(
                     type(p) is GeometricParameter and p.is_symbolic
                     for p in state.sim.changing_parameters

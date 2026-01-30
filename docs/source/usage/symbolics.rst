@@ -115,6 +115,52 @@ keep the reflectivity the correct value:
     # or with Python
     model.m1.R = 1 - model.m1.T.ref
 
+.. _symbolic_graph:
+
+
+Visualizing the symbolic graph
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Symbolic references in your model can grow quite complex. Sometimes you may be wondering
+which parameters will be impacted when another parameter or variable is updated. The
+symbol relationships are stored in the :attr:`finesse.model.Model.symbolic_network`
+attribute.
+
+It can be visualized with :meth:`finesse.model.Model.plot_symbolic_network`:
+
+.. jupyter-execute::
+
+    model = finesse.Model()
+    model.parse(
+        """\
+    var Y 0.5
+    var X Y
+    var Z 10
+    m m1 R=1-m1.T T=X phi=X+Z
+        """
+    )
+    model.plot_symbolic_network()
+
+
+This object returned by :attr:`finesse.model.Model.symbolic_network` is a
+:class:`networkx.DiGraph` object, which you can explore with standard networkx
+functions. For example, you can find out whether two parameters are linked symbolically:
+
+.. jupyter-execute::
+
+    import networkx as nx
+
+    nx.has_path(model.symbolic_network, 'Y', 'm1.L')
+
+Or which parameters depend on a certain parameter:
+
+.. jupyter-execute::
+
+    nx.descendants(model.symbolic_network, 'X')
+
+See the `networkx
+<https://networkx.org/documentation/stable/reference/introduction.html>`_ documentation for more options.
+
 
 Variables vs ParameterRef
 ~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -68,3 +68,13 @@ def test_freezable_iter():
 def test_freezable_items():
     f = FreezableTest()
     assert tuple(f.items()) == (("a", 1), ("b", 2))
+
+
+def test_freezable_keys():
+    f = FreezableTest()
+    assert f.keys() == ["a", "b"]
+
+
+def test_freezable_values():
+    f = FreezableTest()
+    assert f.values() == [1, 2]
