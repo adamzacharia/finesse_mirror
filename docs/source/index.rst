@@ -11,13 +11,14 @@
   developer/index
   appendix/index
   indexes
-  living_review/index
+
 
 .. sidebar-links::
-  :caption: External links
+   :caption: External resources
 
-  Finesse source <https://gitlab.com/ifosim/finesse/finesse3/>
-  Finesse 3 home <https://finesse.ifosim.org/>
+   Finesse source <https://gitlab.com/ifosim/finesse/finesse3/>
+   Finesse 3 home <https://finesse.ifosim.org/>
+   living_review/index
 
 
 .. only:: latex
