@@ -8,9 +8,7 @@ ctypedef np.complex128_t complex_t
 
 
 cdef:
-    double complex COMPLEX_0 = 0.0
-    double complex COMPLEX_1 = 1.0
-    double complex COMPLEX_I = 1.0j
+    const double complex COMPLEX_0 = {0.0}
 
 
 IF UNAME_SYSNAME != "Windows":
