@@ -69,7 +69,7 @@ from finesse.utilities.network_filter import NetworkType
 from .warnings import ModelParameterSettingWarning, CavityUnstableWarning
 from .simulations import BaseSimulation
 from .simulations.base import ModelSettings
-from .parameter import Parameter
+from .parameter import Parameter, ParameterRef
 from finesse.plotting.graph import plot_dcfields_graph, plot_format, show_graphviz
 
 from finesse.utilities.collections import OrderedSet
@@ -722,11 +722,18 @@ class Model(Freezable):
         """
         symbol_graph = nx.DiGraph()
         for par in self.all_parameters:
+            if isinstance(par, ParameterRef):
+                par = par.parameter
             symbol_graph.add_node(par.full_name, par=par)
 
         for par in self.all_parameters:
             if isinstance(par.value, Symbol):
                 for ref_par in par.value.parameters():
+                    if isinstance(ref_par, ParameterRef):
+                        ref_par = ref_par.parameter
+                    # during some flows a component will be added with references
+                    # to a component that is not in the model graph yet
+                    symbol_graph.add_node(ref_par.full_name, par=ref_par)
                     symbol_graph.add_edge(ref_par.full_name, par.full_name)
         remove_orphans(symbol_graph, inplace=True)
         return symbol_graph
