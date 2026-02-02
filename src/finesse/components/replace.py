@@ -23,6 +23,7 @@ class ConnectorReplacer:
     def replace(
         self,
         sub: str,
+        component: None | Connector = None,
         optical_ports: None | list[str] = None,
         mechanical_ports: None | list[str] = None,
         electrical_ports: None | list[str] = None,
@@ -45,6 +46,20 @@ class ConnectorReplacer:
         for alias in aliases:
             new_kat = re.sub(f"{alias}\\s+{self.connector.name}.*?\\n", sub, new_kat)
 
+        # replace the component name itself (like in a pendulum)
+        # we have to use regex patterns, since, unlike port/node names, a component
+        # name can be used inside another name (m m1, m m1_AR)
+
+        ## case1: name surrounded by whitespace
+
+        ## case2: name directly followed by a comment
+
+        ## case3: = followed by the name
+
+        # TODO what about being used in symbolics?
+
+        # TODO this also replaces ports as part of nodes, which may not be what the
+        # user intended?
         # replace ports wherever they occur
         for i, port in enumerate(self.connector.optical_ports):
             if port.full_name in new_kat:
