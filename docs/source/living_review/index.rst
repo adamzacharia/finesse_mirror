@@ -1,3 +1,4 @@
+:tocdepth: 1
 .. _living_review:
 
 Living Review
@@ -14,28 +15,27 @@ The article contains a number of |Finesse| examples which are in a now outdated 
 3 syntax below.
 
 .. toctree::
-    :maxdepth: 2
 
-    2p7p1_mirror_r_and_t
-    2p7p2_mirror_tuning
-    3p8p1_modulation_index
-    3p8p2_mirror_modulation
-    4p3p1_optical_beat
-    5p6p1_cavity_power
-    5p6p2_michelson_power
-    5p6p3_michelson_gw_response
-    6p7p1_optical_spring
-    6p7p2_homodyne_detector
-    6p7p3_qt_noise_limited_ifo_sensitivity
-    7p5p1_michelson_with_arm_cavities
-    7p5p2_michelson_with_signal_recycling
-    7p5p3_sagnac_interferometer
-    8p17p1_michelson_modulation
-    8p17p2_cavity_power_and_slope
-    8p17p3_michelson_schnupp_modulation
-    9p17p1_beam_parameter_tracing
-    9p17p2_telescope_and_gouy_phase
-    10p9p1_higher_order_mode_resonances
-    10p9p2_mode_cleaner
-    10p9p3_misaligned_cavity
-    10p9p4_thermal_cavity
+    2.7.1_mirror_r_and_t
+    2.7.2_mirror_tuning
+    3.8.1_modulation_index
+    3.8.2_mirror_modulation
+    4.3.1_optical_beat
+    5.6.1_cavity_power
+    5.6.2_michelson_power
+    5.6.3_michelson_gw_response
+    6.7.1_optical_spring
+    6.7.2_homodyne_detector
+    6.7.3_qt_noise_limited_ifo_sensitivity
+    7.5.1_michelson_with_arm_cavities
+    7.5.2_michelson_with_signal_recycling
+    7.5.3_sagnac_interferometer
+    8.17.1_michelson_modulation
+    8.17.2_cavity_power_and_slope
+    8.17.3_michelson_schnupp_modulation
+    9.17.1_beam_parameter_tracing
+    9.17.2_telescope_and_gouy_phase
+    10.9.1_higher_order_mode_resonances
+    10.9.2_mode_cleaner
+    10.9.3_misaligned_cavity
+    10.9.4_thermal_cavity

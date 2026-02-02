@@ -17,6 +17,16 @@ the issues, to see if there are any entries that are relevant to your code. See
    to non-existing documentation pages.
 
 **************************************************************
+`3.x <https://finesse.ifosim.org/docs/3.x/>`_ (YYYY-MM-DD)
+**************************************************************
+
+Added
+=====
+- Add living review examples in the documentation and a link to them as an
+  external resource
+
+
+**************************************************************
 `3.0b2 <https://finesse.ifosim.org/docs/3.0b2/>`_ (2026-01-20)
 **************************************************************
 
