@@ -391,7 +391,7 @@ class Connector(ModelElement, abc.ABC):
         return self.__nodes_of(NodeType.ELECTRICAL, NodeType.MECHANICAL)
 
     @property
-    def ports(self):
+    def ports(self) -> tuple[Port, ...]:
         """Retrieves the ports available at the object.
 
         Returns
@@ -400,6 +400,39 @@ class Connector(ModelElement, abc.ABC):
             Read-only tuple of the ports available at this object.
         """
         return tuple(self.__ports.values())
+
+    @property
+    def optical_ports(self) -> tuple[Port, ...]:
+        """Retrieves the optical ports available at the object.
+
+        Returns
+        -------
+        tuple
+            Read-only tuple of the optical ports available at this object.
+        """
+        return tuple(p for p in self.__ports.values() if p.type == NodeType.OPTICAL)
+
+    @property
+    def mechanical_ports(self) -> tuple[Port, ...]:
+        """Retrieves the mechanical ports available at the object.
+
+        Returns
+        -------
+        tuple
+            Read-only tuple of the ports available at this object.
+        """
+        return tuple(p for p in self.__ports.values() if p.type == NodeType.MECHANICAL)
+
+    @property
+    def electrical_ports(self) -> tuple[Port, ...]:
+        """Retrieves the electrical ports available at the object.
+
+        Returns
+        -------
+        tuple
+            Read-only tuple of the ports available at this object.
+        """
+        return tuple(p for p in self.__ports.values() if p.type == NodeType.ELECTRICAL)
 
     def _add_port(self, name, type):
         """Creates either an electrical, mechanical, or optical port for this component.
@@ -882,7 +915,14 @@ class TwoPointConnector(Connector):
 
     # TODO we can probably move these to a separate module so we can
     # separate out into functions we can test separately
-    def replace(self, sub: str, p_in: str, p_out: str, verbose: bool = True) -> str:
+    def replace(
+        self,
+        sub: str,
+        optical_ports: None | list[str] = None,
+        mechanical_ports: None | list[str] = None,
+        electrical_ports: None | list[str] = None,
+        verbose: bool = True,
+    ) -> str:
         return ConnectorReplacer(
             self._model.unparse(warnings=False)
             .strip()
@@ -891,7 +931,13 @@ class TwoPointConnector(Connector):
                 "",
             ),
             self,
-        ).replace(sub, p_in, p_out, verbose=verbose)
+        ).replace(
+            sub,
+            optical_ports=optical_ports,
+            mechanical_ports=mechanical_ports,
+            electrical_ports=electrical_ports,
+            verbose=verbose,
+        )
 
 
 class FourPointConnector(Connector):

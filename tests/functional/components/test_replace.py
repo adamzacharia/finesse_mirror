@@ -1,7 +1,9 @@
 from difflib import unified_diff
 
+import pytest
 
 from finesse import Model
+from finesse.components.replace import MissingReplacementError
 
 
 def compare_kat(a: str, b: str):
@@ -23,8 +25,7 @@ m m2"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -35,6 +36,54 @@ s s2 m_miron.p2 m2.p1
 m m2 R=0.5 T=0.5 L=0.0"""
 
     compare_kat(new_kat, expected)
+
+
+def test_optical_ports_too_short():
+    # CASE 1: simple linear model using explicit spaces
+
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+m m1
+s s2 m1.p2 m2.p1
+m m2"""
+    )
+
+    with pytest.raises(MissingReplacementError):
+        model.m1.replace(
+            "m m_miron R=0.5 T=0.5 L=0.0",
+            optical_ports=[
+                "m_miron.p1",
+            ],
+            verbose=False,
+        )
+
+
+def test_optical_ports_none():
+    # CASE 1: simple linear model using explicit spaces
+
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+m m1
+s s2 m1.p2 m2.p1
+m m2"""
+    )
+
+    with pytest.raises(MissingReplacementError):
+        model.m1.replace(
+            "m m_miron R=0.5 T=0.5 L=0.0",
+            optical_ports=None,
+            verbose=False,
+        )
+
+
+def test_optical_ports_none_allowed():
+    model = Model("m m1 R=0.5 T=0.5 L=0.0")
+    new_kat = model.m1.replace("m m_miron R=0.5 T=0.5 L=0.0", verbose=False)
+    assert new_kat == "m m_miron R=0.5 T=0.5 L=0.0"
 
 
 # CASE 2: using mirror aliases
@@ -50,8 +99,7 @@ m m2 R=0.5 T=0.5 L=0.0"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -77,8 +125,7 @@ m m2 R=0.5 T=0.5 L=0.0"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -102,8 +149,7 @@ mirror m1 R=0.5 T=0.5 L=0.0"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -128,8 +174,7 @@ m m2 R=0.5 T=0.5 L=0.0"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -158,8 +203,7 @@ m m2 R=0.5 T=0.5 L=0.0"""
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\
@@ -188,8 +232,7 @@ pd pow2 m1.p2.o
 
     new_kat = model.m1.replace(
         "m m_miron R=0.5 T=0.5 L=0.0",
-        p_in="m_miron.p1",
-        p_out="m_miron.p2",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
         verbose=False,
     )
     expected = """\

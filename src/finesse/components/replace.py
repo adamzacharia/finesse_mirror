@@ -4,9 +4,14 @@ import re
 from typing import TYPE_CHECKING
 
 from finesse.env import is_interactive
+from finesse.exceptions import FinesseException
 
 if TYPE_CHECKING:
     from finesse.components.general import Connector
+
+
+class MissingReplacementError(FinesseException):
+    pass
 
 
 class ConnectorReplacer:
@@ -15,7 +20,14 @@ class ConnectorReplacer:
         self.katscript: str = katscript
         self.connector: Connector = connector
 
-    def replace(self, sub: str, p_in: str, p_out: str, verbose: bool = True) -> str:
+    def replace(
+        self,
+        sub: str,
+        optical_ports: None | list[str] = None,
+        mechanical_ports: None | list[str] = None,
+        electrical_ports: None | list[str] = None,
+        verbose: bool = True,
+    ) -> str:
         # prevent circular import
         from finesse.script.spec import KATSPEC
 
@@ -34,8 +46,19 @@ class ConnectorReplacer:
             new_kat = re.sub(f"{alias}\\s+{self.connector.name}.*?\\n", sub, new_kat)
 
         # replace ports wherever they occur
-        new_kat = new_kat.replace(self.connector.p1.full_name, p_in)
-        new_kat = new_kat.replace(self.connector.p2.full_name, p_out)
+        for i, port in enumerate(self.connector.optical_ports):
+            if port.full_name in new_kat:
+                if optical_ports is None:
+                    raise MissingReplacementError(
+                        f"No replacement port for '{port.full_name}'"
+                    )
+                try:
+                    replace_port = optical_ports[i]
+                except IndexError:
+                    raise MissingReplacementError(
+                        f"No replacement port for '{port.full_name}'"
+                    )
+                new_kat = new_kat.replace(port.full_name, replace_port)
 
         # remove comments (maybe not good)
         new_kat = new_kat.replace(
