@@ -8,11 +8,16 @@ from finesse.cymath.complex cimport DenseZVector, DenseZMatrix
 ctypedef np.npy_intp SIZE_t
 
 cdef extern from "klu.h":
-    cdef int KLU_OK = 0
-    cdef int KLU_SINGULAR = 1
-    cdef int KLU_OUT_OF_MEMORY = -2
-    cdef int KLU_INVALID = -3
-    cdef int KLU_TOO_LARGE = -4
+    # Note, these are #define in klu.h and from the cython docs:
+    # "If the header file uses macros to define constants, translate them into a
+    #  normal external variable declaration."
+    # See
+    # https://cython.readthedocs.io/en/latest/src/userguide/external_C_code.html#referencing-c-header-files
+    int KLU_OK
+    int KLU_SINGULAR
+    int KLU_OUT_OF_MEMORY
+    int KLU_INVALID
+    int KLU_TOO_LARGE
 
     ctypedef long SuiteSparse_long
 
