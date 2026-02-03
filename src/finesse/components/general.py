@@ -905,7 +905,7 @@ class Connector(ModelElement, abc.ABC):
         optical_ports: None | list[str] = None,
         mechanical_ports: None | list[str] = None,
         electrical_ports: None | list[str] = None,
-        verbose: bool = True,
+        verbose: bool = False,
     ) -> str:
         return ConnectorReplacer(
             self._model.unparse(warnings=False)

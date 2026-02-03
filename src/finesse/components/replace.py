@@ -28,7 +28,7 @@ class ConnectorReplacer:
         optical_ports: None | list[str] = None,
         mechanical_ports: None | list[str] = None,
         electrical_ports: None | list[str] = None,
-        verbose: bool = True,
+        verbose: bool = False,
     ) -> str:
         # prevents merging two lines together
         if not sub.endswith("\n"):
