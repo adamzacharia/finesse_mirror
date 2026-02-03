@@ -1,13 +1,15 @@
 import copy
 from difflib import HtmlDiff, unified_diff
 import re
-from typing import TYPE_CHECKING
+
+# from typing import TYPE_CHECKING
 
 from finesse.env import is_interactive
 from finesse.exceptions import FinesseException
 
-if TYPE_CHECKING:
-    from finesse.components.general import Connector
+# TODO fix type hints?
+# if TYPE_CHECKING:
+#     from finesse.components.general import Connector
 
 
 class MissingReplacementError(FinesseException):
@@ -16,14 +18,14 @@ class MissingReplacementError(FinesseException):
 
 class ConnectorReplacer:
 
-    def __init__(self, katscript, connector: Connector) -> None:
+    def __init__(self, katscript, connector) -> None:
         self.katscript: str = katscript
-        self.connector: Connector = connector
+        self.connector = connector
 
     def replace(
         self,
         sub: str,
-        component: None | Connector = None,
+        component: str | None = None,
         optical_ports: None | list[str] = None,
         mechanical_ports: None | list[str] = None,
         electrical_ports: None | list[str] = None,
@@ -43,18 +45,35 @@ class ConnectorReplacer:
         # don't override, so you could call this multiple times
         new_kat = copy.copy(self.katscript)
 
+        # replace the line constructing the connector we are replacing
         for alias in aliases:
             new_kat = re.sub(f"{alias}\\s+{self.connector.name}.*?\\n", sub, new_kat)
 
-        # replace the component name itself (like in a pendulum)
+        # replace references to the component name itself (like in a pendulum)
         # we have to use regex patterns, since, unlike port/node names, a component
         # name can be used inside another name (m m1, m m1_AR)
 
-        ## case1: name surrounded by whitespace
-
-        ## case2: name directly followed by a comment
-
-        ## case3: = followed by the name
+        lines = new_kat.splitlines(keepends=True)
+        patterns = [
+            " {} ",  # name surrounded by whitespace
+            " {}\n",  # name surrounded by whitespace and newline
+            " {}#",  # name directly followed by a comment
+            "={} ",  # equal sign and whitespace
+            "={}\n",  # equal sign and newline
+            "={}#",  # equal sign and comment
+        ]
+        new_kat = ""
+        for line in lines:
+            for pattern in patterns:
+                search = pattern.format(self.connector.name)
+                if search in line:
+                    if component is None:
+                        raise ValueError(
+                            f"No replacement for '{self.connector.name}' in line '{line}'"
+                        )
+                    replace = pattern.format(component)
+                    line = line.replace(search, replace)
+            new_kat += line
 
         # TODO what about being used in symbolics?
 

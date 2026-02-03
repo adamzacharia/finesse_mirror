@@ -918,6 +918,7 @@ class TwoPointConnector(Connector):
     def replace(
         self,
         sub: str,
+        component: str | None = None,
         optical_ports: None | list[str] = None,
         mechanical_ports: None | list[str] = None,
         electrical_ports: None | list[str] = None,
@@ -933,6 +934,7 @@ class TwoPointConnector(Connector):
             self,
         ).replace(
             sub,
+            component=component,
             optical_ports=optical_ports,
             mechanical_ports=mechanical_ports,
             electrical_ports=electrical_ports,

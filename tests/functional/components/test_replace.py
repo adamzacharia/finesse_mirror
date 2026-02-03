@@ -243,3 +243,108 @@ pd pow1 m_miron.p2.i
 pd pow2 m_miron.p2.o"""
 
     compare_kat(new_kat, expected)
+
+
+def test_component():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+pendulum pend2 m1"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        component="m_miron",
+        optical_ports=None,
+        verbose=False,
+    )
+
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+pendulum pend2 m_miron"""
+
+    compare_kat(new_kat, expected)
+
+
+def test_component_spaces():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+pendulum pend2 m1 mass=4"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        component="m_miron",
+        optical_ports=None,
+        verbose=False,
+    )
+
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+pendulum pend2 m_miron mass=4"""
+
+    compare_kat(new_kat, expected)
+
+
+def test_component_comment():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+pendulum pend2 m1#comment"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        component="m_miron",
+        optical_ports=None,
+        verbose=False,
+    )
+
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+pendulum pend2 m_miron#comment"""
+
+    compare_kat(new_kat, expected)
+
+
+def test_component_keyword():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+pendulum pend2 connected_to=m1 mass=4"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        component="m_miron",
+        optical_ports=None,
+        verbose=False,
+    )
+
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+pendulum pend2 connected_to=m_miron mass=4"""
+
+    compare_kat(new_kat, expected)
+
+
+def test_component_keyword_comment():
+    model = Model(
+        """\
+m m1 R=0.5 T=0.5 L=0.0
+pendulum pend2 connected_to=m1#comment"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        component="m_miron",
+        optical_ports=None,
+        verbose=False,
+    )
+
+    expected = """\
+m m_miron R=0.5 T=0.5 L=0.0
+pendulum pend2 connected_to=m_miron#comment"""
+
+    compare_kat(new_kat, expected)
