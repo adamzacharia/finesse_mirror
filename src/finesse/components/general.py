@@ -898,23 +898,6 @@ class Connector(ModelElement, abc.ABC):
 
         return Mn
 
-    # TODO think about signature for two-point and 4-point connector?
-    # TODO mechanical connector is 1-point connector?
-    # @abc.abstractmethod
-    # def replace(self, new_kat: str) -> str:
-    #     pass
-
-
-class OnePointConnector(Connector):
-
-    def replace(self, new_kat: str) -> str:
-        raise NotImplementedError
-
-
-class TwoPointConnector(Connector):
-
-    # TODO we can probably move these to a separate module so we can
-    # separate out into functions we can test separately
     def replace(
         self,
         sub: str,
@@ -940,12 +923,6 @@ class TwoPointConnector(Connector):
             electrical_ports=electrical_ports,
             verbose=verbose,
         )
-
-
-class FourPointConnector(Connector):
-
-    def replace(self, new_kat: str) -> str:
-        raise NotImplementedError
 
 
 class MechanicalConnector(Connector):
