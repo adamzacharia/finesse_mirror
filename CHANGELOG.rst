@@ -36,6 +36,26 @@ Removed
 
 
 ****************************************************************
+`Next release <.>`_ (????-??-??)
+****************************************************************
+
+Changed
+=======
+
+Added
+=====
+
+Removed
+=======
+
+Fixed
+=====
+
+- Fixed issue :issue:`797`: unparsing of a model where a parametervalue had been
+  set using the python API to minus a reference failed with an AssertionError.
+
+
+****************************************************************
 `3.0b1 <https://finesse.ifosim.org/docs/3.0b1/>`_ (2026-01-09)
 ****************************************************************
 

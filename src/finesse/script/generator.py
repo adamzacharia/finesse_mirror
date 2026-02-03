@@ -797,11 +797,12 @@ class KatUnbuilder:
                 "KatScript)."
             )
 
-        if op in self.spec.binary_operators:
+        # In certain cases we get a '-' instead of 'neg' which can be both a
+        # unary and binary operator, so check explicitly that args is at least 2
+        if op in self.spec.binary_operators and len(operation.args) >= 2:
             if len(operation.args) > 2:
                 LOGGER.debug(f"Converting n-ary expression {repr(operation)} to binary")
                 operation = operation.to_binary_add_mul()
-
             assert len(operation.args) == 2
             extra_tokens.append(self._use_token(self._literal_token("(")))
             make_arg(operation.args[0], 0)
@@ -809,7 +810,11 @@ class KatUnbuilder:
             nodetype = KatNodeType.EXPRESSION
             make_arg(operation.args[1], 1)
             extra_tokens.append(self._use_token(self._literal_token(")")))
-        elif unary_op := self.UNARY_OPERATORS.get(op):
+        elif op in self.spec.unary_operators:  # op is '+' or '-'
+            token = self._use_token(self._literal_token(op))
+            nodetype = KatNodeType.FUNCTION
+            make_arg(operation.args[0], 0)
+        elif unary_op := self.UNARY_OPERATORS.get(op):  # op is 'pos' or 'neg'
             token = self._use_token(self._literal_token(unary_op))
             nodetype = KatNodeType.FUNCTION
             make_arg(operation.args[0], 0)
