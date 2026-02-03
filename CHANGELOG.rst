@@ -22,6 +22,8 @@ the issues, to see if there are any entries that are relevant to your code. See
 
 Added
 =====
+- New plane-wave examples for :ref:`triangular cavity <example_triangular_cavity>` and
+  :ref:`bow tie cavity <example_bowtie_cavity>`
 - Add living review examples in the documentation and a link to them as an
   external resource
 
