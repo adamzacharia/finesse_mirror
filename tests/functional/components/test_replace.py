@@ -38,6 +38,33 @@ m m2 R=0.5 T=0.5 L=0.0"""
     compare_kat(new_kat, expected)
 
 
+def test_explicit__leading_space():
+    # CASE 1: simple linear model using explicit spaces
+
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+    m m1
+s s2 m1.p2 m2.p1
+m m2"""
+    )
+
+    new_kat = model.m1.replace(
+        "m m_miron R=0.5 T=0.5 L=0.0",
+        optical_ports=["m_miron.p1", "m_miron.p2"],
+        verbose=False,
+    )
+    expected = """\
+l l1
+s s1 l1.p1 m_miron.p1
+m m_miron R=0.5 T=0.5 L=0.0
+s s2 m_miron.p2 m2.p1
+m m2 R=0.5 T=0.5 L=0.0"""
+
+    compare_kat(new_kat, expected)
+
+
 def test_optical_ports_too_short():
     # CASE 1: simple linear model using explicit spaces
 
@@ -179,7 +206,6 @@ m m2 R=0.5 T=0.5 L=0.0"""
     )
     expected = """\
 l l1
-
 m m_miron R=0.5 T=0.5 L=0.0
 
 m m2 R=0.5 T=0.5 L=0.0
@@ -208,7 +234,6 @@ m m2 R=0.5 T=0.5 L=0.0"""
     )
     expected = """\
 l l1
-
 m m_miron R=0.5 T=0.5 L=0.0
 
 m m2 R=0.5 T=0.5 L=0.0
@@ -378,3 +403,24 @@ m m2 R=0.5 T=0.5 L=0.0
 ad motion m_miron.mech.z f=0"""
 
     compare_kat(new_kat, expected)
+
+
+def test_mechanical_ports_missing():
+    model = Model(
+        """\
+l l1
+s s1 l1.p1 m1.p1
+m m1
+s s2 m1.p2 m2.p1
+m m2
+ad motion m1.mech.z f=0
+"""
+    )
+
+    with pytest.raises(MissingReplacementError):
+        model.m1.replace(
+            "m m_miron R=0.5 T=0.5 L=0.0",
+            optical_ports=["m_miron.p1", "m_miron.p2"],
+            mechanical_ports=None,
+            verbose=False,
+        )

@@ -37,17 +37,20 @@ class ConnectorReplacer:
         if not sub.endswith("\n"):
             sub += "\n"
 
-        # katscript allows arbitrary amount of spaces between elements
+        # don't override, so you could call this multiple times
+        new_kat = copy.copy(self.katscript)
 
         # need to get all the allowed names
         aliases = KATSPEC.elements[self.connector.__class__.__name__].aliases
 
-        # don't override, so you could call this multiple times
-        new_kat = copy.copy(self.katscript)
-
         # replace the line constructing the connector we are replacing
         for alias in aliases:
-            new_kat = re.sub(f"{alias}\\s+{self.connector.name}.*?\\n", sub, new_kat)
+            new_kat = re.sub(
+                f"^\\s*?{alias}\\s+{self.connector.name}[\\s#]+.+\n",
+                sub,
+                new_kat,
+                flags=re.M,
+            )
 
         # TODO this also replaces ports as part of nodes, which may not be what the
         # user intended?
