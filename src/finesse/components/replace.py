@@ -2,14 +2,13 @@ import copy
 from difflib import HtmlDiff, unified_diff
 import re
 
-# from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 from finesse.env import is_interactive
 from finesse.exceptions import FinesseException
 
-# TODO fix type hints?
-# if TYPE_CHECKING:
-#     from finesse.components.general import Connector
+if TYPE_CHECKING:
+    from finesse.components.general import Connector
 
 
 class MissingReplacementError(FinesseException):
@@ -18,9 +17,9 @@ class MissingReplacementError(FinesseException):
 
 class ConnectorReplacer:
 
-    def __init__(self, katscript, connector) -> None:
+    def __init__(self, katscript, connector: "Connector") -> None:
         self.katscript: str = katscript
-        self.connector = connector
+        self.connector: "Connector" = connector
 
     def replace(
         self,
